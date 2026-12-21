@@ -2,7 +2,7 @@
 
 using System;
 using System.Text.RegularExpressions;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.DataQuality
 {
@@ -14,6 +14,18 @@ namespace AnointedAutomation.DataQuality
     public sealed class RegexCheck : IFieldCheck
     {
         private readonly Regex regex;
+
+        /// <summary>Gets the short name of this check: <c>regex</c>.</summary>
+        public string RuleId
+        {
+            get { return "regex"; }
+        }
+
+        /// <summary>Gets the field this check applies to.</summary>
+        public string Field { get; }
+
+        /// <summary>Gets the regular expression pattern.</summary>
+        public string Pattern { get; }
 
         /// <summary>
         /// Creates a regex check for one field and compiles the pattern with a 100 ms match timeout.
@@ -37,21 +49,6 @@ namespace AnointedAutomation.DataQuality
             Field = field;
             Pattern = pattern;
             regex = new Regex(pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-        }
-
-        /// <summary>Gets the field this check applies to.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string Field { get; }
-
-        /// <summary>Gets the regular expression pattern.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string Pattern { get; }
-
-        /// <summary>Gets the short name of this check: <c>regex</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string RuleId
-        {
-            get { return "regex"; }
         }
 
         /// <summary>

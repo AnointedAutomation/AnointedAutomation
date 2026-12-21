@@ -24,16 +24,13 @@ namespace AnointedAutomation.GraphTheory
             Cycle = cycle;
         }
 
-        /// <summary>Gets one cycle in edge order when <see cref="IsAcyclic"/> is false; otherwise empty.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public IReadOnlyList<TVertex> Cycle { get; }
-
         /// <summary>Gets whether the graph has no cycle.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool IsAcyclic { get; }
 
         /// <summary>Gets every vertex in prerequisite order when <see cref="IsAcyclic"/> is true; otherwise empty.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<TVertex> Order { get; }
+
+        /// <summary>Gets one cycle in edge order when <see cref="IsAcyclic"/> is false; otherwise empty.</summary>
+        public IReadOnlyList<TVertex> Cycle { get; }
     }
 }

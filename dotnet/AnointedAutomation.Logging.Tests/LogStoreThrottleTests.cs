@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Logging.Tests
@@ -49,7 +49,7 @@ namespace AnointedAutomation.Logging.Tests
                     }
                 }
             });
-            await stop.CancelAsync();
+            stop.Cancel();
             await sweeper;
             foreach (LogStoreThrottleSummary summary in throttle.TakeSummaries(force: true))
             {

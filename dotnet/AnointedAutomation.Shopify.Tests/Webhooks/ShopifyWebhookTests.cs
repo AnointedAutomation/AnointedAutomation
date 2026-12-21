@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.Shopify.GraphQL;
 using AnointedAutomation.Shopify.Tests.GraphQL;
 using AnointedAutomation.Shopify.Webhooks;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Shopify.Tests.Webhooks

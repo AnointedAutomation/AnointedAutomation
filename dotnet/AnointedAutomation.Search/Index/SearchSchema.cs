@@ -35,21 +35,18 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>The field name.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
-        /// <summary>How the field is analyzed and scored.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public TextFieldOptions Options { get; }
         /// <summary>Reads the field texts from a document.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public Func<TDocument, IEnumerable<string?>?> Values { get; }
+        /// <summary>How the field is analyzed and scored.</summary>
+        public TextFieldOptions Options { get; }
     }
 
     /// <summary>A fast field: one value per document read by filters and sorts.</summary>
     public sealed class FastFieldDefinition<TDocument>
     {
-        private readonly Func<TDocument, decimal?>? _decimal;
         private readonly Func<TDocument, long?>? _integer;
+        private readonly Func<TDocument, decimal?>? _decimal;
         private readonly Func<TDocument, IEnumerable<string?>?>? _keywords;
 
         internal FastFieldDefinition(string name, FastFieldKind kind, Func<TDocument, long?>? integer, Func<TDocument, decimal?>? decimalValue, Func<TDocument, IEnumerable<string?>?>? keywords)
@@ -61,14 +58,12 @@ namespace AnointedAutomation.Search.Index
             _keywords = keywords;
         }
 
-        /// <summary>The kind of value the field holds.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public FastFieldKind Kind { get; }
         /// <summary>The field name.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
-        internal Func<TDocument, decimal?> Decimal => Require(_decimal, FastFieldKind.Decimal);
+        /// <summary>The kind of value the field holds.</summary>
+        public FastFieldKind Kind { get; }
         internal Func<TDocument, long?> Integer => Require(_integer, FastFieldKind.Integer);
+        internal Func<TDocument, decimal?> Decimal => Require(_decimal, FastFieldKind.Decimal);
         internal Func<TDocument, IEnumerable<string?>?> Keywords => Require(_keywords, FastFieldKind.Keyword);
 
         private Func<TDocument, T> Require<T>(Func<TDocument, T>? getter, FastFieldKind expected)
@@ -87,9 +82,9 @@ namespace AnointedAutomation.Search.Index
         /// <summary>Gap between the values of a multi valued text field, so a phrase never spans two values (Lucene positionIncrementGap).</summary>
         public const int MultiValuePositionGap = 100;
 
+        private readonly List<TextFieldDefinition<TDocument>> _text = new List<TextFieldDefinition<TDocument>>();
         private readonly List<FastFieldDefinition<TDocument>> _fast = new List<FastFieldDefinition<TDocument>>();
         private readonly HashSet<string> _names = new HashSet<string>(StringComparer.Ordinal);
-        private readonly List<TextFieldDefinition<TDocument>> _text = new List<TextFieldDefinition<TDocument>>();
 
         /// <param name="analyzer">Analyzer for indexed text and query text (stemming, if any, is a filter in it).</param>
         public SearchSchema(TextAnalyzer analyzer)
@@ -102,63 +97,14 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>The analyzer applied to every text field.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public TextAnalyzer Analyzer { get; }
 
 
-        /// <summary>The fast fields added so far.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public IReadOnlyList<FastFieldDefinition<TDocument>> FastFields => _fast;
-
         /// <summary>The text fields added so far.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<TextFieldDefinition<TDocument>> TextFields => _text;
 
-        /// <summary>
-        /// Adds a decimal fast field to the schema.
-        /// </summary>
-        /// <param name="name">The field name.</param>
-        /// <param name="value">Reads the value from a document, or null when it has none.</param>
-        /// <returns>This schema, for chaining.</returns>
-        public SearchSchema<TDocument> AddDecimal(string name, Func<TDocument, decimal?> value)
-        {
-            CheckName(name);
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-            _fast.Add(new FastFieldDefinition<TDocument>(name, FastFieldKind.Decimal, null, value, null));
-            return this;
-        }
-
-        /// <summary>
-        /// Adds an integer fast field to the schema.
-        /// </summary>
-        /// <param name="name">The field name.</param>
-        /// <param name="value">Reads the value from a document, or null when it has none.</param>
-        /// <returns>This schema, for chaining.</returns>
-        public SearchSchema<TDocument> AddInteger(string name, Func<TDocument, long?> value)
-        {
-            CheckName(name);
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-            _fast.Add(new FastFieldDefinition<TDocument>(name, FastFieldKind.Integer, value, null, null));
-            return this;
-        }
-
-        /// <summary>Exact match keywords (store ids, lanes, tags) compared ordinally, unanalyzed.</summary>
-        public SearchSchema<TDocument> AddKeyword(string name, Func<TDocument, IEnumerable<string?>?> values)
-        {
-            CheckName(name);
-            if (values == null)
-            {
-                throw new ArgumentNullException(nameof(values));
-            }
-            _fast.Add(new FastFieldDefinition<TDocument>(name, FastFieldKind.Keyword, null, null, values));
-            return this;
-        }
+        /// <summary>The fast fields added so far.</summary>
+        public IReadOnlyList<FastFieldDefinition<TDocument>> FastFields => _fast;
 
         /// <summary>
         /// Adds a single-valued text field to the schema.
@@ -196,6 +142,52 @@ namespace AnointedAutomation.Search.Index
             }
             options.Validate(name);
             _text.Add(new TextFieldDefinition<TDocument>(name, values, options));
+            return this;
+        }
+
+        /// <summary>
+        /// Adds an integer fast field to the schema.
+        /// </summary>
+        /// <param name="name">The field name.</param>
+        /// <param name="value">Reads the value from a document, or null when it has none.</param>
+        /// <returns>This schema, for chaining.</returns>
+        public SearchSchema<TDocument> AddInteger(string name, Func<TDocument, long?> value)
+        {
+            CheckName(name);
+            if (value == null)
+            {
+                throw new ArgumentNullException(nameof(value));
+            }
+            _fast.Add(new FastFieldDefinition<TDocument>(name, FastFieldKind.Integer, value, null, null));
+            return this;
+        }
+
+        /// <summary>
+        /// Adds a decimal fast field to the schema.
+        /// </summary>
+        /// <param name="name">The field name.</param>
+        /// <param name="value">Reads the value from a document, or null when it has none.</param>
+        /// <returns>This schema, for chaining.</returns>
+        public SearchSchema<TDocument> AddDecimal(string name, Func<TDocument, decimal?> value)
+        {
+            CheckName(name);
+            if (value == null)
+            {
+                throw new ArgumentNullException(nameof(value));
+            }
+            _fast.Add(new FastFieldDefinition<TDocument>(name, FastFieldKind.Decimal, null, value, null));
+            return this;
+        }
+
+        /// <summary>Exact match keywords (store ids, lanes, tags) compared ordinally, unanalyzed.</summary>
+        public SearchSchema<TDocument> AddKeyword(string name, Func<TDocument, IEnumerable<string?>?> values)
+        {
+            CheckName(name);
+            if (values == null)
+            {
+                throw new ArgumentNullException(nameof(values));
+            }
+            _fast.Add(new FastFieldDefinition<TDocument>(name, FastFieldKind.Keyword, null, null, values));
             return this;
         }
 

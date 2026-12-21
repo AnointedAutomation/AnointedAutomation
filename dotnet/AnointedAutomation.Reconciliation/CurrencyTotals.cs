@@ -38,31 +38,24 @@ namespace AnointedAutomation.Reconciliation
         }
 
         /// <summary>Gets the ISO 4217 currency code the totals are in.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Currency { get; }
 
         /// <summary>Gets the sum of every left record amount in <see cref="Currency"/>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public decimal LeftTotal { get; }
 
+        /// <summary>Gets the sum of every right record amount in <see cref="Currency"/>.</summary>
+        public decimal RightTotal { get; }
+
         /// <summary>Gets the sum of the left amounts in matched pairs.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public decimal MatchedLeft { get; }
 
         /// <summary>Gets the sum of the right amounts in matched pairs.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public decimal MatchedRight { get; }
 
         /// <summary>Gets <see cref="LeftTotal"/> less <see cref="MatchedLeft"/>: every left amount that is not matched.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public decimal RemainingLeft { get; }
 
         /// <summary>Gets <see cref="RightTotal"/> less <see cref="MatchedRight"/>: every right amount that is not matched.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public decimal RemainingRight { get; }
-
-        /// <summary>Gets the sum of every right record amount in <see cref="Currency"/>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public decimal RightTotal { get; }
     }
 }

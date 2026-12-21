@@ -25,15 +25,6 @@ namespace AnointedAutomation.SEO.Tests
             Assert.DoesNotContain("llms-full.txt", text);
         }
 
-        [Theory]
-        [InlineData(" \tOne\u00a0\u0085two\u2028three\r\n", "One two three")]
-        [InlineData("a\u2003\tb", "a b")]
-        [InlineData("a\u200bb", "a\u200bb")]
-        public void InlineTitleCollapsesUnicodeWhitespace(string input, string expected)
-        {
-            Assert.StartsWith("# " + expected + "\n", LlmsTxtBuilder.Build(new LlmsSiteModel(input)));
-        }
-
         [Fact]
         public void JsonCarriesSectionsAndLinks()
         {

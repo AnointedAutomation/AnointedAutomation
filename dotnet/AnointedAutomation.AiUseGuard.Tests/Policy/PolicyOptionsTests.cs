@@ -66,12 +66,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             Assert.Equal(
                 "approvedTools",
                 Assert.Throws<ArgumentException>(() => new PolicyOptions(
-                    new PolicyIdentity
-                    {
-                        OrganizationName = "Grace Church",
-                        EffectiveDate = new DateOnly(2026, 12, 10),
-                        OwnerRole = "The lead pastor",
-                    },
+                    "Grace Church",
+                    new DateOnly(2026, 12, 10),
+                    "The lead pastor",
                     null!,
                     DefaultDataClasses(),
                     12,
@@ -80,12 +77,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             Assert.Equal(
                 "guardedCategories",
                 Assert.Throws<ArgumentException>(() => new PolicyOptions(
-                    new PolicyIdentity
-                    {
-                        OrganizationName = "Grace Church",
-                        EffectiveDate = new DateOnly(2026, 12, 10),
-                        OwnerRole = "The lead pastor",
-                    },
+                    "Grace Church",
+                    new DateOnly(2026, 12, 10),
+                    "The lead pastor",
                     DefaultTools(),
                     DefaultDataClasses(),
                     12,
@@ -94,12 +88,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             Assert.Equal(
                 "dataClasses",
                 Assert.Throws<ArgumentException>(() => new PolicyOptions(
-                    new PolicyIdentity
-                    {
-                        OrganizationName = "Grace Church",
-                        EffectiveDate = new DateOnly(2026, 12, 10),
-                        OwnerRole = "The lead pastor",
-                    },
+                    "Grace Church",
+                    new DateOnly(2026, 12, 10),
+                    "The lead pastor",
                     DefaultTools(),
                     null!,
                     12,
@@ -155,12 +146,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             string[] guardedCategories = null!)
         {
             return new PolicyOptions(
-                new PolicyIdentity
-                {
-                    OrganizationName = organizationName,
-                    EffectiveDate = new DateOnly(2026, 12, 10),
-                    OwnerRole = ownerRole,
-                },
+                organizationName,
+                new DateOnly(2026, 12, 10),
+                ownerRole,
                 approvedTools == null ? DefaultTools() : approvedTools,
                 dataClasses == null ? DefaultDataClasses() : dataClasses,
                 reviewIntervalMonths,

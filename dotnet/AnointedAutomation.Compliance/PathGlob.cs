@@ -1,7 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -48,27 +47,28 @@ namespace AnointedAutomation.Compliance
                 throw new ArgumentException("The exclude glob '" + pattern + "' would exclude the whole checkout.", nameof(pattern));
             }
 
-            if (normalized.Split('/').Any(segment => string.Equals(segment, "..", StringComparison.Ordinal)))
+            foreach (string segment in normalized.Split('/'))
             {
-                throw new ArgumentException("The exclude glob '" + pattern + "' reaches outside the checkout.", nameof(pattern));
+                if (string.Equals(segment, "..", StringComparison.Ordinal))
+                {
+                    throw new ArgumentException("The exclude glob '" + pattern + "' reaches outside the checkout.", nameof(pattern));
+                }
             }
 
             Pattern = DirectoryOnly ? normalized + "/" : normalized;
             string body = normalized.IndexOf('/') < 0 ? "**/" + normalized : normalized;
-            regex = new Regex("^" + Translate(body) + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+            regex = new Regex("^" + Translate(body) + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
-
-        /// <summary>
-        /// Whether the glob matches folders only.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public bool DirectoryOnly { get; }
 
         /// <summary>
         /// The glob as normalised: forward slashes, no leading <c>./</c>, and a trailing slash for a folder-only glob.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Pattern { get; }
+
+        /// <summary>
+        /// Whether the glob matches folders only.
+        /// </summary>
+        public bool DirectoryOnly { get; }
 
         /// <summary>
         /// Tells whether the glob matches a path.
@@ -83,7 +83,7 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            return regex.CheckedIsMatch(relativePath);
+            return regex.IsMatch(relativePath);
         }
 
         /// <summary>

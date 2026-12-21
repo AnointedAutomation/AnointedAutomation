@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.A11yAudit
 {
@@ -12,6 +13,14 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class A11yRule
     {
+        /// <summary>The one criterion format a rule may name: major.minor.sub, for example <c>1.1.1</c>.</summary>
+        private static readonly Regex CriterionPattern = new Regex(
+            "^\\d\\.\\d{1,2}\\.\\d{1,2}$",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>The W3C Understanding page every help URL must sit under.</summary>
+        internal const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
+
         private readonly List<string> _criteria;
 
         /// <summary>Creates a rule.</summary>
@@ -98,8 +107,38 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A rule needs an impact.", nameof(impact));
             }
-            ValidateHelp(help, helpUrl, allowBestPractice);
-            List<string> copy = CopyCriteria(criteria);
+            if (string.IsNullOrWhiteSpace(help))
+            {
+                throw new ArgumentException("A rule needs help text.", nameof(help));
+            }
+            if (string.IsNullOrWhiteSpace(helpUrl))
+            {
+                throw new ArgumentException("A rule needs a help URL.", nameof(helpUrl));
+            }
+            if (!allowBestPractice && !helpUrl.StartsWith(HelpUrlPrefix, StringComparison.Ordinal))
+            {
+                throw new ArgumentException(
+                    "A rule help URL must start with " + HelpUrlPrefix + ".",
+                    nameof(helpUrl));
+            }
+            if (allowBestPractice
+                && !helpUrl.StartsWith("https://", StringComparison.Ordinal)
+                && !helpUrl.StartsWith("http://", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("A rule help URL must be an absolute web URL.", nameof(helpUrl));
+            }
+
+            List<string> copy = new List<string>(criteria.Count);
+            foreach (string criterion in criteria)
+            {
+                if (string.IsNullOrWhiteSpace(criterion) || !CriterionPattern.IsMatch(criterion))
+                {
+                    throw new ArgumentException(
+                        "The WCAG success criterion '" + criterion + "' is not major.minor.sub, for example 1.1.1.",
+                        nameof(criteria));
+                }
+                copy.Add(criterion);
+            }
 
             Id = id;
             _criteria = copy;
@@ -109,75 +148,29 @@ namespace AnointedAutomation.A11yAudit
             HelpUrl = helpUrl;
         }
 
+        /// <summary>Stable kebab-case id, for example <c>img-alt</c>.</summary>
+        public string Id { get; }
+
         /// <summary>The WCAG 2.2 success criteria the rule tests, in the order the rule named them.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> Criteria { get { return _criteria.AsReadOnly(); } }
 
+        /// <summary>The WCAG conformance level.</summary>
+        public A11yLevel level { get; }
+
+        /// <summary>How much a failure blocks a person.</summary>
+        public A11yImpact impact { get; }
+
         /// <summary>Plain-language explanation and fix.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string Help { get; }
 
         /// <summary>The W3C Understanding page for the criterion.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string HelpUrl { get; }
-
-        /// <summary>Stable kebab-case id, for example <c>img-alt</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Id { get; }
-
-        /// <summary>How much a failure blocks a person.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public A11yImpact impact { get; }
-
-        /// <summary>The WCAG conformance level.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public A11yLevel level { get; }
 
         /// <summary>Renders the rule as <c>id (criteria, level)</c>.</summary>
         /// <returns>The readable label.</returns>
         public override string ToString()
         {
             return Id + " (" + string.Join(", ", _criteria) + ", " + level + ")";
-        }
-
-        private static List<string> CopyCriteria(IReadOnlyList<string> criteria)
-        {
-            List<string> copy = new List<string>(criteria.Count);
-            foreach (string criterion in criteria)
-            {
-                if (string.IsNullOrWhiteSpace(criterion) || !CriterionFormat.IsCriterion(criterion))
-                {
-                    throw new ArgumentException(
-                        "The WCAG success criterion '" + criterion + "' is not major.minor.sub, for example 1.1.1.",
-                        nameof(criteria));
-                }
-                copy.Add(criterion);
-            }
-            return copy;
-        }
-
-        private static void ValidateHelp(string help, string helpUrl, bool allowBestPractice)
-        {
-            if (string.IsNullOrWhiteSpace(help))
-            {
-                throw new ArgumentException("A rule needs help text.", nameof(help));
-            }
-            if (string.IsNullOrWhiteSpace(helpUrl))
-            {
-                throw new ArgumentException("A rule needs a help URL.", nameof(helpUrl));
-            }
-            if (!allowBestPractice && !helpUrl.StartsWith(WcagLinks.Understanding, StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    "A rule help URL must start with " + WcagLinks.Understanding + ".",
-                    nameof(helpUrl));
-            }
-            if (allowBestPractice
-                && !helpUrl.StartsWith("https://", StringComparison.Ordinal)
-                && !helpUrl.StartsWith("http://", StringComparison.Ordinal))
-            {
-                throw new ArgumentException("A rule help URL must be an absolute web URL.", nameof(helpUrl));
-            }
         }
     }
 }

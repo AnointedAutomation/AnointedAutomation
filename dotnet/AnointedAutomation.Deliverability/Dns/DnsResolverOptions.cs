@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 
@@ -15,10 +14,10 @@ namespace AnointedAutomation.Deliverability.Dns
     /// </summary>
     public sealed class DnsResolverOptions
     {
-        private const int MaxConcurrencyLimit = 64;
-        private const int MaxRetries = 3;
-        private const int MaxTimeoutMilliseconds = 60000;
         private const int MinTimeoutMilliseconds = 100;
+        private const int MaxTimeoutMilliseconds = 60000;
+        private const int MaxRetries = 3;
+        private const int MaxConcurrencyLimit = 64;
 
         private readonly IReadOnlyList<IPAddress> _nameservers;
 
@@ -31,91 +30,6 @@ namespace AnointedAutomation.Deliverability.Dns
         /// <exception cref="ArgumentException">The list is empty or holds a null address.</exception>
         /// <exception cref="ArgumentOutOfRangeException">A number is outside its range.</exception>
         public DnsResolverOptions(IReadOnlyList<IPAddress> nameservers, TimeSpan queryTimeout, int retries, int maxConcurrency)
-        {
-            _nameservers = CopyNameservers(nameservers);
-
-            int milliseconds = (int)queryTimeout.TotalMilliseconds;
-            if (milliseconds < MinTimeoutMilliseconds || milliseconds > MaxTimeoutMilliseconds)
-            {
-                throw new ArgumentOutOfRangeException(nameof(queryTimeout), "The query timeout must be from 100 ms to 60 s.");
-            }
-            if (retries < 0 || retries > MaxRetries)
-            {
-                throw new ArgumentOutOfRangeException(nameof(retries), "The retry count must be from 0 to 3.");
-            }
-            if (maxConcurrency < 1 || maxConcurrency > MaxConcurrencyLimit)
-            {
-                throw new ArgumentOutOfRangeException(nameof(maxConcurrency), "The concurrency limit must be from 1 to 64.");
-            }
-
-            QueryTimeout = queryTimeout;
-            Retries = retries;
-            MaxConcurrency = maxConcurrency;
-        }
-
-        /// <summary>How many queries may run at once.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public int MaxConcurrency { get; }
-
-        /// <summary>The name servers to ask, in order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public IReadOnlyList<IPAddress> Nameservers { get { return _nameservers; } }
-
-        /// <summary>How long one query may take.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public TimeSpan QueryTimeout { get; }
-
-        /// <summary>How many times a query is retried over the name servers before the resolver gives up.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public int Retries { get; }
-
-        /// <summary>
-        /// The DNS servers the operating system reports, in interface order without duplicates. There is no baked-in
-        /// public server, so a machine with none is an error the caller must answer by passing name servers itself.
-        /// </summary>
-        /// <returns>The system name servers.</returns>
-        /// <exception cref="InvalidOperationException">The system reports no DNS server.</exception>
-        public static IReadOnlyList<IPAddress> FromSystem()
-        {
-            List<IPAddress> addresses = new List<IPAddress>();
-            NetworkInterface[] interfaces = NetworkInterface.GetAllNetworkInterfaces();
-            for (int i = 0; i < interfaces.Length; i++)
-            {
-                NetworkInterface networkInterface = interfaces[i];
-                if (networkInterface.OperationalStatus != OperationalStatus.Up)
-                {
-                    continue;
-                }
-
-                IPInterfaceProperties properties = networkInterface.GetIPProperties();
-                foreach (IPAddress address in properties.DnsAddresses.Where(address => !addresses.Contains(address)))
-                {
-                    addresses.Add(address);
-                }
-            }
-
-            if (addresses.Count == 0)
-            {
-                throw new InvalidOperationException("No system DNS servers found; pass Nameservers explicitly.");
-            }
-
-            return addresses.AsReadOnly();
-        }
-
-        /// <summary>
-        /// The values an audit usually wants, so the caller still passes them explicitly: a 5 second timeout, one
-        /// retry and 8 concurrent queries.
-        /// </summary>
-        /// <param name="nameservers">The name servers to ask, in order.</param>
-        /// <returns>The recommended options.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="nameservers"/> is null.</exception>
-        /// <exception cref="ArgumentException">The list is empty or holds a null address.</exception>
-        public static DnsResolverOptions Recommended(IReadOnlyList<IPAddress> nameservers)
-        {
-            return new DnsResolverOptions(nameservers, TimeSpan.FromSeconds(5), 1, 8);
-        }
-
-        private static IReadOnlyList<IPAddress> CopyNameservers(IReadOnlyList<IPAddress> nameservers)
         {
             if (nameservers == null)
             {
@@ -136,7 +50,86 @@ namespace AnointedAutomation.Deliverability.Dns
                 }
                 copy.Add(address);
             }
-            return copy.AsReadOnly();
+
+            int milliseconds = (int)queryTimeout.TotalMilliseconds;
+            if (milliseconds < MinTimeoutMilliseconds || milliseconds > MaxTimeoutMilliseconds)
+            {
+                throw new ArgumentOutOfRangeException(nameof(queryTimeout), "The query timeout must be from 100 ms to 60 s.");
+            }
+            if (retries < 0 || retries > MaxRetries)
+            {
+                throw new ArgumentOutOfRangeException(nameof(retries), "The retry count must be from 0 to 3.");
+            }
+            if (maxConcurrency < 1 || maxConcurrency > MaxConcurrencyLimit)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxConcurrency), "The concurrency limit must be from 1 to 64.");
+            }
+
+            _nameservers = copy.AsReadOnly();
+            QueryTimeout = queryTimeout;
+            Retries = retries;
+            MaxConcurrency = maxConcurrency;
+        }
+
+        /// <summary>The name servers to ask, in order.</summary>
+        public IReadOnlyList<IPAddress> Nameservers { get { return _nameservers; } }
+
+        /// <summary>How long one query may take.</summary>
+        public TimeSpan QueryTimeout { get; }
+
+        /// <summary>How many times a query is retried over the name servers before the resolver gives up.</summary>
+        public int Retries { get; }
+
+        /// <summary>How many queries may run at once.</summary>
+        public int MaxConcurrency { get; }
+
+        /// <summary>
+        /// The values an audit usually wants, so the caller still passes them explicitly: a 5 second timeout, one
+        /// retry and 8 concurrent queries.
+        /// </summary>
+        /// <param name="nameservers">The name servers to ask, in order.</param>
+        /// <returns>The recommended options.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="nameservers"/> is null.</exception>
+        /// <exception cref="ArgumentException">The list is empty or holds a null address.</exception>
+        public static DnsResolverOptions Recommended(IReadOnlyList<IPAddress> nameservers)
+        {
+            return new DnsResolverOptions(nameservers, TimeSpan.FromSeconds(5), 1, 8);
+        }
+
+        /// <summary>
+        /// The DNS servers the operating system reports, in interface order without duplicates. There is no baked-in
+        /// public server, so a machine with none is an error the caller must answer by passing name servers itself.
+        /// </summary>
+        /// <returns>The system name servers.</returns>
+        /// <exception cref="InvalidOperationException">The system reports no DNS server.</exception>
+        public static IReadOnlyList<IPAddress> FromSystem()
+        {
+            List<IPAddress> addresses = new List<IPAddress>();
+            NetworkInterface[] interfaces = NetworkInterface.GetAllNetworkInterfaces();
+            for (int i = 0; i < interfaces.Length; i++)
+            {
+                NetworkInterface networkInterface = interfaces[i];
+                if (networkInterface.OperationalStatus != OperationalStatus.Up)
+                {
+                    continue;
+                }
+
+                IPInterfaceProperties properties = networkInterface.GetIPProperties();
+                foreach (IPAddress address in properties.DnsAddresses)
+                {
+                    if (!addresses.Contains(address))
+                    {
+                        addresses.Add(address);
+                    }
+                }
+            }
+
+            if (addresses.Count == 0)
+            {
+                throw new InvalidOperationException("No system DNS servers found; pass Nameservers explicitly.");
+            }
+
+            return addresses.AsReadOnly();
         }
     }
 }

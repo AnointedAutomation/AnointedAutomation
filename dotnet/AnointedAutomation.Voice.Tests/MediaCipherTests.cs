@@ -249,7 +249,7 @@ namespace AnointedAutomation.Voice.Tests
 
                 // Act
                 cipher.SealMediaFragment(VoiceProtocol.MediaTrackScreen, VoiceProtocol.MediaFlagKeyFrame, 4, 1, 2, plain, sealedFragment);
-                bool ok = cipher.TryOpenMediaFragment(sealedFragment, "sender", new MediaFragmentHeader(VoiceProtocol.MediaTrackScreen, VoiceProtocol.MediaFlagKeyFrame, 4, 1, 2), opened, out int length);
+                bool ok = cipher.TryOpenMediaFragment(sealedFragment, "sender", VoiceProtocol.MediaTrackScreen, VoiceProtocol.MediaFlagKeyFrame, 4, 1, 2, opened, out int length);
 
                 // Assert
                 Assert.True(ok);
@@ -311,10 +311,10 @@ namespace AnointedAutomation.Voice.Tests
                 byte[] opened = new byte[plain.Length];
 
                 // Act
-                bool wrongTrack = cipher.TryOpenMediaFragment(sealedFragment, "sender", new MediaFragmentHeader(VoiceProtocol.MediaTrackScreen, 0, 4, 0, 1), opened, out int _);
-                bool wrongFlag = cipher.TryOpenMediaFragment(sealedFragment, "sender", new MediaFragmentHeader(VoiceProtocol.MediaTrackCamera, VoiceProtocol.MediaFlagKeyFrame, 4, 0, 1), opened, out int _);
-                bool wrongFrame = cipher.TryOpenMediaFragment(sealedFragment, "sender", new MediaFragmentHeader(VoiceProtocol.MediaTrackCamera, 0, 5, 0, 1), opened, out int _);
-                bool wrongIndex = cipher.TryOpenMediaFragment(sealedFragment, "sender", new MediaFragmentHeader(VoiceProtocol.MediaTrackCamera, 0, 4, 1, 2), opened, out int _);
+                bool wrongTrack = cipher.TryOpenMediaFragment(sealedFragment, "sender", VoiceProtocol.MediaTrackScreen, 0, 4, 0, 1, opened, out int _);
+                bool wrongFlag = cipher.TryOpenMediaFragment(sealedFragment, "sender", VoiceProtocol.MediaTrackCamera, VoiceProtocol.MediaFlagKeyFrame, 4, 0, 1, opened, out int _);
+                bool wrongFrame = cipher.TryOpenMediaFragment(sealedFragment, "sender", VoiceProtocol.MediaTrackCamera, 0, 5, 0, 1, opened, out int _);
+                bool wrongIndex = cipher.TryOpenMediaFragment(sealedFragment, "sender", VoiceProtocol.MediaTrackCamera, 0, 4, 1, 2, opened, out int _);
 
                 // Assert
                 Assert.False(wrongTrack);

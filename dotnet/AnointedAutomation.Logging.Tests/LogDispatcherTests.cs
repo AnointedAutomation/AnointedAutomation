@@ -3,7 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Logging.Tests

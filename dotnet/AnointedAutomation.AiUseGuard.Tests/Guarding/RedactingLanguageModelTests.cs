@@ -8,6 +8,7 @@ using AnointedAutomation.AiUseGuard;
 using AnointedAutomation.AiUseGuard.Audit;
 using AnointedAutomation.AiUseGuard.Detectors;
 using AnointedAutomation.AiUseGuard.Guarding;
+using AnointedAutomation.AiUseGuard.Redaction;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Xunit;
 
@@ -57,7 +58,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Label, false, new InMemoryAuditSink(), Id));
             using (CancellationTokenSource source = new CancellationTokenSource())
             {
-                await source.CancelAsync();
+                source.Cancel();
 
                 await Assert.ThrowsAsync<OperationCanceledException>(
                     () => model.Complete("Hello.", source.Token));
@@ -178,6 +179,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
                 "{ \"category\": \"counseling\", \"action\": \"block\", \"phrases\": [\"confession\"], \"patterns\": [], \"minHits\": 1 }");
             IDetector[] detectors = new IDetector[] { new CategoryDetector(pack) };
             return new RedactingLanguageModelOptions(
+                new RedactionEngine(),
                 new RedactionPolicy(detectors, MaskingKind.Placeholder),
                 new RedactionAuditor(sink, TestGuards.AuditKey, new FixedTimeProvider()),
                 Id,
@@ -196,6 +198,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             Func<string> correlationIdProvider)
         {
             return new RedactingLanguageModelOptions(
+                new RedactionEngine(),
                 new RedactionPolicy(BuiltInDetectors.All(), style),
                 new RedactionAuditor(sink, TestGuards.AuditKey, new FixedTimeProvider()),
                 correlationIdProvider,

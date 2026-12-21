@@ -11,6 +11,7 @@ namespace AnointedAutomation.Notifications
     /// </summary>
     public sealed class PlaceholderFormatter : INotificationFormatter
     {
+
         private readonly string template;
 
         /// <summary>
@@ -36,7 +37,6 @@ namespace AnointedAutomation.Notifications
 
             this.template = template;
         }
-
         /// <summary>
         /// The channel this formatter produces text for.
         /// </summary>

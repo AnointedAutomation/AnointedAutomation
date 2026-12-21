@@ -79,67 +79,67 @@ namespace AnointedAutomation.Concepts
             Persons = new[] { Father, Son, HolySpirit };
         }
 
+        /// <summary>Gets the reality the Triune God grounds.</summary>
+        public Reality Reality
+        {
+            get;
+        }
+
         /// <summary>Gets the one divine essence, shared whole by every Person.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public DivineCharacter Essence
         {
             get;
         }
 
-        /// <summary>Gets the Father.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public DivinePerson Father
-        {
-            get;
-        }
-
         /// <summary>Gets the ground appropriated to the Father: the living God.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public Grounding Ground
         {
             get;
         }
 
+        /// <summary>Gets the Word, the medium appropriated to the Son.</summary>
+        public Word Word
+        {
+            get;
+        }
+
+        /// <summary>Gets the presence appropriated to the Holy Spirit.</summary>
+        public Presence Presence
+        {
+            get;
+        }
+
+        /// <summary>Gets the Father.</summary>
+        public DivinePerson Father
+        {
+            get;
+        }
+
+        /// <summary>Gets the Son, the Word.</summary>
+        public DivinePerson Son
+        {
+            get;
+        }
+
         /// <summary>Gets the Holy Spirit.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public DivinePerson HolySpirit
         {
             get;
         }
 
         /// <summary>Gets the three Persons in the order of Matthew 28:19.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public System.Collections.Generic.IReadOnlyList<DivinePerson> Persons
         {
             get;
         }
 
-        /// <summary>Gets the presence appropriated to the Holy Spirit.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public Presence Presence
+        /// <summary>
+        /// Whether the three Persons are one God: every Person holds the very same essence instance.
+        /// </summary>
+        /// <returns><c>true</c> when the essence is one.</returns>
+        public bool IsOneEssence()
         {
-            get;
-        }
-
-        /// <summary>Gets the reality the Triune God grounds.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public Reality Reality
-        {
-            get;
-        }
-
-        /// <summary>Gets the Son, the Word.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public DivinePerson Son
-        {
-            get;
-        }
-
-        /// <summary>Gets the Word, the medium appropriated to the Son.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public Word Word
-        {
-            get;
+            return Father.IsSameEssenceAs(Son) && Son.IsSameEssenceAs(HolySpirit);
         }
 
         /// <summary>
@@ -163,15 +163,6 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Whether the three Persons are one God: every Person holds the very same essence instance.
-        /// </summary>
-        /// <returns><c>true</c> when the essence is one.</returns>
-        public bool IsOneEssence()
-        {
-            return Father.IsSameEssenceAs(Son) && Son.IsSameEssenceAs(HolySpirit);
-        }
-
-        /// <summary>
         /// Looks up a Person by kind.
         /// </summary>
         /// <param name="kind">Which Person.</param>
@@ -187,15 +178,6 @@ namespace AnointedAutomation.Concepts
             }
 
             throw new System.ArgumentException("There is no Person of the Godhead of kind " + kind + ".", nameof(kind));
-        }
-
-        /// <summary>
-        /// The Triune God over reality as revealed (<see cref="Reality.Revealed"/>).
-        /// </summary>
-        /// <returns>A <see cref="Trinity"/> over the revealed reality.</returns>
-        public static Trinity Revealed()
-        {
-            return new Trinity(Reality.Revealed());
         }
 
         /// <summary>
@@ -220,6 +202,15 @@ namespace AnointedAutomation.Concepts
         {
             PersonOf(kind);
             return Work(act);
+        }
+
+        /// <summary>
+        /// The Triune God over reality as revealed (<see cref="Reality.Revealed"/>).
+        /// </summary>
+        /// <returns>A <see cref="Trinity"/> over the revealed reality.</returns>
+        public static Trinity Revealed()
+        {
+            return new Trinity(Reality.Revealed());
         }
     }
 }

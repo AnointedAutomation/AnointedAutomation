@@ -13,68 +13,33 @@ namespace AnointedAutomation.Objects.API.Tests
     /// </summary>
     public class UtcDateTimeJsonConverterTests
     {
+        private sealed class Stamped
+        {
+            public DateTime CreatedAt { get; set; }
+            public DateTime? DeletedAt { get; set; }
+            public string Name { get; set; } = "x";
+        }
+
+        #region Write
 
         [Fact]
-        public void Read_Malformed_Throws()
+        public void Write_UtcKind_EndsInZ()
         {
-            Assert.Throws<JsonException>(() =>
-                JsonSerializer.Deserialize<DateTime>("\"not a date\"", JsonCasingConvention.Options));
+            DateTime value = new DateTime(2026, 9, 1, 14, 30, 0, DateTimeKind.Utc);
+
+            string json = JsonSerializer.Serialize(value, JsonCasingConvention.Options);
+
+            Assert.Equal("\"2026-09-01T14:30:00Z\"", json);
         }
 
         [Fact]
-        public void Read_NoDesignator_KeepsDefaultBehavior()
+        public void Write_UnspecifiedKind_TreatedAsUtcAndEndsInZ()
         {
-            DateTime converted = JsonSerializer.Deserialize<DateTime>("\"2026-09-01T14:30:00\"", JsonCasingConvention.Options);
-            DateTime defaultParse = JsonSerializer.Deserialize<DateTime>("\"2026-09-01T14:30:00\"");
+            DateTime value = new DateTime(2026, 9, 1, 14, 30, 0, DateTimeKind.Unspecified);
 
-            Assert.Equal(defaultParse, converted);
-            Assert.Equal(defaultParse.Kind, converted.Kind);
-        }
+            string json = JsonSerializer.Serialize(value, JsonCasingConvention.Options);
 
-
-
-        [Fact]
-        public void Read_ZSuffixed_ReturnsUtcKind()
-        {
-            DateTime value = JsonSerializer.Deserialize<DateTime>("\"2026-09-01T14:30:00Z\"", JsonCasingConvention.Options);
-
-            Assert.Equal(DateTimeKind.Utc, value.Kind);
-            Assert.Equal(new DateTime(2026, 9, 1, 14, 30, 0, DateTimeKind.Utc), value);
-        }
-
-
-
-        [Theory]
-        [InlineData(DateTimeKind.Utc)]
-        [InlineData(DateTimeKind.Unspecified)]
-        public void ToUtc_UtcOrUnspecified_KeepsWallClockAndSetsUtc(DateTimeKind kind)
-        {
-            DateTime value = new DateTime(2026, 1, 2, 3, 4, 5, kind);
-
-            DateTime result = UtcDateTimeJsonConverter.ToUtc(value);
-
-            Assert.Equal(DateTimeKind.Utc, result.Kind);
-            Assert.Equal(value.Ticks, result.Ticks);
-        }
-
-        [Fact]
-        public void Write_DoesNotChangePropertyCasing()
-        {
-            string json = JsonSerializer.Serialize(new Stamped(), JsonCasingConvention.Options);
-
-            Assert.Contains("\"createdAt\"", json);
-            Assert.Contains("\"Name\"", json);
-        }
-
-        [Fact]
-        public void Write_FractionalSeconds_MatchesDefaultUtcFormatting()
-        {
-            DateTime value = new DateTime(2026, 9, 1, 14, 30, 0, 123, DateTimeKind.Utc);
-
-            string converted = JsonSerializer.Serialize(value, JsonCasingConvention.Options);
-            string defaultJson = JsonSerializer.Serialize(value);
-
-            Assert.Equal(defaultJson, converted);
+            Assert.Equal("\"2026-09-01T14:30:00Z\"", json);
         }
 
         [Fact]
@@ -86,6 +51,17 @@ namespace AnointedAutomation.Objects.API.Tests
             string json = JsonSerializer.Serialize(local, JsonCasingConvention.Options);
 
             Assert.Equal("\"2026-09-01T14:30:00Z\"", json);
+        }
+
+        [Fact]
+        public void Write_FractionalSeconds_MatchesDefaultUtcFormatting()
+        {
+            DateTime value = new DateTime(2026, 9, 1, 14, 30, 0, 123, DateTimeKind.Utc);
+
+            string converted = JsonSerializer.Serialize(value, JsonCasingConvention.Options);
+            string defaultJson = JsonSerializer.Serialize(value);
+
+            Assert.Equal(defaultJson, converted);
         }
 
         [Fact]
@@ -104,31 +80,61 @@ namespace AnointedAutomation.Objects.API.Tests
         }
 
         [Fact]
-        public void Write_UnspecifiedKind_TreatedAsUtcAndEndsInZ()
+        public void Write_DoesNotChangePropertyCasing()
         {
-            DateTime value = new DateTime(2026, 9, 1, 14, 30, 0, DateTimeKind.Unspecified);
+            string json = JsonSerializer.Serialize(new Stamped(), JsonCasingConvention.Options);
 
-            string json = JsonSerializer.Serialize(value, JsonCasingConvention.Options);
-
-            Assert.Equal("\"2026-09-01T14:30:00Z\"", json);
+            Assert.Contains("\"createdAt\"", json);
+            Assert.Contains("\"Name\"", json);
         }
 
+        #endregion
+
+        #region Read
 
         [Fact]
-        public void Write_UtcKind_EndsInZ()
+        public void Read_ZSuffixed_ReturnsUtcKind()
         {
-            DateTime value = new DateTime(2026, 9, 1, 14, 30, 0, DateTimeKind.Utc);
+            DateTime value = JsonSerializer.Deserialize<DateTime>("\"2026-09-01T14:30:00Z\"", JsonCasingConvention.Options);
 
-            string json = JsonSerializer.Serialize(value, JsonCasingConvention.Options);
-
-            Assert.Equal("\"2026-09-01T14:30:00Z\"", json);
-        }
-        private sealed class Stamped
-        {
-            public DateTime CreatedAt { get; set; }
-            public DateTime? DeletedAt { get; set; }
-            public string Name { get; set; } = "x";
+            Assert.Equal(DateTimeKind.Utc, value.Kind);
+            Assert.Equal(new DateTime(2026, 9, 1, 14, 30, 0, DateTimeKind.Utc), value);
         }
 
+        [Fact]
+        public void Read_NoDesignator_KeepsDefaultBehavior()
+        {
+            DateTime converted = JsonSerializer.Deserialize<DateTime>("\"2026-09-01T14:30:00\"", JsonCasingConvention.Options);
+            DateTime defaultParse = JsonSerializer.Deserialize<DateTime>("\"2026-09-01T14:30:00\"");
+
+            Assert.Equal(defaultParse, converted);
+            Assert.Equal(defaultParse.Kind, converted.Kind);
+        }
+
+        [Fact]
+        public void Read_Malformed_Throws()
+        {
+            Assert.Throws<JsonException>(() =>
+                JsonSerializer.Deserialize<DateTime>("\"not a date\"", JsonCasingConvention.Options));
+        }
+
+        #endregion
+
+        #region ToUtc
+
+        [Theory]
+        [InlineData(DateTimeKind.Utc)]
+        [InlineData(DateTimeKind.Unspecified)]
+        public void ToUtc_UtcOrUnspecified_KeepsWallClockAndSetsUtc(DateTimeKind kind)
+        {
+            DateTime value = new DateTime(2026, 1, 2, 3, 4, 5, kind);
+
+            DateTime result = UtcDateTimeJsonConverter.ToUtc(value);
+
+            Assert.Equal(DateTimeKind.Utc, result.Kind);
+            Assert.Equal(value.Ticks, result.Ticks);
+        }
+
+        #endregion
     }
 }

@@ -5,7 +5,7 @@
 // implementation from the Mongo namespace, plus the readers that remain Mongo-specific.
 using System;
 using AnointedAutomation.Optimization;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Repository.Mongo.Bson;
 using MongoDB.Bson;
 using Xunit;

@@ -38,16 +38,13 @@ namespace AnointedAutomation.Deliverability.Readiness
             SpamRatePercent = spamRatePercent;
         }
 
+        /// <summary>The sending volume: bulk or not bulk.</summary>
+        public SenderVolume Volume { get; }
+
         /// <summary>The message kind: marketing or transactional.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public MessageKind Kind { get; }
 
         /// <summary>The spam rate from the provider's postmaster tools as a percentage, or null when it is unknown.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public decimal? SpamRatePercent { get; }
-
-        /// <summary>The sending volume: bulk or not bulk.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public SenderVolume Volume { get; }
     }
 }

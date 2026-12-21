@@ -29,8 +29,21 @@ namespace AnointedAutomation.Search.Analysis
         /// <summary>The tokens of <see cref="MainPath"/>.</summary>
         public static List<Token> MainPathTokens(List<Token> tokens)
         {
-            ArgumentNullException.ThrowIfNull(tokens);
-            SortedDictionary<int, List<Token>> byPos = GroupByPosition(tokens);
+            if (tokens == null)
+            {
+                throw new ArgumentNullException(nameof(tokens));
+            }
+            SortedDictionary<int, List<Token>> byPos = new SortedDictionary<int, List<Token>>();
+            foreach (Token t in tokens)
+            {
+                List<Token>? list;
+                if (!byPos.TryGetValue(t.Position, out list))
+                {
+                    list = new List<Token>();
+                    byPos[t.Position] = list;
+                }
+                list.Add(t);
+            }
             List<Token> words = new List<Token>();
             int skipUntil = -1;
             foreach (KeyValuePair<int, List<Token>> pair in byPos)
@@ -39,10 +52,25 @@ namespace AnointedAutomation.Search.Analysis
                 {
                     continue;
                 }
-                Token? chosen = pair.Value.Find(t => t.PositionLength == 1 && t.Type != TokenType.Catenation && t.Type != TokenType.Synonym);
+                Token? chosen = null;
+                foreach (Token t in pair.Value)
+                {
+                    if (t.PositionLength == 1 && t.Type != TokenType.Catenation && t.Type != TokenType.Synonym)
+                    {
+                        chosen = t;
+                        break;
+                    }
+                }
                 if (chosen == null)
                 {
-                    chosen = pair.Value.Find(t => t.Type == TokenType.Catenation);
+                    foreach (Token t in pair.Value)
+                    {
+                        if (t.Type == TokenType.Catenation)
+                        {
+                            chosen = t;
+                            break;
+                        }
+                    }
                     // A catenation that starts glued to the word just taken ("3d-effect": "3", then "deffect"
                     // from the dropped "d") begins inside a word split on a number or case change. Taking it
                     // would swallow the real words after it ("effect"), so the position is skipped instead,
@@ -60,37 +88,6 @@ namespace AnointedAutomation.Search.Analysis
                 skipUntil = chosen.Position + chosen.PositionLength;
             }
             return words;
-        }
-
-        internal static List<Token> FirstAtEachPosition(List<Token> tokens)
-        {
-            List<Token> units = new List<Token>();
-            int lastPos = -1;
-            foreach (Token t in tokens)
-            {
-                if (t.Position != lastPos)
-                {
-                    units.Add(t);
-                    lastPos = t.Position;
-                }
-            }
-            return units;
-        }
-
-        private static SortedDictionary<int, List<Token>> GroupByPosition(List<Token> tokens)
-        {
-            SortedDictionary<int, List<Token>> byPos = new SortedDictionary<int, List<Token>>();
-            foreach (Token t in tokens)
-            {
-                List<Token>? list;
-                if (!byPos.TryGetValue(t.Position, out list))
-                {
-                    list = new List<Token>();
-                    byPos[t.Position] = list;
-                }
-                list.Add(t);
-            }
-            return byPos;
         }
     }
 }

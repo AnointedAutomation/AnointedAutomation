@@ -10,13 +10,11 @@ namespace AnointedAutomation.Shopify;
 /// <summary>Represents a Shopify prerequisite to entitlement quantity ratio.</summary>
 public class PrerequisiteToEntitlementQuantityRatio
 {
-    /// <summary>Gets or sets the entitled quantity.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("entitled_quantity", Order = 1)]
-    public int? EntitledQuantity { get; set; }
-
     /// <summary>Gets or sets the prerequisite quantity.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("prerequisite_quantity", Order = 0)]
+    [JsonProperty("prerequisite_quantity")]
     public int? PrerequisiteQuantity { get; set; }
+
+    /// <summary>Gets or sets the entitled quantity.</summary>
+    [JsonProperty("entitled_quantity")]
+    public int? EntitledQuantity { get; set; }
 }

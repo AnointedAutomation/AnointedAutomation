@@ -2,7 +2,6 @@
 
 // Edited by Takeria Thompson
 using System;
-using System.Linq;
 
 namespace AnointedAutomation.SSO.UI
 {
@@ -31,9 +30,12 @@ namespace AnointedAutomation.SSO.UI
             {
                 return null;
             }
-            if (value.Any(c => c < ' ' || c == '\u007f' || c == '\\'))
+            foreach (char c in value)
             {
-                return null;
+                if (c < ' ' || c == '\u007f' || c == '\\')
+                {
+                    return null;
+                }
             }
             return value;
         }

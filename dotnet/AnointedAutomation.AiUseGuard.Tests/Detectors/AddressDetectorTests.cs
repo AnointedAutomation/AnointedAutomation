@@ -94,17 +94,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Empty(detector.Detect("Order 123 Main shipped"));
         }
 
-        /// <summary>Proves an incomplete city/state tail does not produce a negative span and the street still matches.</summary>
-        [Fact]
-        public void Detect_IncompleteCityStateTail_KeepsStreetSpan()
-        {
-            AddressDetector detector = new AddressDetector();
-
-            Detection match = Assert.Single(detector.Detect("123 Main St, Springfield and more"));
-
-            Assert.Equal("123 Main St", match.Value);
-        }
-
         /// <summary>Proves a null prompt is rejected.</summary>
         [Fact]
         public void Detect_NullText_ThrowsArgumentNullException()

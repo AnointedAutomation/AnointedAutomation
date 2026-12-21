@@ -28,11 +28,11 @@ namespace AnointedAutomation.SSO.UI
     /// </summary>
     public static class AnointedAuthEndpoints
     {
-        /// <summary>The sign-out route, relative to the prefix.</summary>
-        public const string SignOutRoute = "sign-out";
-
         /// <summary>The start route, relative to the prefix.</summary>
         public const string StartRoute = "start";
+
+        /// <summary>The sign-out route, relative to the prefix.</summary>
+        public const string SignOutRoute = "sign-out";
 
         /// <summary>The user-info route, relative to the prefix.</summary>
         public const string UserRoute = "user";
@@ -76,6 +76,71 @@ namespace AnointedAutomation.SSO.UI
             return group;
         }
 
+        /// <summary>Challenges the Anointed scheme, landing on a safe return path afterwards.</summary>
+        /// <param name="context">The request.</param>
+        /// <param name="options">Validated settings.</param>
+        /// <returns>The challenge.</returns>
+        internal static Task StartAsync(HttpContext context, AnointedAuthEndpointOptions options)
+        {
+            string? requested = context.Request.Query[options.ReturnToParam];
+            string target = ResolveReturn(requested, options);
+            AuthenticationProperties properties = new AuthenticationProperties { RedirectUri = target };
+            return context.ChallengeAsync(options.ChallengeScheme, properties);
+        }
+
+        /// <summary>Ends the local session after a CSRF check.</summary>
+        /// <param name="context">The request.</param>
+        /// <param name="options">Validated settings.</param>
+        /// <returns>The response.</returns>
+        internal static async Task SignOutAsync(HttpContext context, AnointedAuthEndpointOptions options)
+        {
+            bool fromScript = context.Request.Headers.ContainsKey(AnointedAuthEndpointOptions.CsrfHeaderName);
+            string? requested = context.Request.Query[options.ReturnToParam];
+            if (!fromScript)
+            {
+                IAntiforgery? antiforgery = context.RequestServices.GetService<IAntiforgery>();
+                if (antiforgery == null || !context.Request.HasFormContentType)
+                {
+                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    return;
+                }
+                if (!await antiforgery.IsRequestValidAsync(context).ConfigureAwait(false))
+                {
+                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    return;
+                }
+                IFormCollection form = await context.Request.ReadFormAsync().ConfigureAwait(false);
+                string? posted = form[options.ReturnToParam];
+                if (posted != null)
+                {
+                    requested = posted;
+                }
+            }
+
+            string target = ResolveReturn(requested, options);
+            await context.SignOutAsync(options.CookieScheme).ConfigureAwait(false);
+            context.Response.Headers.CacheControl = "no-store";
+            if (await ProviderEndSessionAvailableAsync(context, options).ConfigureAwait(false))
+            {
+                AuthenticationProperties properties = new AuthenticationProperties { RedirectUri = target };
+                await context.SignOutAsync(options.ChallengeScheme, properties).ConfigureAwait(false);
+                if (fromScript)
+                {
+                    string? location = context.Response.Headers.Location;
+                    context.Response.Headers.Remove("Location");
+                    context.Response.StatusCode = StatusCodes.Status200OK;
+                    await context.Response.WriteAsJsonAsync(new SignOutRedirect { Redirect = location }).ConfigureAwait(false);
+                }
+                return;
+            }
+            if (fromScript)
+            {
+                context.Response.StatusCode = StatusCodes.Status204NoContent;
+                return;
+            }
+            await Results.LocalRedirect(target).ExecuteAsync(context).ConfigureAwait(false);
+        }
+
         /// <summary>
         /// True when <see cref="AnointedAuthEndpointOptions.SignOutOfProvider"/> is on, the challenge scheme is an OpenID Connect
         /// scheme, and its provider metadata publishes an <c>end_session_endpoint</c>.
@@ -108,83 +173,12 @@ namespace AnointedAutomation.SSO.UI
             return !string.IsNullOrEmpty(configuration.EndSessionEndpoint);
         }
 
-        /// <summary>The safe return target, or the configured default path.</summary>
-        /// <param name="requested">The requested target, possibly null.</param>
-        /// <param name="options">Validated settings.</param>
-        /// <returns>A same-site path.</returns>
-        internal static string ResolveReturn(string? requested, AnointedAuthEndpointOptions options)
+        /// <summary>The JSON a script sign-out gets when the browser must visit the provider to finish signing out.</summary>
+        internal sealed class SignOutRedirect
         {
-            string? safe = AnointedReturnTo.SafeRelativePath(requested);
-            if (safe == null)
-            {
-                return options.DefaultReturnPath;
-            }
-            return safe;
-        }
-
-        /// <summary>Ends the local session after a CSRF check.</summary>
-        /// <param name="context">The request.</param>
-        /// <param name="options">Validated settings.</param>
-        /// <returns>The response.</returns>
-        internal static async Task SignOutAsync(HttpContext context, AnointedAuthEndpointOptions options)
-        {
-            bool fromScript = context.Request.Headers.ContainsKey(AnointedAuthEndpointOptions.CsrfHeaderName);
-            string? requested = context.Request.Query[options.ReturnToParam];
-            if (!fromScript)
-            {
-                IAntiforgery? antiforgery = context.RequestServices.GetService<IAntiforgery>();
-                if (antiforgery == null || !context.Request.HasFormContentType)
-                {
-                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                    return;
-                }
-                if (!await antiforgery.IsRequestValidAsync(context).ConfigureAwait(false))
-                {
-                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                    return;
-                }
-                IFormCollection form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
-                string? posted = form[options.ReturnToParam];
-                if (posted != null)
-                {
-                    requested = posted;
-                }
-            }
-
-            string target = ResolveReturn(requested, options);
-            await context.SignOutAsync(options.CookieScheme).ConfigureAwait(false);
-            context.Response.Headers.CacheControl = "no-store";
-            if (await ProviderEndSessionAvailableAsync(context, options).ConfigureAwait(false))
-            {
-                AuthenticationProperties properties = new AuthenticationProperties { RedirectUri = target };
-                await context.SignOutAsync(options.ChallengeScheme, properties).ConfigureAwait(false);
-                if (fromScript)
-                {
-                    string? location = context.Response.Headers.Location;
-                    context.Response.Headers.Remove("Location");
-                    context.Response.StatusCode = StatusCodes.Status200OK;
-                    await context.Response.WriteAsJsonAsync(new SignOutRedirect { Redirect = location }, context.RequestAborted).ConfigureAwait(false);
-                }
-                return;
-            }
-            if (fromScript)
-            {
-                context.Response.StatusCode = StatusCodes.Status204NoContent;
-                return;
-            }
-            await Results.LocalRedirect(target).ExecuteAsync(context).ConfigureAwait(false);
-        }
-
-        /// <summary>Challenges the Anointed scheme, landing on a safe return path afterwards.</summary>
-        /// <param name="context">The request.</param>
-        /// <param name="options">Validated settings.</param>
-        /// <returns>The challenge.</returns>
-        internal static Task StartAsync(HttpContext context, AnointedAuthEndpointOptions options)
-        {
-            string? requested = context.Request.Query[options.ReturnToParam];
-            string target = ResolveReturn(requested, options);
-            AuthenticationProperties properties = new AuthenticationProperties { RedirectUri = target };
-            return context.ChallengeAsync(options.ChallengeScheme, properties);
+            /// <summary>The provider end-session URL to navigate to.</summary>
+            [System.Text.Json.Serialization.JsonPropertyName("redirect")]
+            public string? Redirect { get; set; }
         }
 
         /// <summary>Writes the signed-in user (or the signed-out answer) as JSON. Never a token.</summary>
@@ -198,15 +192,21 @@ namespace AnointedAutomation.SSO.UI
                 ? AnointedUserInfo.FromPrincipal(result.Principal)
                 : AnointedUserInfo.SignedOut();
             context.Response.Headers.CacheControl = "no-store";
-            await context.Response.WriteAsJsonAsync(info, context.RequestAborted).ConfigureAwait(false);
+            await context.Response.WriteAsJsonAsync(info).ConfigureAwait(false);
         }
 
-        /// <summary>The JSON a script sign-out gets when the browser must visit the provider to finish signing out.</summary>
-        internal sealed class SignOutRedirect
+        /// <summary>The safe return target, or the configured default path.</summary>
+        /// <param name="requested">The requested target, possibly null.</param>
+        /// <param name="options">Validated settings.</param>
+        /// <returns>A same-site path.</returns>
+        internal static string ResolveReturn(string? requested, AnointedAuthEndpointOptions options)
         {
-            /// <summary>The provider end-session URL to navigate to.</summary>
-            [System.Text.Json.Serialization.JsonPropertyName("redirect")]
-            public string? Redirect { get; set; }
+            string? safe = AnointedReturnTo.SafeRelativePath(requested);
+            if (safe == null)
+            {
+                return options.DefaultReturnPath;
+            }
+            return safe;
         }
     }
 }

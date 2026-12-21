@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using AnointedAutomation.Concepts.Reasoning.Language.FreeText;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Concepts.OpenAI.Tests
@@ -121,7 +121,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             (OpenAILanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Success(TestKit.ValidReply));
             using (CancellationTokenSource cancelled = new CancellationTokenSource())
             {
-                await cancelled.CancelAsync();
+                cancelled.Cancel();
 
                 // Act
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.Complete("the prompt", cancelled.Token));
@@ -189,7 +189,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             Task ask = Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None);
 
             // Assert
-            await Assert.ThrowsAsync<InterpretationRejectedException>(() => ask);
+            await Assert.ThrowsAsync<InterpretationRejected>(() => ask);
             Assert.Single(handler.Requests);
         }
 
@@ -564,7 +564,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
 
         private static LanguageReasoner Reasoner(ILanguageModel model)
         {
-            return new LanguageReasoner(model, TimeProvider.System);
+            return new LanguageReasoner(model, new InterpretationParser(), TimeProvider.System);
         }
     }
 }

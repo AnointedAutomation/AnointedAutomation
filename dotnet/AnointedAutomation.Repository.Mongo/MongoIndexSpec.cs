@@ -5,10 +5,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
-using MongoDB.Bson;
-using MongoDB.Driver;
 
 namespace AnointedAutomation.Repository.Mongo
 {
@@ -34,14 +31,14 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Gets whether the field is indexed descending (true) or ascending (false).
-        /// </summary>
-        public bool Descending { get; }
-
-        /// <summary>
         /// Gets the BSON field name to index.
         /// </summary>
         public string Field { get; }
+
+        /// <summary>
+        /// Gets whether the field is indexed descending (true) or ascending (false).
+        /// </summary>
+        public bool Descending { get; }
     }
 
     /// <summary>
@@ -52,6 +49,19 @@ namespace AnointedAutomation.Repository.Mongo
     /// </summary>
     public sealed class MongoIndexSpec
     {
+        /// <summary>
+        /// Initializes a single-field index spec.
+        /// </summary>
+        /// <param name="field">The BSON field name to index.</param>
+        /// <param name="descending">True to index descending; false for ascending.</param>
+        /// <param name="unique">True to enforce uniqueness on the indexed value.</param>
+        /// <param name="expireAfter">TTL for expire-after on a date field, or null for no TTL.</param>
+        /// <param name="name">An explicit index name, or null to derive a deterministic one.</param>
+        public MongoIndexSpec(string field, bool descending = false, bool unique = false, TimeSpan? expireAfter = null, string? name = null)
+            : this(new List<MongoIndexKey> { new MongoIndexKey(field, descending) }, unique, expireAfter, name)
+        {
+        }
+
         /// <summary>
         /// Initializes a composite (or single) index spec from explicit keys.
         /// </summary>
@@ -71,9 +81,12 @@ namespace AnointedAutomation.Repository.Mongo
             {
                 throw new ArgumentException("At least one index key is required.", nameof(keys));
             }
-            if (keys.Any(key => key == null))
+            foreach (MongoIndexKey key in keys)
             {
-                throw new ArgumentException("Index keys must not contain null.", nameof(keys));
+                if (key == null)
+                {
+                    throw new ArgumentException("Index keys must not contain null.", nameof(keys));
+                }
             }
             Keys = keys;
             Unique = unique;
@@ -82,17 +95,14 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Initializes a single-field index spec.
+        /// Gets the index keys, in order.
         /// </summary>
-        /// <param name="field">The BSON field name to index.</param>
-        /// <param name="descending">True to index descending; false for ascending.</param>
-        /// <param name="unique">True to enforce uniqueness on the indexed value.</param>
-        /// <param name="expireAfter">TTL for expire-after on a date field, or null for no TTL.</param>
-        /// <param name="name">An explicit index name, or null to derive a deterministic one.</param>
-        public MongoIndexSpec(string field, bool descending = false, bool unique = false, TimeSpan? expireAfter = null, string? name = null)
-            : this(new List<MongoIndexKey> { new MongoIndexKey(field, descending) }, unique, expireAfter, name)
-        {
-        }
+        public IReadOnlyList<MongoIndexKey> Keys { get; }
+
+        /// <summary>
+        /// Gets whether the index enforces uniqueness.
+        /// </summary>
+        public bool Unique { get; }
 
         /// <summary>
         /// Gets the TTL for expire-after on a date field, or null for no TTL.
@@ -100,19 +110,9 @@ namespace AnointedAutomation.Repository.Mongo
         public TimeSpan? ExpireAfter { get; }
 
         /// <summary>
-        /// Gets the index keys, in order.
-        /// </summary>
-        public IReadOnlyList<MongoIndexKey> Keys { get; }
-
-        /// <summary>
         /// Gets the explicit index name, or null when the deterministic name should be used.
         /// </summary>
         public string? Name { get; }
-
-        /// <summary>
-        /// Gets whether the index enforces uniqueness.
-        /// </summary>
-        public bool Unique { get; }
 
         /// <summary>
         /// Resolves the index name to create: the explicit <see cref="Name"/> when set, otherwise a
@@ -146,27 +146,6 @@ namespace AnointedAutomation.Repository.Mongo
                 builder.Append("_ttl").Append((long)ExpireAfter.Value.TotalSeconds);
             }
             return builder.ToString();
-        }
-
-        internal CreateIndexModel<BsonDocument> ToModel()
-        {
-            IndexKeysDefinitionBuilder<BsonDocument> keysBuilder = Builders<BsonDocument>.IndexKeys;
-            IndexKeysDefinition<BsonDocument>? keys = null;
-            foreach (MongoIndexKey key in Keys)
-            {
-                IndexKeysDefinition<BsonDocument> next = key.Descending
-                    ? keysBuilder.Descending(key.Field)
-                    : keysBuilder.Ascending(key.Field);
-                keys = keys == null ? next : keysBuilder.Combine(keys, next);
-            }
-
-            CreateIndexOptions options = new CreateIndexOptions
-            {
-                Name = ResolveName(),
-                Unique = Unique,
-                ExpireAfter = ExpireAfter
-            };
-            return new CreateIndexModel<BsonDocument>(keys, options);
         }
     }
 }

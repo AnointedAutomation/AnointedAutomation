@@ -16,27 +16,41 @@ namespace AnointedAutomation.DonationReceipts
     /// </summary>
     public sealed class YearEndStatement
     {
-        private readonly IReadOnlyList<ReceiptFinding> _findings;
-        private readonly IReadOnlyList<StatementLine> _lines;
         private readonly IReadOnlyList<MemberTotals> _members;
+        private readonly IReadOnlyList<StatementLine> _lines;
+        private readonly IReadOnlyList<ReceiptFinding> _findings;
 
         /// <summary>Creates a year-end statement. The builder constructs it; a caller reads it.</summary>
         /// <param name="householdId">The household that receives the statement.</param>
         /// <param name="year">The calendar year the statement covers.</param>
-        /// <param name="issuer">Issue date and signing organization.</param>
+        /// <param name="issuedOn">The date the statement was issued, from the caller's clock.</param>
+        /// <param name="organizationName">The legal name of the charity.</param>
+        /// <param name="organizationEin">The charity's employer identification number.</param>
+        /// <param name="signerName">The name of the person who signs the statement, when there is one.</param>
+        /// <param name="signerTitle">The title of the person who signs the statement, when there is one.</param>
         /// <param name="members">The members and their totals, sorted by donor id. The list is copied.</param>
         /// <param name="lines">The gift lines, in date then gift id order. The list is copied.</param>
-        /// <param name="totals">Household totals and gift counts.</param>
+        /// <param name="cashTotalMinor">The cash given by the whole household in integer minor units.</param>
+        /// <param name="deductibleTotalMinor">The deductible part for the whole household in integer minor units.</param>
+        /// <param name="nonCashCount">How many non-cash gifts the household gave in the year.</param>
+        /// <param name="excludedGiftCount">How many of the household's gifts fall outside the year.</param>
         /// <param name="findings">The findings the rules produced. The list is copied.</param>
         /// <exception cref="ArgumentNullException">A required argument is null.</exception>
         /// <exception cref="ArgumentException">The household id is missing, the year is outside 1 to 9999, or a count is negative.</exception>
         internal YearEndStatement(
             string householdId,
             int year,
-            (DateOnly Date, Organization Organization) issuer,
+            DateOnly issuedOn,
+            string organizationName,
+            string organizationEin,
+            string? signerName,
+            string? signerTitle,
             IReadOnlyList<MemberTotals> members,
             IReadOnlyList<StatementLine> lines,
-            (long Cash, long Deductible, int NonCash, int Excluded) totals,
+            long cashTotalMinor,
+            long deductibleTotalMinor,
+            int nonCashCount,
+            int excludedGiftCount,
             IReadOnlyList<ReceiptFinding> findings)
         {
             if (string.IsNullOrWhiteSpace(householdId))
@@ -59,91 +73,6 @@ namespace AnointedAutomation.DonationReceipts
             {
                 throw new ArgumentNullException(nameof(findings));
             }
-            ValidateCounts(totals.NonCash, totals.Excluded);
-
-            HouseholdId = householdId;
-            Year = year;
-            IssuedOn = issuer.Date;
-            OrganizationName = issuer.Organization.LegalName;
-            OrganizationEin = issuer.Organization.Ein;
-            SignerName = issuer.Organization.SignerName;
-            SignerTitle = issuer.Organization.SignerTitle;
-            _members = new List<MemberTotals>(members).AsReadOnly();
-            _lines = new List<StatementLine>(lines).AsReadOnly();
-            CashTotalMinor = totals.Cash;
-            DeductibleTotalMinor = totals.Deductible;
-            NonCashCount = totals.NonCash;
-            ExcludedGiftCount = totals.Excluded;
-            _findings = new List<ReceiptFinding>(findings).AsReadOnly();
-        }
-
-        /// <summary>The cash given by the whole household in integer minor units.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
-        public long CashTotalMinor { get; }
-
-        /// <summary>The part of that cash the household may deduct, after any quid pro quo reductions.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
-        public long DeductibleTotalMinor { get; }
-
-        /// <summary>How many of the household's gifts fall outside the year and were left out.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
-        public int ExcludedGiftCount { get; }
-
-        /// <summary>The findings the rules produced, ordered by code.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(13)]
-        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
-
-        /// <summary>The household that receives the statement.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string HouseholdId { get; }
-
-        /// <summary>The date the statement was issued, from the caller's clock.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public DateOnly IssuedOn { get; }
-
-        /// <summary>The gift lines, in date then gift id order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        public IReadOnlyList<StatementLine> Lines { get { return _lines; } }
-
-        /// <summary>The members and their totals, sorted by donor id.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        public IReadOnlyList<MemberTotals> Members { get { return _members; } }
-
-        /// <summary>How many non-cash gifts the household gave in the year, which has no dollar total.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
-        public int NonCashCount { get; }
-
-        /// <summary>The charity's employer identification number, in <c>NN-NNNNNNN</c> form.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public string OrganizationEin { get; }
-
-        /// <summary>The legal name of the charity.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public string OrganizationName { get; }
-
-        /// <summary>The name of the person who signs the statement, when the organization has one.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        [JsonIgnore]
-        public string? SignerName { get; }
-
-        /// <summary>The title of the person who signs the statement, when the organization has one.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        [JsonIgnore]
-        public string? SignerTitle { get; }
-
-        /// <summary>The calendar year the statement covers.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public int Year { get; }
-
-        /// <summary>Serializes the statement as indented camelCase JSON, with dates as <c>yyyy-MM-dd</c>.</summary>
-        /// <returns>The JSON text. The same statement always produces the same bytes.</returns>
-        public string ToJson()
-        {
-            return ReceiptJson.Serialize(this);
-        }
-
-        private static void ValidateCounts(int nonCashCount, int excludedGiftCount)
-        {
             if (nonCashCount < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(nonCashCount), "A count cannot be negative.");
@@ -152,6 +81,72 @@ namespace AnointedAutomation.DonationReceipts
             {
                 throw new ArgumentOutOfRangeException(nameof(excludedGiftCount), "A count cannot be negative.");
             }
+
+            HouseholdId = householdId;
+            Year = year;
+            IssuedOn = issuedOn;
+            OrganizationName = organizationName;
+            OrganizationEin = organizationEin;
+            SignerName = signerName;
+            SignerTitle = signerTitle;
+            _members = new List<MemberTotals>(members).AsReadOnly();
+            _lines = new List<StatementLine>(lines).AsReadOnly();
+            CashTotalMinor = cashTotalMinor;
+            DeductibleTotalMinor = deductibleTotalMinor;
+            NonCashCount = nonCashCount;
+            ExcludedGiftCount = excludedGiftCount;
+            _findings = new List<ReceiptFinding>(findings).AsReadOnly();
+        }
+
+        /// <summary>The household that receives the statement.</summary>
+        public string HouseholdId { get; }
+
+        /// <summary>The calendar year the statement covers.</summary>
+        public int Year { get; }
+
+        /// <summary>The date the statement was issued, from the caller's clock.</summary>
+        public DateOnly IssuedOn { get; }
+
+        /// <summary>The legal name of the charity.</summary>
+        public string OrganizationName { get; }
+
+        /// <summary>The charity's employer identification number, in <c>NN-NNNNNNN</c> form.</summary>
+        public string OrganizationEin { get; }
+
+        /// <summary>The name of the person who signs the statement, when the organization has one.</summary>
+        [JsonIgnore]
+        public string? SignerName { get; }
+
+        /// <summary>The title of the person who signs the statement, when the organization has one.</summary>
+        [JsonIgnore]
+        public string? SignerTitle { get; }
+
+        /// <summary>The members and their totals, sorted by donor id.</summary>
+        public IReadOnlyList<MemberTotals> Members { get { return _members; } }
+
+        /// <summary>The gift lines, in date then gift id order.</summary>
+        public IReadOnlyList<StatementLine> Lines { get { return _lines; } }
+
+        /// <summary>The cash given by the whole household in integer minor units.</summary>
+        public long CashTotalMinor { get; }
+
+        /// <summary>The part of that cash the household may deduct, after any quid pro quo reductions.</summary>
+        public long DeductibleTotalMinor { get; }
+
+        /// <summary>How many non-cash gifts the household gave in the year, which has no dollar total.</summary>
+        public int NonCashCount { get; }
+
+        /// <summary>How many of the household's gifts fall outside the year and were left out.</summary>
+        public int ExcludedGiftCount { get; }
+
+        /// <summary>The findings the rules produced, ordered by code.</summary>
+        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
+
+        /// <summary>Serializes the statement as indented camelCase JSON, with dates as <c>yyyy-MM-dd</c>.</summary>
+        /// <returns>The JSON text. The same statement always produces the same bytes.</returns>
+        public string ToJson()
+        {
+            return ReceiptJson.Serialize(this);
         }
     }
 }

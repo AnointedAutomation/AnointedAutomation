@@ -12,7 +12,7 @@ namespace AnointedAutomation.Compliance.Tests
     /// <c>Resources/logging-markers.json</c> file at runtime, so no logging-library name has to be written in a C# file,
     /// and the log-PII control must actually use them.
     /// </summary>
-    public sealed class GdprLoggingMarkerTests : IDisposable
+    public class GdprLoggingMarkerTests : IDisposable
     {
         /// <summary>
         /// The throwaway root this test class created, removed when the class is disposed.

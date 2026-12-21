@@ -11,6 +11,8 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public static class WireEncoding
     {
+        private const string Base64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
         /// <summary>
         /// Encodes bytes as padded standard base64.
         /// </summary>
@@ -51,11 +53,54 @@ namespace AnointedAutomation.Cryptography
                 return true;
             }
 
-            if (!TryReadBase64Layout(value, out int padding))
+            int padding = 0;
+            if (value[value.Length - 1] == '=')
+            {
+                padding = 1;
+                if (value.Length > 1 && value[value.Length - 2] == '=')
+                {
+                    padding = 2;
+                }
+            }
+            else if (value.Length > 1 && value[value.Length - 2] == '=')
             {
                 return false;
             }
+
             int dataLength = value.Length - padding;
+            for (int index = 0; index < dataLength; index++)
+            {
+                if (DecodeBase64Character(value[index]) < 0)
+                {
+                    return false;
+                }
+            }
+
+            if (dataLength != value.Length)
+            {
+                for (int index = dataLength; index < value.Length; index++)
+                {
+                    if (value[index] != '=')
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            if (padding == 1)
+            {
+                if ((DecodeBase64Character(value[value.Length - 2]) & 0x03) != 0)
+                {
+                    return false;
+                }
+            }
+            else if (padding == 2)
+            {
+                if ((DecodeBase64Character(value[value.Length - 3]) & 0x0f) != 0)
+                {
+                    return false;
+                }
+            }
 
             byte[] decoded = new byte[(value.Length / 4 * 3) - padding];
             int source = 0;
@@ -172,48 +217,6 @@ namespace AnointedAutomation.Cryptography
 
             return -1;
         }
-
-        private static bool HasCanonicalPadding(string value, int padding)
-        {
-            if (padding == 1)
-            {
-                return (DecodeBase64Character(value[value.Length - 2]) & 0x03) == 0;
-            }
-            if (padding == 2)
-            {
-                return (DecodeBase64Character(value[value.Length - 3]) & 0x0f) == 0;
-            }
-            return true;
-        }
-
-        private static bool TryReadBase64Layout(string value, out int padding)
-        {
-            padding = 0;
-            if (value[value.Length - 1] == '=')
-            {
-                padding = 1;
-                if (value.Length > 1 && value[value.Length - 2] == '=')
-                {
-                    padding = 2;
-                }
-            }
-            else if (value.Length > 1 && value[value.Length - 2] == '=')
-            {
-                return false;
-            }
-
-            int dataLength = value.Length - padding;
-            for (int index = 0; index < dataLength; index++)
-            {
-                if (DecodeBase64Character(value[index]) < 0)
-                {
-                    return false;
-                }
-            }
-
-
-            return HasCanonicalPadding(value, padding);
-        }
     }
 
     /// <summary>
@@ -253,7 +256,7 @@ namespace AnointedAutomation.Cryptography
 
         internal bool TryWriteByteString(ReadOnlySpan<byte> value)
         {
-            if (value.Length > byte.MaxValue || !TryWriteU8((byte)value.Length))
+            if (value.Length > byte.MaxValue || TryWriteU8((byte)value.Length) == false)
             {
                 return false;
             }
@@ -263,7 +266,7 @@ namespace AnointedAutomation.Cryptography
 
         internal bool TryWriteLongByteString(ReadOnlySpan<byte> value)
         {
-            if (!TryWriteU32((uint)value.Length))
+            if (TryWriteU32((uint)value.Length) == false)
             {
                 return false;
             }
@@ -367,7 +370,7 @@ namespace AnointedAutomation.Cryptography
         internal bool TryReadByteString(out ReadOnlySpan<byte> value)
         {
             value = default;
-            if (!TryReadU8(out byte length))
+            if (TryReadU8(out byte length) == false)
             {
                 return false;
             }
@@ -378,7 +381,7 @@ namespace AnointedAutomation.Cryptography
         internal bool TryReadLongByteString(out ReadOnlySpan<byte> value)
         {
             value = default;
-            if (!TryReadU32(out uint length) || length > int.MaxValue)
+            if (TryReadU32(out uint length) == false || length > int.MaxValue)
             {
                 return false;
             }

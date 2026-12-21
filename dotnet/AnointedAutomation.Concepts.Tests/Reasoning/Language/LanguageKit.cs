@@ -42,6 +42,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Reasoning", "Language", "Golden", name)).Replace("\r\n", "\n");
         }
 
+        public static InterpretationParser Parser()
+        {
+            return new InterpretationParser();
+        }
+
         /// <summary>A model that returns a fixed reply and records every prompt it was sent.</summary>
         internal sealed class FakeLanguageModel : ILanguageModel
         {
@@ -52,9 +57,9 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
                 this.reply = reply;
             }
 
-            public string Name => ModelName;
-
             public List<string> Prompts { get; } = new List<string>();
+
+            public string Name => ModelName;
 
             public Task<string> Complete(string prompt, CancellationToken ct)
             {

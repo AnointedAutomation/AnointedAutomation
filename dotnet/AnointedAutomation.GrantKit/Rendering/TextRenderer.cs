@@ -65,38 +65,6 @@ namespace AnointedAutomation.GrantKit.Rendering
             AppendUnderlined(builder, "Over limit", '-');
             ReportText.AppendIdList(builder, summary.OverLimitIds, "  ", "  none");
 
-            WriteDetails(builder, summary);
-
-            return builder.ToString();
-        }
-
-        private static void AppendIndented(StringBuilder builder, string text)
-        {
-            builder.Append("  ");
-            for (int i = 0; i < text.Length; i++)
-            {
-                char current = text[i];
-                builder.Append(current);
-                if (current == '\n')
-                {
-                    builder.Append("  ");
-                }
-            }
-            builder.Append('\n');
-        }
-
-        private static void AppendUnderlined(StringBuilder builder, string title, char underline)
-        {
-            builder.Append(title).Append('\n');
-            for (int i = 0; i < title.Length; i++)
-            {
-                builder.Append(underline);
-            }
-            builder.Append('\n');
-        }
-
-        private static void WriteDetails(StringBuilder builder, ReportSummary summary)
-        {
             builder.Append('\n');
             AppendUnderlined(builder, "Limits", '-');
             if (summary.Limits.Count == 0)
@@ -147,6 +115,33 @@ namespace AnointedAutomation.GrantKit.Rendering
                     builder.Append("  ").Append(summary.Findings[i].ToString()).Append('\n');
                 }
             }
+
+            return builder.ToString();
+        }
+
+        private static void AppendIndented(StringBuilder builder, string text)
+        {
+            builder.Append("  ");
+            for (int i = 0; i < text.Length; i++)
+            {
+                char current = text[i];
+                builder.Append(current);
+                if (current == '\n')
+                {
+                    builder.Append("  ");
+                }
+            }
+            builder.Append('\n');
+        }
+
+        private static void AppendUnderlined(StringBuilder builder, string title, char underline)
+        {
+            builder.Append(title).Append('\n');
+            for (int i = 0; i < title.Length; i++)
+            {
+                builder.Append(underline);
+            }
+            builder.Append('\n');
         }
     }
 }

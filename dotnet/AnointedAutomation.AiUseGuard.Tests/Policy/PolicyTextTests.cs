@@ -18,13 +18,10 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             PolicyText english = PolicyText.English;
 
             ArgumentException error = Assert.Throws<ArgumentException>(() => new PolicyText(
-                new PolicyIntroduction
-                {
-                    Purpose = " ",
-                    Scope = english.Scope,
-                    ApprovedTools = english.ApprovedTools,
-                    DataWeNeverEnter = english.DataWeNeverEnter,
-                },
+                " ",
+                english.Scope,
+                english.ApprovedTools,
+                english.DataWeNeverEnter,
                 english.HumanReview,
                 english.Disclosure,
                 english.IncidentResponse,

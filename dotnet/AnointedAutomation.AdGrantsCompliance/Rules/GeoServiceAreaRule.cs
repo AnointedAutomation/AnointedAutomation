@@ -13,12 +13,12 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// </summary>
     public sealed class GeoServiceAreaRule : AdGrantsRule
     {
-        /// <summary>The fix the finding names.</summary>
-        public const string Fix = "Remove the location or add it to ServiceAreaLocations if you serve it.";
-
         /// <summary>The message of the one Info finding the rule gives when no service area is declared.</summary>
         public const string SkipMessage =
             "Skipped: no ServiceAreaLocations were declared, so targeting breadth was not judged.";
+
+        /// <summary>The fix the finding names.</summary>
+        public const string Fix = "Remove the location or add it to ServiceAreaLocations if you serve it.";
 
         private readonly IReadOnlyList<string> _serviceAreaLocations;
 

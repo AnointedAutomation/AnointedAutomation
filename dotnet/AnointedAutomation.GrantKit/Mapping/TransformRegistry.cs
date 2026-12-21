@@ -14,11 +14,6 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public static class TransformRegistry
     {
-        private const string CurrencyTransform = "currency";
-        private const string DateFormatTransform = "date-format";
-        private const string RoundTransform = "round";
-        private const string TransformPrefix = "The transform '";
-
         private static readonly string[] Names =
         {
             "sum",
@@ -26,9 +21,9 @@ namespace AnointedAutomation.GrantKit.Mapping
             "average",
             "percent",
             "join",
-            DateFormatTransform,
-            RoundTransform,
-            CurrencyTransform,
+            "date-format",
+            "round",
+            "currency",
         };
 
         /// <summary>
@@ -48,8 +43,14 @@ namespace AnointedAutomation.GrantKit.Mapping
         /// <exception cref="ArgumentException"><paramref name="spec"/> names a transform the kit does not know.</exception>
         public static TransformOutcome Apply(TransformSpec spec, IReadOnlyList<JsonElement> values, JsonElement programData)
         {
-            ArgumentNullException.ThrowIfNull(spec);
-            ArgumentNullException.ThrowIfNull(values);
+            if (spec == null)
+            {
+                throw new ArgumentNullException(nameof(spec));
+            }
+            if (values == null)
+            {
+                throw new ArgumentNullException(nameof(values));
+            }
 
             values = Expanded(values);
             if (string.Equals(spec.Name, "sum", StringComparison.Ordinal))
@@ -72,15 +73,15 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 return Join(values, RequiredArgument(spec, "a separator"));
             }
-            if (string.Equals(spec.Name, DateFormatTransform, StringComparison.Ordinal))
+            if (string.Equals(spec.Name, "date-format", StringComparison.Ordinal))
             {
                 return DateFormat(values, RequiredArgument(spec, "a .NET date format"));
             }
-            if (string.Equals(spec.Name, RoundTransform, StringComparison.Ordinal))
+            if (string.Equals(spec.Name, "round", StringComparison.Ordinal))
             {
                 return Round(values, RequiredArgument(spec, "a digit count"));
             }
-            if (string.Equals(spec.Name, CurrencyTransform, StringComparison.Ordinal))
+            if (string.Equals(spec.Name, "currency", StringComparison.Ordinal))
             {
                 return Currency(values, RequiredArgument(spec, "an ISO 4217 code"));
             }
@@ -130,7 +131,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return spec;
             }
 
-            string message = TransformPrefix + text + "' is not valid.";
+            string message = "The transform '" + text + "' is not valid.";
             if (error != null)
             {
                 message = message + " " + error;
@@ -176,7 +177,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 if (argument != null)
                 {
-                    error = TransformPrefix + name + "' takes no argument, not '" + argument + "'.";
+                    error = "The transform '" + name + "' takes no argument, not '" + argument + "'.";
                     return false;
                 }
 
@@ -184,7 +185,83 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return true;
             }
 
-            return TryParseFormat(name, argument, out spec, out error);
+            if (string.Equals(name, "join", StringComparison.Ordinal))
+            {
+                if (argument == null)
+                {
+                    error = "The transform 'join' needs a separator after a colon.";
+                    return false;
+                }
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
+            }
+
+            if (string.Equals(name, "date-format", StringComparison.Ordinal))
+            {
+                if (argument == null || argument.Length == 0)
+                {
+                    error = "The transform 'date-format' needs a .NET date format after a colon.";
+                    return false;
+                }
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
+            }
+
+            if (string.Equals(name, "round", StringComparison.Ordinal))
+            {
+                if (!IsDigitText(argument))
+                {
+                    error = "The transform 'round' needs 0 to 6 digits after a colon, not '"
+                        + Shown(argument) + "'.";
+                    return false;
+                }
+
+                int digits;
+                if (!int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out digits)
+                    || digits > 6)
+                {
+                    error = "The transform 'round' needs 0 to 6 digits after a colon, not '"
+                        + argument + "'.";
+                    return false;
+                }
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
+            }
+
+            if (string.Equals(name, "currency", StringComparison.Ordinal))
+            {
+                if (!IsCurrencyCode(argument))
+                {
+                    error = "The transform 'currency' needs a three-letter upper-case ISO 4217 code after a colon, not '"
+                        + Shown(argument) + "'.";
+                    return false;
+                }
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
+            }
+
+            DataPath? path;
+            string? pathError = null;
+            if (argument == null
+                || argument.Length == 0
+                || !DataPath.TryParse(argument, out path, out pathError)
+                || path == null)
+            {
+                error = "The transform 'percent' needs a path after a colon.";
+                if (pathError != null)
+                {
+                    error = error + " " + pathError;
+                }
+
+                return false;
+            }
+
+            spec = new TransformSpec(name, argument, path);
+            return true;
         }
 
         private static TransformOutcome Average(IReadOnlyList<JsonElement> values)
@@ -218,7 +295,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             if (values.Count > 1)
             {
-                return TypeMismatch(SingleValueMessage(CurrencyTransform, values.Count));
+                return TypeMismatch(SingleValueMessage("currency", values.Count));
             }
 
             decimal number;
@@ -239,7 +316,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             if (values.Count > 1)
             {
-                return TypeMismatch(SingleValueMessage(DateFormatTransform, values.Count));
+                return TypeMismatch(SingleValueMessage("date-format", values.Count));
             }
             if (values[0].ValueKind != JsonValueKind.String)
             {
@@ -423,7 +500,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             if (argument == null)
             {
                 throw new ArgumentException(
-                    TransformPrefix + spec.Name + "' needs " + what + " after a colon.",
+                    "The transform '" + spec.Name + "' needs " + what + " after a colon.",
                     nameof(spec));
             }
 
@@ -438,7 +515,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             if (values.Count > 1)
             {
-                return TypeMismatch(SingleValueMessage(RoundTransform, values.Count));
+                return TypeMismatch(SingleValueMessage("round", values.Count));
             }
 
             decimal number;
@@ -469,7 +546,7 @@ namespace AnointedAutomation.GrantKit.Mapping
 
         private static string SingleValueMessage(string name, int count)
         {
-            return TransformPrefix + name + "' needs exactly one value, not "
+            return "The transform '" + name + "' needs exactly one value, not "
                 + count.ToString(CultureInfo.InvariantCulture) + ".";
         }
 
@@ -515,101 +592,6 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
 
             return element.TryGetDecimal(out number);
-        }
-
-        private static bool TryParseFormat(string name, string? argument, out TransformSpec? spec, out string? error)
-        {
-            error = null;
-            spec = null;
-            if (string.Equals(name, "join", StringComparison.Ordinal))
-            {
-                if (argument == null)
-                {
-                    error = "The transform 'join' needs a separator after a colon.";
-                    return false;
-                }
-
-                spec = new TransformSpec(name, argument, null);
-                return true;
-            }
-
-            if (string.Equals(name, DateFormatTransform, StringComparison.Ordinal))
-            {
-                if (argument == null || argument.Length == 0)
-                {
-                    error = "The transform 'date-format' needs a .NET date format after a colon.";
-                    return false;
-                }
-
-                spec = new TransformSpec(name, argument, null);
-                return true;
-            }
-            return TryParseNumeric(name, argument, out spec, out error);
-        }
-
-        private static bool TryParseNumeric(string name, string? argument, out TransformSpec? spec, out string? error)
-        {
-            error = null;
-            spec = null;
-            if (string.Equals(name, RoundTransform, StringComparison.Ordinal))
-            {
-                if (!IsDigitText(argument))
-                {
-                    error = "The transform 'round' needs 0 to 6 digits after a colon, not '"
-                        + Shown(argument) + "'.";
-                    return false;
-                }
-
-                int digits;
-                if (!int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out digits)
-                    || digits > 6)
-                {
-                    error = "The transform 'round' needs 0 to 6 digits after a colon, not '"
-                        + argument + "'.";
-                    return false;
-                }
-
-                spec = new TransformSpec(name, argument, null);
-                return true;
-            }
-
-            if (string.Equals(name, CurrencyTransform, StringComparison.Ordinal))
-            {
-                if (!IsCurrencyCode(argument))
-                {
-                    error = "The transform 'currency' needs a three-letter upper-case ISO 4217 code after a colon, not '"
-                        + Shown(argument) + "'.";
-                    return false;
-                }
-
-                spec = new TransformSpec(name, argument, null);
-                return true;
-            }
-            return TryParsePercent(name, argument, out spec, out error);
-        }
-
-        private static bool TryParsePercent(string name, string? argument, out TransformSpec? spec, out string? error)
-        {
-            error = null;
-            spec = null;
-            DataPath? path;
-            string? pathError = null;
-            if (argument == null
-                || argument.Length == 0
-                || !DataPath.TryParse(argument, out path, out pathError)
-                || path == null)
-            {
-                error = "The transform 'percent' needs a path after a colon.";
-                if (pathError != null)
-                {
-                    error = error + " " + pathError;
-                }
-
-                return false;
-            }
-
-            spec = new TransformSpec(name, argument, path);
-            return true;
         }
 
         private static bool TrySumOf(IReadOnlyList<JsonElement> values, out decimal total, out string message)

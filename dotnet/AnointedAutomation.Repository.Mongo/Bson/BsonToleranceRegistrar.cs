@@ -10,7 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using MongoDB.Bson.Serialization;
 
 namespace AnointedAutomation.Repository.Mongo.Bson
@@ -68,7 +68,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
                     cm.SetIgnoreExtraElements(true);
                     BsonClassMap.RegisterClassMap(cm);
                 }
-                catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+                catch (Exception ex)
                 {
                     LogMessage.Warning($"BsonToleranceRegistrar.RegisterIgnoreExtraElements: skipping type {mapped.FullName} that could not be automapped", ex);
                 }

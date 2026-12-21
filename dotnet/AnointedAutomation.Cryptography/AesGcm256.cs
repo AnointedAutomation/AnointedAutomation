@@ -2,7 +2,7 @@
 
 using System;
 using System.Security.Cryptography;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Cryptography
 {

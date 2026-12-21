@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using AnointedAutomation.Enums;
-using System.Linq;
 
 namespace AnointedAutomation.Concepts.Reasoning
 {
@@ -24,25 +23,25 @@ namespace AnointedAutomation.Concepts.Reasoning
         /// <summary>The <see cref="ConceptRef.Kind"/> of a <see cref="SinCategory"/>.</summary>
         public const string CategoryKind = "SinCategory";
 
-        /// <summary>The <see cref="ConceptRef.Kind"/> of God's whole character.</summary>
-        public const string CharacterKind = "DivineCharacter";
-
         /// <summary>The <see cref="ConceptRef.Kind"/> of a coarse <see cref="Sin"/>.</summary>
         public const string CoarseSinKind = "CoarseSin";
 
         /// <summary>The <see cref="ConceptRef.Kind"/> of a Scripture reference.</summary>
         public const string ScriptureKind = "Scripture";
 
+        /// <summary>The <see cref="ConceptRef.Kind"/> of God's whole character.</summary>
+        public const string CharacterKind = "DivineCharacter";
+
         private static readonly Lazy<CanonFacts> CanonIndex =
             new Lazy<CanonFacts>(BuildCanon, LazyThreadSafetyMode.ExecutionAndPublication);
 
         private static readonly IReadOnlyList<CanonFact> NoFacts = Array.AsReadOnly(new CanonFact[0]);
 
-        private readonly Dictionary<ConceptRef, DivineAttribute> attributes;
+        private readonly IReadOnlyList<CanonFact> facts;
         private readonly Dictionary<Assertion, CanonFact> byAssertion;
         private readonly Dictionary<(ConceptRef Subject, RelationKind Relation), IReadOnlyList<CanonFact>> bySubject;
         private readonly Dictionary<ConceptRef, MoralConcept> concepts;
-        private readonly IReadOnlyList<CanonFact> facts;
+        private readonly Dictionary<ConceptRef, DivineAttribute> attributes;
 
         /// <summary>
         /// Initializes a new index. Facts with the same assertion merge into one, keeping every distinct reference.
@@ -67,9 +66,12 @@ namespace AnointedAutomation.Concepts.Reasoning
                     order.Add(fact.Assertion);
                 }
 
-                foreach (ScriptureReference reference in fact.Scripture.Where(reference => !references.Contains(reference)))
+                foreach (ScriptureReference reference in fact.Scripture)
                 {
-                    references.Add(reference);
+                    if (!references.Contains(reference))
+                    {
+                        references.Add(reference);
+                    }
                 }
             }
 
@@ -103,11 +105,6 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
-        /// Gets every fact, in build order.
-        /// </summary>
-        public IReadOnlyList<CanonFact> All => facts;
-
-        /// <summary>
         /// Gets the canon index, built once on first use.
         /// </summary>
         public static CanonFacts Canon => CanonIndex.Value;
@@ -119,16 +116,9 @@ namespace AnointedAutomation.Concepts.Reasoning
         public static ConceptRef RevealedCharacter { get; } = new ConceptRef(CharacterKind, "Revealed");
 
         /// <summary>
-        /// Gets the facts about a subject under one relation (empty when there are none).
+        /// Gets every fact, in build order.
         /// </summary>
-        /// <param name="subject">The subject.</param>
-        /// <param name="relation">The relation.</param>
-        /// <returns>The facts, in build order.</returns>
-        public IReadOnlyList<CanonFact> About(ConceptRef subject, RelationKind relation)
-        {
-            ReasoningGuard.NotNull(subject, nameof(subject));
-            return bySubject.TryGetValue((subject, relation), out IReadOnlyList<CanonFact>? found) ? found : NoFacts;
-        }
+        public IReadOnlyList<CanonFact> All => facts;
 
         /// <summary>
         /// Gets the reference to a facet of God's character.
@@ -161,25 +151,15 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
-        /// Finds the facet of God's character a reference names.
+        /// Gets the facts about a subject under one relation (empty when there are none).
         /// </summary>
-        /// <param name="reference">The reference.</param>
-        /// <param name="attribute">The facet, when found.</param>
-        /// <returns>True when the reference names a facet.</returns>
-        public bool TryGetAttribute(ConceptRef reference, [NotNullWhen(true)] out DivineAttribute? attribute)
+        /// <param name="subject">The subject.</param>
+        /// <param name="relation">The relation.</param>
+        /// <returns>The facts, in build order.</returns>
+        public IReadOnlyList<CanonFact> About(ConceptRef subject, RelationKind relation)
         {
-            return attributes.TryGetValue(ReasoningGuard.NotNull(reference, nameof(reference)), out attribute);
-        }
-
-        /// <summary>
-        /// Finds the moral concept (or catalogued sin) a reference names.
-        /// </summary>
-        /// <param name="subject">The reference.</param>
-        /// <param name="concept">The concept, when found.</param>
-        /// <returns>True when the canon knows the concept.</returns>
-        public bool TryGetConcept(ConceptRef subject, [NotNullWhen(true)] out MoralConcept? concept)
-        {
-            return concepts.TryGetValue(ReasoningGuard.NotNull(subject, nameof(subject)), out concept);
+            ReasoningGuard.NotNull(subject, nameof(subject));
+            return bySubject.TryGetValue((subject, relation), out IReadOnlyList<CanonFact>? found) ? found : NoFacts;
         }
 
         /// <summary>
@@ -194,6 +174,28 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
+        /// Finds the moral concept (or catalogued sin) a reference names.
+        /// </summary>
+        /// <param name="subject">The reference.</param>
+        /// <param name="concept">The concept, when found.</param>
+        /// <returns>True when the canon knows the concept.</returns>
+        public bool TryGetConcept(ConceptRef subject, [NotNullWhen(true)] out MoralConcept? concept)
+        {
+            return concepts.TryGetValue(ReasoningGuard.NotNull(subject, nameof(subject)), out concept);
+        }
+
+        /// <summary>
+        /// Finds the facet of God's character a reference names.
+        /// </summary>
+        /// <param name="reference">The reference.</param>
+        /// <param name="attribute">The facet, when found.</param>
+        /// <returns>True when the reference names a facet.</returns>
+        public bool TryGetAttribute(ConceptRef reference, [NotNullWhen(true)] out DivineAttribute? attribute)
+        {
+            return attributes.TryGetValue(ReasoningGuard.NotNull(reference, nameof(reference)), out attribute);
+        }
+
+        /// <summary>
         /// Returns a new index holding these facts plus <paramref name="extra"/>. This index is unchanged.
         /// </summary>
         /// <param name="extra">The facts to add.</param>
@@ -204,54 +206,6 @@ namespace AnointedAutomation.Concepts.Reasoning
             List<CanonFact> combined = new List<CanonFact>(facts);
             combined.AddRange(extra);
             return new CanonFacts(combined, concepts, attributes);
-        }
-
-        /// <summary>
-        /// Adds the context-free facet facts of a concept: what it upholds (and so what God commands)
-        /// and what it violates (and so what God forbids).
-        /// </summary>
-        /// <param name="facts">The facts being built.</param>
-        /// <param name="subject">The concept's reference.</param>
-        /// <param name="concept">The concept.</param>
-        /// <param name="facets">God's facets.</param>
-        /// <param name="grounds">The concept's references.</param>
-        private static void AddFacetFacts(
-            List<CanonFact> facts,
-            ConceptRef subject,
-            MoralConcept concept,
-            IReadOnlyList<DivineAttribute> facets,
-            ScriptureReference[] grounds)
-        {
-            foreach (DivineAttribute facet in facets)
-            {
-                ConceptRef attribute = Attribute(facet);
-                if (concept.Upholds(facet))
-                {
-                    facts.Add(new CanonFact(new Assertion(subject, RelationKind.Upholds, attribute), grounds));
-                    facts.Add(new CanonFact(new Assertion(attribute, RelationKind.Commands, subject), grounds));
-                }
-
-                if (concept.Violates(facet))
-                {
-                    facts.Add(new CanonFact(new Assertion(subject, RelationKind.Violates, attribute), grounds));
-                    facts.Add(new CanonFact(new Assertion(attribute, RelationKind.Forbids, subject), grounds));
-                }
-            }
-        }
-
-        /// <summary>
-        /// Adds one GroundedIn fact per reference, so a concept's Scripture can be looked up by subject.
-        /// </summary>
-        /// <param name="facts">The facts being built.</param>
-        /// <param name="subject">The concept.</param>
-        /// <param name="grounds">Its references.</param>
-        private static void AddGrounding(List<CanonFact> facts, ConceptRef subject, ScriptureReference[] grounds)
-        {
-            foreach (ScriptureReference reference in grounds)
-            {
-                ConceptRef verse = new ConceptRef(ScriptureKind, reference.ToString());
-                facts.Add(new CanonFact(new Assertion(subject, RelationKind.GroundedIn, verse), new[] { reference }));
-            }
         }
 
         /// <summary>
@@ -304,6 +258,54 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
+        /// Adds one GroundedIn fact per reference, so a concept's Scripture can be looked up by subject.
+        /// </summary>
+        /// <param name="facts">The facts being built.</param>
+        /// <param name="subject">The concept.</param>
+        /// <param name="grounds">Its references.</param>
+        private static void AddGrounding(List<CanonFact> facts, ConceptRef subject, ScriptureReference[] grounds)
+        {
+            foreach (ScriptureReference reference in grounds)
+            {
+                ConceptRef verse = new ConceptRef(ScriptureKind, reference.ToString());
+                facts.Add(new CanonFact(new Assertion(subject, RelationKind.GroundedIn, verse), new[] { reference }));
+            }
+        }
+
+        /// <summary>
+        /// Adds the context-free facet facts of a concept: what it upholds (and so what God commands)
+        /// and what it violates (and so what God forbids).
+        /// </summary>
+        /// <param name="facts">The facts being built.</param>
+        /// <param name="subject">The concept's reference.</param>
+        /// <param name="concept">The concept.</param>
+        /// <param name="facets">God's facets.</param>
+        /// <param name="grounds">The concept's references.</param>
+        private static void AddFacetFacts(
+            List<CanonFact> facts,
+            ConceptRef subject,
+            MoralConcept concept,
+            IReadOnlyList<DivineAttribute> facets,
+            ScriptureReference[] grounds)
+        {
+            foreach (DivineAttribute facet in facets)
+            {
+                ConceptRef attribute = Attribute(facet);
+                if (concept.Upholds(facet))
+                {
+                    facts.Add(new CanonFact(new Assertion(subject, RelationKind.Upholds, attribute), grounds));
+                    facts.Add(new CanonFact(new Assertion(attribute, RelationKind.Commands, subject), grounds));
+                }
+
+                if (concept.Violates(facet))
+                {
+                    facts.Add(new CanonFact(new Assertion(subject, RelationKind.Violates, attribute), grounds));
+                    facts.Add(new CanonFact(new Assertion(attribute, RelationKind.Forbids, subject), grounds));
+                }
+            }
+        }
+
+        /// <summary>
         /// Creates one instance of every public, concrete moral concept type with a parameterless
         /// constructor, then adds every catalogued virtue except Love (the catalogued sins are indexed
         /// from the catalog instead). Ordered by type name and then catalog order, so the index is the
@@ -338,9 +340,12 @@ namespace AnointedAutomation.Concepts.Reasoning
                 concepts.Add(created);
             }
 
-            foreach (VirtueId id in VirtueCatalog.All.Select(entry => entry.Id).Where(id => id != VirtueId.Love))
+            foreach (VirtueEntry entry in VirtueCatalog.All)
             {
-                concepts.Add(VirtueCatalog.Concept(id));
+                if (entry.Id != VirtueId.Love)
+                {
+                    concepts.Add(VirtueCatalog.Concept(entry.Id));
+                }
             }
 
             return concepts;

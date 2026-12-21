@@ -12,10 +12,10 @@ namespace AnointedAutomation.Voice.Chat
     public sealed class ChatBundle
     {
         private readonly byte[] _identityKey;
-        private readonly IReadOnlyList<uint> _oneTimePrekeyIds;
-        private readonly IReadOnlyList<byte[]> _oneTimePrekeyPublicKeys;
         private readonly byte[] _signedPrekey;
         private readonly byte[] _signedPrekeySignature;
+        private readonly IReadOnlyList<uint> _oneTimePrekeyIds;
+        private readonly IReadOnlyList<byte[]> _oneTimePrekeyPublicKeys;
 
         /// <summary>Creates a bundle from the values a device publishes.</summary>
         /// <param name="identityKey">The 32 byte identity public key.</param>
@@ -54,46 +54,39 @@ namespace AnointedAutomation.Voice.Chat
         }
 
         /// <summary>The 32 byte Ed25519 identity public key.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public ReadOnlyMemory<byte> IdentityKey
         {
             get { return _identityKey; }
         }
 
+        /// <summary>The device registration id.</summary>
+        public uint RegistrationId { get; }
+
+        /// <summary>The signed prekey id.</summary>
+        public uint SignedPrekeyId { get; }
+
+        /// <summary>The 32 byte signed prekey public key.</summary>
+        public ReadOnlyMemory<byte> SignedPrekey
+        {
+            get { return _signedPrekey; }
+        }
+
+        /// <summary>The 64 byte identity signature over the signed prekey.</summary>
+        public ReadOnlyMemory<byte> SignedPrekeySignature
+        {
+            get { return _signedPrekeySignature; }
+        }
+
         /// <summary>The one-time prekey ids.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IReadOnlyList<uint> OneTimePrekeyIds
         {
             get { return _oneTimePrekeyIds; }
         }
 
         /// <summary>The matching 32 byte one-time prekey public keys.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IReadOnlyList<byte[]> OneTimePrekeyPublicKeys
         {
             get { return _oneTimePrekeyPublicKeys; }
-        }
-
-        /// <summary>The device registration id.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public uint RegistrationId { get; }
-
-        /// <summary>The 32 byte signed prekey public key.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public ReadOnlyMemory<byte> SignedPrekey
-        {
-            get { return _signedPrekey; }
-        }
-
-        /// <summary>The signed prekey id.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public uint SignedPrekeyId { get; }
-
-        /// <summary>The 64 byte identity signature over the signed prekey.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public ReadOnlyMemory<byte> SignedPrekeySignature
-        {
-            get { return _signedPrekeySignature; }
         }
     }
 }

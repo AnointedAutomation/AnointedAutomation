@@ -7,7 +7,7 @@
 
 using System;
 using AnointedAutomation.Optimization;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using MongoDB.Bson;
 using Xunit;
 

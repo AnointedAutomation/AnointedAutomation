@@ -189,7 +189,9 @@ namespace AnointedAutomation.Deliverability.Spf
         /// <returns>True for s, l, o, d, i, p, v, h, c, r or t, in either case.</returns>
         private static bool IsMacroLetter(char c)
         {
-            return "slodipvhcrt".Contains(char.ToLowerInvariant(c));
+            char lower = char.ToLowerInvariant(c);
+            return lower == 's' || lower == 'l' || lower == 'o' || lower == 'd' || lower == 'i' || lower == 'p'
+                || lower == 'v' || lower == 'h' || lower == 'c' || lower == 'r' || lower == 't';
         }
 
         /// <summary>Checks a decimal prefix length.</summary>
@@ -238,45 +240,33 @@ namespace AnointedAutomation.Deliverability.Spf
                 }
 
                 char next = text[i];
-                if ("%_-".Contains(next) || IsMacroLetter(next))
+                if (next == '%' || next == '_' || next == '-')
+                {
+                    i++;
+                    continue;
+                }
+                if (IsMacroLetter(next))
                 {
                     i++;
                     continue;
                 }
                 if (next == '{')
                 {
-                    string? problem = ParseBracedMacro(text, ref i);
+                    int close = text.IndexOf('}', i);
+                    if (close < 0)
+                    {
+                        return "a macro has no closing brace";
+                    }
+                    string? problem = TransformerProblem(text.Substring(i + 1, close - i - 1));
                     if (problem != null)
                     {
                         return problem;
                     }
+                    i = close + 1;
                     continue;
                 }
                 return "a percent sign is followed by " + next;
             }
-            return null;
-        }
-
-        private static SpfTerm? ParseAll(string token, char qualifier, string? value, string? inlineCidr)
-        {
-            return value == null && inlineCidr == null
-                ? new SpfTerm(qualifier, "all", null, null, 0, false, token)
-                : null;
-        }
-
-        private static string? ParseBracedMacro(string text, ref int i)
-        {
-            int close = text.IndexOf('}', i);
-            if (close < 0)
-            {
-                return "a macro has no closing brace";
-            }
-            string? problem = TransformerProblem(text.Substring(i + 1, close - i - 1));
-            if (problem != null)
-            {
-                return problem;
-            }
-            i = close + 1;
             return null;
         }
 
@@ -290,7 +280,7 @@ namespace AnointedAutomation.Deliverability.Spf
             int start = 0;
             char qualifier = '+';
             char first = token[0];
-            if ("+-~?".Contains(first))
+            if (first == '+' || first == '-' || first == '~' || first == '?')
             {
                 qualifier = first;
                 start = 1;
@@ -317,63 +307,123 @@ namespace AnointedAutomation.Deliverability.Spf
             }
             string name = mechanismName.ToLowerInvariant();
 
-            SpfTerm? term = ParseMechanism(token, qualifier, name, hasValue ? value : null, inlineCidr);
-            if (term == null)
+            if (string.Equals(name, "all", StringComparison.Ordinal))
             {
-                syntaxErrors.Add(token);
+                if (hasValue || inlineCidr != null)
+                {
+                    syntaxErrors.Add(token);
+                    return;
+                }
+                terms.Add(new SpfTerm(qualifier, name, null, null, 0, false, token));
                 return;
             }
 
-            terms.Add(term);
-            hasMacro |= term.HasMacro;
-        }
+            if (string.Equals(name, "ip4", StringComparison.Ordinal) || string.Equals(name, "ip6", StringComparison.Ordinal))
+            {
+                bool ipv4 = string.Equals(name, "ip4", StringComparison.Ordinal);
+                IPAddress? address;
+                int prefixLength;
+                if (!hasValue || inlineCidr != null || !TryParseNetwork(value, ipv4, out address, out prefixLength))
+                {
+                    syntaxErrors.Add(token);
+                    return;
+                }
+                terms.Add(new SpfTerm(qualifier, name, null, address, prefixLength, false, token));
+                return;
+            }
 
-        private static SpfTerm? ParseHostTerm(string token, char qualifier, string name, string? value, string? inlineCidr)
-        {
-            string? domain = null;
-            string? cidr = inlineCidr;
-            if (value != null)
+            if (string.Equals(name, "include", StringComparison.Ordinal) || string.Equals(name, "exists", StringComparison.Ordinal))
+            {
+                if (!hasValue || value.Length == 0 || inlineCidr != null || MacroProblem(value) != null)
+                {
+                    syntaxErrors.Add(token);
+                    return;
+                }
+                bool macro = ContainsMacro(value);
+                if (macro)
+                {
+                    hasMacro = true;
+                }
+                terms.Add(new SpfTerm(qualifier, name, value, null, 0, macro, token));
+                return;
+            }
+
+            if (string.Equals(name, "a", StringComparison.Ordinal) || string.Equals(name, "mx", StringComparison.Ordinal))
+            {
+                string? domain = null;
+                string? cidr = inlineCidr;
+                if (hasValue)
+                {
+                    if (inlineCidr != null)
+                    {
+                        syntaxErrors.Add(token);
+                        return;
+                    }
+                    int valueSlash = value.IndexOf('/');
+                    if (valueSlash < 0)
+                    {
+                        domain = value;
+                        cidr = null;
+                    }
+                    else
+                    {
+                        domain = value.Substring(0, valueSlash);
+                        cidr = value.Substring(valueSlash + 1);
+                    }
+                    if (domain.Length == 0)
+                    {
+                        syntaxErrors.Add(token);
+                        return;
+                    }
+                    if (MacroProblem(domain) != null)
+                    {
+                        syntaxErrors.Add(token);
+                        return;
+                    }
+                }
+                if (cidr != null && !CidrValid(cidr))
+                {
+                    syntaxErrors.Add(token);
+                    return;
+                }
+                bool macro = false;
+                if (domain != null && ContainsMacro(domain))
+                {
+                    macro = true;
+                    hasMacro = true;
+                }
+                terms.Add(new SpfTerm(qualifier, name, domain, null, 0, macro, token));
+                return;
+            }
+
+            if (string.Equals(name, "ptr", StringComparison.Ordinal))
             {
                 if (inlineCidr != null)
                 {
-                    return null;
+                    syntaxErrors.Add(token);
+                    return;
                 }
-                int slash = value.IndexOf('/');
-                domain = slash < 0 ? value : value.Substring(0, slash);
-                cidr = slash < 0 ? null : value.Substring(slash + 1);
-                if (domain.Length == 0 || MacroProblem(domain) != null)
+                string? domain = null;
+                bool macro = false;
+                if (hasValue)
                 {
-                    return null;
+                    if (value.Length == 0 || value.IndexOf('/') >= 0 || MacroProblem(value) != null)
+                    {
+                        syntaxErrors.Add(token);
+                        return;
+                    }
+                    domain = value;
+                    if (ContainsMacro(value))
+                    {
+                        macro = true;
+                        hasMacro = true;
+                    }
                 }
+                terms.Add(new SpfTerm(qualifier, "ptr", domain, null, 0, macro, token));
+                return;
             }
-            if (cidr != null && !CidrValid(cidr))
-            {
-                return null;
-            }
-            bool macro = domain != null && ContainsMacro(domain);
-            return new SpfTerm(qualifier, name, domain, null, 0, macro, token);
-        }
 
-        private static SpfTerm? ParseMechanism(string token, char qualifier, string name, string? value, string? inlineCidr)
-        {
-            switch (name)
-            {
-                case "all":
-                    return ParseAll(token, qualifier, value, inlineCidr);
-                case "ip4":
-                case "ip6":
-                    return ParseNetworkTerm(token, qualifier, name, value, inlineCidr);
-                case "include":
-                case "exists":
-                    return ParseRequiredDomain(token, qualifier, name, value, inlineCidr);
-                case "a":
-                case "mx":
-                    return ParseHostTerm(token, qualifier, name, value, inlineCidr);
-                case "ptr":
-                    return ParsePointerTerm(token, qualifier, value, inlineCidr);
-                default:
-                    return null;
-            }
+            syntaxErrors.Add(token);
         }
 
         /// <summary>Parses one <c>name=value</c> modifier.</summary>
@@ -413,38 +463,10 @@ namespace AnointedAutomation.Deliverability.Spf
                 {
                     hasMacro = true;
                 }
+                return;
             }
 
             // Every other modifier is ignored (RFC 7208 section 6).
-        }
-
-        private static SpfTerm? ParseNetworkTerm(string token, char qualifier, string name, string? value, string? inlineCidr)
-        {
-            bool ipv4 = string.Equals(name, "ip4", StringComparison.Ordinal);
-            if (value == null || inlineCidr != null || !TryParseNetwork(value, ipv4, out IPAddress? address, out int prefixLength))
-            {
-                return null;
-            }
-            return new SpfTerm(qualifier, name, null, address, prefixLength, false, token);
-        }
-
-        private static SpfTerm? ParsePointerTerm(string token, char qualifier, string? value, string? inlineCidr)
-        {
-            if (inlineCidr != null || (value != null && (value.Length == 0 || value.Contains('/') || MacroProblem(value) != null)))
-            {
-                return null;
-            }
-            bool macro = value != null && ContainsMacro(value);
-            return new SpfTerm(qualifier, "ptr", value, null, 0, macro, token);
-        }
-
-        private static SpfTerm? ParseRequiredDomain(string token, char qualifier, string name, string? value, string? inlineCidr)
-        {
-            if (string.IsNullOrEmpty(value) || inlineCidr != null || MacroProblem(value) != null)
-            {
-                return null;
-            }
-            return new SpfTerm(qualifier, name, value, null, 0, ContainsMacro(value), token);
         }
 
         /// <summary>Validates the body of a <c>%{...}</c> transformer.</summary>
@@ -464,8 +486,9 @@ namespace AnointedAutomation.Deliverability.Spf
             {
                 char c = body[i];
                 bool numbered = c >= '0' && c <= '9';
-                bool delimiter = ".-+,/_=".Contains(c);
-                if (!numbered && !delimiter && !IsMacroLetter(c))
+                bool delimiter = c == '.' || c == '-' || c == '+' || c == ',' || c == '/' || c == '_' || c == '=';
+                bool reversed = c == 'r' || c == 'R';
+                if (!numbered && !delimiter && !reversed && !IsMacroLetter(c))
                 {
                     return "a macro transformer has the character " + c;
                 }

@@ -22,13 +22,30 @@ namespace AnointedAutomation.A11yAudit.Html
             _allElements = allElements;
         }
 
+        /// <summary>The root <c>html</c> element, synthesized when the source has none.</summary>
+        public HtmlElement Root { get; }
+
         /// <summary>Every element of the page in document order, root first. A template subtree is absent.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<HtmlElement> AllElements { get { return _allElements.AsReadOnly(); } }
 
-        /// <summary>The root <c>html</c> element, synthesized when the source has none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public HtmlElement Root { get; }
+        /// <summary>
+        /// Parses HTML into a tree. Null input throws; any other input parses, because the parser is tolerant of invalid
+        /// markup.
+        /// </summary>
+        /// <param name="html">The page HTML.</param>
+        /// <returns>The parsed page.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="html"/> is null.</exception>
+        public static HtmlDocument Parse(string html)
+        {
+            if (html == null)
+            {
+                throw new ArgumentNullException(nameof(html));
+            }
+
+            HtmlTokenizer tokenizer = new HtmlTokenizer(html);
+            HtmlTreeBuilder builder = new HtmlTreeBuilder();
+            return builder.Build(tokenizer);
+        }
 
         /// <summary>Finds the first element in document order with the given id.</summary>
         /// <param name="id">The id to match, compared ordinal.</param>
@@ -51,25 +68,6 @@ namespace AnointedAutomation.A11yAudit.Html
             }
 
             return null;
-        }
-
-        /// <summary>
-        /// Parses HTML into a tree. Null input throws; any other input parses, because the parser is tolerant of invalid
-        /// markup.
-        /// </summary>
-        /// <param name="html">The page HTML.</param>
-        /// <returns>The parsed page.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="html"/> is null.</exception>
-        public static HtmlDocument Parse(string html)
-        {
-            if (html == null)
-            {
-                throw new ArgumentNullException(nameof(html));
-            }
-
-            HtmlTokenizer tokenizer = new HtmlTokenizer(html);
-            HtmlTreeBuilder builder = new HtmlTreeBuilder();
-            return builder.Build(tokenizer);
         }
     }
 }

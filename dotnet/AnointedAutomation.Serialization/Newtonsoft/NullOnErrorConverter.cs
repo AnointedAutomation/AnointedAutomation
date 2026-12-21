@@ -7,7 +7,7 @@
 // Edited 2026-10-28: each dropped value is logged (type, JSON path, reason) instead of silently becoming null.
 
 using System;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using global::Newtonsoft.Json;
 
 namespace AnointedAutomation.Serialization.Newtonsoft

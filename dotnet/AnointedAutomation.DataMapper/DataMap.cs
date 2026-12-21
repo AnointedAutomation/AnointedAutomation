@@ -181,11 +181,11 @@ namespace AnointedAutomation.DataMapper
         /// </summary>
         internal sealed class ParsedMapping
         {
-            public bool IsRequired;
             public PathSegments SourceSegments;
             public PathSegments TargetSegments;
-            public IValueConverter? Converter;
+            public bool IsRequired;
             public JsonNode? DefaultValue;
+            public IValueConverter? Converter;
         }
 
         /// <summary>
@@ -193,8 +193,8 @@ namespace AnointedAutomation.DataMapper
         /// </summary>
         internal readonly struct PathSegment
         {
-            public readonly bool IsArray;
             public readonly string Name;
+            public readonly bool IsArray;
 
             public PathSegment(string name, bool isArray)
             {
@@ -208,9 +208,9 @@ namespace AnointedAutomation.DataMapper
         /// </summary>
         internal readonly struct PathSegments
         {
-            public readonly int ArraySegmentCount;
             public readonly string OriginalPath;
             public readonly PathSegment[] Segments;
+            public readonly int ArraySegmentCount;
 
             public PathSegments(string originalPath, PathSegment[] segments, int arraySegmentCount)
             {

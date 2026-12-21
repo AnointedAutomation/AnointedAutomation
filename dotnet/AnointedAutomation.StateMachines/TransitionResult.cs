@@ -45,39 +45,33 @@ namespace AnointedAutomation.StateMachines
         }
 
         /// <summary>
-        /// The exception a guard threw, or null when no guard threw.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public Exception? GuardException { get; }
-
-        /// <summary>
-        /// What happened.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public TransitionOutcome Outcome { get; }
-
-        /// <summary>
         /// The state supplied to <see cref="StateMachineDefinition{TState, TTrigger}.Fire"/>.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public TState PreviousState { get; }
 
         /// <summary>
         /// The state after the trigger; equal to <see cref="PreviousState"/> when the state is unchanged.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public TState ResultingState { get; }
-
-        /// <summary>
-        /// The id of the matched transition, or null when no transition matched.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public string? TransitionId { get; }
 
         /// <summary>
         /// The trigger that was fired.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public TTrigger Trigger { get; }
+
+        /// <summary>
+        /// What happened.
+        /// </summary>
+        public TransitionOutcome Outcome { get; }
+
+        /// <summary>
+        /// The id of the matched transition, or null when no transition matched.
+        /// </summary>
+        public string? TransitionId { get; }
+
+        /// <summary>
+        /// The exception a guard threw, or null when no guard threw.
+        /// </summary>
+        public Exception? GuardException { get; }
     }
 }

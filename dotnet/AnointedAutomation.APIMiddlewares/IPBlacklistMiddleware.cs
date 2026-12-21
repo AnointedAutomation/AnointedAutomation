@@ -6,7 +6,7 @@
 using AnointedAutomation.APIMiddleware.BotDefense;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Concurrent;
@@ -97,7 +97,7 @@ namespace AnointedAutomation.APIMiddleware
         /// <returns>A task representing the asynchronous operation.</returns>
         public async Task InvokeAsync(HttpContext context)
         {
-            string clientIP = ApiUtility.GetClientPublicIPAddress(context);
+            string clientIP = APIUtility.GetClientPublicIPAddress(context);
 
             if (IPBlacklist.IsIPBlocked(clientIP))
             {
@@ -108,7 +108,7 @@ namespace AnointedAutomation.APIMiddleware
                     if (TrustedCallerResolver.FirstIpBlacklistBypass(context))
                     {
                         AddLog(LogMessage.Warning(
-                            "IPBlacklist: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
+                            "IPBlacklist: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
                     }
                     await _next(context);
                     return;

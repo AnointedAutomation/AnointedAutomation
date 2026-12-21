@@ -17,94 +17,76 @@ namespace AnointedAutomation.Objects.Reddit
     /// </summary>
     public class RedditUser
     {
-        /// <summary>The user's comment karma.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        [JsonProperty("comment_karma", Order = 5)]
-        public int? CommentKarma { get; set; }
+        /// <summary>ID of the account; prepend <c>t2_</c> to get the fullname.</summary>
+        [JsonProperty("id")]
+        public string? Id { get; set; }
+
+        /// <summary>The account's username.</summary>
+        [JsonProperty("name")]
+        public string? Name { get; set; }
 
         /// <summary>Creation time, epoch seconds (local server time).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [JsonProperty("created", Order = 2)]
+        [JsonProperty("created")]
         public double? Created { get; set; }
 
         /// <summary>Creation time, epoch seconds UTC.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [JsonProperty("created_utc", Order = 3)]
+        [JsonProperty("created_utc")]
         public double? CreatedUtc { get; set; }
 
-        /// <summary>Whether the user has unread mail.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(13)]
-        [JsonProperty("has_mail", Order = 13)]
-        public bool? HasMail { get; set; }
+        /// <summary>The user's link karma.</summary>
+        [JsonProperty("link_karma")]
+        public int? LinkKarma { get; set; }
 
-        /// <summary>Whether the user has unread mod mail.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(14)]
-        [JsonProperty("has_mod_mail", Order = 14)]
-        public bool? HasModMail { get; set; }
+        /// <summary>The user's comment karma.</summary>
+        [JsonProperty("comment_karma")]
+        public int? CommentKarma { get; set; }
 
-        /// <summary>Whether the user has provided an email address and got it verified (the address itself is never returned).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
-        [JsonProperty("has_verified_email", Order = 10)]
-        public bool? HasVerifiedEmail { get; set; }
-
-        /// <summary>The user's avatar image URL.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(16)]
-        [JsonProperty("icon_img", Order = 16)]
-        public string? IconImg { get; set; }
-
-        /// <summary>ID of the account; prepend <c>t2_</c> to get the fullname.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [JsonProperty("id", Order = 0)]
-        public string? Id { get; set; }
-
-        /// <summary>Number of unread messages in the inbox.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(15)]
-        [JsonProperty("inbox_count", Order = 15)]
-        public int? InboxCount { get; set; }
-
-        /// <summary>Whether this account is a Reddit employee.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
-        [JsonProperty("is_employee", Order = 9)]
-        public bool? IsEmployee { get; set; }
+        /// <summary>The user's total karma.</summary>
+        [JsonProperty("total_karma")]
+        public int? TotalKarma { get; set; }
 
         /// <summary>Reddit gold status.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        [JsonProperty("is_gold", Order = 7)]
+        [JsonProperty("is_gold")]
         public bool? IsGold { get; set; }
 
         /// <summary>Whether this account moderates any subreddits.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        [JsonProperty("is_mod", Order = 8)]
+        [JsonProperty("is_mod")]
         public bool? IsMod { get; set; }
 
-        /// <summary>The user's link karma.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        [JsonProperty("link_karma", Order = 4)]
-        public int? LinkKarma { get; set; }
+        /// <summary>Whether this account is a Reddit employee.</summary>
+        [JsonProperty("is_employee")]
+        public bool? IsEmployee { get; set; }
 
-        /// <summary>The account's username.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [JsonProperty("name", Order = 1)]
-        public string? Name { get; set; }
-
-        /// <summary>Whether this account is set to be over 18.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
-        [JsonProperty("over_18", Order = 12)]
-        public bool? Over18 { get; set; }
-
-        /// <summary>The user's Snoovatar image URL, when one is set.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(17)]
-        [JsonProperty("snoovatar_img", Order = 17)]
-        public string? SnoovatarImg { get; set; }
-
-        /// <summary>The user's total karma.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        [JsonProperty("total_karma", Order = 6)]
-        public int? TotalKarma { get; set; }
+        /// <summary>Whether the user has provided an email address and got it verified (the address itself is never returned).</summary>
+        [JsonProperty("has_verified_email")]
+        public bool? HasVerifiedEmail { get; set; }
 
         /// <summary>Whether the account is verified.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
-        [JsonProperty("verified", Order = 11)]
+        [JsonProperty("verified")]
         public bool? Verified { get; set; }
+
+        /// <summary>Whether this account is set to be over 18.</summary>
+        [JsonProperty("over_18")]
+        public bool? Over18 { get; set; }
+
+        /// <summary>Whether the user has unread mail.</summary>
+        [JsonProperty("has_mail")]
+        public bool? HasMail { get; set; }
+
+        /// <summary>Whether the user has unread mod mail.</summary>
+        [JsonProperty("has_mod_mail")]
+        public bool? HasModMail { get; set; }
+
+        /// <summary>Number of unread messages in the inbox.</summary>
+        [JsonProperty("inbox_count")]
+        public int? InboxCount { get; set; }
+
+        /// <summary>The user's avatar image URL.</summary>
+        [JsonProperty("icon_img")]
+        public string? IconImg { get; set; }
+
+        /// <summary>The user's Snoovatar image URL, when one is set.</summary>
+        [JsonProperty("snoovatar_img")]
+        public string? SnoovatarImg { get; set; }
     }
 }

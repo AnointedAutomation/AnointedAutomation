@@ -23,7 +23,10 @@ namespace AnointedAutomation.Deliverability.Dkim
         /// <exception cref="ArgumentNullException"><paramref name="der"/> is null.</exception>
         internal static int? ReadRsaModulusBits(byte[] der)
         {
-            ArgumentNullException.ThrowIfNull(der);
+            if (der == null)
+            {
+                throw new ArgumentNullException(nameof(der));
+            }
 
             int offset = 0;
             if (!TryReadTlv(der, ref offset, der.Length, out byte outerTag, out int outerStart, out int outerEnd))
@@ -50,7 +53,74 @@ namespace AnointedAutomation.Deliverability.Dkim
                 return null;
             }
 
-            return UsesRsa(der, firstStart, firstEnd) ? ReadBitString(der, firstEnd, outerEnd) : null;
+            int algorithm = firstStart;
+            if (!TryReadTlv(der, ref algorithm, firstEnd, out byte oidTag, out int oidStart, out int oidEnd))
+            {
+                return null;
+            }
+            if (oidTag != 0x06 || !MatchesOid(der, oidStart, oidEnd))
+            {
+                return null;
+            }
+            if (algorithm < firstEnd)
+            {
+                if (!TryReadTlv(der, ref algorithm, firstEnd, out byte nullTag, out int nullStart, out int nullEnd))
+                {
+                    return null;
+                }
+                if (nullTag != 0x05 || nullEnd != nullStart || algorithm != firstEnd)
+                {
+                    return null;
+                }
+            }
+            if (firstEnd >= outerEnd)
+            {
+                return null;
+            }
+
+            int bitString = firstEnd;
+            if (!TryReadTlv(der, ref bitString, outerEnd, out byte bitTag, out int bitStart, out int bitEnd))
+            {
+                return null;
+            }
+            if (bitTag != 0x03 || bitEnd - bitStart < 2 || bitString != outerEnd)
+            {
+                return null;
+            }
+            if (der[bitStart] != 0)
+            {
+                return null;
+            }
+
+            int key = bitStart + 1;
+            if (!TryReadTlv(der, ref key, bitEnd, out byte keyTag, out int keyStart, out int keyEnd))
+            {
+                return null;
+            }
+            if (keyTag != 0x30 || key != bitEnd)
+            {
+                return null;
+            }
+
+            int rsa = keyStart;
+            if (!TryReadTlv(der, ref rsa, keyEnd, out byte modulusTag, out int modulusStart, out int modulusEnd))
+            {
+                return null;
+            }
+            if (modulusTag != 0x02)
+            {
+                return null;
+            }
+            if (!TryReadTlv(der, ref rsa, keyEnd, out byte exponentTag, out int exponentStart, out int exponentEnd))
+            {
+                return null;
+            }
+            if (exponentTag != 0x02 || exponentEnd <= exponentStart || rsa != keyEnd)
+            {
+                return null;
+            }
+
+            return ModulusBits(der, modulusStart, modulusEnd);
         }
 
         /// <summary>Compares a DER OBJECT IDENTIFIER value with the rsaEncryption OID body.</summary>
@@ -98,63 +168,6 @@ namespace AnointedAutomation.Deliverability.Dkim
                 first = (byte)(first << 1);
             }
             return bits;
-        }
-
-        private static int? ReadBitString(byte[] der, int firstEnd, int outerEnd)
-        {
-            if (firstEnd >= outerEnd)
-            {
-                return null;
-            }
-
-            int bitString = firstEnd;
-            if (!TryReadTlv(der, ref bitString, outerEnd, out byte bitTag, out int bitStart, out int bitEnd))
-            {
-                return null;
-            }
-            if (bitTag != 0x03 || bitEnd - bitStart < 2 || bitString != outerEnd)
-            {
-                return null;
-            }
-            if (der[bitStart] != 0)
-            {
-                return null;
-            }
-
-            return ReadKey(der, bitStart, bitEnd);
-        }
-
-        private static int? ReadKey(byte[] der, int bitStart, int bitEnd)
-        {
-            int key = bitStart + 1;
-            if (!TryReadTlv(der, ref key, bitEnd, out byte keyTag, out int keyStart, out int keyEnd))
-            {
-                return null;
-            }
-            if (keyTag != 0x30 || key != bitEnd)
-            {
-                return null;
-            }
-
-            int rsa = keyStart;
-            if (!TryReadTlv(der, ref rsa, keyEnd, out byte modulusTag, out int modulusStart, out int modulusEnd))
-            {
-                return null;
-            }
-            if (modulusTag != 0x02)
-            {
-                return null;
-            }
-            if (!TryReadTlv(der, ref rsa, keyEnd, out byte exponentTag, out int exponentStart, out int exponentEnd))
-            {
-                return null;
-            }
-            if (exponentTag != 0x02 || exponentEnd <= exponentStart || rsa != keyEnd)
-            {
-                return null;
-            }
-
-            return ModulusBits(der, modulusStart, modulusEnd);
         }
 
         /// <summary>Reads one DER tag, length and value window.</summary>
@@ -215,31 +228,6 @@ namespace AnointedAutomation.Deliverability.Dkim
             start = offset;
             stop = offset + length;
             offset = stop;
-            return true;
-        }
-
-        private static bool UsesRsa(byte[] der, int firstStart, int firstEnd)
-        {
-            int algorithm = firstStart;
-            if (!TryReadTlv(der, ref algorithm, firstEnd, out byte oidTag, out int oidStart, out int oidEnd))
-            {
-                return false;
-            }
-            if (oidTag != 0x06 || !MatchesOid(der, oidStart, oidEnd))
-            {
-                return false;
-            }
-            if (algorithm < firstEnd)
-            {
-                if (!TryReadTlv(der, ref algorithm, firstEnd, out byte nullTag, out int nullStart, out int nullEnd))
-                {
-                    return false;
-                }
-                if (nullTag != 0x05 || nullEnd != nullStart || algorithm != firstEnd)
-                {
-                    return false;
-                }
-            }
             return true;
         }
     }

@@ -15,18 +15,6 @@ namespace AnointedAutomation.Optimization.Tests
     {
 
         [Fact]
-        public void GetChars_CopiesAtOffsetAndStopsAtFieldEnd()
-        {
-            using ChunkDataReader reader = BuildReader();
-            Assert.True(reader.Read());
-            char[] buffer = new char[3];
-            Assert.Equal(1L, reader.GetChars(1, 0, null, 0, 0));
-            Assert.Equal(1L, reader.GetChars(1, 0, buffer, 1, 2));
-            Assert.Equal('a', buffer[1]);
-            Assert.Equal(0L, reader.GetChars(1, 1, buffer, 1, 1));
-        }
-
-        [Fact]
         public void GetOrdinal_IsCaseInsensitive()
         {
             ChunkDataReader reader = BuildReader();

@@ -40,7 +40,7 @@ namespace AnointedAutomation.Algorithms.Ranges
                     nameof(max));
             }
 
-            return Math.Clamp(value, min, max);
+            return value < min ? min : value > max ? max : value;
         }
 
         /// <summary>

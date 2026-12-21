@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.DataQuality;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.DataQuality.Tests

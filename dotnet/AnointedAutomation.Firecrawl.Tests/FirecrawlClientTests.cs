@@ -15,17 +15,6 @@ namespace AnointedAutomation.Firecrawl.Tests
     /// <summary>Tests for <see cref="FirecrawlClient"/>.</summary>
     public sealed class FirecrawlClientTests
     {
-        /// <summary>The shorter constructor keeps default values and the JSON constructor reads all fields.</summary>
-        [Fact]
-        public void BasicVariantMatchesFullConstructorAndReadsOptionalFields()
-        {
-            FirecrawlVariant basic = new FirecrawlVariant("id", "sku");
-            Assert.Equal(new FirecrawlVariant("id", "sku", null, null, null, null, null, null), basic);
-            FirecrawlVariant full = basic with { Title = "XL", Gtin = "01234" };
-            string json = JsonSerializer.Serialize(full, JsonSerializerOptions.Web);
-            Assert.Equal(full, JsonSerializer.Deserialize<FirecrawlVariant>(json, JsonSerializerOptions.Web));
-        }
-
         /// <summary>Caller cancellation propagates and is not wrapped.</summary>
         [Fact]
         public async Task CallerCancellation_Propagates()

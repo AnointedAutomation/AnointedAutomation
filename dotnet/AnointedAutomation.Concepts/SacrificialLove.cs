@@ -43,7 +43,7 @@ namespace AnointedAutomation.Concepts
         /// (John 15:13), otherwise fall through to agape's full behavior tree.
         /// </summary>
         /// <returns>The root of sacrificial love's decision tree.</returns>
-        protected override IBehaviorNode BuildBehavior()
+        protected override BehaviorNode BuildBehavior()
         {
             return new Selector(
                 new Sequence(Condition.For(new MortalPeril()), new Deed(LayDownLife())),

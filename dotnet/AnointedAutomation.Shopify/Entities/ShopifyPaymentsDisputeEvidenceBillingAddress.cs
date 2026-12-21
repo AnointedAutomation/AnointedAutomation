@@ -18,49 +18,42 @@ public class ShopifyPaymentsDisputeEvidenceAddress
     /// <summary>
     /// The street address of the shipping / billing location.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("address1", Order = 0)]
+    [JsonProperty("address1")]
     public string? Address1 { get; set; }
 
     /// <summary>
     /// The second line of the address. Typically the number of the apartment, suite, or unit.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("address2", Order = 1)]
+    [JsonProperty("address2")]
     public string? Address2 { get; set; }
 
     /// <summary>
     /// The city of the shipping / billing location.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("city", Order = 2)]
+    [JsonProperty("city")]
     public string? City { get; set; }
+
+    /// <summary>
+    /// The zip code of the shipping / billing location.
+    /// </summary>
+    [JsonProperty("zip")]
+    public string? Zip { get; set; }
 
     /// <summary>
     /// (Required) The two-letter country code (ISO 3166-1 alpha-2 format) of the shipping / billing location.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-    [JsonProperty("country_code", Order = 4)]
+    [JsonProperty("country_code")]
     public string? CountryCode { get; set; }
 
     /// <summary>
     /// The province of the shipping / billing location.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-    [JsonProperty("province", Order = 5)]
+    [JsonProperty("province")]
     public string? Province { get; set; }
 
     /// <summary>
     /// The province code of the shipping / billing location.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-    [JsonProperty("province_code", Order = 6)]
+    [JsonProperty("province_code")]
     public string? ProvinceCode { get; set; }
-
-    /// <summary>
-    /// The zip code of the shipping / billing location.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-    [JsonProperty("zip", Order = 3)]
-    public string? Zip { get; set; }
 }

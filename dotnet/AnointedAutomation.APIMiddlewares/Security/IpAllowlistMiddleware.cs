@@ -5,7 +5,7 @@ using System;
 using System.Net;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.AspNetCore.Http;
 
 namespace AnointedAutomation.APIMiddleware.Security
@@ -63,7 +63,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "IpAllowlist blocked " + ip + " " + ApiUtility.DescribeRequest(context) + ": " + matchedRule + "."));
+                "IpAllowlist blocked " + ip + " " + APIUtility.DescribeRequest(context) + ": " + matchedRule + "."));
         }
     }
 }

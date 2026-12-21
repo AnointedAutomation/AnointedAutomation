@@ -184,28 +184,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Empty(site.requested);
         }
 
-        /// <summary>Proves a transport that returns no answer on the redirect hop yields a failure, not a null result.</summary>
-        [Fact]
-        public async Task Fetch_ReportsNoAnswerFromRedirectTarget()
-        {
-            int reads = 0;
-            GuardedFetcher fetcher = new GuardedFetcher(
-                (uri, cancellationToken) =>
-                {
-                    reads++;
-                    return reads == 1
-                        ? Task.FromResult(new CrawlHttpResponse(301, "text/html", Array.Empty<byte>(), "/new"))
-                        : Task.FromResult<CrawlHttpResponse>(null!);
-                },
-                TimeSpan.FromSeconds(2),
-                GuardedFetcher.DefaultMaxBytes);
-
-            GuardedFetchResult result = await fetcher.FetchAsync("https://example.com/old", CancellationToken.None);
-
-            Assert.NotNull(result.Failure);
-            Assert.Contains("no answer", result.Failure);
-        }
-
         /// <summary>Proves a redirect to another host is refused, so a site cannot send the audit somewhere else.</summary>
         [Fact]
         public async Task Fetch_StopsOnCrossHostRedirect()

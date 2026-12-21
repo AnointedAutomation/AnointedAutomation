@@ -465,7 +465,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
         private static TemplateField BankField(string id, bool required, string tag)
         {
-            return new TemplateField(id, id, FieldType.Text, required, (null, tag, null), null);
+            return new TemplateField(id, id, FieldType.Text, required, null, tag, null, null);
         }
 
         private static DateTimeOffset Day(int year, int month, int day)
@@ -480,7 +480,7 @@ namespace AnointedAutomation.GrantKit.Tests
             string? transform,
             Limit? limit)
         {
-            return new TemplateField(id, id, FieldType.Text, required, (source, null, transform), limit);
+            return new TemplateField(id, id, FieldType.Text, required, source, null, transform, limit);
         }
 
         private static ReportMapper Mapper(IAnswerBankStore store)

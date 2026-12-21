@@ -6,14 +6,14 @@ using Xunit;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using System;
 using System.Linq;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.Objects
 {
     [Collection("Sequential")]
-    public sealed class IPBlacklistTests : IDisposable
+    public class IPBlacklistTests : IDisposable
     {
         public IPBlacklistTests()
         {
@@ -66,7 +66,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         [Theory]
         [InlineData("10.1.2.3")]
         [InlineData("100.64.0.5")]
-        [InlineData(ApiUtility.UnknownClientIp)]
+        [InlineData(APIUtility.UnknownClientIp)]
         public void AddBannedIP_RefusesNonPublicOrUnknownAddressAndLogsRefusal(string ip)
         {
             // Arrange
@@ -411,7 +411,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
                 new BannedIP("loopback", "127.0.0.1", null, "loopback from a shared list"),
                 new BannedIP("private", "10.0.0.5", null, "private address from a shared list"),
                 new BannedIP("loopback6", null, "::1", "IPv6 loopback from a shared list"),
-                new BannedIP("unknown", ApiUtility.UnknownClientIp, null, "unknown placeholder"),
+                new BannedIP("unknown", APIUtility.UnknownClientIp, null, "unknown placeholder"),
                 new BannedIP("public", "203.0.113.60", null, "real ban")
             });
 
@@ -419,7 +419,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             Assert.False(IPBlacklist.IsIPBlocked("127.0.0.1"));
             Assert.False(IPBlacklist.IsIPBlocked("10.0.0.5"));
             Assert.False(IPBlacklist.IsIPBlocked("::1"));
-            Assert.False(IPBlacklist.IsIPBlocked(ApiUtility.UnknownClientIp));
+            Assert.False(IPBlacklist.IsIPBlocked(APIUtility.UnknownClientIp));
             Assert.True(IPBlacklist.IsIPBlocked("203.0.113.60"));
         }
     }

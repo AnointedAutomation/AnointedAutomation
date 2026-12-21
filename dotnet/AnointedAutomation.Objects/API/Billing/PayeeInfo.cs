@@ -14,6 +14,24 @@ namespace AnointedAutomation.Objects.Billing
     public class PayeeInfo
     {
         /// <summary>
+        /// Gets or sets the client identifier.
+        /// </summary>
+        [DataMember(Name = "client_id")]
+        public string? ClientId;
+
+        /// <summary>
+        /// Gets or sets the payee's email address.
+        /// </summary>
+        [DataMember(Name = "email_address")]
+        public string? Email;
+
+        /// <summary>
+        /// Gets or sets the merchant identifier.
+        /// </summary>
+        [DataMember(Name = "merchant_id")]
+        public string? MerchantId;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="PayeeInfo"/> class.
         /// </summary>
         public PayeeInfo()
@@ -32,23 +50,5 @@ namespace AnointedAutomation.Objects.Billing
             Email = email;
             MerchantId = merchantId;
         }
-
-        /// <summary>
-        /// Gets or sets the client identifier.
-        /// </summary>
-        [DataMember(Name = "client_id")]
-        public string? ClientId { get; set; }
-
-        /// <summary>
-        /// Gets or sets the payee's email address.
-        /// </summary>
-        [DataMember(Name = "email_address")]
-        public string? Email { get; set; }
-
-        /// <summary>
-        /// Gets or sets the merchant identifier.
-        /// </summary>
-        [DataMember(Name = "merchant_id")]
-        public string? MerchantId { get; set; }
     }
 }

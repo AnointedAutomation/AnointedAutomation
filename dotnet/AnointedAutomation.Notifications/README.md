@@ -59,7 +59,7 @@ RouteResolution route = RouteResolver.Resolve(
 | `RecipientPreferences` | Recipient id, preferred channels in order and excluded channels. |
 | `RouteResolver` | Resolves one channel: preferred first, then fallback, skipping exclusions and unavailable channels, duplicates removed keeping first. |
 | `RouteResolution` | The resolved `Channel`, its `RouteOutcome` and the `Considered` channels. |
-| `RouteOutcome` | `Unknown` (not determined, never returned by the resolver), `Preferred`, `Fallback` or `NoEligibleChannel`. |
+| `RouteOutcome` | `Preferred`, `Fallback` or `NoEligibleChannel`. |
 
 ## Failure behavior
 

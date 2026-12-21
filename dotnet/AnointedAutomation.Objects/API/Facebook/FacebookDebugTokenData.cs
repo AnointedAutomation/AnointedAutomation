@@ -15,54 +15,44 @@ namespace AnointedAutomation.Objects.Facebook
     public class FacebookDebugTokenData
     {
         /// <summary>The app the token was issued for.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [JsonProperty("app_id", Order = 0)]
+        [JsonProperty("app_id")]
         public string? AppId { get; set; }
 
-        /// <summary>The app's name.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [JsonProperty("application", Order = 2)]
-        public string? Application { get; set; }
-
-        /// <summary>When data access expires, epoch seconds.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        [JsonProperty("data_access_expires_at", Order = 4)]
-        public long? DataAccessExpiresAt { get; set; }
-
-        /// <summary>Token expiry, epoch seconds (0 = never).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [JsonProperty("expires_at", Order = 3)]
-        public long? ExpiresAt { get; set; }
-
-        /// <summary>Per-permission grants, each optionally limited to specific target ids (pages, groups).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
-        [JsonProperty("granular_scopes", Order = 9)]
-        public List<FacebookGranularScope>? GranularScopes { get; set; }
-
-        /// <summary>When the token was issued, epoch seconds.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        [JsonProperty("issued_at", Order = 6)]
-        public long? IssuedAt { get; set; }
-
-        /// <summary>Whether the token is valid.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        [JsonProperty("is_valid", Order = 5)]
-        public bool? IsValid { get; set; }
-
-        /// <summary>Permissions granted to the token.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        [JsonProperty("scopes", Order = 7)]
-        public List<string>? Scopes { get; set; }
-
         /// <summary>Token type, e.g. USER.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [JsonProperty("type", Order = 1)]
+        [JsonProperty("type")]
         public string? Type { get; set; }
 
+        /// <summary>The app's name.</summary>
+        [JsonProperty("application")]
+        public string? Application { get; set; }
+
+        /// <summary>Token expiry, epoch seconds (0 = never).</summary>
+        [JsonProperty("expires_at")]
+        public long? ExpiresAt { get; set; }
+
+        /// <summary>When data access expires, epoch seconds.</summary>
+        [JsonProperty("data_access_expires_at")]
+        public long? DataAccessExpiresAt { get; set; }
+
+        /// <summary>Whether the token is valid.</summary>
+        [JsonProperty("is_valid")]
+        public bool? IsValid { get; set; }
+
+        /// <summary>When the token was issued, epoch seconds.</summary>
+        [JsonProperty("issued_at")]
+        public long? IssuedAt { get; set; }
+
+        /// <summary>Permissions granted to the token.</summary>
+        [JsonProperty("scopes")]
+        public List<string>? Scopes { get; set; }
+
         /// <summary>The app-scoped user id the token belongs to.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        [JsonProperty("user_id", Order = 8)]
+        [JsonProperty("user_id")]
         public string? UserId { get; set; }
+
+        /// <summary>Per-permission grants, each optionally limited to specific target ids (pages, groups).</summary>
+        [JsonProperty("granular_scopes")]
+        public List<FacebookGranularScope>? GranularScopes { get; set; }
     }
 
     /// <summary>One <c>granular_scopes</c> entry of <c>/debug_token</c>: <c>{ scope, target_ids }</c>.</summary>

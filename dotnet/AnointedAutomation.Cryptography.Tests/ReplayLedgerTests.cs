@@ -131,7 +131,7 @@ namespace AnointedAutomation.Cryptography.Tests
 
             // Assert
             Assert.NotNull(restored);
-            Assert.Equal(2, restored.Count);
+            Assert.Equal(2, restored!.Count);
             Assert.False(restored.Claim("channel", "user", "device", first, 10));
             Assert.False(restored.Claim("channel", "user2", "device2", second, 10));
         }

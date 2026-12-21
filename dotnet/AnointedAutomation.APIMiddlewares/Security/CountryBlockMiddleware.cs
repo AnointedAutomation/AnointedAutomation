@@ -4,9 +4,10 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.AspNetCore.Http;
 
 namespace AnointedAutomation.APIMiddleware.Security
@@ -85,7 +86,7 @@ namespace AnointedAutomation.APIMiddleware.Security
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                     "CountryBlock blocked " + (client == null ? "(no client address)" : client.ToString())
-                    + " country=" + (country == null ? "unknown" : country) + " " + ApiUtility.DescribeRequest(context) + ": " + reason + "."));
+                    + " country=" + (country == null ? "unknown" : country) + " " + APIUtility.DescribeRequest(context) + ": " + reason + "."));
                 return;
             }
             await _next(context);
@@ -112,7 +113,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 string header = context.Request.Headers["CF-IPCountry"].ToString().Trim();
                 // Cloudflare sends XX when it does not know and T1 for Tor; neither is a country.
-                if (CountryBlockOptions.IsCountryCode(header) && !header.Equals("XX", StringComparison.OrdinalIgnoreCase) && !header.Equals("T1", StringComparison.OrdinalIgnoreCase))
+                if (Regex.IsMatch(header, "^[A-Za-z]{2}$") && !header.Equals("XX", StringComparison.OrdinalIgnoreCase) && !header.Equals("T1", StringComparison.OrdinalIgnoreCase))
                 {
                     return header.ToUpperInvariant();
                 }

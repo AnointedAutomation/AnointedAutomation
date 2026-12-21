@@ -11,6 +11,7 @@ namespace AnointedAutomation.Notifications
     /// </summary>
     public sealed class RecipientPreferences
     {
+
         /// <summary>
         /// Creates preferences. Null arguments throw.
         /// </summary>
@@ -44,7 +45,6 @@ namespace AnointedAutomation.Notifications
         /// The recipient's preferred channels, in order.
         /// </summary>
         public IReadOnlyList<string> PreferredChannels { get; }
-
         /// <summary>
         /// The recipient id.
         /// </summary>

@@ -28,10 +28,8 @@ namespace AnointedAutomation.Concepts
     public sealed class Incarnation : SacredMystery
     {
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Incarnation";
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "John 1:14";
     }
 
@@ -39,10 +37,8 @@ namespace AnointedAutomation.Concepts
     public sealed class Resurrection : SacredMystery
     {
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Resurrection";
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "1 Corinthians 15:4";
     }
 
@@ -50,10 +46,8 @@ namespace AnointedAutomation.Concepts
     public sealed class Transfiguration : SacredMystery
     {
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Transfiguration";
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Matthew 17:2";
     }
 
@@ -61,10 +55,8 @@ namespace AnointedAutomation.Concepts
     public sealed class Ascension : SacredMystery
     {
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Ascension";
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Acts 1:9";
     }
 
@@ -72,10 +64,8 @@ namespace AnointedAutomation.Concepts
     public sealed class Pentecost : SacredMystery
     {
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Pentecost";
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Acts 2:4";
     }
 
@@ -83,10 +73,8 @@ namespace AnointedAutomation.Concepts
     public sealed class Eucharist : SacredMystery
     {
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Eucharist";
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Luke 22:19";
     }
 
@@ -94,10 +82,8 @@ namespace AnointedAutomation.Concepts
     public sealed class Baptism : SacredMystery
     {
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Baptism";
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Matthew 28:19";
     }
 
@@ -105,10 +91,8 @@ namespace AnointedAutomation.Concepts
     public sealed class Ordination : SacredMystery
     {
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Ordination";
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Acts 6:6";
     }
 
@@ -116,10 +100,8 @@ namespace AnointedAutomation.Concepts
     public sealed class DivineRevelation : SacredMystery
     {
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "DivineRevelation";
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Hebrews 1:1-2";
     }
 
@@ -127,10 +109,8 @@ namespace AnointedAutomation.Concepts
     public sealed class NewCreation : SacredMystery
     {
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "NewCreation";
         /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Revelation 21:5";
     }
 }

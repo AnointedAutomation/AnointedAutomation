@@ -3,11 +3,9 @@
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <PackageId>AnointedAutomation.Templates</PackageId>
     <Title>AnointedAutomation.Templates</Title>
-    <Version>1.1.2</Version>
+    <Version>1.1.1</Version>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>

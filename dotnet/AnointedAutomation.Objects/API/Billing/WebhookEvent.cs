@@ -49,32 +49,8 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
-        /// Gets or sets the time when the webhook was created/received.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        [Newtonsoft.Json.JsonProperty(Order = 7)]
-        [DataMember]
-        public System.DateTime CreatedAt
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the normalized event type.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [Newtonsoft.Json.JsonProperty(Order = 2)]
-        [DataMember]
-        public WebhookEventType EventType
-        {
-            get; set;
-        }
-
-        /// <summary>
         /// Gets or sets the unique identifier for this webhook event.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [Newtonsoft.Json.JsonProperty(Order = 0)]
         [DataMember]
         public string Id
         {
@@ -82,43 +58,8 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
-        /// Gets or sets a value indicating whether this webhook has been processed.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        [Newtonsoft.Json.JsonProperty(Order = 8)]
-        [DataMember]
-        public bool IsProcessed
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the time when the webhook was processed.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
-        [Newtonsoft.Json.JsonProperty(Order = 9)]
-        [DataMember]
-        public System.DateTime ProcessedAt
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets any error message if processing failed.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
-        [Newtonsoft.Json.JsonProperty(Order = 10)]
-        [DataMember]
-        public string? ProcessingError
-        {
-            get; set;
-        }
-
-        /// <summary>
         /// Gets or sets the payment provider that sent this webhook.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [Newtonsoft.Json.JsonProperty(Order = 1)]
         [DataMember]
         public PaymentProvider Provider
         {
@@ -126,10 +67,17 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
+        /// Gets or sets the normalized event type.
+        /// </summary>
+        [DataMember]
+        public WebhookEventType EventType
+        {
+            get; set;
+        }
+
+        /// <summary>
         /// Gets or sets the original event ID from the payment provider.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [Newtonsoft.Json.JsonProperty(Order = 3)]
         [DataMember]
         public string? ProviderEventId
         {
@@ -140,8 +88,6 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the original event type string from the payment provider.
         /// For example, "payment_intent.succeeded" for Stripe or "PAYMENT.CAPTURE.COMPLETED" for PayPal.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        [Newtonsoft.Json.JsonProperty(Order = 4)]
         [DataMember]
         public string? ProviderEventType
         {
@@ -149,21 +95,8 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
-        /// Gets or sets the raw JSON payload from the webhook for custom processing.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        [Newtonsoft.Json.JsonProperty(Order = 6)]
-        [DataMember]
-        public string? RawPayload
-        {
-            get; set;
-        }
-
-        /// <summary>
         /// Gets or sets the ID of the related resource (payment intent, customer, subscription, etc.).
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        [Newtonsoft.Json.JsonProperty(Order = 5)]
         [DataMember]
         public string? ResourceId
         {
@@ -171,10 +104,53 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
+        /// Gets or sets the raw JSON payload from the webhook for custom processing.
+        /// </summary>
+        [DataMember]
+        public string? RawPayload
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the time when the webhook was created/received.
+        /// </summary>
+        [DataMember]
+        public System.DateTime CreatedAt
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether this webhook has been processed.
+        /// </summary>
+        [DataMember]
+        public bool IsProcessed
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the time when the webhook was processed.
+        /// </summary>
+        [DataMember]
+        public System.DateTime ProcessedAt
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets any error message if processing failed.
+        /// </summary>
+        [DataMember]
+        public string? ProcessingError
+        {
+            get; set;
+        }
+
+        /// <summary>
         /// Gets or sets the webhook signature for verification.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
-        [Newtonsoft.Json.JsonProperty(Order = 11)]
         [DataMember]
         public string? Signature
         {

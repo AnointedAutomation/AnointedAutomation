@@ -5,12 +5,12 @@
 // Edited 2026-11-12: appended Debug = 7 and Trace = 8.
 //Stewarded by Alexander Fields
 
-namespace AnointedAutomation.Logging
+namespace AnointedAutomation.Optimization.Logging
 {
     /// <summary>
     /// Defines the severity levels for log messages.
     /// </summary>
-    public enum MessageType
+    public enum MessageType : int
     {
         /// <summary>
         /// Indicates an error condition that should be investigated.

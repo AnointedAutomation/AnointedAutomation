@@ -23,20 +23,26 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <param name="actionId">The identity of the action judged. Not null or blank.</param>
         /// <param name="verdict">The verdict; <see cref="ConscienceVerdict.Unknown"/> is rejected.</param>
         /// <param name="source">The layer that decided it.</param>
-        /// <param name="facets">The charter facets the action upholds and violates. Not null.</param>
-        /// <param name="evidence">The catalogued sins the action hits and the verses behind the sins and facets. Not null.</param>
+        /// <param name="upheld">The charter facets the action upholds. Not null.</param>
+        /// <param name="violated">The charter facets the action violates. Not null.</param>
+        /// <param name="sins">The catalogued sins the action hits, with their verses on the entry. Not null.</param>
+        /// <param name="scripture">The verses behind the sins and facets named. Not null.</param>
         /// <param name="affected">The neighbors the action affects. Not null.</param>
-        /// <param name="judgment">The plain reason for the verdict (not null or blank) and a loving way to reach the same end, or null.</param>
+        /// <param name="reason">The plain reason for the verdict. Not null or blank.</param>
+        /// <param name="lovingAlternative">A loving way to reach the same end, or null when there is none.</param>
         /// <exception cref="ArgumentNullException">A list, an identity or the reason is null.</exception>
         /// <exception cref="ArgumentException">The verdict is <see cref="ConscienceVerdict.Unknown"/> or undefined, or the identity or reason is blank.</exception>
         public ConscienceResult(
             string actionId,
             ConscienceVerdict verdict,
             ConscienceSource source,
-            (IReadOnlyList<CharterFacetId> Upheld, IReadOnlyList<CharterFacetId> Violated) facets,
-            (IReadOnlyList<SinId> Sins, IReadOnlyList<ScriptureReference> Scripture) evidence,
+            IReadOnlyList<CharterFacetId> upheld,
+            IReadOnlyList<CharterFacetId> violated,
+            IReadOnlyList<SinId> sins,
+            IReadOnlyList<ScriptureReference> scripture,
             IReadOnlyList<Neighbor> affected,
-            (string Reason, string? LovingAlternative) judgment)
+            string reason,
+            string? lovingAlternative)
         {
             ReasoningGuard.NotBlank(actionId, nameof(actionId));
             if (verdict == ConscienceVerdict.Unknown)
@@ -54,37 +60,25 @@ namespace AnointedAutomation.Concepts.Conscience
                 throw new ArgumentException("No conscience source has value " + (int)source + ".", nameof(source));
             }
 
-            ReasoningGuard.NotBlank(judgment.Reason, nameof(judgment));
+            ReasoningGuard.NotBlank(reason, nameof(reason));
 
             ActionId = actionId;
             this.verdict = verdict;
             this.source = source;
-            Upheld = ReasoningGuard.CopyOf(facets.Upheld, nameof(facets));
-            Violated = ReasoningGuard.CopyOf(facets.Violated, nameof(facets));
-            Sins = ReasoningGuard.CopyOf(evidence.Sins, nameof(evidence));
-            Scripture = ReasoningGuard.CopyOf(evidence.Scripture, nameof(evidence));
+            Upheld = ReasoningGuard.CopyOf(upheld, nameof(upheld));
+            Violated = ReasoningGuard.CopyOf(violated, nameof(violated));
+            Sins = ReasoningGuard.CopyOf(sins, nameof(sins));
+            Scripture = ReasoningGuard.CopyOf(scripture, nameof(scripture));
             Affected = ReasoningGuard.CopyOf(affected, nameof(affected));
-            Reason = judgment.Reason;
-            LovingAlternative = judgment.LovingAlternative;
+            Reason = reason;
+            LovingAlternative = lovingAlternative;
         }
 
         /// <summary>The identity of the action judged.</summary>
         public string ActionId { get; }
 
-        /// <summary>The neighbors the action affects.</summary>
-        public IReadOnlyList<Neighbor> Affected { get; }
-
-        /// <summary>A loving way to reach the same end, or null when there is none.</summary>
-        public string? LovingAlternative { get; }
-
-        /// <summary>The plain reason for the verdict.</summary>
-        public string Reason { get; }
-
-        /// <summary>The verses behind the sins and facets named.</summary>
-        public IReadOnlyList<ScriptureReference> Scripture { get; }
-
-        /// <summary>The catalogued sins the action hits.</summary>
-        public IReadOnlyList<SinId> Sins { get; }
+        /// <summary>The verdict, never <see cref="ConscienceVerdict.Unknown"/>.</summary>
+        public ConscienceVerdict verdict { get; }
 
         /// <summary>The layer that decided it.</summary>
         public ConscienceSource source { get; }
@@ -92,10 +86,22 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>The charter facets the action upholds.</summary>
         public IReadOnlyList<CharterFacetId> Upheld { get; }
 
-        /// <summary>The verdict, never <see cref="ConscienceVerdict.Unknown"/>.</summary>
-        public ConscienceVerdict verdict { get; }
-
         /// <summary>The charter facets the action violates.</summary>
         public IReadOnlyList<CharterFacetId> Violated { get; }
+
+        /// <summary>The catalogued sins the action hits.</summary>
+        public IReadOnlyList<SinId> Sins { get; }
+
+        /// <summary>The verses behind the sins and facets named.</summary>
+        public IReadOnlyList<ScriptureReference> Scripture { get; }
+
+        /// <summary>The neighbors the action affects.</summary>
+        public IReadOnlyList<Neighbor> Affected { get; }
+
+        /// <summary>The plain reason for the verdict.</summary>
+        public string Reason { get; }
+
+        /// <summary>A loving way to reach the same end, or null when there is none.</summary>
+        public string? LovingAlternative { get; }
     }
 }

@@ -2,11 +2,10 @@
 
 // Edited by Takeria Thompson
 using System;
-using System.Linq;
 using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
 
-namespace AnointedAutomation.Logging
+namespace AnointedAutomation.Optimization.Logging
 {
     /// <summary>
     /// An <see cref="ILogger"/> that writes through <see cref="LogMessage"/>, for third-party APIs that require an
@@ -40,9 +39,13 @@ namespace AnointedAutomation.Logging
             List<(string Key, object? Value)> pairs = new List<(string Key, object? Value)>();
             if (state is IEnumerable<KeyValuePair<string, object?>> values)
             {
-                pairs.AddRange(values
-                    .Where(pair => !string.Equals(pair.Key, "{OriginalFormat}", StringComparison.Ordinal))
-                    .Select(pair => (pair.Key, pair.Value)));
+                foreach (KeyValuePair<string, object?> pair in values)
+                {
+                    if (!string.Equals(pair.Key, "{OriginalFormat}", StringComparison.Ordinal))
+                    {
+                        pairs.Add((pair.Key, pair.Value));
+                    }
+                }
             }
             else
             {

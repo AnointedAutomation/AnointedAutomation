@@ -21,13 +21,36 @@ namespace AnointedAutomation.Concepts.Anthropic
         /// <summary>
         /// The Anthropic API key. Required. Never logged.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? ApiKey { get; set; }
+
+        /// <summary>
+        /// The Claude model id, for example "claude-opus-5-5". Required.
+        /// </summary>
+        public string? Model { get; set; }
+
+        /// <summary>
+        /// The most tokens one reply may use. Required, above zero.
+        /// </summary>
+        public int MaxTokens { get; set; }
+
+        /// <summary>
+        /// The time allowed for one HTTP call, in seconds. Required, above zero.
+        /// </summary>
+        public int TimeoutSeconds { get; set; }
+
+        /// <summary>
+        /// How many calls to make in total when the API fails with a transient error. Required, 1 to <see cref="MaxAttemptsLimit"/>.
+        /// </summary>
+        public int MaxAttempts { get; set; }
+
+        /// <summary>
+        /// The first backoff delay in milliseconds; it doubles on each retry. Required, above zero.
+        /// </summary>
+        public int RetryBaseDelayMilliseconds { get; set; }
 
         /// <summary>
         /// Gets whether every setting is present and valid, so <see cref="ApiKey"/> and <see cref="Model"/> are set.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         [MemberNotNullWhen(true, nameof(ApiKey), nameof(Model))]
         public bool IsValid
         {
@@ -36,36 +59,6 @@ namespace AnointedAutomation.Concepts.Anthropic
                 return Problems().Count == 0;
             }
         }
-
-        /// <summary>
-        /// How many calls to make in total when the API fails with a transient error. Required, 1 to <see cref="MaxAttemptsLimit"/>.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public int MaxAttempts { get; set; }
-
-        /// <summary>
-        /// The most tokens one reply may use. Required, above zero.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public int MaxTokens { get; set; }
-
-        /// <summary>
-        /// The Claude model id, for example "claude-opus-5-5". Required.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string? Model { get; set; }
-
-        /// <summary>
-        /// The first backoff delay in milliseconds; it doubles on each retry. Required, above zero.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public int RetryBaseDelayMilliseconds { get; set; }
-
-        /// <summary>
-        /// The time allowed for one HTTP call, in seconds. Required, above zero.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public int TimeoutSeconds { get; set; }
 
         /// <summary>
         /// Lists every missing or invalid setting. Empty when the options are usable. Never includes the key's value.

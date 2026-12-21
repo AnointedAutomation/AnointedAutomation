@@ -89,29 +89,6 @@ namespace AnointedAutomation.AiUseGuard
         }
 
         /// <summary>
-        /// The category that refused the prompt, from <c>Blocked</c>; null when the result was not blocked, and
-        /// when a caller built a blocked result without naming its category.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public RedactionCategory? blockedCategory { get; }
-
-        /// <summary>The detections that were masked or that refused the prompt, in document order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public IReadOnlyList<Detection> Detections { get { return _detections.AsReadOnly(); } }
-
-        /// <summary>True when a detector refused the prompt; the audit summary then records the refusal.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public bool IsBlocked { get; }
-
-        /// <summary>The prompt with its values masked; null when <see cref="IsBlocked"/> is true.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string? MaskedText { get; }
-
-        /// <summary>The token-to-value map, empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Holds raw values.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public IReadOnlyDictionary<string, string> TokenMap { get { return _tokenMap; } }
-
-        /// <summary>
         /// The result of a prompt a blocking detector refused: no masked text, the detections that refused it and a true
         /// blocked flag. The lowest-start detection names the category, so one run always reports one decider.
         /// </summary>
@@ -139,6 +116,24 @@ namespace AnointedAutomation.AiUseGuard
                 true,
                 category);
         }
+
+        /// <summary>The prompt with its values masked; null when <see cref="IsBlocked"/> is true.</summary>
+        public string? MaskedText { get; }
+
+        /// <summary>The detections that were masked or that refused the prompt, in document order.</summary>
+        public IReadOnlyList<Detection> Detections { get { return _detections.AsReadOnly(); } }
+
+        /// <summary>The token-to-value map, empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Holds raw values.</summary>
+        public IReadOnlyDictionary<string, string> TokenMap { get { return _tokenMap; } }
+
+        /// <summary>True when a detector refused the prompt; the audit summary then records the refusal.</summary>
+        public bool IsBlocked { get; }
+
+        /// <summary>
+        /// The category that refused the prompt, from <c>Blocked</c>; null when the result was not blocked, and
+        /// when a caller built a blocked result without naming its category.
+        /// </summary>
+        public RedactionCategory? blockedCategory { get; }
 
         /// <summary>
         /// Puts the original values back into text that holds placeholders, for example the reply of a language model.

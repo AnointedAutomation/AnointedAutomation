@@ -15,7 +15,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>Open source cryptography building blocks: X25519, Ed25519, PBKDF2, HKDF and AES-GCM, proven against RFC, NIST and Wycheproof test vectors.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.0</Version>
+    <Version>0.1.0</Version>
     <PackageTags>cryptography;x25519;ed25519;hkdf;pbkdf2;aes-gcm</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Cryptography</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

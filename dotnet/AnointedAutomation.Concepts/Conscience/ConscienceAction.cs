@@ -69,23 +69,23 @@ namespace AnointedAutomation.Concepts.Conscience
             Affects = neighbors;
         }
 
+        /// <summary>The stable identity of the action.</summary>
+        public string Id { get; }
+
         /// <summary>The agent that acts.</summary>
         public IAgent Actor { get; }
 
-        /// <summary>The neighbors the action can affect.</summary>
-        public IReadOnlyList<Neighbor> Affects { get; }
-
         /// <summary>What the action does, in plain words.</summary>
         public string Description { get; }
-
-        /// <summary>The stable identity of the action.</summary>
-        public string Id { get; }
 
         /// <summary>Why the actor does it, in plain words.</summary>
         public string Intent { get; }
 
         /// <summary>The traits the action declares, as the caller gave them.</summary>
         public IReadOnlyList<ActionTrait> Traits { get; }
+
+        /// <summary>The neighbors the action can affect.</summary>
+        public IReadOnlyList<Neighbor> Affects { get; }
 
         /// <summary>True when every trait is own work: reading or writing only the actor's own data, or a local computation.</summary>
         /// <param name="traits">The declared traits.</param>

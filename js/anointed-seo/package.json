@@ -1,7 +1,7 @@
 {
   "name": "@anointedautomation/anointed-seo",
   "version": "1.4.0",
-  "description": "Agent and search readiness for Node 20+, with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, agent product feeds and a scored audit.",
+  "description": "Agent and search readiness for Node 20+, with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, agent product feeds, /.well-known discovery files (security.txt per RFC 9116, change-password per the W3C (provisional) and api-catalog per RFC 9727) and a scored audit.",
   "type": "module",
   "main": "./src/index.js",
   "types": "./index.d.ts",
@@ -39,7 +39,11 @@
     "content-signals",
     "agents",
     "acp",
-    "webbotauth"
+    "webbotauth",
+    "security.txt",
+    "change-password",
+    "api-catalog",
+    "well-known"
   ],
   "author": "Anointed Automation Corporation.",
   "license": "MIT",

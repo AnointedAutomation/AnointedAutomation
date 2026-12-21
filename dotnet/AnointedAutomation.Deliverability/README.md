@@ -506,8 +506,6 @@ A socket failure or an unreadable answer is never hidden: it is recorded in `Las
 none answered. A query with no answer at all after the retries is `Timeout`. DNS-over-HTTPS, DNSSEC validation, TTLs
 and caching across runs are out of scope.
 
-The .NET resolver logs a `DnsParseException` for a malformed DNS response. Logging consumers can match the exception type. The resolver handles the exception internally and returns a DNS status to the caller.
-
 The npm package's default resolver is `createNodeDnsResolver` over `node:dns/promises`.
 
 ## Sources

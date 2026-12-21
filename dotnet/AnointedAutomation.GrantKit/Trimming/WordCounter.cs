@@ -40,9 +40,12 @@ namespace AnointedAutomation.GrantKit.Trimming
             {
                 char current = text[i];
                 bool separator = char.IsWhiteSpace(current);
-                if (splitOnPunctuation && char.IsPunctuation(current) && current != '-' && current != '\'')
+                if (splitOnPunctuation)
                 {
-                    separator = true;
+                    if (char.IsPunctuation(current) && current != '-' && current != '\'')
+                    {
+                        separator = true;
+                    }
                 }
                 if (separator)
                 {

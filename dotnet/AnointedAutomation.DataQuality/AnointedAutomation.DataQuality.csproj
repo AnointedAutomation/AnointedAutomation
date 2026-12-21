@@ -13,7 +13,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex format with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.1</Version>
+    <Version>1.0.0</Version>
     <PackageTags>data-quality;normalization;validation;duplicates;records;csv;text</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.DataQuality</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

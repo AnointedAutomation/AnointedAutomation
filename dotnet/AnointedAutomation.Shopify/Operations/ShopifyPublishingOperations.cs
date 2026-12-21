@@ -23,19 +23,6 @@ namespace AnointedAutomation.Shopify.Operations
     /// <summary>The publishing, selling plan and fulfillment order builders and their pinned query texts.</summary>
     public static class ShopifyPublishingOperations
     {
-        /// <summary>The publications a collection is on, with whether each is published.</summary>
-        public const string CollectionPublicationsQuery =
-            "query($id: ID!) { collection(id: $id) { resourcePublicationsV2(first: 60) { edges { node { isPublished publication { id } } } } } }";
-
-        /// <summary>An order's fulfillment orders (first 25) with supported actions and open line items.</summary>
-        public const string OrderFulfillmentOrdersQuery =
-            "query($id: ID!){ order(id: $id){ fulfillmentOrders(first: 25){ nodes{ id supportedActions{ action } " +
-            "lineItems(first: 50){ nodes{ remainingQuantity lineItem{ id } } } } } } }";
-
-        /// <summary>The publications a product is on.</summary>
-        public const string ProductPublicationsQuery =
-            "query($id: ID!) { product(id: $id) { resourcePublicationsV2(first: 25) { edges { node { publication { id } } } } } }";
-
         /// <summary>The Publication gid prefix.</summary>
         public const string PublicationGidPrefix = "gid://shopify/Publication/";
 
@@ -43,15 +30,23 @@ namespace AnointedAutomation.Shopify.Operations
         public const string PublishMutation =
             "mutation($id: ID!, $input: [PublicationInput!]!) { publishablePublish(id: $id, input: $input) { userErrors { field message } } }";
 
+        /// <summary>publishableUnpublish on a product or collection gid.</summary>
+        public const string UnpublishMutation =
+            "mutation($id: ID!, $input: [PublicationInput!]!) { publishableUnpublish(id: $id, input: $input) { userErrors { field message } } }";
+
+        /// <summary>The publications a product is on.</summary>
+        public const string ProductPublicationsQuery =
+            "query($id: ID!) { product(id: $id) { resourcePublicationsV2(first: 25) { edges { node { publication { id } } } } } }";
+
+        /// <summary>The publications a collection is on, with whether each is published.</summary>
+        public const string CollectionPublicationsQuery =
+            "query($id: ID!) { collection(id: $id) { resourcePublicationsV2(first: 60) { edges { node { isPublished publication { id } } } } } }";
+
         /// <summary>sellingPlanGroupCreate (first 10 plans and the first product come back).</summary>
         public const string SellingPlanGroupCreateMutation =
             "mutation createSellingPlanGroup($input: SellingPlanGroupInput!, $resources: SellingPlanGroupResourceInput) { " +
             "sellingPlanGroupCreate(input: $input, resources: $resources) { sellingPlanGroup { id sellingPlans(first: 10) { nodes { id } } " +
             "products(first: 1) { nodes { title } } } userErrors { field message } } }";
-
-        /// <summary>sellingPlanGroupDelete.</summary>
-        public const string SellingPlanGroupDeleteMutation =
-            "mutation deleteSellingPlanGroup($id: ID!) { sellingPlanGroupDelete(id: $id) { deletedSellingPlanGroupId userErrors { field message } } }";
 
         /// <summary>sellingPlanGroupUpdate.</summary>
         public const string SellingPlanGroupUpdateMutation =
@@ -59,25 +54,22 @@ namespace AnointedAutomation.Shopify.Operations
             "sellingPlanGroupUpdate(id: $id, input: $input) { sellingPlanGroup { id sellingPlans(first: 10) { nodes { id } } " +
             "products(first: 1) { nodes { title } } } userErrors { field message } } }";
 
-        /// <summary>publishableUnpublish on a product or collection gid.</summary>
-        public const string UnpublishMutation =
-            "mutation($id: ID!, $input: [PublicationInput!]!) { publishableUnpublish(id: $id, input: $input) { userErrors { field message } } }";
+        /// <summary>sellingPlanGroupDelete.</summary>
+        public const string SellingPlanGroupDeleteMutation =
+            "mutation deleteSellingPlanGroup($id: ID!) { sellingPlanGroupDelete(id: $id) { deletedSellingPlanGroupId userErrors { field message } } }";
 
-        /// <summary>Read a collection with its publications (null when not found).</summary>
-        public static ShopifyOperation<ShopifyCollection> CollectionPublications(string id)
-        {
-            ShopifyCatalogOperations.Require(id, nameof(id));
-            return ShopifyCatalogOperations.Op<ShopifyCollection>(CollectionPublicationsQuery, "collection",
-                new Dictionary<string, object?> { ["id"] = id });
-        }
+        /// <summary>An order's fulfillment orders (first 25) with supported actions and open line items.</summary>
+        public const string OrderFulfillmentOrdersQuery =
+            "query($id: ID!){ order(id: $id){ fulfillmentOrders(first: 25){ nodes{ id supportedActions{ action } " +
+            "lineItems(first: 50){ nodes{ remainingQuantity lineItem{ id } } } } } } }";
 
-        /// <summary>Read the fulfillment orders of an order (null when not found).</summary>
-        public static ShopifyOperation<ShopifyOrderFulfillmentOrders> OrderFulfillmentOrders(string orderId)
-        {
-            ShopifyCatalogOperations.Require(orderId, nameof(orderId));
-            return ShopifyCatalogOperations.Op<ShopifyOrderFulfillmentOrders>(OrderFulfillmentOrdersQuery, "order",
-                new Dictionary<string, object?> { ["id"] = orderId });
-        }
+        /// <summary>Publish a product or collection to Publication gids.</summary>
+        public static ShopifyOperation<ShopifyUserErrorsPayload> Publish(string id, IEnumerable<string> publicationIds) =>
+            Publication(PublishMutation, "publishablePublish", id, publicationIds);
+
+        /// <summary>Unpublish a product or collection from Publication gids.</summary>
+        public static ShopifyOperation<ShopifyUserErrorsPayload> Unpublish(string id, IEnumerable<string> publicationIds) =>
+            Publication(UnpublishMutation, "publishableUnpublish", id, publicationIds);
 
         /// <summary>Read the publications of a product (null when not found).</summary>
         public static ShopifyOperation<ShopifyPublishedResource> ProductPublications(string id)
@@ -87,9 +79,13 @@ namespace AnointedAutomation.Shopify.Operations
                 new Dictionary<string, object?> { ["id"] = id });
         }
 
-        /// <summary>Publish a product or collection to Publication gids.</summary>
-        public static ShopifyOperation<ShopifyUserErrorsPayload> Publish(string id, IEnumerable<string> publicationIds) =>
-            Publication(PublishMutation, "publishablePublish", id, publicationIds);
+        /// <summary>Read a collection with its publications (null when not found).</summary>
+        public static ShopifyOperation<ShopifyCollection> CollectionPublications(string id)
+        {
+            ShopifyCatalogOperations.Require(id, nameof(id));
+            return ShopifyCatalogOperations.Op<ShopifyCollection>(CollectionPublicationsQuery, "collection",
+                new Dictionary<string, object?> { ["id"] = id });
+        }
 
         /// <summary>Create a selling plan group. <paramref name="input"/> is any JSON-serializable SellingPlanGroupInput
         /// (a dictionary or your own record with camelCase names); <paramref name="resources"/> may be null.</summary>
@@ -107,14 +103,6 @@ namespace AnointedAutomation.Shopify.Operations
             return ShopifyCatalogOperations.Op<ShopifySellingPlanGroupPayload>(SellingPlanGroupCreateMutation, "sellingPlanGroupCreate", variables);
         }
 
-        /// <summary>Delete a selling plan group.</summary>
-        public static ShopifyOperation<ShopifySellingPlanGroupDeletePayload> SellingPlanGroupDelete(string id)
-        {
-            ShopifyCatalogOperations.Require(id, nameof(id));
-            return ShopifyCatalogOperations.Op<ShopifySellingPlanGroupDeletePayload>(SellingPlanGroupDeleteMutation, "sellingPlanGroupDelete",
-                new Dictionary<string, object?> { ["id"] = id });
-        }
-
         /// <summary>Update a selling plan group.</summary>
         public static ShopifyOperation<ShopifySellingPlanGroupPayload> SellingPlanGroupUpdate(string id, object input)
         {
@@ -127,9 +115,21 @@ namespace AnointedAutomation.Shopify.Operations
                 new Dictionary<string, object?> { ["id"] = id, ["input"] = input });
         }
 
-        /// <summary>Unpublish a product or collection from Publication gids.</summary>
-        public static ShopifyOperation<ShopifyUserErrorsPayload> Unpublish(string id, IEnumerable<string> publicationIds) =>
-            Publication(UnpublishMutation, "publishableUnpublish", id, publicationIds);
+        /// <summary>Delete a selling plan group.</summary>
+        public static ShopifyOperation<ShopifySellingPlanGroupDeletePayload> SellingPlanGroupDelete(string id)
+        {
+            ShopifyCatalogOperations.Require(id, nameof(id));
+            return ShopifyCatalogOperations.Op<ShopifySellingPlanGroupDeletePayload>(SellingPlanGroupDeleteMutation, "sellingPlanGroupDelete",
+                new Dictionary<string, object?> { ["id"] = id });
+        }
+
+        /// <summary>Read the fulfillment orders of an order (null when not found).</summary>
+        public static ShopifyOperation<ShopifyOrderFulfillmentOrders> OrderFulfillmentOrders(string orderId)
+        {
+            ShopifyCatalogOperations.Require(orderId, nameof(orderId));
+            return ShopifyCatalogOperations.Op<ShopifyOrderFulfillmentOrders>(OrderFulfillmentOrdersQuery, "order",
+                new Dictionary<string, object?> { ["id"] = orderId });
+        }
 
         private static ShopifyOperation<ShopifyUserErrorsPayload> Publication(string mutation, string field, string id, IEnumerable<string> publicationIds)
         {

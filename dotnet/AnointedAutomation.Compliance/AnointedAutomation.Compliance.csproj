@@ -40,11 +40,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\RegexExecution.cs" Link="Shared\RegexExecution.cs" />
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="..\Shared\ExceptionPolicy.cs" Link="Shared\ExceptionPolicy.cs" />
-  </ItemGroup>
 </Project>

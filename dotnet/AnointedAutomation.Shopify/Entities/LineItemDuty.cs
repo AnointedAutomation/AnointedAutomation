@@ -11,23 +11,19 @@ namespace AnointedAutomation.Shopify;
 /// <summary>Represents a Shopify line item duty.</summary>
 public class LineItemDuty : ShopifyObject
 {
-    /// <summary>Gets or sets the country code of origin.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
-    [JsonProperty("country_code_of_origin", Order = -999)]
-    public string? CountryCodeOfOrigin { get; set; }
-
     /// <summary>Gets or sets the harmonized system code.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
-    [JsonProperty("harmonized_system_code", Order = -1000)]
+    [JsonProperty("harmonized_system_code")]
     public string? HarmonizedSystemCode { get; set; }
 
+    /// <summary>Gets or sets the country code of origin.</summary>
+    [JsonProperty("country_code_of_origin")]
+    public string? CountryCodeOfOrigin { get; set; }
+
     /// <summary>Gets or sets the price set.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
-    [JsonProperty("price_set", Order = -998)]
+    [JsonProperty("price_set")]
     public PriceSet? PriceSet { get; set; }
 
     /// <summary>Gets or sets the tax lines.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
-    [JsonProperty("tax_lines", Order = -997)]
+    [JsonProperty("tax_lines")]
     public IEnumerable<TaxLine>? TaxLines { get; set; }
 }

@@ -1,11 +1,5 @@
 # Changelog: AnointedAutomation.Repository.Mongo
 
-## 6.0.0 (breaking)
-
-- Replace GetAllDocumentsAsync and MongoRepository&lt;TDoc&gt;.GetAllAsync with repeated GetPagedAsync calls using a stable sort. For IDs only, page with GetDocumentIdsPageAsync.
-- Change the named update argument from `document` to `updateDefinition` on UpdateDocumentAsync.
-- Handle streaming argument errors at the call site. Database work remains deferred until enumeration.
-
 ## 5.3.0 (breaking)
 
 One implementation of the shared BSON accessors (#798). `AnointedAutomation.Optimization.BsonMap` and `Bson.BsonValueExtensions` carried the same 18 null-safe readers; the copies are gone and `BsonMap` is the only one. The package now references `AnointedAutomation.Optimization` and the behaviour is the one the Repository.Mongo tests already pinned (range-checked narrowing, exact Int64 rendering above 2^53, `BsonNull` never rendered as text, invariant string parsing).

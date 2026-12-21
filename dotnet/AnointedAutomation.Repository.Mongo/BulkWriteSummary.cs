@@ -57,14 +57,11 @@ namespace AnointedAutomation.Repository.Mongo
 
         /// <summary>The collection the bulk write targeted.</summary>
         public string CollectionName { get; }
-
-        /// <summary>Each model that failed.</summary>
-        public IReadOnlyList<BulkWriteFailure> Failures { get; }
-
-        /// <summary>How many models were never applied because an ordered write stopped.</summary>
-        public int NotAttempted { get; }
-
         /// <summary>What the bulk write did apply.</summary>
         public BulkWriteSummary Summary { get; }
+        /// <summary>Each model that failed.</summary>
+        public IReadOnlyList<BulkWriteFailure> Failures { get; }
+        /// <summary>How many models were never applied because an ordered write stopped.</summary>
+        public int NotAttempted { get; }
     }
 }

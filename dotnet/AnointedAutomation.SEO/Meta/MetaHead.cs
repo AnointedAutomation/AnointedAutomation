@@ -1,7 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using System.Linq;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
@@ -23,17 +22,14 @@ namespace AnointedAutomation.SEO.Meta
             Content = content == null ? string.Empty : content;
         }
 
-        /// <summary>The <c>content</c> attribute.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string Content { get; }
-
         /// <summary>The <c>name</c> attribute, when present.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? Name { get; }
 
         /// <summary>The <c>property</c> attribute (Open Graph), when present.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Property { get; }
+
+        /// <summary>The <c>content</c> attribute.</summary>
+        public string Content { get; }
     }
 
     /// <summary>
@@ -59,13 +55,11 @@ namespace AnointedAutomation.SEO.Meta
             Href = href;
         }
 
-        /// <summary>The target URL.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string Href { get; }
-
         /// <summary>The <c>hreflang</c> value, for example <c>en-US</c> or <c>x-default</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Hreflang { get; }
+
+        /// <summary>The target URL.</summary>
+        public string Href { get; }
     }
 
     /// <summary>
@@ -75,17 +69,18 @@ namespace AnointedAutomation.SEO.Meta
     /// </summary>
     public sealed class MetaHead
     {
-        private static readonly Regex AttributePattern = new Regex("(?<name>[A-Za-z_:][-A-Za-z0-9_:.]*)\\s*=\\s*(?:\"(?<value>[^\"]*)\"|'(?<value>[^']*)'|(?<value>[^\\s\"'>]+))", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-        private static readonly Regex HtmlLangPattern = new Regex("<html\\b[^>]*\\blang\\s*=\\s*(?:\"(?<lang>[^\"]*)\"|'(?<lang>[^']*)')", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-        private static readonly Regex TagPattern = new Regex("<\\s*(?<tag>meta|link)\\b(?<attrs>[^>]*)>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-        private static readonly Regex TitlePattern = new Regex("<title\\b[^>]*>(?<text>.*?)</title\\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+        private static readonly Regex TagPattern = new Regex("<\\s*(?<tag>meta|link)\\b(?<attrs>[^>]*)>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex AttributePattern = new Regex("(?<name>[A-Za-z_:][-A-Za-z0-9_:.]*)\\s*=\\s*(?:\"(?<value>[^\"]*)\"|'(?<value>[^']*)'|(?<value>[^\\s\"'>]+))", RegexOptions.CultureInvariant);
+        private static readonly Regex TitlePattern = new Regex("<title\\b[^>]*>(?<text>.*?)</title\\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
+        private static readonly Regex HtmlLangPattern = new Regex("<html\\b[^>]*\\blang\\s*=\\s*(?:\"(?<lang>[^\"]*)\"|'(?<lang>[^']*)')", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        private readonly List<HreflangLink> _alternates;
+        private readonly List<string> _titles;
         private readonly List<string> _canonicals;
         private readonly List<MetaTag> _tags;
-        private readonly List<string> _titles;
+        private readonly List<HreflangLink> _alternates;
 
         private MetaHead(
+            string? title,
             List<string> titles,
             string? description,
             string? robots,
@@ -94,7 +89,7 @@ namespace AnointedAutomation.SEO.Meta
             List<MetaTag> tags,
             List<HreflangLink> alternates)
         {
-            Title = titles.Count == 0 ? null : titles[0];
+            Title = title;
             _titles = titles;
             Description = description;
             Robots = robots;
@@ -104,51 +99,134 @@ namespace AnointedAutomation.SEO.Meta
             _alternates = alternates;
         }
 
-        /// <summary>Every hreflang alternate in document order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        public IReadOnlyList<HreflangLink> Alternates { get { return _alternates; } }
+        /// <summary>The document title, trimmed, or null when there is none.</summary>
+        public string? Title { get; }
+
+        /// <summary>Every non-empty document title, trimmed, in document order. More than one means the head declares the title twice.</summary>
+        public IReadOnlyList<string> Titles { get { return _titles; } }
+
+        /// <summary>The <c>meta name="description"</c> content, trimmed, or null when there is none.</summary>
+        public string? Description { get; }
+
+        /// <summary>The <c>meta name="robots"</c> content, or null when there is none.</summary>
+        public string? Robots { get; }
+
+        /// <summary>The <c>lang</c> attribute of the <c>&lt;html&gt;</c> element, or null when there is none.</summary>
+        public string? Lang { get; }
 
         /// <summary>The first canonical URL, or null when the head declares none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string? Canonical
         {
             get { return _canonicals.Count == 0 ? null : _canonicals[0]; }
         }
 
         /// <summary>Every canonical URL the head declares, in document order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IReadOnlyList<string> Canonicals { get { return _canonicals; } }
 
-        /// <summary>The <c>meta name="description"</c> content, trimmed, or null when there is none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string? Description { get; }
+        /// <summary>Every meta tag in document order.</summary>
+        public IReadOnlyList<MetaTag> Tags { get { return _tags; } }
 
-        /// <summary>The <c>lang</c> attribute of the <c>&lt;html&gt;</c> element, or null when there is none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public string? Lang { get; }
+        /// <summary>Every hreflang alternate in document order.</summary>
+        public IReadOnlyList<HreflangLink> Alternates { get { return _alternates; } }
 
         /// <summary>True when the robots meta asks search engines not to index the page.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public bool NoIndex
         {
             get { return Robots != null && Robots.IndexOf("noindex", StringComparison.OrdinalIgnoreCase) >= 0; }
         }
 
-        /// <summary>The <c>meta name="robots"</c> content, or null when there is none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public string? Robots { get; }
+        /// <summary>
+        /// Parses the head of an HTML document. A null or empty document yields an empty head (every check then reports
+        /// what is missing).
+        /// </summary>
+        /// <param name="html">The document markup.</param>
+        /// <returns>The parsed head.</returns>
+        public static MetaHead Parse(string? html)
+        {
+            List<string> canonicals = new List<string>();
+            List<string> titles = new List<string>();
+            List<MetaTag> tags = new List<MetaTag>();
+            List<HreflangLink> alternates = new List<HreflangLink>();
+            string? title = null;
+            string? description = null;
+            string? robots = null;
+            string? lang = null;
 
-        /// <summary>Every meta tag in document order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        public IReadOnlyList<MetaTag> Tags { get { return _tags; } }
+            if (string.IsNullOrEmpty(html))
+            {
+                return new MetaHead(null, titles, null, null, null, canonicals, tags, alternates);
+            }
 
-        /// <summary>The document title, trimmed, or null when there is none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string? Title { get; }
+            foreach (Match titleMatch in TitlePattern.Matches(html))
+            {
+                string text = CollapseWhitespace(Decode(titleMatch.Groups["text"].Value));
+                if (text.Length > 0)
+                {
+                    titles.Add(text);
+                }
+            }
+            title = titles.Count == 0 ? null : titles[0];
 
-        /// <summary>Every non-empty document title, trimmed, in document order. More than one means the head declares the title twice.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public IReadOnlyList<string> Titles { get { return _titles; } }
+            Match langMatch = HtmlLangPattern.Match(html);
+            if (langMatch.Success)
+            {
+                string value = langMatch.Groups["lang"].Value.Trim();
+                lang = value.Length == 0 ? null : value;
+            }
+
+            foreach (Match match in TagPattern.Matches(html))
+            {
+                Dictionary<string, string> attributes = ParseAttributes(match.Groups["attrs"].Value);
+                string tagName = match.Groups["tag"].Value;
+
+                if (string.Equals(tagName, "meta", StringComparison.OrdinalIgnoreCase))
+                {
+                    string? name = Get(attributes, "name");
+                    string? property = Get(attributes, "property");
+                    string? rawContent = Get(attributes, "content");
+                    string content = rawContent == null ? string.Empty : rawContent;
+                    string decoded = Decode(content);
+                    tags.Add(new MetaTag(name, property, decoded));
+
+                    if (name != null && string.Equals(name, "description", StringComparison.OrdinalIgnoreCase) && description == null)
+                    {
+                        description = CollapseWhitespace(decoded);
+                    }
+                    else if (name != null && string.Equals(name, "robots", StringComparison.OrdinalIgnoreCase) && robots == null)
+                    {
+                        robots = decoded.Trim();
+                    }
+                }
+                else
+                {
+                    string? rel = Get(attributes, "rel");
+                    string? href = Get(attributes, "href");
+                    if (rel == null || href == null)
+                    {
+                        continue;
+                    }
+                    if (HasToken(rel, "canonical"))
+                    {
+                        canonicals.Add(Decode(href).Trim());
+                    }
+                    else if (HasToken(rel, "alternate"))
+                    {
+                        string? hreflang = Get(attributes, "hreflang");
+                        if (hreflang != null && hreflang.Trim().Length > 0)
+                        {
+                            alternates.Add(new HreflangLink(hreflang.Trim(), Decode(href).Trim()));
+                        }
+                    }
+                }
+            }
+
+            if (description != null && description.Length == 0)
+            {
+                description = null;
+            }
+
+            return new MetaHead(title, titles, description, robots, lang, canonicals, tags, alternates);
+        }
 
         /// <summary>
         /// Returns the content of the first tag with this <c>property</c> attribute, for example <c>og:title</c>.
@@ -170,66 +248,6 @@ namespace AnointedAutomation.SEO.Meta
                 }
             }
             return null;
-        }
-
-        /// <summary>
-        /// Parses the head of an HTML document. A null or empty document yields an empty head (every check then reports
-        /// what is missing).
-        /// </summary>
-        /// <param name="html">The document markup.</param>
-        /// <returns>The parsed head.</returns>
-        public static MetaHead Parse(string? html)
-        {
-            List<string> canonicals = new List<string>();
-            List<string> titles = new List<string>();
-            List<MetaTag> tags = new List<MetaTag>();
-            List<HreflangLink> alternates = new List<HreflangLink>();
-            string? description = null;
-            string? robots = null;
-            string? lang = null;
-
-            if (string.IsNullOrEmpty(html))
-            {
-                return new MetaHead(titles, null, null, null, canonicals, tags, alternates);
-            }
-
-            foreach (Match titleMatch in TitlePattern.ReadMatches(html))
-            {
-                string text = InlineText.Collapse(Decode(titleMatch.Groups["text"].Value));
-                if (text.Length > 0)
-                {
-                    titles.Add(text);
-                }
-            }
-
-            Match langMatch = HtmlLangPattern.CheckedMatch(html);
-            if (langMatch.Success)
-            {
-                string value = langMatch.Groups["lang"].Value.Trim();
-                lang = value.Length == 0 ? null : value;
-            }
-
-            foreach (GroupCollection groups in TagPattern.ReadMatches(html).Select(match => match.Groups))
-            {
-                Dictionary<string, string> attributes = ParseAttributes(groups["attrs"].Value);
-                string tagName = groups["tag"].Value;
-
-                if (string.Equals(tagName, "meta", StringComparison.OrdinalIgnoreCase))
-                {
-                    AddMetaTag(attributes, tags, ref description, ref robots);
-                }
-                else
-                {
-                    AddLink(attributes, canonicals, alternates);
-                }
-            }
-
-            if (description != null && description.Length == 0)
-            {
-                description = null;
-            }
-
-            return new MetaHead(titles, description, robots, lang, canonicals, tags, alternates);
         }
 
         /// <summary>
@@ -255,56 +273,18 @@ namespace AnointedAutomation.SEO.Meta
             return null;
         }
 
-        private static void AddLink(Dictionary<string, string> attributes, List<string> canonicals, List<HreflangLink> alternates)
+        private static Dictionary<string, string> ParseAttributes(string text)
         {
-            string? rel = Get(attributes, "rel");
-            string? href = Get(attributes, "href");
-            if (rel == null || href == null)
+            Dictionary<string, string> attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Match match in AttributePattern.Matches(text))
             {
-                return;
-            }
-            if (HasToken(rel, "canonical"))
-            {
-                canonicals.Add(Decode(href).Trim());
-            }
-            else if (HasToken(rel, "alternate"))
-            {
-                string? hreflang = Get(attributes, "hreflang");
-                if (hreflang != null && hreflang.Trim().Length > 0)
+                string name = match.Groups["name"].Value;
+                if (!attributes.ContainsKey(name))
                 {
-                    alternates.Add(new HreflangLink(hreflang.Trim(), Decode(href).Trim()));
+                    attributes.Add(name, match.Groups["value"].Value);
                 }
             }
-        }
-
-        private static void AddMetaTag(Dictionary<string, string> attributes, List<MetaTag> tags, ref string? description, ref string? robots)
-        {
-            string? name = Get(attributes, "name");
-            string? property = Get(attributes, "property");
-            string? rawContent = Get(attributes, "content");
-            string content = rawContent == null ? string.Empty : rawContent;
-            string decoded = Decode(content);
-            tags.Add(new MetaTag(name, property, decoded));
-
-            if (name != null && string.Equals(name, "description", StringComparison.OrdinalIgnoreCase) && description == null)
-            {
-                description = InlineText.Collapse(decoded);
-            }
-            else if (name != null && string.Equals(name, "robots", StringComparison.OrdinalIgnoreCase) && robots == null)
-            {
-                robots = decoded.Trim();
-            }
-        }
-
-        private static string Decode(string value)
-        {
-            return value
-                .Replace("&amp;", "&", StringComparison.Ordinal)
-                .Replace("&lt;", "<", StringComparison.Ordinal)
-                .Replace("&gt;", ">", StringComparison.Ordinal)
-                .Replace("&quot;", "\"", StringComparison.Ordinal)
-                .Replace("&#39;", "'", StringComparison.Ordinal)
-                .Replace("&apos;", "'", StringComparison.Ordinal);
+            return attributes;
         }
 
         private static string? Get(Dictionary<string, string> attributes, string key)
@@ -325,18 +305,20 @@ namespace AnointedAutomation.SEO.Meta
             return false;
         }
 
-        private static Dictionary<string, string> ParseAttributes(string text)
+        private static string CollapseWhitespace(string value)
         {
-            Dictionary<string, string> attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (GroupCollection groups in AttributePattern.ReadMatches(text).Select(match => match.Groups))
-            {
-                string name = groups["name"].Value;
-                if (!attributes.ContainsKey(name))
-                {
-                    attributes.Add(name, groups["value"].Value);
-                }
-            }
-            return attributes;
+            return Regex.Replace(value, "\\s+", " ").Trim();
+        }
+
+        private static string Decode(string value)
+        {
+            return value
+                .Replace("&amp;", "&", StringComparison.Ordinal)
+                .Replace("&lt;", "<", StringComparison.Ordinal)
+                .Replace("&gt;", ">", StringComparison.Ordinal)
+                .Replace("&quot;", "\"", StringComparison.Ordinal)
+                .Replace("&#39;", "'", StringComparison.Ordinal)
+                .Replace("&apos;", "'", StringComparison.Ordinal);
         }
     }
 }

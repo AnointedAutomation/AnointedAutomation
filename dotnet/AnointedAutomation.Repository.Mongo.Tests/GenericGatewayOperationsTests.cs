@@ -385,7 +385,9 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
         private static CancellationToken Cancelled()
         {
-            return new CancellationToken(canceled: true);
+            CancellationTokenSource source = new CancellationTokenSource();
+            source.Cancel();
+            return source.Token;
         }
 
         private static TestDoc Doc(string name, int value)

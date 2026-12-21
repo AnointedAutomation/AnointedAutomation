@@ -26,7 +26,7 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 throw new ArgumentException("A target is required.", nameof(to));
             }
-            if (to[0] == '\\' || HasDoubleSeparator(to))
+            if (to[0] == '\\' || (to.Length >= 2 && (to[0] == '/' || to[0] == '\\') && (to[1] == '/' || to[1] == '\\')))
             {
                 throw new ArgumentException("A target must not start with a double slash or a backslash.", nameof(to));
             }
@@ -44,28 +44,18 @@ namespace AnointedAutomation.SEO.Redirects
         }
 
         /// <summary>The source path; a trailing <c>/*</c> makes it a subtree rule.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string From { get; }
 
+        /// <summary>The target path, absolute URL or relative path.</summary>
+        public string To { get; }
+
+        /// <summary>301 or 308.</summary>
+        public int statusCode { get; }
+
         /// <summary>True when the source ends in <c>/*</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool IsWildcard
         {
             get { return From.EndsWith("/*", StringComparison.Ordinal); }
-        }
-
-        /// <summary>301 or 308.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public int statusCode { get; }
-
-        /// <summary>The target path, absolute URL or relative path.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string To { get; }
-
-        internal static bool HasDoubleSeparator(string location)
-        {
-            return location.Length >= 2 && (location[0] == '/' || location[0] == '\\')
-                && (location[1] == '/' || location[1] == '\\');
         }
     }
 
@@ -90,24 +80,19 @@ namespace AnointedAutomation.SEO.Redirects
         }
 
         /// <summary>True when a rule matched.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool applies { get; }
 
-        /// <summary>Every source path visited, in order (the collapsed chain).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public IReadOnlyList<string> Chain { get; }
-
         /// <summary>The final target, or null when nothing matched.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Location { get; }
 
-        /// <summary>True when the chain revisits a path, which the host must not serve.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public bool loop { get; }
-
         /// <summary>The status of the first hop, or 0 when nothing matched.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int statusCode { get; }
+
+        /// <summary>Every source path visited, in order (the collapsed chain).</summary>
+        public IReadOnlyList<string> Chain { get; }
+
+        /// <summary>True when the chain revisits a path, which the host must not serve.</summary>
+        public bool loop { get; }
     }
 
     /// <summary>
@@ -119,8 +104,8 @@ namespace AnointedAutomation.SEO.Redirects
         /// <summary>The most hops followed before the chain is reported as too long.</summary>
         public const int MaxHops = 10;
 
-        private readonly Dictionary<string, RedirectRule> _exact;
         private readonly List<RedirectRule> _rules;
+        private readonly Dictionary<string, RedirectRule> _exact;
 
         /// <summary>Creates an empty table.</summary>
         public RedirectTable()
@@ -129,13 +114,11 @@ namespace AnointedAutomation.SEO.Redirects
             _exact = new Dictionary<string, RedirectRule>(StringComparer.OrdinalIgnoreCase);
         }
 
-        /// <summary>Number of rules.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public int Count { get { return _rules.Count; } }
-
         /// <summary>Every rule, in insertion order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<RedirectRule> Rules { get { return _rules; } }
+
+        /// <summary>Number of rules.</summary>
+        public int Count { get { return _rules.Count; } }
 
         /// <summary>Adds a rule.</summary>
         /// <param name="from">The source path, starting with <c>/</c>; <c>/*</c> matches a subtree.</param>
@@ -180,56 +163,6 @@ namespace AnointedAutomation.SEO.Redirects
             }
             _rules.Add(rule);
             return this;
-        }
-
-        /// <summary>
-        /// Applies the table to a path, following chains and stopping at a loop or <see cref="MaxHops"/>.
-        /// </summary>
-        /// <param name="path">The requested path, with an optional query string.</param>
-        /// <returns>The collapsed result; <see cref="RedirectResult.applies"/> is false when nothing matched.</returns>
-        /// <exception cref="ArgumentException"><paramref name="path"/> is null or whitespace.</exception>
-        public RedirectResult Apply(string path)
-        {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                throw new ArgumentException("A path is required.", nameof(path));
-            }
-
-            List<string> chain = new List<string>();
-            HashSet<string> visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            string key = Key(path);
-            visited.Add(key);
-            string location = path;
-            int statusCode = 0;
-            bool loop = false;
-
-            for (int hop = 0; hop < MaxHops; hop++)
-            {
-                RedirectRule? rule = Find(key);
-                if (rule == null)
-                {
-                    break;
-                }
-                chain.Add(key);
-                if (statusCode == 0)
-                {
-                    statusCode = rule.statusCode;
-                }
-                location = Expand(rule, key);
-                key = Key(location);
-                if (!visited.Add(key))
-                {
-                    chain.Add(key);
-                    loop = true;
-                    break;
-                }
-            }
-
-            if (chain.Count == 0)
-            {
-                return new RedirectResult(false, null, 0, chain, false);
-            }
-            return new RedirectResult(true, location, statusCode, chain, loop);
         }
 
         /// <summary>
@@ -295,6 +228,56 @@ namespace AnointedAutomation.SEO.Redirects
                 }
             }
             return report;
+        }
+
+        /// <summary>
+        /// Applies the table to a path, following chains and stopping at a loop or <see cref="MaxHops"/>.
+        /// </summary>
+        /// <param name="path">The requested path, with an optional query string.</param>
+        /// <returns>The collapsed result; <see cref="RedirectResult.applies"/> is false when nothing matched.</returns>
+        /// <exception cref="ArgumentException"><paramref name="path"/> is null or whitespace.</exception>
+        public RedirectResult Apply(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                throw new ArgumentException("A path is required.", nameof(path));
+            }
+
+            List<string> chain = new List<string>();
+            HashSet<string> visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string key = Key(path);
+            visited.Add(key);
+            string location = path;
+            int statusCode = 0;
+            bool loop = false;
+
+            for (int hop = 0; hop < MaxHops; hop++)
+            {
+                RedirectRule? rule = Find(key);
+                if (rule == null)
+                {
+                    break;
+                }
+                chain.Add(key);
+                if (statusCode == 0)
+                {
+                    statusCode = rule.statusCode;
+                }
+                location = Expand(rule, key);
+                key = Key(location);
+                if (!visited.Add(key))
+                {
+                    chain.Add(key);
+                    loop = true;
+                    break;
+                }
+            }
+
+            if (chain.Count == 0)
+            {
+                return new RedirectResult(false, null, 0, chain, false);
+            }
+            return new RedirectResult(true, location, statusCode, chain, loop);
         }
 
         private static string Expand(RedirectRule rule, string key)

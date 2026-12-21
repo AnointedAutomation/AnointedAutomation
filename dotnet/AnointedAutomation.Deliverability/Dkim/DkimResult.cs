@@ -35,28 +35,22 @@ namespace AnointedAutomation.Deliverability.Dkim
             TestMode = testMode;
         }
 
-        /// <summary>True when a key record exists at <c>&lt;selector&gt;._domainkey.&lt;domain&gt;</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public bool Found { get; }
-
-        /// <summary>The key length in bits, null when no key was found or its length could not be read.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public int? KeyBits { get; }
-
-        /// <summary>The <c>k=</c> value, <c>rsa</c> when the tag is absent, or null when no key was found.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string? KeyType { get; }
-
-        /// <summary>True when <c>p=</c> is empty, which RFC 6376 section 3.6.1 defines as a revoked key.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public bool Revoked { get; }
-
         /// <summary>The selector that was checked, lower case.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Selector { get; }
 
+        /// <summary>True when a key record exists at <c>&lt;selector&gt;._domainkey.&lt;domain&gt;</c>.</summary>
+        public bool Found { get; }
+
+        /// <summary>The <c>k=</c> value, <c>rsa</c> when the tag is absent, or null when no key was found.</summary>
+        public string? KeyType { get; }
+
+        /// <summary>The key length in bits, null when no key was found or its length could not be read.</summary>
+        public int? KeyBits { get; }
+
+        /// <summary>True when <c>p=</c> is empty, which RFC 6376 section 3.6.1 defines as a revoked key.</summary>
+        public bool Revoked { get; }
+
         /// <summary>True when <c>t=</c> contains <c>y</c>, the testing flag.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public bool TestMode { get; }
     }
 
@@ -66,8 +60,8 @@ namespace AnointedAutomation.Deliverability.Dkim
     /// </summary>
     public sealed class DkimResult
     {
-        private readonly IReadOnlyList<DeliverabilityFinding> _findings;
         private readonly IReadOnlyList<DkimSelectorResult> _selectors;
+        private readonly IReadOnlyList<DeliverabilityFinding> _findings;
 
         /// <summary>Creates a result. The check is the only caller, so the constructor stays internal.</summary>
         /// <param name="domain">The domain that was checked.</param>
@@ -95,15 +89,12 @@ namespace AnointedAutomation.Deliverability.Dkim
         }
 
         /// <summary>The domain that was checked, lower case, without a trailing dot.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Domain { get; }
 
-        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
-
         /// <summary>One result per selector, in the order checked.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<DkimSelectorResult> Selectors { get { return _selectors; } }
+
+        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
+        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
     }
 }

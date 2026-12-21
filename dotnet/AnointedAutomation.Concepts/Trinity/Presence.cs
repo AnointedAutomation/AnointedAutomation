@@ -28,10 +28,27 @@ namespace AnointedAutomation.Concepts
             Scripture = scripture;
         }
 
+        /// <summary>Gets the name of this presence.</summary>
+        public string Name
+        {
+            get;
+        }
+
+        /// <summary>Gets whether the Holy Spirit is present to empower the work.</summary>
+        public bool IsPresent
+        {
+            get;
+        }
+
+        /// <summary>Gets the Scripture this presence answers to.</summary>
+        public string Scripture
+        {
+            get;
+        }
+
         /// <summary>
         /// The Spirit's factor in the triadic rule: 1.0 when present, 0.0 when absent.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public double Empowerment
         {
             get
@@ -45,25 +62,13 @@ namespace AnointedAutomation.Concepts
             }
         }
 
-        /// <summary>Gets whether the Holy Spirit is present to empower the work.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public bool IsPresent
+        /// <summary>
+        /// The Holy Spirit present, indwelling and empowering (John 14:16-17, 26).
+        /// </summary>
+        /// <returns>The presence of the Spirit.</returns>
+        public static Presence HolySpirit()
         {
-            get;
-        }
-
-        /// <summary>Gets the name of this presence.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Name
-        {
-            get;
-        }
-
-        /// <summary>Gets the Scripture this presence answers to.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string Scripture
-        {
-            get;
+            return new Presence("the Holy Spirit", true, "John 14:16-17; John 14:26");
         }
 
         /// <summary>
@@ -90,15 +95,6 @@ namespace AnointedAutomation.Concepts
             }
 
             return new Resolution(deed.Coherence * Empowerment, deed.Disorder, deed.Readings, deed.Restoration);
-        }
-
-        /// <summary>
-        /// The Holy Spirit present, indwelling and empowering (John 14:16-17, 26).
-        /// </summary>
-        /// <returns>The presence of the Spirit.</returns>
-        public static Presence HolySpirit()
-        {
-            return new Presence("the Holy Spirit", true, "John 14:16-17; John 14:26");
         }
     }
 }

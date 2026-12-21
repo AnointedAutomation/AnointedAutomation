@@ -13,11 +13,11 @@ namespace AnointedAutomation.Search.Index
     /// <summary>A column of per document values for filtering and sorting.</summary>
     public sealed class FastFieldColumn
     {
-        private readonly decimal[] _decimals;
-        private readonly Dictionary<string, int> _dictionary;
-        private readonly bool[] _has;
         private readonly long[] _integers;
+        private readonly decimal[] _decimals;
+        private readonly bool[] _has;
         private readonly int[][] _ordinals;
+        private readonly Dictionary<string, int> _dictionary;
 
         private FastFieldColumn(string name, FastFieldKind kind, long[] integers, decimal[] decimals, bool[] has, int[][] ordinals, Dictionary<string, int> dictionary)
         {
@@ -30,41 +30,11 @@ namespace AnointedAutomation.Search.Index
             _dictionary = dictionary;
         }
 
-        /// <summary>The kind of value the column holds.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public FastFieldKind Kind { get; }
-
         /// <summary>The name of the field.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
 
-        /// <summary>
-        /// Gets the decimal value of a document.
-        /// </summary>
-        /// <param name="docId">The document id.</param>
-        /// <returns>The decimal value.</returns>
-        public decimal Decimal(int docId)
-        {
-            RequireKind(FastFieldKind.Decimal);
-            if (!_has[docId])
-            {
-                throw new InvalidOperationException("Document " + docId + " has no value in '" + Name + "'.");
-            }
-            return _decimals[docId];
-        }
-
-        /// <summary>
-        /// Tells whether a document carries a keyword ordinal.
-        /// </summary>
-        /// <param name="docId">The document id.</param>
-        /// <param name="ordinal">The keyword ordinal from <see cref="Ordinal(string)"/>.</param>
-        /// <returns><c>true</c> if the document has that keyword.</returns>
-        public bool HasOrdinal(int docId, int ordinal)
-        {
-            RequireKind(FastFieldKind.Keyword);
-            int[] ords = _ordinals[docId];
-            return Array.BinarySearch(ords, ordinal) >= 0;
-        }
+        /// <summary>The kind of value the column holds.</summary>
+        public FastFieldKind Kind { get; }
 
         /// <summary>True when the document has a value (any keyword, for keyword columns).</summary>
         public bool HasValue(int docId) => Kind == FastFieldKind.Keyword ? _ordinals[docId].Length > 0 : _has[docId];
@@ -84,6 +54,21 @@ namespace AnointedAutomation.Search.Index
             return _integers[docId];
         }
 
+        /// <summary>
+        /// Gets the decimal value of a document.
+        /// </summary>
+        /// <param name="docId">The document id.</param>
+        /// <returns>The decimal value.</returns>
+        public decimal Decimal(int docId)
+        {
+            RequireKind(FastFieldKind.Decimal);
+            if (!_has[docId])
+            {
+                throw new InvalidOperationException("Document " + docId + " has no value in '" + Name + "'.");
+            }
+            return _decimals[docId];
+        }
+
         /// <summary>The numeric value as decimal (integer or decimal columns), for range filters and sorts.</summary>
         public decimal Numeric(int docId)
         {
@@ -100,6 +85,27 @@ namespace AnointedAutomation.Search.Index
             RequireKind(FastFieldKind.Keyword);
             int ord;
             return keyword != null && _dictionary.TryGetValue(keyword, out ord) ? ord : -1;
+        }
+
+        /// <summary>
+        /// Tells whether a document carries a keyword ordinal.
+        /// </summary>
+        /// <param name="docId">The document id.</param>
+        /// <param name="ordinal">The keyword ordinal from <see cref="Ordinal(string)"/>.</param>
+        /// <returns><c>true</c> if the document has that keyword.</returns>
+        public bool HasOrdinal(int docId, int ordinal)
+        {
+            RequireKind(FastFieldKind.Keyword);
+            int[] ords = _ordinals[docId];
+            return Array.BinarySearch(ords, ordinal) >= 0;
+        }
+
+        private void RequireKind(FastFieldKind kind)
+        {
+            if (Kind != kind)
+            {
+                throw new InvalidOperationException("Field '" + Name + "' is " + Kind + ", not " + kind + ".");
+            }
         }
 
         internal static FastFieldColumn Build<TDocument>(FastFieldDefinition<TDocument> def, IReadOnlyList<TDocument> docs)
@@ -138,57 +144,41 @@ namespace AnointedAutomation.Search.Index
                     return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), values, has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
                 }
                 case FastFieldKind.Keyword:
-                    return BuildKeywords(def, docs, n);
+                {
+                    Dictionary<string, int> dictionary = new Dictionary<string, int>(StringComparer.Ordinal);
+                    int[][] ordinals = new int[n][];
+                    List<int> buffer = new List<int>();
+                    for (int d = 0; d < n; d++)
+                    {
+                        buffer.Clear();
+                        IEnumerable<string?>? values = def.Keywords(docs[d]);
+                        if (values != null)
+                        {
+                            foreach (string? v in values)
+                            {
+                                if (v == null)
+                                {
+                                    continue;
+                                }
+                                int ord;
+                                if (!dictionary.TryGetValue(v, out ord))
+                                {
+                                    ord = dictionary.Count;
+                                    dictionary[v] = ord;
+                                }
+                                if (!buffer.Contains(ord))
+                                {
+                                    buffer.Add(ord);
+                                }
+                            }
+                        }
+                        buffer.Sort();
+                        ordinals[d] = buffer.ToArray();
+                    }
+                    return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), Array.Empty<decimal>(), Array.Empty<bool>(), ordinals, dictionary);
+                }
                 default:
                     throw new InvalidOperationException("Unsupported fast field kind " + def.Kind + ".");
-            }
-        }
-
-        private static void AddKeywords(IEnumerable<string?> values, Dictionary<string, int> dictionary, List<int> buffer)
-        {
-            foreach (string? v in values)
-            {
-                if (v == null)
-                {
-                    continue;
-                }
-                int ord;
-                if (!dictionary.TryGetValue(v, out ord))
-                {
-                    ord = dictionary.Count;
-                    dictionary[v] = ord;
-                }
-                if (!buffer.Contains(ord))
-                {
-                    buffer.Add(ord);
-                }
-            }
-        }
-
-        private static FastFieldColumn BuildKeywords<TDocument>(FastFieldDefinition<TDocument> def, IReadOnlyList<TDocument> docs, int n)
-        {
-            Dictionary<string, int> dictionary = new Dictionary<string, int>(StringComparer.Ordinal);
-            int[][] ordinals = new int[n][];
-            List<int> buffer = new List<int>();
-            for (int d = 0; d < n; d++)
-            {
-                buffer.Clear();
-                IEnumerable<string?>? values = def.Keywords(docs[d]);
-                if (values != null)
-                {
-                    AddKeywords(values, dictionary, buffer);
-                }
-                buffer.Sort();
-                ordinals[d] = buffer.ToArray();
-            }
-            return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), Array.Empty<decimal>(), Array.Empty<bool>(), ordinals, dictionary);
-        }
-
-        private void RequireKind(FastFieldKind kind)
-        {
-            if (Kind != kind)
-            {
-                throw new InvalidOperationException("Field '" + Name + "' is " + Kind + ", not " + kind + ".");
             }
         }
     }

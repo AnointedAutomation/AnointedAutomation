@@ -10,6 +10,7 @@ namespace AnointedAutomation.Notifications
     /// </summary>
     public sealed class FormatResult
     {
+
         /// <summary>
         /// Creates a result.
         /// </summary>
@@ -28,7 +29,6 @@ namespace AnointedAutomation.Notifications
         /// The placeholder names missing from the message values, empty when <see cref="Succeeded"/> is true.
         /// </summary>
         public IReadOnlyList<string> MissingValues { get; }
-
         /// <summary>
         /// Whether formatting succeeded with no missing values.
         /// </summary>

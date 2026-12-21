@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -68,9 +69,9 @@ namespace AnointedAutomation.Analyzers
 
         private static readonly string[] DefaultLoggerMethods =
         {
-            "AnointedAutomation.Logging.LogMessage.Warning",
-            "AnointedAutomation.Logging.LogMessage.Error",
-            "AnointedAutomation.Logging.LogMessage.Critical",
+            "AnointedAutomation.Optimization.Logging.LogMessage.Warning",
+            "AnointedAutomation.Optimization.Logging.LogMessage.Error",
+            "AnointedAutomation.Optimization.Logging.LogMessage.Critical",
             "Microsoft.Extensions.Logging.LoggerExtensions.LogWarning",
             "Microsoft.Extensions.Logging.LoggerExtensions.LogError",
             "Microsoft.Extensions.Logging.LoggerExtensions.LogCritical",
@@ -305,33 +306,8 @@ namespace AnointedAutomation.Analyzers
         /// <returns>True when the whole assembly name matches the glob.</returns>
         private static bool GlobMatches(string pattern, string value)
         {
-            string[] parts = pattern.Split('*');
-            if (parts.Length == 1)
-            {
-                return string.Equals(pattern, value, StringComparison.OrdinalIgnoreCase);
-            }
-
-            string suffix = parts[parts.Length - 1];
-            if (!value.StartsWith(parts[0], StringComparison.OrdinalIgnoreCase)
-                || !value.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            int offset = parts[0].Length;
-            int end = value.Length - suffix.Length;
-            for (int index = 1; index < parts.Length - 1; index++)
-            {
-                int found = value.IndexOf(parts[index], offset, StringComparison.OrdinalIgnoreCase);
-                if (found < 0)
-                {
-                    return false;
-                }
-
-                offset = found + parts[index].Length;
-            }
-
-            return offset <= end;
+            string expression = "^" + Regex.Escape(pattern).Replace("\\*", ".*") + "$";
+            return Regex.IsMatch(value, expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
         }
 
         private static bool HasDefaultCase(ISwitchOperation switchStatement)

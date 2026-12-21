@@ -1,9 +1,5 @@
 # Changelog: AnointedAutomation.SSO.UI
 
-## 3.0.0
-
-LogoUrl now use read-only fields backed by invariant resources. Values are unchanged. Recompile and replace constant-only uses with runtime comparisons.
-
 ## 2.0.0 (breaking)
 
 Compiled with nullable reference types enabled (nullable was disabled before). The public API is now annotated, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. Requires AnointedAutomation.SSO 3.0.0.

@@ -5,7 +5,7 @@ using System;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.Extensions.Hosting;
 
 namespace AnointedAutomation.APIMiddleware.Security

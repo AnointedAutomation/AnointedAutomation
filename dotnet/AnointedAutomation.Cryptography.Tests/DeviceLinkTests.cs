@@ -126,7 +126,7 @@ namespace AnointedAutomation.Cryptography.Tests
             // Assert
             Assert.True(parsed);
             Assert.NotNull(result);
-            Assert.Equal(request.DeviceId, result.DeviceId);
+            Assert.Equal(request.DeviceId, result!.DeviceId);
             Assert.Equal(request.PublicKey, result.PublicKey);
             Assert.Equal(request.LinkNonce, result.LinkNonce);
             Assert.Equal(request.ExpiresAtUnixSeconds, result.ExpiresAtUnixSeconds);

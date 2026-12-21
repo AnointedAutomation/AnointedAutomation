@@ -49,8 +49,14 @@ namespace AnointedAutomation.A11yAudit
             IReadOnlyList<AxePageResults>? imports,
             CancellationToken cancellationToken)
         {
-            ArgumentNullException.ThrowIfNull(options);
-            ArgumentNullException.ThrowIfNull(fetcher);
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            if (fetcher == null)
+            {
+                throw new ArgumentNullException(nameof(fetcher));
+            }
 
             CrawlOutcome crawl = await new SiteCrawler(fetcher)
                 .CrawlAsync(startUrl, options, cancellationToken)
@@ -68,8 +74,10 @@ namespace AnointedAutomation.A11yAudit
                     pages.Add(new A11yPageResult(
                         page.Url,
                         page.FinalUrl,
-                        (page.statusCode, page.ContentType),
-                        (page.bytesRead, page.truncated),
+                        page.statusCode,
+                        page.ContentType,
+                        page.bytesRead,
+                        page.truncated,
                         page.Failure == null ? "The page is not HTML, so no rule could read it." : page.Failure,
                         Array.Empty<A11yFinding>()));
                     continue;
@@ -81,8 +89,10 @@ namespace AnointedAutomation.A11yAudit
                 pages.Add(new A11yPageResult(
                     page.Url,
                     page.FinalUrl,
-                    (page.statusCode, page.ContentType),
-                    (page.bytesRead, page.truncated),
+                    page.statusCode,
+                    page.ContentType,
+                    page.bytesRead,
+                    page.truncated,
                     null,
                     findings));
 

@@ -1,7 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -28,9 +27,12 @@ namespace AnointedAutomation.Compliance
             for (int i = 0; i < segments.Length - 1; i++)
             {
                 string name = segments[i];
-                if (TestDirectoryNames.Any(test => string.Equals(name, test, StringComparison.OrdinalIgnoreCase)))
+                foreach (string test in TestDirectoryNames)
                 {
-                    return true;
+                    if (string.Equals(name, test, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
                 }
 
                 if (name.EndsWith(".tests", StringComparison.OrdinalIgnoreCase)

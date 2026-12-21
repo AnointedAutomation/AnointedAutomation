@@ -12,7 +12,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
     /// <see cref="PolicyText"/> table: the purpose, the scope and the data classes a prompt may hold, the approved
     /// tools, the data that never goes into a prompt with the categories the guard masks, human review, disclosure,
     /// incident response, training and the review and owner. It is a pure function with no clock and no IO, so the same
-    /// options and text always give the same document, byte for byte, and it never writes an unresolved placeholder.
+    /// options and text always give the same document, byte for byte, and it never writes a TODO for the caller to fill.
     /// </summary>
     /// <remarks>
     /// The title, the effective and owner line and the nine section headings are fixed, one blank line between blocks,

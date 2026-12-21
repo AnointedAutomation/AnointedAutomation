@@ -705,13 +705,13 @@ namespace AnointedAutomation.Serialization.Json
             }
 
             int start = i;
-            if (i < text.Length && IsSign(text[i]))
+            if (i < text.Length && (text[i] == '+' || text[i] == '-'))
             {
                 i++;
             }
 
             int digitsStart = i;
-            while (i < text.Length && char.IsAsciiDigit(text[i]))
+            while (i < text.Length && text[i] >= '0' && text[i] <= '9')
             {
                 i++;
             }
@@ -798,11 +798,9 @@ namespace AnointedAutomation.Serialization.Json
         {
             if (element.ValueKind == JsonValueKind.Object)
             {
-                using JsonElement.ObjectEnumerator properties = element.EnumerateObject();
-                while (properties.MoveNext())
+                foreach (JsonProperty property in element.EnumerateObject())
                 {
-                    JsonProperty property = properties.Current;
-                    if (string.Equals(property.Name, prop, StringComparison.OrdinalIgnoreCase))
+                    if (property.Name.Equals(prop, StringComparison.OrdinalIgnoreCase))
                     {
                         value = property.Value;
                         return true;
@@ -829,8 +827,6 @@ namespace AnointedAutomation.Serialization.Json
             value = default;
             return false;
         }
-
-        private static bool IsSign(char value) => value == '+' || value == '-';
 
         private static long? TruncateToInt64OrNull(double d)
         {

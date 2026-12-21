@@ -3,7 +3,7 @@
 using System;
 using System.IO;
 using AnointedAutomation.AdGrantsCompliance.Import;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.AdGrantsCompliance.Cli
 {

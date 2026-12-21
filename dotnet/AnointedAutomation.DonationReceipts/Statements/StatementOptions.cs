@@ -43,20 +43,16 @@ namespace AnointedAutomation.DonationReceipts.Statements
             DonorFilingDeadline = donorFilingDeadline;
         }
 
+        /// <summary>The statement texts to use.</summary>
+        public StatementTexts Texts { get; }
+
         /// <summary>The only source of the issue date.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IClock Clock { get; }
 
-        /// <summary>The donor's likely filing date, or null when the timing rule is off.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public DateOnly? DonorFilingDeadline { get; }
-
         /// <summary>The grouping rules that decide who receives one statement.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public HouseholdOptions Households { get; }
 
-        /// <summary>The statement texts to use.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public StatementTexts Texts { get; }
+        /// <summary>The donor's likely filing date, or null when the timing rule is off.</summary>
+        public DateOnly? DonorFilingDeadline { get; }
     }
 }

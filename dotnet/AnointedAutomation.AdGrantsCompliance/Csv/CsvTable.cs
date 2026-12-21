@@ -70,7 +70,34 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 if (index < line.Length && line[index] == '"')
                 {
-                    fields.Add(ReadQuotedField(line, export, lineNumber, ref index));
+                    index++;
+                    System.Text.StringBuilder builder = new System.Text.StringBuilder();
+                    while (true)
+                    {
+                        if (index >= line.Length)
+                        {
+                            throw new AdGrantsFormatException("A quoted field is not closed.", export, lineNumber);
+                        }
+                        char current = line[index];
+                        if (current == '"')
+                        {
+                            if (index + 1 < line.Length && line[index + 1] == '"')
+                            {
+                                builder.Append('"');
+                                index += 2;
+                                continue;
+                            }
+                            index++;
+                            break;
+                        }
+                        builder.Append(current);
+                        index++;
+                    }
+                    if (index < line.Length && line[index] != ',')
+                    {
+                        throw new AdGrantsFormatException("Text follows a closing quote.", export, lineNumber);
+                    }
+                    fields.Add(builder.ToString());
                 }
                 else
                 {
@@ -95,38 +122,6 @@ namespace AnointedAutomation.AdGrantsCompliance
                     return fields;
                 }
             }
-        }
-
-        private static string ReadQuotedField(string line, string export, int lineNumber, ref int index)
-        {
-            index++;
-            System.Text.StringBuilder builder = new System.Text.StringBuilder();
-            while (true)
-            {
-                if (index >= line.Length)
-                {
-                    throw new AdGrantsFormatException("A quoted field is not closed.", export, lineNumber);
-                }
-                char current = line[index];
-                if (current == '"')
-                {
-                    if (index + 1 < line.Length && line[index + 1] == '"')
-                    {
-                        builder.Append('"');
-                        index += 2;
-                        continue;
-                    }
-                    index++;
-                    break;
-                }
-                builder.Append(current);
-                index++;
-            }
-            if (index < line.Length && line[index] != ',')
-            {
-                throw new AdGrantsFormatException("Text follows a closing quote.", export, lineNumber);
-            }
-            return builder.ToString();
         }
     }
 

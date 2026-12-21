@@ -14,17 +14,15 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
     /// </summary>
     public sealed class PolicyTemplateGeneratorTests
     {
+
         /// <summary>Proves a change to the data classes changes only the block between "Scope" and "Human review of AI output".</summary>
         [Fact]
         public void Generate_ChangeDataClasses_OnlyDataSectionsChange()
         {
             PolicyOptions first = new PolicyOptions(
-                new PolicyIdentity
-                {
-                    OrganizationName = "Grace Church",
-                    EffectiveDate = new DateOnly(2026, 12, 10),
-                    OwnerRole = "Lead pastor",
-                },
+                "Grace Church",
+                new DateOnly(2026, 12, 10),
+                "Lead pastor",
                 new string[] { "Claude (staff account)" },
                 new DataClass[]
                 {
@@ -35,12 +33,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
                 "Privacy lead",
                 new string[] { "email" });
             PolicyOptions second = new PolicyOptions(
-                new PolicyIdentity
-                {
-                    OrganizationName = "Grace Church",
-                    EffectiveDate = new DateOnly(2026, 12, 10),
-                    OwnerRole = "Lead pastor",
-                },
+                "Grace Church",
+                new DateOnly(2026, 12, 10),
+                "Lead pastor",
                 new string[] { "Claude (staff account)" },
                 new DataClass[]
                 {
@@ -65,13 +60,10 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
         {
             PolicyText english = PolicyText.English;
             PolicyText custom = new PolicyText(
-                new PolicyIntroduction
-                {
-                    Purpose = "The owner is {{reviewCadence}}.",
-                    Scope = english.Scope,
-                    ApprovedTools = english.ApprovedTools,
-                    DataWeNeverEnter = english.DataWeNeverEnter,
-                },
+                "The owner is {{reviewCadence}}.",
+                english.Scope,
+                english.ApprovedTools,
+                english.DataWeNeverEnter,
                 english.HumanReview,
                 english.Disclosure,
                 english.IncidentResponse,
@@ -84,7 +76,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
 
             Assert.Contains("{{reviewCadence}}", error.Message);
         }
-
         /// <summary>Proves fixed options give the checked-in Markdown byte for byte, so a wording change shows in the diff.</summary>
         [Fact]
         public void Generate_FixedOptions_MatchesGoldenFileByteForByte()
@@ -113,12 +104,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
         public void Generate_GuardedCategories_Empty_WritesNoGuardSentence()
         {
             PolicyOptions options = new PolicyOptions(
-                new PolicyIdentity
-                {
-                    OrganizationName = "Grace Church",
-                    EffectiveDate = new DateOnly(2026, 12, 10),
-                    OwnerRole = "Lead pastor",
-                },
+                "Grace Church",
+                new DateOnly(2026, 12, 10),
+                "Lead pastor",
                 new string[] { "Claude (staff account)" },
                 new DataClass[]
                 {
@@ -149,12 +137,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
         public void Generate_NoAllowedClass_WritesNoAllowedClassSentence()
         {
             PolicyOptions options = new PolicyOptions(
-                new PolicyIdentity
-                {
-                    OrganizationName = "Grace Church",
-                    EffectiveDate = new DateOnly(2026, 12, 10),
-                    OwnerRole = "Lead pastor",
-                },
+                "Grace Church",
+                new DateOnly(2026, 12, 10),
+                "Lead pastor",
                 new string[] { "Claude (staff account)" },
                 new DataClass[]
                 {
@@ -191,7 +176,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             Assert.False(markdown.EndsWith("\n\n", StringComparison.Ordinal));
         }
 
-        /// <summary>Proves the output contains no unresolved template markers, so a reader never sees a value the generator left out.</summary>
+        /// <summary>Proves the output holds no token and no TODO, so a reader never sees a value the generator left out.</summary>
         [Fact]
         public void Generate_Output_HasNoUnresolvedPlaceholder()
         {
@@ -217,12 +202,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
         private static PolicyOptions Options()
         {
             return new PolicyOptions(
-                new PolicyIdentity
-                {
-                    OrganizationName = "Grace Church",
-                    EffectiveDate = new DateOnly(2026, 12, 10),
-                    OwnerRole = "Lead pastor",
-                },
+                "Grace Church",
+                new DateOnly(2026, 12, 10),
+                "Lead pastor",
                 new string[] { "Claude (staff account)", "ChatGPT (office account)" },
                 new DataClass[]
                 {

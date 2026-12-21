@@ -5,7 +5,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.AiUseGuard.Audit
 {

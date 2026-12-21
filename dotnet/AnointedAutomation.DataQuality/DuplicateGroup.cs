@@ -10,6 +10,24 @@ namespace AnointedAutomation.DataQuality
     /// </summary>
     public sealed class DuplicateGroup
     {
+        /// <summary>Gets the key values that define this group, in key field order.</summary>
+        public IReadOnlyList<string> KeyValues { get; }
+
+        /// <summary>Gets the 0-based row indexes in this group, in input order.</summary>
+        public IReadOnlyList<int> Rows { get; }
+
+        /// <summary>Gets the number of rows in this group.</summary>
+        public int Count
+        {
+            get { return Rows.Count; }
+        }
+
+        /// <summary>Gets whether this group holds duplicates: more than one row with the same key.</summary>
+        public bool IsDuplicate
+        {
+            get { return Rows.Count > 1; }
+        }
+
         /// <summary>
         /// Creates a duplicate group.
         /// </summary>
@@ -55,27 +73,5 @@ namespace AnointedAutomation.DataQuality
             KeyValues = copiedKeys.AsReadOnly();
             Rows = copiedRows.AsReadOnly();
         }
-
-        /// <summary>Gets the number of rows in this group.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public int Count
-        {
-            get { return Rows.Count; }
-        }
-
-        /// <summary>Gets whether this group holds duplicates: more than one row with the same key.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public bool IsDuplicate
-        {
-            get { return Rows.Count > 1; }
-        }
-
-        /// <summary>Gets the key values that define this group, in key field order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public IReadOnlyList<string> KeyValues { get; }
-
-        /// <summary>Gets the 0-based row indexes in this group, in input order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public IReadOnlyList<int> Rows { get; }
     }
 }

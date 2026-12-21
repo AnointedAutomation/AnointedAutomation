@@ -14,44 +14,38 @@ namespace AnointedAutomation.Shopify;
 public class SmartCollectionImage
 {
     /// <summary>
-    /// Alternative text that describes the collection image.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-    [JsonProperty("alt", Order = 5)]
-    public string? Alt { get; set; }
-
-    /// <summary>
-    /// The image's base64 attachment, used when creating an image.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("attachment", Order = 2)]
-    public string? Attachment { get; set; }
-
-    /// <summary>
     /// The date the image was created.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("created_at", Order = 0)]
+    [JsonProperty("created_at")]
     public DateTimeOffset? CreatedAt { get; set; }
-
-    /// <summary>
-    /// Height of the image in pixels.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-    [JsonProperty("height", Order = 4)]
-    public int? Height { get; set; }
 
     /// <summary>
     /// The image's source URL.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("src", Order = 1)]
+    [JsonProperty("src")]
     public string? Src { get; set; }
+
+    /// <summary>
+    /// The image's base64 attachment, used when creating an image.
+    /// </summary>
+    [JsonProperty("attachment")]
+    public string? Attachment { get; set; }
 
     /// <summary>
     /// Width of the image in pixels.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-    [JsonProperty("width", Order = 3)]
+    [JsonProperty("width")]
     public int? Width { get; set; }
+
+    /// <summary>
+    /// Height of the image in pixels.
+    /// </summary>
+    [JsonProperty("height")]
+    public int? Height { get; set; }
+
+    /// <summary>
+    /// Alternative text that describes the collection image.
+    /// </summary>
+    [JsonProperty("alt")]
+    public string? Alt { get; set; }
 }

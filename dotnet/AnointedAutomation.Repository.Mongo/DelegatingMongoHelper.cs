@@ -118,6 +118,13 @@ namespace AnointedAutomation.Repository.Mongo
         public virtual Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, MongoDurabilityPolicy durability, CancellationToken cancellationToken) => Current().FindOneAndUpdateAsync(collectionName, filter, update, options, durability, cancellationToken);
         /// <inheritdoc/>
         public virtual Task<List<string>> GetAllDocumentIdsAsync(string collectionName) => Current().GetAllDocumentIdsAsync(collectionName);
+        /// <summary>
+        /// OBSOLETE: forwards a read that loads EVERY document of the collection into application RAM at once, which
+        /// breaks the "no RAM-resident data" rule. Use GetDocumentIdsPageAsync, GetPagedAsync, or
+        /// GetFilteredDocumentsAsync with a filter and a limit instead.
+        /// </summary>
+        [Obsolete(MongoObsoleteMessages.WholeCollectionRead)]
+        public virtual Task<List<T>> GetAllDocumentsAsync<T>(string collectionName) => Current().GetAllDocumentsAsync<T>(collectionName);
         /// <inheritdoc/>
         public virtual Task<T?> GetByIdAsync<T>(string collectionName, string id) => Current().GetByIdAsync<T>(collectionName, id);
         /// <inheritdoc />

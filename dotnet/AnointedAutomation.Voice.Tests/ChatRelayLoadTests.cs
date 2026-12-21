@@ -20,14 +20,14 @@ namespace AnointedAutomation.Voice.Tests
     {
         private const int DeviceCount = 200;
         private const int SendsPerDevice = 50;
+        private static readonly byte[] TokenSecret = Encoding.UTF8.GetBytes("chat-load-token-secret-0123456789abcdef");
         private static readonly X509Certificate2 Certificate = ChatTestSupport.CreateEcdsaCertificate();
         private static readonly RemoteCertificateValidationCallback Pin = ChatTestSupport.Pin(Certificate);
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
-        private static readonly byte[] TokenSecret = Encoding.UTF8.GetBytes("chat-load-token-secret-0123456789abcdef");
-        private readonly VoiceTokenIssuer _issuer = new VoiceTokenIssuer(TokenSecret);
         private readonly ChatRelayOptions _options;
-        private readonly ITestOutputHelper _output;
         private readonly ChatRelayServer _server;
+        private readonly VoiceTokenIssuer _issuer = new VoiceTokenIssuer(TokenSecret);
+        private readonly ITestOutputHelper _output;
 
         public ChatRelayLoadTests(ITestOutputHelper output)
         {
@@ -46,15 +46,66 @@ namespace AnointedAutomation.Voice.Tests
             _server.Start();
         }
 
+        public Task InitializeAsync()
+        {
+            return Task.CompletedTask;
+        }
+
         public async Task DisposeAsync()
         {
             await _server.StopAsync();
             _server.Dispose();
         }
 
-        public Task InitializeAsync()
+        private string Device(int index)
         {
-            return Task.CompletedTask;
+            return "device-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private static byte[] MessageId(int sender, int sequence)
+        {
+            byte[] id = new byte[16];
+            id[0] = (byte)sender;
+            id[1] = (byte)(sender >> 8);
+            id[2] = (byte)sequence;
+            id[3] = (byte)(sequence >> 8);
+            return id;
+        }
+
+        private async Task<List<string>> RunClientAsync(ChatTestClient client, int index, int[] targets, int expectedDeliveries)
+        {
+            for (int sequence = 0; sequence < SendsPerDevice; sequence++)
+            {
+                byte[] envelope = new byte[] { (byte)index, (byte)sequence, 0x5A };
+                byte[] payload = ChatTestSupport.SendPayload(MessageId(index, sequence), ChatTestSupport.Fill(0x44, 32), new[] { Device(targets[sequence]) }, envelope);
+                await client.SendAsync(ChatFrameType.Send, payload, Timeout).ConfigureAwait(false);
+            }
+
+            List<string> receivedIds = new List<string>(expectedDeliveries);
+            int sendResults = 0;
+            while (receivedIds.Count < expectedDeliveries || sendResults < SendsPerDevice)
+            {
+                ChatFrame frame = await client.ReceiveAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+
+                if (frame.Type == ChatFrameType.Deliver)
+                {
+                    ChatQueuedMessage message = ChatTestSupport.ParseDeliver(frame.Payload);
+                    receivedIds.Add(Convert.ToHexString(message.MessageId.Span));
+                    continue;
+                }
+
+                if (frame.Type == ChatFrameType.SendResult)
+                {
+                    Assert.Equal(ChatStatus.Ok, (ChatStatus)frame.Payload[16]);
+                    sendResults++;
+                    continue;
+                }
+
+                Assert.Fail("Unexpected frame under load: " + frame.Type.ToString());
+            }
+
+            Assert.Equal(SendsPerDevice, sendResults);
+            return receivedIds;
         }
 
         /// <summary>Proves 200 devices each sending 50 envelopes deliver all 10,000 exactly once within thirty seconds.</summary>
@@ -136,61 +187,10 @@ namespace AnointedAutomation.Voice.Tests
                 {
                     if (client != null)
                     {
-                        await client.DisposeAsync();
+                        client.Dispose();
                     }
                 }
             }
-        }
-
-        private static string Device(int index)
-        {
-            return "device-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        }
-
-        private static byte[] MessageId(int sender, int sequence)
-        {
-            byte[] id = new byte[16];
-            id[0] = (byte)sender;
-            id[1] = (byte)(sender >> 8);
-            id[2] = (byte)sequence;
-            id[3] = (byte)(sequence >> 8);
-            return id;
-        }
-
-        private static async Task<List<string>> RunClientAsync(ChatTestClient client, int index, int[] targets, int expectedDeliveries)
-        {
-            for (int sequence = 0; sequence < SendsPerDevice; sequence++)
-            {
-                byte[] envelope = new byte[] { (byte)index, (byte)sequence, 0x5A };
-                byte[] payload = ChatTestSupport.SendPayload(MessageId(index, sequence), ChatTestSupport.Fill(0x44, 32), new[] { Device(targets[sequence]) }, envelope);
-                await client.SendAsync(ChatFrameType.Send, payload, Timeout).ConfigureAwait(false);
-            }
-
-            List<string> receivedIds = new List<string>(expectedDeliveries);
-            int sendResults = 0;
-            while (receivedIds.Count < expectedDeliveries || sendResults < SendsPerDevice)
-            {
-                ChatFrame frame = await client.ReceiveAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
-
-                if (frame.Type == ChatFrameType.Deliver)
-                {
-                    ChatQueuedMessage message = ChatTestSupport.ParseDeliver(frame.Payload);
-                    receivedIds.Add(Convert.ToHexString(message.MessageId.Span));
-                    continue;
-                }
-
-                if (frame.Type == ChatFrameType.SendResult)
-                {
-                    Assert.Equal(ChatStatus.Ok, (ChatStatus)frame.Payload[16]);
-                    sendResults++;
-                    continue;
-                }
-
-                Assert.Fail("Unexpected frame under load: " + frame.Type.ToString());
-            }
-
-            Assert.Equal(SendsPerDevice, sendResults);
-            return receivedIds;
         }
     }
 }

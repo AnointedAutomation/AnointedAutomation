@@ -1,7 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -75,7 +75,7 @@ namespace AnointedAutomation.SSO
             {
                 result = await _validator.ValidateAsync(values[0], context.RequestAborted).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            catch (Exception ex)
             {
                 LogMessage.Error("Anointed back-channel logout could not be validated (provider keys unavailable); answering 500 so it is retried.", ex);
                 context.Response.StatusCode = StatusCodes.Status500InternalServerError;
@@ -102,7 +102,7 @@ namespace AnointedAutomation.SSO
             {
                 await onLogout(logout, context).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            catch (Exception ex)
             {
                 LogMessage.Error($"Anointed back-channel logout {logout.Jti} handler failed; answering 500 so it is retried.", ex);
                 await _replayStore.RemoveAsync(logout.Jti, context.RequestAborted).ConfigureAwait(false);

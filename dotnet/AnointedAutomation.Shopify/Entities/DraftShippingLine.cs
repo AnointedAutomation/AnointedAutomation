@@ -13,28 +13,24 @@ public class DraftShippingLine
     /// <summary>
     /// Whether this is a regular shipping line or custom shipping line.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("custom", Order = 0)]
+    [JsonProperty("custom")]
     public bool? Custom { get; set; }
 
     /// <summary>
     /// The handle of the shipping rate which was selected and applied. Required for regular shipping lines.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("handle", Order = 1)]
+    [JsonProperty("handle")]
     public string? Handle { get; set; }
-
-    /// <summary>
-    /// The price of the shipping method. Required for custom shipping lines.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-    [JsonProperty("price", Order = 3)]
-    public decimal? Price { get; set; }
 
     /// <summary>
     /// The title of the shipping method. Required for custom shipping lines. (maximum: 255 characters)
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("title", Order = 2)]
+    [JsonProperty("title")]
     public string? Title { get; set; }
+
+    /// <summary>
+    /// The price of the shipping method. Required for custom shipping lines.
+    /// </summary>
+    [JsonProperty("price")]
+    public decimal? Price { get; set; } 
 }

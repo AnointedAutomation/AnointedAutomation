@@ -4,7 +4,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace AnointedAutomation.Logging
+namespace AnointedAutomation.Optimization.Logging
 {
     /// <summary>
     /// Factories with structured properties, and the Debug and Trace levels.

@@ -11,28 +11,23 @@ namespace AnointedAutomation.Shopify;
 /// <summary>Represents a Shopify draft order invoice.</summary>
 public class DraftOrderInvoice
 {
-    /// <summary>Gets or sets the bcc.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("bcc", Order = 2)]
-    public IEnumerable<string>? BCC { get; set; }
-
-    /// <summary>Gets or sets the custom message.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-    [JsonProperty("custom_message", Order = 4)]
-    public string? CustomMessage { get; set; }
+    /// <summary>Gets or sets the to.</summary>
+    [JsonProperty("to")]            
+    public string? To { get; set; }
 
     /// <summary>Gets or sets the from.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("from", Order = 1)]
+    [JsonProperty("from")]    
     public string? From { get; set; }
 
+    /// <summary>Gets or sets the bcc.</summary>
+    [JsonProperty("bcc")]    
+    public IEnumerable<string>? BCC { get; set; }
+
     /// <summary>Gets or sets the subject.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-    [JsonProperty("subject", Order = 3)]
+    [JsonProperty("subject")]    
     public string? Subject { get; set; }
 
-    /// <summary>Gets or sets the to.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("to", Order = 0)]
-    public string? To { get; set; }
+    /// <summary>Gets or sets the custom message.</summary>
+    [JsonProperty("custom_message")]    
+    public string? CustomMessage { get; set; }
 }

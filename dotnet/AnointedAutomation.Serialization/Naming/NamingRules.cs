@@ -7,7 +7,6 @@
 // database follow the same rule by construction.
 
 using System;
-using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
@@ -109,7 +108,17 @@ namespace AnointedAutomation.Serialization.Naming
                 return s;
             }
 
-            if (!s.Any(char.IsUpper))
+            bool hasUpper = false;
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (char.IsUpper(s[i]))
+                {
+                    hasUpper = true;
+                    break;
+                }
+            }
+
+            if (!hasUpper)
             {
                 return s;
             }
@@ -120,7 +129,10 @@ namespace AnointedAutomation.Serialization.Naming
                 char c = s[i];
                 if (char.IsUpper(c))
                 {
-                    if (IsWordBoundary(s, i) && sb.Length > 0 && sb[sb.Length - 1] != '_')
+                    bool boundary = i > 0
+                        && (char.IsLower(s[i - 1]) || char.IsDigit(s[i - 1])
+                            || (i + 1 < s.Length && char.IsLower(s[i + 1])));
+                    if (boundary && sb.Length > 0 && sb[sb.Length - 1] != '_')
                     {
                         sb.Append('_');
                     }
@@ -135,9 +147,5 @@ namespace AnointedAutomation.Serialization.Naming
 
             return sb.ToString();
         }
-
-        private static bool IsWordBoundary(string text, int index) =>
-            index > 0 && (char.IsLower(text[index - 1]) || char.IsDigit(text[index - 1])
-                || (index + 1 < text.Length && char.IsLower(text[index + 1])));
     }
 }

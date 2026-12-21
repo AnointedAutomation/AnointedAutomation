@@ -3,8 +3,6 @@
 // Edited by Takeria Thompson
 // Stewarded by Alexander Fields
 
-using System.Linq;
-
 namespace AnointedAutomation.Concepts
 {
     /// <summary>
@@ -100,12 +98,15 @@ namespace AnointedAutomation.Concepts
         private double Disorder(Act act)
         {
             double disorder = 0.0;
-            foreach (MoralConcept concept in act.Concepts.Where(concept => Offends(concept, act)))
+            foreach (MoralConcept concept in act.Concepts)
             {
-                double weight = Weight(concept.Gravity);
-                if (weight > disorder)
+                if (Offends(concept, act))
                 {
-                    disorder = weight;
+                    double weight = Weight(concept.Gravity);
+                    if (weight > disorder)
+                    {
+                        disorder = weight;
+                    }
                 }
             }
 
@@ -120,7 +121,15 @@ namespace AnointedAutomation.Concepts
         /// <returns><c>true</c> if the concept violates at least one facet here.</returns>
         private bool Offends(MoralConcept concept, Act act)
         {
-            return facets.Any(facet => concept.Violates(facet, act));
+            foreach (DivineAttribute facet in facets)
+            {
+                if (concept.Violates(facet, act))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -131,8 +140,16 @@ namespace AnointedAutomation.Concepts
         /// <returns>The restoration it offers, from 0.0 to 1.0.</returns>
         private static double Restoration(Act act)
         {
-            return act.Concepts.Select(concept => concept.Restoration)
-                .Aggregate(0.0, (highest, value) => value > highest ? value : highest);
+            double restoration = 0.0;
+            foreach (MoralConcept concept in act.Concepts)
+            {
+                if (concept.Restoration > restoration)
+                {
+                    restoration = concept.Restoration;
+                }
+            }
+
+            return restoration;
         }
 
         /// <summary>

@@ -10,20 +10,8 @@ namespace AnointedAutomation.SEO.JsonLd
     /// <summary>The schema.org <c>availability</c> values Google accepts on an offer.</summary>
     public static class JsonLdAvailability
     {
-        /// <summary>Back ordered.</summary>
-        public const string BackOrder = "https://schema.org/BackOrder";
-
         /// <summary>In stock.</summary>
         public const string InStock = "https://schema.org/InStock";
-
-        /// <summary>In store only.</summary>
-        public const string InStoreOnly = "https://schema.org/InStoreOnly";
-
-        /// <summary>Limited availability.</summary>
-        public const string LimitedAvailability = "https://schema.org/LimitedAvailability";
-
-        /// <summary>Available online only.</summary>
-        public const string OnlineOnly = "https://schema.org/OnlineOnly";
 
         /// <summary>Out of stock.</summary>
         public const string OutOfStock = "https://schema.org/OutOfStock";
@@ -31,24 +19,36 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <summary>Available for pre-order.</summary>
         public const string PreOrder = "https://schema.org/PreOrder";
 
+        /// <summary>Back ordered.</summary>
+        public const string BackOrder = "https://schema.org/BackOrder";
+
         /// <summary>Sold out.</summary>
         public const string SoldOut = "https://schema.org/SoldOut";
+
+        /// <summary>Available online only.</summary>
+        public const string OnlineOnly = "https://schema.org/OnlineOnly";
+
+        /// <summary>In store only.</summary>
+        public const string InStoreOnly = "https://schema.org/InStoreOnly";
+
+        /// <summary>Limited availability.</summary>
+        public const string LimitedAvailability = "https://schema.org/LimitedAvailability";
     }
 
     /// <summary>The schema.org <c>itemCondition</c> values Google accepts on an offer.</summary>
     public static class JsonLdItemCondition
     {
-        /// <summary>A damaged product.</summary>
-        public const string DamagedCondition = "https://schema.org/DamagedCondition";
-
         /// <summary>A new product.</summary>
         public const string NewCondition = "https://schema.org/NewCondition";
+
+        /// <summary>A used product.</summary>
+        public const string UsedCondition = "https://schema.org/UsedCondition";
 
         /// <summary>A refurbished product.</summary>
         public const string RefurbishedCondition = "https://schema.org/RefurbishedCondition";
 
-        /// <summary>A used product.</summary>
-        public const string UsedCondition = "https://schema.org/UsedCondition";
+        /// <summary>A damaged product.</summary>
+        public const string DamagedCondition = "https://schema.org/DamagedCondition";
     }
 
     /// <summary>
@@ -75,52 +75,26 @@ namespace AnointedAutomation.SEO.JsonLd
             PriceCurrency = priceCurrency;
         }
 
-        /// <summary>A <see cref="JsonLdAvailability"/> value, for example <see cref="JsonLdAvailability.InStock"/>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string? Availability { get; init; }
-
-        /// <summary>A <see cref="JsonLdItemCondition"/> value; omitted when the product is new.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public string? ItemCondition { get; init; }
-
         /// <summary>The price as a decimal string, for example <c>9.99</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Price { get; }
 
         /// <summary>The three-letter ISO 4217 currency, for example <c>USD</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string PriceCurrency { get; }
 
-        /// <summary>The last date the price is valid, rendered as a date.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public DateTimeOffset? PriceValidUntil { get; init; }
-
-        /// <summary>The seller's name; written as an <c>Organization</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public string? SellerName { get; init; }
+        /// <summary>A <see cref="JsonLdAvailability"/> value, for example <see cref="JsonLdAvailability.InStock"/>.</summary>
+        public string? Availability { get; init; }
 
         /// <summary>The offer's own URL, when it differs from the product URL.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Url { get; init; }
 
-        /// <summary>Validates the price, currency, availability and URLs.</summary>
-        /// <returns>A report with one finding per problem.</returns>
-        public SeoReport Validate()
-        {
-            SeoReport report = new SeoReport();
-            if (!decimal.TryParse(Price, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal amount) || amount < 0)
-            {
-                report.Add(new SeoFinding("jsonld.offer.price.invalid", SeoSeverity.Error, "The price must be a non-negative decimal written with a dot.", Price));
-            }
-            if (PriceCurrency.Length != 3 || !string.Equals(PriceCurrency, PriceCurrency.ToUpperInvariant(), StringComparison.Ordinal))
-            {
-                report.Add(new SeoFinding("jsonld.offer.currency.invalid", SeoSeverity.Warning, "The price currency should be a three-letter uppercase ISO 4217 code, for example USD.", PriceCurrency));
-            }
-            JsonLdRules.CheckUrl(report, "jsonld.offer.url.invalid", Url, "url", SeoSeverity.Warning);
-            JsonLdRules.CheckUrl(report, "jsonld.offer.availability.invalid", Availability, "availability", SeoSeverity.Warning);
-            JsonLdRules.CheckUrl(report, "jsonld.offer.condition.invalid", ItemCondition, "itemCondition", SeoSeverity.Warning);
-            return report;
-        }
+        /// <summary>The last date the price is valid, rendered as a date.</summary>
+        public DateTimeOffset? PriceValidUntil { get; init; }
+
+        /// <summary>A <see cref="JsonLdItemCondition"/> value; omitted when the product is new.</summary>
+        public string? ItemCondition { get; init; }
+
+        /// <summary>The seller's name; written as an <c>Organization</c>.</summary>
+        public string? SellerName { get; init; }
 
         /// <summary>Writes the offer's members, without <c>@context</c> and <c>@type</c>.</summary>
         /// <param name="target">The JSON object to fill.</param>
@@ -149,6 +123,25 @@ namespace AnointedAutomation.SEO.JsonLd
                     ["name"] = SellerName
                 };
             }
+        }
+
+        /// <summary>Validates the price, currency, availability and URLs.</summary>
+        /// <returns>A report with one finding per problem.</returns>
+        public SeoReport Validate()
+        {
+            SeoReport report = new SeoReport();
+            if (!decimal.TryParse(Price, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal amount) || amount < 0)
+            {
+                report.Add(new SeoFinding("jsonld.offer.price.invalid", SeoSeverity.Error, "The price must be a non-negative decimal written with a dot.", Price));
+            }
+            if (PriceCurrency.Length != 3 || !string.Equals(PriceCurrency, PriceCurrency.ToUpperInvariant(), StringComparison.Ordinal))
+            {
+                report.Add(new SeoFinding("jsonld.offer.currency.invalid", SeoSeverity.Warning, "The price currency should be a three-letter uppercase ISO 4217 code, for example USD.", PriceCurrency));
+            }
+            JsonLdRules.CheckUrl(report, "jsonld.offer.url.invalid", Url, "url", SeoSeverity.Warning);
+            JsonLdRules.CheckUrl(report, "jsonld.offer.availability.invalid", Availability, "availability", SeoSeverity.Warning);
+            JsonLdRules.CheckUrl(report, "jsonld.offer.condition.invalid", ItemCondition, "itemCondition", SeoSeverity.Warning);
+            return report;
         }
     }
 
@@ -179,33 +172,17 @@ namespace AnointedAutomation.SEO.JsonLd
             WorstRating = worstRating;
         }
 
-        /// <summary>The top of the rating scale.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public double BestRating { get; }
-
-        /// <summary>How many ratings the average covers.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public int RatingCount { get; }
-
         /// <summary>The average rating.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public double RatingValue { get; }
 
-        /// <summary>The bottom of the rating scale.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public double WorstRating { get; }
+        /// <summary>How many ratings the average covers.</summary>
+        public int RatingCount { get; }
 
-        /// <summary>Validates that the average sits on the declared scale.</summary>
-        /// <returns>A report with one finding per problem.</returns>
-        public SeoReport Validate()
-        {
-            SeoReport report = new SeoReport();
-            if (RatingValue < WorstRating || RatingValue > BestRating)
-            {
-                report.Add(new SeoFinding("jsonld.rating.value.outOfRange", SeoSeverity.Error, "The rating value must sit between worstRating and bestRating.", RatingValue.ToString(CultureInfo.InvariantCulture)));
-            }
-            return report;
-        }
+        /// <summary>The top of the rating scale.</summary>
+        public double BestRating { get; }
+
+        /// <summary>The bottom of the rating scale.</summary>
+        public double WorstRating { get; }
 
         /// <summary>Writes the rating's members, without <c>@context</c> and <c>@type</c>.</summary>
         /// <param name="target">The JSON object to fill.</param>
@@ -221,6 +198,18 @@ namespace AnointedAutomation.SEO.JsonLd
             target["ratingCount"] = RatingCount;
             target["bestRating"] = BestRating;
             target["worstRating"] = WorstRating;
+        }
+
+        /// <summary>Validates that the average sits on the declared scale.</summary>
+        /// <returns>A report with one finding per problem.</returns>
+        public SeoReport Validate()
+        {
+            SeoReport report = new SeoReport();
+            if (RatingValue < WorstRating || RatingValue > BestRating)
+            {
+                report.Add(new SeoFinding("jsonld.rating.value.outOfRange", SeoSeverity.Error, "The rating value must sit between worstRating and bestRating.", RatingValue.ToString(CultureInfo.InvariantCulture)));
+            }
+            return report;
         }
     }
 
@@ -315,37 +304,20 @@ namespace AnointedAutomation.SEO.JsonLd
             AddressCountry = addressCountry;
         }
 
-        /// <summary>The ISO 3166-1 country code or name.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public string AddressCountry { get; }
-
-        /// <summary>The city or town.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string AddressLocality { get; }
-
-        /// <summary>The state, province or region.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public string? AddressRegion { get; init; }
-
-        /// <summary>The postal or ZIP code.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string PostalCode { get; }
-
         /// <summary>The street and number.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string StreetAddress { get; }
 
-        /// <summary>Validates the country code shape.</summary>
-        /// <returns>A report with one finding per problem.</returns>
-        public SeoReport Validate()
-        {
-            SeoReport report = new SeoReport();
-            if (AddressCountry.Length > 3)
-            {
-                report.Add(new SeoFinding("jsonld.address.country.loose", SeoSeverity.Warning, "Prefer the two-letter ISO 3166-1 country code.", AddressCountry));
-            }
-            return report;
-        }
+        /// <summary>The city or town.</summary>
+        public string AddressLocality { get; }
+
+        /// <summary>The postal or ZIP code.</summary>
+        public string PostalCode { get; }
+
+        /// <summary>The ISO 3166-1 country code or name.</summary>
+        public string AddressCountry { get; }
+
+        /// <summary>The state, province or region.</summary>
+        public string? AddressRegion { get; init; }
 
         /// <summary>Writes the address's members, without <c>@context</c> and <c>@type</c>.</summary>
         /// <param name="target">The JSON object to fill.</param>
@@ -362,6 +334,18 @@ namespace AnointedAutomation.SEO.JsonLd
             JsonLdRules.Put(target, "addressRegion", AddressRegion);
             target["postalCode"] = PostalCode;
             target["addressCountry"] = AddressCountry;
+        }
+
+        /// <summary>Validates the country code shape.</summary>
+        /// <returns>A report with one finding per problem.</returns>
+        public SeoReport Validate()
+        {
+            SeoReport report = new SeoReport();
+            if (AddressCountry.Length > 3)
+            {
+                report.Add(new SeoFinding("jsonld.address.country.loose", SeoSeverity.Warning, "Prefer the two-letter ISO 3166-1 country code.", AddressCountry));
+            }
+            return report;
         }
     }
 
@@ -469,13 +453,11 @@ namespace AnointedAutomation.SEO.JsonLd
             Item = item;
         }
 
-        /// <summary>The page URL, when the crumb links somewhere.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string? Item { get; }
-
         /// <summary>The visible label.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
+
+        /// <summary>The page URL, when the crumb links somewhere.</summary>
+        public string? Item { get; }
 
         /// <summary>Writes the item at a 1-based position.</summary>
         /// <param name="target">The JSON object to fill.</param>
@@ -515,13 +497,11 @@ namespace AnointedAutomation.SEO.JsonLd
             AnswerText = answerText;
         }
 
-        /// <summary>The answer text.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string AnswerText { get; }
-
         /// <summary>The question text.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
+
+        /// <summary>The answer text.</summary>
+        public string AnswerText { get; }
 
         /// <summary>Writes the question, without <c>@context</c> and <c>@type</c>.</summary>
         /// <param name="target">The JSON object to fill.</param>

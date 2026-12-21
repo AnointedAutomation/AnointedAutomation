@@ -42,7 +42,7 @@ namespace AnointedAutomation.Cryptography.Tests
         /// <param name="json">The complete JSON text of the vector file.</param>
         internal static void Write(string file, string json)
         {
-            if (!Enabled)
+            if (Enabled == false)
             {
                 return;
             }

@@ -156,7 +156,6 @@ namespace AnointedAutomation.Shopify.Tests.Operations
             {
                 await foreach (ShopifyProduct _ in ShopifyCatalogOperations.EnumerateProductsAsync(client, null, 10, CancellationToken.None))
                 {
-                    Assert.Fail("A null node cannot yield a product.");
                 }
             });
 

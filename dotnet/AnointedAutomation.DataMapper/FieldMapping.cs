@@ -10,11 +10,11 @@ namespace AnointedAutomation.DataMapper
     /// </summary>
     public sealed class FieldMapping
     {
-        private readonly bool _required;
-        private readonly IValueConverter? _converter;
-        private readonly JsonNode? _defaultValue;
         private readonly string _sourcePath;
         private readonly string _targetPath;
+        private readonly bool _required;
+        private readonly JsonNode? _defaultValue;
+        private readonly IValueConverter? _converter;
 
         private FieldMapping(string sourcePath, string targetPath, bool required, JsonNode? defaultValue, IValueConverter? converter)
         {
@@ -23,51 +23,6 @@ namespace AnointedAutomation.DataMapper
             _required = required;
             _defaultValue = defaultValue;
             _converter = converter;
-        }
-
-        /// <summary>
-        /// Gets the converter to apply to the source value, or null if no converter was declared.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public IValueConverter? Converter
-        {
-            get { return _converter; }
-        }
-
-        /// <summary>
-        /// Gets the default value to use when the source value is absent, or null if no default was declared.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public JsonNode? DefaultValue
-        {
-            get { return _defaultValue; }
-        }
-
-        /// <summary>
-        /// Gets a value indicating whether the field is required.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public bool IsRequired
-        {
-            get { return _required; }
-        }
-
-        /// <summary>
-        /// Gets the source JSON path.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string SourcePath
-        {
-            get { return _sourcePath; }
-        }
-
-        /// <summary>
-        /// Gets the target JSON path.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string TargetPath
-        {
-            get { return _targetPath; }
         }
 
         /// <summary>
@@ -104,12 +59,62 @@ namespace AnointedAutomation.DataMapper
         }
 
         /// <summary>
+        /// Gets the source JSON path.
+        /// </summary>
+        public string SourcePath
+        {
+            get { return _sourcePath; }
+        }
+
+        /// <summary>
+        /// Gets the target JSON path.
+        /// </summary>
+        public string TargetPath
+        {
+            get { return _targetPath; }
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether the field is required.
+        /// </summary>
+        public bool IsRequired
+        {
+            get { return _required; }
+        }
+
+        /// <summary>
+        /// Gets the default value to use when the source value is absent, or null if no default was declared.
+        /// </summary>
+        public JsonNode? DefaultValue
+        {
+            get { return _defaultValue; }
+        }
+
+        /// <summary>
+        /// Gets the converter to apply to the source value, or null if no converter was declared.
+        /// </summary>
+        public IValueConverter? Converter
+        {
+            get { return _converter; }
+        }
+
+        /// <summary>
         /// Returns a new <see cref="FieldMapping"/> with the required flag set to true.
         /// </summary>
         /// <returns>A new <see cref="FieldMapping"/> instance with <see cref="IsRequired"/> set to true.</returns>
         public FieldMapping Required()
         {
             return new FieldMapping(_sourcePath, _targetPath, true, _defaultValue, _converter);
+        }
+
+        /// <summary>
+        /// Returns a new <see cref="FieldMapping"/> with the specified default value.
+        /// </summary>
+        /// <param name="value">The default value to use when the source value is absent.</param>
+        /// <returns>A new <see cref="FieldMapping"/> instance with the default value set.</returns>
+        public FieldMapping WithDefault(JsonNode? value)
+        {
+            return new FieldMapping(_sourcePath, _targetPath, _required, value, _converter);
         }
 
         /// <summary>
@@ -126,16 +131,6 @@ namespace AnointedAutomation.DataMapper
             }
 
             return new FieldMapping(_sourcePath, _targetPath, _required, _defaultValue, converter);
-        }
-
-        /// <summary>
-        /// Returns a new <see cref="FieldMapping"/> with the specified default value.
-        /// </summary>
-        /// <param name="value">The default value to use when the source value is absent.</param>
-        /// <returns>A new <see cref="FieldMapping"/> instance with the default value set.</returns>
-        public FieldMapping WithDefault(JsonNode? value)
-        {
-            return new FieldMapping(_sourcePath, _targetPath, _required, value, _converter);
         }
     }
 }

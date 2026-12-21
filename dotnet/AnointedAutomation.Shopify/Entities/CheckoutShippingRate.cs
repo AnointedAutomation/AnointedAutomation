@@ -16,40 +16,33 @@ public class CheckoutShippingRate
 
     }
 
-    /// <summary>Gets or sets the checkout.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-    [JsonProperty("checkout", Order = 6)]
-    public CheckoutShippingRatePrices? Checkout { get; set; }
+    /// <summary>Gets or sets the ID.</summary>
+    [JsonProperty("id")]
+    public string? Id { get; set; }
+
+    /// <summary>Gets or sets the handle.</summary>
+    [JsonProperty("handle")]
+    public string? Handle { get; set; }
+
+    /// <summary>Gets or sets the price.</summary>
+    [JsonProperty("price")]
+    public string? Price { get; set; }
+
+    /// <summary>Gets or sets the title.</summary>
+    [JsonProperty("title")]
+    public string? Title { get; set; }
+
+    /// <summary>Gets or sets the phone required.</summary>
+    [JsonProperty("phoneRequired")]
+    public bool PhoneRequired { get; set; }
 
     /// <summary>
     /// As of 2019-01-21, the type of this property is unknown. In Shopify's documentation, it only appears as a null value.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-    [JsonProperty("deliveryRange", Order = 5)]
+    [JsonProperty("deliveryRange")]
     public object? DeliveryRange { get; set; }
 
-    /// <summary>Gets or sets the handle.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("handle", Order = 1)]
-    public string? Handle { get; set; }
-
-    /// <summary>Gets or sets the ID.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("id", Order = 0)]
-    public string? Id { get; set; }
-
-    /// <summary>Gets or sets the phone required.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-    [JsonProperty("phoneRequired", Order = 4)]
-    public bool PhoneRequired { get; set; }
-
-    /// <summary>Gets or sets the price.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("price", Order = 2)]
-    public string? Price { get; set; }
-
-    /// <summary>Gets or sets the title.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-    [JsonProperty("title", Order = 3)]
-    public string? Title { get; set; }
+    /// <summary>Gets or sets the checkout.</summary>
+    [JsonProperty("checkout")]
+    public CheckoutShippingRatePrices? Checkout { get; set; }
 }

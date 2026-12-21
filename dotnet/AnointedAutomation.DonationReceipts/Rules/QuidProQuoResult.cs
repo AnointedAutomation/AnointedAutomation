@@ -38,34 +38,28 @@ namespace AnointedAutomation.DonationReceipts.Rules
             _findings = new List<ReceiptFinding>(findings).AsReadOnly();
         }
 
-        /// <summary>The summed good-faith value of the goods or services in integer minor units.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public long BenefitValueMinor { get; }
-
-        /// <summary>The part of the payment the donor may deduct in integer minor units, never below zero.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public long DeductibleMinor { get; }
-
         /// <summary>
         /// True when IRS Publication 1771 requires the written quid pro quo disclosure: the payment is over 75.00 and
         /// the donor received goods or services that are not insubstantial.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool DisclosureRequired { get; }
 
-        /// <summary>The findings the rules produced, in rule order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
-
         /// <summary>The whole payment in integer minor units, which is the amount the 75.00 test uses.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public long PaymentMinor { get; }
+
+        /// <summary>The summed good-faith value of the goods or services in integer minor units.</summary>
+        public long BenefitValueMinor { get; }
+
+        /// <summary>The part of the payment the donor may deduct in integer minor units, never below zero.</summary>
+        public long DeductibleMinor { get; }
 
         /// <summary>
         /// The disclosure sentence with the payment and the benefit value filled in, or null when no disclosure is
         /// required.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string? Statement { get; }
+
+        /// <summary>The findings the rules produced, in rule order.</summary>
+        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
     }
 }

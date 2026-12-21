@@ -17,31 +17,31 @@ namespace AnointedAutomation.Voice.Media
     /// </summary>
     public sealed class MediaCipher : IDisposable
     {
-        internal const int KeySize = 32;
-
-        /// <summary>Largest Opus packet the audio API accepts (the relay's 1275 byte payload minus the stream id and tag).</summary>
-        public const int MaxOpusPacketBytes = 1255;
-
-        /// <summary>Largest plain media fragment the fragment API accepts (60000 minus the stream id and tag).</summary>
-        public const int MaxPlainFragmentBytes = 59980;
-        internal const int NonceSize = 12;
-
         /// <summary>Bytes of the stream id that prefixes every sealed value and every nonce.</summary>
         public const int StreamIdSize = 4;
 
         /// <summary>Bytes of the GCM authentication tag.</summary>
         public const int TagSize = 16;
 
+        /// <summary>Largest Opus packet the audio API accepts (the relay's 1275 byte payload minus the stream id and tag).</summary>
+        public const int MaxOpusPacketBytes = 1255;
+
+        /// <summary>Largest plain media fragment the fragment API accepts (60000 minus the stream id and tag).</summary>
+        public const int MaxPlainFragmentBytes = 59980;
+
+        internal const int KeySize = 32;
+        internal const int NonceSize = 12;
+
         private static readonly byte[] SenderLabel = Encoding.ASCII.GetBytes("AnointedAutomation.Voice.Media.Sender");
-        private readonly uint _streamId;
 
         private readonly byte[] _channelKey;
-        private readonly int[] _lastFragmentIndexes = new int[3] { -1, -1, -1 };
-        private readonly long[] _lastFrameIds = new long[3] { -1, -1, -1 };
         private readonly byte[] _senderKey;
         private readonly string _senderUserId;
-        private bool _disposed;
+        private readonly uint _streamId;
+        private readonly long[] _lastFrameIds = new long[3] { -1, -1, -1 };
+        private readonly int[] _lastFragmentIndexes = new int[3] { -1, -1, -1 };
         private long _lastSequence = -1;
+        private bool _disposed;
 
         /// <summary>
         /// Derives the sender key for <paramref name="senderUserId"/> from the voice channel key and a random stream id.
@@ -76,19 +76,6 @@ namespace AnointedAutomation.Voice.Media
             get { return _streamId; }
         }
 
-        /// <summary>Zeroes the key material. The cipher cannot be used afterwards.</summary>
-        public void Dispose()
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            CryptographicOperations.ZeroMemory(_channelKey);
-            CryptographicOperations.ZeroMemory(_senderKey);
-        }
-
         /// <summary>A fresh random stream id, one per connection and per epoch change.</summary>
         /// <returns>The 4 random bytes as an unsigned big-endian value.</returns>
         public static uint NewStreamId()
@@ -96,6 +83,28 @@ namespace AnointedAutomation.Voice.Media
             Span<byte> bytes = stackalloc byte[StreamIdSize];
             RandomNumberGenerator.Fill(bytes);
             return BinaryPrimitives.ReadUInt32BigEndian(bytes);
+        }
+
+        /// <summary>
+        /// Writes the 12 byte audio nonce: <c>[streamId u32][sequence u32][0x00000000]</c>. Exposed internally so tests can
+        /// prove nonce uniqueness.
+        /// </summary>
+        internal static void BuildAudioNonce(uint streamId, uint sequence, Span<byte> nonce)
+        {
+            if (nonce.Length < NonceSize)
+            {
+                throw new ArgumentException("A GCM nonce must be 12 bytes long.", nameof(nonce));
+            }
+
+            BinaryPrimitives.WriteUInt32BigEndian(nonce.Slice(0, 4), streamId);
+            BinaryPrimitives.WriteUInt32BigEndian(nonce.Slice(4, 4), sequence);
+            BinaryPrimitives.WriteUInt32BigEndian(nonce.Slice(8, 4), 0);
+        }
+
+        /// <summary>Writes this cipher's 12 byte audio nonce for <paramref name="sequence"/>.</summary>
+        internal void BuildAudioNonce(uint sequence, Span<byte> nonce)
+        {
+            BuildAudioNonce(_streamId, sequence, nonce);
         }
 
         /// <summary>
@@ -130,49 +139,6 @@ namespace AnointedAutomation.Voice.Media
             aad[4] = 0;
             BinaryPrimitives.WriteUInt32BigEndian(output.Slice(0, StreamIdSize), _streamId);
             AesGcm256.Seal(_senderKey, nonce, opusPacket, aad, output.Slice(StreamIdSize));
-            return output.Length;
-        }
-
-        /// <summary>
-        /// Seals one media fragment into <c>[streamId u32][ciphertext][tag 16]</c>. The caller puts the 10 byte media header
-        /// in front, so the payload is <c>[track][flags][frameId][fragmentIndex][fragmentCount][sealed fragment]</c>.
-        /// </summary>
-        /// <param name="track">1 for camera video, 2 for screen share.</param>
-        /// <param name="flags">Only bit 0 (key frame) may be set.</param>
-        /// <param name="frameId">The frame id; it must increase per track and never reach <see cref="uint.MaxValue"/>.</param>
-        /// <param name="fragmentIndex">This fragment's index, below <paramref name="fragmentCount"/>.</param>
-        /// <param name="fragmentCount">The frame's fragment count, 1 to 64.</param>
-        /// <param name="plainFragment">The plain fragment, 1 to 59980 bytes.</param>
-        /// <param name="output">The destination, exactly 4 plus the fragment length plus 16 bytes.</param>
-        /// <returns>The number of bytes written.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">A header field or the fragment length is out of range.</exception>
-        /// <exception cref="ArgumentException">The destination has the wrong length.</exception>
-        /// <exception cref="InvalidOperationException">The frame id repeats or reached <see cref="uint.MaxValue"/>; start a new epoch.</exception>
-        public int SealMediaFragment(byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount, ReadOnlySpan<byte> plainFragment, Span<byte> output)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (!IsValidHeader(track, flags, fragmentIndex, fragmentCount))
-            {
-                throw new ArgumentOutOfRangeException(nameof(track), "The media header is invalid.");
-            }
-
-            if (plainFragment.Length < 1 || plainFragment.Length > MaxPlainFragmentBytes)
-            {
-                throw new ArgumentOutOfRangeException(nameof(plainFragment), "A plain media fragment must be 1 to 59980 bytes.");
-            }
-
-            if (output.Length != StreamIdSize + plainFragment.Length + TagSize)
-            {
-                throw new ArgumentException("The destination must be the stream id, the ciphertext and the 16 byte tag.", nameof(output));
-            }
-
-            CheckFragment(track, frameId, fragmentIndex);
-            Span<byte> header = stackalloc byte[VoiceProtocol.MediaHeaderSize];
-            WriteHeader(header, track, flags, frameId, fragmentIndex, fragmentCount);
-            Span<byte> nonce = stackalloc byte[NonceSize];
-            BuildMediaNonce(_streamId, track, frameId, fragmentIndex, nonce);
-            BinaryPrimitives.WriteUInt32BigEndian(output.Slice(0, StreamIdSize), _streamId);
-            AesGcm256.Seal(_senderKey, nonce, plainFragment, header, output.Slice(StreamIdSize));
             return output.Length;
         }
 
@@ -233,25 +199,77 @@ namespace AnointedAutomation.Voice.Media
         }
 
         /// <summary>
+        /// Seals one media fragment into <c>[streamId u32][ciphertext][tag 16]</c>. The caller puts the 10 byte media header
+        /// in front, so the payload is <c>[track][flags][frameId][fragmentIndex][fragmentCount][sealed fragment]</c>.
+        /// </summary>
+        /// <param name="track">1 for camera video, 2 for screen share.</param>
+        /// <param name="flags">Only bit 0 (key frame) may be set.</param>
+        /// <param name="frameId">The frame id; it must increase per track and never reach <see cref="uint.MaxValue"/>.</param>
+        /// <param name="fragmentIndex">This fragment's index, below <paramref name="fragmentCount"/>.</param>
+        /// <param name="fragmentCount">The frame's fragment count, 1 to 64.</param>
+        /// <param name="plainFragment">The plain fragment, 1 to 59980 bytes.</param>
+        /// <param name="output">The destination, exactly 4 plus the fragment length plus 16 bytes.</param>
+        /// <returns>The number of bytes written.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">A header field or the fragment length is out of range.</exception>
+        /// <exception cref="ArgumentException">The destination has the wrong length.</exception>
+        /// <exception cref="InvalidOperationException">The frame id repeats or reached <see cref="uint.MaxValue"/>; start a new epoch.</exception>
+        public int SealMediaFragment(byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount, ReadOnlySpan<byte> plainFragment, Span<byte> output)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (!IsValidHeader(track, flags, fragmentIndex, fragmentCount))
+            {
+                throw new ArgumentOutOfRangeException(nameof(track), "The media header is invalid.");
+            }
+
+            if (plainFragment.Length < 1 || plainFragment.Length > MaxPlainFragmentBytes)
+            {
+                throw new ArgumentOutOfRangeException(nameof(plainFragment), "A plain media fragment must be 1 to 59980 bytes.");
+            }
+
+            if (output.Length != StreamIdSize + plainFragment.Length + TagSize)
+            {
+                throw new ArgumentException("The destination must be the stream id, the ciphertext and the 16 byte tag.", nameof(output));
+            }
+
+            CheckFragment(track, frameId, fragmentIndex);
+            Span<byte> header = stackalloc byte[VoiceProtocol.MediaHeaderSize];
+            WriteHeader(header, track, flags, frameId, fragmentIndex, fragmentCount);
+            Span<byte> nonce = stackalloc byte[NonceSize];
+            BuildMediaNonce(_streamId, track, frameId, fragmentIndex, nonce);
+            BinaryPrimitives.WriteUInt32BigEndian(output.Slice(0, StreamIdSize), _streamId);
+            AesGcm256.Seal(_senderKey, nonce, plainFragment, header, output.Slice(StreamIdSize));
+            return output.Length;
+        }
+
+        /// <summary>
         /// Opens one sealed media fragment from <paramref name="senderUserId"/>. Returns false on any authentication or
         /// length failure and never throws on bad input.
         /// </summary>
         /// <param name="sealedFragment"><c>[streamId u32][ciphertext][tag 16]</c>.</param>
         /// <param name="senderUserId">The sender the server stamped on the frame.</param>
-        /// <param name="metadata">The five fields from the media header.</param>
+        /// <param name="track">1 for camera video, 2 for screen share.</param>
+        /// <param name="flags">Only bit 0 (key frame) may be set.</param>
+        /// <param name="frameId">The frame id from the media header.</param>
+        /// <param name="fragmentIndex">This fragment's index.</param>
+        /// <param name="fragmentCount">The frame's fragment count.</param>
         /// <param name="plainFragment">The destination for the plain fragment.</param>
         /// <param name="length">The plain fragment length when it authenticates.</param>
         /// <returns>True when the fragment authenticates.</returns>
-        public bool TryOpenMediaFragment(ReadOnlySpan<byte> sealedFragment, string senderUserId, MediaFragmentHeader metadata, Span<byte> plainFragment, out int length)
+        public bool TryOpenMediaFragment(ReadOnlySpan<byte> sealedFragment, string senderUserId, byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount, Span<byte> plainFragment, out int length)
         {
-            (byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount) = metadata;
             length = 0;
             if (_disposed || !IsValidHeader(track, flags, fragmentIndex, fragmentCount) || !VoiceProtocol.IsValidId(senderUserId))
             {
                 return false;
             }
 
-            if (!TryGetPlainLength(sealedFragment.Length, plainFragment.Length, out int plainLength))
+            if (sealedFragment.Length < StreamIdSize + 1 + TagSize)
+            {
+                return false;
+            }
+
+            int plainLength = sealedFragment.Length - StreamIdSize - TagSize;
+            if (plainLength > MaxPlainFragmentBytes || plainFragment.Length < plainLength)
             {
                 return false;
             }
@@ -287,26 +305,17 @@ namespace AnointedAutomation.Voice.Media
             }
         }
 
-        /// <summary>
-        /// Writes the 12 byte audio nonce: <c>[streamId u32][sequence u32][0x00000000]</c>. Exposed internally so tests can
-        /// prove nonce uniqueness.
-        /// </summary>
-        internal static void BuildAudioNonce(uint streamId, uint sequence, Span<byte> nonce)
+        /// <summary>Zeroes the key material. The cipher cannot be used afterwards.</summary>
+        public void Dispose()
         {
-            if (nonce.Length < NonceSize)
+            if (_disposed)
             {
-                throw new ArgumentException("A GCM nonce must be 12 bytes long.", nameof(nonce));
+                return;
             }
 
-            BinaryPrimitives.WriteUInt32BigEndian(nonce.Slice(0, 4), streamId);
-            BinaryPrimitives.WriteUInt32BigEndian(nonce.Slice(4, 4), sequence);
-            BinaryPrimitives.WriteUInt32BigEndian(nonce.Slice(8, 4), 0);
-        }
-
-        /// <summary>Writes this cipher's 12 byte audio nonce for <paramref name="sequence"/>.</summary>
-        internal void BuildAudioNonce(uint sequence, Span<byte> nonce)
-        {
-            BuildAudioNonce(_streamId, sequence, nonce);
+            _disposed = true;
+            CryptographicOperations.ZeroMemory(_channelKey);
+            CryptographicOperations.ZeroMemory(_senderKey);
         }
 
         internal static bool IsValidHeader(byte track, byte flags, ushort fragmentIndex, ushort fragmentCount)
@@ -318,6 +327,15 @@ namespace AnointedAutomation.Voice.Media
                 && fragmentIndex < fragmentCount;
         }
 
+        private static void WriteHeader(Span<byte> header, byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount)
+        {
+            header[0] = track;
+            header[1] = flags;
+            BinaryPrimitives.WriteUInt32BigEndian(header.Slice(2, 4), frameId);
+            BinaryPrimitives.WriteUInt16BigEndian(header.Slice(6, 2), fragmentIndex);
+            BinaryPrimitives.WriteUInt16BigEndian(header.Slice(8, 2), fragmentCount);
+        }
+
         private static void BuildMediaNonce(uint streamId, byte track, uint frameId, ushort fragmentIndex, Span<byte> nonce)
         {
             BinaryPrimitives.WriteUInt32BigEndian(nonce.Slice(0, 4), streamId);
@@ -325,6 +343,24 @@ namespace AnointedAutomation.Voice.Media
             BinaryPrimitives.WriteUInt16BigEndian(nonce.Slice(8, 2), fragmentIndex);
             nonce[10] = track;
             nonce[11] = 0;
+        }
+
+        private static void DeriveSenderKey(ReadOnlySpan<byte> channelKey, string senderUserId, Span<byte> output)
+        {
+            byte[] senderId = Encoding.ASCII.GetBytes(senderUserId);
+            byte[] info = new byte[SenderLabel.Length + 1 + senderId.Length];
+            try
+            {
+                SenderLabel.CopyTo(info, 0);
+                info[SenderLabel.Length] = 0;
+                senderId.CopyTo(info, SenderLabel.Length + 1);
+                Hkdf.DeriveSha256(channelKey, ReadOnlySpan<byte>.Empty, info, output);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(senderId);
+                CryptographicOperations.ZeroMemory(info);
+            }
         }
 
         private void CheckAudioSequence(uint sequence)
@@ -362,49 +398,6 @@ namespace AnointedAutomation.Voice.Media
 
             _lastFrameIds[track] = frameId;
             _lastFragmentIndexes[track] = fragmentIndex;
-        }
-
-        private static void DeriveSenderKey(ReadOnlySpan<byte> channelKey, string senderUserId, Span<byte> output)
-        {
-            byte[] senderId = Encoding.ASCII.GetBytes(senderUserId);
-            byte[] info = new byte[SenderLabel.Length + 1 + senderId.Length];
-            try
-            {
-                SenderLabel.CopyTo(info, 0);
-                info[SenderLabel.Length] = 0;
-                senderId.CopyTo(info, SenderLabel.Length + 1);
-                Hkdf.DeriveSha256(channelKey, ReadOnlySpan<byte>.Empty, info, output);
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(senderId);
-                CryptographicOperations.ZeroMemory(info);
-            }
-        }
-
-        private static bool TryGetPlainLength(int sealedLength, int capacity, out int plainLength)
-        {
-            if (sealedLength < StreamIdSize + 1 + TagSize)
-            {
-                plainLength = 0;
-                return false;
-            }
-
-            plainLength = sealedLength - StreamIdSize - TagSize;
-            if (plainLength > MaxPlainFragmentBytes || capacity < plainLength)
-            {
-                return false;
-            }
-            return true;
-        }
-
-        private static void WriteHeader(Span<byte> header, byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount)
-        {
-            header[0] = track;
-            header[1] = flags;
-            BinaryPrimitives.WriteUInt32BigEndian(header.Slice(2, 4), frameId);
-            BinaryPrimitives.WriteUInt16BigEndian(header.Slice(6, 2), fragmentIndex);
-            BinaryPrimitives.WriteUInt16BigEndian(header.Slice(8, 2), fragmentCount);
         }
     }
 }

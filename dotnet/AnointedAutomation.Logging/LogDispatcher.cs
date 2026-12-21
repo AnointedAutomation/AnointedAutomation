@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 
-namespace AnointedAutomation.Logging
+namespace AnointedAutomation.Optimization.Logging
 {
     /// <summary>
     /// Holds the <see cref="LogMessage.LogAdded"/> subscribers and the opt-in bounded startup buffer. Once
@@ -163,7 +163,7 @@ namespace AnointedAutomation.Logging
             {
                 handler(log, new LogMessageEventArgs(log));
             }
-            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            catch (Exception ex)
             {
                 // Logged through LoggingFaults: it writes a Warning with the full exception, and falls back to the console
                 // only for a failure that happens while another one is being logged, so it cannot recurse without end.

@@ -14,37 +14,32 @@ namespace AnointedAutomation.Shopify;
 public class ShippingZone : ShopifyObject
 {
     /// <summary>
-    /// Information about carrier shipping providers and the rates used.
+    /// The name of the shipping zone, specified by the user.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
-    [JsonProperty("carrier_shipping_rate_providers", Order = -996)]
-    public IEnumerable<CarrierShippingRateProvider>? CarrierShippingRateProviders { get; set; }
+    [JsonProperty("name")]
+    public string? Name { get; set; }
 
     /// <summary>
     /// A list of countries that belong to the shipping zone.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
-    [JsonProperty("countries", Order = -999)]
+    [JsonProperty("countries")]
     public IEnumerable<Country>? Countries { get; set; }
-
-    /// <summary>
-    /// The name of the shipping zone, specified by the user.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
-    [JsonProperty("name", Order = -1000)]
-    public string? Name { get; set; }
-
-    /// <summary>
-    /// Information about price based shipping rates used.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
-    [JsonProperty("price_based_shipping_rates", Order = -997)]
-    public IEnumerable<PriceBasedShippingRate>? PriceBasedShippingRates { get; set; }
 
     /// <summary>
     /// Information about weight based shipping rates used.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
-    [JsonProperty("weight_based_shipping_rates", Order = -998)]
+    [JsonProperty("weight_based_shipping_rates")]
     public IEnumerable<WeightBasedShippingRate>? WeightBasedShippingRates { get; set; }
+
+    /// <summary>
+    /// Information about price based shipping rates used.
+    /// </summary>
+    [JsonProperty("price_based_shipping_rates")]
+    public IEnumerable<PriceBasedShippingRate>? PriceBasedShippingRates { get; set; }
+
+    /// <summary>
+    /// Information about carrier shipping providers and the rates used.
+    /// </summary>
+    [JsonProperty("carrier_shipping_rate_providers")]
+    public IEnumerable<CarrierShippingRateProvider>? CarrierShippingRateProviders { get; set; }
 }

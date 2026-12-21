@@ -11,37 +11,32 @@ namespace AnointedAutomation.Shopify;
 public class PriceBasedShippingRate : ShopifyObject
 {
     /// <summary>
-    /// Maximum order price
+    /// The name of the price based shipping rate, specified by the user.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
-    [JsonProperty("max_order_subtotal", Order = -997)]
-    public decimal? MaxOrderSubtotal { get; set; }
+    [JsonProperty("name")]
+    public string? Name { get; set; }
 
     /// <summary>
     /// Minimum order price
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
-    [JsonProperty("min_order_subtotal", Order = -999)]
+    [JsonProperty("min_order_subtotal")]
     public decimal? MinOrderSubtotal { get; set; }
-
-    /// <summary>
-    /// The name of the price based shipping rate, specified by the user.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
-    [JsonProperty("name", Order = -1000)]
-    public string? Name { get; set; }
 
     /// <summary>
     /// Rate amount
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
-    [JsonProperty("price", Order = -998)]
+    [JsonProperty("price")]
     public decimal? Price { get; set; }
+
+    /// <summary>
+    /// Maximum order price
+    /// </summary>
+    [JsonProperty("max_order_subtotal")]
+    public decimal? MaxOrderSubtotal { get; set; }
 
     /// <summary>
     /// Shipping zone id
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
-    [JsonProperty("shipping_zone_id", Order = -996)]
+    [JsonProperty("shipping_zone_id")]
     public long? ShippingZoneId { get; set; }
 }

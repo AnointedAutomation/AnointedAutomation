@@ -54,20 +54,16 @@ namespace AnointedAutomation.DonationReceipts
             _doNotMerge = Array.AsReadOnly(copy);
         }
 
-        /// <summary>Pairs of donor ids that must stay in separate households.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public IReadOnlyList<(string, string)> DoNotMerge { get { return _doNotMerge; } }
-
         /// <summary>True to group donors with the same normalized postal address and the same family name.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool GroupByAddress { get; }
 
         /// <summary>True to group donors that share an email address.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool MergeBySharedEmail { get; }
 
         /// <summary>True to ignore a plus tag in the local part of an email address.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool StripPlusTag { get; }
+
+        /// <summary>Pairs of donor ids that must stay in separate households.</summary>
+        public IReadOnlyList<(string, string)> DoNotMerge { get { return _doNotMerge; } }
     }
 }

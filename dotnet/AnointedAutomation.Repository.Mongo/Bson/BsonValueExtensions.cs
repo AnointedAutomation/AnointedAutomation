@@ -28,6 +28,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
     /// </summary>
     public static class BsonValueExtensions
     {
+
         /// <summary>
         /// A long id from a BSON scalar: Int64, Int32, Double (truncated, range-checked), or a string whose text after the
         /// last '/' (whole string when none, so "gid://shopify/X/5" and "5" both work) parses with
@@ -137,7 +138,13 @@ namespace AnointedAutomation.Repository.Mongo.Bson
             if (value.IsDouble)
             {
                 double d = value.AsDouble;
-                return RoundQuantity(d);
+                if (double.IsNaN(d) || double.IsInfinity(d))
+                {
+                    return null;
+                }
+
+                double r = Math.Round(d);
+                return Math.Abs(d - r) < 0.0001 && r >= int.MinValue && r <= int.MaxValue ? (int)r : (int?)null;
             }
 
             return value.IsString && int.TryParse(value.AsString, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
@@ -385,17 +392,6 @@ namespace AnointedAutomation.Repository.Mongo.Bson
             int slash = s.LastIndexOf('/');
             string tail = slash >= 0 ? s.Substring(slash + 1) : s;
             return long.TryParse(tail, NumberStyles.Integer, CultureInfo.InvariantCulture, out long id) ? id : (long?)null;
-        }
-
-        private static int? RoundQuantity(double d)
-        {
-            if (double.IsNaN(d) || double.IsInfinity(d))
-            {
-                return null;
-            }
-
-            double r = Math.Round(d);
-            return Math.Abs(d - r) < 0.0001 && r >= int.MinValue && r <= int.MaxValue ? (int)r : (int?)null;
         }
     }
 }

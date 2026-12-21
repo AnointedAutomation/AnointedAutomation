@@ -7,8 +7,6 @@ namespace AnointedAutomation.SEO.Audit
     /// <summary>Validates the shape of one parsed JSON-LD block.</summary>
     internal static class JsonLdBlock
     {
-        private const string GraphKey = "@graph";
-
         /// <summary>True when the block is an object with a context and type, or an array of typed objects sharing a context.</summary>
         /// <param name="root">The parsed block.</param>
         /// <returns>Whether the block has the required JSON-LD members.</returns>
@@ -16,35 +14,30 @@ namespace AnointedAutomation.SEO.Audit
         {
             if (root.ValueKind == JsonValueKind.Array)
             {
-                return IsValidArray(root);
+                bool any = false;
+                bool context = false;
+                foreach (JsonElement item in root.EnumerateArray())
+                {
+                    any = true;
+                    if (item.ValueKind != JsonValueKind.Object
+                        || (!item.TryGetProperty("@type", out _) && !item.TryGetProperty("@graph", out _)))
+                    {
+                        return false;
+                    }
+                    if (item.TryGetProperty("@context", out _) || item.TryGetProperty("@graph", out _))
+                    {
+                        context = true;
+                    }
+                }
+                return any && context;
             }
             if (root.ValueKind != JsonValueKind.Object)
             {
                 return false;
             }
-            bool hasContext = root.TryGetProperty("@context", out _) || root.TryGetProperty(GraphKey, out _);
-            bool hasType = root.TryGetProperty("@type", out _) || root.TryGetProperty(GraphKey, out _);
+            bool hasContext = root.TryGetProperty("@context", out _) || root.TryGetProperty("@graph", out _);
+            bool hasType = root.TryGetProperty("@type", out _) || root.TryGetProperty("@graph", out _);
             return hasContext && hasType;
-        }
-
-        private static bool IsValidArray(JsonElement root)
-        {
-            bool any = false;
-            bool context = false;
-            foreach (JsonElement item in root.EnumerateArray())
-            {
-                any = true;
-                if (item.ValueKind != JsonValueKind.Object
-                    || (!item.TryGetProperty("@type", out _) && !item.TryGetProperty(GraphKey, out _)))
-                {
-                    return false;
-                }
-                if (item.TryGetProperty("@context", out _) || item.TryGetProperty(GraphKey, out _))
-                {
-                    context = true;
-                }
-            }
-            return any && context;
         }
     }
 }

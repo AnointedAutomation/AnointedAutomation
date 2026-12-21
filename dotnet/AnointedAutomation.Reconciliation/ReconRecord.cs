@@ -23,46 +23,33 @@ namespace AnointedAutomation.Reconciliation
         /// <exception cref="ArgumentException"><paramref name="id"/> is empty, <paramref name="currency"/> is not three upper-case ASCII letters, or a key field name is null or empty or a key value is null.</exception>
         public ReconRecord(string id, IReadOnlyDictionary<string, string> keys, string currency, decimal amount)
         {
-            ValidateId(id);
+            if (id == null)
+            {
+                throw new ArgumentNullException(nameof(id));
+            }
+
+            if (id.Length == 0)
+            {
+                throw new ArgumentException("A record id cannot be empty.", nameof(id));
+            }
 
             if (keys == null)
             {
                 throw new ArgumentNullException(nameof(keys));
             }
 
-            ValidateCurrency(currency);
+            if (currency == null)
+            {
+                throw new ArgumentNullException(nameof(currency));
+            }
 
-            Id = id;
-            Keys = CopyKeys(keys);
-            Currency = currency;
-            Amount = amount;
-        }
+            if (currency.Length != 3 || !IsUpperAscii(currency))
+            {
+                throw new ArgumentException(
+                    "The currency '" + currency + "' is not an ISO 4217 code; it must be three upper-case ASCII letters.",
+                    nameof(currency));
+            }
 
-        /// <summary>Gets the amount in <see cref="Currency"/>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public decimal Amount { get; }
-
-        /// <summary>Gets the ISO 4217 currency code of <see cref="Amount"/>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string Currency { get; }
-
-        /// <summary>Gets the id, unique among the records of its side.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Id { get; }
-
-        /// <summary>Gets the key field values by field name, compared ordinally.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public IReadOnlyDictionary<string, string> Keys { get; }
-
-        /// <summary>
-        /// Copies the key dictionary into one compared ordinally, refusing a field with no name and a field with no
-        /// value on the way, so a later change by the caller does not change this record.
-        /// </summary>
-        /// <param name="keys">The key field values by field name.</param>
-        /// <returns>The copied keys, read-only.</returns>
-        /// <exception cref="ArgumentException">A key field name is null or empty, or a key value is null.</exception>
-        private static IReadOnlyDictionary<string, string> CopyKeys(IReadOnlyDictionary<string, string> keys)
-        {
             Dictionary<string, string> copy = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, string> pair in keys)
             {
@@ -81,8 +68,23 @@ namespace AnointedAutomation.Reconciliation
                 copy[pair.Key] = pair.Value;
             }
 
-            return new ReadOnlyDictionary<string, string>(copy);
+            Id = id;
+            Keys = new ReadOnlyDictionary<string, string>(copy);
+            Currency = currency;
+            Amount = amount;
         }
+
+        /// <summary>Gets the id, unique among the records of its side.</summary>
+        public string Id { get; }
+
+        /// <summary>Gets the key field values by field name, compared ordinally.</summary>
+        public IReadOnlyDictionary<string, string> Keys { get; }
+
+        /// <summary>Gets the ISO 4217 currency code of <see cref="Amount"/>.</summary>
+        public string Currency { get; }
+
+        /// <summary>Gets the amount in <see cref="Currency"/>.</summary>
+        public decimal Amount { get; }
 
         /// <summary>
         /// Tells whether every character of a currency code is an upper-case ASCII letter.
@@ -101,47 +103,6 @@ namespace AnointedAutomation.Reconciliation
             }
 
             return true;
-        }
-
-        /// <summary>
-        /// Refuses a currency that is null or is not three upper-case ASCII letters, so a record can only carry an
-        /// ISO 4217 code.
-        /// </summary>
-        /// <param name="currency">The code to check.</param>
-        /// <exception cref="ArgumentNullException"><paramref name="currency"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref name="currency"/> is not three upper-case ASCII letters.</exception>
-        private static void ValidateCurrency(string currency)
-        {
-            if (currency == null)
-            {
-                throw new ArgumentNullException(nameof(currency));
-            }
-
-            if (currency.Length != 3 || !IsUpperAscii(currency))
-            {
-                throw new ArgumentException(
-                    "The currency '" + currency + "' is not an ISO 4217 code; it must be three upper-case ASCII letters.",
-                    nameof(currency));
-            }
-        }
-
-        /// <summary>
-        /// Refuses an id that is null or empty, because the id is how a record is reported in every outcome.
-        /// </summary>
-        /// <param name="id">The id to check.</param>
-        /// <exception cref="ArgumentNullException"><paramref name="id"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref name="id"/> is empty.</exception>
-        private static void ValidateId(string id)
-        {
-            if (id == null)
-            {
-                throw new ArgumentNullException(nameof(id));
-            }
-
-            if (id.Length == 0)
-            {
-                throw new ArgumentException("A record id cannot be empty.", nameof(id));
-            }
         }
     }
 }

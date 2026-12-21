@@ -70,32 +70,25 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.WhyItMatters = whyItMatters;
         }
 
-        /// <summary>How well the policy page confirms the rule.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public FindingConfidence confidence { get; }
-
         /// <summary>Stable kebab-case id, for example <c>account-ctr</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Id { get; }
 
-        /// <summary>What the policy says, in one sentence, for the Markdown report.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public string PolicySummary { get; }
+        /// <summary>The rule in words.</summary>
+        public string Title { get; }
 
         /// <summary>How much a finding of this rule matters.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public AdGrantSeverity severity { get; }
 
         /// <summary>The policy page the rule cites.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public PolicySource Source { get; }
 
-        /// <summary>The rule in words.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string Title { get; }
+        /// <summary>How well the policy page confirms the rule.</summary>
+        public FindingConfidence confidence { get; }
+
+        /// <summary>What the policy says, in one sentence, for the Markdown report.</summary>
+        public string PolicySummary { get; }
 
         /// <summary>Why the rule matters to the account, in one sentence, for the Markdown report.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string WhyItMatters { get; }
 
         /// <summary>Runs the rule over a snapshot.</summary>

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.APIMiddleware.Security
 {
@@ -80,7 +80,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         public async Task<int> RefreshAllAsync(CancellationToken cancellationToken)
         {
             int failures = 0;
-            foreach (string provider in _state.GetProviderNames())
+            foreach (string provider in _state.ProviderNames)
             {
                 if (!await RefreshProviderAsync(provider, cancellationToken).ConfigureAwait(false))
                 {
@@ -114,7 +114,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 throw;
             }
-            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            catch (Exception ex)
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Error(
                     "IpAllowlist refresh of provider '" + provider + "' failed; keeping the last good list of "

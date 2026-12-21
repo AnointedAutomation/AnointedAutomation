@@ -24,32 +24,18 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
-        /// What the subject is related to.
+        /// What the statement is about.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public ConceptRef Object { get; }
+        public ConceptRef Subject { get; }
 
         /// <summary>
         /// The claimed relation.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public RelationKind Relation { get; }
 
         /// <summary>
-        /// What the statement is about.
+        /// What the subject is related to.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public ConceptRef Subject { get; }
-
-        /// <inheritdoc/>
-        public override string ToString()
-        {
-            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(Assertion));
-            builder.Append(" { ");
-            builder.Append("Subject = ").Append(Subject);
-            builder.Append(", Relation = ").Append(Relation);
-            builder.Append(", Object = ").Append(Object);
-            return builder.Append(" }").ToString();
-        }
+        public ConceptRef Object { get; }
     }
 }

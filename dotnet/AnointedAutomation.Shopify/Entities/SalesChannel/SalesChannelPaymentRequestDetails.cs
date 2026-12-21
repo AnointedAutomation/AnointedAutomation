@@ -10,18 +10,15 @@ namespace AnointedAutomation.Shopify;
 /// <summary>Represents a Shopify sales channel payment request details.</summary>
 public class SalesChannelPaymentRequestDetails
 {
-    /// <summary>Gets or sets the accept language.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("accept_language", Order = 1)]
-    public string? AcceptLanguage { get; set; }
-
     /// <summary>Gets or sets the IP address.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("ip_address", Order = 0)]
+    [JsonProperty("ip_address")]
     public string? IpAddress { get; set; }
 
+    /// <summary>Gets or sets the accept language.</summary>
+    [JsonProperty("accept_language")]
+    public string? AcceptLanguage { get; set; }
+
     /// <summary>Gets or sets the user agent.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("user_agent", Order = 2)]
+    [JsonProperty("user_agent")]
     public string? UserAgent { get; set; }
 }

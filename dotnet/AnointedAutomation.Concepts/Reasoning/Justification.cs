@@ -35,39 +35,23 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
-        /// The plain-words explanation.
+        /// The ordered derivation steps.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public string Explanation { get; }
-
-        /// <summary>
-        /// The assertions used as facts.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public IReadOnlyList<Assertion> FactsUsed { get; }
+        public IReadOnlyList<ProofStep> Steps { get; }
 
         /// <summary>
         /// The scripture the answer rests on.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<ScriptureReference> Scripture { get; }
 
         /// <summary>
-        /// The ordered derivation steps.
+        /// The assertions used as facts.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public IReadOnlyList<ProofStep> Steps { get; }
+        public IReadOnlyList<Assertion> FactsUsed { get; }
 
-        /// <inheritdoc/>
-        public override string ToString()
-        {
-            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(Justification));
-            builder.Append(" { ");
-            builder.Append("Steps = ").Append(Steps);
-            builder.Append(", Scripture = ").Append(Scripture);
-            builder.Append(", FactsUsed = ").Append(FactsUsed);
-            builder.Append(", Explanation = ").Append(Explanation);
-            return builder.Append(" }").ToString();
-        }
+        /// <summary>
+        /// The plain-words explanation.
+        /// </summary>
+        public string Explanation { get; }
     }
 }

@@ -64,7 +64,8 @@ namespace AnointedAutomation.A11yAudit
                 generatedOn,
                 counts.AsReadOnly(),
                 topFixes.AsReadOnly(),
-                (pages.AsReadOnly(), cleanPages.AsReadOnly()),
+                pages.AsReadOnly(),
+                cleanPages.AsReadOnly(),
                 CannotCheck(site).AsReadOnly());
         }
 
@@ -122,7 +123,7 @@ namespace AnointedAutomation.A11yAudit
                 FixGroup? group;
                 if (byId.TryGetValue(finding.RuleId, out group))
                 {
-                    group.AddFinding(finding);
+                    group.Add(finding);
                     continue;
                 }
 
@@ -557,7 +558,7 @@ namespace AnointedAutomation.A11yAudit
 
             /// <summary>Adds one more finding, keeping the most severe impact of the group.</summary>
             /// <param name="finding">The finding to add.</param>
-            internal void AddFinding(A11yFinding finding)
+            internal void Add(A11yFinding finding)
             {
                 occurrences++;
                 if (finding.impact > _impact)

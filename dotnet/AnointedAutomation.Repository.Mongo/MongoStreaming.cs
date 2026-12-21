@@ -22,11 +22,19 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="batchSize">The cursor batch size (1 or more; less throws).</param>
         /// <param name="cancellationToken">Cancels the stream.</param>
         /// <returns>The matching documents, lazily.</returns>
-        public static IAsyncEnumerable<T> StreamAsync<T>(IMongoCollection<T> collection, FilterDefinition<T> filter, SortDefinition<T>? sort, int batchSize, CancellationToken cancellationToken)
+        public static async IAsyncEnumerable<T> StreamAsync<T>(IMongoCollection<T> collection, FilterDefinition<T> filter, SortDefinition<T>? sort, int batchSize, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(collection);
             ArgumentOutOfRangeException.ThrowIfLessThan(batchSize, 1);
-            return ReadAsync(collection, filter, new FindOptions<T, T> { BatchSize = batchSize, Sort = sort }, cancellationToken);
+            FindOptions<T, T> options = new FindOptions<T, T> { BatchSize = batchSize, Sort = sort };
+            using IAsyncCursor<T> cursor = await collection.FindAsync(filter, options, cancellationToken);
+            while (await cursor.MoveNextAsync(cancellationToken))
+            {
+                foreach (T document in cursor.Current)
+                {
+                    yield return document;
+                }
+            }
         }
 
         /// <summary>Streams the documents of <paramref name="collection"/> matching the filter, projected.</summary>
@@ -39,17 +47,12 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="batchSize">The cursor batch size (1 or more; less throws).</param>
         /// <param name="cancellationToken">Cancels the stream.</param>
         /// <returns>The projected documents, lazily.</returns>
-        public static IAsyncEnumerable<TProjection> StreamProjectedAsync<T, TProjection>(IMongoCollection<T> collection, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int batchSize, CancellationToken cancellationToken)
+        public static async IAsyncEnumerable<TProjection> StreamProjectedAsync<T, TProjection>(IMongoCollection<T> collection, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int batchSize, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(collection);
             ArgumentNullException.ThrowIfNull(projection);
             ArgumentOutOfRangeException.ThrowIfLessThan(batchSize, 1);
             FindOptions<T, TProjection> options = new FindOptions<T, TProjection> { BatchSize = batchSize, Sort = sort, Projection = projection };
-            return ReadAsync(collection, filter, options, cancellationToken);
-        }
-
-        private static async IAsyncEnumerable<TProjection> ReadAsync<T, TProjection>(IMongoCollection<T> collection, FilterDefinition<T> filter, FindOptions<T, TProjection> options, [EnumeratorCancellation] CancellationToken cancellationToken)
-        {
             using IAsyncCursor<TProjection> cursor = await collection.FindAsync(filter, options, cancellationToken);
             while (await cursor.MoveNextAsync(cancellationToken))
             {
@@ -59,6 +62,5 @@ namespace AnointedAutomation.Repository.Mongo
                 }
             }
         }
-
     }
 }

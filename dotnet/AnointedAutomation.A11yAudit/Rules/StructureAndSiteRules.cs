@@ -658,7 +658,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 A11yLevel.A,
                 A11yImpact.Moderate,
                 "Put the help or contact link in the same place, in the same order, on every page.",
-                WcagLinks.Understanding + "consistent-help");
+                A11yRule.HelpUrlPrefix + "consistent-help");
         }
 
         /// <summary>The rule's metadata.</summary>

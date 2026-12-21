@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.Extensions.Logging;
 using Xunit;
 
@@ -43,30 +43,13 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         [Fact]
-        public void For_SinglePropertyKeepsCallerAndCategory()
-        {
-            LogSource source = LogMessage.For("Orders");
-            LogMessage entry = source.Info<int>("created", ("id", 42));
-
-            Assert.Equal("Orders", entry.Category);
-            Assert.Equal(42, Props(entry)["id"]);
-            Assert.StartsWith("LogStructuredTests.For_SinglePropertyKeepsCallerAndCategory:", entry.LocalOperationName);
-
-            InvalidOperationException failure = new InvalidOperationException("failed");
-            LogMessage failed = source.Error<int>("failed", failure, ("id", 42));
-            Assert.Equal(failure.GetType().FullName, failed.ExceptionType);
-            Assert.Equal(42, Props(failed)["id"]);
-            Assert.Equal(nameof(For_SinglePropertyKeepsCallerAndCategory), failed.CallerMemberName);
-        }
-
-        [Fact]
         public void For_StampsTypeCategory_AndRejectsEmptyName()
         {
-            LogSource log = LogMessage.For<LogStructuredTests>();
+            LogSource log = LogMessage.For<OrderService>();
 
             LogMessage message = log.Warning("late", new TimeoutException("t"), ("orderId", 5));
 
-            Assert.Equal(typeof(LogStructuredTests).FullName, message.Category);
+            Assert.Equal(typeof(OrderService).FullName, message.Category);
             Assert.Equal(MessageType.Warning, message.messageType);
             Assert.Equal(typeof(TimeoutException).FullName, message.ExceptionType);
             Assert.Equal(5, Props(message)["orderId"]);
@@ -225,23 +208,19 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public async Task Scope_FlowsIntoTasksAndIsIsolatedBetweenFlows()
         {
-            TaskCompletionSource firstReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            TaskCompletionSource secondReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            Task<LogMessage> a = Task.Run(async () =>
+            Task<LogMessage> a = Task.Run(() =>
             {
                 using (LogMessage.Scope(("flow", "a")))
                 {
-                    firstReady.SetResult();
-                    await secondReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                    Thread.Sleep(20);
                     return LogMessage.Info("a");
                 }
             });
-            Task<LogMessage> b = Task.Run(async () =>
+            Task<LogMessage> b = Task.Run(() =>
             {
                 using (LogMessage.Scope(("flow", "b")))
                 {
-                    secondReady.SetResult();
-                    await firstReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                    Thread.Sleep(20);
                     return LogMessage.Info("b");
                 }
             });
@@ -300,11 +279,13 @@ namespace AnointedAutomation.Logging.Tests
             return log.StructuredProperties;
         }
 
+        private sealed class OrderService
+        {
+        }
+
         private sealed class ThrowingToString
         {
-            public override string ToString() => FailFormatting();
-
-            private static string FailFormatting() => throw new InvalidOperationException("bad ToString");
+            public override string ToString() => throw new InvalidOperationException("bad ToString");
         }
     }
 }

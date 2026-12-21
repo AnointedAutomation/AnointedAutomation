@@ -18,7 +18,7 @@
 
 using System;
 using System.Text.Json;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Serialization.Json
 {

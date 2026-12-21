@@ -29,23 +29,23 @@ namespace AnointedAutomation.Search.Index
             Terms = array;
         }
 
-        /// <summary>The number of terms in the dictionary.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public int Count => Terms.Count;
-
         /// <summary>Gets the terms.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<string> Terms { get; }
 
-        /// <summary>
-        /// Tells whether a term is in the dictionary.
-        /// </summary>
-        /// <param name="term">The term to look up.</param>
-        /// <returns><c>true</c> if the term exists.</returns>
-        public bool Contains(string term)
+        /// <summary>The number of terms in the dictionary.</summary>
+        public int Count => Terms.Count;
+
+        /// <summary>Index of the first term &gt;= <paramref name="term"/> (Lucene seekCeil).</summary>
+        public int SeekCeil(string term)
         {
-            int i = SeekCeil(term);
-            return i < Terms.Count && string.Equals(Terms[i], term, StringComparison.Ordinal);
+            int lo = 0;
+            int hi = Terms.Count;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) >> 1;
+                if (string.CompareOrdinal(Terms[mid], term) < 0) { lo = mid + 1; } else { hi = mid; }
+            }
+            return lo;
         }
 
         /// <summary>The half open index range [lo, hi) of terms starting with <paramref name="prefix"/>.</summary>
@@ -63,17 +63,15 @@ namespace AnointedAutomation.Search.Index
             }
         }
 
-        /// <summary>Index of the first term &gt;= <paramref name="term"/> (Lucene seekCeil).</summary>
-        public int SeekCeil(string term)
+        /// <summary>
+        /// Tells whether a term is in the dictionary.
+        /// </summary>
+        /// <param name="term">The term to look up.</param>
+        /// <returns><c>true</c> if the term exists.</returns>
+        public bool Contains(string term)
         {
-            int lo = 0;
-            int hi = Terms.Count;
-            while (lo < hi)
-            {
-                int mid = (lo + hi) >> 1;
-                if (string.CompareOrdinal(Terms[mid], term) < 0) { lo = mid + 1; } else { hi = mid; }
-            }
-            return lo;
+            int i = SeekCeil(term);
+            return i < Terms.Count && string.Equals(Terms[i], term, StringComparison.Ordinal);
         }
     }
 }

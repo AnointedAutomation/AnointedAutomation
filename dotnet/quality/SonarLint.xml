@@ -3,6 +3,13 @@
   <Settings />
   <Rules>
     <Rule>
+      <Key>S107</Key>
+      <Parameters>
+        <Parameter><Key>max</Key><Value>7</Value></Parameter>
+        <Parameter><Key>constructorMax</Key><Value>7</Value></Parameter>
+      </Parameters>
+    </Rule>
+    <Rule>
       <Key>S3776</Key>
       <Parameters>
         <Parameter><Key>threshold</Key><Value>15</Value></Parameter>

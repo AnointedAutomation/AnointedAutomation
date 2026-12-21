@@ -13,13 +13,6 @@ namespace AnointedAutomation.A11yAudit
     {
         private readonly List<A11yFinding> _findings;
 
-        /// <summary>Creates a page result from HTTP response metadata and the body read state.</summary>
-        public A11yPageResult(string url, string? finalUrl, (int? StatusCode, string? ContentType) response,
-            (long BytesRead, bool Truncated) body, string? failure, IReadOnlyList<A11yFinding> findings)
-            : this(url, finalUrl, response.StatusCode, response.ContentType, body.BytesRead, body.Truncated, failure, findings)
-        {
-        }
-
         /// <summary>Creates a page result.</summary>
         /// <param name="url">The absolute URL that was asked for. Not null or blank.</param>
         /// <param name="finalUrl">The URL after redirects, or null when the fetch did not end on a page.</param>
@@ -34,7 +27,6 @@ namespace AnointedAutomation.A11yAudit
         /// <exception cref="ArgumentException">
         /// The URL is blank, the byte count is negative, the status is outside 100 to 599, or the findings are null.
         /// </exception>
-        [System.Text.Json.Serialization.JsonConstructor]
         public A11yPageResult(
             string url,
             string? finalUrl,
@@ -106,36 +98,28 @@ namespace AnointedAutomation.A11yAudit
             }
         }
 
-        /// <summary>The bytes read from the body.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public long bytesRead { get; }
-
-        /// <summary>The response content type, or null when no answer was read.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public string? ContentType { get; }
-
-        /// <summary>Why the page could not be read, or null when it was read.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public string? Failure { get; }
+        /// <summary>The absolute URL that was asked for.</summary>
+        public string Url { get; }
 
         /// <summary>The URL after redirects, or null when the fetch did not end on a page.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? FinalUrl { get; }
 
-        /// <summary>The page findings, in document order then rule id.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        public IReadOnlyList<A11yFinding> Findings { get { return _findings.AsReadOnly(); } }
-
         /// <summary>The HTTP status, or null when no answer was read.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int? statusCode { get; }
 
+        /// <summary>The response content type, or null when no answer was read.</summary>
+        public string? ContentType { get; }
+
+        /// <summary>The bytes read from the body.</summary>
+        public long bytesRead { get; }
+
         /// <summary>True when the body was cut at the byte cap, so the findings cover a partial page.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public bool truncated { get; }
 
-        /// <summary>The absolute URL that was asked for.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Url { get; }
+        /// <summary>Why the page could not be read, or null when it was read.</summary>
+        public string? Failure { get; }
+
+        /// <summary>The page findings, in document order then rule id.</summary>
+        public IReadOnlyList<A11yFinding> Findings { get { return _findings.AsReadOnly(); } }
     }
 }

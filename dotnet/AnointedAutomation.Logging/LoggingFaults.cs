@@ -2,7 +2,7 @@
 
 using System;
 
-namespace AnointedAutomation.Logging
+namespace AnointedAutomation.Optimization.Logging
 {
     /// <summary>
     /// Reports a failure that happens inside the logging pipeline itself, such as a subscriber that throws or a property

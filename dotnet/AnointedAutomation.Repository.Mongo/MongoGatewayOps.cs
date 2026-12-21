@@ -1,6 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using System;

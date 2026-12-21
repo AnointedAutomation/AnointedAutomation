@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using AnointedAutomation.A11yAudit;
 using AnointedAutomation.A11yAudit.Report;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.A11yAudit.Tests

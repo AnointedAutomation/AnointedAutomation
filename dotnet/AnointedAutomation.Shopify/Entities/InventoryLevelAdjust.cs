@@ -11,23 +11,20 @@ namespace AnointedAutomation.Shopify;
 public class InventoryLevelAdjust
 {
     /// <summary>
-    /// The quantity adjust of inventory items.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("available_adjustment", Order = 2)]
-    public int? AvailableAdjustment { get; set; }
-
-    /// <summary>
     /// The unique identifier of the inventory item that the inventory level belongs to.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("inventory_item_id", Order = 0)]
+    [JsonProperty("inventory_item_id")]
     public long? InventoryItemId { get; set; }
 
     /// <summary>
     /// The unique identifier of the location that the inventory level belongs to.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("location_id", Order = 1)]
+    [JsonProperty("location_id")]
     public long? LocationId { get; set; }
+
+    /// <summary>
+    /// The quantity adjust of inventory items.
+    /// </summary>
+    [JsonProperty("available_adjustment")]
+    public int? AvailableAdjustment { get; set; }
 }

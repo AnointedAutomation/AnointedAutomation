@@ -11,7 +11,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using AnointedAutomation.Search.Analysis;
 using AnointedAutomation.Search.Fuzzy;
@@ -24,10 +23,10 @@ namespace AnointedAutomation.Search
     /// <summary>An in-memory full-text index over caller documents with an atomically swapped snapshot.</summary>
     public sealed class SearchIndex<TDocument>
     {
-        private readonly FastFieldDefinition<TDocument>[] _fastFields;
-        private readonly object _rebuildLock = new object();
         private readonly SearchSchema<TDocument> _schema;
         private readonly TextFieldDefinition<TDocument>[] _textFields;
+        private readonly FastFieldDefinition<TDocument>[] _fastFields;
+        private readonly object _rebuildLock = new object();
         private IndexSnapshot<TDocument>? _current;
 
         /// <param name="schema">Field layout; copied, later changes to it are ignored.</param>
@@ -46,13 +45,11 @@ namespace AnointedAutomation.Search
             _fastFields = new List<FastFieldDefinition<TDocument>>(schema.FastFields).ToArray();
         }
 
-        /// <summary>True once a snapshot has been published.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public bool IsReady => Volatile.Read(ref _current) != null;
-
         /// <summary>The current snapshot; throws until the first <see cref="Rebuild"/>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IndexSnapshot<TDocument> Snapshot => Current();
+
+        /// <summary>True once a snapshot has been published.</summary>
+        public bool IsReady => Volatile.Read(ref _current) != null;
 
         /// <summary>Indexes <paramref name="documents"/> into a new snapshot and publishes it atomically.
         /// Rebuilds are serialized; searches never block.</summary>
@@ -82,7 +79,7 @@ namespace AnointedAutomation.Search
             IndexSnapshot<TDocument> snapshot = Current();
             InvertedIndex index = snapshot.Index;
             int n = snapshot.Documents.Count;
-            bool[]? allowed = SearchRequest<TDocument>.BuildAllowed(snapshot, request);
+            bool[]? allowed = BuildAllowed(snapshot, request);
 
             List<Dictionary<int, decimal>> must = new List<Dictionary<int, decimal>>();
             List<Dictionary<int, decimal>> should = new List<Dictionary<int, decimal>>();
@@ -99,30 +96,100 @@ namespace AnointedAutomation.Search
                 else if (clause.Occur == Occur.MustNot) { excluded.UnionWith(matched.Keys); }
             }
 
-            Dictionary<int, decimal> scores = CombineScores(must, should, n);
-            return PageResults(snapshot, request, scores, allowed, excluded);
-        }
-
-        private static void AddRequiredScores(List<Dictionary<int, decimal>> must, Dictionary<int, decimal> scores)
-        {
-            Dictionary<int, decimal> smallest = must[0];
-            foreach (Dictionary<int, decimal> m in must)
+            // BooleanQuery: every MUST matches; SHOULD scores where it matches and, with no MUST, one is
+            // required; MUST_NOT and FILTER exclude. No scoring clause at all matches every document (score 0).
+            Dictionary<int, decimal> scores = new Dictionary<int, decimal>();
+            if (must.Count > 0)
             {
-                if (m.Count < smallest.Count) { smallest = m; }
-            }
-            foreach (int doc in smallest.Keys)
-            {
-                decimal sum = 0m;
-                bool all = true;
+                Dictionary<int, decimal> smallest = must[0];
                 foreach (Dictionary<int, decimal> m in must)
                 {
-                    decimal s;
-                    if (!m.TryGetValue(doc, out s)) { all = false; break; }
-                    sum += s;
+                    if (m.Count < smallest.Count) { smallest = m; }
                 }
-                if (all) { scores[doc] = sum; }
+                foreach (int doc in smallest.Keys)
+                {
+                    decimal sum = 0m;
+                    bool all = true;
+                    foreach (Dictionary<int, decimal> m in must)
+                    {
+                        decimal s;
+                        if (!m.TryGetValue(doc, out s)) { all = false; break; }
+                        sum += s;
+                    }
+                    if (all) { scores[doc] = sum; }
+                }
+                foreach (Dictionary<int, decimal> m in should)
+                {
+                    foreach (KeyValuePair<int, decimal> pair in m)
+                    {
+                        decimal s;
+                        if (scores.TryGetValue(pair.Key, out s)) { scores[pair.Key] = s + pair.Value; }
+                    }
+                }
             }
+            else if (should.Count > 0)
+            {
+                foreach (Dictionary<int, decimal> m in should)
+                {
+                    foreach (KeyValuePair<int, decimal> pair in m)
+                    {
+                        decimal s;
+                        scores.TryGetValue(pair.Key, out s);
+                        scores[pair.Key] = s + pair.Value;
+                    }
+                }
+            }
+            else
+            {
+                for (int doc = 0; doc < n; doc++)
+                {
+                    scores[doc] = 0m;
+                }
+            }
+
+            Comparison<KeyValuePair<int, decimal>> order = BuildOrder(snapshot, request);
+            TopK<KeyValuePair<int, decimal>> top = new TopK<KeyValuePair<int, decimal>>(request.Limit + request.Offset, order);
+            int total = 0;
+            foreach (KeyValuePair<int, decimal> pair in scores)
+            {
+                if ((allowed != null && !allowed[pair.Key]) || excluded.Contains(pair.Key))
+                {
+                    continue;
+                }
+                total++;
+                top.Add(pair);
+            }
+            List<KeyValuePair<int, decimal>> sorted = top.ToSortedList();
+            List<SearchHit<TDocument>> page = new List<SearchHit<TDocument>>();
+            for (int i = request.Offset; i < sorted.Count; i++)
+            {
+                page.Add(new SearchHit<TDocument> { Document = snapshot.Documents[sorted[i].Key], DocId = sorted[i].Key, Score = sorted[i].Value });
+            }
+            return new SearchResult<TDocument> { Hits = page, TotalHits = total };
         }
+
+        /// <summary>Documents matching one clause, with its score.</summary>
+        private Dictionary<int, decimal> ScoreClause(InvertedIndex index, QueryClause clause, bool[]? fields)
+        {
+            TermClause? term = clause as TermClause;
+            if (term != null)
+            {
+                return AllWords(index, Words(term.Text), fields, (f, w) => TermScores(index, f, w, 1m));
+            }
+            FuzzyClause? fuzzy = clause as FuzzyClause;
+            if (fuzzy != null)
+            {
+                return AllWords(index, Words(fuzzy.Term), fields, (f, w) => FuzzyScores(index, f, w, fuzzy));
+            }
+            PhraseClause? phrase = clause as PhraseClause;
+            if (phrase != null)
+            {
+                return PhraseScores(index, Words(phrase.Text), phrase.Slop, fields);
+            }
+            throw new ArgumentException("Unsupported clause type " + clause.GetType().Name + ".", nameof(clause));
+        }
+
+        private List<string> Words(string text) => TokenGraph.MainPath(_schema.Analyzer.Analyze(text));
 
         /// <summary>Every word must match; a word scores its best field (DisjunctionMaxQuery, tie breaker 0).</summary>
         private static Dictionary<int, decimal> AllWords(InvertedIndex index, List<string> words, bool[]? fields, Func<int, string, Dictionary<int, decimal>> score)
@@ -130,7 +197,16 @@ namespace AnointedAutomation.Search
             Dictionary<int, decimal>? result = null;
             foreach (string word in words)
             {
-                Dictionary<int, decimal> best = BestFieldScores(index, word, fields, score);
+                Dictionary<int, decimal> best = new Dictionary<int, decimal>();
+                for (int f = 0; f < index.Fields.Count; f++)
+                {
+                    if (fields != null && !fields[f]) { continue; }
+                    foreach (KeyValuePair<int, decimal> pair in score(f, word))
+                    {
+                        decimal s;
+                        if (!best.TryGetValue(pair.Key, out s) || pair.Value > s) { best[pair.Key] = pair.Value; }
+                    }
+                }
                 if (result == null)
                 {
                     result = best;
@@ -154,14 +230,37 @@ namespace AnointedAutomation.Search
             return new Dictionary<int, decimal>();
         }
 
-        private static Dictionary<int, decimal> BestFieldScores(InvertedIndex index, string word,
-            bool[]? fields, Func<int, string, Dictionary<int, decimal>> score)
+        /// <summary>BM25 of one term in one field (TermQuery), times the field boost and <paramref name="boost"/>.</summary>
+        private static Dictionary<int, decimal> TermScores(InvertedIndex index, int field, string term, decimal boost)
+        {
+            Dictionary<int, decimal> scores = new Dictionary<int, decimal>();
+            Posting[] postings = index.Postings(field, term);
+            if (postings.Length == 0)
+            {
+                return scores;
+            }
+            decimal weight = boost * index.Fields[field].Boost * index.Idf(postings.Length);
+            foreach (Posting p in postings)
+            {
+                scores[p.DocId] = weight * index.TfWeight(field, p.DocId, p.TermFreq);
+            }
+            return scores;
+        }
+
+        /// <summary>FuzzyQuery: every dictionary term within the edit budget, boosted 1 - edits / shorter length;
+        /// a document keeps its best expansion.</summary>
+        private static Dictionary<int, decimal> FuzzyScores(InvertedIndex index, int field, string word, FuzzyClause clause)
         {
             Dictionary<int, decimal> best = new Dictionary<int, decimal>();
-            for (int f = 0; f < index.Fields.Count; f++)
+            foreach (FuzzyMatch m in FuzzyTermEnumerator.Enumerate(index.Terms(field), word, clause.MaxEdits, clause.Transpositions, clause.PrefixLength))
             {
-                if (fields != null && !fields[f]) { continue; }
-                foreach (KeyValuePair<int, decimal> pair in score(f, word))
+                int shorter = Math.Min(word.Length, m.Term.Length);
+                decimal boost = shorter == 0 ? 0m : 1m - (decimal)m.Distance / shorter;
+                if (boost <= 0m)
+                {
+                    continue;
+                }
+                foreach (KeyValuePair<int, decimal> pair in TermScores(index, field, m.Term, boost))
                 {
                     decimal s;
                     if (!best.TryGetValue(pair.Key, out s) || pair.Value > s) { best[pair.Key] = pair.Value; }
@@ -170,82 +269,40 @@ namespace AnointedAutomation.Search
             return best;
         }
 
-        private static Comparison<KeyValuePair<int, decimal>> BuildOrder(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request)
+        /// <summary>PhraseQuery: the words in order within <paramref name="slop"/> in one positions field; the
+        /// score is the sum of the words' BM25 in that field, best field kept.</summary>
+        private static Dictionary<int, decimal> PhraseScores(InvertedIndex index, List<string> words, int slop, bool[]? fields)
         {
-            List<KeyValuePair<FastFieldColumn, bool>> sort = new List<KeyValuePair<FastFieldColumn, bool>>();
-            foreach (SortField f in request.Sort)
+            Dictionary<int, decimal> result = new Dictionary<int, decimal>();
+            if (words.Count == 0)
             {
-                if (f == null)
-                {
-                    throw new ArgumentException("A sort field is null.", nameof(request));
-                }
-                FastFieldColumn column = snapshot.Column(f.Field);
-                if (column.Kind != FastFieldKind.Integer && column.Kind != FastFieldKind.Decimal)
-                {
-                    throw new ArgumentException("Sort field '" + f.Field + "' must be numeric.", nameof(request));
-                }
-                sort.Add(new KeyValuePair<FastFieldColumn, bool>(column, f.Descending));
+                return result;
             }
-            return (a, b) => CompareHits(sort, a, b);
-        }
-
-        private static Dictionary<int, decimal> CombineScores(List<Dictionary<int, decimal>> must,
-            List<Dictionary<int, decimal>> should, int n)
-        {
-            // BooleanQuery: every MUST matches; SHOULD scores where it matches and, with no MUST, one is
-            // required; MUST_NOT and FILTER exclude. No scoring clause at all matches every document (score 0).
-            Dictionary<int, decimal> scores = new Dictionary<int, decimal>();
-            if (must.Count > 0)
+            for (int f = 0; f < index.Fields.Count; f++)
             {
-                AddRequiredScores(must, scores);
-            }
-            else if (should.Count == 0)
-            {
-                for (int doc = 0; doc < n; doc++)
+                if (!index.Fields[f].Positions || (fields != null && !fields[f])) { continue; }
+                Posting[] first = index.Postings(f, words[0]);
+                foreach (Posting p in first)
                 {
-                    scores[doc] = 0m;
-                }
-            }
-
-            foreach (Dictionary<int, decimal> optional in should)
-            {
-                foreach (KeyValuePair<int, decimal> pair in optional)
-                {
-                    if (scores.TryGetValue(pair.Key, out decimal prior) || must.Count == 0)
+                    List<int[]> lists = new List<int[]>(words.Count);
+                    decimal sum = 0m;
+                    bool complete = true;
+                    foreach (string w in words)
                     {
-                        scores[pair.Key] = prior + pair.Value;
+                        Posting? hit = index.PostingFor(f, w, p.DocId);
+                        if (!hit.HasValue) { complete = false; break; }
+                        lists.Add(hit.Value.Positions);
+                        sum += index.Fields[f].Boost * index.Idf(index.DocFrequency(f, w)) * index.TfWeight(f, p.DocId, hit.Value.TermFreq);
                     }
+                    if (!complete || !PositionIntersection.PhraseMatches(lists, slop))
+                    {
+                        continue;
+                    }
+                    decimal s;
+                    if (!result.TryGetValue(p.DocId, out s) || sum > s) { result[p.DocId] = sum; }
                 }
             }
-
-            return scores;
-        }
-
-        private static int CompareHits(List<KeyValuePair<FastFieldColumn, bool>> sort,
-            KeyValuePair<int, decimal> a, KeyValuePair<int, decimal> b)
-        {
-            foreach (KeyValuePair<FastFieldColumn, bool> pair in sort)
-            {
-                FastFieldColumn column = pair.Key;
-                bool ha = column.HasValue(a.Key);
-                bool hb = column.HasValue(b.Key);
-                if (ha != hb)
-                {
-                    // A document without a value sorts after one with a value.
-                    return ha ? -1 : 1;
-                }
-                if (!ha)
-                {
-                    continue;
-                }
-                int c = column.Numeric(a.Key).CompareTo(column.Numeric(b.Key));
-                if (c != 0)
-                {
-                    return pair.Value ? -c : c;
-                }
-            }
-            int byScore = b.Value.CompareTo(a.Value);
-            return byScore != 0 ? byScore : a.Key.CompareTo(b.Key);
+            return result;
         }
 
         private IndexSnapshot<TDocument> Current()
@@ -272,129 +329,76 @@ namespace AnointedAutomation.Search
             return mask;
         }
 
-        /// <summary>FuzzyQuery: every dictionary term within the edit budget, boosted 1 - edits / shorter length;
-        /// a document keeps its best expansion.</summary>
-        private static Dictionary<int, decimal> FuzzyScores(InvertedIndex index, int field, string word, FuzzyClause clause)
+        private static bool[]? BuildAllowed(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request)
         {
-            Dictionary<int, decimal> best = new Dictionary<int, decimal>();
-            foreach (FuzzyMatch m in FuzzyTermEnumerator.Enumerate(index.Terms(field), word, clause.MaxEdits, clause.Transpositions, clause.PrefixLength))
+            if (request.Filters.Count == 0)
             {
-                int shorter = Math.Min(word.Length, m.Term.Length);
-                decimal boost = shorter == 0 ? 0m : 1m - (decimal)m.Distance / shorter;
-                if (boost <= 0m)
-                {
-                    continue;
-                }
-                foreach (KeyValuePair<int, decimal> pair in TermScores(index, field, m.Term, boost))
-                {
-                    decimal s;
-                    if (!best.TryGetValue(pair.Key, out s) || pair.Value > s) { best[pair.Key] = pair.Value; }
-                }
+                return null;
             }
-            return best;
+            List<Func<int, bool>> tests = new List<Func<int, bool>>();
+            foreach (FastFieldFilter filter in request.Filters)
+            {
+                if (filter == null)
+                {
+                    throw new ArgumentException("A filter is null.", nameof(request));
+                }
+                tests.Add(filter.Compile(snapshot.Column(filter.Field)));
+            }
+            int n = snapshot.Documents.Count;
+            bool[] allowed = new bool[n];
+            for (int doc = 0; doc < n; doc++)
+            {
+                bool ok = true;
+                for (int t = 0; t < tests.Count && ok; t++)
+                {
+                    ok = tests[t](doc);
+                }
+                allowed[doc] = ok;
+            }
+            return allowed;
         }
 
-        private static SearchResult<TDocument> PageResults(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request,
-            Dictionary<int, decimal> scores, bool[]? allowed, HashSet<int> excluded)
+        private static Comparison<KeyValuePair<int, decimal>> BuildOrder(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request)
         {
-            Comparison<KeyValuePair<int, decimal>> order = BuildOrder(snapshot, request);
-            TopK<KeyValuePair<int, decimal>> top = new TopK<KeyValuePair<int, decimal>>(request.Limit + request.Offset, order);
-            int total = 0;
-            foreach (KeyValuePair<int, decimal> pair in scores)
+            List<KeyValuePair<FastFieldColumn, bool>> sort = new List<KeyValuePair<FastFieldColumn, bool>>();
+            foreach (SortField f in request.Sort)
             {
-                if ((allowed != null && !allowed[pair.Key]) || excluded.Contains(pair.Key))
+                if (f == null)
                 {
-                    continue;
+                    throw new ArgumentException("A sort field is null.", nameof(request));
                 }
-                total++;
-                top.Add(pair);
-            }
-            List<KeyValuePair<int, decimal>> sorted = top.ToSortedList();
-            List<SearchHit<TDocument>> page = new List<SearchHit<TDocument>>();
-            for (int i = request.Offset; i < sorted.Count; i++)
-            {
-                page.Add(new SearchHit<TDocument> { Document = snapshot.Documents[sorted[i].Key], DocId = sorted[i].Key, Score = sorted[i].Value });
-            }
-            return new SearchResult<TDocument> { Hits = page, TotalHits = total };
-        }
-
-        private static decimal? PhraseScore(InvertedIndex index, int f, int docId, List<string> words, int slop)
-        {
-            List<int[]> lists = new List<int[]>(words.Count);
-            decimal sum = 0m;
-            foreach (string w in words)
-            {
-                Posting? hit = index.PostingFor(f, w, docId);
-                if (!hit.HasValue) { return null; }
-                lists.Add(hit.Value.Positions);
-                sum += index.Fields[f].Boost * index.Idf(index.DocFrequency(f, w)) * index.TfWeight(f, docId, hit.Value.TermFreq);
-            }
-            return PositionIntersection.PhraseMatches(lists, slop) ? sum : null;
-        }
-
-        /// <summary>PhraseQuery: the words in order within <paramref name="slop"/> in one positions field; the
-        /// score is the sum of the words' BM25 in that field, best field kept.</summary>
-        private static Dictionary<int, decimal> PhraseScores(InvertedIndex index, List<string> words, int slop, bool[]? fields)
-        {
-            Dictionary<int, decimal> result = new Dictionary<int, decimal>();
-            if (words.Count == 0)
-            {
-                return result;
-            }
-            for (int f = 0; f < index.Fields.Count; f++)
-            {
-                if (!index.Fields[f].Positions || (fields != null && !fields[f])) { continue; }
-                Posting[] first = index.Postings(f, words[0]);
-                foreach (int docId in first.Select(posting => posting.DocId))
+                FastFieldColumn column = snapshot.Column(f.Field);
+                if (column.Kind != FastFieldKind.Integer && column.Kind != FastFieldKind.Decimal)
                 {
-                    decimal? sum = PhraseScore(index, f, docId, words, slop);
-                    if (sum.HasValue && (!result.TryGetValue(docId, out decimal previous) || sum.Value > previous))
+                    throw new ArgumentException("Sort field '" + f.Field + "' must be numeric.", nameof(request));
+                }
+                sort.Add(new KeyValuePair<FastFieldColumn, bool>(column, f.Descending));
+            }
+            return (a, b) =>
+            {
+                foreach (KeyValuePair<FastFieldColumn, bool> pair in sort)
+                {
+                    FastFieldColumn column = pair.Key;
+                    bool ha = column.HasValue(a.Key);
+                    bool hb = column.HasValue(b.Key);
+                    if (ha != hb)
                     {
-                        result[docId] = sum.Value;
+                        // A document without a value sorts after one with a value.
+                        return ha ? -1 : 1;
+                    }
+                    if (!ha)
+                    {
+                        continue;
+                    }
+                    int c = column.Numeric(a.Key).CompareTo(column.Numeric(b.Key));
+                    if (c != 0)
+                    {
+                        return pair.Value ? -c : c;
                     }
                 }
-            }
-            return result;
+                int byScore = b.Value.CompareTo(a.Value);
+                return byScore != 0 ? byScore : a.Key.CompareTo(b.Key);
+            };
         }
-
-        /// <summary>Documents matching one clause, with its score.</summary>
-        private Dictionary<int, decimal> ScoreClause(InvertedIndex index, QueryClause clause, bool[]? fields)
-        {
-            TermClause? term = clause as TermClause;
-            if (term != null)
-            {
-                return AllWords(index, Words(term.Text), fields, (f, w) => TermScores(index, f, w, 1m));
-            }
-            FuzzyClause? fuzzy = clause as FuzzyClause;
-            if (fuzzy != null)
-            {
-                return AllWords(index, Words(fuzzy.Term), fields, (f, w) => FuzzyScores(index, f, w, fuzzy));
-            }
-            PhraseClause? phrase = clause as PhraseClause;
-            if (phrase != null)
-            {
-                return PhraseScores(index, Words(phrase.Text), phrase.Slop, fields);
-            }
-            throw new ArgumentException("Unsupported clause type " + clause.GetType().Name + ".", nameof(clause));
-        }
-
-        /// <summary>BM25 of one term in one field (TermQuery), times the field boost and <paramref name="boost"/>.</summary>
-        private static Dictionary<int, decimal> TermScores(InvertedIndex index, int field, string term, decimal boost)
-        {
-            Dictionary<int, decimal> scores = new Dictionary<int, decimal>();
-            Posting[] postings = index.Postings(field, term);
-            if (postings.Length == 0)
-            {
-                return scores;
-            }
-            decimal weight = boost * index.Fields[field].Boost * index.Idf(postings.Length);
-            foreach (Posting p in postings)
-            {
-                scores[p.DocId] = weight * index.TfWeight(field, p.DocId, p.TermFreq);
-            }
-            return scores;
-        }
-
-        private List<string> Words(string text) => TokenGraph.MainPath(_schema.Analyzer.Analyze(text));
     }
 }

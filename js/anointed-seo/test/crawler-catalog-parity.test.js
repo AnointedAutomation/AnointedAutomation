@@ -18,7 +18,7 @@ const KIND_TO_CATEGORY = Object.freeze({
 });
 
 function parseStrings(list) {
-  if (list === "EmptyTokens") {
+  if (list === "None") {
     return [];
   }
   const inner = /^new\[\] \{ (.*) \}$/.exec(list);
@@ -29,7 +29,7 @@ function parseStrings(list) {
 function readDotnetCatalog() {
   const text = readFileSync(CATALOG_PATH, "utf8");
   const pattern =
-    /new CrawlerEntry\("([^"]+)", "([^"]+)", CrawlerKind\.(\w+), (EmptyTokens|new\[\] \{[^}]*\}), (EmptyTokens|new\[\] \{[^}]*\})\),/g;
+    /new CrawlerEntry\("([^"]+)", "([^"]+)", CrawlerKind\.(\w+), (None|new\[\] \{[^}]*\}), (None|new\[\] \{[^}]*\})\),/g;
   const entries = [];
   for (const match of text.matchAll(pattern)) {
     const category = KIND_TO_CATEGORY[match[3]];

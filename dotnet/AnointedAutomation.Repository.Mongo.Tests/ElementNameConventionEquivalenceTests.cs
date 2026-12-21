@@ -11,10 +11,10 @@ namespace ConventionProbe
 {
     public class Sample
     {
-        public int? Address1 { get; set; }
+        public string? URLValue { get; set; }
         public int IDNumber { get; set; }
         public string? LineItems { get; set; }
-        public string? URLValue { get; set; }
+        public int? Address1 { get; set; }
     }
 
     public struct SampleStruct
@@ -24,6 +24,7 @@ namespace ConventionProbe
 
     public class ElementNameConventionEquivalenceTests
     {
+
         [Fact]
         public void Hybrid_UsesFirstCharCamel_AndPascal()
         {

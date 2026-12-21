@@ -9,7 +9,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.SEO.Cli.Tests
@@ -118,13 +118,13 @@ namespace AnointedAutomation.SEO.Cli.Tests
             try
             {
                 Directory.CreateDirectory(Path.Combine(root, "pages"));
-                await File.WriteAllTextAsync(Path.Combine(root, "pages", "index.tsx"), "export default function Page() { return null; }");
+                File.WriteAllText(Path.Combine(root, "pages", "index.tsx"), "export default function Page() { return null; }");
                 Directory.CreateDirectory(Path.Combine(root, "public"));
-                await File.WriteAllTextAsync(Path.Combine(root, "public", "robots.txt"), "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\nUser-agent: GPTBot\nDisallow: /\n");
-                await File.WriteAllTextAsync(Path.Combine(root, "public", "sitemap.xml"), "<?xml version=\"1.0\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://example.com/</loc></url></urlset>");
-                await File.WriteAllTextAsync(Path.Combine(root, "public", "llms.txt"), "# Example\n");
-                await File.WriteAllTextAsync(Path.Combine(root, "public", "llms.json"), "{\"title\":\"Example\"}");
-                await File.WriteAllTextAsync(Path.Combine(root, "public", "openai.json"), "{\"products\":[]}");
+                File.WriteAllText(Path.Combine(root, "public", "robots.txt"), "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\nUser-agent: GPTBot\nDisallow: /\n");
+                File.WriteAllText(Path.Combine(root, "public", "sitemap.xml"), "<?xml version=\"1.0\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://example.com/</loc></url></urlset>");
+                File.WriteAllText(Path.Combine(root, "public", "llms.txt"), "# Example\n");
+                File.WriteAllText(Path.Combine(root, "public", "llms.json"), "{\"title\":\"Example\"}");
+                File.WriteAllText(Path.Combine(root, "public", "openai.json"), "{\"products\":[]}");
 
                 (StringWriter output, StringWriter error) = Writers();
                 int exit = await RunAsync(new[] { root }, output, error);
@@ -491,7 +491,12 @@ namespace AnointedAutomation.SEO.Cli.Tests
                 && string.Join(",", accept).Contains("text/markdown", StringComparison.OrdinalIgnoreCase);
             if (string.Equals(path, "/", StringComparison.Ordinal) || path.Length == 0)
             {
-                return HomePage(markdown);
+                HttpResponseMessage answer = markdown ? Answer("# Example\n", "text/markdown; charset=utf-8") : Answer(Page, "text/html; charset=utf-8");
+                if (markdown)
+                {
+                    answer.Headers.Add("Vary", "Accept");
+                }
+                return answer;
             }
             switch (path)
             {
@@ -508,16 +513,6 @@ namespace AnointedAutomation.SEO.Cli.Tests
                 default:
                     return Answer("not found", "text/plain", HttpStatusCode.NotFound);
             }
-        }
-
-        private static HttpResponseMessage HomePage(bool markdown)
-        {
-            HttpResponseMessage answer = markdown ? Answer("# Example\n", "text/markdown; charset=utf-8") : Answer(Page, "text/html; charset=utf-8");
-            if (markdown)
-            {
-                answer.Headers.Add("Vary", "Accept");
-            }
-            return answer;
         }
 
         /// <summary>A complete site whose sitemap names one extra page, so the link check is observable.</summary>

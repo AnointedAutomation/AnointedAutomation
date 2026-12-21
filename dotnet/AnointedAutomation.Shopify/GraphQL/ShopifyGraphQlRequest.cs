@@ -30,19 +30,13 @@ namespace AnointedAutomation.Shopify.GraphQL
             IsIdempotent = IsMutation && ShopifyIdempotency.UsesDirective(query) && HasKey(variables);
         }
 
-        /// <summary>True for a mutation that uses @idempotent AND passes a non-empty key variable: only such a mutation
-        /// is resent after a 5xx or a network failure.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public bool IsIdempotent { get; }
-
-        /// <summary>True for a mutation document.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public bool IsMutation { get; }
+        /// <summary>Who the call is for; selects how the cost bucket paces it (see <see cref="ShopifyBucketPriority"/>).
+        /// Background unless set.</summary>
+        public ShopifyBucketPriority Priority { get; init; } = ShopifyBucketPriority.Background;
 
         /// <summary>The longest wait on the cost bucket this call accepts before each send. When the bucket needs longer the
         /// call is not sent and ends as <see cref="ShopifyCallOutcome.NotSent"/> with the time to try again. Null: no budget,
         /// the call waits up to <see cref="ShopifyGraphQlClientOptions.MaxPreThrottleWait"/>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public TimeSpan? MaxPreSendWait
         {
             get => _maxPreSendWait;
@@ -56,26 +50,35 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
         }
 
-        /// <summary>The operation name ("mutation RefundCreate" = RefundCreate), else the first field.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public string OperationName { get; }
-
-        /// <summary>Who the call is for; selects how the cost bucket paces it (see <see cref="ShopifyBucketPriority"/>).
-        /// Background unless set.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public ShopifyBucketPriority Priority { get; init; } = ShopifyBucketPriority.Background;
-
         /// <summary>The GraphQL document.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Query { get; }
 
+        /// <summary>The variables, or null.</summary>
+        public IReadOnlyDictionary<string, object?>? Variables { get; }
+
+        /// <summary>The operation name ("mutation RefundCreate" = RefundCreate), else the first field.</summary>
+        public string OperationName { get; }
+
+        /// <summary>True for a mutation document.</summary>
+        public bool IsMutation { get; }
+
+        /// <summary>True for a mutation that uses @idempotent AND passes a non-empty key variable: only such a mutation
+        /// is resent after a 5xx or a network failure.</summary>
+        public bool IsIdempotent { get; }
+
         /// <summary>True when a resend after an unknown outcome (5xx, network failure) cannot apply twice.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public bool SafeToResendAfterUnknownOutcome => !IsMutation || IsIdempotent;
 
-        /// <summary>The variables, or null.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public IReadOnlyDictionary<string, object?>? Variables { get; }
+        /// <summary>The JSON body POSTed to graphql.json.</summary>
+        public string ToJson()
+        {
+            Dictionary<string, object?> body = new Dictionary<string, object?> { ["query"] = Query };
+            if (Variables != null)
+            {
+                body["variables"] = Variables;
+            }
+            return JsonSerializer.Serialize(body);
+        }
 
         /// <summary>
         /// True when any executable operation in <paramref name="query"/> is a mutation, or when the operation type
@@ -93,155 +96,128 @@ namespace AnointedAutomation.Shopify.GraphQL
             bool sawOperation = false;
             bool inHeader = false; // between a definition keyword and its selection set: names, variables, directives
             int i = 0;
-            while (i < query.Length)
+            int n = query.Length;
+            while (i < n)
             {
-                if (!Advance(query, ref i, ref depth, ref inHeader, ref sawOperation))
+                char c = query[i];
+                if (c == '#')
                 {
-                    return true;
+                    while (i < n && query[i] != '\n' && query[i] != '\r')
+                    {
+                        i++;
+                    }
+                    continue;
                 }
+                if (c == '"')
+                {
+                    if (i + 2 < n && query[i + 1] == '"' && query[i + 2] == '"')
+                    {
+                        int end = query.IndexOf("\"\"\"", i + 3, StringComparison.Ordinal);
+                        if (end < 0)
+                        {
+                            return true;
+                        }
+                        i = end + 3;
+                        continue;
+                    }
+                    i++;
+                    while (i < n && query[i] != '"')
+                    {
+                        i += query[i] == '\\' ? 2 : 1;
+                    }
+                    if (i >= n)
+                    {
+                        return true;
+                    }
+                    i++;
+                    continue;
+                }
+                if (c == '{')
+                {
+                    if (depth == 0)
+                    {
+                        sawOperation |= !inHeader; // a bare top-level selection set is a shorthand query
+                        inHeader = false;
+                    }
+                    depth++;
+                    i++;
+                    continue;
+                }
+                if (c == '}')
+                {
+                    depth--;
+                    if (depth < 0)
+                    {
+                        return true;
+                    }
+                    i++;
+                    continue;
+                }
+                if (depth == 0 && (char.IsLetter(c) || c == '_'))
+                {
+                    int start = i;
+                    while (i < n && (char.IsLetterOrDigit(query[i]) || query[i] == '_'))
+                    {
+                        i++;
+                    }
+                    if (inHeader)
+                    {
+                        continue;
+                    }
+                    string word = query.Substring(start, i - start);
+                    if (string.Equals(word, "mutation", StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                    if (string.Equals(word, "fragment", StringComparison.Ordinal))
+                    {
+                        inHeader = true;
+                        continue;
+                    }
+                    if (!string.Equals(word, "query", StringComparison.Ordinal) && !string.Equals(word, "subscription", StringComparison.Ordinal))
+                    {
+                        return true; // unknown top-level definition: fail closed
+                    }
+                    sawOperation = true;
+                    inHeader = true;
+                    continue;
+                }
+                if (depth == 0 && c == '(')
+                {
+                    int close = SkipParens(query, i);
+                    if (close < 0)
+                    {
+                        return true;
+                    }
+                    i = close + 1;
+                    continue;
+                }
+                i++;
             }
             return depth != 0 || inHeader || !sawOperation;
-        }
-
-        /// <summary>The JSON body POSTed to graphql.json.</summary>
-        public string ToJson()
-        {
-            Dictionary<string, object?> body = new Dictionary<string, object?> { ["query"] = Query };
-            if (Variables != null)
-            {
-                body["variables"] = Variables;
-            }
-            return JsonSerializer.Serialize(body);
-        }
-
-        private static bool Advance(string query, ref int i, ref int depth, ref bool inHeader, ref bool sawOperation)
-        {
-            char c = query[i];
-            if (c == '#')
-            {
-                i = SkipComment(query, i);
-            }
-            else if (c == '"')
-            {
-                i = SkipLiteral(query, i);
-            }
-            else if (c == '{')
-            {
-                if (depth == 0)
-                {
-                    sawOperation |= !inHeader;
-                    inHeader = false;
-                }
-                depth++;
-                i++;
-            }
-            else if (c == '}')
-            {
-                depth--;
-                i++;
-            }
-            else if (depth == 0)
-            {
-                return AdvanceHeader(query, ref i, ref inHeader, ref sawOperation);
-            }
-            else
-            {
-                i++;
-            }
-            return i >= 0 && depth >= 0;
-        }
-
-        private static bool AdvanceHeader(string query, ref int i, ref bool inHeader, ref bool sawOperation)
-        {
-            char c = query[i];
-            if (c == '(')
-            {
-                int close = SkipParens(query, i);
-                i = close + 1;
-                return close >= 0;
-            }
-            if (!char.IsLetter(c) && c != '_')
-            {
-                i++;
-                return true;
-            }
-            string word = ReadWord(query, ref i);
-            if (inHeader)
-            {
-                return true;
-            }
-            inHeader = true;
-            if (string.Equals(word, "fragment", StringComparison.Ordinal))
-            {
-                return true;
-            }
-            if (!string.Equals(word, "query", StringComparison.Ordinal) && !string.Equals(word, "subscription", StringComparison.Ordinal))
-            {
-                return false; // Mutations and unknown top-level definitions cannot be retried as reads.
-            }
-            sawOperation = true;
-            return true;
-        }
-
-        private static bool HasKey(IReadOnlyDictionary<string, object?>? variables)
-        {
-            if (variables == null || !variables.TryGetValue(ShopifyIdempotency.KeyVariable, out object? key) || key == null)
-            {
-                return false;
-            }
-            return !string.IsNullOrWhiteSpace(key.ToString());
-        }
-
-        private static string ReadWord(string query, ref int i)
-        {
-            int start = i;
-            while (i < query.Length && (char.IsLetterOrDigit(query[i]) || query[i] == '_'))
-            {
-                i++;
-            }
-            return query.Substring(start, i - start);
-        }
-
-        private static int SkipComment(string query, int i)
-        {
-            while (i < query.Length && query[i] != '\n' && query[i] != '\r')
-            {
-                i++;
-            }
-            return i;
-        }
-
-        private static int SkipLiteral(string query, int i)
-        {
-            if (i + 2 < query.Length && query[i + 1] == '"' && query[i + 2] == '"')
-            {
-                int end = query.IndexOf("\"\"\"", i + 3, StringComparison.Ordinal);
-                return end < 0 ? -1 : end + 3;
-            }
-            return SkipQuotedText(query, i);
         }
 
         private static int SkipParens(string query, int open)
         {
             int nest = 0;
-            int i = open;
-            while (i < query.Length)
+            for (int i = open; i < query.Length; i++)
             {
                 char c = query[i];
                 if (c == '"')
                 {
-                    i = SkipQuotedText(query, i);
-                    if (i < 0)
+                    i++;
+                    while (i < query.Length && query[i] != '"')
                     {
-                        return -1;
+                        i += query[i] == '\\' ? 2 : 1;
                     }
                     continue;
                 }
                 if (c == '#')
                 {
-                    // Inside parentheses a comment extends to LF, including any CR.
-                    int lf = query.IndexOf('\n', i);
-                    i = lf < 0 ? query.Length : lf + 1;
+                    while (i < query.Length && query[i] != '\n')
+                    {
+                        i++;
+                    }
                     continue;
                 }
                 if (c == '(')
@@ -252,19 +228,17 @@ namespace AnointedAutomation.Shopify.GraphQL
                 {
                     return i;
                 }
-                i++;
             }
             return -1;
         }
 
-        private static int SkipQuotedText(string query, int i)
+        private static bool HasKey(IReadOnlyDictionary<string, object?>? variables)
         {
-            i++;
-            while (i < query.Length && query[i] != '"')
+            if (variables == null || !variables.TryGetValue(ShopifyIdempotency.KeyVariable, out object? key) || key == null)
             {
-                i += query[i] == '\\' ? 2 : 1;
+                return false;
             }
-            return i < query.Length ? i + 1 : -1;
+            return !string.IsNullOrWhiteSpace(key.ToString());
         }
     }
 }

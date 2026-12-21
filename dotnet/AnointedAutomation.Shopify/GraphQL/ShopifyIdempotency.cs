@@ -15,14 +15,17 @@ namespace AnointedAutomation.Shopify.GraphQL
     /// <summary>The @idempotent directive pieces and key builders for Shopify Admin mutations.</summary>
     public static class ShopifyIdempotency
     {
-        /// <summary>The directive placed right after the mutation field's arguments.</summary>
-        public const string Directive = "@idempotent(key: $idempotencyKey)";
-
         /// <summary>Variable declaration to add to the mutation's variable list.</summary>
         public const string KeyDeclaration = "$idempotencyKey: String!";
 
+        /// <summary>The directive placed right after the mutation field's arguments.</summary>
+        public const string Directive = "@idempotent(key: $idempotencyKey)";
+
         /// <summary>The variables property carrying the key.</summary>
         public const string KeyVariable = "idempotencyKey";
+
+        /// <summary>A fresh random key: one per logical operation.</summary>
+        public static string NewKey() => Guid.NewGuid().ToString("D");
 
         /// <summary>A deterministic key from an operation name and its exact parameters: the same request always maps
         /// to the same key, and different parameters never share one.</summary>
@@ -41,9 +44,6 @@ namespace AnointedAutomation.Shopify.GraphQL
             Array.Copy(hash, guidBytes, 16);
             return new Guid(guidBytes).ToString("D");
         }
-
-        /// <summary>A fresh random key: one per logical operation.</summary>
-        public static string NewKey() => Guid.NewGuid().ToString("D");
 
         /// <summary>True when the document uses the @idempotent directive.</summary>
         public static bool UsesDirective(string? query) =>

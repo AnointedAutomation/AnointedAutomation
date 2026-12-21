@@ -13,7 +13,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Voice.LoadClient
 {
@@ -38,8 +38,17 @@ namespace AnointedAutomation.Voice.LoadClient
             int clients = int.Parse(RequireArg(options, "clients"), NumberStyles.None, CultureInfo.InvariantCulture);
             int seconds = int.Parse(RequireArg(options, "seconds"), NumberStyles.None, CultureInfo.InvariantCulture);
             int frameBytes = int.Parse(RequireArg(options, "frame-bytes"), NumberStyles.None, CultureInfo.InvariantCulture);
-            ValidateLoad(clients, frameBytes, seconds);
-            RemoteCertificateValidationCallback? validation = ReadValidation(options);
+            if (clients < 4 || frameBytes < 8 || frameBytes > VoiceProtocol.MaxOpusBytes || seconds < 5)
+            {
+                throw new ArgumentException("Need --clients >= 4, --seconds >= 5 and --frame-bytes 8 to 1275.");
+            }
+            RemoteCertificateValidationCallback? validation = null;
+            string? pin;
+            if (options.TryGetValue("pin-sha256", out pin))
+            {
+                validation = (sender, certificate, chain, errors) =>
+                    certificate != null && string.Equals(certificate.GetCertHashString(HashAlgorithmName.SHA256), pin, StringComparison.OrdinalIgnoreCase);
+            }
             VoiceTokenIssuer issuer = new VoiceTokenIssuer(Encoding.UTF8.GetBytes(RequireEnv("VOICE_TOKEN_SECRET")));
             byte[] controlSecret = Encoding.UTF8.GetBytes(RequireEnv("VOICE_CONTROL_SECRET"));
 
@@ -71,7 +80,21 @@ namespace AnointedAutomation.Voice.LoadClient
                 foreach (SpikeParticipant p in all) { p.ResetGaps(); }
                 await Task.WhenAll(all.Select(p => p.SendLoopAsync(frameBytes, TimeSpan.FromSeconds(seconds), cts.Token))).ConfigureAwait(false);
                 await Task.Delay(500, cts.Token).ConfigureAwait(false);
-                pass &= ReportDelivery(members, outsider, seconds, report);
+                double[] latencies = members.SelectMany(p => p.TakeLatencies()).OrderBy(x => x).ToArray();
+                long expected = (long)members.Count * (members.Count - 1) * seconds * 50;
+                long received = members.Sum(p => p.TotalReceived());
+                long fromOutsider = members.Sum(p => p.ReceivedFrom(outsider.UserId));
+                long outsiderHeard = outsider.TotalReceived();
+                report["latencyMsP50"] = Percentile(latencies, 0.50);
+                report["latencyMsP95"] = Percentile(latencies, 0.95);
+                report["latencyMsP99"] = Percentile(latencies, 0.99);
+                report["latencyMsMax"] = latencies.Length == 0 ? 0 : latencies[latencies.Length - 1];
+                report["framesExpected"] = expected;
+                report["framesReceived"] = received;
+                report["dropoutsOver200Ms"] = members.Sum(p => p.GapsOver200Ms);
+                report["authorityFramesLeakedFromOutsider"] = fromOutsider;
+                report["authorityFramesHeardByOutsider"] = outsiderHeard;
+                pass &= fromOutsider == 0 && outsiderHeard == 0;
 
                 // 3: allowed-set change takes effect within 1 s.
                 SpikeParticipant listenerA = members[0];
@@ -105,15 +128,18 @@ namespace AnointedAutomation.Voice.LoadClient
                 long invalidateAt = Stopwatch.GetTimestamp();
                 await RequireOk(control, VoiceControlCommand.Invalidate(victim.UserId), cts.Token).ConfigureAwait(false);
                 await Task.WhenAny(victim.ReceiveTask, Task.Delay(5000, cts.Token)).ConfigureAwait(false);
-                pass &= ReportInvalidation(victim, invalidateAt, report);
+                double invalidateMs = victim.ClosedAtTicks == 0 ? -1 : (victim.ClosedAtTicks - invalidateAt) * 1000.0 / Stopwatch.Frequency;
+                report["invalidateDropMs"] = invalidateMs;
+                report["invalidateCloseReason"] = victim.ClosedReason.ToString();
+                pass &= invalidateMs >= 0 && invalidateMs < 3000;
 
                 await RequireOk(control, VoiceControlCommand.CloseRoom(room), cts.Token).ConfigureAwait(false);
-                await cts.CancelAsync().ConfigureAwait(false);
+                cts.Cancel();
                 foreach (SpikeParticipant p in all) { p.Dispose(); }
             }
             report["pass"] = pass;
             report["note"] = "Thresholds for latency and dropouts are the owner's (design 8.3); this tool reports them and gates only the authority, allowed-set, expiry and invalidate checks.";
-            await Console.Out.WriteLineAsync(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true })).ConfigureAwait(false);
+            Console.Out.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
             return pass ? 0 : 1;
         }
 
@@ -139,45 +165,6 @@ namespace AnointedAutomation.Voice.LoadClient
             }
             int index = (int)Math.Ceiling(q * sorted.Length) - 1;
             return sorted[Math.Max(0, Math.Min(sorted.Length - 1, index))];
-        }
-
-        private static RemoteCertificateValidationCallback? ReadValidation(Dictionary<string, string> options)
-        {
-            RemoteCertificateValidationCallback? validation = null;
-            string? pin;
-            if (options.TryGetValue("pin-sha256", out pin))
-            {
-                validation = (sender, certificate, chain, errors) =>
-                    certificate != null && string.Equals(certificate.GetCertHashString(HashAlgorithmName.SHA256), pin, StringComparison.OrdinalIgnoreCase);
-            }
-            return validation;
-        }
-
-        private static bool ReportDelivery(List<SpikeParticipant> members, SpikeParticipant outsider, int seconds, Dictionary<string, object> report)
-        {
-            double[] latencies = members.SelectMany(p => p.TakeLatencies()).OrderBy(x => x).ToArray();
-            long expected = (long)members.Count * (members.Count - 1) * seconds * 50;
-            long received = members.Sum(p => p.TotalReceived());
-            long fromOutsider = members.Sum(p => p.ReceivedFrom(outsider.UserId));
-            long outsiderHeard = outsider.TotalReceived();
-            report["latencyMsP50"] = Percentile(latencies, 0.50);
-            report["latencyMsP95"] = Percentile(latencies, 0.95);
-            report["latencyMsP99"] = Percentile(latencies, 0.99);
-            report["latencyMsMax"] = latencies.Length == 0 ? 0 : latencies[latencies.Length - 1];
-            report["framesExpected"] = expected;
-            report["framesReceived"] = received;
-            report["dropoutsOver200Ms"] = members.Sum(p => p.GapsOver200Ms);
-            report["authorityFramesLeakedFromOutsider"] = fromOutsider;
-            report["authorityFramesHeardByOutsider"] = outsiderHeard;
-            return fromOutsider == 0 && outsiderHeard == 0;
-        }
-
-        private static bool ReportInvalidation(SpikeParticipant victim, long invalidateAt, Dictionary<string, object> report)
-        {
-            double invalidateMs = victim.ClosedAtTicks == 0 ? -1 : (victim.ClosedAtTicks - invalidateAt) * 1000.0 / Stopwatch.Frequency;
-            report["invalidateDropMs"] = invalidateMs;
-            report["invalidateCloseReason"] = victim.ClosedReason.ToString();
-            return invalidateMs >= 0 && invalidateMs < 3000;
         }
 
         private static string RequireArg(Dictionary<string, string> options, string name)
@@ -222,14 +209,6 @@ namespace AnointedAutomation.Voice.LoadClient
             {
                 LogMessage.Warning("Join refused as the check expects (host " + host + ", port " + port.ToString(CultureInfo.InvariantCulture) + "): " + ex.Reason.ToString(), ex);
                 return ex.Reason;
-            }
-        }
-
-        private static void ValidateLoad(int clients, int frameBytes, int seconds)
-        {
-            if (clients < 4 || frameBytes < 8 || frameBytes > VoiceProtocol.MaxOpusBytes || seconds < 5)
-            {
-                throw new ArgumentException("Need --clients >= 4, --seconds >= 5 and --frame-bytes 8 to 1275.");
             }
         }
     }

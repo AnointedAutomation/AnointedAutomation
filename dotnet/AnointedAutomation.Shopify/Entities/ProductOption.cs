@@ -12,30 +12,26 @@ namespace AnointedAutomation.Shopify;
 public class ProductOption : ShopifyObject
 {
     /// <summary>
+    /// The unique numeric identifier for the product.
+    /// </summary>
+    [JsonProperty("product_id")]
+    public long? ProductId { get; set; }
+
+    /// <summary>
     /// The name of the option.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
-    [JsonProperty("name", Order = -999)]
+    [JsonProperty("name")]
     public string? Name { get; set; }
 
     /// <summary>
     /// The order of the product variant in the list of product variants. 1 is the first position.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
-    [JsonProperty("position", Order = -998)]
+    [JsonProperty("position")]
     public int? Position { get; set; }
-
-    /// <summary>
-    /// The unique numeric identifier for the product.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
-    [JsonProperty("product_id", Order = -1000)]
-    public long? ProductId { get; set; }
 
     /// <summary>
     /// The values for the options.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
-    [JsonProperty("values", Order = -997)]
+    [JsonProperty("values")]
     public IEnumerable<string>? Values { get; set; }
 }

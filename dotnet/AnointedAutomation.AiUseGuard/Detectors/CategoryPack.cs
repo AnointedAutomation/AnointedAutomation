@@ -15,8 +15,8 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </summary>
     public sealed class CategoryPack
     {
-        private readonly List<Regex> _patterns;
         private readonly List<string> _phrases;
+        private readonly List<Regex> _patterns;
 
         /// <summary>Creates a pack from values that the loader has already read and checked.</summary>
         /// <param name="category">
@@ -71,7 +71,19 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 throw new ArgumentException(pack + ": field 'minHits' must be at least 1.", nameof(minHits));
             }
 
-            List<string> phraseCopy = CopyPhrases(phrases, pack);
+            List<string> phraseCopy = new List<string>(phrases.Count);
+            for (int i = 0; i < phrases.Count; i++)
+            {
+                string phrase = phrases[i];
+                if (string.IsNullOrWhiteSpace(phrase))
+                {
+                    throw new ArgumentException(
+                        pack + ": field 'phrases[" + i.ToString(CultureInfo.InvariantCulture) + "]' must not be blank.",
+                        nameof(phrases));
+                }
+
+                phraseCopy.Add(phrase.Trim());
+            }
 
             List<Regex> patternCopy = new List<Regex>(patterns.Count);
             for (int i = 0; i < patterns.Count; i++)
@@ -95,25 +107,20 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             _patterns = patternCopy;
         }
 
-        /// <summary>What a match does: mask the sentence, mask the paragraph or refuse the prompt.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public CategoryAction action { get; }
-
         /// <summary>The category name, which becomes the detector id <c>category.&lt;category&gt;</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Category { get; }
 
-        /// <summary>How many hits one sentence or paragraph needs before it is a match.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public int minHits { get; }
-
-        /// <summary>The regular expressions that mark the category.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public IReadOnlyList<Regex> Patterns { get { return _patterns.AsReadOnly(); } }
+        /// <summary>What a match does: mask the sentence, mask the paragraph or refuse the prompt.</summary>
+        public CategoryAction action { get; }
 
         /// <summary>The phrases that mark the category, trimmed.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<string> Phrases { get { return _phrases.AsReadOnly(); } }
+
+        /// <summary>The regular expressions that mark the category.</summary>
+        public IReadOnlyList<Regex> Patterns { get { return _patterns.AsReadOnly(); } }
+
+        /// <summary>How many hits one sentence or paragraph needs before it is a match.</summary>
+        public int minHits { get; }
 
         /// <summary>
         /// The category a detection reports: <see cref="RedactionCategory.PastoralNote"/> for <c>pastoral-care</c>,
@@ -137,24 +144,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return RedactionCategory.Custom;
-        }
-
-        private static List<string> CopyPhrases(IReadOnlyList<string> phrases, string pack)
-        {
-            List<string> phraseCopy = new List<string>(phrases.Count);
-            for (int i = 0; i < phrases.Count; i++)
-            {
-                string phrase = phrases[i];
-                if (string.IsNullOrWhiteSpace(phrase))
-                {
-                    throw new ArgumentException(
-                        pack + ": field 'phrases[" + i.ToString(CultureInfo.InvariantCulture) + "]' must not be blank.",
-                        nameof(phrases));
-                }
-
-                phraseCopy.Add(phrase.Trim());
-            }
-            return phraseCopy;
         }
     }
 }

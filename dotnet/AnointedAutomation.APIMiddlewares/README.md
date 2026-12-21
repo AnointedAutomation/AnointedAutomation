@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-ASP.NET Core middleware and filters for protecting small APIs: API key authentication, an in memory IP blacklist, automatic banning of clients that probe for endpoints that do not exist, and recent request tracking.
+ASP.NET Core middleware and filters for protecting small APIs: API key authentication, an in memory IP blacklist, automatic banning of clients that probe for endpoints that do not exist, and optional garbage collection when the API has been idle.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.APIMiddlewares.svg)](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.APIMiddlewares.svg)](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares)
 
@@ -16,6 +16,7 @@ dotnet add package AnointedAutomation.APIMiddlewares
 - Framework reference: `Microsoft.AspNetCore.App` (ASP.NET Core shared framework)
 - Dependencies:
   - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging)
+  - [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory)
 
 ## Quick start
 
@@ -49,8 +50,8 @@ app.UseMiddleware<ApiKeyAuthMiddleware>(
     Environment.GetEnvironmentVariable("MY_API_KEY"),     // expected key
     "/api");                                              // protected path prefix
 
-// Track endpoint hits for five minutes.
-app.UseMiddleware<EndpointAccessMiddleware>();
+// Track endpoint hits; run a GC when every endpoint has been idle for 10 minutes.
+app.UseMiddleware<EndpointAccessMiddleware>((TimeSpan?)TimeSpan.FromMinutes(10), true);
 
 app.MapControllers();
 app.Run();
@@ -68,13 +69,13 @@ Note the namespace: the code lives in `AnointedAutomation.APIMiddleware` (singul
 | `IPBlacklistMiddleware` | Returns `403` for any client IP in `IPBlacklist`. Also owns the shared middleware log buffer: `static AddLog(LogMessage)`, `static GetLogs()`, `static ClearLogs()`, and the static events `LogAdded` and `LogCleared`. |
 | `InvalidEndpointTrackerMiddleware` | Returns `403` for blacklisted IPs. After the rest of the pipeline runs, records a failed attempt for a `404` with an empty body (except `/`), a `401` or a `403`. A `401` or `403` for a request that carried an `Authorization` header or the `AuthCookieName` cookie is not counted, and neither is a `403` this library produced itself. Failures are counted per IP in a sliding window; `MaxAttemptsPerWindow` inside `AttemptWindow` bans the IP for `BanDuration`, multiplied by `RepeatBanMultiplier` for each repeat ban up to `MaxBanDuration`. Idle IPs are evicted. A path ending in `.env` is the one permanent ban. Constructor: `(RequestDelegate next, InvalidEndpointTrackerOptions options)`. `static ClearFailedAttempts()` resets counts and offense history. |
 | `InvalidEndpointTrackerOptions` | `AttemptWindow`, `MaxAttemptsPerWindow`, `AuthCookieName`, `BanDuration`, `RepeatBanMultiplier`, `MaxBanDuration`. No defaults; `Validate()` throws `InvalidOperationException` for a missing or unusable value. Section name `InvalidEndpointTracker`. |
-| `EndpointAccessMiddleware` | Pass only the next delegate to EndpointAccessMiddleware. Remove timeout, cleanMem and disposal calls. Request tracking still uses a five-minute window. |
+| `EndpointAccessMiddleware` | Constructor `(RequestDelegate next, TimeSpan? timeout, bool cleanMem = false)`. Records the last access time per path. When `cleanMem` is true, a one minute timer runs `AnointedAutomation.Optimization.Memory.GarbageCollection.PerformGarbageCollection` once every endpoint has been idle longer than `timeout`. `static bool HasBeenHitRecently(string path)` reports whether a path was hit in the last 5 minutes. |
 
 ### Filters (`AnointedAutomation.APIMiddleware.Filters`)
 
 | Type | What it does |
 |---|---|
-| `ApiKeyAttribute` | `[ApiKey]` action filter for controllers or actions. Reads the header name from the `API_KEY_NAME` environment variable and the expected key from `API_KEY`; a missing or wrong key returns `401` and logs a fixed message without client data. |
+| `APIKeyAttribute` | `[APIKey]` action filter for controllers or actions. Reads the header name from the `API_KEY_NAME` environment variable and the expected key from `API_KEY`; a missing or wrong key returns `401` and logs a warning with the client IP. |
 
 ### Objects (`AnointedAutomation.APIMiddleware.Objects`)
 
@@ -87,15 +88,15 @@ Note the namespace: the code lives in `AnointedAutomation.APIMiddleware` (singul
 
 | Type | What it does |
 |---|---|
-| `ApiUtility` | `GetClientPublicIPAddress(HttpContext)` and `GetClientPublicIPAddress(ActionExecutingContext)`, each also with a `clientIpHeader` argument. `X-Forwarded-For` is read only when the socket peer is a trusted proxy (see [Client IP header](#client-ip-header-behind-a-host-edge)), and then the right-most hop that is not a trusted proxy wins; a forwarded claim of a loopback, private or link-local address is ignored and the peer is used. When a client IP header is set it reads only that header. Loopback, private, link-local and unspecified addresses are never the client: they return `198.51.100.255`, are never banned, and are logged with the request path and the header values. |
+| `APIUtility` | `GetClientPublicIPAddress(HttpContext)` and `GetClientPublicIPAddress(ActionExecutingContext)`, each also with a `clientIpHeader` argument. `X-Forwarded-For` is read only when the socket peer is a trusted proxy (see [Client IP header](#client-ip-header-behind-a-host-edge)), and then the right-most hop that is not a trusted proxy wins; a forwarded claim of a loopback, private or link-local address is ignored and the peer is used. When a client IP header is set it reads only that header. Loopback, private, link-local and unspecified addresses are never the client: they return `198.51.100.255`, are never banned, and are logged with the request path and the header values. |
 
-## Using the `[ApiKey]` filter
+## Using the `[APIKey]` filter
 
 ```csharp
 using AnointedAutomation.APIMiddleware.Filters;
 using Microsoft.AspNetCore.Mvc;
 
-[ApiKey]
+[APIKey]
 [ApiController]
 [Route("[controller]")]
 public class SecureController : ControllerBase
@@ -406,7 +407,7 @@ app.UseIpAllowlist(); // first in the pipeline
 Some hosts put their own edge in front of your service, so the first `X-Forwarded-For` hop is the edge, not the visitor, and bans and records land on the wrong address. Those edges overwrite one header on every request with the real client address (`X-Real-IP`, for example). Name it once and every client IP read in the package uses it:
 
 ```csharp
-builder.Services.AddClientIpHeader("X-Real-IP"); // process-wide: blacklist, tracker, BotDefense, form guard, allowlist, country block
+builder.Services.AddClientIpHeader("X-Real-IP"); // process-wide: blacklist, tracker, [APIKey], BotDefense, form guard, allowlist, country block
 builder.Services.AddTrustedProxies("10.0.0.0/8"); // read X-Forwarded-For only from these proxies
 ```
 
@@ -473,6 +474,7 @@ Compiled with nullable reference types enabled (nullable was disabled before). C
 ## Related packages
 
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging): the `LogMessage` type used for the middleware log buffer.
+- [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory): the garbage collection helper used by `EndpointAccessMiddleware`.
 - [AnointedAutomation.Objects.API](https://www.nuget.org/packages/AnointedAutomation.Objects.API): ASP.NET Core helpers such as the shared JSON casing convention.
 
 ## License
@@ -488,11 +490,3 @@ This library is free and open source. The best way to support the work is to sho
 - **Everything else:** [https://www.mart.club](https://www.mart.club)
 
 Found a bug or have a request? Open an issue at [https://github.com/AnointedAutomation/AnointedAutomation/issues](https://github.com/AnointedAutomation/AnointedAutomation/issues).
-
-## Migrating to 6.0
-
-- Replace `APIKeyAttribute` and `[APIKey]` with `ApiKeyAttribute` and `[ApiKey]`. Keep existing header names, environment keys and configuration.
-- Call the static `ApiUtility` class in place of `APIUtility`.
-- Replace `IpProviderPresets.Names` and `state.ProviderNames` with `IpProviderPresets.GetNames()` and `state.GetProviderNames()`. Both still return snapshots.
-- Pass `new WebBotKeyIdentity(kid, alg)` as the last constructor argument of `WebBotAuthKey`. JWK members, signature checks, nonce expiry and provider order are unchanged.
-- Ordinary hook failures retain their previous outcomes. Process-fatal exceptions propagate under the shared recovery policy.

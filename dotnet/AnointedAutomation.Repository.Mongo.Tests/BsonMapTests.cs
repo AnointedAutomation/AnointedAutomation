@@ -30,7 +30,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal("widget", result["name"]);
             Assert.Equal(7, result["count"]);
             Dictionary<string, object?> child = Assert.IsType<Dictionary<string, object?>>(result["child"]);
-            Assert.True(Assert.IsType<bool>(child["flag"]));
+            Assert.Equal(true, child["flag"]);
             List<object?> tags = Assert.IsType<List<object?>>(result["tags"]);
             Assert.Equal(new List<object?> { "a", "b" }, tags);
         }
@@ -84,7 +84,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(42L, BsonMap.ToPlain(new BsonInt64(42L)));
             Assert.Equal(3.5d, BsonMap.ToPlain(new BsonDouble(3.5d)));
             Assert.Equal(19.99m, BsonMap.ToPlain(new BsonDecimal128(19.99m)));
-            Assert.True(Assert.IsType<bool>(BsonMap.ToPlain(BsonBoolean.True)));
+            Assert.Equal(true, BsonMap.ToPlain(BsonBoolean.True));
         }
 
         [Fact]

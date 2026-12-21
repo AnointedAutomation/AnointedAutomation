@@ -77,16 +77,44 @@ namespace AnointedAutomation.Algorithms
             Dictionary<string, AlgorithmInfo> byName = new Dictionary<string, AlgorithmInfo>(StringComparer.Ordinal);
             foreach (Type type in types)
             {
-                // Inspect metadata for all declared methods so invalid private declarations are rejected.
-                foreach (MethodInfo method in type.GetTypeInfo().DeclaredMethods)
+                MethodInfo[] methods = type.GetMethods(
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance
+                    | BindingFlags.DeclaredOnly);
+                for (int i = 0; i < methods.Length; i++)
                 {
+                    MethodInfo method = methods[i];
                     AlgorithmAttribute? attribute = method.GetCustomAttribute<AlgorithmAttribute>();
                     if (attribute == null)
                     {
                         continue;
                     }
 
-                    ParameterInfo[] parameters = ValidateSignature(type, method, attribute);
+                    if (!method.IsPublic || !method.IsStatic)
+                    {
+                        throw new InvalidOperationException(
+                            "The algorithm '" + attribute.Name + "' is on " + type.FullName + "." + method.Name
+                            + ", which must be a public static method so a caller can run it.");
+                    }
+
+                    if (!IsSupported(method.ReturnType))
+                    {
+                        throw new InvalidOperationException(
+                            "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
+                            + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
+                    }
+
+                    ParameterInfo[] parameters = method.GetParameters();
+                    for (int p = 0; p < parameters.Length; p++)
+                    {
+                        if (!IsSupported(parameters[p].ParameterType))
+                        {
+                            throw new InvalidOperationException(
+                                "The algorithm '" + attribute.Name + "' takes a parameter of type "
+                                + parameters[p].ParameterType.Name
+                                + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
+                        }
+                    }
+
                     if (byName.ContainsKey(attribute.Name))
                     {
                         throw new InvalidOperationException(
@@ -156,37 +184,6 @@ namespace AnointedAutomation.Algorithms
         private static IReadOnlyList<AlgorithmInfo> LoadAll()
         {
             return Build(typeof(AlgorithmCatalog).Assembly.GetTypes());
-        }
-
-        private static ParameterInfo[] ValidateSignature(Type type, MethodInfo method, AlgorithmAttribute attribute)
-        {
-            if (!method.IsPublic || !method.IsStatic)
-            {
-                throw new InvalidOperationException(
-                    "The algorithm '" + attribute.Name + "' is on " + type.FullName + "." + method.Name
-                    + ", which must be a public static method so a caller can run it.");
-            }
-
-            if (!IsSupported(method.ReturnType))
-            {
-                throw new InvalidOperationException(
-                    "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
-                    + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
-            }
-
-            ParameterInfo[] parameters = method.GetParameters();
-            for (int p = 0; p < parameters.Length; p++)
-            {
-                if (!IsSupported(parameters[p].ParameterType))
-                {
-                    throw new InvalidOperationException(
-                        "The algorithm '" + attribute.Name + "' takes a parameter of type "
-                        + parameters[p].ParameterType.Name
-                        + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
-                }
-            }
-
-            return parameters;
         }
     }
 }

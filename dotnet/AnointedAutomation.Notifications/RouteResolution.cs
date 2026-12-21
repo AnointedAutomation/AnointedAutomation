@@ -10,6 +10,7 @@ namespace AnointedAutomation.Notifications
     /// </summary>
     public sealed class RouteResolution
     {
+
         /// <summary>
         /// Creates a resolution.
         /// </summary>
@@ -23,7 +24,6 @@ namespace AnointedAutomation.Notifications
             Outcome = outcome;
             Considered = considered ?? throw new ArgumentNullException(nameof(considered));
         }
-
         /// <summary>
         /// The resolved channel, or null when no channel is eligible.
         /// </summary>

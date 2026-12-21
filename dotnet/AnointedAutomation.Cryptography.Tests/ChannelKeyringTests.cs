@@ -45,6 +45,7 @@ namespace AnointedAutomation.Cryptography.Tests
             ChannelKeyring keyring = new ChannelKeyring();
             keyring.Set(1, Fill(1, 32), 0);
             keyring.Dispose();
+            byte[] key = new byte[32];
 
             // Act / Assert
             Assert.Throws<ObjectDisposedException>(() => keyring.Rotate(0));
@@ -164,7 +165,7 @@ namespace AnointedAutomation.Cryptography.Tests
 
             // Assert
             Assert.NotNull(restored);
-            Assert.Equal(2u, restored.LatestEpoch);
+            Assert.Equal(2u, restored!.LatestEpoch);
             Assert.True(restored.TryGetKey(1, first));
             Assert.True(restored.TryGetKey(2, second));
             Assert.Equal(Fill(0x11, 32), first);

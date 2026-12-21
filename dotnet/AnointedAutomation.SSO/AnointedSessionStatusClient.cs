@@ -1,9 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using System;
-using System.Linq;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -26,11 +25,8 @@ namespace AnointedAutomation.SSO
     public class AnointedSessionStatusClient : IAnointedSessionStatus
     {
         private readonly AnointedSessionStatusCache _cache;
-
         private readonly HttpClient _httpClient;
-
         private readonly AnointedSessionStatusOptions _options;
-
         private readonly TimeProvider _timeProvider;
 
         /// <summary>Creates the client (normally through <c>AddAnointedSessionStatus</c>).</summary>
@@ -174,7 +170,16 @@ namespace AnointedAutomation.SSO
                 {
                     throw new AnointedSessionStatusException("session-status body has no Data object");
                 }
-                return ReadStatus(data);
+                if (!TryFind(data, "active", out JsonElement active) || (active.ValueKind != JsonValueKind.True && active.ValueKind != JsonValueKind.False))
+                {
+                    throw new AnointedSessionStatusException("session-status Data.active is not a boolean");
+                }
+                string? reason = null;
+                if (TryFind(data, "reason", out JsonElement reasonElement) && reasonElement.ValueKind == JsonValueKind.String)
+                {
+                    reason = reasonElement.GetString();
+                }
+                return active.ValueKind == JsonValueKind.True ? AnointedSessionCheck.Active(reason) : AnointedSessionCheck.Ended(reason);
             }
         }
 
@@ -258,20 +263,6 @@ namespace AnointedAutomation.SSO
             }
         }
 
-        private static AnointedSessionCheck ReadStatus(JsonElement data)
-        {
-            if (!TryFind(data, "active", out JsonElement active) || (active.ValueKind != JsonValueKind.True && active.ValueKind != JsonValueKind.False))
-            {
-                throw new AnointedSessionStatusException("session-status Data.active is not a boolean");
-            }
-            string? reason = null;
-            if (TryFind(data, "reason", out JsonElement reasonElement) && reasonElement.ValueKind == JsonValueKind.String)
-            {
-                reason = reasonElement.GetString();
-            }
-            return active.ValueKind == JsonValueKind.True ? AnointedSessionCheck.Active(reason) : AnointedSessionCheck.Ended(reason);
-        }
-
         /// <summary>Turns a session-status response into a check.</summary>
         /// <param name="response">The response.</param>
         /// <param name="cancellationToken">The caller's token.</param>
@@ -313,11 +304,16 @@ namespace AnointedAutomation.SSO
         /// <returns>True when found.</returns>
         private static bool TryFind(JsonElement element, string name, out JsonElement value)
         {
-            value = element.EnumerateObject()
-                .Where(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase))
-                .Select(item => item.Value)
-                .FirstOrDefault();
-            return value.ValueKind != JsonValueKind.Undefined;
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = property.Value;
+                    return true;
+                }
+            }
+            value = default(JsonElement);
+            return false;
         }
 
         /// <summary>A machine token and when it expires.</summary>
@@ -332,13 +328,11 @@ namespace AnointedAutomation.SSO
                 ExpiresAt = expiresAt;
             }
 
-            /// <summary>When the token expires.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-            public DateTimeOffset ExpiresAt { get; }
-
             /// <summary>The bearer token.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Token { get; }
+
+            /// <summary>When the token expires.</summary>
+            public DateTimeOffset ExpiresAt { get; }
         }
     }
 
@@ -348,58 +342,14 @@ namespace AnointedAutomation.SSO
     /// </summary>
     public class AnointedSessionStatusCache
     {
-        /// <summary>How long one logged fail-open warning covers; the rest in that window are counted, not logged.</summary>
-        internal static readonly TimeSpan FailureLogWindow = TimeSpan.FromMinutes(5);
-
         private readonly ConcurrentDictionary<string, CachedAnswer> _answers = new ConcurrentDictionary<string, CachedAnswer>(StringComparer.Ordinal);
 
         private readonly object _failureLogGate = new object();
-
         private DateTimeOffset _failureLogWindowStart = DateTimeOffset.MinValue;
-
         private int _suppressedFailureLogs;
 
-        /// <summary>The current machine token, or null.</summary>
-        internal string? MachineToken { get; set; }
-
-        /// <summary>When the current machine token must be re-exchanged.</summary>
-        internal DateTimeOffset MachineTokenRefreshAt { get; set; }
-
-        /// <summary>Serializes machine token exchanges.</summary>
-        internal SemaphoreSlim TokenGate { get; } = new SemaphoreSlim(1, 1);
-
-        /// <summary>Stores an answer and prunes expired ones.</summary>
-        /// <param name="key">The (grant, userId) key.</param>
-        /// <param name="answer">The Active or Ended answer.</param>
-        /// <param name="now">The current time.</param>
-        /// <param name="lifetime">How long the answer is reused.</param>
-        internal void SetAnswer(string key, AnointedSessionCheck answer, DateTimeOffset now, TimeSpan lifetime)
-        {
-            foreach (KeyValuePair<string, CachedAnswer> entry in _answers)
-            {
-                if (entry.Value.ExpiresAt <= now)
-                {
-                    _answers.TryRemove(entry);
-                }
-            }
-            _answers[key] = new CachedAnswer(answer, now + lifetime);
-        }
-
-        /// <summary>Reads a cached answer that has not expired.</summary>
-        /// <param name="key">The (grant, userId) key.</param>
-        /// <param name="now">The current time.</param>
-        /// <param name="answer">The answer when found.</param>
-        /// <returns>True when a live answer exists.</returns>
-        internal bool TryGetAnswer(string key, DateTimeOffset now, [NotNullWhen(true)] out AnointedSessionCheck? answer)
-        {
-            if (_answers.TryGetValue(key, out CachedAnswer? entry) && now < entry.ExpiresAt)
-            {
-                answer = entry.Answer;
-                return true;
-            }
-            answer = null;
-            return false;
-        }
+        /// <summary>How long one logged fail-open warning covers; the rest in that window are counted, not logged.</summary>
+        internal static readonly TimeSpan FailureLogWindow = TimeSpan.FromMinutes(5);
 
         /// <summary>
         /// True for the first fail-open failure in a window (log it as a Warning); false for the rest (counted).
@@ -422,6 +372,48 @@ namespace AnointedAutomation.SSO
                 suppressedBefore = 0;
                 return false;
             }
+        }
+
+        /// <summary>Serializes machine token exchanges.</summary>
+        internal SemaphoreSlim TokenGate { get; } = new SemaphoreSlim(1, 1);
+
+        /// <summary>The current machine token, or null.</summary>
+        internal string? MachineToken { get; set; }
+
+        /// <summary>When the current machine token must be re-exchanged.</summary>
+        internal DateTimeOffset MachineTokenRefreshAt { get; set; }
+
+        /// <summary>Reads a cached answer that has not expired.</summary>
+        /// <param name="key">The (grant, userId) key.</param>
+        /// <param name="now">The current time.</param>
+        /// <param name="answer">The answer when found.</param>
+        /// <returns>True when a live answer exists.</returns>
+        internal bool TryGetAnswer(string key, DateTimeOffset now, [NotNullWhen(true)] out AnointedSessionCheck? answer)
+        {
+            if (_answers.TryGetValue(key, out CachedAnswer? entry) && now < entry.ExpiresAt)
+            {
+                answer = entry.Answer;
+                return true;
+            }
+            answer = null;
+            return false;
+        }
+
+        /// <summary>Stores an answer and prunes expired ones.</summary>
+        /// <param name="key">The (grant, userId) key.</param>
+        /// <param name="answer">The Active or Ended answer.</param>
+        /// <param name="now">The current time.</param>
+        /// <param name="lifetime">How long the answer is reused.</param>
+        internal void SetAnswer(string key, AnointedSessionCheck answer, DateTimeOffset now, TimeSpan lifetime)
+        {
+            foreach (KeyValuePair<string, CachedAnswer> entry in _answers)
+            {
+                if (entry.Value.ExpiresAt <= now)
+                {
+                    _answers.TryRemove(entry);
+                }
+            }
+            _answers[key] = new CachedAnswer(answer, now + lifetime);
         }
 
         /// <summary>A cached answer and its expiry.</summary>

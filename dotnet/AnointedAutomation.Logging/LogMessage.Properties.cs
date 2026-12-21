@@ -9,19 +9,13 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 
-namespace AnointedAutomation.Logging
+namespace AnointedAutomation.Optimization.Logging
 {
     /// <summary>
     /// Structured properties, scopes and categories for <see cref="LogMessage"/>.
     /// </summary>
     public partial class LogMessage
     {
-        /// <summary>
-        /// The structured property key that <see cref="OperationScope"/> sets. Sinks such as <see cref="ApiLogShipper"/>
-        /// send its value as the operation of each message created inside the scope.
-        /// </summary>
-        public const string OperationPropertyKey = "operation";
-
         private static readonly AsyncLocal<ScopeFrame?> CurrentScope = new AsyncLocal<ScopeFrame?>();
 
         /// <summary>
@@ -53,23 +47,6 @@ namespace AnointedAutomation.Logging
                 throw new ArgumentException("A log category must not be null or empty.", nameof(category));
             }
             return new LogSource(category);
-        }
-
-        /// <summary>
-        /// Opens an operation scope for the current async flow: every message created inside it carries the structured
-        /// property <see cref="OperationPropertyKey"/> with this name (an inner operation scope wins). Use it for the
-        /// unit of work a message belongs to, such as a job, a task run or a request.
-        /// <code>using IDisposable operation = LogMessage.OperationScope("nightly-sync");</code>
-        /// </summary>
-        /// <param name="operation">The operation name; must not be null or empty.</param>
-        /// <returns>The scope; dispose it to restore the enclosing one.</returns>
-        public static IDisposable OperationScope(string operation)
-        {
-            if (string.IsNullOrEmpty(operation))
-            {
-                throw new ArgumentException("An operation name must not be null or empty.", nameof(operation));
-            }
-            return Scope((OperationPropertyKey, operation));
         }
 
         /// <summary>
@@ -127,9 +104,9 @@ namespace AnointedAutomation.Logging
         /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, (string Member, string File, int Line) caller)
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, caller.Member, caller.File, caller.Line);
+            return new LogMessage(0, messageType, message, exception, category, callProperties, callerMemberName, callerFilePath, callerLineNumber);
         }
 
         /// <summary>
@@ -183,7 +160,7 @@ namespace AnointedAutomation.Logging
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            catch (Exception ex)
             {
                 string? typeName = value.GetType().FullName;
                 // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while

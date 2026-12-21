@@ -60,33 +60,6 @@ namespace AnointedAutomation.GrantKit.Tests
             }
         }
 
-        private static void AddFindingTraits(MethodInfo input, HashSet<string> traits)
-        {
-            IList<CustomAttributeData> attributes = CustomAttributeData.GetCustomAttributes(input);
-            for (int a = 0; a < attributes.Count; a++)
-            {
-                CustomAttributeData attribute = attributes[a];
-                if (attribute.AttributeType != typeof(TraitAttribute))
-                {
-                    continue;
-                }
-                if (attribute.ConstructorArguments.Count != 2)
-                {
-                    continue;
-                }
-                object? name = attribute.ConstructorArguments[0].Value;
-                object? value = attribute.ConstructorArguments[1].Value;
-                string? nameText = name as string;
-                string? valueText = value as string;
-                if (nameText != null
-                    && valueText != null
-                    && string.Equals(nameText, "finding", StringComparison.Ordinal))
-                {
-                    traits.Add(valueText);
-                }
-            }
-        }
-
         private static List<string> FindingCodesSorted()
         {
             FieldInfo[] fields = typeof(FindingCodes).GetFields(BindingFlags.Public | BindingFlags.Static);
@@ -122,7 +95,29 @@ namespace AnointedAutomation.GrantKit.Tests
                     BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly);
                 for (int m = 0; m < methods.Length; m++)
                 {
-                    AddFindingTraits(methods[m], traits);
+                    IList<CustomAttributeData> attributes = CustomAttributeData.GetCustomAttributes(methods[m]);
+                    for (int a = 0; a < attributes.Count; a++)
+                    {
+                        CustomAttributeData attribute = attributes[a];
+                        if (attribute.AttributeType != typeof(TraitAttribute))
+                        {
+                            continue;
+                        }
+                        if (attribute.ConstructorArguments.Count != 2)
+                        {
+                            continue;
+                        }
+                        object? name = attribute.ConstructorArguments[0].Value;
+                        object? value = attribute.ConstructorArguments[1].Value;
+                        string? nameText = name as string;
+                        string? valueText = value as string;
+                        if (nameText != null
+                            && valueText != null
+                            && string.Equals(nameText, "finding", StringComparison.Ordinal))
+                        {
+                            traits.Add(valueText);
+                        }
+                    }
                 }
             }
             List<string> sorted = new List<string>(traits);

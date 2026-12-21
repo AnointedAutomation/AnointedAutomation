@@ -31,14 +31,8 @@ namespace AnointedAutomation.SEO.Robots
     /// </summary>
     public sealed class CrawlerBot
     {
-        private readonly List<string> _hostSuffixes = new List<string>();
         private readonly List<string> _userAgentFragments = new List<string>();
-
-        internal CrawlerBot(CrawlerEntry entry)
-            : this(entry.Name, ToCategory(entry.Kind), entry.UserAgentToken)
-        {
-            _hostSuffixes.AddRange(entry.HostSuffixes);
-        }
+        private readonly List<string> _hostSuffixes = new List<string>();
 
         /// <summary>Creates a crawler entry.</summary>
         /// <param name="name">The robots.txt token, for example <c>GPTBot</c>. Not null or empty.</param>
@@ -76,28 +70,29 @@ namespace AnointedAutomation.SEO.Robots
             }
         }
 
+        internal CrawlerBot(CrawlerEntry entry)
+            : this(entry.Name, ToCategory(entry.Kind), entry.UserAgentToken)
+        {
+            _hostSuffixes.AddRange(entry.HostSuffixes);
+        }
+
+        /// <summary>The robots.txt token.</summary>
+        public string Name { get; }
+
         /// <summary>What the crawler does with a page.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public CrawlerCategory Category { get; }
 
-        /// <summary>The reverse DNS host suffixes that prove a search engine's address; empty for the others.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public IReadOnlyList<string> HostSuffixes { get { return _hostSuffixes; } }
-
         /// <summary>True for every AI crawler or fetcher (training, search and citation, user triggered).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool IsAi
         {
             get { return Category == CrawlerCategory.AiTraining || Category == CrawlerCategory.AiSearch || Category == CrawlerCategory.AiUserFetcher; }
         }
 
-        /// <summary>The robots.txt token.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Name { get; }
-
         /// <summary>The User-Agent fragments that identify this crawler.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<string> UserAgentFragments { get { return _userAgentFragments; } }
+
+        /// <summary>The reverse DNS host suffixes that prove a search engine's address; empty for the others.</summary>
+        public IReadOnlyList<string> HostSuffixes { get { return _hostSuffixes; } }
 
         /// <summary>True when a User-Agent header belongs to this crawler (case-insensitive fragment match).</summary>
         /// <param name="userAgent">The request's User-Agent header.</param>
@@ -153,27 +148,27 @@ namespace AnointedAutomation.SEO.Robots
     /// </summary>
     public static class CrawlerBots
     {
-        private static readonly CrawlerBot[] ActiveCatalog = Build();
-        private static readonly CrawlerBot[] AiBots = FilterAi();
-        private static readonly CrawlerBot[] SearchBots = Filter(CrawlerCategory.AiSearch);
+        private static readonly CrawlerBot[] Catalog = Build();
         private static readonly CrawlerBot[] SearchEngineBots = Filter(CrawlerCategory.SearchEngine);
+        private static readonly CrawlerBot[] AiBots = FilterAi();
         private static readonly CrawlerBot[] TrainingBots = Filter(CrawlerCategory.AiTraining);
+        private static readonly CrawlerBot[] SearchBots = Filter(CrawlerCategory.AiSearch);
         private static readonly CrawlerBot[] UserFetcherBots = Filter(CrawlerCategory.AiUserFetcher);
 
-        /// <summary>Every AI crawler and fetcher: <see cref="Training"/>, <see cref="Search"/> and <see cref="UserFetchers"/>.</summary>
-        public static IReadOnlyList<CrawlerBot> Ai { get { return AiBots; } }
-
         /// <summary>Every catalogued crawler, search engines first.</summary>
-        public static IReadOnlyList<CrawlerBot> All { get { return ActiveCatalog; } }
-
-        /// <summary>The AI crawlers that answer queries and cite pages (OAI-SearchBot, Claude-SearchBot, PerplexityBot).</summary>
-        public static IReadOnlyList<CrawlerBot> Search { get { return SearchBots; } }
+        public static IReadOnlyList<CrawlerBot> All { get { return Catalog; } }
 
         /// <summary>The search engine crawlers (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider).</summary>
         public static IReadOnlyList<CrawlerBot> SearchEngines { get { return SearchEngineBots; } }
 
+        /// <summary>Every AI crawler and fetcher: <see cref="Training"/>, <see cref="Search"/> and <see cref="UserFetchers"/>.</summary>
+        public static IReadOnlyList<CrawlerBot> Ai { get { return AiBots; } }
+
         /// <summary>The AI crawlers that train models (GPTBot, ClaudeBot, Google-Extended, CCBot and others).</summary>
         public static IReadOnlyList<CrawlerBot> Training { get { return TrainingBots; } }
+
+        /// <summary>The AI crawlers that answer queries and cite pages (OAI-SearchBot, Claude-SearchBot, PerplexityBot).</summary>
+        public static IReadOnlyList<CrawlerBot> Search { get { return SearchBots; } }
 
         /// <summary>The AI fetchers that load a page when a person asks (ChatGPT-User, Claude-User, Perplexity-User).</summary>
         public static IReadOnlyList<CrawlerBot> UserFetchers { get { return UserFetcherBots; } }
@@ -188,12 +183,12 @@ namespace AnointedAutomation.SEO.Robots
         {
             CrawlerBot? best = null;
             int bestLength = 0;
-            for (int i = 0; i < ActiveCatalog.Length; i++)
+            for (int i = 0; i < Catalog.Length; i++)
             {
-                int length = ActiveCatalog[i].MatchLength(userAgent);
+                int length = Catalog[i].MatchLength(userAgent);
                 if (length > bestLength)
                 {
-                    best = ActiveCatalog[i];
+                    best = Catalog[i];
                     bestLength = length;
                 }
             }
@@ -214,11 +209,11 @@ namespace AnointedAutomation.SEO.Robots
         private static CrawlerBot[] Filter(CrawlerCategory category)
         {
             List<CrawlerBot> bots = new List<CrawlerBot>();
-            for (int i = 0; i < ActiveCatalog.Length; i++)
+            for (int i = 0; i < Catalog.Length; i++)
             {
-                if (ActiveCatalog[i].Category == category)
+                if (Catalog[i].Category == category)
                 {
-                    bots.Add(ActiveCatalog[i]);
+                    bots.Add(Catalog[i]);
                 }
             }
             return bots.ToArray();
@@ -227,11 +222,11 @@ namespace AnointedAutomation.SEO.Robots
         private static CrawlerBot[] FilterAi()
         {
             List<CrawlerBot> bots = new List<CrawlerBot>();
-            for (int i = 0; i < ActiveCatalog.Length; i++)
+            for (int i = 0; i < Catalog.Length; i++)
             {
-                if (ActiveCatalog[i].IsAi)
+                if (Catalog[i].IsAi)
                 {
-                    bots.Add(ActiveCatalog[i]);
+                    bots.Add(Catalog[i]);
                 }
             }
             return bots.ToArray();

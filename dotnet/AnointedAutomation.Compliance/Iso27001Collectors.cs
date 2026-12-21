@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -15,81 +14,6 @@ namespace AnointedAutomation.Compliance
     internal static class IsoPracticeMarkers
     {
         /// <summary>
-        /// The insecure defaults that a hardened baseline would not ship, in a configuration file or in code alike:
-        /// debug mode on, a detailed error page, any-origin CORS, a skipped certificate check. These name a call or a
-        /// setting that is insecure wherever it appears.
-        /// </summary>
-        private const string InsecureDefaultPattern =
-            @"""(?:debug|debugmode)""\s*:\s*true|\bdebug\s*=\s*true|\benabledetailederrors\b|\benabledeveloperexceptionpage\b"
-                + @"|\ballowanyorigin\b|\binsecureskipverify\b|\bverifyssl\s*=\s*false";
-
-        /// <summary>
-        /// Matches a string literal that holds a SQL shape and is then concatenated: "select ... from", "insert into",
-        /// "update &lt;table&gt; set" or "delete from" before the closing quote and the '+'. A message that only contains
-        /// one of those verbs, such as "delete:" or "could not update ", is not a query and does not match.
-        /// </summary>
-        private const string QueryShapeConcatenationPattern =
-            @"(?i)\b(?:(?:select)\b[^;""\r\n]*\bfrom\b|(?:insert)\s+into\b|(?:update)\s+[^\s"";]+\s+set\b|(?:delete)\s+from\b)"
-                + @"[^;""\r\n]*[""]\s*\+\s*(?![""])";
-
-        /// <summary>
-        /// Matches a string literal that holds a query verb and is concatenated where it flows into a known query sink,
-        /// so a statement built in pieces is still reported even when no single literal carries the whole shape.
-        /// </summary>
-        private const string QuerySinkConcatenationPattern =
-            @"(?i)(?:\bsqlcommand\b|\bfromsqlraw\b|\bexecutesqlraw\b|\bcursor\.execute\b|\.query\s*\()[^;\r\n]*"
-                + @"\b(?:select|insert|update|delete)\b[^;""\r\n]*[""]\s*\+\s*(?![""])";
-
-        /// <summary>
-        /// The markers that show the checkout authenticates at all.
-        /// </summary>
-        public static readonly string[] AuthenticationTokens =
-        {
-            "addauthentication", "useauthentication", "jwtbearer", "jwt", "oauth", "openidconnect", "passport",
-            "signin", "login", "password"
-        };
-
-        /// <summary>
-        /// The configuration file extensions and names that count as a configuration baseline.
-        /// </summary>
-        public static readonly string[] ConfigurationExtensions = { ".json", ".yml", ".yaml", ".toml", ".config", ".properties", ".ini", ".conf" };
-
-        /// <summary>
-        /// The dangerous coding patterns that secure coding prohibits: dynamic evaluation, an unsafe HTML sink, shell
-        /// execution and a query built by concatenation that has a SQL shape or reaches a query sink.
-        /// </summary>
-        public static readonly Regex[] DangerousPatterns =
-        {
-            new Regex(@"\beval\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(@"dangerouslySetInnerHTML", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(@"\.innerHTML\s*=", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(@"pickle\.loads\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(@"os\.system\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(QueryShapeConcatenationPattern, RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(QuerySinkConcatenationPattern, RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2))
-        };
-
-        /// <summary>
-        /// The markers that show the code handles personal or confidential data.
-        /// </summary>
-        public static readonly string[] DataTokens =
-        {
-            "email", "phone", "postaladdress", "dateofbirth", "socialsecurity", "ssn", "patient", "diagnosis",
-            "medicalrecord", "healthdata", "creditcard", "accountnumber", "fullname"
-        };
-
-        /// <summary>
-        /// Matches a method or record declaration, so a secret in a parameter list is a helper signature and not a value
-        /// that reaches a log. The parameter list is captured, so the body of the declaration is still checked.
-        /// </summary>
-        private static readonly Regex DeclarationPattern = new Regex(
-            @"^\s*(?:\[[^\]]*\]\s*)*(?:"
-                + @"(?:(?:public|private|protected|internal|static|virtual|override|abstract|sealed|async|partial|extern|unsafe|new|readonly)\s+)+[\w<>\[\],\.\?]+\s+\w+\s*\((?<parameters>[^)]*)\)"
-                + @"|(?:record|class|struct|interface)\s+\w+\s*\((?<parameters>[^)]*)\)"
-                + @")",
-            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-
-        /// <summary>
         /// The markers that show an endpoint or route exists.
         /// </summary>
         public static readonly string[] EndpointTokens =
@@ -98,6 +22,11 @@ namespace AnointedAutomation.Compliance
             "app.get(", "app.post(", "router.get(", "router.post(", "@app.route", "@get(", "@post(", "@requestmapping",
             "httpTrigger", "[route(", "httplistener"
         };
+
+        /// <summary>
+        /// The markers that show a privileged route, which needs a role or policy guard.
+        /// </summary>
+        public static readonly string[] PrivilegedRouteTokens = { "/admin", "admin/", "/root", "/superuser", "/internal/" };
 
         /// <summary>
         /// The markers that show a role, permission or policy guard on a route.
@@ -110,87 +39,6 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// Matches an insecure default in code. A named argument such as <c>httpOnly: false</c> is a call argument and
-        /// not a configuration default: a CSRF double-submit cookie must stay readable by script, so the cookie flag is
-        /// not part of this pattern.
-        /// </summary>
-        public static readonly Regex InsecureCodeDefault = new Regex(
-            InsecureDefaultPattern,
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-
-        /// <summary>
-        /// Matches an insecure default in a configuration file, where <c>"httpOnly": false</c> is a setting a hardened
-        /// baseline would not ship.
-        /// </summary>
-        public static readonly Regex InsecureConfigurationDefault = new Regex(
-            InsecureDefaultPattern + @"|\bhttponly\b""?\s*:\s*false",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-
-        /// <summary>
-        /// The markers that show the pipeline runs a test or a build.
-        /// </summary>
-        public static readonly string[] JobTokens = { "test", "build", "dotnet", "npm", "pytest", "mvn", "gradle" };
-
-        /// <summary>
-        /// The dependency manifest names that inventory the components a checkout relies on.
-        /// </summary>
-        public static readonly string[] ManifestNames =
-        {
-            "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "requirements.txt", "pyproject.toml",
-            "poetry.lock", "pipfile", "go.mod", "go.sum", "gemfile", "composer.json", "composer.lock", "podfile",
-            "build.gradle", "pom.xml", "cargo.toml", "cargo.lock", "packages.lock.json", "directory.packages.props",
-            "package.swift"
-        };
-
-        /// <summary>
-        /// Matches a stored credential compared as plain text instead of through a key derivation function.
-        /// </summary>
-        public static readonly Regex PlaintextCredentialComparison = new Regex(
-            @"\b(?:password|passwd|pwd|secret)\b\s*(?:==|===|!=|!==)\s*(?!null\b|true\b|false\b)[A-Za-z_][\w.]*",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-
-        /// <summary>
-        /// The markers that show a privileged route, which needs a role or policy guard.
-        /// </summary>
-        public static readonly string[] PrivilegedRouteTokens = { "/admin", "admin/", "/root", "/superuser", "/internal/" };
-
-        /// <summary>
-        /// The code owner files that require a second person's review of a change.
-        /// </summary>
-        public static readonly string[] ReviewFileNames =
-        {
-            ".github/CODEOWNERS", ".github/codeowners", "CODEOWNERS", "docs/CODEOWNERS"
-        };
-
-        /// <summary>
-        /// The markers that show a change needs a second person's review.
-        /// </summary>
-        public static readonly string[] ReviewTokens =
-        {
-            "required_pull_request_reviews", "required_approving_review_count", "required_reviewers",
-            "required reviewers", "review required", "codeowners"
-        };
-
-        /// <summary>
-        /// Matches a secret or credential word that is passed as an argument, so the word is followed by an argument
-        /// separator. The call that receives it is found by walking outwards through the parentheses, so a log call that
-        /// sits inside a condition, a lambda or another call is judged by its own argument list.
-        /// </summary>
-        public static readonly Regex SecretArgument = new Regex(
-            @"\b(?<secret>password|passwd|secret|apikey|accesstoken|refreshtoken|privatekey|ssn|creditcard|cardnumber)\s*[,)]",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-
-        /// <summary>
-        /// The markers that show a security scanner runs over the change.
-        /// </summary>
-        public static readonly string[] SecurityScannerTokens =
-        {
-            "codeql", "semgrep", "sonarqube", "sonar-scanner", "snyk", "bandit", "gosec", "zaproxy", "owasp", "sast",
-            "dast", "dependabot", "renovate", "npm audit", "dotnet list package --vulnerable", "trivy", "osv-scanner",
-            "gitleaks", "trufflehog", "security scan", "security-scan"
-        };
-
-        /// <summary>
         /// The markers that show strong authentication: a key derivation function, PKCE or a second factor.
         /// </summary>
         public static readonly string[] StrongAuthenticationTokens =
@@ -200,32 +48,71 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The markers that show a pipeline tests or builds every change.
+        /// The markers that show the checkout authenticates at all.
         /// </summary>
-        public static readonly string[] TriggerTokens = { "pull_request", "merge_request", "on: push", "push:" };
-
-        /// <summary>
-        /// The markers that show input is validated against an explicit requirement.
-        /// </summary>
-        public static readonly string[] ValidationTokens =
+        public static readonly string[] AuthenticationTokens =
         {
-            "validate(", "isvalid", "validator", "modelstate", "sanitiz", "escape(", "schema validation", "zod",
-            "joi.", "pydantic"
+            "addauthentication", "useauthentication", "jwtbearer", "jwt", "oauth", "openidconnect", "passport",
+            "signin", "login", "password"
         };
 
         /// <summary>
-        /// Tells whether a line holds only a comment, so text that is prose is not mistaken for code.
+        /// Matches a stored credential compared as plain text instead of through a key derivation function.
         /// </summary>
-        /// <param name="line">The line to read.</param>
-        /// <returns>True when the line is a comment.</returns>
-        public static bool IsCommentLine(string line)
-        {
-            string trimmed = line.Trim();
-            return trimmed.StartsWith("//", StringComparison.Ordinal)
-                || trimmed.StartsWith("/*", StringComparison.Ordinal)
-                || trimmed.StartsWith("*", StringComparison.Ordinal)
-                || trimmed.StartsWith("#", StringComparison.Ordinal);
-        }
+        public static readonly Regex PlaintextCredentialComparison = new Regex(
+            @"\b(?:password|passwd|pwd|secret)\b\s*(?:==|===|!=|!==)\s*(?!null\b|true\b|false\b)[A-Za-z_][\w.]*",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// The insecure defaults that a hardened baseline would not ship, in a configuration file or in code alike:
+        /// debug mode on, a detailed error page, any-origin CORS, a skipped certificate check. These name a call or a
+        /// setting that is insecure wherever it appears.
+        /// </summary>
+        private const string InsecureDefaultPattern =
+            @"""(?:debug|debugmode)""\s*:\s*true|\bdebug\s*=\s*true|\benabledetailederrors\b|\benabledeveloperexceptionpage\b"
+                + @"|\ballowanyorigin\b|\binsecureskipverify\b|\bverifyssl\s*=\s*false";
+
+        /// <summary>
+        /// Matches an insecure default in a configuration file, where <c>"httpOnly": false</c> is a setting a hardened
+        /// baseline would not ship.
+        /// </summary>
+        public static readonly Regex InsecureConfigurationDefault = new Regex(
+            InsecureDefaultPattern + @"|\bhttponly\b""?\s*:\s*false",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Matches an insecure default in code. A named argument such as <c>httpOnly: false</c> is a call argument and
+        /// not a configuration default: a CSRF double-submit cookie must stay readable by script, so the cookie flag is
+        /// not part of this pattern.
+        /// </summary>
+        public static readonly Regex InsecureCodeDefault = new Regex(
+            InsecureDefaultPattern,
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// The configuration file extensions and names that count as a configuration baseline.
+        /// </summary>
+        public static readonly string[] ConfigurationExtensions = { ".json", ".yml", ".yaml", ".toml", ".config", ".properties", ".ini", ".conf" };
+
+        /// <summary>
+        /// Matches a secret or credential word that is passed as an argument, so the word is followed by an argument
+        /// separator. The call that receives it is found by walking outwards through the parentheses, so a log call that
+        /// sits inside a condition, a lambda or another call is judged by its own argument list.
+        /// </summary>
+        public static readonly Regex SecretArgument = new Regex(
+            @"\b(?<secret>password|passwd|secret|apikey|accesstoken|refreshtoken|privatekey|ssn|creditcard|cardnumber)\s*[,)]",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Matches a method or record declaration, so a secret in a parameter list is a helper signature and not a value
+        /// that reaches a log. The parameter list is captured, so the body of the declaration is still checked.
+        /// </summary>
+        private static readonly Regex DeclarationPattern = new Regex(
+            @"^\s*(?:\[[^\]]*\]\s*)*(?:"
+                + @"(?:(?:public|private|protected|internal|static|virtual|override|abstract|sealed|async|partial|extern|unsafe|new|readonly)\s+)+[\w<>\[\],\.\?]+\s+\w+\s*\((?<parameters>[^)]*)\)"
+                + @"|(?:record|class|struct|interface)\s+\w+\s*\((?<parameters>[^)]*)\)"
+                + @")",
+            RegexOptions.CultureInvariant);
 
         /// <summary>
         /// Tells whether a line passes a secret to a log call, which needs a real argument and not the word alone.
@@ -246,14 +133,14 @@ namespace AnointedAutomation.Compliance
             }
 
             string code = StripStringLiterals(line);
-            IReadOnlyList<Match> arguments = new List<Match>(SecretArgument.ReadMatches(code));
+            MatchCollection arguments = SecretArgument.Matches(code);
             if (arguments.Count == 0)
             {
                 return false;
             }
 
             int parametersEnd = -1;
-            Match declaration = DeclarationPattern.CheckedMatch(code);
+            Match declaration = DeclarationPattern.Match(code);
             if (declaration.Success)
             {
                 Group parameters = declaration.Groups["parameters"];
@@ -275,76 +162,6 @@ namespace AnointedAutomation.Compliance
             }
 
             return false;
-        }
-
-        /// <summary>
-        /// Takes the name of the called method from a call such as <c>_logger.LogError</c>, so the receiver
-        /// <c>_logger</c> is dropped and the name that writes the line remains.
-        /// </summary>
-        /// <param name="call">The call chain as the matcher captured it.</param>
-        /// <returns>The called name, without its receiver.</returns>
-        private static string CalledName(string call)
-        {
-            int lastDot = call.LastIndexOf('.');
-            return lastDot < 0 ? call.Trim() : call.Substring(lastDot + 1).Trim();
-        }
-
-        /// <summary>
-        /// Reads the name of the call whose parenthesis is at the given index, so <c>_logger.LogError(</c> reads as
-        /// <c>LogError</c>.
-        /// </summary>
-        /// <param name="code">The line of code.</param>
-        /// <param name="openParen">The index of the parenthesis that opens the call.</param>
-        /// <returns>The called name without its receiver, or the empty string when no name precedes the parenthesis.</returns>
-        private static string CallNameBefore(string code, int openParen)
-        {
-            int end = openParen;
-            while (end > 0 && char.IsWhiteSpace(code[end - 1]))
-            {
-                end--;
-            }
-
-            int start = end;
-            while (start > 0 && (char.IsLetterOrDigit(code[start - 1]) || code[start - 1] == '_' || code[start - 1] == '.'))
-            {
-                start--;
-            }
-
-            return start == end ? string.Empty : CalledName(code.Substring(start, end - start));
-        }
-
-        /// <summary>
-        /// Finds the brace that closes the interpolation hole that starts at the given index.
-        /// </summary>
-        /// <param name="line">The line to read.</param>
-        /// <param name="open">The index of the opening brace.</param>
-        /// <returns>The index of the closing brace, or the last index of the line when the hole is not closed.</returns>
-        private static int ClosingBrace(string line, int open)
-        {
-            int depth = 0;
-            for (int i = open; i < line.Length; i++)
-            {
-                if (line[i] == '{')
-                {
-                    depth++;
-                }
-                else if (line[i] == '}')
-                {
-                    depth--;
-                    if (depth == 0)
-                    {
-                        return i;
-                    }
-                }
-            }
-
-            return line.Length - 1;
-        }
-
-        private static bool HasPrefix(string line, int i, char marker, char other)
-        {
-            return (i > 0 && line[i - 1] == marker)
-                || (i > 1 && line[i - 1] == other && line[i - 2] == marker);
         }
 
         /// <summary>
@@ -400,52 +217,40 @@ namespace AnointedAutomation.Compliance
             return false;
         }
 
-        private static int ReadHole(string line, int i, StringBuilder kept)
+        /// <summary>
+        /// Reads the name of the call whose parenthesis is at the given index, so <c>_logger.LogError(</c> reads as
+        /// <c>LogError</c>.
+        /// </summary>
+        /// <param name="code">The line of code.</param>
+        /// <param name="openParen">The index of the parenthesis that opens the call.</param>
+        /// <returns>The called name without its receiver, or the empty string when no name precedes the parenthesis.</returns>
+        private static string CallNameBefore(string code, int openParen)
         {
-            if (i + 1 < line.Length && line[i + 1] == '{')
+            int end = openParen;
+            while (end > 0 && char.IsWhiteSpace(code[end - 1]))
             {
-                return i + 2;
+                end--;
             }
 
-            int holeEnd = ClosingBrace(line, i);
-            kept.Append('(');
-            int holeLength = holeEnd - i - 1;
-            if (holeLength > 0)
+            int start = end;
+            while (start > 0 && (char.IsLetterOrDigit(code[start - 1]) || code[start - 1] == '_' || code[start - 1] == '.'))
             {
-                kept.Append(line, i + 1, holeLength);
+                start--;
             }
 
-            kept.Append(')');
-            return holeEnd + 1;
+            return start == end ? string.Empty : CalledName(code.Substring(start, end - start));
         }
 
-        private static int ReadLiteral(string line, int i, StringBuilder kept)
+        /// <summary>
+        /// Takes the name of the called method from a call such as <c>_logger.LogError</c>, so the receiver
+        /// <c>_logger</c> is dropped and the name that writes the line remains.
+        /// </summary>
+        /// <param name="call">The call chain as the matcher captured it.</param>
+        /// <returns>The called name, without its receiver.</returns>
+        private static string CalledName(string call)
         {
-            bool verbatim = HasPrefix(line, i, '@', '$');
-            bool interpolated = HasPrefix(line, i, '$', '@');
-
-            kept.Append('"');
-            i++;
-            while (i < line.Length)
-            {
-                char c = line[i];
-                if (!verbatim && c == '\\')
-                {
-                    i += 2;
-                    continue;
-                }
-                if (c == '"')
-                {
-                    if (verbatim && i + 1 < line.Length && line[i + 1] == '"')
-                    {
-                        i += 2;
-                        continue;
-                    }
-                    return i + 1;
-                }
-                i = interpolated && c == '{' ? ReadHole(line, i, kept) : i + 1;
-            }
-            return i;
+            int lastDot = call.LastIndexOf('.');
+            return lastDot < 0 ? call.Trim() : call.Substring(lastDot + 1).Trim();
         }
 
         /// <summary>
@@ -477,11 +282,210 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                i = ReadLiteral(line, i, kept);
+                bool verbatim = (i > 0 && line[i - 1] == '@') || (i > 1 && line[i - 1] == '$' && line[i - 2] == '@');
+                bool interpolated = (i > 0 && line[i - 1] == '$') || (i > 1 && line[i - 1] == '@' && line[i - 2] == '$');
+
+                kept.Append('"');
+                i++;
+                while (i < line.Length)
+                {
+                    char c = line[i];
+                    if (verbatim)
+                    {
+                        if (c == '"')
+                        {
+                            if (i + 1 < line.Length && line[i + 1] == '"')
+                            {
+                                i += 2;
+                                continue;
+                            }
+
+                            i++;
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        if (c == '\\')
+                        {
+                            i += 2;
+                            continue;
+                        }
+
+                        if (c == '"')
+                        {
+                            i++;
+                            break;
+                        }
+                    }
+
+                    if (!interpolated || c != '{')
+                    {
+                        i++;
+                        continue;
+                    }
+
+                    if (i + 1 < line.Length && line[i + 1] == '{')
+                    {
+                        i += 2;
+                        continue;
+                    }
+
+                    int holeEnd = ClosingBrace(line, i);
+                    kept.Append('(');
+                    int holeLength = holeEnd - i - 1;
+                    if (holeLength > 0)
+                    {
+                        kept.Append(line, i + 1, holeLength);
+                    }
+
+                    kept.Append(')');
+                    i = holeEnd + 1;
+                }
             }
 
             return kept.ToString();
         }
+
+        /// <summary>
+        /// Finds the brace that closes the interpolation hole that starts at the given index.
+        /// </summary>
+        /// <param name="line">The line to read.</param>
+        /// <param name="open">The index of the opening brace.</param>
+        /// <returns>The index of the closing brace, or the last index of the line when the hole is not closed.</returns>
+        private static int ClosingBrace(string line, int open)
+        {
+            int depth = 0;
+            for (int i = open; i < line.Length; i++)
+            {
+                if (line[i] == '{')
+                {
+                    depth++;
+                }
+                else if (line[i] == '}')
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        return i;
+                    }
+                }
+            }
+
+            return line.Length - 1;
+        }
+
+        /// <summary>
+        /// The markers that show input is validated against an explicit requirement.
+        /// </summary>
+        public static readonly string[] ValidationTokens =
+        {
+            "validate(", "isvalid", "validator", "modelstate", "sanitiz", "escape(", "schema validation", "zod",
+            "joi.", "pydantic"
+        };
+
+        /// <summary>
+        /// Matches a string literal that holds a SQL shape and is then concatenated: "select ... from", "insert into",
+        /// "update &lt;table&gt; set" or "delete from" before the closing quote and the '+'. A message that only contains
+        /// one of those verbs, such as "delete:" or "could not update ", is not a query and does not match.
+        /// </summary>
+        private const string QueryShapeConcatenationPattern =
+            @"(?i)\b(?:(?:select)\b[^;""\r\n]*\bfrom\b|(?:insert)\s+into\b|(?:update)\s+[^\s"";]+\s+set\b|(?:delete)\s+from\b)"
+                + @"[^;""\r\n]*[""]\s*\+\s*(?![""])";
+
+        /// <summary>
+        /// Matches a string literal that holds a query verb and is concatenated where it flows into a known query sink,
+        /// so a statement built in pieces is still reported even when no single literal carries the whole shape.
+        /// </summary>
+        private const string QuerySinkConcatenationPattern =
+            @"(?i)(?:\bsqlcommand\b|\bfromsqlraw\b|\bexecutesqlraw\b|\bcursor\.execute\b|\.query\s*\()[^;\r\n]*"
+                + @"\b(?:select|insert|update|delete)\b[^;""\r\n]*[""]\s*\+\s*(?![""])";
+
+        /// <summary>
+        /// Tells whether a line holds only a comment, so text that is prose is not mistaken for code.
+        /// </summary>
+        /// <param name="line">The line to read.</param>
+        /// <returns>True when the line is a comment.</returns>
+        public static bool IsCommentLine(string line)
+        {
+            string trimmed = line.Trim();
+            return trimmed.StartsWith("//", StringComparison.Ordinal)
+                || trimmed.StartsWith("/*", StringComparison.Ordinal)
+                || trimmed.StartsWith("*", StringComparison.Ordinal)
+                || trimmed.StartsWith("#", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The dangerous coding patterns that secure coding prohibits: dynamic evaluation, an unsafe HTML sink, shell
+        /// execution and a query built by concatenation that has a SQL shape or reaches a query sink.
+        /// </summary>
+        public static readonly Regex[] DangerousPatterns =
+        {
+            new Regex(@"\beval\s*\(", RegexOptions.CultureInvariant),
+            new Regex(@"dangerouslySetInnerHTML", RegexOptions.CultureInvariant),
+            new Regex(@"\.innerHTML\s*=", RegexOptions.CultureInvariant),
+            new Regex(@"pickle\.loads\s*\(", RegexOptions.CultureInvariant),
+            new Regex(@"os\.system\s*\(", RegexOptions.CultureInvariant),
+            new Regex(QueryShapeConcatenationPattern, RegexOptions.CultureInvariant),
+            new Regex(QuerySinkConcatenationPattern, RegexOptions.CultureInvariant)
+        };
+
+        /// <summary>
+        /// The markers that show a pipeline tests or builds every change.
+        /// </summary>
+        public static readonly string[] TriggerTokens = { "pull_request", "merge_request", "on: push", "push:" };
+
+        /// <summary>
+        /// The markers that show the pipeline runs a test or a build.
+        /// </summary>
+        public static readonly string[] JobTokens = { "test", "build", "dotnet", "npm", "pytest", "mvn", "gradle" };
+
+        /// <summary>
+        /// The markers that show a change needs a second person's review.
+        /// </summary>
+        public static readonly string[] ReviewTokens =
+        {
+            "required_pull_request_reviews", "required_approving_review_count", "required_reviewers",
+            "required reviewers", "review required", "codeowners"
+        };
+
+        /// <summary>
+        /// The code owner files that require a second person's review of a change.
+        /// </summary>
+        public static readonly string[] ReviewFileNames =
+        {
+            ".github/CODEOWNERS", ".github/codeowners", "CODEOWNERS", "docs/CODEOWNERS"
+        };
+
+        /// <summary>
+        /// The markers that show a security scanner runs over the change.
+        /// </summary>
+        public static readonly string[] SecurityScannerTokens =
+        {
+            "codeql", "semgrep", "sonarqube", "sonar-scanner", "snyk", "bandit", "gosec", "zaproxy", "owasp", "sast",
+            "dast", "dependabot", "renovate", "npm audit", "dotnet list package --vulnerable", "trivy", "osv-scanner",
+            "gitleaks", "trufflehog", "security scan", "security-scan"
+        };
+
+        /// <summary>
+        /// The markers that show the code handles personal or confidential data.
+        /// </summary>
+        public static readonly string[] DataTokens =
+        {
+            "email", "phone", "postaladdress", "dateofbirth", "socialsecurity", "ssn", "patient", "diagnosis",
+            "medicalrecord", "healthdata", "creditcard", "accountnumber", "fullname"
+        };
+
+        /// <summary>
+        /// The dependency manifest names that inventory the components a checkout relies on.
+        /// </summary>
+        public static readonly string[] ManifestNames =
+        {
+            "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "requirements.txt", "pyproject.toml",
+            "poetry.lock", "pipfile", "go.mod", "go.sum", "gemfile", "composer.json", "composer.lock", "podfile",
+            "build.gradle", "pom.xml", "cargo.toml", "cargo.lock", "packages.lock.json", "directory.packages.props",
+            "package.swift"
+        };
     }
 
     /// <summary>
@@ -567,9 +571,12 @@ namespace AnointedAutomation.Compliance
             foreach (ScannedFile file in Scan.Files)
             {
                 string name = Path.GetFileName(file.Path);
-                if (IsoPracticeMarkers.ManifestNames.Any(manifest => string.Equals(name, manifest, StringComparison.OrdinalIgnoreCase)))
+                foreach (string manifest in IsoPracticeMarkers.ManifestNames)
                 {
-                    return file;
+                    if (string.Equals(name, manifest, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return file;
+                    }
                 }
 
                 if (file.Path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
@@ -594,9 +601,12 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                if (IsoPracticeMarkers.DataTokens.Any(token => file.Contains(token)))
+                foreach (string token in IsoPracticeMarkers.DataTokens)
                 {
-                    return file;
+                    if (file.Contains(token))
+                    {
+                        return file;
+                    }
                 }
             }
 
@@ -659,7 +669,15 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null.</returns>
         private ScannedFile? FirstInventory()
         {
-            return Scan.Files.FirstOrDefault(file => DataInventoryParser.IsInventoryFile(file.Path));
+            foreach (ScannedFile file in Scan.Files)
+            {
+                if (DataInventoryParser.IsInventoryFile(file.Path))
+                {
+                    return file;
+                }
+            }
+
+            return null;
         }
     }
 
@@ -739,7 +757,15 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when one token occurs.</returns>
         private static bool Contains(string line, string[] tokens)
         {
-            return tokens.Any(token => line.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0);
+            foreach (string token in tokens)
+            {
+                if (line.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 
@@ -770,7 +796,39 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            CheckComparisons(result);
+            int reported = 0;
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
+                string[] lines = file.Text.Split('\n');
+                for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
+                {
+                    string trimmed = lines[i].Trim();
+                    if (trimmed.StartsWith("//", StringComparison.Ordinal)
+                        || trimmed.StartsWith("*", StringComparison.Ordinal)
+                        || trimmed.StartsWith("#", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    if (!IsoPracticeMarkers.PlaintextCredentialComparison.IsMatch(lines[i]))
+                    {
+                        continue;
+                    }
+
+                    result.status = ControlStatus.Fail;
+                    result.Findings.Add(InFile(
+                        file.Path,
+                        i + 1,
+                        FindingSeverity.Critical,
+                        "A credential is compared as plain text, so the stored value is readable and the comparison leaks its length; store and verify a key derivation function instead."));
+                    reported++;
+                }
+            }
 
             if (result.Findings.Count > 0)
             {
@@ -796,40 +854,6 @@ namespace AnointedAutomation.Compliance
                 authentication.LineOf(authenticationToken),
                 FindingSeverity.Medium,
                 "Authentication is configured but no strong-authentication marker (PKCE, MFA, TOTP, WebAuthn or a key derivation function) was found."));
-        }
-
-        private void CheckComparisons(ControlResult result)
-        {
-            int reported = 0;
-            foreach (ScannedFile file in Scan.CodeFiles())
-            {
-                if (IsTestSource(file.Path))
-                {
-                    continue;
-                }
-
-                string[] lines = file.Text.Split('\n');
-                for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
-                {
-                    if (IsCodeComment(lines[i]))
-                    {
-                        continue;
-                    }
-
-                    if (!IsoPracticeMarkers.PlaintextCredentialComparison.CheckedIsMatch(lines[i]))
-                    {
-                        continue;
-                    }
-
-                    result.status = ControlStatus.Fail;
-                    result.Findings.Add(InFile(
-                        file.Path,
-                        i + 1,
-                        FindingSeverity.Critical,
-                        "A credential is compared as plain text, so the stored value is readable and the comparison leaks its length; store and verify a key derivation function instead."));
-                    reported++;
-                }
-            }
         }
 
         /// <summary>
@@ -887,25 +911,6 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            CheckDefaults(result);
-
-            if (result.Findings.Count > 0)
-            {
-                return;
-            }
-
-            ScannedFile? configuration = FindConfiguration();
-            if (configuration != null)
-            {
-                Pass(result, "A configuration baseline is committed and carries no insecure default.", configuration.Path, 1);
-                return;
-            }
-
-            NotApplicable(result, "The checkout declares no configuration file, so configuration management does not apply to its code.");
-        }
-
-        private void CheckDefaults(ControlResult result)
-        {
             int reported = 0;
             foreach (ScannedFile file in Scan.CodeOrConfigFiles())
             {
@@ -923,12 +928,16 @@ namespace AnointedAutomation.Compliance
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
-                    if (IsComment(lines[i]))
+                    string trimmed = lines[i].Trim();
+                    if (trimmed.StartsWith("//", StringComparison.Ordinal)
+                        || trimmed.StartsWith("#", StringComparison.Ordinal)
+                        || trimmed.StartsWith("*", StringComparison.Ordinal)
+                        || trimmed.StartsWith("<!--", StringComparison.Ordinal))
                     {
                         continue;
                     }
 
-                    if (!insecureDefault.CheckedIsMatch(lines[i]))
+                    if (!insecureDefault.IsMatch(lines[i]))
                     {
                         continue;
                     }
@@ -942,6 +951,20 @@ namespace AnointedAutomation.Compliance
                     reported++;
                 }
             }
+
+            if (result.Findings.Count > 0)
+            {
+                return;
+            }
+
+            ScannedFile? configuration = FindConfiguration();
+            if (configuration != null)
+            {
+                Pass(result, "A configuration baseline is committed and carries no insecure default.", configuration.Path, 1);
+                return;
+            }
+
+            NotApplicable(result, "The checkout declares no configuration file, so configuration management does not apply to its code.");
         }
 
         /// <summary>
@@ -950,7 +973,15 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null.</returns>
         private ScannedFile? FindConfiguration()
         {
-            return Scan.Files.FirstOrDefault(file => IsConfigurationFile(file.Path));
+            foreach (ScannedFile file in Scan.Files)
+            {
+                if (IsConfigurationFile(file.Path))
+                {
+                    return file;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -967,7 +998,15 @@ namespace AnointedAutomation.Compliance
             }
 
             string extension = Path.GetExtension(path);
-            return IsoPracticeMarkers.ConfigurationExtensions.Any(candidate => string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase));
+            foreach (string candidate in IsoPracticeMarkers.ConfigurationExtensions)
+            {
+                if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 
@@ -1009,7 +1048,10 @@ namespace AnointedAutomation.Compliance
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
-                    if (IsCodeComment(lines[i]))
+                    string trimmed = lines[i].Trim();
+                    if (trimmed.StartsWith("//", StringComparison.Ordinal)
+                        || trimmed.StartsWith("*", StringComparison.Ordinal)
+                        || trimmed.StartsWith("#", StringComparison.Ordinal))
                     {
                         continue;
                     }
@@ -1140,10 +1182,12 @@ namespace AnointedAutomation.Compliance
         /// <returns>The marker or file path found, or null.</returns>
         private string? FindReview()
         {
-            string? candidate = IsoPracticeMarkers.ReviewFileNames.FirstOrDefault(path => Scan.Context.FileExists(path));
-            if (candidate != null)
+            foreach (string candidate in IsoPracticeMarkers.ReviewFileNames)
             {
-                return candidate;
+                if (Scan.Context.FileExists(candidate))
+                {
+                    return candidate;
+                }
             }
 
             ScannedFile? review = FirstCodeOrConfigWith(IsoPracticeMarkers.ReviewTokens, out string? token);
@@ -1281,7 +1325,15 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line uses one of them.</returns>
         private static bool MatchesDangerousPattern(string line)
         {
-            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.CheckedIsMatch(line));
+            foreach (Regex pattern in IsoPracticeMarkers.DangerousPatterns)
+            {
+                if (pattern.IsMatch(line))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 
@@ -1374,16 +1426,6 @@ namespace AnointedAutomation.Compliance
                 }
             }
 
-            if (HasDangerousCode(result))
-            {
-                return;
-            }
-
-            Pass(result, "The secure development life cycle runs security testing, states its security requirements and enforces secure coding.", scanner.Path, Math.Max(1, scanner.LineOf(scannerToken)));
-        }
-
-        private bool HasDangerousCode(ControlResult result)
-        {
             foreach (ScannedFile file in Scan.CodeFiles())
             {
                 if (IsTestSource(file.Path))
@@ -1406,11 +1448,12 @@ namespace AnointedAutomation.Compliance
                             i + 1,
                             FindingSeverity.High,
                             "The secure development life cycle does not enforce secure coding: a dangerous pattern is used in the source."));
-                        return true;
+                        return;
                     }
                 }
             }
-            return false;
+
+            Pass(result, "The secure development life cycle runs security testing, states its security requirements and enforces secure coding.", scanner.Path, Math.Max(1, scanner.LineOf(scannerToken)));
         }
 
         /// <summary>
@@ -1420,7 +1463,15 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line uses one of them.</returns>
         private static bool MatchesDangerous(string line)
         {
-            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.CheckedIsMatch(line));
+            foreach (Regex pattern in IsoPracticeMarkers.DangerousPatterns)
+            {
+                if (pattern.IsMatch(line))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

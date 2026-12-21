@@ -48,58 +48,36 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         /// <summary>
         /// Gets the answer in plain words.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Answer { get; }
+
+        /// <summary>
+        /// Gets the verdict: Unknown when Scripture does not settle it or the question is not yes/no.
+        /// </summary>
+        public TruthValue Verdict { get; }
 
         /// <summary>
         /// Gets the confidence from 0 to 1.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public double Confidence { get; }
 
         /// <summary>
-        /// Gets the model that answered.
+        /// Gets the cited verses.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public string Model { get; }
+        public IReadOnlyList<ScriptureReference> Scripture { get; }
 
         /// <summary>
         /// Gets the original-language words.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<OriginalLanguageWord> OriginalLanguageWords { get; }
 
         /// <summary>
         /// Gets the prompt id.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string PromptId { get; }
 
         /// <summary>
-        /// Gets the cited verses.
+        /// Gets the model that answered.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public IReadOnlyList<ScriptureReference> Scripture { get; }
-
-        /// <summary>
-        /// Gets the verdict: Unknown when Scripture does not settle it or the question is not yes/no.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public TruthValue Verdict { get; }
-
-        /// <inheritdoc/>
-        public override string ToString()
-        {
-            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(FreeTextAnswer));
-            builder.Append(" { ");
-            builder.Append("Answer = ").Append(Answer);
-            builder.Append(", Verdict = ").Append(Verdict);
-            builder.Append(", Confidence = ").Append(Confidence);
-            builder.Append(", Scripture = ").Append(Scripture);
-            builder.Append(", OriginalLanguageWords = ").Append(OriginalLanguageWords);
-            builder.Append(", PromptId = ").Append(PromptId);
-            builder.Append(", Model = ").Append(Model);
-            return builder.Append(" }").ToString();
-        }
+        public string Model { get; }
     }
 }

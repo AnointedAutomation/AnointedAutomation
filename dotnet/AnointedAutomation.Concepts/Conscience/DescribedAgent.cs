@@ -35,10 +35,10 @@ namespace AnointedAutomation.Concepts.Conscience
             Description = description;
         }
 
-        /// <summary>What the agent is, in plain words.</summary>
-        public string Description { get; }
-
         /// <summary>The stable identity of the agent.</summary>
         public string Id { get; }
+
+        /// <summary>What the agent is, in plain words.</summary>
+        public string Description { get; }
     }
 }

@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Pipelines
 {
@@ -89,7 +89,7 @@ namespace AnointedAutomation.Pipelines
                         ex,
                         context.RunId);
                 }
-                catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+                catch (Exception ex)
                 {
                     LogMessage.Error("Pipeline stage failed", ex, ("stageId", entry.Id), ("runId", context.RunId));
                     return new PipelineResult<TOut>(

@@ -8,7 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Compliance
 {
@@ -168,9 +168,13 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// The repository relative path of the plist.
+        /// </summary>
+        public string Path { get; }
+
+        /// <summary>
         /// The keys of the root dictionary, in document order.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> Keys
         {
             get
@@ -181,10 +185,79 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The repository relative path of the plist.
+        /// Parses a plist, tolerating a binary plist, a malformed plist or a plist whose root is not a dictionary.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Path { get; }
+        /// <param name="path">The repository relative path of the plist.</param>
+        /// <param name="text">The text of the plist.</param>
+        /// <returns>The parsed document, empty when nothing could be read.</returns>
+        public static PlistDocument Load(string path, string text)
+        {
+            Dictionary<string, XElement> entries = new Dictionary<string, XElement>(StringComparer.Ordinal);
+            if (string.IsNullOrEmpty(text) || text.StartsWith("bplist", StringComparison.Ordinal))
+            {
+                return new PlistDocument(path, entries);
+            }
+
+            try
+            {
+                XmlReaderSettings settings = new XmlReaderSettings
+                {
+                    DtdProcessing = DtdProcessing.Ignore,
+                    XmlResolver = null
+                };
+
+                using StringReader reader = new StringReader(text);
+                using XmlReader xml = XmlReader.Create(reader, settings);
+                XDocument document = XDocument.Load(xml);
+                XElement? dictionary = document.Root == null
+                    ? null
+                    : string.Equals(document.Root.Name.LocalName, "dict", StringComparison.Ordinal)
+                        ? document.Root
+                        : document.Descendants().FirstOrDefault(element => string.Equals(element.Name.LocalName, "dict", StringComparison.Ordinal));
+
+                if (dictionary != null)
+                {
+                    entries = ReadEntries(dictionary);
+                }
+            }
+            catch (XmlException ex)
+            {
+                // A malformed plist is an ordinary finding for the collector; the rest of the scan continues.
+                LogMessage.Warning("PlistDocument.Load: the plist at '" + path + "' is not well formed XML.", ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                // The same: a plist that cannot be read must not end the audit.
+                LogMessage.Warning("PlistDocument.Load: the plist at '" + path + "' could not be read as a property list.", ex);
+            }
+
+            return new PlistDocument(path, entries);
+        }
+
+        /// <summary>
+        /// Tells whether the root dictionary has a key.
+        /// </summary>
+        /// <param name="key">The key to look for.</param>
+        /// <returns>True when the key is present.</returns>
+        public bool HasKey(string key)
+        {
+            return Entries.ContainsKey(key);
+        }
+
+        /// <summary>
+        /// Reads a string value.
+        /// </summary>
+        /// <param name="key">The key to read.</param>
+        /// <returns>The value, or null when the key is absent or is not a string.</returns>
+        public string? GetString(string key)
+        {
+            if (Entries.TryGetValue(key, out XElement? element) && string.Equals(element.Name.LocalName, "string", StringComparison.Ordinal))
+            {
+                return element.Value;
+            }
+
+            return null;
+        }
 
         /// <summary>
         /// Reads a boolean value.
@@ -227,42 +300,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Reads an array of dictionaries.
-        /// </summary>
-        /// <param name="key">The key to read.</param>
-        /// <returns>The dictionaries, or an empty list when the key is absent or holds no dictionaries.</returns>
-        public IReadOnlyList<PlistDocument> GetDictionaryArray(string key)
-        {
-            List<PlistDocument> values = new List<PlistDocument>();
-            if (!Entries.TryGetValue(key, out XElement? element) || !string.Equals(element.Name.LocalName, "array", StringComparison.Ordinal))
-            {
-                return values;
-            }
-
-            foreach (XElement child in element.Elements().Where(child => string.Equals(child.Name.LocalName, "dict", StringComparison.Ordinal)))
-            {
-                values.Add(new PlistDocument(Path, ReadEntries(child)));
-            }
-
-            return values;
-        }
-
-        /// <summary>
-        /// Reads a string value.
-        /// </summary>
-        /// <param name="key">The key to read.</param>
-        /// <returns>The value, or null when the key is absent or is not a string.</returns>
-        public string? GetString(string key)
-        {
-            if (Entries.TryGetValue(key, out XElement? element) && string.Equals(element.Name.LocalName, "string", StringComparison.Ordinal))
-            {
-                return element.Value;
-            }
-
-            return null;
-        }
-
-        /// <summary>
         /// Reads a string array.
         /// </summary>
         /// <param name="key">The key to read.</param>
@@ -275,69 +312,39 @@ namespace AnointedAutomation.Compliance
                 return values;
             }
 
-            foreach (XElement child in element.Elements().Where(child => string.Equals(child.Name.LocalName, "string", StringComparison.Ordinal)))
+            foreach (XElement child in element.Elements())
             {
-                values.Add(child.Value);
+                if (string.Equals(child.Name.LocalName, "string", StringComparison.Ordinal))
+                {
+                    values.Add(child.Value);
+                }
             }
 
             return values;
         }
 
         /// <summary>
-        /// Tells whether the root dictionary has a key.
+        /// Reads an array of dictionaries.
         /// </summary>
-        /// <param name="key">The key to look for.</param>
-        /// <returns>True when the key is present.</returns>
-        public bool HasKey(string key)
+        /// <param name="key">The key to read.</param>
+        /// <returns>The dictionaries, or an empty list when the key is absent or holds no dictionaries.</returns>
+        public IReadOnlyList<PlistDocument> GetDictionaryArray(string key)
         {
-            return Entries.ContainsKey(key);
-        }
-
-        /// <summary>
-        /// Parses a plist, tolerating a binary plist, a malformed plist or a plist whose root is not a dictionary.
-        /// </summary>
-        /// <param name="path">The repository relative path of the plist.</param>
-        /// <param name="text">The text of the plist.</param>
-        /// <returns>The parsed document, empty when nothing could be read.</returns>
-        public static PlistDocument Load(string path, string text)
-        {
-            Dictionary<string, XElement> entries = new Dictionary<string, XElement>(StringComparer.Ordinal);
-            if (string.IsNullOrEmpty(text) || text.StartsWith("bplist", StringComparison.Ordinal))
+            List<PlistDocument> values = new List<PlistDocument>();
+            if (!Entries.TryGetValue(key, out XElement? element) || !string.Equals(element.Name.LocalName, "array", StringComparison.Ordinal))
             {
-                return new PlistDocument(path, entries);
+                return values;
             }
 
-            try
+            foreach (XElement child in element.Elements())
             {
-                XmlReaderSettings settings = new XmlReaderSettings
+                if (string.Equals(child.Name.LocalName, "dict", StringComparison.Ordinal))
                 {
-                    DtdProcessing = DtdProcessing.Ignore,
-                    XmlResolver = null
-                };
-
-                using StringReader reader = new StringReader(text);
-                using XmlReader xml = XmlReader.Create(reader, settings);
-                XDocument document = XDocument.Load(xml);
-                XElement? dictionary = document.Descendants().FirstOrDefault(
-                    element => string.Equals(element.Name.LocalName, "dict", StringComparison.Ordinal));
-
-                if (dictionary != null)
-                {
-                    entries = ReadEntries(dictionary);
+                    values.Add(new PlistDocument(Path, ReadEntries(child)));
                 }
             }
-            catch (XmlException ex)
-            {
-                // A malformed plist is an ordinary finding for the collector; the rest of the scan continues.
-                LogMessage.Warning("PlistDocument.Load: the plist at '" + path + "' is not well formed XML.", ex);
-            }
-            catch (InvalidOperationException ex)
-            {
-                // The same: a plist that cannot be read must not end the audit.
-                LogMessage.Warning("PlistDocument.Load: the plist at '" + path + "' could not be read as a property list.", ex);
-            }
 
-            return new PlistDocument(path, entries);
+            return values;
         }
 
         /// <summary>
@@ -383,16 +390,14 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The declared foreground service type, or an empty string when the service declares none.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string ForegroundServiceType { get; }
-
-        /// <summary>
         /// The service name.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
+
+        /// <summary>
+        /// The declared foreground service type, or an empty string when the service declares none.
+        /// </summary>
+        public string ForegroundServiceType { get; }
     }
 
     /// <summary>
@@ -423,34 +428,29 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The declared metadata entries, keyed by name.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public IReadOnlyList<KeyValuePair<string, string>> MetaData { get; }
-
-        /// <summary>
         /// The repository relative path of the manifest.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Path { get; }
 
         /// <summary>
         /// The declared permissions, without the <c>android.permission.</c> prefix.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> Permissions { get; }
 
         /// <summary>
         /// The declared services.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<AndroidService> Services { get; }
 
         /// <summary>
         /// The declared target SDK version, or null when the manifest does not declare one.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public int? TargetSdkVersion { get; }
+
+        /// <summary>
+        /// The declared metadata entries, keyed by name.
+        /// </summary>
+        public IReadOnlyList<KeyValuePair<string, string>> MetaData { get; }
 
         /// <summary>
         /// Parses a manifest, tolerating a malformed file.
@@ -553,20 +553,6 @@ namespace AnointedAutomation.Compliance
     internal sealed class MobileProjectScan
     {
         /// <summary>
-        /// The extensions counted as source files, so a manifest or a document cannot be mistaken for a permission use.
-        /// </summary>
-        private static readonly string[] CodeExtensions = { ".swift", ".m", ".mm", ".h", ".kt", ".java", ".dart", ".ts", ".tsx", ".js", ".jsx", ".cs" };
-
-        /// <summary>
-        /// The names of files that declare dependencies, including ones whose extension is also source.
-        /// </summary>
-        private static readonly string[] DependencyNames =
-        {
-            "Podfile", "Podfile.lock", "Package.swift", "Package.resolved", "Cartfile", "build.gradle", "build.gradle.kts",
-            "pubspec.yaml", "pubspec.lock", "libs.versions.toml", "gradle.properties"
-        };
-
-        /// <summary>
         /// The extensions read from the checkout.
         /// </summary>
         private static readonly string[] ScannedExtensions =
@@ -581,6 +567,20 @@ namespace AnointedAutomation.Compliance
         /// useful extension.
         /// </summary>
         private static readonly string[] ScannedNames = { "Podfile", "Package.resolved", "Cartfile" };
+
+        /// <summary>
+        /// The extensions counted as source files, so a manifest or a document cannot be mistaken for a permission use.
+        /// </summary>
+        private static readonly string[] CodeExtensions = { ".swift", ".m", ".mm", ".h", ".kt", ".java", ".dart", ".ts", ".tsx", ".js", ".jsx", ".cs" };
+
+        /// <summary>
+        /// The names of files that declare dependencies, including ones whose extension is also source.
+        /// </summary>
+        private static readonly string[] DependencyNames =
+        {
+            "Podfile", "Podfile.lock", "Package.swift", "Package.resolved", "Cartfile", "build.gradle", "build.gradle.kts",
+            "pubspec.yaml", "pubspec.lock", "libs.versions.toml", "gradle.properties"
+        };
 
         /// <summary>
         /// Creates a scan.
@@ -605,229 +605,39 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The parsed Android manifests.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public IReadOnlyList<AndroidManifestDocument> AndroidManifests { get; }
-
-        /// <summary>
         /// The checkout that was scanned.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public CollectorContext Context { get; }
 
         /// <summary>
         /// Every file that was read.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<ScannedFile> Files { get; }
-
-        /// <summary>
-        /// True when the checkout holds an Android app, recognised by an AndroidManifest.xml.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public bool HasAndroidProject => AndroidManifests.Count > 0;
-
-        /// <summary>
-        /// True when the checkout holds an Apple app, recognised by an Info.plist.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public bool HasAppleProject => InfoPlists.Count > 0;
 
         /// <summary>
         /// The parsed Info.plist files.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<PlistDocument> InfoPlists { get; }
 
         /// <summary>
         /// The parsed PrivacyInfo.xcprivacy files.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<PlistDocument> PrivacyManifests { get; }
 
         /// <summary>
-        /// Tells whether any source code file contains a token, ignoring manifests and documents.
+        /// The parsed Android manifests.
         /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>True when the token occurs in code.</returns>
-        public bool CodeContains(string token)
-        {
-            return FirstCodeFileContaining(token) != null;
-        }
+        public IReadOnlyList<AndroidManifestDocument> AndroidManifests { get; }
 
         /// <summary>
-        /// Tells whether any source code file contains one of the tokens.
+        /// True when the checkout holds an Apple app, recognised by an Info.plist.
         /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <returns>True when one token occurs in code.</returns>
-        public bool CodeContainsAny(params string[] tokens)
-        {
-            return tokens.Any(token => CodeContains(token));
-        }
+        public bool HasAppleProject => InfoPlists.Count > 0;
 
         /// <summary>
-        /// Lists the source code files.
+        /// True when the checkout holds an Android app, recognised by an AndroidManifest.xml.
         /// </summary>
-        /// <returns>The files whose extension is a code extension.</returns>
-        public IEnumerable<ScannedFile> CodeFiles()
-        {
-            foreach (ScannedFile file in Files)
-            {
-                string extension = Path.GetExtension(file.Path);
-                if (CodeExtensions.Any(candidate => string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase)))
-                {
-                    yield return file;
-                }
-            }
-        }
-
-        /// <summary>
-        /// Tells whether any scanned file, including manifests and dependencies, contains a token.
-        /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>True when the token occurs.</returns>
-        public bool Contains(string token)
-        {
-            return FirstFileContaining(token) != null;
-        }
-
-        /// <summary>
-        /// Tells whether any of the tokens occurs.
-        /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <returns>True when one token occurs.</returns>
-        public bool ContainsAny(params string[] tokens)
-        {
-            return FirstFileContainingAny(tokens) != null;
-        }
-
-        /// <summary>
-        /// Lists the files that declare dependencies.
-        /// </summary>
-        /// <returns>The dependency files.</returns>
-        public IEnumerable<ScannedFile> DependencyFiles()
-        {
-            foreach (ScannedFile file in Files)
-            {
-                string name = Path.GetFileName(file.Path);
-                if (DependencyNames.Any(candidate => string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase)))
-                {
-                    yield return file;
-                }
-            }
-        }
-
-        /// <summary>
-        /// Builds a finding at the first file that carries a token, or at the whole checkout when no file does.
-        /// </summary>
-        /// <param name="ruleId">The rule id.</param>
-        /// <param name="severity">The severity.</param>
-        /// <param name="message">What is wrong.</param>
-        /// <param name="remediation">How to fix it.</param>
-        /// <param name="token">The token whose file and line the finding should name, or null.</param>
-        /// <returns>The finding.</returns>
-        public Finding FindingAt(string ruleId, FindingSeverity severity, string message, string remediation, string? token)
-        {
-            Finding finding = new Finding
-            {
-                RuleId = ruleId,
-                severity = severity,
-                Message = message,
-                Remediation = remediation,
-                FilePath = string.Empty,
-                line = 0
-            };
-
-            if (token != null)
-            {
-                ScannedFile? file = FirstFileContaining(token);
-                if (file != null)
-                {
-                    finding.FilePath = file.Path;
-                    finding.line = file.LineOf(token);
-                }
-            }
-
-            return finding;
-        }
-
-        /// <summary>
-        /// Finds the first source code file containing a token.
-        /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>The file, or null when no code file contains the token.</returns>
-        public ScannedFile? FirstCodeFileContaining(string token)
-        {
-            return CodeFiles().FirstOrDefault(file => file.Contains(token));
-        }
-
-        /// <summary>
-        /// Finds the first source code file containing any of the tokens.
-        /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <returns>The file, or null when no code file contains a token.</returns>
-        public ScannedFile? FirstCodeFileContainingAny(params string[] tokens)
-        {
-            foreach (string token in tokens)
-            {
-                ScannedFile? file = FirstCodeFileContaining(token);
-                if (file != null)
-                {
-                    return file;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Finds the first file containing a token.
-        /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>The file, or null when no file contains the token.</returns>
-        public ScannedFile? FirstFileContaining(string token)
-        {
-            return Files.FirstOrDefault(file => file.Contains(token));
-        }
-
-        /// <summary>
-        /// Finds the first file containing any of the tokens.
-        /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <returns>The file, or null when no file contains a token.</returns>
-        public ScannedFile? FirstFileContainingAny(params string[] tokens)
-        {
-            foreach (string token in tokens)
-            {
-                ScannedFile? file = FirstFileContaining(token);
-                if (file != null)
-                {
-                    return file;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Tells whether an Info.plist carries a key with a non-blank value.
-        /// </summary>
-        /// <param name="key">The key to look for.</param>
-        /// <returns>True when any plist carries the key with a non-blank value.</returns>
-        public bool HasPlistString(string key)
-        {
-            foreach (PlistDocument plist in InfoPlists)
-            {
-                string? value = plist.GetString(key);
-                if (!string.IsNullOrWhiteSpace(value))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
+        public bool HasAndroidProject => AndroidManifests.Count > 0;
 
         /// <summary>
         /// Loads and parses the checkout once.
@@ -891,22 +701,165 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Reads the first non-blank string value of an Info.plist key.
+        /// Tells whether any scanned file, including manifests and dependencies, contains a token.
         /// </summary>
-        /// <param name="key">The key to read.</param>
-        /// <returns>The value, or null when no plist carries a non-blank value.</returns>
-        public string? PlistString(string key)
+        /// <param name="token">The token to look for.</param>
+        /// <returns>True when the token occurs.</returns>
+        public bool Contains(string token)
         {
-            foreach (PlistDocument plist in InfoPlists)
+            return FirstFileContaining(token) != null;
+        }
+
+        /// <summary>
+        /// Tells whether any of the tokens occurs.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <returns>True when one token occurs.</returns>
+        public bool ContainsAny(params string[] tokens)
+        {
+            return FirstFileContainingAny(tokens) != null;
+        }
+
+        /// <summary>
+        /// Tells whether any source code file contains a token, ignoring manifests and documents.
+        /// </summary>
+        /// <param name="token">The token to look for.</param>
+        /// <returns>True when the token occurs in code.</returns>
+        public bool CodeContains(string token)
+        {
+            return FirstCodeFileContaining(token) != null;
+        }
+
+        /// <summary>
+        /// Tells whether any source code file contains one of the tokens.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <returns>True when one token occurs in code.</returns>
+        public bool CodeContainsAny(params string[] tokens)
+        {
+            foreach (string token in tokens)
             {
-                string? value = plist.GetString(key);
-                if (!string.IsNullOrWhiteSpace(value))
+                if (CodeContains(token))
                 {
-                    return value;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Finds the first file containing a token.
+        /// </summary>
+        /// <param name="token">The token to look for.</param>
+        /// <returns>The file, or null when no file contains the token.</returns>
+        public ScannedFile? FirstFileContaining(string token)
+        {
+            foreach (ScannedFile file in Files)
+            {
+                if (file.Contains(token))
+                {
+                    return file;
                 }
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Finds the first file containing any of the tokens.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <returns>The file, or null when no file contains a token.</returns>
+        public ScannedFile? FirstFileContainingAny(params string[] tokens)
+        {
+            foreach (string token in tokens)
+            {
+                ScannedFile? file = FirstFileContaining(token);
+                if (file != null)
+                {
+                    return file;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the first source code file containing a token.
+        /// </summary>
+        /// <param name="token">The token to look for.</param>
+        /// <returns>The file, or null when no code file contains the token.</returns>
+        public ScannedFile? FirstCodeFileContaining(string token)
+        {
+            foreach (ScannedFile file in CodeFiles())
+            {
+                if (file.Contains(token))
+                {
+                    return file;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the first source code file containing any of the tokens.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <returns>The file, or null when no code file contains a token.</returns>
+        public ScannedFile? FirstCodeFileContainingAny(params string[] tokens)
+        {
+            foreach (string token in tokens)
+            {
+                ScannedFile? file = FirstCodeFileContaining(token);
+                if (file != null)
+                {
+                    return file;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Lists the source code files.
+        /// </summary>
+        /// <returns>The files whose extension is a code extension.</returns>
+        public IEnumerable<ScannedFile> CodeFiles()
+        {
+            foreach (ScannedFile file in Files)
+            {
+                string extension = Path.GetExtension(file.Path);
+                foreach (string candidate in CodeExtensions)
+                {
+                    if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
+                    {
+                        yield return file;
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Lists the files that declare dependencies.
+        /// </summary>
+        /// <returns>The dependency files.</returns>
+        public IEnumerable<ScannedFile> DependencyFiles()
+        {
+            foreach (ScannedFile file in Files)
+            {
+                string name = Path.GetFileName(file.Path);
+                foreach (string candidate in DependencyNames)
+                {
+                    if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
+                    {
+                        yield return file;
+                        break;
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -916,24 +869,24 @@ namespace AnointedAutomation.Compliance
         public int? TargetSdkVersion()
         {
             int? target = null;
-            foreach (int? version in AndroidManifests.Select(manifest => manifest.TargetSdkVersion))
+            foreach (AndroidManifestDocument manifest in AndroidManifests)
             {
-                if (version.HasValue && (!target.HasValue || version.Value > target.Value))
+                if (manifest.TargetSdkVersion.HasValue && (!target.HasValue || manifest.TargetSdkVersion.Value > target.Value))
                 {
-                    target = version;
+                    target = manifest.TargetSdkVersion;
                 }
             }
 
-            Regex equals = new Regex(@"targetSdk(?:Version)?\s*=\s*[""']?(\d+)", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
-            Regex spaced = new Regex(@"targetSdk(?:Version)?\s+(\d+)", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
-            foreach (string content in DependencyFiles().Select(file => file.Text))
+            Regex equals = new Regex(@"targetSdk(?:Version)?\s*=\s*[""']?(\d+)", RegexOptions.IgnoreCase);
+            Regex spaced = new Regex(@"targetSdk(?:Version)?\s+(\d+)", RegexOptions.IgnoreCase);
+            foreach (ScannedFile file in DependencyFiles())
             {
-                foreach (Match match in equals.ReadMatches(content))
+                foreach (Match match in equals.Matches(file.Text))
                 {
                     target = Higher(target, match);
                 }
 
-                foreach (Match match in spaced.ReadMatches(content))
+                foreach (Match match in spaced.Matches(file.Text))
                 {
                     target = Higher(target, match);
                 }
@@ -957,6 +910,78 @@ namespace AnointedAutomation.Compliance
             }
 
             return !current.HasValue || value > current.Value ? value : current;
+        }
+
+        /// <summary>
+        /// Tells whether an Info.plist carries a key with a non-blank value.
+        /// </summary>
+        /// <param name="key">The key to look for.</param>
+        /// <returns>True when any plist carries the key with a non-blank value.</returns>
+        public bool HasPlistString(string key)
+        {
+            foreach (PlistDocument plist in InfoPlists)
+            {
+                string? value = plist.GetString(key);
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Reads the first non-blank string value of an Info.plist key.
+        /// </summary>
+        /// <param name="key">The key to read.</param>
+        /// <returns>The value, or null when no plist carries a non-blank value.</returns>
+        public string? PlistString(string key)
+        {
+            foreach (PlistDocument plist in InfoPlists)
+            {
+                string? value = plist.GetString(key);
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    return value;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Builds a finding at the first file that carries a token, or at the whole checkout when no file does.
+        /// </summary>
+        /// <param name="ruleId">The rule id.</param>
+        /// <param name="severity">The severity.</param>
+        /// <param name="message">What is wrong.</param>
+        /// <param name="remediation">How to fix it.</param>
+        /// <param name="token">The token whose file and line the finding should name, or null.</param>
+        /// <returns>The finding.</returns>
+        public Finding FindingAt(string ruleId, FindingSeverity severity, string message, string remediation, string? token)
+        {
+            Finding finding = new Finding
+            {
+                RuleId = ruleId,
+                severity = severity,
+                Message = message,
+                Remediation = remediation,
+                FilePath = string.Empty,
+                line = 0
+            };
+
+            if (token != null)
+            {
+                ScannedFile? file = FirstFileContaining(token);
+                if (file != null)
+                {
+                    finding.FilePath = file.Path;
+                    finding.line = file.LineOf(token);
+                }
+            }
+
+            return finding;
         }
     }
 }

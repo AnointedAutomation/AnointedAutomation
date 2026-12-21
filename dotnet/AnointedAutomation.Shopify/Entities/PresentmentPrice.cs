@@ -11,16 +11,14 @@ namespace AnointedAutomation.Shopify;
 public class PresentmentPrice
 {
     /// <summary>
-    /// The competitors prices for the same item.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("compare_at_price", Order = 1)]
-    public Price? CompareAtPrice { get; set; }
-
-    /// <summary>
     /// The price of the product variant.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("price", Order = 0)]
+    [JsonProperty("price")]
     public Price? Price { get; set; }
+
+    /// <summary>
+    /// The competitors prices for the same item.
+    /// </summary>
+    [JsonProperty("compare_at_price")]
+    public Price? CompareAtPrice { get; set; }
 }

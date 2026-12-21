@@ -1,13 +1,12 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using System;
-using System.Linq;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
@@ -25,11 +24,8 @@ namespace AnointedAutomation.SSO.Owin
     public class AnointedLogoutTokenValidator
     {
         private readonly IConfigurationManager<OpenIdConnectConfiguration> _configurationManager;
-
         private readonly JsonWebTokenHandler _handler = new JsonWebTokenHandler();
-
         private readonly AnointedLogoutValidationOptions _options;
-
         private readonly TimeProvider _timeProvider;
 
         /// <summary>Creates a validator.</summary>
@@ -90,7 +86,13 @@ namespace AnointedAutomation.SSO.Owin
                 return AnointedLogoutValidationResult.Failure("typ is not logout+jwt");
             }
 
-            OpenIdConnectConfiguration configuration = await GetConfigurationAsync(jwt.Kid, cancellationToken).ConfigureAwait(false);
+            OpenIdConnectConfiguration configuration = await _configurationManager.GetConfigurationAsync(cancellationToken).ConfigureAwait(false);
+            string? kid = jwt.Kid;
+            if (kid != null && kid.Length > 0 && !HasKey(configuration, kid))
+            {
+                _configurationManager.RequestRefresh();
+                configuration = await _configurationManager.GetConfigurationAsync(cancellationToken).ConfigureAwait(false);
+            }
 
             TokenValidationParameters parameters = new TokenValidationParameters
             {
@@ -119,17 +121,6 @@ namespace AnointedAutomation.SSO.Owin
             return ValidateClaims(jwt);
         }
 
-        private async Task<OpenIdConnectConfiguration> GetConfigurationAsync(string? kid, CancellationToken cancellationToken)
-        {
-            OpenIdConnectConfiguration configuration = await _configurationManager.GetConfigurationAsync(cancellationToken).ConfigureAwait(false);
-            if (kid != null && kid.Length > 0 && !HasKey(configuration, kid))
-            {
-                _configurationManager.RequestRefresh();
-                configuration = await _configurationManager.GetConfigurationAsync(cancellationToken).ConfigureAwait(false);
-            }
-            return configuration;
-        }
-
         /// <summary>Reads a non-empty string claim.</summary>
         /// <param name="payload">The token payload.</param>
         /// <param name="name">The exact claim name.</param>
@@ -154,31 +145,14 @@ namespace AnointedAutomation.SSO.Owin
         /// <returns>True when a key matches exactly.</returns>
         private static bool HasKey(OpenIdConnectConfiguration configuration, string kid)
         {
-            return configuration.SigningKeys.Any(key => string.Equals(key.KeyId, kid, StringComparison.Ordinal));
-        }
-
-        private static bool HasLogoutEvent(JsonElement payload)
-        {
-            return payload.TryGetProperty("events", out JsonElement events)
-                && events.ValueKind == JsonValueKind.Object
-                && events.TryGetProperty(AnointedAutomationDefaults.BackchannelLogoutEvent, out JsonElement logoutEvent)
-                && logoutEvent.ValueKind == JsonValueKind.Object;
-        }
-
-        private static AnointedLogoutValidationResult ReadLogout(JsonElement payload, long exp, string jti)
-        {
-            string? sub = GetString(payload, "sub");
-            string? sid = GetString(payload, "sid");
-            if (sub == null && sid == null)
+            foreach (SecurityKey key in configuration.SigningKeys)
             {
-                return AnointedLogoutValidationResult.Failure("neither sub nor sid is present");
+                if (string.Equals(key.KeyId, kid, StringComparison.Ordinal))
+                {
+                    return true;
+                }
             }
-            return AnointedLogoutValidationResult.Success(new AnointedLogout(jti)
-            {
-                Sub = sub,
-                Sid = sid,
-                ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(exp),
-            });
+            return false;
         }
 
         /// <summary>Parses a compact JWS, or returns null when it is malformed.</summary>
@@ -258,7 +232,10 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     return AnointedLogoutValidationResult.Failure("token is expired");
                 }
-                if (!HasLogoutEvent(payload))
+                if (!payload.TryGetProperty("events", out JsonElement events)
+                    || events.ValueKind != JsonValueKind.Object
+                    || !events.TryGetProperty(AnointedAutomationDefaults.BackchannelLogoutEvent, out JsonElement logoutEvent)
+                    || logoutEvent.ValueKind != JsonValueKind.Object)
                 {
                     return AnointedLogoutValidationResult.Failure("events does not carry the back-channel logout event");
                 }
@@ -271,7 +248,18 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     return AnointedLogoutValidationResult.Failure("jti is missing");
                 }
-                return ReadLogout(payload, exp, jti);
+                string? sub = GetString(payload, "sub");
+                string? sid = GetString(payload, "sid");
+                if (sub == null && sid == null)
+                {
+                    return AnointedLogoutValidationResult.Failure("neither sub nor sid is present");
+                }
+                return AnointedLogoutValidationResult.Success(new AnointedLogout(jti)
+                {
+                    Sub = sub,
+                    Sid = sid,
+                    ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(exp),
+                });
             }
         }
     }

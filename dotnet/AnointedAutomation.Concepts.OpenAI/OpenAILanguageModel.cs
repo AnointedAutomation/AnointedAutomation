@@ -10,7 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning.Language;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using OpenAI;
 using OpenAI.Chat;
 
@@ -109,16 +109,54 @@ namespace AnointedAutomation.Concepts.OpenAI
                 ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat("reply", BinaryData.FromString(schemaText), jsonSchemaIsStrict: true),
             };
 
-            int attempt = 0;
-            while (true)
+            for (int attempt = 1; ; attempt++)
             {
-                attempt++;
                 RetryAfterSlot retryAfter = new RetryAfterSlot();
                 RetryAfterRecorder.Current.Value = retryAfter;
-                string? reply = await TryComplete(prompt, completionOptions, attempt, retryAfter, ct).ConfigureAwait(false);
-                if (reply != null)
+                try
                 {
-                    return reply;
+                    ClientResult<ChatCompletion> result = await client.CompleteChatAsync(
+                        new ChatMessage[] { new SystemChatMessage(SystemInstruction), new UserChatMessage(prompt) },
+                        completionOptions,
+                        ct).ConfigureAwait(false);
+                    return ReadText(result.Value);
+                }
+                catch (ClientResultException ex) when (ex.Status == 401 || ex.Status == 403)
+                {
+                    throw LogAuthFailure(ex, ex.Status);
+                }
+                catch (ClientResultException ex) when (ex.Status == 429)
+                {
+                    await LogAndBackoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                }
+                catch (ClientResultException ex) when (ex.Status == 408)
+                {
+                    await LogAndBackoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                }
+                catch (ClientResultException ex) when (ex.Status >= 500 && ex.Status <= 599)
+                {
+                    await LogAndBackoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                }
+                catch (ClientResultException ex) when (ex.Status == 0)
+                {
+                    await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                }
+                catch (ClientResultException ex)
+                {
+                    LogMessage.Error($"OpenAI request to model {model} failed with a non-retryable error (HTTP {ex.Status}) on attempt {attempt}.", ex);
+                    throw;
+                }
+                catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+                {
+                    await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                }
+                catch (TimeoutException ex)
+                {
+                    await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                }
+                catch (HttpRequestException ex)
+                {
+                    await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
             }
         }
@@ -173,57 +211,6 @@ namespace AnointedAutomation.Concepts.OpenAI
             }
 
             return text.ToString();
-        }
-
-        private async Task<string?> TryComplete(string prompt, ChatCompletionOptions completionOptions, int attempt, RetryAfterSlot retryAfter, CancellationToken ct)
-        {
-            try
-            {
-                ClientResult<ChatCompletion> result = await client.CompleteChatAsync(
-                    new ChatMessage[] { new SystemChatMessage(SystemInstruction), new UserChatMessage(prompt) },
-                    completionOptions,
-                    ct).ConfigureAwait(false);
-                return ReadText(result.Value);
-            }
-            catch (ClientResultException ex) when (ex.Status == 401 || ex.Status == 403)
-            {
-                throw LogAuthFailure(ex, ex.Status);
-            }
-            catch (ClientResultException ex) when (ex.Status == 429)
-            {
-                await LogAndBackoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-            }
-            catch (ClientResultException ex) when (ex.Status == 408)
-            {
-                await LogAndBackoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-            }
-            catch (ClientResultException ex) when (ex.Status >= 500 && ex.Status <= 599)
-            {
-                await LogAndBackoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-            }
-            catch (ClientResultException ex) when (ex.Status == 0)
-            {
-                await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-            }
-            catch (ClientResultException ex)
-            {
-                LogMessage.Error($"OpenAI request to model {model} failed with a non-retryable error (HTTP {ex.Status}) on attempt {attempt}.", ex);
-                throw;
-            }
-            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
-            {
-                await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-            }
-            catch (TimeoutException ex)
-            {
-                await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-            }
-            catch (HttpRequestException ex)
-            {
-                await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-            }
-
-            return null;
         }
     }
 }

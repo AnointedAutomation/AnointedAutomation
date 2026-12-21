@@ -16,8 +16,6 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public sealed partial class ReportMapper
     {
-        private const string ProgramDataPrefix = "Program data at path '";
-
         private static readonly string[] IsoDateFormats = new string[]
         {
             "yyyy-MM-dd",
@@ -90,24 +88,6 @@ namespace AnointedAutomation.GrantKit.Mapping
             return new MappedReport(template.Id, options.Clock.utcNow, fields, findings);
         }
 
-        private static void AddMappedSource(TemplateField field, string sectionId, string path, MappingOptions options, List<MappedField> fields, List<MappingFinding> findings, string? text)
-        {
-            int? count = CountOf(text, field.Limit, options.wordCounting);
-            fields.Add(new MappedField(field.Id, sectionId, text, path, (null, null), count, field.Limit));
-            if (text != null && field.Limit != null && count != null && count.Value > field.Limit.max)
-            {
-                findings.Add(new MappingFinding(
-                    FindingCodes.OverLimit,
-                    FindingSeverity.Warning,
-                    FieldPrefix + field.Id + "' is " + count.Value + " " + UnitName(field.Limit)
-                        + ", over the limit of " + field.Limit.max + " " + UnitName(field.Limit)
-                        + ". The value comes from program data path '" + path
-                        + "', so the kit does not trim it.",
-                    field.Id,
-                    path));
-            }
-        }
-
         private static void AddMissingField(
             TemplateField field,
             string sectionId,
@@ -115,13 +95,13 @@ namespace AnointedAutomation.GrantKit.Mapping
             List<MappedField> fields,
             List<MappingFinding> findings)
         {
-            fields.Add(new MappedField(field.Id, sectionId, null, path, (null, null), null, field.Limit));
+            fields.Add(new MappedField(field.Id, sectionId, null, path, null, null, null, field.Limit));
             if (field.required)
             {
                 findings.Add(new MappingFinding(
                     FindingCodes.MissingRequired,
                     FindingSeverity.Error,
-                    FieldPrefix + field.Id + "' is required and has no value at path '" + path + "'.",
+                    "Field '" + field.Id + "' is required and has no value at path '" + path + "'.",
                     field.Id,
                     path));
                 return;
@@ -156,7 +136,13 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return "nothing";
             }
 
-            return "'" + string.Join("' '", removed) + "'";
+            string joined = "'" + removed[0] + "'";
+            for (int i = 1; i < removed.Count; i++)
+            {
+                joined = joined + " '" + removed[i] + "'";
+            }
+
+            return joined;
         }
 
         private static List<JsonElement> ExpandedValues(IReadOnlyList<JsonElement> values)
@@ -223,13 +209,13 @@ namespace AnointedAutomation.GrantKit.Mapping
 
             if (live.Count == 0)
             {
-                fields.Add(new MappedField(field.Id, sectionId, null, null, (null, null), null, field.Limit));
+                fields.Add(new MappedField(field.Id, sectionId, null, null, null, null, null, field.Limit));
                 if (field.required)
                 {
                     findings.Add(new MappingFinding(
                         FindingCodes.MissingRequired,
                         FindingSeverity.Error,
-                        FieldPrefix + field.Id + "' is required and no answer has the tag '" + tag + "'.",
+                        "Field '" + field.Id + "' is required and no answer has the tag '" + tag + "'.",
                         field.Id,
                         null));
                     return;
@@ -268,7 +254,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     findings.Add(new MappingFinding(
                         FindingCodes.OverLimit,
                         FindingSeverity.Error,
-                        FieldPrefix + field.Id + "' cannot be cut to the limit of " + field.Limit.max + " "
+                        "Field '" + field.Id + "' cannot be cut to the limit of " + field.Limit.max + " "
                             + UnitName(field.Limit) + ", so the untrimmed answer is kept.",
                         field.Id,
                         null));
@@ -279,7 +265,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     findings.Add(new MappingFinding(
                         FindingCodes.OverLimit,
                         FindingSeverity.Warning,
-                        FieldPrefix + field.Id + "' was trimmed to the limit of " + field.Limit.max + " "
+                        "Field '" + field.Id + "' was trimmed to the limit of " + field.Limit.max + " "
                             + UnitName(field.Limit) + ". Removed: " + DescribeRemoved(trim.RemovedSegments),
                         field.Id,
                         null));
@@ -292,7 +278,8 @@ namespace AnointedAutomation.GrantKit.Mapping
                 sectionId,
                 text,
                 null,
-                (answer.Id, answer.latestVersion),
+                answer.Id,
+                answer.latestVersion,
                 count,
                 field.Limit));
 
@@ -345,7 +332,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     findings.Add(new MappingFinding(
                         FindingCodes.TypeMismatch,
                         FindingSeverity.Error,
-                        ProgramDataPrefix + path + "' cannot run transform '" + field.Transform
+                        "Program data at path '" + path + "' cannot run transform '" + field.Transform
                             + "', which field '" + field.Id + "' asks for: " + outcome.Message,
                         field.Id,
                         path));
@@ -359,57 +346,63 @@ namespace AnointedAutomation.GrantKit.Mapping
                     return;
                 }
 
-                text = ParseFieldText(field, path, resolved, findings);
+                if (field.type == FieldType.Number)
+                {
+                    text = ProgramText(resolved.Values);
+                    if (text == null || !IsNumber(text))
+                    {
+                        text = null;
+                        findings.Add(new MappingFinding(
+                            FindingCodes.TypeMismatch,
+                            FindingSeverity.Error,
+                            "Program data at path '" + path + "' is not a number, which field '" + field.Id + "' needs.",
+                            field.Id,
+                            path));
+                    }
+                }
+                else if (field.type == FieldType.Date)
+                {
+                    text = ProgramText(resolved.Values);
+                    if (text == null || !IsIsoDate(text))
+                    {
+                        text = null;
+                        findings.Add(new MappingFinding(
+                            FindingCodes.TypeMismatch,
+                            FindingSeverity.Error,
+                            "Program data at path '" + path + "' is not an ISO date, which field '" + field.Id + "' needs.",
+                            field.Id,
+                            path));
+                    }
+                }
+                else
+                {
+                    text = PlainText(resolved.Values);
+                    if (text == null)
+                    {
+                        findings.Add(new MappingFinding(
+                            FindingCodes.TypeMismatch,
+                            FindingSeverity.Error,
+                            "Program data at path '" + path + "' is an object, not a value a report can write.",
+                            field.Id,
+                            path));
+                    }
+                }
             }
 
-            AddMappedSource(field, sectionId, path, options, fields, findings, text);
-        }
-
-        private static string? ParseFieldText(TemplateField field, string path, PathResult resolved, List<MappingFinding> findings)
-        {
-            string? text;
-            if (field.type == FieldType.Number)
+            int? count = CountOf(text, field.Limit, options.wordCounting);
+            fields.Add(new MappedField(field.Id, sectionId, text, path, null, null, count, field.Limit));
+            if (text != null && field.Limit != null && count != null && count.Value > field.Limit.max)
             {
-                text = ProgramText(resolved.Values);
-                if (text == null || !IsNumber(text))
-                {
-                    text = null;
-                    findings.Add(new MappingFinding(
-                        FindingCodes.TypeMismatch,
-                        FindingSeverity.Error,
-                        ProgramDataPrefix + path + "' is not a number, which field '" + field.Id + "' needs.",
-                        field.Id,
-                        path));
-                }
+                findings.Add(new MappingFinding(
+                    FindingCodes.OverLimit,
+                    FindingSeverity.Warning,
+                    "Field '" + field.Id + "' is " + count.Value + " " + UnitName(field.Limit)
+                        + ", over the limit of " + field.Limit.max + " " + UnitName(field.Limit)
+                        + ". The value comes from program data path '" + path
+                        + "', so the kit does not trim it.",
+                    field.Id,
+                    path));
             }
-            else if (field.type == FieldType.Date)
-            {
-                text = ProgramText(resolved.Values);
-                if (text == null || !IsIsoDate(text))
-                {
-                    text = null;
-                    findings.Add(new MappingFinding(
-                        FindingCodes.TypeMismatch,
-                        FindingSeverity.Error,
-                        ProgramDataPrefix + path + "' is not an ISO date, which field '" + field.Id + "' needs.",
-                        field.Id,
-                        path));
-                }
-            }
-            else
-            {
-                text = PlainText(resolved.Values);
-                if (text == null)
-                {
-                    findings.Add(new MappingFinding(
-                        FindingCodes.TypeMismatch,
-                        FindingSeverity.Error,
-                        ProgramDataPrefix + path + "' is an object, not a value a report can write.",
-                        field.Id,
-                        path));
-                }
-            }
-            return text;
         }
 
         private static string? PlainText(IReadOnlyList<JsonElement> values)
@@ -461,7 +454,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     if (field.BankTag != null)
                     {
                         throw new ArgumentException(
-                            FieldPrefix + field.Id + "' names the bank tag '" + field.BankTag
+                            "Field '" + field.Id + "' names the bank tag '" + field.BankTag
                                 + "', so the map needs an answer bank.",
                             nameof(bank));
                     }

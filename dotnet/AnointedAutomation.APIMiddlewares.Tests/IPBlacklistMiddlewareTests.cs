@@ -9,13 +9,13 @@ using Microsoft.AspNetCore.Http;
 using Xunit;
 using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Objects;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Moq;
 
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     [Collection("Sequential")]
-    public sealed class IPBlacklistMiddlewareTests : IDisposable
+    public class IPBlacklistMiddlewareTests : IDisposable
     {
         public IPBlacklistMiddlewareTests()
         {

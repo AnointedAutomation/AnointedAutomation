@@ -83,70 +83,6 @@ namespace AnointedAutomation.StateMachines
             HashSet<TState> terminalStates = new HashSet<TState>(EqualityComparer<TState>.Default);
             List<TState> orderedStates = new List<TState>();
 
-            CollectStates(states, terminalStates, orderedStates, problems);
-            Dictionary<(TState, TTrigger), Transition<TState, TTrigger>> transitions = CollectTransitions(states, terminalStates, problems);
-
-            if (problems.Count > 0)
-            {
-                throw new StateMachineDefinitionException(BuildMessage(problems), problems.AsReadOnly());
-            }
-
-            return new StateMachineDefinition<TState, TTrigger>(orderedStates.AsReadOnly(), states, terminalStates, transitions);
-        }
-
-        private StateMachineBuilder<TState, TTrigger> AddTransitionCore(
-            string transitionId,
-            TState source,
-            TTrigger trigger,
-            TState target,
-            Func<TState, TTrigger, bool>? guard)
-        {
-            ArgumentNullException.ThrowIfNull(transitionId);
-            ArgumentNullException.ThrowIfNull(source);
-            ArgumentNullException.ThrowIfNull(trigger);
-            ArgumentNullException.ThrowIfNull(target);
-
-            if (string.IsNullOrWhiteSpace(transitionId))
-            {
-                throw new ArgumentException("The transition id must not be empty or whitespace.", nameof(transitionId));
-            }
-
-            transitionEntries.Add(new TransitionEntry(transitionId, source, trigger, target, guard));
-            return this;
-        }
-
-        private static string BuildMessage(List<DefinitionProblem> problems)
-        {
-            StringBuilder builder = new StringBuilder();
-            builder.Append("The state machine definition has ");
-            builder.Append(problems.Count);
-            builder.Append(problems.Count == 1 ? " problem: " : " problems: ");
-
-            for (int i = 0; i < problems.Count; i++)
-            {
-                if (i > 0)
-                {
-                    builder.Append("; ");
-                }
-
-                DefinitionProblem problem = problems[i];
-                builder.Append(problem.Code);
-                if (problem.TransitionId.Length > 0)
-                {
-                    builder.Append(" (transition '");
-                    builder.Append(problem.TransitionId);
-                    builder.Append("')");
-                }
-
-                builder.Append(": ");
-                builder.Append(problem.Message);
-            }
-
-            return builder.ToString();
-        }
-
-        private void CollectStates(HashSet<TState> states, HashSet<TState> terminalStates, List<TState> orderedStates, List<DefinitionProblem> problems)
-        {
             if (stateEntries.Count == 0)
             {
                 problems.Add(new DefinitionProblem("no-states", string.Empty, "The state machine has no states."));
@@ -169,10 +105,7 @@ namespace AnointedAutomation.StateMachines
                     terminalStates.Add(entry.State);
                 }
             }
-        }
 
-        private Dictionary<(TState, TTrigger), Transition<TState, TTrigger>> CollectTransitions(HashSet<TState> states, HashSet<TState> terminalStates, List<DefinitionProblem> problems)
-        {
             HashSet<string> transitionIds = new HashSet<string>(StringComparer.Ordinal);
             HashSet<(TState, TTrigger)> seenKeys = new HashSet<(TState, TTrigger)>();
             Dictionary<(TState, TTrigger), Transition<TState, TTrigger>> transitions = new Dictionary<(TState, TTrigger), Transition<TState, TTrigger>>();
@@ -234,7 +167,63 @@ namespace AnointedAutomation.StateMachines
                 }
             }
 
-            return transitions;
+            if (problems.Count > 0)
+            {
+                throw new StateMachineDefinitionException(BuildMessage(problems), problems.AsReadOnly());
+            }
+
+            return new StateMachineDefinition<TState, TTrigger>(orderedStates.AsReadOnly(), states, terminalStates, transitions);
+        }
+
+        private StateMachineBuilder<TState, TTrigger> AddTransitionCore(
+            string transitionId,
+            TState source,
+            TTrigger trigger,
+            TState target,
+            Func<TState, TTrigger, bool>? guard)
+        {
+            ArgumentNullException.ThrowIfNull(transitionId);
+            ArgumentNullException.ThrowIfNull(source);
+            ArgumentNullException.ThrowIfNull(trigger);
+            ArgumentNullException.ThrowIfNull(target);
+
+            if (string.IsNullOrWhiteSpace(transitionId))
+            {
+                throw new ArgumentException("The transition id must not be empty or whitespace.", nameof(transitionId));
+            }
+
+            transitionEntries.Add(new TransitionEntry(transitionId, source, trigger, target, guard));
+            return this;
+        }
+
+        private static string BuildMessage(List<DefinitionProblem> problems)
+        {
+            StringBuilder builder = new StringBuilder();
+            builder.Append("The state machine definition has ");
+            builder.Append(problems.Count);
+            builder.Append(problems.Count == 1 ? " problem: " : " problems: ");
+
+            for (int i = 0; i < problems.Count; i++)
+            {
+                if (i > 0)
+                {
+                    builder.Append("; ");
+                }
+
+                DefinitionProblem problem = problems[i];
+                builder.Append(problem.Code);
+                if (problem.TransitionId.Length > 0)
+                {
+                    builder.Append(" (transition '");
+                    builder.Append(problem.TransitionId);
+                    builder.Append("')");
+                }
+
+                builder.Append(": ");
+                builder.Append(problem.Message);
+            }
+
+            return builder.ToString();
         }
 
         private sealed class StateEntry
@@ -245,11 +234,9 @@ namespace AnointedAutomation.StateMachines
                 IsTerminal = isTerminal;
             }
 
-            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-            public bool IsTerminal { get; }
-
-            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public TState State { get; }
+
+            public bool IsTerminal { get; }
         }
 
         private sealed class TransitionEntry
@@ -263,20 +250,15 @@ namespace AnointedAutomation.StateMachines
                 Guard = guard;
             }
 
-            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-            public Func<TState, TTrigger, bool>? Guard { get; }
-
-            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-            public TState Source { get; }
-
-            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-            public TState Target { get; }
-
-            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string TransitionId { get; }
 
-            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public TState Source { get; }
+
             public TTrigger Trigger { get; }
+
+            public TState Target { get; }
+
+            public Func<TState, TTrigger, bool>? Guard { get; }
         }
     }
 }

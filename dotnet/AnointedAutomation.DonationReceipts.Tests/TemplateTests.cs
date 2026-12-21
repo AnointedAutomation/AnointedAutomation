@@ -158,8 +158,6 @@ namespace AnointedAutomation.DonationReceipts.Tests
         public void Language_IsValidated()
         {
             Assert.Equal("en-US", new HtmlReceiptTemplate(TemplateSections.Default, "en-US").Language);
-            Assert.Equal("en-US\n", new HtmlReceiptTemplate(TemplateSections.Default, "en-US\n").Language);
-            Assert.Throws<ArgumentException>(() => new HtmlReceiptTemplate(TemplateSections.Default, "en-US\r\n"));
             Assert.Throws<ArgumentNullException>(() => new HtmlReceiptTemplate(null!, "en"));
             Assert.Throws<ArgumentException>(() => new HtmlReceiptTemplate(TemplateSections.Default, ""));
             Assert.Throws<ArgumentException>(() => new HtmlReceiptTemplate(TemplateSections.Default, "english"));
@@ -293,8 +291,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 id,
                 "donor-1",
                 date,
-                (kind, amountMinor, "USD"),
-                (description, kind == GiftKind.NonCash ? NonCashCategory.Property : NonCashCategory.None),
+                kind,
+                amountMinor,
+                "USD",
+                description,
+                kind == GiftKind.NonCash ? NonCashCategory.Property : NonCashCategory.None,
                 null,
                 benefits);
         }

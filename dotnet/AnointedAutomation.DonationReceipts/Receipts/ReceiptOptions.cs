@@ -42,20 +42,16 @@ namespace AnointedAutomation.DonationReceipts.Receipts
             DonorFilingDeadline = donorFilingDeadline;
         }
 
+        /// <summary>The statement texts to use for this receipt.</summary>
+        public StatementTexts Texts { get; }
+
         /// <summary>The only source of the issue date.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IClock Clock { get; }
 
-        /// <summary>The donor's likely filing date, or null when the timing rule is off.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public DateOnly? DonorFilingDeadline { get; }
-
         /// <summary>Assigns the receipt number.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReceiptNumbering Numbering { get; }
 
-        /// <summary>The statement texts to use for this receipt.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public StatementTexts Texts { get; }
+        /// <summary>The donor's likely filing date, or null when the timing rule is off.</summary>
+        public DateOnly? DonorFilingDeadline { get; }
     }
 }

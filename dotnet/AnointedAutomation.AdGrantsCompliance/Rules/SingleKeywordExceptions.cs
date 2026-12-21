@@ -27,10 +27,10 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
 
         private static readonly IReadOnlyList<string> ReadOnlyWords = Array.AsReadOnly(ExceptionWords);
 
-        /// <summary>The policy page the exception list comes from.</summary>
-        public static PolicySource Source { get { return PolicySources.SingleWordKeywords; } }
-
         /// <summary>The documented exception words, lowercase, in the order the policy lists them.</summary>
         public static IReadOnlyList<string> Words { get { return ReadOnlyWords; } }
+
+        /// <summary>The policy page the exception list comes from.</summary>
+        public static PolicySource Source { get { return PolicySources.SingleWordKeywords; } }
     }
 }

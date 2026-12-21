@@ -15,14 +15,6 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>The longest snippet kept, in characters, after escaping.</summary>
         public const int MaxSnippetLength = 200;
 
-        /// <summary>Creates a finding with a source location and no surrounding text.</summary>
-        public A11yFinding(string ruleId, (A11yStatus Status, A11yImpact Impact, A11ySource Source) classification,
-            string pageUrl, string path, string snippet, string message, (int Line, int Column) location)
-            : this(ruleId, classification.Status, classification.Impact, pageUrl, path, snippet, message,
-                location.Line, location.Column, classification.Source)
-        {
-        }
-
         /// <summary>Creates a finding.</summary>
         /// <param name="ruleId">Stable kebab-case rule id, for example <c>img-alt</c>. Not null or blank.</param>
         /// <param name="status">The outcome. <see cref="A11yStatus.None"/> is rejected.</param>
@@ -50,7 +42,6 @@ namespace AnointedAutomation.A11yAudit
         /// <exception cref="ArgumentException">
         /// A string is null or blank, the status, impact or source is None, or the line or column is below 1.
         /// </exception>
-        [System.Text.Json.Serialization.JsonConstructor]
         public A11yFinding(
             string ruleId,
             A11yStatus status,
@@ -93,9 +84,24 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A finding needs a message.", nameof(message));
             }
-            ValidateLocation(line, column, source);
+            if (line < 1)
+            {
+                throw new ArgumentException("A finding line is 1-based.", nameof(line));
+            }
+            if (column < 1)
+            {
+                throw new ArgumentException("A finding column is 1-based.", nameof(column));
+            }
+            if (source == A11ySource.None)
+            {
+                throw new ArgumentException("A finding needs a source.", nameof(source));
+            }
 
-            string escaped = EscapeSnippet(snippet);
+            string escaped = WebUtility.HtmlEncode(snippet);
+            if (escaped.Length > MaxSnippetLength)
+            {
+                escaped = escaped.Substring(0, MaxSnippetLength);
+            }
 
             RuleId = ruleId;
             this.status = status;
@@ -111,85 +117,47 @@ namespace AnointedAutomation.A11yAudit
             HeadingText = string.IsNullOrWhiteSpace(headingText) ? null : headingText;
         }
 
-        /// <summary>The 1-based source column of the element's start tag.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        public int column { get; }
+        /// <summary>Stable kebab-case rule id, for example <c>img-alt</c>.</summary>
+        public string RuleId { get; }
 
-        /// <summary>The element's own visible text, or null when it has none. The report reads it first for its place.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
-        public string? ElementText { get; }
-
-        /// <summary>The text of the nearest heading before the element, or null when there is none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
-        public string? HeadingText { get; }
+        /// <summary>Whether the rule failed or needs review.</summary>
+        public A11yStatus status { get; }
 
         /// <summary>How much the finding blocks a person.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public A11yImpact impact { get; }
 
-        /// <summary>The 1-based source line of the element's start tag.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        public int line { get; }
-
-        /// <summary>Plain-language explanation and fix.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public string Message { get; }
-
         /// <summary>The absolute URL of the page.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string PageUrl { get; }
 
         /// <summary>The selector path of the element, from <c>html</c> down.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string Path { get; }
 
-        /// <summary>Stable kebab-case rule id, for example <c>img-alt</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string RuleId { get; }
-
         /// <summary>The escaped, length-capped HTML snippet of the element.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string Snippet { get; }
 
+        /// <summary>Plain-language explanation and fix.</summary>
+        public string Message { get; }
+
+        /// <summary>The 1-based source line of the element's start tag.</summary>
+        public int line { get; }
+
+        /// <summary>The 1-based source column of the element's start tag.</summary>
+        public int column { get; }
+
         /// <summary>Where the finding came from.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public A11ySource source { get; }
 
-        /// <summary>Whether the rule failed or needs review.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public A11yStatus status { get; }
+        /// <summary>The element's own visible text, or null when it has none. The report reads it first for its place.</summary>
+        public string? ElementText { get; }
+
+        /// <summary>The text of the nearest heading before the element, or null when there is none.</summary>
+        public string? HeadingText { get; }
 
         /// <summary>Renders the finding as <c>[impact] ruleId: message (path)</c>.</summary>
         /// <returns>The readable line.</returns>
         public override string ToString()
         {
             return "[" + impact + "] " + RuleId + ": " + Message + " (" + Path + ")";
-        }
-
-        private static string EscapeSnippet(string snippet)
-        {
-            string escaped = WebUtility.HtmlEncode(snippet);
-            if (escaped.Length > MaxSnippetLength)
-            {
-                escaped = escaped.Substring(0, MaxSnippetLength);
-            }
-            return escaped;
-        }
-
-        private static void ValidateLocation(int line, int column, A11ySource source)
-        {
-            if (line < 1)
-            {
-                throw new ArgumentException("A finding line is 1-based.", nameof(line));
-            }
-            if (column < 1)
-            {
-                throw new ArgumentException("A finding column is 1-based.", nameof(column));
-            }
-            if (source == A11ySource.None)
-            {
-                throw new ArgumentException("A finding needs a source.", nameof(source));
-            }
         }
     }
 }

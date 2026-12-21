@@ -28,12 +28,10 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             this.Cells = Cells;
         }
 
-        /// <summary>The cells, in column order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public IReadOnlyList<string> Cells { get; }
-
         /// <summary>The 1-based line in the file where the record starts.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int LineNumber { get; }
+
+        /// <summary>The cells, in column order.</summary>
+        public IReadOnlyList<string> Cells { get; }
     }
 }

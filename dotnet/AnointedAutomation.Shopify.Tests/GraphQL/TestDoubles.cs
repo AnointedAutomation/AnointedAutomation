@@ -9,7 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Shopify.GraphQL;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Shopify.Tests.GraphQL
 {
@@ -54,8 +54,8 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
 
     internal sealed class FakeStore : IShopifyStoreContext
     {
-        public string ApiVersion { get; set; } = "2026-04";
         public string ShopDomain { get; set; } = "example.myshopify.com";
+        public string ApiVersion { get; set; } = "2026-04";
         public string Token { get; set; } = "shpat_secret_token";
         public Task<string> GetAccessTokenAsync(CancellationToken cancellationToken) => Task.FromResult(Token);
     }
@@ -78,20 +78,21 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
 
     internal sealed class Harness
     {
-        public ShopifyCostBucket Bucket { get; } = new ShopifyCostBucket();
-        public FixedClock Clock { get; } = new FixedClock();
-        public List<TimeSpan> Delays { get; } = new List<TimeSpan>();
         public FakeHandler Handler { get; } = new FakeHandler();
-        public LogStoreCapture Logger { get; } = LogStoreCapture.Start();
-        public IShopifyGraphQlLogSink? LogSink { get; set; }
-        public ShopifyRetryPolicy Policy { get; set; } = new ShopifyRetryPolicy(3, 2, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30));
-        public IShopifyResendGuard? ResendGuard { get; set; }
-        public RecordingScheduler Scheduler { get; } = new RecordingScheduler();
         public FakeStore Store { get; } = new FakeStore();
         /// <summary>Captures every LogMessage raised in this test's async flow (the harness is built inside the test).</summary>
-        public static bool AtLeastError(LogMessage log) => log.messageType == MessageType.Error || log.messageType == MessageType.Critical;
+        public LogStoreCapture Logger { get; } = LogStoreCapture.Start();
 
         public static bool AtLeastWarning(LogMessage log) => log.messageType == MessageType.Warning || AtLeastError(log);
+
+        public static bool AtLeastError(LogMessage log) => log.messageType == MessageType.Error || log.messageType == MessageType.Critical;
+        public FixedClock Clock { get; } = new FixedClock();
+        public List<TimeSpan> Delays { get; } = new List<TimeSpan>();
+        public RecordingScheduler Scheduler { get; } = new RecordingScheduler();
+        public ShopifyCostBucket Bucket { get; } = new ShopifyCostBucket();
+        public IShopifyResendGuard? ResendGuard { get; set; }
+        public IShopifyGraphQlLogSink? LogSink { get; set; }
+        public ShopifyRetryPolicy Policy { get; set; } = new ShopifyRetryPolicy(3, 2, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30));
 
         public ShopifyGraphQlClient Client() => new ShopifyGraphQlClient(new HttpClient(Handler), Store, new ShopifyGraphQlClientOptions
         {
@@ -133,13 +134,13 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
 
     internal static class Bodies
     {
+        public const string Ok = "{\"data\":{\"shop\":{\"name\":\"x\"}},\"extensions\":{\"cost\":{\"requestedQueryCost\":10,\"throttleStatus\":{\"maximumAvailable\":1000,\"currentlyAvailable\":990,\"restoreRate\":50}}}}";
+        public const string Throttled = "{\"errors\":[{\"message\":\"Throttled\",\"extensions\":{\"code\":\"THROTTLED\"}}],\"extensions\":{\"cost\":{\"requestedQueryCost\":100,\"throttleStatus\":{\"maximumAvailable\":1000,\"currentlyAvailable\":0,\"restoreRate\":50}}}}";
         public const string AccessDenied = "{\"errors\":[{\"message\":\"Access denied\",\"extensions\":{\"code\":\"ACCESS_DENIED\"}}]}";
         public const string Drained = "{\"errors\":[{\"message\":\"Internal error\"}],\"extensions\":{\"cost\":{\"requestedQueryCost\":100,\"throttleStatus\":{\"maximumAvailable\":1000,\"currentlyAvailable\":0,\"restoreRate\":50}}}}";
-        public const string KeyedMutation = "mutation RefundCreate($input: RefundInput!, $idempotencyKey: String!) { refundCreate(input: $input) @idempotent(key: $idempotencyKey) { refund { id } userErrors { message } } }";
-        public const string Mutation = "mutation TagsAdd($id: ID!) { tagsAdd(id: $id, tags: [\"a\"]) { userErrors { message } } }";
-        public const string Ok = "{\"data\":{\"shop\":{\"name\":\"x\"}},\"extensions\":{\"cost\":{\"requestedQueryCost\":10,\"throttleStatus\":{\"maximumAvailable\":1000,\"currentlyAvailable\":990,\"restoreRate\":50}}}}";
         public const string OkDrained = "{\"data\":{\"shop\":{\"name\":\"x\"}},\"extensions\":{\"cost\":{\"requestedQueryCost\":100,\"throttleStatus\":{\"maximumAvailable\":1000,\"currentlyAvailable\":0,\"restoreRate\":50}}}}";
         public const string Query = "query ShopName { shop { name } }";
-        public const string Throttled = "{\"errors\":[{\"message\":\"Throttled\",\"extensions\":{\"code\":\"THROTTLED\"}}],\"extensions\":{\"cost\":{\"requestedQueryCost\":100,\"throttleStatus\":{\"maximumAvailable\":1000,\"currentlyAvailable\":0,\"restoreRate\":50}}}}";
+        public const string Mutation = "mutation TagsAdd($id: ID!) { tagsAdd(id: $id, tags: [\"a\"]) { userErrors { message } } }";
+        public const string KeyedMutation = "mutation RefundCreate($input: RefundInput!, $idempotencyKey: String!) { refundCreate(input: $input) @idempotent(key: $idempotencyKey) { refund { id } userErrors { message } } }";
     }
 }

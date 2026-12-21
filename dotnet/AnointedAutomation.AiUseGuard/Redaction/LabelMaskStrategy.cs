@@ -19,17 +19,17 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         }
 
         /// <summary>Writes the redacted label of the match's category.</summary>
-        /// <param name="detection">The match to replace. Not null.</param>
+        /// <param name="match">The match to replace. Not null.</param>
         /// <returns>The label, for example <c>[REDACTED:email]</c>.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="detection"/> is null.</exception>
-        public string Mask(Detection detection)
+        /// <exception cref="ArgumentNullException"><paramref name="match"/> is null.</exception>
+        public string Mask(Detection match)
         {
-            if (detection == null)
+            if (match == null)
             {
-                throw new ArgumentNullException(nameof(detection));
+                throw new ArgumentNullException(nameof(match));
             }
 
-            return "[REDACTED:" + MaskingNames.Lower(detection.category) + "]";
+            return "[REDACTED:" + MaskingNames.Lower(match.category) + "]";
         }
     }
 }

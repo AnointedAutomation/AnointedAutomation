@@ -99,10 +99,19 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             DateTimeOffset now = _clock();
             lock (_gate)
             {
-                Partition? partition = GetPartition(signer, now);
-                if (partition == null)
+                Partition? partition;
+                if (!_partitions.TryGetValue(signer, out partition))
                 {
-                    return false;
+                    if (_partitions.Count >= _maxSigners)
+                    {
+                        DropExpiredSigners(now);
+                        if (_partitions.Count >= _maxSigners)
+                        {
+                            return false;
+                        }
+                    }
+                    partition = new Partition();
+                    _partitions[signer] = partition;
                 }
                 DateTimeOffset existing;
                 if (partition.Seen.TryGetValue(nonce, out existing))
@@ -114,9 +123,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     partition.Seen.Remove(nonce);
                     _count--;
                 }
-                if (!EnsureCapacity(partition, now))
+                if (partition.Seen.Count >= _capacity)
                 {
-                    return false;
+                    Sweep(partition, now);
+                    if (partition.Seen.Count >= _capacity)
+                    {
+                        return false;
+                    }
                 }
                 DateTimeOffset until = expiresAt > now ? expiresAt : now;
                 partition.Seen[nonce] = until;
@@ -147,38 +160,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         }
 
         /// <summary>Removes the expired nonces of one signer; skipped until its earliest nonce has expired.</summary>
-        private bool EnsureCapacity(Partition partition, DateTimeOffset now)
-        {
-            if (partition.Seen.Count >= _capacity)
-            {
-                Sweep(partition, now);
-                if (partition.Seen.Count >= _capacity)
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        private Partition? GetPartition(string signer, DateTimeOffset now)
-        {
-            Partition? partition;
-            if (!_partitions.TryGetValue(signer, out partition))
-            {
-                if (_partitions.Count >= _maxSigners)
-                {
-                    DropExpiredSigners(now);
-                    if (_partitions.Count >= _maxSigners)
-                    {
-                        return null;
-                    }
-                }
-                partition = new Partition();
-                _partitions[signer] = partition;
-            }
-            return partition;
-        }
-
         private void Sweep(Partition partition, DateTimeOffset now)
         {
             if (partition.earliestExpiry > now)
@@ -208,9 +189,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         private sealed class Partition
         {
+            public Dictionary<string, DateTimeOffset> Seen { get; } = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
 
             public DateTimeOffset earliestExpiry { get; set; } = DateTimeOffset.MaxValue;
-            public Dictionary<string, DateTimeOffset> Seen { get; } = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
         }
     }
 }

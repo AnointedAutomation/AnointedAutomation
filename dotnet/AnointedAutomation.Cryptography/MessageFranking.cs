@@ -113,32 +113,40 @@ namespace AnointedAutomation.Cryptography
         /// <param name="serverKey">The 32 byte relay franking key.</param>
         /// <param name="commitment">The commitment the relay stored.</param>
         /// <param name="stamp">The stamp the relay issued.</param>
-        /// <param name="metadata">The stored sender identifiers and receive time.</param>
+        /// <param name="senderUserId">The sender user identifier.</param>
+        /// <param name="senderDeviceId">The sender device identifier.</param>
         /// <param name="messageId">The 16 byte message identifier.</param>
+        /// <param name="serverTimeMs">The stored relay receive time in Unix milliseconds.</param>
         /// <param name="frankingKey">The key the reporter reveals.</param>
         /// <param name="message">The message the reporter reveals.</param>
         /// <returns>True only when both the commitment and the stamp verify.</returns>
-        public static bool VerifyReport(ReadOnlySpan<byte> serverKey, ReadOnlySpan<byte> commitment, ReadOnlySpan<byte> stamp, FrankingMetadata metadata, ReadOnlySpan<byte> messageId, ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
+        public static bool VerifyReport(ReadOnlySpan<byte> serverKey, ReadOnlySpan<byte> commitment, ReadOnlySpan<byte> stamp, string senderUserId, string senderDeviceId, ReadOnlySpan<byte> messageId, long serverTimeMs, ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
         {
             if (serverKey.Length != Length || commitment.Length != Length || stamp.Length != Length || messageId.Length != MessageIdLength || frankingKey.Length != Length)
             {
                 return false;
             }
 
-            if (!IsValidSender(metadata.SenderUserId, metadata.SenderDeviceId))
+            if (senderUserId == null || senderDeviceId == null || IdentityText.IsValidDeviceId(senderDeviceId) == false)
+            {
+                return false;
+            }
+
+            Span<byte> userBuffer = stackalloc byte[255];
+            if (IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out _) == false)
             {
                 return false;
             }
 
             byte[] expectedCommitment = ComputeCommitment(frankingKey, message);
-            if (!CryptographicOperations.FixedTimeEquals(expectedCommitment, commitment))
+            if (CryptographicOperations.FixedTimeEquals(expectedCommitment, commitment) == false)
             {
                 CryptographicOperations.ZeroMemory(expectedCommitment);
                 return false;
             }
 
             CryptographicOperations.ZeroMemory(expectedCommitment);
-            byte[] expectedStamp = BuildStampMessage(commitment, metadata.SenderUserId, metadata.SenderDeviceId, messageId, metadata.ServerTimeMs);
+            byte[] expectedStamp = BuildStampMessage(commitment, senderUserId, senderDeviceId, messageId, serverTimeMs);
             try
             {
                 byte[] computed = HMACSHA256.HashData(serverKey, expectedStamp);
@@ -175,13 +183,13 @@ namespace AnointedAutomation.Cryptography
 
         private static byte[] BuildStampMessage(ReadOnlySpan<byte> commitment, string senderUserId, string senderDeviceId, ReadOnlySpan<byte> messageId, long serverTimeMs)
         {
-            if (!IdentityText.IsValidDeviceId(senderDeviceId))
+            if (IdentityText.IsValidDeviceId(senderDeviceId) == false)
             {
                 throw new ArgumentException("A sender device identifier must be 1 to 128 printable ASCII bytes.", nameof(senderDeviceId));
             }
 
             Span<byte> userBuffer = stackalloc byte[255];
-            if (!IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out int userLength))
+            if (IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out int userLength) == false)
             {
                 throw new ArgumentException("A sender user identifier must be 1 to 255 UTF-8 bytes.", nameof(senderUserId));
             }
@@ -214,7 +222,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (!built)
+                if (built == false)
                 {
                     CryptographicOperations.ZeroMemory(message);
                 }
@@ -238,17 +246,6 @@ namespace AnointedAutomation.Cryptography
             {
                 CryptographicOperations.ZeroMemory(input);
             }
-        }
-
-        private static bool IsValidSender(string senderUserId, string senderDeviceId)
-        {
-            if (senderUserId == null || senderDeviceId == null || !IdentityText.IsValidDeviceId(senderDeviceId))
-            {
-                return false;
-            }
-
-            Span<byte> userBuffer = stackalloc byte[255];
-            return IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out _);
         }
     }
 }

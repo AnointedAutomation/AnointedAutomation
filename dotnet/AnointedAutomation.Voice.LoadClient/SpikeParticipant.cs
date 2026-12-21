@@ -8,7 +8,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Voice.LoadClient
 {
@@ -18,11 +18,11 @@ namespace AnointedAutomation.Voice.LoadClient
     /// </summary>
     internal sealed class SpikeParticipant : IDisposable
     {
-        private readonly Dictionary<string, long> _firstArrival = new Dictionary<string, long>(StringComparer.Ordinal);
-        private readonly Dictionary<string, long> _lastArrival = new Dictionary<string, long>(StringComparer.Ordinal);
-        private readonly List<double> _latencies = new List<double>();
         private readonly object _lock = new object();
+        private readonly List<double> _latencies = new List<double>();
         private readonly Dictionary<string, long> _received = new Dictionary<string, long>(StringComparer.Ordinal);
+        private readonly Dictionary<string, long> _lastArrival = new Dictionary<string, long>(StringComparer.Ordinal);
+        private readonly Dictionary<string, long> _firstArrival = new Dictionary<string, long>(StringComparer.Ordinal);
         private long _gapsOver200Ms;
         private volatile bool _paused;
         private Task? _receiveTask;
@@ -33,21 +33,23 @@ namespace AnointedAutomation.Voice.LoadClient
             Client = client;
         }
 
-        internal VoiceClient Client { get; }
+        internal string UserId { get; }
 
-        internal long ClosedAtTicks { get; private set; }
+        internal VoiceClient Client { get; }
 
         internal VoiceCloseReason ClosedReason { get; private set; }
 
-        internal long GapsOver200Ms
-        {
-            get { return Interlocked.Read(ref _gapsOver200Ms); }
-        }
+        internal long ClosedAtTicks { get; private set; }
 
         internal bool Paused
         {
             get { return _paused; }
             set { _paused = value; }
+        }
+
+        internal void StartReceiving(CancellationToken cancellationToken)
+        {
+            _receiveTask = ReceiveLoopAsync(cancellationToken);
         }
 
         internal Task ReceiveTask
@@ -60,40 +62,6 @@ namespace AnointedAutomation.Voice.LoadClient
                 }
                 return _receiveTask;
             }
-        }
-
-        internal string UserId { get; }
-
-        public void Dispose()
-        {
-            Client.Dispose();
-        }
-
-        internal long FirstArrivalFrom(string senderId)
-        {
-            lock (_lock)
-            {
-                long ticks;
-                return _firstArrival.TryGetValue(senderId, out ticks) ? ticks : 0;
-            }
-        }
-
-        internal long ReceivedFrom(string senderId)
-        {
-            lock (_lock)
-            {
-                long count;
-                return _received.TryGetValue(senderId, out count) ? count : 0;
-            }
-        }
-
-        internal void ResetGaps()
-        {
-            lock (_lock)
-            {
-                _lastArrival.Clear();
-            }
-            Interlocked.Exchange(ref _gapsOver200Ms, 0);
         }
 
         internal async Task SendLoopAsync(int frameBytes, TimeSpan duration, CancellationToken cancellationToken)
@@ -111,11 +79,6 @@ namespace AnointedAutomation.Voice.LoadClient
             }
         }
 
-        internal void StartReceiving(CancellationToken cancellationToken)
-        {
-            _receiveTask = ReceiveLoopAsync(cancellationToken);
-        }
-
         internal double[] TakeLatencies()
         {
             lock (_lock)
@@ -123,6 +86,24 @@ namespace AnointedAutomation.Voice.LoadClient
                 double[] copy = _latencies.ToArray();
                 _latencies.Clear();
                 return copy;
+            }
+        }
+
+        internal long ReceivedFrom(string senderId)
+        {
+            lock (_lock)
+            {
+                long count;
+                return _received.TryGetValue(senderId, out count) ? count : 0;
+            }
+        }
+
+        internal long FirstArrivalFrom(string senderId)
+        {
+            lock (_lock)
+            {
+                long ticks;
+                return _firstArrival.TryGetValue(senderId, out ticks) ? ticks : 0;
             }
         }
 
@@ -137,6 +118,20 @@ namespace AnointedAutomation.Voice.LoadClient
                 }
                 return total;
             }
+        }
+
+        internal long GapsOver200Ms
+        {
+            get { return Interlocked.Read(ref _gapsOver200Ms); }
+        }
+
+        internal void ResetGaps()
+        {
+            lock (_lock)
+            {
+                _lastArrival.Clear();
+            }
+            Interlocked.Exchange(ref _gapsOver200Ms, 0);
         }
 
         private async Task ReceiveLoopAsync(CancellationToken cancellationToken)
@@ -166,7 +161,23 @@ namespace AnointedAutomation.Voice.LoadClient
                     }
                     long sent = BinaryPrimitives.ReadInt64BigEndian(buffer.AsSpan(frame.OpusOffset, 8));
                     double ms = (now - sent) * 1000.0 / Stopwatch.Frequency;
-                    RecordArrival(frame.SenderId, now, gapTicks, ms);
+                    lock (_lock)
+                    {
+                        _latencies.Add(ms);
+                        long count;
+                        _received.TryGetValue(frame.SenderId, out count);
+                        _received[frame.SenderId] = count + 1;
+                        if (count == 0)
+                        {
+                            _firstArrival[frame.SenderId] = now;
+                        }
+                        long last;
+                        if (_lastArrival.TryGetValue(frame.SenderId, out last) && now - last > gapTicks)
+                        {
+                            Interlocked.Increment(ref _gapsOver200Ms);
+                        }
+                        _lastArrival[frame.SenderId] = now;
+                    }
                 }
             }
             catch (OperationCanceledException ex)
@@ -181,25 +192,9 @@ namespace AnointedAutomation.Voice.LoadClient
             }
         }
 
-        private void RecordArrival(string senderId, long now, long gapTicks, double ms)
+        public void Dispose()
         {
-            lock (_lock)
-            {
-                _latencies.Add(ms);
-                long count;
-                _received.TryGetValue(senderId, out count);
-                _received[senderId] = count + 1;
-                if (count == 0)
-                {
-                    _firstArrival[senderId] = now;
-                }
-                long last;
-                if (_lastArrival.TryGetValue(senderId, out last) && now - last > gapTicks)
-                {
-                    Interlocked.Increment(ref _gapsOver200Ms);
-                }
-                _lastArrival[senderId] = now;
-            }
+            Client.Dispose();
         }
     }
 }

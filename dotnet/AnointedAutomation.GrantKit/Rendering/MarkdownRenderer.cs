@@ -61,13 +61,6 @@ namespace AnointedAutomation.GrantKit.Rendering
             builder.Append('\n').Append("### Over limit").Append('\n').Append('\n');
             ReportText.AppendIdList(builder, summary.OverLimitIds, "- ", "- none");
 
-            WriteDetails(builder, summary);
-
-            return builder.ToString();
-        }
-
-        private static void WriteDetails(StringBuilder builder, ReportSummary summary)
-        {
             builder.Append('\n').Append("### Limits").Append('\n').Append('\n');
             if (summary.Limits.Count == 0)
             {
@@ -119,6 +112,8 @@ namespace AnointedAutomation.GrantKit.Rendering
                     builder.Append("- ").Append(summary.Findings[i].ToString()).Append('\n');
                 }
             }
+
+            return builder.ToString();
         }
     }
 }

@@ -7,7 +7,7 @@
 // every row to the sink, which decides whether and how to log it. No row ever carries the access token.
 
 using System;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Shopify.GraphQL
 {

@@ -268,7 +268,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         private static MongoBulkWriteException<MongoTestDoc> BulkFailure(int batchSize, int failedIndex, int unprocessed = 0)
         {
             ConstructorInfo errorCtor = typeof(BulkWriteError).GetConstructors(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance)[0];
-            object?[] errorArgs = errorCtor.GetParameters().Select(p => ErrorArgument(p, failedIndex)).ToArray();
+            object?[] errorArgs = errorCtor.GetParameters().Select(p => p.ParameterType == typeof(int) && string.Equals(p.Name, "index", StringComparison.Ordinal) ? (object)failedIndex
+                : p.ParameterType == typeof(int) ? 11000
+                : p.ParameterType == typeof(string) ? "duplicate key"
+                : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray();
             BulkWriteError error = (BulkWriteError)errorCtor.Invoke(errorArgs);
             ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(), new DnsEndPoint("localhost", 27017)));
             List<WriteModel<MongoTestDoc>> processed = Models(batchSize);
@@ -282,20 +285,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             cursor.Setup(c => c.MoveNextAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
             cursor.Setup(c => c.MoveNext(It.IsAny<CancellationToken>())).Returns(false);
             return cursor;
-        }
-
-        private static object? ErrorArgument(ParameterInfo parameter, int failedIndex)
-        {
-            Type type = parameter.ParameterType;
-            if (type == typeof(int))
-            {
-                return string.Equals(parameter.Name, "index", StringComparison.Ordinal) ? failedIndex : 11000;
-            }
-            if (type == typeof(string))
-            {
-                return "duplicate key";
-            }
-            return type.IsValueType ? Activator.CreateInstance(type) : null;
         }
 
         private static List<WriteModel<MongoTestDoc>> Models(int n)

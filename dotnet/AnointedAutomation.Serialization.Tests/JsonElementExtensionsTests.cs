@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
-using AnointedAutomation.Logging;
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Serialization.Json;
 using Xunit;
 
@@ -419,7 +419,7 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.Equal(DateTimeKind.Utc, Assert.NotNull(fromSecs).Kind);
 
             DateTime? fromIso = P("{\"created\":\"1700000000\",\"created_at\":\"2020-01-01T05:00:00+05:00\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at");
-            Assert.Equal(new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), fromIso);
+            Assert.Equal(new DateTime(2020, 1, 1, 0, 0, 0), fromIso);
             Assert.Equal(DateTimeKind.Utc, Assert.NotNull(fromIso).Kind);
 
             Assert.Null(P("{\"created\":1.5,\"created_at\":\"nope\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at"));

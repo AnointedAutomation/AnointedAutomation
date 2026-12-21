@@ -15,8 +15,8 @@ namespace AnointedAutomation.Repository.Mongo
     /// </summary>
     public static class BsonClassMapRegistrar
     {
-        private static readonly object _lock = new object();
         private static bool _isRegistered = false;
+        private static readonly object _lock = new object();
 
         /// <summary>
         /// Registers all BSON class maps for the AnointedAutomation.Objects hierarchy.
@@ -40,23 +40,6 @@ namespace AnointedAutomation.Repository.Mongo
                 RegisterUserClassMaps();
 
                 _isRegistered = true;
-            }
-        }
-
-        /// <summary>
-        /// Registers a derived user class with BSON class maps.
-        /// Call this after <see cref="RegisterClassMaps"/> for each derived user type.
-        /// </summary>
-        /// <typeparam name="T">The derived user type.</typeparam>
-        public static void RegisterDerivedUser<T>() where T : User
-        {
-            if (!BsonClassMap.IsClassMapRegistered(typeof(T)))
-            {
-                BsonClassMap.RegisterClassMap<T>(cm =>
-                {
-                    cm.AutoMap();
-                    cm.SetIgnoreExtraElements(true);
-                });
             }
         }
 
@@ -114,6 +97,23 @@ namespace AnointedAutomation.Repository.Mongo
                     cm.SetIsRootClass(true);
                     cm.SetIgnoreExtraElements(true);
                     cm.MapIdMember(x => x.UserId);
+                });
+            }
+        }
+
+        /// <summary>
+        /// Registers a derived user class with BSON class maps.
+        /// Call this after <see cref="RegisterClassMaps"/> for each derived user type.
+        /// </summary>
+        /// <typeparam name="T">The derived user type.</typeparam>
+        public static void RegisterDerivedUser<T>() where T : User
+        {
+            if (!BsonClassMap.IsClassMapRegistered(typeof(T)))
+            {
+                BsonClassMap.RegisterClassMap<T>(cm =>
+                {
+                    cm.AutoMap();
+                    cm.SetIgnoreExtraElements(true);
                 });
             }
         }

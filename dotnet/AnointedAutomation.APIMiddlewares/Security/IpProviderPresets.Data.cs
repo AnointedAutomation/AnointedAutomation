@@ -17,6 +17,18 @@ namespace AnointedAutomation.APIMiddleware.Security
             "2a06:98c0::/29", "2c0f:f248::/32",
         };
 
+        // Source: https://api.fastly.com/public-ip-list
+        // Fetched: 2026-11-02 UTC. Fastly public IP list (addresses and ipv6_addresses).
+        private static readonly string[] FastlyRanges = new string[]
+        {
+            "23.235.32.0/20", "43.249.72.0/22", "90.98.0.0/17", "90.98.128.0/18",
+            "103.244.50.0/24", "103.245.222.0/23", "103.245.224.0/24", "104.156.80.0/20",
+            "140.248.64.0/18", "140.248.128.0/17", "146.75.0.0/17", "151.101.0.0/16",
+            "157.52.64.0/18", "167.82.0.0/17", "167.82.128.0/20", "167.82.160.0/20",
+            "167.82.224.0/20", "172.111.64.0/18", "185.31.16.0/22", "199.27.72.0/21",
+            "199.232.0.0/16", "2a04:4e40::/32", "2a04:4e42::/31", "2a04:4e44::/32",
+        };
+
         // Source: https://ip-ranges.amazonaws.com/ip-ranges.json (service CLOUDFRONT, ip_prefix and ipv6_prefix)
         // Fetched: 2026-11-02 UTC. AWS syncToken 1793582825. The CLOUDFRONT service list is every CloudFront address, including the global edge network.
         private static readonly string[] CloudFrontRanges = new string[]
@@ -86,16 +98,5 @@ namespace AnointedAutomation.APIMiddleware.Security
             "2600:f0f0:601::/48", "2600:f0f0:602::/47",
         };
 
-        // Source: https://api.fastly.com/public-ip-list
-        // Fetched: 2026-11-02 UTC. Fastly public IP list (addresses and ipv6_addresses).
-        private static readonly string[] FastlyRanges = new string[]
-        {
-            "23.235.32.0/20", "43.249.72.0/22", "90.98.0.0/17", "90.98.128.0/18",
-            "103.244.50.0/24", "103.245.222.0/23", "103.245.224.0/24", "104.156.80.0/20",
-            "140.248.64.0/18", "140.248.128.0/17", "146.75.0.0/17", "151.101.0.0/16",
-            "157.52.64.0/18", "167.82.0.0/17", "167.82.128.0/20", "167.82.160.0/20",
-            "167.82.224.0/20", "172.111.64.0/18", "185.31.16.0/22", "199.27.72.0/21",
-            "199.232.0.0/16", "2a04:4e40::/32", "2a04:4e42::/31", "2a04:4e44::/32",
-        };
     }
 }

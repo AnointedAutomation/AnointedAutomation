@@ -12,25 +12,19 @@ namespace AnointedAutomation.Search.Index
     /// <summary>How a text field is indexed and scored. Every property is required.</summary>
     public sealed class TextFieldOptions
     {
-        /// <summary>BM25 length normalization, 0 to 1 (Lucene/tantivy default 0.75).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public required decimal B { get; init; }
-
         /// <summary>Multiplier on this field's BM25 score (Lucene BoostQuery).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public required decimal Boost { get; init; }
 
-        /// <summary>BM25 term frequency saturation (Lucene/tantivy default 1.2).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public required decimal K1 { get; init; }
-
         /// <summary>Keep word positions (phrase queries read them).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public required bool Positions { get; init; }
 
-        internal void Validate(string field) => ValidateScoring(field, Boost, K1, B);
+        /// <summary>BM25 term frequency saturation (Lucene/tantivy default 1.2).</summary>
+        public required decimal K1 { get; init; }
 
-        private static void ValidateScoring(string field, decimal Boost, decimal K1, decimal B)
+        /// <summary>BM25 length normalization, 0 to 1 (Lucene/tantivy default 0.75).</summary>
+        public required decimal B { get; init; }
+
+        internal void Validate(string field)
         {
             if (Boost <= 0m)
             {

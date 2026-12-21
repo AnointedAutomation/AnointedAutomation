@@ -135,7 +135,25 @@ namespace AnointedAutomation.A11yAudit.Tests
                     Assert.NotEmpty(row.Rules);
                 }
 
-                AssertRuleCoverage(row, byId);
+                for (int r = 0; r < row.Rules.Count; r++)
+                {
+                    A11yRule? rule;
+                    if (!byId.TryGetValue(row.Rules[r], out rule))
+                    {
+                        throw new InvalidOperationException(
+                            "The criterion '" + row.Criterion + "' names the unknown rule '" + row.Rules[r] + "'.");
+                    }
+
+                    bool testsCriterion = false;
+                    for (int c = 0; c < rule.Criteria.Count; c++)
+                    {
+                        if (string.Equals(rule.Criteria[c], row.Criterion, StringComparison.Ordinal))
+                        {
+                            testsCriterion = true;
+                        }
+                    }
+                    Assert.True(testsCriterion, "The rule '" + rule.Id + "' does not test '" + row.Criterion + "'.");
+                }
             }
 
             for (int i = 0; i < rules.Count; i++)
@@ -280,29 +298,6 @@ namespace AnointedAutomation.A11yAudit.Tests
 
             Assert.Equal(inOrder, reversed);
             Assert.Equal(inOrder, shuffled);
-        }
-
-        private static void AssertRuleCoverage(CoverageRow row, IReadOnlyDictionary<string, A11yRule> byId)
-        {
-            for (int r = 0; r < row.Rules.Count; r++)
-            {
-                A11yRule? rule;
-                if (!byId.TryGetValue(row.Rules[r], out rule))
-                {
-                    throw new InvalidOperationException(
-                        "The criterion '" + row.Criterion + "' names the unknown rule '" + row.Rules[r] + "'.");
-                }
-
-                bool testsCriterion = false;
-                for (int c = 0; c < rule.Criteria.Count; c++)
-                {
-                    if (string.Equals(rule.Criteria[c], row.Criterion, StringComparison.Ordinal))
-                    {
-                        testsCriterion = true;
-                    }
-                }
-                Assert.True(testsCriterion, "The rule '" + rule.Id + "' does not test '" + row.Criterion + "'.");
-            }
         }
 
         /// <summary>Orders two page results by their URL, ordinal.</summary>

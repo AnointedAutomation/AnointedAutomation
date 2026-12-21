@@ -2,7 +2,6 @@
 
 using System;
 using System.Globalization;
-using System.Numerics;
 
 namespace AnointedAutomation.Algorithms.Cli
 {
@@ -24,9 +23,20 @@ namespace AnointedAutomation.Algorithms.Cli
         /// <exception cref="InvalidOperationException">The type cannot cross a command line.</exception>
         internal static object Convert(string raw, Type type, string parameterName)
         {
-            ArgumentNullException.ThrowIfNull(raw);
-            ArgumentNullException.ThrowIfNull(type);
-            ArgumentNullException.ThrowIfNull(parameterName);
+            if (raw == null)
+            {
+                throw new ArgumentNullException(nameof(raw));
+            }
+
+            if (type == null)
+            {
+                throw new ArgumentNullException(nameof(type));
+            }
+
+            if (parameterName == null)
+            {
+                throw new ArgumentNullException(nameof(parameterName));
+            }
 
             // A string is taken as it was typed, so a word that looks like a number stays a word.
             if (type == typeof(string))
@@ -34,10 +44,58 @@ namespace AnointedAutomation.Algorithms.Cli
                 return raw;
             }
 
-            object? value = ParseValue(raw, type);
-            if (value != null)
+            if (type == typeof(long))
             {
-                return value;
+                long number;
+                if (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
+                {
+                    return number;
+                }
+            }
+            else if (type == typeof(int))
+            {
+                int number;
+                if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
+                {
+                    return number;
+                }
+            }
+            else if (type == typeof(double))
+            {
+                double number;
+                if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out number))
+                {
+                    return number;
+                }
+            }
+            else if (type == typeof(decimal))
+            {
+                decimal number;
+                if (decimal.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out number))
+                {
+                    return number;
+                }
+            }
+            else if (type == typeof(bool))
+            {
+                bool flag;
+                if (bool.TryParse(raw, out flag))
+                {
+                    return flag;
+                }
+            }
+            else if (type == typeof(int[]))
+            {
+                int[]? numbers = ParseIntArray(raw);
+                if (numbers != null)
+                {
+                    return numbers;
+                }
+            }
+            else
+            {
+                throw new InvalidOperationException(
+                    "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
             }
 
             throw new FormatException(
@@ -53,7 +111,10 @@ namespace AnointedAutomation.Algorithms.Cli
         /// <exception cref="InvalidOperationException">The type has no keyword this tool reads.</exception>
         internal static string TypeName(Type type)
         {
-            ArgumentNullException.ThrowIfNull(type);
+            if (type == null)
+            {
+                throw new ArgumentNullException(nameof(type));
+            }
 
             if (type == typeof(long))
             {
@@ -130,47 +191,6 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             return numbers;
-        }
-
-        private static object? ParseNumber<T>(string raw, NumberStyles style) where T : struct, INumberBase<T>
-        {
-            return T.TryParse(raw, style, CultureInfo.InvariantCulture, out T value) ? value : null;
-        }
-
-        private static object? ParseValue(string raw, Type type)
-        {
-            if (type == typeof(long))
-            {
-                return ParseNumber<long>(raw, NumberStyles.Integer);
-            }
-
-            if (type == typeof(int))
-            {
-                return ParseNumber<int>(raw, NumberStyles.Integer);
-            }
-
-            if (type == typeof(double))
-            {
-                return ParseNumber<double>(raw, NumberStyles.Float);
-            }
-
-            if (type == typeof(decimal))
-            {
-                return ParseNumber<decimal>(raw, NumberStyles.Float);
-            }
-
-            if (type == typeof(bool))
-            {
-                return bool.TryParse(raw, out bool value) ? value : null;
-            }
-
-            if (type == typeof(int[]))
-            {
-                return ParseIntArray(raw);
-            }
-
-            throw new InvalidOperationException(
-                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
         }
     }
 }

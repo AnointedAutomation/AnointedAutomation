@@ -1,9 +1,5 @@
 # Changelog: AnointedAutomation.AiUseGuard
 
-## 2.0.0
-
-Pass PolicyIdentity to PolicyOptions and PolicyIntroduction to PolicyText. Use named properties and recompile callers.
-
 ## 1.0.0
 
 First release: prompt-side redaction of personal and sensitive values, with a hashed audit log and a Markdown AI-use

@@ -36,28 +36,22 @@ namespace AnointedAutomation.Reconciliation
             Totals = totals;
         }
 
-        /// <summary>Gets the ambiguous sets: connected groups with more than one possible pair, nothing assigned, sorted by their ids.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public IReadOnlyList<AmbiguousSet> Ambiguous { get; }
-
-        /// <summary>Gets the conflicts: one per bucket whose leftover records could pair with none, sorted by their ids.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public IReadOnlyList<ReconConflict> Conflicts { get; }
-
         /// <summary>Gets the matched pairs, sorted by <see cref="MatchedPair.LeftId"/> ordinally.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<MatchedPair> Matched { get; }
 
-        /// <summary>Gets the totals of every currency that appears on either side, sorted by currency ordinally.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public IReadOnlyList<CurrencyTotals> Totals { get; }
-
         /// <summary>Gets the left ids that reached no right record, sorted ordinally.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> UnmatchedLeft { get; }
 
         /// <summary>Gets the right ids that reached no left record, sorted ordinally.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<string> UnmatchedRight { get; }
+
+        /// <summary>Gets the conflicts: one per bucket whose leftover records could pair with none, sorted by their ids.</summary>
+        public IReadOnlyList<ReconConflict> Conflicts { get; }
+
+        /// <summary>Gets the ambiguous sets: connected groups with more than one possible pair, nothing assigned, sorted by their ids.</summary>
+        public IReadOnlyList<AmbiguousSet> Ambiguous { get; }
+
+        /// <summary>Gets the totals of every currency that appears on either side, sorted by currency ordinally.</summary>
+        public IReadOnlyList<CurrencyTotals> Totals { get; }
     }
 }

@@ -2,11 +2,10 @@
 
 // Edited by Takeria Thompson
 using System;
-using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 
-namespace AnointedAutomation.Logging
+namespace AnointedAutomation.Optimization.Logging
 {
     /// <summary>
     /// Test helper that records every <see cref="LogMessage"/> created in the current async flow while it is open.
@@ -59,8 +58,14 @@ namespace AnointedAutomation.Logging
             {
                 throw new ArgumentNullException(nameof(fragment));
             }
-            return OfLevel(messageType).Any(log =>
-                log.Message != null && log.Message.IndexOf(fragment, StringComparison.Ordinal) >= 0);
+            foreach (LogMessage log in OfLevel(messageType))
+            {
+                if (log.Message != null && log.Message.IndexOf(fragment, StringComparison.Ordinal) >= 0)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>

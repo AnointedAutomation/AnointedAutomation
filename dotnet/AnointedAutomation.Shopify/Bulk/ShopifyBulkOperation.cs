@@ -15,27 +15,23 @@ namespace AnointedAutomation.Shopify.Bulk
         string? Url, string? PartialDataUrl)
     {
         /// <summary>Status values.</summary>
-        public const string Canceled = "CANCELED", Canceling = "CANCELING", Completed = "COMPLETED", Created = "CREATED",
-            Expired = "EXPIRED", Failed = "FAILED", Running = "RUNNING";
+        public const string Created = "CREATED", Running = "RUNNING", Canceling = "CANCELING", Completed = "COMPLETED",
+            Failed = "FAILED", Canceled = "CANCELED", Expired = "EXPIRED";
 
         /// <summary>True while Shopify is still working (CREATED, RUNNING, CANCELING).</summary>
         public bool IsActive => Is(Created) || Is(Running) || Is(Canceling);
 
+        /// <summary>True once the operation ended in any way.</summary>
+        public bool IsTerminal => !IsActive;
+
         /// <summary>True when the operation COMPLETED.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [Newtonsoft.Json.JsonProperty(Order = 2)]
         public bool IsCompleted => Is(Completed);
 
-        /// <summary>True once the operation ended in any way.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [Newtonsoft.Json.JsonProperty(Order = 1)]
-        public bool IsTerminal => !IsActive;
+        private bool Is(string status) => string.Equals(Status, status, StringComparison.Ordinal);
 
         /// <summary>Where the result JSONL is: url when COMPLETED, else partialDataUrl (lines that ran before a failure
         /// or cancel), else url. Null when there is no file (e.g. nothing matched).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [Newtonsoft.Json.JsonProperty(Order = 3)]
-        public string? ResultUrl => IsCompleted || string.IsNullOrEmpty(PartialDataUrl) ? Url : PartialDataUrl;
+        public string? ResultUrl => IsCompleted ? Url : (!string.IsNullOrEmpty(PartialDataUrl) ? PartialDataUrl : Url);
 
         /// <summary>Read one BulkOperation object. Returns null for a JSON null (no operation); throws when the object
         /// has no id or status.</summary>
@@ -67,7 +63,5 @@ namespace AnointedAutomation.Shopify.Bulk
             return new ShopifyBulkOperation(id, ShopifyStagedUploads.Str(op, "type"), status, ShopifyStagedUploads.Str(op, "errorCode"),
                 count, ShopifyStagedUploads.Str(op, "url"), ShopifyStagedUploads.Str(op, "partialDataUrl"));
         }
-
-        private bool Is(string status) => string.Equals(Status, status, StringComparison.Ordinal);
     }
 }
