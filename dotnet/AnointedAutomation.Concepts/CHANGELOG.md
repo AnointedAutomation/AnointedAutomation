@@ -1,6 +1,8 @@
 # Changelog: AnointedAutomation.Concepts
 
 ## 5.0.0
+Breaking changes. Implement IBehaviorNode and IConcept instead of inheriting the old abstract contracts. Call InterpretationParser.Parse and FreeTextAnswerParser.Parse statically. Omit parser arguments from both reasoners and catch InterpretationRejectedException.
+
 
 Recompile callers and migrate three constructor argument groups.
 

@@ -133,7 +133,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         {
             (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Message("Sure! Here is my answer: it is wrong."));
 
-            await Assert.ThrowsAsync<InterpretationRejected>(() => Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None));
+            await Assert.ThrowsAsync<InterpretationRejectedException>(() => Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None));
             Assert.Single(handler.Requests);
         }
 
@@ -341,7 +341,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 
         private static LanguageReasoner Reasoner(ILanguageModel model)
         {
-            return new LanguageReasoner(model, new InterpretationParser(), TimeProvider.System);
+            return new LanguageReasoner(model, TimeProvider.System);
         }
     }
 }

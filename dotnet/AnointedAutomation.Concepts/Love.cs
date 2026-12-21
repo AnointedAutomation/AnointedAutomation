@@ -40,7 +40,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         public const int MaxCompleteness = 17;
 
-        private BehaviorNode? behavior;
+        private IBehaviorNode? behavior;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="Love"/> class. Virtues default to their
@@ -523,7 +523,7 @@ namespace AnointedAutomation.Concepts
         /// order (normally a <see cref="Selector"/> of <see cref="Sequence"/>s ending in a fallback
         /// <see cref="Deed"/>). Called once, lazily, on the first <see cref="Decide(Situation)"/>.
         /// </summary>
-        /// <returns>The root <see cref="BehaviorNode"/> of this love's decision tree.</returns>
-        protected abstract BehaviorNode BuildBehavior();
+        /// <returns>The root <see cref="IBehaviorNode"/> of this love's decision tree.</returns>
+        protected abstract IBehaviorNode BuildBehavior();
     }
 }

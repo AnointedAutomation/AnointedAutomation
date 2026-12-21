@@ -62,7 +62,7 @@ namespace AnointedAutomation.Concepts
         /// wins, and a patient, kind deed catches every situation no branch matched.
         /// </summary>
         /// <returns>The root of agape's decision tree.</returns>
-        protected override BehaviorNode BuildBehavior()
+        protected override IBehaviorNode BuildBehavior()
         {
             return new Selector(
                 new Sequence(Condition.For(new Grievance()), new Deed(Forgive())),

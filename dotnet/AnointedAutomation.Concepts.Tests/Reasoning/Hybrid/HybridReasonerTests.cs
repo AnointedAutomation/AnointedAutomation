@@ -116,11 +116,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
         {
             var kit = new Kit();
             var badModel = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-bad-truth.json"));
-            var badLanguage = new LanguageReasoner(badModel, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
+            var badLanguage = new LanguageReasoner(badModel, new CanonKit.FixedClock(CanonKit.Now));
             var reasoner = new HybridReasoner(CanonKit.Reasoner(), badLanguage, kit.Ledger, Alice);
 
-            await Assert.ThrowsAsync<InterpretationRejected>(() => reasoner.Ask(Unsettled(), CancellationToken.None));
-            await Assert.ThrowsAsync<InterpretationRejected>(() => reasoner.Ask(Unsettled(), CancellationToken.None));
+            await Assert.ThrowsAsync<InterpretationRejectedException>(() => reasoner.Ask(Unsettled(), CancellationToken.None));
+            await Assert.ThrowsAsync<InterpretationRejectedException>(() => reasoner.Ask(Unsettled(), CancellationToken.None));
 
             Assert.Equal(2, badModel.Prompts.Count);
             Assert.Equal(0, (await kit.Ledger.List(Alice, 0, 10, CancellationToken.None)).Total);
@@ -328,7 +328,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             public Kit()
             {
                 Model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
-                Language = new LanguageReasoner(Model, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
+                Language = new LanguageReasoner(Model, new CanonKit.FixedClock(CanonKit.Now));
                 Store = new InMemoryInterpretationStore();
                 Ledger = new InterpretationLedger(Store, new OwnerOnlyPolicy(Owner), new CanonKit.FixedClock(CanonKit.Now));
             }
@@ -348,7 +348,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
 
             public HybridReasoner With(ILanguageModel model, OwnerScope owner)
             {
-                var language = new LanguageReasoner(model, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
+                var language = new LanguageReasoner(model, new CanonKit.FixedClock(CanonKit.Now));
                 return new HybridReasoner(CanonKit.Reasoner(), language, Ledger, owner);
             }
         }

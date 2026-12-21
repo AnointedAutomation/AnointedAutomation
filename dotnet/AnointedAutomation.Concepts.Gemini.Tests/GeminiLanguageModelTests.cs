@@ -161,7 +161,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
         {
             (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Success("Sure! Here is my answer: it is wrong."));
 
-            await Assert.ThrowsAsync<InterpretationRejected>(() => Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None));
+            await Assert.ThrowsAsync<InterpretationRejectedException>(() => Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None));
             Assert.Single(handler.Requests);
         }
 
@@ -439,7 +439,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
 
         private static LanguageReasoner Reasoner(ILanguageModel model)
         {
-            return new LanguageReasoner(model, new InterpretationParser(), TimeProvider.System);
+            return new LanguageReasoner(model, TimeProvider.System);
         }
 
         private static void Remove(JsonNode node, string name)

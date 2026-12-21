@@ -7,7 +7,7 @@
 namespace AnointedAutomation.Concepts
 {
     /// <summary>
-    /// The outcome of evaluating a <see cref="BehaviorNode"/>: whether it succeeded, and the
+    /// The outcome of evaluating a <see cref="IBehaviorNode"/>: whether it succeeded, and the
     /// <see cref="LoveAction"/> it produced (if any).
     /// </summary>
     public class BehaviorResult
