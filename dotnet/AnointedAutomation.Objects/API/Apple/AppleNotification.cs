@@ -71,7 +71,7 @@ namespace AnointedAutomation.Objects.Apple
         /// <summary>Whether the email is a private relay address, sent as a bool or a "true"/"false" string.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         [JsonProperty("is_private_email", Order = 4)]
-        [JsonConverter(typeof(StringOrBoolConverter))]
+        [JsonConverter(typeof(AnointedAutomation.Serialization.Newtonsoft.StringOrBoolConverter))]
         public bool? IsPrivateEmail { get; set; }
 
         /// <summary>Apple's team-scoped user id, the same <c>sub</c> as the identity token.</summary>

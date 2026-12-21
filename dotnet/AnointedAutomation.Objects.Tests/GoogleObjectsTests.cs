@@ -80,7 +80,7 @@ namespace AnointedAutomation.Objects.Tests
             User user = new User
             {
                 Email = "user@example.com",
-                SSO = new SSO
+                SSO = new Sso
                 {
                     Google = new GoogleObjects(
                         new GoogleTokenInfo { sub = "google-123", email = "user@example.com" },

@@ -2,6 +2,8 @@
 
 ## 6.0.0
 
+Breaking changes. Use the Sso type for User.SSO, bind PayeeInfo members as properties, and reference AnointedAutomation.Serialization.Newtonsoft.StringOrBoolConverter directly. Recompile consumers.
+
 Legacy formatter serialization via `[Serializable]` is retired for User, Address, Contact, Dispute,
 PaymentCustomer, PaymentIntent, Product, Purchase, Refund, Subscription and SubscriptionUsage.
 Migrate any persisted formatter data before upgrading. JSON and BSON remain supported.

@@ -128,7 +128,7 @@ namespace AnointedAutomation.Objects.Account
             List<IPInfo>? ipAddresses,
             bool isBanned,
             System.DateTime lastActiveDate,
-            SSO? sso,
+            Sso? sso,
             string? meta,
             string? password,
             Profile? profile,
@@ -217,7 +217,7 @@ namespace AnointedAutomation.Objects.Account
             List<IPInfo>? ipAddresses,
             bool isBanned,
             System.DateTime lastActiveDate,
-            SSO? sso,
+            Sso? sso,
             string? meta,
             string? password,
             Profile? profile,
@@ -457,7 +457,7 @@ namespace AnointedAutomation.Objects.Account
         [System.Text.Json.Serialization.JsonPropertyOrder(13)]
         [Newtonsoft.Json.JsonProperty(Order = 13)]
         [DataMember]
-        public SSO? SSO { get; set; }
+        public Sso? SSO { get; set; }
 
         /// <summary>
         /// Gets or sets the total time the user has spent online.

@@ -28,12 +28,12 @@ namespace AnointedAutomation.Objects.Account
     /// The property that carries it is <c>User.SSO</c> and its BSON element key is <c>SSO</c>.
     /// </summary>
     [System.Serializable]
-    public class SSO
+    public class Sso
     {
         /// <summary>
-        /// Initializes a new instance of the <see cref="SSO"/> class.
+        /// Initializes a new instance of the <see cref="Sso"/> class.
         /// </summary>
-        public SSO()
+        public Sso()
         { }
 
         /// <summary>The user's Login with Amazon identity (the customer profile), null if never linked.</summary>

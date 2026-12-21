@@ -44,7 +44,7 @@ namespace AnointedAutomation.Objects.Apple
         /// <summary>Whether Apple verified the email.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(11)]
         [JsonProperty("email_verified", Order = 11)]
-        [JsonConverter(typeof(StringOrBoolConverter))]
+        [JsonConverter(typeof(AnointedAutomation.Serialization.Newtonsoft.StringOrBoolConverter))]
         public bool? EmailVerified { get; set; }
 
         /// <summary>Expiry, epoch seconds.</summary>
@@ -60,7 +60,7 @@ namespace AnointedAutomation.Objects.Apple
         /// <summary>Whether the email is an Apple private-relay address.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(12)]
         [JsonProperty("is_private_email", Order = 12)]
-        [JsonConverter(typeof(StringOrBoolConverter))]
+        [JsonConverter(typeof(AnointedAutomation.Serialization.Newtonsoft.StringOrBoolConverter))]
         public bool? IsPrivateEmail { get; set; }
 
         /// <summary>Issuer, always <c>https://appleid.apple.com</c>.</summary>
@@ -76,7 +76,7 @@ namespace AnointedAutomation.Objects.Apple
         /// <summary>Whether the platform supports nonces.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         [JsonProperty("nonce_supported", Order = 6)]
-        [JsonConverter(typeof(StringOrBoolConverter))]
+        [JsonConverter(typeof(AnointedAutomation.Serialization.Newtonsoft.StringOrBoolConverter))]
         public bool? NonceSupported { get; set; }
 
         /// <summary>Apple's real-user indicator (0 Unsupported, 1 Unknown, 2 LikelyReal).</summary>
