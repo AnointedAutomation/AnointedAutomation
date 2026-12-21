@@ -81,26 +81,29 @@ namespace AnointedAutomation.Voice.Chat
         /// <summary>Throws when a limit is out of range, so a bad host configuration fails at startup.</summary>
         public void Validate()
         {
-            if (Port < 0 || Port > 65535)
-            {
-                throw new ArgumentOutOfRangeException(nameof(Port));
-            }
+            RelayValidation.CheckPort(Port, nameof(Port));
+            RelayValidation.CheckTimeouts(PreAuthTimeout, IdleTimeout, WriteTimeout, nameof(PreAuthTimeout), QueueTimeToLive);
+            RelayValidation.CheckLimits(HasInvalidCapacity() || HasInvalidRate(), nameof(MaxConnections));
 
-            if (PreAuthTimeout <= TimeSpan.Zero || IdleTimeout <= TimeSpan.Zero || WriteTimeout <= TimeSpan.Zero || QueueTimeToLive <= TimeSpan.Zero)
-            {
-                throw new ArgumentOutOfRangeException(nameof(PreAuthTimeout), "Timeouts must be positive.");
-            }
+            ValidateKey(FrankingServerKey, nameof(FrankingServerKey));
+        }
 
-            if (MaxConnections < 1 || MaxConnectionsPerAddress < 1 || MaxRecipientsPerSend < 1 || MaxEnvelopeBytes < 1
-                || MaxQueuedPerDevice < 1 || MaxDevicesPerUser < 1 || OneTimePrekeysPerDeviceMax < 0
-                || SendsPerSecond <= 0 || SendBurst < 1 || MaxReportMessageBytes < 0 || ReportsPerHour < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(MaxConnections), "Limits must be positive.");
-            }
+        private bool HasInvalidCapacity()
+        {
+            return MaxConnections < 1 || MaxConnectionsPerAddress < 1 || MaxRecipientsPerSend < 1 || MaxEnvelopeBytes < 1
+                || MaxQueuedPerDevice < 1 || MaxDevicesPerUser < 1 || OneTimePrekeysPerDeviceMax < 0;
+        }
 
-            if (FrankingServerKey == null || FrankingServerKey.Length != 32)
+        private bool HasInvalidRate()
+        {
+            return SendsPerSecond <= 0 || SendBurst < 1 || MaxReportMessageBytes < 0 || ReportsPerHour < 1;
+        }
+
+        private static void ValidateKey(byte[]? key, string paramName)
+        {
+            if (key == null || key.Length != 32)
             {
-                throw new ArgumentException("The franking server key must be 32 bytes.", nameof(FrankingServerKey));
+                throw new ArgumentException("The franking server key must be 32 bytes.", paramName);
             }
         }
     }

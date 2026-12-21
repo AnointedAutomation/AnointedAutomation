@@ -636,7 +636,7 @@ namespace AnointedAutomation.Voice.Chat
             }
         }
 
-        private async Task SendClosingAsync(Stream stream, VoiceCloseReason reason, CancellationToken cancellationToken)
+        private static async Task SendClosingAsync(Stream stream, VoiceCloseReason reason, CancellationToken cancellationToken)
         {
             byte[] frame = BuildFrame(ChatFrameType.Closing, new byte[] { (byte)reason });
             await stream.WriteAsync(frame, cancellationToken).ConfigureAwait(false);

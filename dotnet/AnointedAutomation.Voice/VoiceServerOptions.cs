@@ -60,20 +60,21 @@ namespace AnointedAutomation.Voice
         /// <summary>Throws when a limit is out of range, so a bad host config fails at startup.</summary>
         public void Validate()
         {
-            if (Port < 0 || Port > 65535)
-            {
-                throw new ArgumentOutOfRangeException(nameof(Port));
-            }
-            if (PreAuthTimeout <= TimeSpan.Zero || IdleTimeout <= TimeSpan.Zero || WriteTimeout <= TimeSpan.Zero)
-            {
-                throw new ArgumentOutOfRangeException(nameof(PreAuthTimeout), "Timeouts must be positive.");
-            }
-            if (ListenerQueueCapacity < 1 || MaxAllowedPerListener < 1 || MaxFramesPerSecond <= 0 || MaxBytesPerSecond <= 0
-                || MediaBytesPerSecond <= 0 || MediaBurstBytes < 1 || MaxQueuedMediaFrames < 1
-                || MaxRateViolations < 1 || MaxConnections < 1 || MaxConnectionsPerAddress < 1 || MaxRooms < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(ListenerQueueCapacity), "Limits must be positive.");
-            }
+            RelayValidation.CheckPort(Port, nameof(Port));
+            RelayValidation.CheckTimeouts(PreAuthTimeout, IdleTimeout, WriteTimeout, nameof(PreAuthTimeout));
+            RelayValidation.CheckLimits(HasInvalidRate() || HasInvalidCapacity(), nameof(ListenerQueueCapacity));
+        }
+
+        private bool HasInvalidCapacity()
+        {
+            return ListenerQueueCapacity < 1 || MaxAllowedPerListener < 1 || MaxQueuedMediaFrames < 1
+                || MaxConnections < 1 || MaxConnectionsPerAddress < 1 || MaxRooms < 1;
+        }
+
+        private bool HasInvalidRate()
+        {
+            return MaxFramesPerSecond <= 0 || MaxBytesPerSecond <= 0 || MediaBytesPerSecond <= 0
+                || MediaBurstBytes < 1 || MaxRateViolations < 1;
         }
     }
 

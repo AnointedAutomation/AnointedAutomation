@@ -166,23 +166,7 @@ namespace AnointedAutomation.Voice.LoadClient
                     }
                     long sent = BinaryPrimitives.ReadInt64BigEndian(buffer.AsSpan(frame.OpusOffset, 8));
                     double ms = (now - sent) * 1000.0 / Stopwatch.Frequency;
-                    lock (_lock)
-                    {
-                        _latencies.Add(ms);
-                        long count;
-                        _received.TryGetValue(frame.SenderId, out count);
-                        _received[frame.SenderId] = count + 1;
-                        if (count == 0)
-                        {
-                            _firstArrival[frame.SenderId] = now;
-                        }
-                        long last;
-                        if (_lastArrival.TryGetValue(frame.SenderId, out last) && now - last > gapTicks)
-                        {
-                            Interlocked.Increment(ref _gapsOver200Ms);
-                        }
-                        _lastArrival[frame.SenderId] = now;
-                    }
+                    RecordArrival(frame.SenderId, now, gapTicks, ms);
                 }
             }
             catch (OperationCanceledException ex)
@@ -194,6 +178,27 @@ namespace AnointedAutomation.Voice.LoadClient
                 ClosedReason = VoiceCloseReason.RemoteClosed;
                 ClosedAtTicks = Stopwatch.GetTimestamp();
                 LogMessage.Warning("Receive loop ended on an I/O error for user " + UserId + "; the participant is marked remote-closed.", ex);
+            }
+        }
+
+        private void RecordArrival(string senderId, long now, long gapTicks, double ms)
+        {
+            lock (_lock)
+            {
+                _latencies.Add(ms);
+                long count;
+                _received.TryGetValue(senderId, out count);
+                _received[senderId] = count + 1;
+                if (count == 0)
+                {
+                    _firstArrival[senderId] = now;
+                }
+                long last;
+                if (_lastArrival.TryGetValue(senderId, out last) && now - last > gapTicks)
+                {
+                    Interlocked.Increment(ref _gapsOver200Ms);
+                }
+                _lastArrival[senderId] = now;
             }
         }
     }

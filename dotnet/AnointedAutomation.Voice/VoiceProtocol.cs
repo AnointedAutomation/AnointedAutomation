@@ -135,8 +135,7 @@ namespace AnointedAutomation.Voice
             for (int i = 0; i < id.Length; i++)
             {
                 char c = id[i];
-                bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
-                    || c == ':' || c == '_' || c == '-' || c == '.' || c == '@';
+                bool ok = char.IsAsciiLetterOrDigit(c) || c == ':' || c == '_' || c == '-' || c == '.' || c == '@';
                 if (!ok)
                 {
                     return false;
