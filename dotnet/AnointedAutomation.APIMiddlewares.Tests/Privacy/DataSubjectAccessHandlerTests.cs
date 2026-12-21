@@ -20,15 +20,49 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Privacy
             DefaultHttpContext context = Authenticated();
             context.RequestAborted = new CancellationToken(true);
             await Assert.ThrowsAsync<OperationCanceledException>(() =>
-                DataSubjectAccessHandler.HandleAsync<string>(context, (_, _, _) => throw new InvalidOperationException()));
+                DataSubjectAccessHandler.HandleAsync<string>(context, (_, _, _) => throw new InvalidOperationException(), TimeSpan.FromSeconds(5)));
+        }
+
+        [Fact]
+        public async Task DefaultIssuerNeverCallsExporter()
+        {
+            Claim claim = new Claim("sub", "alice");
+            DefaultHttpContext context = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(new[] { claim }, "test"))
+            };
+            IResult result = await DataSubjectAccessHandler.HandleAsync<string>(
+                context, (_, _, _) => throw new InvalidOperationException(), TimeSpan.FromSeconds(5));
+            Assert.Equal(403, Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode);
         }
 
         [Fact]
         public async Task DeniedExportReturnsForbidden()
         {
             IResult result = await DataSubjectAccessHandler.HandleAsync<string>(
-                Authenticated(), (_, _, _) => Task.FromResult<string?>(null));
+                Authenticated(), (_, _, _) => Task.FromResult<string?>(null), TimeSpan.FromSeconds(5));
             Assert.Equal(403, Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode);
+        }
+
+        [Fact]
+        public async Task ExportTimeoutBoundsANonCooperativeProvider()
+        {
+            TaskCompletionSource<string?> pending = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            CancellationToken observed = CancellationToken.None;
+            try
+            {
+                Task<IResult> request = DataSubjectAccessHandler.HandleAsync<string>(Authenticated(), (_, _, token) =>
+                {
+                    observed = token;
+                    return pending.Task;
+                }, TimeSpan.FromMilliseconds(100));
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request.WaitAsync(TimeSpan.FromSeconds(5)));
+                Assert.True(observed.IsCancellationRequested);
+            }
+            finally
+            {
+                pending.TrySetResult(null);
+            }
         }
 
         [Theory]
@@ -46,7 +80,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Privacy
                 context.User = new ClaimsPrincipal(identity);
                 if (!string.Equals(scenario, "missing", StringComparison.Ordinal))
                 {
-                    identity.AddClaim(new Claim("sub", string.Equals(scenario, "blank", StringComparison.Ordinal) ? " " : "alice"));
+                    identity.AddClaim(new Claim("sub", string.Equals(scenario, "blank", StringComparison.Ordinal) ? " " : "alice", ClaimValueTypes.String, "accounts"));
                 }
                 if (string.Equals(scenario, "duplicate", StringComparison.Ordinal))
                 {
@@ -58,7 +92,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Privacy
                 }
             }
             IResult result = await DataSubjectAccessHandler.HandleAsync<string>(
-                context, (_, _, _) => throw new InvalidOperationException());
+                context, (_, _, _) => throw new InvalidOperationException(), TimeSpan.FromSeconds(5));
             Assert.Equal(status, Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode);
         }
 
@@ -78,9 +112,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Privacy
             {
                 Assert.Equal("accounts", issuer);
                 Assert.Equal("alice", subject);
-                Assert.Equal(source.Token, token);
+                Assert.True(token.CanBeCanceled);
                 return Task.FromResult<string?>("alice");
-            });
+            }, TimeSpan.FromSeconds(5));
             await result.ExecuteAsync(context);
             Assert.Equal(200, context.Response.StatusCode);
             Assert.Equal("private, no-store", context.Response.Headers.CacheControl.ToString());

@@ -506,10 +506,10 @@ using AnointedAutomation.APIMiddleware.Privacy;
 
 app.MapGet("/me/data", (HttpContext context, AccountExportService exports) =>
     DataSubjectAccessHandler.HandleAsync<AccountExport>(
-        context, exports.ReadForSubjectAsync))
+        context, exports.ReadForSubjectAsync, TimeSpan.FromSeconds(30)))
     .RequireAuthorization("VerifiedAccount");
 ```
 
 The host supplies the example service and DTO. Its reader takes the validated claim issuer, subject and request cancellation token. Bind the reader to the authorized tenant, check ownership, and exclude credentials, internal fields and other people's data before returning the DTO. Return null to deny the export. Never resolve ownership from a query string or route ID.
 
-Configure the identity provider to preserve the original `sub` claim. No authenticated identity returns 401. Multiple authenticated identities, missing or ambiguous subjects and denied exports return 403. Responses use `private, no-store`. Cancellation and provider failures propagate to the host. The host owns identity verification, audit records, legal response deadlines and delivery policy.
+Configure the identity provider to preserve the original `sub` claim with its validated issuer. The default local issuer is rejected. The provider must honor cancellation and return a task promptly. Both disconnects and the export deadline cancel the token and stop the wait. No authenticated identity returns 401. Multiple authenticated identities, missing or ambiguous subjects and denied exports return 403. Responses use `private, no-store`. Cancellation and provider failures propagate to the host. The host owns identity verification, audit records, legal response deadlines and delivery policy.
