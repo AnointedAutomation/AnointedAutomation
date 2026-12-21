@@ -106,7 +106,7 @@ namespace AnointedAutomation.Templates.Tests
             string project = Path.Combine(TemplateRepoPaths.TemplatesProjectDirectory(), "AnointedAutomation.Templates.csproj");
             ProcessResult result = await ProcessRunner.RunAsync(
                 "dotnet",
-                new[] { "pack", project, "--configuration", "Release", "--output", _outputDirectory, "--nologo" },
+                new[] { "pack", project, "--disable-build-servers", "--configuration", "Release", "--output", _outputDirectory, "--nologo" },
                 TemplateRepoPaths.TemplatesProjectDirectory());
             Assert.True(result.ExitCode == 0, "dotnet pack failed (exit " + result.ExitCode + "): " + result.Output);
 
@@ -174,28 +174,29 @@ namespace AnointedAutomation.Templates.Tests
             using (Process process = new Process { StartInfo = startInfo })
             {
                 process.Start();
-                Task<string> output = process.StandardOutput.ReadToEndAsync();
-                Task<string> error = process.StandardError.ReadToEndAsync();
-                using (CancellationTokenSource timeout = new CancellationTokenSource(Timeout))
+                using CancellationTokenSource timeout = new CancellationTokenSource(Timeout);
+                // A child can inherit a pipe and keep it open after the direct process exits.
+                Task<string> output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+                Task<string> error = process.StandardError.ReadToEndAsync(timeout.Token);
+                try
                 {
-                    try
-                    {
-                        await process.WaitForExitAsync(timeout.Token);
-                    }
-                    catch (OperationCanceledException ex) when (timeout.IsCancellationRequested)
-                    {
-                        if (!process.HasExited)
-                        {
-                            process.Kill(entireProcessTree: true);
-                        }
-                        await process.WaitForExitAsync();
-                        string partialOutput = (await output) + (await error);
-                        throw new XunitException(
-                            fileName + " did not exit within " + Timeout + " and its process tree was killed. Output so far:" + Environment.NewLine + partialOutput,
-                            ex);
-                    }
+                    await process.WaitForExitAsync(timeout.Token);
+                    await Task.WhenAll(output, error).WaitAsync(timeout.Token);
+                    return new ProcessResult(process.ExitCode, (await output) + (await error));
                 }
-                return new ProcessResult(process.ExitCode, (await output) + (await error));
+                catch (OperationCanceledException ex) when (timeout.IsCancellationRequested)
+                {
+                    string message = fileName + " exceeded " + Timeout + " while running or draining output.";
+                    Trace.TraceError(message);
+                    if (!process.HasExited)
+                    {
+                        process.Kill(entireProcessTree: true);
+                        using CancellationTokenSource shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                        await process.WaitForExitAsync(shutdown.Token);
+                    }
+
+                    throw new XunitException(message, ex);
+                }
             }
         }
     }
