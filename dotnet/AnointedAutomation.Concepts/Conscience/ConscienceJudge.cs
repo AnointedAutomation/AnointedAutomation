@@ -10,7 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning.Hybrid;
 using AnointedAutomation.Concepts.Reasoning.Language;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Concepts.Conscience
 {
@@ -39,7 +39,7 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <param name="owner">The owner judgments are private to; not null.</param>
         /// <param name="judgmentTimeout">The bounded time the shared judgment may spend on <see cref="IJudgmentStore.Find"/>, <see cref="IStructuredLanguageModel.Complete"/> and <see cref="IJudgmentStore.AddOrGet"/> before it gives up and leaves the in-flight map; must be positive, or Timeout.InfiniteTimeSpan for no limit.</param>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="judgmentTimeout"/> is not positive.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="judgmentTimeout"/> is not positive and not <see cref="Timeout.InfiniteTimeSpan"/>.</exception>
         public ConscienceJudge(IStructuredLanguageModel model, IJudgmentStore store, OwnerScope owner, TimeSpan judgmentTimeout)
         {
             if (model == null)
@@ -254,14 +254,13 @@ namespace AnointedAutomation.Concepts.Conscience
                 JudgmentRecord kept = await store.AddOrGet(record, judgmentToken).ConfigureAwait(false);
                 return kept.Result;
             }
+            catch (OperationCanceledException exception) when (judgmentTimeoutSource.IsCancellationRequested)
+            {
+                LogMessage.Warning($"Conscience judgment timed out for action {action.Id} model {model.Name} after {judgmentTimeout}");
+                throw new OperationCanceledException(exception.Message, exception, judgmentToken);
+            }
             catch (Exception exception)
             {
-                if (exception is OperationCanceledException && judgmentTimeoutSource.IsCancellationRequested)
-                {
-                    LogMessage.Warning($"Conscience judgment timed out for action {action.Id} model {model.Name} after {judgmentTimeout}");
-                    throw new OperationCanceledException(exception.Message, exception, judgmentToken);
-                }
-
                 LogMessage.Error($"Conscience judgment failed for action {action.Id} model {model.Name}", exception);
                 throw;
             }
@@ -329,8 +328,9 @@ namespace AnointedAutomation.Concepts.Conscience
             {
                 shared = lazy.Value;
             }
-            catch
+            catch (Exception exception)
             {
+                LogMessage.Error($"Conscience judgment failed for action {action.Id} model {model.Name}", exception);
                 inFlight.TryRemove(new KeyValuePair<string, Lazy<Task<ConscienceResult>>>(cacheKey, lazy));
                 throw;
             }
