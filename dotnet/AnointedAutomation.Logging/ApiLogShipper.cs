@@ -510,7 +510,9 @@ namespace AnointedAutomation.Logging
                         faulted = false;
                         await Task.Delay(_options.backoffMax, cancellationToken).ConfigureAwait(false);
                     }
-                    FlushOutcome outcome = await FlushOnceAsync(cancellationToken).ConfigureAwait(false);
+                    // A POST already in flight is never cancelled by stopping: the server may have accepted it,
+                    // and resending it from the final flush would duplicate entries. The POST timeout still applies.
+                    FlushOutcome outcome = await FlushOnceAsync(CancellationToken.None).ConfigureAwait(false);
                     if (outcome == FlushOutcome.Retry)
                     {
                         await Task.Delay(NextRetryDelay(), cancellationToken).ConfigureAwait(false);
