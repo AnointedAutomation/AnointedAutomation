@@ -63,35 +63,7 @@ namespace AnointedAutomation.A11yAudit.Report
                 html.Append("</ol>\n");
             }
 
-            for (int i = 0; i < site.Pages.Count; i++)
-            {
-                A11yPageResult page = site.Pages[i];
-                html.Append("<h2>").Append(Encode(page.Url)).Append("</h2>\n");
-                if (page.Failure != null)
-                {
-                    html.Append("<p>Could not be read: ").Append(Encode(page.Failure)).Append("</p>\n");
-                    continue;
-                }
-
-                if (page.Findings.Count == 0)
-                {
-                    html.Append("<p>No problem found by the checks that can run without a browser.</p>\n");
-                    continue;
-                }
-
-                html.Append("<ul>\n");
-                for (int f = 0; f < page.Findings.Count; f++)
-                {
-                    A11yFinding finding = page.Findings[f];
-                    html.Append("<li><span class=\"impact-").Append(finding.impact.ToString().ToLowerInvariant()).Append("\">")
-                        .Append(finding.impact.ToString()).Append("</span> <code>").Append(Encode(finding.RuleId))
-                        .Append("</code> line ").Append(finding.line.ToString(CultureInfo.InvariantCulture))
-                        .Append(": ").Append(Encode(finding.Message)).Append(" <code>")
-                        .Append(Encode(finding.Path)).Append("</code> <code>")
-                        .Append(finding.Snippet).Append("</code></li>\n");
-                }
-                html.Append("</ul>\n");
-            }
+            AppendHtmlPages(html, site);
 
             if (site.SiteFindings.Count > 0)
             {
@@ -147,28 +119,7 @@ namespace AnointedAutomation.A11yAudit.Report
                 text.Append('\n');
             }
 
-            for (int i = 0; i < site.Pages.Count; i++)
-            {
-                A11yPageResult page = site.Pages[i];
-                text.Append("## ").Append(page.Url).Append("\n\n");
-                if (page.Failure != null)
-                {
-                    text.Append("Could not be read: ").Append(EscapeMarkdown(page.Failure)).Append("\n\n");
-                    continue;
-                }
-
-                if (page.Findings.Count == 0)
-                {
-                    text.Append("No problem found by the checks that can run without a browser.\n\n");
-                    continue;
-                }
-
-                for (int f = 0; f < page.Findings.Count; f++)
-                {
-                    text.Append("- ").Append(Describe(page.Findings[f])).Append('\n');
-                }
-                text.Append('\n');
-            }
+            AppendMarkdownPages(text, site);
 
             if (site.SiteFindings.Count > 0)
             {
@@ -263,6 +214,65 @@ namespace AnointedAutomation.A11yAudit.Report
         }
 
         /// <summary>Orders rule groups by count, most first, then by id, so the report is stable.</summary>
+        private static void AppendHtmlPages(StringBuilder html, A11ySiteResult site)
+        {
+            for (int i = 0; i < site.Pages.Count; i++)
+            {
+                A11yPageResult page = site.Pages[i];
+                html.Append("<h2>").Append(Encode(page.Url)).Append("</h2>\n");
+                if (page.Failure != null)
+                {
+                    html.Append("<p>Could not be read: ").Append(Encode(page.Failure)).Append("</p>\n");
+                    continue;
+                }
+
+                if (page.Findings.Count == 0)
+                {
+                    html.Append("<p>No problem found by the checks that can run without a browser.</p>\n");
+                    continue;
+                }
+
+                html.Append("<ul>\n");
+                for (int f = 0; f < page.Findings.Count; f++)
+                {
+                    A11yFinding finding = page.Findings[f];
+                    html.Append("<li><span class=\"impact-").Append(finding.impact.ToString().ToLowerInvariant()).Append("\">")
+                        .Append(finding.impact.ToString()).Append("</span> <code>").Append(Encode(finding.RuleId))
+                        .Append("</code> line ").Append(finding.line.ToString(CultureInfo.InvariantCulture))
+                        .Append(": ").Append(Encode(finding.Message)).Append(" <code>")
+                        .Append(Encode(finding.Path)).Append("</code> <code>")
+                        .Append(finding.Snippet).Append("</code></li>\n");
+                }
+                html.Append("</ul>\n");
+            }
+        }
+
+        private static void AppendMarkdownPages(StringBuilder text, A11ySiteResult site)
+        {
+            for (int i = 0; i < site.Pages.Count; i++)
+            {
+                A11yPageResult page = site.Pages[i];
+                text.Append("## ").Append(page.Url).Append("\n\n");
+                if (page.Failure != null)
+                {
+                    text.Append("Could not be read: ").Append(EscapeMarkdown(page.Failure)).Append("\n\n");
+                    continue;
+                }
+
+                if (page.Findings.Count == 0)
+                {
+                    text.Append("No problem found by the checks that can run without a browser.\n\n");
+                    continue;
+                }
+
+                for (int f = 0; f < page.Findings.Count; f++)
+                {
+                    text.Append("- ").Append(Describe(page.Findings[f])).Append('\n');
+                }
+                text.Append('\n');
+            }
+        }
+
         /// <param name="left">The first group.</param>
         /// <param name="right">The second group.</param>
         /// <returns>A negative number, zero or a positive number.</returns>
