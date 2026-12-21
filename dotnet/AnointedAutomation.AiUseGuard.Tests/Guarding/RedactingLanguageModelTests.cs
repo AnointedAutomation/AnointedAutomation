@@ -58,7 +58,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Label, false, new InMemoryAuditSink(), Id));
             using (CancellationTokenSource source = new CancellationTokenSource())
             {
-                source.Cancel();
+                await source.CancelAsync();
 
                 await Assert.ThrowsAsync<OperationCanceledException>(
                     () => model.Complete("Hello.", source.Token));
