@@ -16,6 +16,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.DonationReceipts](https://www.nuget.org/packages/AnointedAutomation.DonationReceipts/)
 - [AnointedAutomation.Deliverability](https://www.nuget.org/packages/AnointedAutomation.Deliverability/)
 - [AnointedAutomation.Deliverability.Cli](https://www.nuget.org/packages/AnointedAutomation.Deliverability.Cli/) (`anointed-deliverability` dotnet tool; publish after Deliverability)
+- [AnointedAutomation.Reporting](https://www.nuget.org/packages/AnointedAutomation.Reporting/)
 - [AnointedAutomation.Search](https://www.nuget.org/packages/AnointedAutomation.Search/)
 - [AnointedAutomation.APIMiddlewares](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares/)
 - [AnointedAutomation.Concepts](https://www.nuget.org/packages/AnointedAutomation.Concepts/)
@@ -51,6 +52,8 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Pipelines](https://www.nuget.org/packages/AnointedAutomation.Pipelines/) (ordered sync and async processing stages with cancellation and one result naming the responsible stage; publish after Logging)
 - [AnointedAutomation.Workflows](https://www.nuget.org/packages/AnointedAutomation.Workflows/) (offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time; publish after Algorithms and StateMachines)
 - [AnointedAutomation.Units](https://www.nuget.org/packages/AnointedAutomation.Units/) (typed quantities with explicit units for length, mass, duration and temperature: conversion, dimension checks, absolute temperature versus temperature difference and derived dimensions through multiplication and division)
+- [AnointedAutomation.Firecrawl](https://www.nuget.org/packages/AnointedAutomation.Firecrawl/) (typed Firecrawl v2 client for product extraction and team credit usage: strict response validation, per-request timeout, Retry-After reporting and no automatic retries)
+- [AnointedAutomation.RulesEngine](https://www.nuget.org/packages/AnointedAutomation.RulesEngine/) (evaluate typed conditions against supplied facts with three-valued logic, ordered evaluated expression ids and missing-fact, null-fact and type-mismatch problems)
 
 `AnointedAutomation.Objects.Mongo` still exists on NuGet.org but no longer lives in this repository and is not
 published from it.

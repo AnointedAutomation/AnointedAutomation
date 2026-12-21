@@ -15,7 +15,7 @@ using Moq;
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     [Collection("Sequential")]
-    public class IPBlacklistMiddlewareTests : IDisposable
+    public sealed class IPBlacklistMiddlewareTests : IDisposable
     {
         public IPBlacklistMiddlewareTests()
         {
@@ -51,6 +51,37 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             
             // Cleanup
             IPBlacklistMiddleware.LogAdded -= handler;
+        }
+
+        /// <summary>
+        /// Adding more messages than the buffer holds drops the oldest and keeps exactly the newest
+        /// MaxBufferedLogs entries, while every added message still raises LogAdded. This bounds memory in a
+        /// long-running process without losing the most recent evidence of a blocked request.
+        /// </summary>
+        [Fact]
+        public void AddLog_OverCapacity_KeepsNewestAndRaisesEventPerMessage()
+        {
+            IPBlacklistMiddleware.ClearLogs();
+            int events = 0;
+            EventHandler<LogMessageEventArgs> handler = (sender, e) => events++;
+            IPBlacklistMiddleware.LogAdded += handler;
+            try
+            {
+                for (int i = 0; i < IPBlacklistMiddleware.MaxBufferedLogs + 5; i++)
+                {
+                    IPBlacklistMiddleware.AddLog(LogMessage.Warning("buffer test " + i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+
+                IList<LogMessage> logs = IPBlacklistMiddleware.GetLogs();
+                Assert.Equal(IPBlacklistMiddleware.MaxBufferedLogs, logs.Count);
+                Assert.Equal("buffer test 5", logs[0].Message);
+                Assert.Equal("buffer test 1004", logs[logs.Count - 1].Message);
+                Assert.Equal(IPBlacklistMiddleware.MaxBufferedLogs + 5, events);
+            }
+            finally
+            {
+                IPBlacklistMiddleware.LogAdded -= handler;
+            }
         }
 
         [Fact]

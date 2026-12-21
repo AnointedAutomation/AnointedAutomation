@@ -17,13 +17,15 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public sealed partial class ReportMapper
     {
-        private const string ProfileRoot = "profile";
+        private const string FieldPrefix = "Field '";
 
         private const string ProfilePrefix = "profile.";
 
+        private const string ProfileRoot = "profile";
+
+        private readonly int staleAfterDays;
         private readonly IAnswerBankStore bank;
         private readonly IGrantClock clock;
-        private readonly int staleAfterDays;
 
         /// <summary>Creates a mapper.</summary>
         /// <param name="Bank">Where the shared answers live. Not null.</param>
@@ -120,254 +122,54 @@ namespace AnointedAutomation.GrantKit.Mapping
             return new MappedReport(template.Id, clock.utcNow, fields, findings);
         }
 
-        private void MapFromBank(
+        private static void AddLimitFinding(
             TemplateField field,
-            string sectionId,
-            string tag,
-            List<MappedField> fields,
+            string text,
             List<MappingFinding> findings)
         {
-            Answer? answer = FindByTag(tag);
-            if (answer == null)
+            if (field.Limit == null)
             {
-                fields.Add(new MappedField(field.Id, sectionId, null, null, null, null, null, field.Limit));
-                if (field.required)
-                {
-                    findings.Add(new MappingFinding(
-                        FindingCodes.MissingRequired,
-                        FindingSeverity.Error,
-                        "Field '" + field.Id + "' is required and no answer has the tag '" + tag + "'.",
-                        field.Id,
-                        null));
-                }
-
                 return;
             }
 
-            string text = answer.Latest.Text;
-            fields.Add(new MappedField(
-                field.Id,
-                sectionId,
-                text,
-                null,
-                answer.Id,
-                answer.latestVersion,
-                CountText(text, field.Limit),
-                field.Limit));
-
-            TimeSpan age = clock.utcNow - answer.Latest.createdAt;
-            if (age > TimeSpan.FromDays(staleAfterDays))
+            Limit limit = field.Limit;
+            int count;
+            if (limit.unit == LimitUnit.Characters)
             {
-                findings.Add(new MappingFinding(
-                    FindingCodes.StaleAnswer,
-                    FindingSeverity.Warning,
-                    "Answer '" + answer.Id + "' version " + answer.latestVersion + " is older than "
-                        + staleAfterDays + " days.",
-                    field.Id,
-                    null));
-            }
-
-            AddLimitFinding(field, text, findings);
-        }
-
-        private void MapFromData(
-            TemplateField field,
-            string sectionId,
-            string path,
-            ProgramData data,
-            OrgProfile? profile,
-            List<MappedField> fields,
-            List<MappingFinding> findings)
-        {
-            string pathText = path;
-            JsonElement jsonRoot;
-            if (IsProfilePath(path))
-            {
-                if (IsSensitivePath(path))
-                {
-                    fields.Add(new MappedField(field.Id, sectionId, null, null, null, null, null, field.Limit));
-                    findings.Add(new MappingFinding(
-                        FindingCodes.SensitiveExcluded,
-                        FindingSeverity.Warning,
-                        "Field '" + field.Id + "' names the sensitive profile path '" + path + "', so the report leaves "
-                            + "it out; name one value inside it to include that value.",
-                        field.Id,
-                        path));
-                    return;
-                }
-                if (profile == null)
-                {
-                    throw new ArgumentException(
-                        "Field '" + field.Id + "' names the profile path '" + path
-                            + "' but the map has no organization profile.",
-                        nameof(profile));
-                }
-                pathText = path.Substring(ProfilePrefix.Length);
-                jsonRoot = profile.MappingRoot;
+                count = text.Length;
             }
             else
             {
-                jsonRoot = data.JsonRoot;
+                count = WordCounter.Count(text, WordCounting.Whitespace);
             }
 
-            PathResult resolved = PathResolver.Resolve(DataPath.Parse(pathText), jsonRoot);
-            if (field.Transform != null)
+            if (count <= limit.max)
             {
-                if (!resolved.found)
-                {
-                    AddMissingField(field, sectionId, path, fields, findings);
-                    return;
-                }
-
-                TransformOutcome outcome = TransformRegistry.Apply(
-                    TransformRegistry.Parse(field.Transform),
-                    resolved.Values,
-                    jsonRoot);
-                if (outcome.status == TransformStatus.NoValue)
-                {
-                    AddMissingField(field, sectionId, path, fields, findings);
-                    return;
-                }
-
-                string? text = outcome.Text;
-                if (outcome.status == TransformStatus.TypeMismatch)
-                {
-                    findings.Add(new MappingFinding(
-                        FindingCodes.TypeMismatch,
-                        FindingSeverity.Warning,
-                        "Program data at path '" + path + "' cannot run transform '" + field.Transform + "': "
-                            + outcome.Message,
-                        field.Id,
-                        path));
-                }
-
-                fields.Add(new MappedField(
-                    field.Id,
-                    sectionId,
-                    text,
-                    path,
-                    null,
-                    null,
-                    CountText(text, field.Limit),
-                    field.Limit));
-                if (text != null)
-                {
-                    AddLimitFinding(field, text, findings);
-                }
-
                 return;
             }
 
-            if (!resolved.found || IsNullValue(resolved.Values))
-            {
-                fields.Add(new MappedField(field.Id, sectionId, null, path, null, null, null, field.Limit));
-                if (field.required)
-                {
-                    findings.Add(new MappingFinding(
-                        FindingCodes.MissingRequired,
-                        FindingSeverity.Error,
-                        "Field '" + field.Id + "' is required and has no value at path '" + path + "'.",
-                        field.Id,
-                        path));
-                }
-                else
-                {
-                    findings.Add(new MappingFinding(
-                        FindingCodes.PathNotFound,
-                        FindingSeverity.Warning,
-                        "Program data has no value at path '" + path + "'.",
-                        field.Id,
-                        path));
-                }
-
-                return;
-            }
-
-            string? plainText = PlainText(resolved.Values);
-            if (plainText == null)
-            {
-                findings.Add(new MappingFinding(
-                    FindingCodes.TypeMismatch,
-                    FindingSeverity.Warning,
-                    "Program data at path '" + path + "' is an object, not a value a report can write.",
-                    field.Id,
-                    path));
-            }
-
-            fields.Add(new MappedField(
+            string unit = limit.unit == LimitUnit.Characters ? "characters" : "words";
+            findings.Add(new MappingFinding(
+                FindingCodes.OverLimit,
+                FindingSeverity.Warning,
+                FieldPrefix + field.Id + "' is " + count + " " + unit + ", over the limit of "
+                    + limit.max + " " + unit + ".",
                 field.Id,
-                sectionId,
-                plainText,
-                path,
-                null,
-                null,
-                CountText(plainText, field.Limit),
-                field.Limit));
-            if (plainText != null)
-            {
-                AddLimitFinding(field, plainText, findings);
-            }
+                null));
         }
 
-        private static void RequireNoProfileFields(ReportTemplate template)
+        private static int? CountText(string? text, Limit? limit)
         {
-            for (int i = 0; i < template.Sections.Count; i++)
+            if (text == null || limit == null)
             {
-                TemplateSection section = template.Sections[i];
-                for (int j = 0; j < section.Fields.Count; j++)
-                {
-                    TemplateField field = section.Fields[j];
-                    if (field.SourcePath != null && IsProfilePath(field.SourcePath))
-                    {
-                        throw new ArgumentException(
-                            "Field '" + field.Id + "' names the profile path '" + field.SourcePath
-                                + "' but the map has no organization profile.",
-                            "profile");
-                    }
-                }
+                return null;
             }
-        }
-
-        private static bool IsProfilePath(string path)
-        {
-            if (string.Equals(path, ProfileRoot, StringComparison.Ordinal))
+            if (limit.unit == LimitUnit.Characters)
             {
-                return true;
-            }
-            return path.StartsWith(ProfilePrefix, StringComparison.Ordinal);
-        }
-
-        private static bool IsSensitivePath(string path)
-        {
-            if (!IsProfilePath(path))
-            {
-                return false;
-            }
-            if (string.Equals(path, ProfileRoot, StringComparison.Ordinal))
-            {
-                return true;
+                return new System.Globalization.StringInfo(text).LengthInTextElements;
             }
 
-            string rest = path.Substring(ProfilePrefix.Length);
-            if (string.Equals(rest, OrgSensitiveNames.Demographics, StringComparison.Ordinal))
-            {
-                return true;
-            }
-            if (rest.StartsWith(OrgSensitiveNames.DemographicsIndex, StringComparison.Ordinal))
-            {
-                return true;
-            }
-            if (rest.StartsWith(OrgSensitiveNames.DemographicsDot, StringComparison.Ordinal))
-            {
-                string leaf = rest.Substring(OrgSensitiveNames.DemographicsDot.Length);
-                if (leaf.Length == 0)
-                {
-                    return true;
-                }
-                return leaf[0] == '[';
-            }
-
-            return false;
+            return WordCounter.Count(text, WordCounting.Whitespace);
         }
 
         private Answer? FindByTag(string tag)
@@ -412,54 +214,265 @@ namespace AnointedAutomation.GrantKit.Mapping
             return false;
         }
 
-        private static int? CountText(string? text, Limit? limit)
+        private static bool IsProfilePath(string path)
         {
-            if (text == null || limit == null)
+            if (string.Equals(path, ProfileRoot, StringComparison.Ordinal))
             {
-                return null;
+                return true;
             }
-            if (limit.unit == LimitUnit.Characters)
-            {
-                return new System.Globalization.StringInfo(text).LengthInTextElements;
-            }
-
-            return WordCounter.Count(text, WordCounting.Whitespace);
+            return path.StartsWith(ProfilePrefix, StringComparison.Ordinal);
         }
 
-        private static void AddLimitFinding(
+        private static bool IsSensitivePath(string path)
+        {
+            if (!IsProfilePath(path))
+            {
+                return false;
+            }
+            if (string.Equals(path, ProfileRoot, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            string rest = path.Substring(ProfilePrefix.Length);
+            if (string.Equals(rest, OrgSensitiveNames.Demographics, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (rest.StartsWith(OrgSensitiveNames.DemographicsIndex, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (rest.StartsWith(OrgSensitiveNames.DemographicsDot, StringComparison.Ordinal))
+            {
+                string leaf = rest.Substring(OrgSensitiveNames.DemographicsDot.Length);
+                if (leaf.Length == 0)
+                {
+                    return true;
+                }
+                return leaf[0] == '[';
+            }
+
+            return false;
+        }
+
+        private void MapFromBank(
             TemplateField field,
-            string text,
+            string sectionId,
+            string tag,
+            List<MappedField> fields,
             List<MappingFinding> findings)
         {
-            if (field.Limit == null)
+            Answer? answer = FindByTag(tag);
+            if (answer == null)
             {
+                fields.Add(new MappedField(field.Id, sectionId, null, null, (null, null), null, field.Limit));
+                if (field.required)
+                {
+                    findings.Add(new MappingFinding(
+                        FindingCodes.MissingRequired,
+                        FindingSeverity.Error,
+                        FieldPrefix + field.Id + "' is required and no answer has the tag '" + tag + "'.",
+                        field.Id,
+                        null));
+                }
+
                 return;
             }
 
-            Limit limit = field.Limit;
-            int count;
-            if (limit.unit == LimitUnit.Characters)
+            string text = answer.Latest.Text;
+            fields.Add(new MappedField(
+                field.Id,
+                sectionId,
+                text,
+                null,
+                (answer.Id, answer.latestVersion),
+                CountText(text, field.Limit),
+                field.Limit));
+
+            TimeSpan age = clock.utcNow - answer.Latest.createdAt;
+            if (age > TimeSpan.FromDays(staleAfterDays))
             {
-                count = text.Length;
+                findings.Add(new MappingFinding(
+                    FindingCodes.StaleAnswer,
+                    FindingSeverity.Warning,
+                    "Answer '" + answer.Id + "' version " + answer.latestVersion + " is older than "
+                        + staleAfterDays + " days.",
+                    field.Id,
+                    null));
+            }
+
+            AddLimitFinding(field, text, findings);
+        }
+
+        private static void MapFromData(
+            TemplateField field,
+            string sectionId,
+            string path,
+            ProgramData data,
+            OrgProfile? profile,
+            List<MappedField> fields,
+            List<MappingFinding> findings)
+        {
+            string pathText = path;
+            JsonElement jsonRoot;
+            if (IsProfilePath(path))
+            {
+                if (IsSensitivePath(path))
+                {
+                    fields.Add(new MappedField(field.Id, sectionId, null, null, (null, null), null, field.Limit));
+                    findings.Add(new MappingFinding(
+                        FindingCodes.SensitiveExcluded,
+                        FindingSeverity.Warning,
+                        FieldPrefix + field.Id + "' names the sensitive profile path '" + path + "', so the report leaves "
+                            + "it out; name one value inside it to include that value.",
+                        field.Id,
+                        path));
+                    return;
+                }
+                profile = RequireProfile(profile, field, path);
+                pathText = path.Substring(ProfilePrefix.Length);
+                jsonRoot = profile.MappingRoot;
             }
             else
             {
-                count = WordCounter.Count(text, WordCounting.Whitespace);
+                jsonRoot = data.JsonRoot;
             }
 
-            if (count <= limit.max)
+            PathResult resolved = PathResolver.Resolve(DataPath.Parse(pathText), jsonRoot);
+            if (field.Transform != null)
             {
+                MapTransformed(field, sectionId, path, resolved, (jsonRoot, field.Transform), fields, findings);
+
                 return;
             }
 
-            string unit = limit.unit == LimitUnit.Characters ? "characters" : "words";
-            findings.Add(new MappingFinding(
-                FindingCodes.OverLimit,
-                FindingSeverity.Warning,
-                "Field '" + field.Id + "' is " + count + " " + unit + ", over the limit of "
-                    + limit.max + " " + unit + ".",
+            if (!resolved.found || IsNullValue(resolved.Values))
+            {
+                fields.Add(new MappedField(field.Id, sectionId, null, path, (null, null), null, field.Limit));
+                if (field.required)
+                {
+                    findings.Add(new MappingFinding(
+                        FindingCodes.MissingRequired,
+                        FindingSeverity.Error,
+                        FieldPrefix + field.Id + "' is required and has no value at path '" + path + "'.",
+                        field.Id,
+                        path));
+                }
+                else
+                {
+                    findings.Add(new MappingFinding(
+                        FindingCodes.PathNotFound,
+                        FindingSeverity.Warning,
+                        "Program data has no value at path '" + path + "'.",
+                        field.Id,
+                        path));
+                }
+
+                return;
+            }
+
+            string? plainText = PlainText(resolved.Values);
+            if (plainText == null)
+            {
+                findings.Add(new MappingFinding(
+                    FindingCodes.TypeMismatch,
+                    FindingSeverity.Warning,
+                    "Program data at path '" + path + "' is an object, not a value a report can write.",
+                    field.Id,
+                    path));
+            }
+
+            fields.Add(new MappedField(
                 field.Id,
-                null));
+                sectionId,
+                plainText,
+                path,
+                (null, null),
+                CountText(plainText, field.Limit),
+                field.Limit));
+            if (plainText != null)
+            {
+                AddLimitFinding(field, plainText, findings);
+            }
+        }
+
+        private static void MapTransformed(TemplateField field,
+            string sectionId,
+            string path,
+            PathResult resolved,
+            (JsonElement Root, string Transform) source,
+            List<MappedField> fields,
+            List<MappingFinding> findings)
+        {
+            if (!resolved.found)
+            {
+                AddMissingField(field, sectionId, path, fields, findings);
+                return;
+            }
+
+            TransformOutcome outcome = TransformRegistry.Apply(
+                TransformRegistry.Parse(source.Transform),
+                resolved.Values,
+                source.Root);
+            if (outcome.status == TransformStatus.NoValue)
+            {
+                AddMissingField(field, sectionId, path, fields, findings);
+                return;
+            }
+
+            string? text = outcome.Text;
+            if (outcome.status == TransformStatus.TypeMismatch)
+            {
+                findings.Add(new MappingFinding(
+                    FindingCodes.TypeMismatch,
+                    FindingSeverity.Warning,
+                    "Program data at path '" + path + "' cannot run transform '" + field.Transform + "': "
+                        + outcome.Message,
+                    field.Id,
+                    path));
+            }
+
+            fields.Add(new MappedField(
+                field.Id,
+                sectionId,
+                text,
+                path,
+                (null, null),
+                CountText(text, field.Limit),
+                field.Limit));
+            if (text != null)
+            {
+                AddLimitFinding(field, text, findings);
+            }
+        }
+
+        private static void RequireNoProfileFields(ReportTemplate template)
+        {
+            for (int i = 0; i < template.Sections.Count; i++)
+            {
+                TemplateSection section = template.Sections[i];
+                for (int j = 0; j < section.Fields.Count; j++)
+                {
+                    TemplateField field = section.Fields[j];
+                    if (field.SourcePath != null && IsProfilePath(field.SourcePath))
+                    {
+                        RequireProfile(null, field, field.SourcePath);
+                    }
+                }
+            }
+        }
+
+        private static OrgProfile RequireProfile(OrgProfile? profile, TemplateField field, string path)
+        {
+            if (profile == null)
+            {
+                throw new ArgumentException(
+                    FieldPrefix + field.Id + "' names the profile path '" + path
+                        + "' but the map has no organization profile.",
+                    nameof(profile));
+            }
+            return profile;
         }
     }
 }

@@ -261,14 +261,14 @@ namespace AnointedAutomation.Compliance.Tests
             public string Id { get; set; } = string.Empty;
 
             /// <summary>
-            /// The control title.
-            /// </summary>
-            public string Title { get; set; } = string.Empty;
-
-            /// <summary>
             /// Whether the control needs human evidence.
             /// </summary>
             public bool NeedsHumanEvidence { get; set; }
+
+            /// <summary>
+            /// The control title.
+            /// </summary>
+            public string Title { get; set; } = string.Empty;
         }
     }
 }

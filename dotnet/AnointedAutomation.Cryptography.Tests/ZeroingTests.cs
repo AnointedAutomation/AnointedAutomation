@@ -14,73 +14,44 @@ namespace AnointedAutomation.Cryptography.Tests
     public class ZeroingTests
     {
         /// <summary>
-        /// Proves that encrypting a message leaves no secret buffer behind.
+        /// Proves that sealing a stream backup leaves no secret buffer behind.
         /// </summary>
         [Fact]
-        public void EncryptForDevices_AfterReturn_ZeroesEverySecretBuffer()
+        public void BackupContainerSeal_AfterReturn_ZeroesEverySecretBuffer()
         {
             // Arrange
-            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
-            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
-            byte[] signedPrekeyPrivate = Fill(0x41, 32);
-            byte[] oneTimePrivate = Fill(0x70, 32);
-            byte[] signedPrekeyPublic = OwnVectors.PublicKeyFromPrivate(signedPrekeyPrivate);
-            byte[] signature = OwnVectors.SignSignedPrekey(recipient, 1, signedPrekeyPublic);
-            RecipientDevice device = new RecipientDevice("device-a", recipient.PublicKey.ToArray(), 1, signedPrekeyPublic, signature, 7, OwnVectors.PublicKeyFromPrivate(oneTimePrivate));
-            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "sender-device");
+            using System.IO.MemoryStream source = new System.IO.MemoryStream(new byte[8], false);
+            using System.IO.MemoryStream destination = new System.IO.MemoryStream();
             byte[][] before = SecretTrace.Snapshot();
 
             // Act
-            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(new byte[16], senderIdentity, new[] { device }, "c1");
+            BackupContainer.Seal(source, destination, "password");
             byte[][] after = SecretTrace.Snapshot();
 
             // Assert
-            Assert.True(envelope.Bytes.Length > 0);
+            Assert.True(destination.Length > 0);
             AssertNewBuffersAreZero(before, after);
         }
 
         /// <summary>
-        /// Proves that decrypting a message leaves no secret buffer behind.
+        /// Proves that encrypting a channel message leaves no secret buffer behind.
         /// </summary>
         [Fact]
-        public void Decrypt_AfterReturn_ZeroesEverySecretBuffer()
+        public void ChannelEncrypt_AfterReturn_ZeroesEverySecretBuffer()
         {
             // Arrange
-            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
-            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
-            byte[] signedPrekeyPrivate = Fill(0x41, 32);
-            byte[] oneTimePrivate = Fill(0x70, 32);
-            byte[] signedPrekeyPublic = OwnVectors.PublicKeyFromPrivate(signedPrekeyPrivate);
-            byte[] signature = OwnVectors.SignSignedPrekey(recipient, 1, signedPrekeyPublic);
-            RecipientDevice device = new RecipientDevice("device-a", recipient.PublicKey.ToArray(), 1, signedPrekeyPublic, signature, 7, OwnVectors.PublicKeyFromPrivate(oneTimePrivate));
-            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "sender-device");
-            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(new byte[16], senderIdentity, new[] { device }, null);
+            using ChannelKeyring keyring = new ChannelKeyring();
+            keyring.Set(1, Fill(0x21, 32), 0);
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(0x01, 32));
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "device-a");
             byte[][] before = SecretTrace.Snapshot();
 
             // Act
-            DecryptedEnvelope decrypted = MessageEnvelope.Decrypt(envelope.Bytes, "device-a", signedPrekeyPrivate, id => id == 7 ? oneTimePrivate : null);
+            byte[] wire = ChannelCrypto.Encrypt(new byte[8], "channel", keyring, senderIdentity);
             byte[][] after = SecretTrace.Snapshot();
 
             // Assert
-            Assert.Equal(16, decrypted.Content.Length);
-            AssertNewBuffersAreZero(before, after);
-        }
-
-        /// <summary>
-        /// Proves that sealing a recovery backup leaves no secret buffer behind.
-        /// </summary>
-        [Fact]
-        public void RecoveryBackupSeal_AfterReturn_ZeroesEverySecretBuffer()
-        {
-            // Arrange
-            byte[][] before = SecretTrace.Snapshot();
-
-            // Act
-            byte[] sealedBackup = RecoveryBackup.Seal("password", new byte[8]);
-            byte[][] after = SecretTrace.Snapshot();
-
-            // Assert
-            Assert.True(sealedBackup.Length > 0);
+            Assert.True(wire.Length > 0);
             AssertNewBuffersAreZero(before, after);
         }
 
@@ -129,7 +100,7 @@ namespace AnointedAutomation.Cryptography.Tests
             List<byte[]> keys = new List<byte[]>();
             foreach (byte[] buffer in after)
             {
-                if (known.Contains(buffer) == false)
+                if (!known.Contains(buffer))
                 {
                     keys.Add(buffer);
                 }
@@ -144,44 +115,57 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves that encrypting a channel message leaves no secret buffer behind.
+        /// Proves that the content returned on the success path is the pinned secret buffer the trace records, which is
+        /// what lets the caller zero it.
         /// </summary>
         [Fact]
-        public void ChannelEncrypt_AfterReturn_ZeroesEverySecretBuffer()
+        public void Decrypt_AfterReturn_ReturnsAPinnedContentCopy()
         {
             // Arrange
-            using ChannelKeyring keyring = new ChannelKeyring();
-            keyring.Set(1, Fill(0x21, 32), 0);
-            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(0x01, 32));
-            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "device-a");
-            byte[][] before = SecretTrace.Snapshot();
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
+            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
+            byte[] signedPrekeyPrivate = Fill(0x41, 32);
+            byte[] oneTimePrivate = Fill(0x70, 32);
+            byte[] signedPrekeyPublic = OwnVectors.PublicKeyFromPrivate(signedPrekeyPrivate);
+            byte[] signature = OwnVectors.SignSignedPrekey(recipient, 1, signedPrekeyPublic);
+            RecipientDevice device = new RecipientDevice("device-a", recipient.PublicKey.ToArray(), 1, signedPrekeyPublic, signature, 7, OwnVectors.PublicKeyFromPrivate(oneTimePrivate));
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "sender-device");
+            byte[] content = Fill(0x5A, 16);
+            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(content, senderIdentity, new[] { device }, null);
 
             // Act
-            byte[] wire = ChannelCrypto.Encrypt(new byte[8], "channel", keyring, senderIdentity);
-            byte[][] after = SecretTrace.Snapshot();
+            DecryptedEnvelope decrypted = MessageEnvelope.Decrypt(envelope.Bytes, "device-a", signedPrekeyPrivate, id => id == 7 ? oneTimePrivate : null);
+            byte[][] traced = SecretTrace.Snapshot();
 
             // Assert
-            Assert.True(wire.Length > 0);
-            AssertNewBuffersAreZero(before, after);
+            Assert.Equal(content, decrypted.Content);
+            Assert.True(Array.Exists(traced, buffer => ReferenceEquals(buffer, decrypted.Content)), "The returned content is not a traced pinned buffer.");
         }
 
         /// <summary>
-        /// Proves that sealing a stream backup leaves no secret buffer behind.
+        /// Proves that decrypting a message leaves no secret buffer behind.
         /// </summary>
         [Fact]
-        public void BackupContainerSeal_AfterReturn_ZeroesEverySecretBuffer()
+        public void Decrypt_AfterReturn_ZeroesEverySecretBuffer()
         {
             // Arrange
-            using System.IO.MemoryStream source = new System.IO.MemoryStream(new byte[8], false);
-            using System.IO.MemoryStream destination = new System.IO.MemoryStream();
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
+            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
+            byte[] signedPrekeyPrivate = Fill(0x41, 32);
+            byte[] oneTimePrivate = Fill(0x70, 32);
+            byte[] signedPrekeyPublic = OwnVectors.PublicKeyFromPrivate(signedPrekeyPrivate);
+            byte[] signature = OwnVectors.SignSignedPrekey(recipient, 1, signedPrekeyPublic);
+            RecipientDevice device = new RecipientDevice("device-a", recipient.PublicKey.ToArray(), 1, signedPrekeyPublic, signature, 7, OwnVectors.PublicKeyFromPrivate(oneTimePrivate));
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "sender-device");
+            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(new byte[16], senderIdentity, new[] { device }, null);
             byte[][] before = SecretTrace.Snapshot();
 
             // Act
-            BackupContainer.Seal(source, destination, "password");
+            DecryptedEnvelope decrypted = MessageEnvelope.Decrypt(envelope.Bytes, "device-a", signedPrekeyPrivate, id => id == 7 ? oneTimePrivate : null);
             byte[][] after = SecretTrace.Snapshot();
 
             // Assert
-            Assert.True(destination.Length > 0);
+            Assert.Equal(16, decrypted.Content.Length);
             AssertNewBuffersAreZero(before, after);
         }
 
@@ -216,11 +200,10 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves that the content returned on the success path is the pinned secret buffer the trace records, which is
-        /// what lets the caller zero it.
+        /// Proves that encrypting a message leaves no secret buffer behind.
         /// </summary>
         [Fact]
-        public void Decrypt_AfterReturn_ReturnsAPinnedContentCopy()
+        public void EncryptForDevices_AfterReturn_ZeroesEverySecretBuffer()
         {
             // Arrange
             using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
@@ -231,27 +214,33 @@ namespace AnointedAutomation.Cryptography.Tests
             byte[] signature = OwnVectors.SignSignedPrekey(recipient, 1, signedPrekeyPublic);
             RecipientDevice device = new RecipientDevice("device-a", recipient.PublicKey.ToArray(), 1, signedPrekeyPublic, signature, 7, OwnVectors.PublicKeyFromPrivate(oneTimePrivate));
             SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "sender-device");
-            byte[] content = Fill(0x5A, 16);
-            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(content, senderIdentity, new[] { device }, null);
+            byte[][] before = SecretTrace.Snapshot();
 
             // Act
-            DecryptedEnvelope decrypted = MessageEnvelope.Decrypt(envelope.Bytes, "device-a", signedPrekeyPrivate, id => id == 7 ? oneTimePrivate : null);
-            byte[][] traced = SecretTrace.Snapshot();
+            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(new byte[16], senderIdentity, new[] { device }, "c1");
+            byte[][] after = SecretTrace.Snapshot();
 
             // Assert
-            Assert.Equal(content, decrypted.Content);
-            Assert.True(Array.Exists(traced, buffer => ReferenceEquals(buffer, decrypted.Content)), "The returned content is not a traced pinned buffer.");
+            Assert.True(envelope.Bytes.Length > 0);
+            AssertNewBuffersAreZero(before, after);
         }
 
-        private static uint OrBytes(byte[] buffer)
+        /// <summary>
+        /// Proves that sealing a recovery backup leaves no secret buffer behind.
+        /// </summary>
+        [Fact]
+        public void RecoveryBackupSeal_AfterReturn_ZeroesEverySecretBuffer()
         {
-            uint value = 0;
-            for (int index = 0; index < buffer.Length; index++)
-            {
-                value |= buffer[index];
-            }
+            // Arrange
+            byte[][] before = SecretTrace.Snapshot();
 
-            return value;
+            // Act
+            byte[] sealedBackup = RecoveryBackup.Seal("password", new byte[8]);
+            byte[][] after = SecretTrace.Snapshot();
+
+            // Assert
+            Assert.True(sealedBackup.Length > 0);
+            AssertNewBuffersAreZero(before, after);
         }
 
         internal static void AssertNewBuffersAreZero(byte[][] before, byte[][] after)
@@ -286,6 +275,17 @@ namespace AnointedAutomation.Cryptography.Tests
             }
 
             return bytes;
+        }
+
+        private static uint OrBytes(byte[] buffer)
+        {
+            uint value = 0;
+            for (int index = 0; index < buffer.Length; index++)
+            {
+                value |= buffer[index];
+            }
+
+            return value;
         }
     }
 }

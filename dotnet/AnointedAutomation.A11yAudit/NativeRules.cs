@@ -1,8 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using System;
 using System.Collections.Generic;
-using System.Linq;
 using AnointedAutomation.A11yAudit.Rules;
 
 namespace AnointedAutomation.A11yAudit
@@ -15,7 +13,44 @@ namespace AnointedAutomation.A11yAudit
     internal static class NativeRules
     {
         /// <summary>The page rules, sorted by id.</summary>
-        internal static readonly IReadOnlyList<IA11yRule> PageRuleList = CombinePageRules();
+        internal static readonly IReadOnlyList<IA11yRule> PageRuleList = (IA11yRule[])
+        [
+            new AccessibleAuthenticationRule(),
+            new AreaAltRule(),
+            .. CreateAriaRules(),
+            new AutocompleteValidRule(),
+            new BlinkRule(),
+            new ButtonNameRule(),
+            new BypassRule(),
+            new DraggingMovementsRule(),
+            new DuplicateIdRule(),
+            new EmptyHeadingRule(),
+            new EmptyLinkRule(),
+            new FocusNotObscuredRule(),
+            new FormControlLabelRule(),
+            new FrameTitleRule(),
+            .. CreateDocumentRules(),
+            new LinkInTextBlockRule(),
+            new LinkNameRule(),
+            new ListRule(),
+            new ListItemRule(),
+            new MarqueeRule(),
+            new MetaRefreshRule(),
+            new MetaViewportRule(),
+            new ObjectAltRule(),
+            new PageHasHeadingOneRule(),
+            new PageTitleRule(),
+            new RegionRule(),
+            new RedundantEntryRule(),
+            new ScopeAttrValidRule(),
+            new SkipLinkTargetRule(),
+            new SvgNameRule(),
+            new TableCaptionRule(),
+            new TabindexRule(),
+            new TargetSizeRule(),
+            new TdHeadersAttrRule(),
+            new ThHasDataCellsRule()
+        ];
 
         /// <summary>The site rules, sorted by id.</summary>
         internal static readonly IReadOnlyList<ISiteRule> SiteRuleList = new ISiteRule[]
@@ -23,20 +58,31 @@ namespace AnointedAutomation.A11yAudit
             new ConsistentHelpSiteRule()
         };
 
-        /// <summary>Collects every rule group into one list, ordered by rule id.</summary>
-        /// <returns>The page rules, sorted by id.</returns>
-        private static IReadOnlyList<IA11yRule> CombinePageRules()
+        private static IA11yRule[] CreateAriaRules()
         {
-            List<IA11yRule> rules = new List<IA11yRule>();
-            rules.AddRange(AriaRulesGroup.All);
-            rules.AddRange(HtmlLangRulesGroup.All);
-            rules.AddRange(InputPurposeRulesGroup.All);
-            rules.AddRange(NameAndLinkRulesGroup.All);
-            rules.AddRange(StructureAndSiteRulesGroup.All);
-            rules.AddRange(TableRulesGroup.All);
-            rules.AddRange(TextAndNameRulesGroup.All);
-            rules.AddRange(Wcag22RulesGroup.All);
-            return rules.OrderBy(rule => rule.Rule.Id, StringComparer.Ordinal).ToArray();
+            return new IA11yRule[]
+            {
+                new AriaAllowedRoleRule(),
+                new AriaHiddenFocusableRule(),
+                new AriaRequiredAttrRule(),
+                new AriaValidAttrRule(),
+                new AriaValidAttrValueRule(),
+            };
+        }
+
+        private static IA11yRule[] CreateDocumentRules()
+        {
+            return new IA11yRule[]
+            {
+                new HeadingOrderRule(),
+                new HtmlLangRule(),
+                new HtmlLangValidRule(),
+                new ImgAltRule(),
+                new InputImageAltRule(),
+                new LabelContentNameMismatchRule(),
+                new LandmarkOneMainRule(),
+                new LandmarkUniqueRule(),
+            };
         }
     }
 }

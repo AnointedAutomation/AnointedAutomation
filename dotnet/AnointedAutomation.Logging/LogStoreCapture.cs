@@ -2,8 +2,8 @@
 
 // Edited by Takeria Thompson
 using System;
-using System.Collections.Generic;
 using System.Linq;
+using System.Collections.Generic;
 using System.Threading;
 
 namespace AnointedAutomation.Optimization.Logging
@@ -59,7 +59,8 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 throw new ArgumentNullException(nameof(fragment));
             }
-            return OfLevel(messageType).Any(log => log.Message != null && log.Message.IndexOf(fragment, StringComparison.Ordinal) >= 0);
+            return OfLevel(messageType).Any(log =>
+                log.Message != null && log.Message.IndexOf(fragment, StringComparison.Ordinal) >= 0);
         }
 
         /// <summary>
@@ -81,7 +82,15 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The matching messages.</returns>
         public IReadOnlyList<LogMessage> OfLevel(MessageType messageType)
         {
-            return Entries.Where(log => log.messageType == messageType).ToList();
+            List<LogMessage> matches = new List<LogMessage>();
+            foreach (LogMessage log in Entries)
+            {
+                if (log.messageType == messageType)
+                {
+                    matches.Add(log);
+                }
+            }
+            return matches;
         }
 
         /// <summary>

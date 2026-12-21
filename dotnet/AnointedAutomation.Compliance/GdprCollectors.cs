@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -98,20 +99,18 @@ namespace AnointedAutomation.Compliance
         /// <returns>The finding.</returns>
         protected Finding AtFirstPersonalData(FindingSeverity severity, string message)
         {
-            foreach (DetectedField field in Scan.DetectedFields)
+            DetectedField? field = Scan.DetectedFields.FirstOrDefault(field =>
+                !IsTestSource(field.FilePath));
+            if (field != null)
             {
-                if (!IsTestSource(field.FilePath))
-                {
-                    return InFile(field.FilePath, field.line, severity, message);
-                }
+                return InFile(field.FilePath, field.line, severity, message);
             }
 
-            foreach (ScannedFile file in Scan.CodeFiles())
+            ScannedFile? file = Scan.CodeFiles().FirstOrDefault(file =>
+                !IsTestSource(file.Path));
+            if (file != null)
             {
-                if (!IsTestSource(file.Path))
-                {
-                    return InFile(file.Path, 1, severity, message);
-                }
+                return InFile(file.Path, 1, severity, message);
             }
 
             return At(severity, message, null);
@@ -163,7 +162,7 @@ namespace AnointedAutomation.Compliance
         /// Marks a control as needing a document or attestation a person must supply.
         /// </summary>
         /// <param name="result">The result to fill.</param>
-        protected void NeedsHuman(ControlResult result)
+        protected static void NeedsHuman(ControlResult result)
         {
             result.status = ControlStatus.NeedsHumanEvidence;
         }
@@ -173,7 +172,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="reason">Why the control does not apply.</param>
-        protected void NotApplicable(ControlResult result, string reason)
+        protected static void NotApplicable(ControlResult result, string reason)
         {
             result.status = ControlStatus.NotApplicable;
             result.Evidence.Add(new EvidenceItem
@@ -190,7 +189,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="description">What the evidence shows.</param>
-        protected void Pass(ControlResult result, string description)
+        protected static void Pass(ControlResult result, string description)
         {
             result.status = ControlStatus.Pass;
             result.Evidence.Add(new EvidenceItem
@@ -209,7 +208,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="description">What the evidence shows.</param>
         /// <param name="filePath">The repository relative path of the file.</param>
         /// <param name="line">The one based line, or 0 for the whole file.</param>
-        protected void Pass(ControlResult result, string description, string filePath, int line)
+        protected static void Pass(ControlResult result, string description, string filePath, int line)
         {
             result.status = ControlStatus.Pass;
             result.Evidence.Add(new EvidenceItem
@@ -233,12 +232,9 @@ namespace AnointedAutomation.Compliance
             for (int i = 0; i < segments.Length - 1; i++)
             {
                 string name = segments[i].ToLowerInvariant();
-                foreach (string test in TestDirectoryNames)
+                if (TestDirectoryNames.Any(test => string.Equals(name, test, StringComparison.Ordinal)))
                 {
-                    if (string.Equals(name, test, StringComparison.Ordinal))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
 
                 if (name.EndsWith(".tests", StringComparison.Ordinal) || name.EndsWith(".test", StringComparison.Ordinal))
@@ -358,15 +354,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when an entry names the field.</returns>
         private bool Covered(string name)
         {
-            foreach (PersonalDataEntry entry in Scan.Inventory)
-            {
-                if (entry.Field.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return Scan.Inventory.Any(entry => entry.Field.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0);
         }
     }
 
@@ -377,14 +365,14 @@ namespace AnointedAutomation.Compliance
     internal sealed class GdprLawfulBasisCollector : GdprCollector
     {
         /// <summary>
-        /// The tokens that prove a consent record stores the policy version.
-        /// </summary>
-        private static readonly string[] VersionTokens = { "version", "policyversion", "policy-version" };
-
-        /// <summary>
         /// The tokens that prove a consent record stores when consent was given.
         /// </summary>
         private static readonly string[] TimeTokens = { "timestamp", "grantedat", "granted-at", "capturedat", "recordedat", "createdat", "consentedat" };
+
+        /// <summary>
+        /// The tokens that prove a consent record stores the policy version.
+        /// </summary>
+        private static readonly string[] VersionTokens = { "version", "policyversion", "policy-version" };
 
         /// <summary>
         /// Creates the collector.
@@ -421,27 +409,7 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
-            PersonalDataEntry? consentEntry = null;
-            foreach (PersonalDataEntry entry in Scan.Inventory)
-            {
-                if (string.IsNullOrWhiteSpace(entry.LawfulBasis))
-                {
-                    result.Findings.Add(InFile(
-                        entry.FilePath,
-                        entry.line,
-                        FindingSeverity.High,
-                        "The inventory entry for '"
-                            + (string.IsNullOrWhiteSpace(entry.Field) ? "an unnamed field" : entry.Field)
-                            + "' declares no lawful basis."));
-                    continue;
-                }
-
-                if (entry.LawfulBasis.IndexOf("consent", StringComparison.OrdinalIgnoreCase) >= 0
-                    && consentEntry == null)
-                {
-                    consentEntry = entry;
-                }
-            }
+            PersonalDataEntry? consentEntry = CheckLawfulBases(result);
 
             if (consentEntry != null && !HasConsentCapture())
             {
@@ -465,6 +433,32 @@ namespace AnointedAutomation.Compliance
                 "All " + Scan.Inventory.Count + " inventory entr(y/ies) declare a lawful basis; consent-based processing has a capture record.");
         }
 
+        private PersonalDataEntry? CheckLawfulBases(ControlResult result)
+        {
+            PersonalDataEntry? consentEntry = null;
+            foreach (PersonalDataEntry entry in Scan.Inventory)
+            {
+                if (string.IsNullOrWhiteSpace(entry.LawfulBasis))
+                {
+                    result.Findings.Add(InFile(
+                        entry.FilePath,
+                        entry.line,
+                        FindingSeverity.High,
+                        "The inventory entry for '"
+                            + (string.IsNullOrWhiteSpace(entry.Field) ? "an unnamed field" : entry.Field)
+                            + "' declares no lawful basis."));
+                    continue;
+                }
+
+                if (entry.LawfulBasis.IndexOf("consent", StringComparison.OrdinalIgnoreCase) >= 0
+                    && consentEntry == null)
+                {
+                    consentEntry = entry;
+                }
+            }
+            return consentEntry;
+        }
+
         /// <summary>
         /// Tells whether a source file records a consent with its policy version and its timestamp.
         /// </summary>
@@ -478,27 +472,16 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                bool hasVersion = false;
-                foreach (string token in VersionTokens)
-                {
-                    if (file.Contains(token))
-                    {
-                        hasVersion = true;
-                        break;
-                    }
-                }
+                bool hasVersion = VersionTokens.Any(token => file.Contains(token));
 
                 if (!hasVersion)
                 {
                     continue;
                 }
 
-                foreach (string token in TimeTokens)
+                if (TimeTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
 
@@ -511,6 +494,49 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GdprDataSubjectRightCollector : GdprCollector
     {
+        /// <summary>
+        /// Splits a PascalCase or separated name into lower-case words, so <c>UserController</c> gives <c>user</c> and
+        /// <c>controller</c>, and <c>api/user</c> gives <c>api</c> and <c>user</c>.
+        /// </summary>
+        private static readonly Regex CamelCaseBoundary = new Regex(
+            "(?<=[a-z0-9])(?=[A-Z])",
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// Matches a class declaration, capturing its name, so a handler class can prove the right.
+        /// </summary>
+        private static readonly Regex ClassPattern = new Regex(
+            @"\bclass\s+(?<name>\w+)",
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// Matches a class route attribute, capturing its route, so a route that names the account scopes the routes in it.
+        /// </summary>
+        private static readonly Regex ClassRoutePattern = new Regex(
+            @"\[\s*Route\s*\(\s*""(?<route>[^""]*)""",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// Matches an export handler class, for example <c>GdprExportService</c> or <c>DataExport</c>. The name must end at
+        /// the export word or continue with a PascalCase word, so an unrelated <c>DataExporter</c> class does not count.
+        /// </summary>
+        private static readonly Regex ExportHandlerClassPattern = new Regex(
+            @"\bclass\s+\w*(?:GdprExport|DataExport)(?:[A-Z]\w*)?\b",
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// Matches a route attribute, capturing its verb and its route.
+        /// </summary>
+        private static readonly Regex RoutePattern = new Regex(
+            @"\[\s*Http(?<verb>Get|Post|Put|Patch|Delete)\s*\(\s*""(?<route>[^""]*)""",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// The words that show a class serves the signed-in person's own record, which is the scope a rectification route
+        /// must write to.
+        /// </summary>
+        private static readonly string[] UserScopeWords = { "user", "users", "account", "accounts", "me" };
+
         /// <summary>
         /// The id of the control.
         /// </summary>
@@ -525,49 +551,6 @@ namespace AnointedAutomation.Compliance
         /// The tokens that prove an endpoint or handler for the right exists.
         /// </summary>
         private readonly string[] tokens;
-
-        /// <summary>
-        /// Matches a route attribute, capturing its verb and its route.
-        /// </summary>
-        private static readonly Regex RoutePattern = new Regex(
-            @"\[\s*Http(?<verb>Get|Post|Put|Patch|Delete)\s*\(\s*""(?<route>[^""]*)""",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Matches a class declaration, capturing its name, so a handler class can prove the right.
-        /// </summary>
-        private static readonly Regex ClassPattern = new Regex(
-            @"\bclass\s+(?<name>\w+)",
-            RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Matches an export handler class, for example <c>GdprExportService</c> or <c>DataExport</c>. The name must end at
-        /// the export word or continue with a PascalCase word, so an unrelated <c>DataExporter</c> class does not count.
-        /// </summary>
-        private static readonly Regex ExportHandlerClassPattern = new Regex(
-            @"\bclass\s+\w*(?:GdprExport|DataExport)(?:[A-Z]\w*)?\b",
-            RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Matches a class route attribute, capturing its route, so a route that names the account scopes the routes in it.
-        /// </summary>
-        private static readonly Regex ClassRoutePattern = new Regex(
-            @"\[\s*Route\s*\(\s*""(?<route>[^""]*)""",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// The words that show a class serves the signed-in person's own record, which is the scope a rectification route
-        /// must write to.
-        /// </summary>
-        private static readonly string[] UserScopeWords = { "user", "users", "account", "accounts", "me" };
-
-        /// <summary>
-        /// Splits a PascalCase or separated name into lower-case words, so <c>UserController</c> gives <c>user</c> and
-        /// <c>controller</c>, and <c>api/user</c> gives <c>api</c> and <c>user</c>.
-        /// </summary>
-        private static readonly Regex CamelCaseBoundary = new Regex(
-            "(?<=[a-z0-9])(?=[A-Z])",
-            RegexOptions.CultureInvariant);
 
         /// <summary>
         /// Creates a collector for one data-subject right.
@@ -632,14 +615,36 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Normalises text for matching: lower case, with hyphens, underscores and slashes dropped, so
-        /// <c>export-data</c>, <c>export_data</c> and <c>exportData</c> compare equal.
+        /// Tells whether any of the words is one of the given words.
         /// </summary>
-        /// <param name="text">The text to normalise.</param>
-        /// <returns>The normalised text.</returns>
-        private static string Normalise(string text)
+        /// <param name="words">The words to search.</param>
+        /// <param name="candidates">The words to look for.</param>
+        /// <returns>True when a candidate occurs.</returns>
+        private static bool HasAnyWord(string[] words, string[] candidates)
         {
-            return text.ToLowerInvariant().Replace("-", string.Empty).Replace("_", string.Empty).Replace("/", string.Empty);
+            return candidates.Any(candidate => HasWord(words, candidate));
+        }
+
+        /// <summary>
+        /// Tells whether one of the route words is the given word, so a route never matches inside a longer word.
+        /// </summary>
+        /// <param name="words">The route words.</param>
+        /// <param name="word">The word to look for.</param>
+        /// <returns>True when the word occurs.</returns>
+        private static bool HasWord(string[] words, string word)
+        {
+            return words.Any(candidate => string.Equals(candidate, word, StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Tells whether a verb changes the resource, which is the shape of a rectification endpoint.
+        /// </summary>
+        /// <param name="verb">The HTTP verb of the attribute.</param>
+        /// <returns>True for <c>Put</c> and <c>Patch</c>.</returns>
+        private static bool IsWriteVerb(string verb)
+        {
+            return string.Equals(verb, "Put", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(verb, "Patch", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -664,37 +669,14 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Passes when a route attribute proves the right, which covers a right served under a route whose words the
-        /// token list cannot spell, for example <c>export-data</c> or a write on <c>profile</c>.
+        /// Normalises text for matching: lower case, with hyphens, underscores and slashes dropped, so
+        /// <c>export-data</c>, <c>export_data</c> and <c>exportData</c> compare equal.
         /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <returns>True when a route proved the right.</returns>
-        private bool TryRouteEvidence(ControlResult result)
+        /// <param name="text">The text to normalise.</param>
+        /// <returns>The normalised text.</returns>
+        private static string Normalise(string text)
         {
-            foreach (ScannedFile file in Scan.ProductionCodeFiles())
-            {
-                if (string.Equals(rightName, "rectification", StringComparison.Ordinal) && !ScopeProvesUser(file))
-                {
-                    continue;
-                }
-
-                foreach (Match match in RoutePattern.Matches(file.Text))
-                {
-                    if (!RouteProvesRight(match.Groups["verb"].Value, match.Groups["route"].Value))
-                    {
-                        continue;
-                    }
-
-                    Pass(
-                        result,
-                        "An endpoint or handler for the right of " + rightName + " was found.",
-                        file.Path,
-                        file.LineOf(match.Value));
-                    return true;
-                }
-            }
-
-            return false;
+            return text.ToLowerInvariant().Replace("-", string.Empty).Replace("_", string.Empty).Replace("/", string.Empty);
         }
 
         /// <summary>
@@ -719,6 +701,25 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Tells whether the class the routes sit in serves the signed-in person's own record, from its name or its class
+        /// route. A write to <c>profile</c> in <c>UserController</c> or under <c>[Route("api/user")]</c> counts; the same
+        /// write in a controller for another resource does not.
+        /// </summary>
+        /// <param name="file">The source file.</param>
+        /// <returns>True when the class name or class route names the user or the account.</returns>
+        private static bool ScopeProvesUser(ScannedFile file)
+        {
+            Match classMatch = ClassPattern.CheckedMatch(file.Text);
+            if (classMatch.Success && HasAnyWord(WordsOf(classMatch.Groups["name"].Value), UserScopeWords))
+            {
+                return true;
+            }
+
+            Match routeMatch = ClassRoutePattern.CheckedMatch(file.Text);
+            return routeMatch.Success && HasAnyWord(WordsOf(routeMatch.Groups["route"].Value), UserScopeWords);
+        }
+
+        /// <summary>
         /// Passes when a class is named for the export, so a checkout whose portability handler is a service rather than a
         /// route still passes.
         /// </summary>
@@ -733,7 +734,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (ScannedFile file in Scan.ProductionCodeFiles())
             {
-                Match match = ExportHandlerClassPattern.Match(file.Text);
+                Match match = ExportHandlerClassPattern.CheckedMatch(file.Text);
                 if (!match.Success)
                 {
                     continue;
@@ -751,22 +752,37 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether the class the routes sit in serves the signed-in person's own record, from its name or its class
-        /// route. A write to <c>profile</c> in <c>UserController</c> or under <c>[Route("api/user")]</c> counts; the same
-        /// write in a controller for another resource does not.
+        /// Passes when a route attribute proves the right, which covers a right served under a route whose words the
+        /// token list cannot spell, for example <c>export-data</c> or a write on <c>profile</c>.
         /// </summary>
-        /// <param name="file">The source file.</param>
-        /// <returns>True when the class name or class route names the user or the account.</returns>
-        private static bool ScopeProvesUser(ScannedFile file)
+        /// <param name="result">The result to fill.</param>
+        /// <returns>True when a route proved the right.</returns>
+        private bool TryRouteEvidence(ControlResult result)
         {
-            Match classMatch = ClassPattern.Match(file.Text);
-            if (classMatch.Success && HasAnyWord(WordsOf(classMatch.Groups["name"].Value), UserScopeWords))
+            foreach (ScannedFile file in Scan.ProductionCodeFiles())
             {
-                return true;
+                if (string.Equals(rightName, "rectification", StringComparison.Ordinal) && !ScopeProvesUser(file))
+                {
+                    continue;
+                }
+
+                foreach (Match match in RoutePattern.ReadMatches(file.Text))
+                {
+                    if (!RouteProvesRight(match.Groups["verb"].Value, match.Groups["route"].Value))
+                    {
+                        continue;
+                    }
+
+                    Pass(
+                        result,
+                        "An endpoint or handler for the right of " + rightName + " was found.",
+                        file.Path,
+                        file.LineOf(match.Value));
+                    return true;
+                }
             }
 
-            Match routeMatch = ClassRoutePattern.Match(file.Text);
-            return routeMatch.Success && HasAnyWord(WordsOf(routeMatch.Groups["route"].Value), UserScopeWords);
+            return false;
         }
 
         /// <summary>
@@ -779,55 +795,6 @@ namespace AnointedAutomation.Compliance
             return CamelCaseBoundary.Replace(name, " ")
                 .ToLowerInvariant()
                 .Split(new[] { '-', '_', '/', ' ', '.', '[', ']', '(', ')', '"' }, StringSplitOptions.RemoveEmptyEntries);
-        }
-
-        /// <summary>
-        /// Tells whether any of the words is one of the given words.
-        /// </summary>
-        /// <param name="words">The words to search.</param>
-        /// <param name="candidates">The words to look for.</param>
-        /// <returns>True when a candidate occurs.</returns>
-        private static bool HasAnyWord(string[] words, string[] candidates)
-        {
-            foreach (string candidate in candidates)
-            {
-                if (HasWord(words, candidate))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Tells whether one of the route words is the given word, so a route never matches inside a longer word.
-        /// </summary>
-        /// <param name="words">The route words.</param>
-        /// <param name="word">The word to look for.</param>
-        /// <returns>True when the word occurs.</returns>
-        private static bool HasWord(string[] words, string word)
-        {
-            foreach (string candidate in words)
-            {
-                if (string.Equals(candidate, word, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Tells whether a verb changes the resource, which is the shape of a rectification endpoint.
-        /// </summary>
-        /// <param name="verb">The HTTP verb of the attribute.</param>
-        /// <returns>True for <c>Put</c> and <c>Patch</c>.</returns>
-        private static bool IsWriteVerb(string verb)
-        {
-            return string.Equals(verb, "Put", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(verb, "Patch", StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -882,15 +849,7 @@ namespace AnointedAutomation.Compliance
                 line = job.LineOfAny(DeletionTokens);
             }
 
-            bool scheduled = false;
-            foreach (string token in ScheduleTokens)
-            {
-                if (job.Contains(token))
-                {
-                    scheduled = true;
-                    break;
-                }
-            }
+            bool scheduled = ScheduleTokens.Any(token => job.Contains(token));
 
             if (!scheduled)
             {
@@ -919,12 +878,9 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                foreach (string token in DeletionTokens)
+                if (DeletionTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return file;
-                    }
+                    return file;
                 }
             }
 
@@ -943,9 +899,33 @@ namespace AnointedAutomation.Compliance
         private const int MaxFindings = 25;
 
         /// <summary>
+        /// Matches an identifier chain such as <c>user.Email</c>, <c>request?.RemoteIp</c> or <c>ex.GetType().FullName</c>.
+        /// </summary>
+        private static readonly Regex IdentifierChainPattern = new Regex(
+            @"[A-Za-z_][A-Za-z0-9_]*(?:\(\))?(?:\s*\??\.\s*[A-Za-z_][A-Za-z0-9_]*(?:\(\))?)*",
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
         /// Matches a logging call, built from the markers in the embedded <c>Resources/logging-markers.json</c> data file.
         /// </summary>
         private static readonly Regex LogCallPattern = LoggingMarkers.LogCallPattern;
+
+        /// <summary>
+        /// Splits a member name into its words: camel-case humps, upper-case runs and digits.
+        /// </summary>
+        private static readonly Regex NameWordPattern = new Regex(
+            @"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+",
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// The last words of an owner whose <c>FullName</c> member is a person's name. Elsewhere <c>x.FullName</c> is the
+        /// .NET path or qualified name of a file, directory, type, assembly or collection namespace, not personal data.
+        /// </summary>
+        private static readonly string[] PersonOwnerWords =
+        {
+            "user", "customer", "member", "person", "contact", "recipient", "profile", "account", "buyer", "ticket", "employee",
+            "patient", "student", "owner", "subscriber", "applicant", "sender", "signer"
+        };
 
         /// <summary>
         /// The personal data names a logged value can end with, written as joined lower-case words. A value counts when the
@@ -959,66 +939,12 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// Matches an identifier chain such as <c>user.Email</c>, <c>request?.RemoteIp</c> or <c>ex.GetType().FullName</c>.
-        /// </summary>
-        private static readonly Regex IdentifierChainPattern = new Regex(
-            @"[A-Za-z_][A-Za-z0-9_]*(?:\(\))?(?:\s*\??\.\s*[A-Za-z_][A-Za-z0-9_]*(?:\(\))?)*",
-            RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// The last words of an owner whose <c>FullName</c> member is a person's name. Elsewhere <c>x.FullName</c> is the
-        /// .NET path or qualified name of a file, directory, type, assembly or collection namespace, not personal data.
-        /// </summary>
-        private static readonly string[] PersonOwnerWords =
-        {
-            "user", "customer", "member", "person", "contact", "recipient", "profile", "account", "buyer", "ticket", "employee",
-            "patient", "student", "owner", "subscriber", "applicant", "sender", "signer"
-        };
-
-        /// <summary>
-        /// Splits a member name into its words: camel-case humps, upper-case runs and digits.
-        /// </summary>
-        private static readonly Regex NameWordPattern = new Regex(
-            @"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+",
-            RegexOptions.CultureInvariant);
-
-        /// <summary>
         /// Matches a call that hides the value before it is written, which is the compliant pattern: a pseudonymising,
         /// masking or hashing helper, or a project <c>*ForLog</c> helper that renders a value safe for the log.
         /// </summary>
         private static readonly Regex PseudonymisationPattern = new Regex(
             @"(pseudonym|redact|mask|hash|anonymi|tokeni|sha256|hmac|ForLog\b)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Tells whether a source line hands raw personal data to a log call. Only logged values count: the holes of an
-        /// interpolated or structured message (<c>{email}</c>, <c>${user.email}</c>) and the code outside string literals
-        /// from the log call to the end of the line (format arguments and concatenated values). A word inside the message
-        /// text, such as "the alert email was not sent", is prose and never counts.
-        /// </summary>
-        /// <param name="line">The source line.</param>
-        /// <returns>True when the line logs a personal data value without hiding it first.</returns>
-        internal static bool LogsPersonalData(string line)
-        {
-            Match call = LogCallPattern.Match(line);
-            if (!call.Success || PseudonymisationPattern.IsMatch(line))
-            {
-                return false;
-            }
-
-            string values = LoggedValues(line.Substring(call.Index));
-            foreach (Match chain in IdentifierChainPattern.Matches(values))
-            {
-                int next = chain.Index + chain.Length;
-                bool endsInCall = next < values.Length && values[next] == '(';
-                if (IsPiiValue(chain.Value, endsInCall))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Creates the collector.
@@ -1082,6 +1008,185 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Tells whether a source line hands raw personal data to a log call. Only logged values count: the holes of an
+        /// interpolated or structured message (<c>{email}</c>, <c>${user.email}</c>) and the code outside string literals
+        /// from the log call to the end of the line (format arguments and concatenated values). A word inside the message
+        /// text, such as "the alert email was not sent", is prose and never counts.
+        /// </summary>
+        /// <param name="line">The source line.</param>
+        /// <returns>True when the line logs a personal data value without hiding it first.</returns>
+        internal static bool LogsPersonalData(string line)
+        {
+            Match call = LogCallPattern.CheckedMatch(line);
+            if (!call.Success || PseudonymisationPattern.CheckedIsMatch(line))
+            {
+                return false;
+            }
+
+            string values = LoggedValues(line.Substring(call.Index));
+            foreach (Match chain in IdentifierChainPattern.ReadMatches(values))
+            {
+                int next = chain.Index + chain.Length;
+                bool endsInCall = next < values.Length && values[next] == '(';
+                if (IsPiiValue(chain.Value, endsInCall))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static int CopyHole(string line, int index, StringBuilder values)
+        {
+            if (index + 1 < line.Length && line[index + 1] == '{')
+            {
+                return index + 2;
+            }
+            int close = line.IndexOf('}', index);
+            int end = close < 0 ? line.Length : close;
+            values.Append(' ').Append(line, index + 1, end - index - 1).Append(' ');
+            return close < 0 ? line.Length : close + 1;
+        }
+
+        /// <summary>
+        /// Copies the interpolation holes of one literal into the logged values and skips its prose.
+        /// </summary>
+        /// <param name="line">The source line.</param>
+        /// <param name="index">The index of the opening quote.</param>
+        /// <param name="verbatim">Whether the literal is verbatim, where a doubled quote is escaped and a backslash is not.</param>
+        /// <param name="quote">The quote character of the literal.</param>
+        /// <param name="values">The logged values to append to.</param>
+        /// <returns>The index just past the closing quote, or the line length when the literal does not close.</returns>
+        private static int CopyHolesAndSkipProse(string line, int index, bool verbatim, char quote, StringBuilder values)
+        {
+            index++;
+            while (index < line.Length)
+            {
+                char current = line[index];
+                if (!verbatim && current == '\\')
+                {
+                    index += 2;
+                    continue;
+                }
+
+                if (current == quote)
+                {
+                    if (verbatim && Doubled(line, index, quote))
+                    {
+                        index += 2;
+                        continue;
+                    }
+
+                    return index + 1;
+                }
+
+                if (current == '{')
+                {
+                    index = CopyHole(line, index, values);
+                    continue;
+                }
+
+                if (current == '}' && Doubled(line, index, '}'))
+                {
+                    index += 2;
+                    continue;
+                }
+
+                index++;
+            }
+
+            return index;
+        }
+
+        /// <summary>
+        /// Counts the source files the control inspected.
+        /// </summary>
+        /// <returns>The number of source files.</returns>
+        private int CountCodeFiles()
+        {
+            int count = 0;
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                count++;
+            }
+
+            return count;
+        }
+
+        private static bool Doubled(string line, int index, char value)
+        {
+            return index + 1 < line.Length && line[index + 1] == value;
+        }
+
+        /// <summary>
+        /// Tells whether a member access is a <c>FullName</c> whose owner is not a person, such as
+        /// <c>file.FullName</c> or <c>GetType().FullName</c>.
+        /// </summary>
+        /// <param name="words">The words of the last member.</param>
+        /// <param name="ownerWords">The words of the member before it.</param>
+        /// <returns>True when the value is a path or qualified name.</returns>
+        private static bool IsNonPersonFullName(List<string> words, List<string> ownerWords)
+        {
+            if (words.Count != 2 || !string.Equals(words[0] + words[1], "fullname", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return ownerWords.All(ownerWord =>
+                !PersonOwnerWords.Any(person => string.Equals(ownerWord, person, StringComparison.Ordinal)));
+        }
+
+        /// <summary>
+        /// Tells whether one member of an identifier chain names personal data: its last words spell one of
+        /// <see cref="PiiNames"/>, and it is not a <c>FullName</c> that is a path or a qualified name.
+        /// </summary>
+        /// <param name="members">The members of the chain.</param>
+        /// <param name="index">The index of the member to read.</param>
+        /// <returns>True when the member is personal data.</returns>
+        private static bool IsPiiMember(string[] members, int index)
+        {
+            List<string> words = MemberWords(members[index]);
+            if (index > 0 && IsNonPersonFullName(words, MemberWords(members[index - 1])))
+            {
+                return false;
+            }
+
+            StringBuilder suffixBuilder = new StringBuilder();
+            for (int i = words.Count - 1; i >= 0; i--)
+            {
+                suffixBuilder.Insert(0, words[i]);
+                string suffix = suffixBuilder.ToString();
+                if (PiiNames.Any(name => string.Equals(suffix, name, StringComparison.Ordinal)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Tells whether an identifier chain names a personal data value: the last words of its last member spell one of
+        /// <see cref="PiiNames"/>. When the chain ends in a method call, <c>user.Email.ToLower()</c>, the member the call is
+        /// made on is read as well, so a transformed value is still the personal data it was.
+        /// </summary>
+        /// <param name="chain">The identifier chain, for example <c>user.Email</c>.</param>
+        /// <param name="endsInCall">Whether the last member of the chain is the name of a method being called.</param>
+        /// <returns>True when the value is personal data.</returns>
+        private static bool IsPiiValue(string chain, bool endsInCall)
+        {
+            string[] members = chain.Split('.');
+            int last = members.Length - 1;
+            if (IsPiiMember(members, last))
+            {
+                return true;
+            }
+
+            return (endsInCall || members[last].EndsWith("()", StringComparison.Ordinal)) && last > 0 && IsPiiMember(members, last - 1);
+        }
+
+        /// <summary>
         /// Takes the logged values out of a line: every interpolation hole, which holds the value the message writes, and
         /// the code outside the literal text, which holds a format argument or a concatenated identifier. The prose of the
         /// message is left out, so the word <c>email</c> in a sentence such as "the alert email was NOT sent" is not a
@@ -1111,116 +1216,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Copies the interpolation holes of one literal into the logged values and skips its prose.
-        /// </summary>
-        /// <param name="line">The source line.</param>
-        /// <param name="index">The index of the opening quote.</param>
-        /// <param name="verbatim">Whether the literal is verbatim, where a doubled quote is escaped and a backslash is not.</param>
-        /// <param name="quote">The quote character of the literal.</param>
-        /// <param name="values">The logged values to append to.</param>
-        /// <returns>The index just past the closing quote, or the line length when the literal does not close.</returns>
-        private static int CopyHolesAndSkipProse(string line, int index, bool verbatim, char quote, StringBuilder values)
-        {
-            index++;
-            while (index < line.Length)
-            {
-                char current = line[index];
-                if (!verbatim && current == '\\')
-                {
-                    index += 2;
-                    continue;
-                }
-
-                if (current == quote)
-                {
-                    if (verbatim && index + 1 < line.Length && line[index + 1] == quote)
-                    {
-                        index += 2;
-                        continue;
-                    }
-
-                    return index + 1;
-                }
-
-                if (current == '{')
-                {
-                    if (index + 1 < line.Length && line[index + 1] == '{')
-                    {
-                        index += 2;
-                        continue;
-                    }
-
-                    int close = line.IndexOf('}', index);
-                    int end = close < 0 ? line.Length : close;
-                    values.Append(' ').Append(line, index + 1, end - index - 1).Append(' ');
-                    index = close < 0 ? line.Length : close + 1;
-                    continue;
-                }
-
-                if (current == '}' && index + 1 < line.Length && line[index + 1] == '}')
-                {
-                    index += 2;
-                    continue;
-                }
-
-                index++;
-            }
-
-            return index;
-        }
-
-        /// <summary>
-        /// Tells whether an identifier chain names a personal data value: the last words of its last member spell one of
-        /// <see cref="PiiNames"/>. When the chain ends in a method call, <c>user.Email.ToLower()</c>, the member the call is
-        /// made on is read as well, so a transformed value is still the personal data it was.
-        /// </summary>
-        /// <param name="chain">The identifier chain, for example <c>user.Email</c>.</param>
-        /// <param name="endsInCall">Whether the last member of the chain is the name of a method being called.</param>
-        /// <returns>True when the value is personal data.</returns>
-        private static bool IsPiiValue(string chain, bool endsInCall)
-        {
-            string[] members = chain.Split('.');
-            int last = members.Length - 1;
-            if (IsPiiMember(members, last))
-            {
-                return true;
-            }
-
-            return (endsInCall || members[last].EndsWith("()", StringComparison.Ordinal)) && last > 0 && IsPiiMember(members, last - 1);
-        }
-
-        /// <summary>
-        /// Tells whether one member of an identifier chain names personal data: its last words spell one of
-        /// <see cref="PiiNames"/>, and it is not a <c>FullName</c> that is a path or a qualified name.
-        /// </summary>
-        /// <param name="members">The members of the chain.</param>
-        /// <param name="index">The index of the member to read.</param>
-        /// <returns>True when the member is personal data.</returns>
-        private static bool IsPiiMember(string[] members, int index)
-        {
-            List<string> words = MemberWords(members[index]);
-            if (index > 0 && IsNonPersonFullName(words, MemberWords(members[index - 1])))
-            {
-                return false;
-            }
-
-            string suffix = string.Empty;
-            for (int i = words.Count - 1; i >= 0; i--)
-            {
-                suffix = words[i] + suffix;
-                foreach (string name in PiiNames)
-                {
-                    if (string.Equals(suffix, name, StringComparison.Ordinal))
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
         /// Splits one member of an identifier chain into lower-case words.
         /// </summary>
         /// <param name="member">The member, for example <c>RemoteIp</c> or <c>GetType()</c>.</param>
@@ -1228,55 +1223,12 @@ namespace AnointedAutomation.Compliance
         private static List<string> MemberWords(string member)
         {
             List<string> words = new List<string>();
-            foreach (Match word in NameWordPattern.Matches(member))
+            foreach (Match word in NameWordPattern.ReadMatches(member))
             {
                 words.Add(word.Value.ToLowerInvariant());
             }
 
             return words;
-        }
-
-        /// <summary>
-        /// Tells whether a member access is a <c>FullName</c> whose owner is not a person, such as
-        /// <c>file.FullName</c> or <c>GetType().FullName</c>.
-        /// </summary>
-        /// <param name="words">The words of the last member.</param>
-        /// <param name="ownerWords">The words of the member before it.</param>
-        /// <returns>True when the value is a path or qualified name.</returns>
-        private static bool IsNonPersonFullName(List<string> words, List<string> ownerWords)
-        {
-            if (words.Count != 2 || !string.Equals(words[0] + words[1], "fullname", StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            foreach (string ownerWord in ownerWords)
-            {
-                foreach (string person in PersonOwnerWords)
-                {
-                    if (string.Equals(ownerWord, person, StringComparison.Ordinal))
-                    {
-                        return false;
-                    }
-                }
-            }
-
-            return true;
-        }
-
-        /// <summary>
-        /// Counts the source files the control inspected.
-        /// </summary>
-        /// <returns>The number of source files.</returns>
-        private int CountCodeFiles()
-        {
-            int count = 0;
-            foreach (ScannedFile file in Scan.CodeFiles())
-            {
-                count++;
-            }
-
-            return count;
         }
     }
 
@@ -1299,18 +1251,21 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The processor host, for example <c>api.sendgrid.com</c>.
-        /// </summary>
-        public string Host { get; }
-
-        /// <summary>
         /// The repository relative path of the file it was first found in.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string FilePath { get; }
+
+        /// <summary>
+        /// The processor host, for example <c>api.sendgrid.com</c>.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Host { get; }
 
         /// <summary>
         /// The one based line it was first found on.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int line { get; }
     }
 
@@ -1321,6 +1276,14 @@ namespace AnointedAutomation.Compliance
     internal static class GdprTransferScan
     {
         /// <summary>
+        /// The phrases that show a document records a transfer mechanism.
+        /// </summary>
+        private static readonly string[] MechanismTokens =
+        {
+            "standard contractual clauses", "adequacy decision", "binding corporate rules", "data privacy framework"
+        };
+
+        /// <summary>
         /// The processor hosts the audit recognises.
         /// </summary>
         private static readonly string[] ProcessorHosts =
@@ -1329,14 +1292,6 @@ namespace AnointedAutomation.Compliance
             "amazonaws.com", "sentry.io", "api.segment.io", "cdn.segment.com", "auth0.com",
             "api.mailchimp.com", "api.hubspot.com", "salesforce.com", "datadoghq.com", "api.mixpanel.com",
             "api.braze.com", "api.iterable.com", "api.postmarkapp.com", "api.mailgun.net"
-        };
-
-        /// <summary>
-        /// The phrases that show a document records a transfer mechanism.
-        /// </summary>
-        private static readonly string[] MechanismTokens =
-        {
-            "standard contractual clauses", "adequacy decision", "binding corporate rules", "data privacy framework"
         };
 
         /// <summary>
@@ -1360,6 +1315,23 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Finds the document that records the transfer mechanism.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        /// <returns>The document, or null when none was found.</returns>
+        public static ScannedFile? Record(GdprProjectScan scan)
+        {
+            ScannedFile? transfer = scan.Files.FirstOrDefault(file =>
+                file.Path.IndexOf("transfer", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (transfer != null)
+            {
+                return transfer;
+            }
+
+            return scan.Files.FirstOrDefault(file => MechanismTokens.Any(token => file.Contains(token)));
+        }
+
+        /// <summary>
         /// Finds the line of the transfer mechanism in the record, or the line naming a transfer when the mechanism is
         /// stated in another way.
         /// </summary>
@@ -1369,35 +1341,6 @@ namespace AnointedAutomation.Compliance
         {
             int line = file.LineOfAny(MechanismTokens);
             return line > 0 ? line : file.LineOf("transfer");
-        }
-
-        /// <summary>
-        /// Finds the document that records the transfer mechanism.
-        /// </summary>
-        /// <param name="scan">The checkout scan.</param>
-        /// <returns>The document, or null when none was found.</returns>
-        public static ScannedFile? Record(GdprProjectScan scan)
-        {
-            foreach (ScannedFile file in scan.Files)
-            {
-                if (file.Path.IndexOf("transfer", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return file;
-                }
-            }
-
-            foreach (ScannedFile file in scan.Files)
-            {
-                foreach (string token in MechanismTokens)
-                {
-                    if (file.Contains(token))
-                    {
-                        return file;
-                    }
-                }
-            }
-
-            return null;
         }
     }
 
@@ -1497,14 +1440,14 @@ namespace AnointedAutomation.Compliance
     internal sealed class GdprBreachNotificationCollector : GdprCollector
     {
         /// <summary>
-        /// The words that show a breach is reported.
-        /// </summary>
-        private static readonly string[] NotifyTokens = { "notify", "notification", "report", "supervisory", "inform" };
-
-        /// <summary>
         /// The words that show the deadline is enforced.
         /// </summary>
         private static readonly string[] DeadlineTokens = { "72", "hour", "deadline", "supervisory" };
+
+        /// <summary>
+        /// The words that show a breach is reported.
+        /// </summary>
+        private static readonly string[] NotifyTokens = { "notify", "notification", "report", "supervisory", "inform" };
 
         /// <summary>
         /// Creates the collector.
@@ -1587,15 +1530,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when one token occurs.</returns>
         private static bool HasAny(ScannedFile file, string[] tokens)
         {
-            foreach (string token in tokens)
-            {
-                if (file.Contains(token))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return tokens.Any(token => file.Contains(token));
         }
     }
 
@@ -1615,7 +1550,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex AssignedTruePattern = new Regex(
             @"(?:=|:)\s*true\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// The prefixes that start a comment line, which documents a setting rather than declaring one.
@@ -1628,29 +1563,11 @@ namespace AnointedAutomation.Compliance
         private static readonly string[] NamedArgumentExtensions = { ".cs", ".swift", ".kt", ".kts" };
 
         /// <summary>
-        /// Matches the text before an assignment when it is a member or index access on an existing object
-        /// (<c>settings.Flag</c>, <c>flags["X"]</c>), which sets state at run time. A member of <c>this</c>, <c>self</c> or
-        /// <c>base</c> is the object declaring its own default, so it is not matched. A bare name, a typed declaration and
-        /// an initializer entry such as <c>["X"] = true</c> inside an object creation are not matched either.
+        /// The opt-out markers that are written as two adjacent segments of a setting name.
         /// </summary>
-        private static readonly Regex RuntimeAssignmentTargetPattern = new Regex(
-            @"^\s*(?!(?:this|self|base)\b)[A-Za-z_@$][A-Za-z0-9_@$]*(?:\.[A-Za-z_@$][A-Za-z0-9_@$]*|\[[^\]]*\])+\s*$",
-            RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// The privacy toggles a setting name can carry, matched only as a whole segment of the name.
-        /// </summary>
-        private static readonly HashSet<string> PrivacySegments = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> OptOutSegmentPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "marketing", "tracking", "advertising", "profiling", "newsletter", "consent"
-        };
-
-        /// <summary>
-        /// The privacy toggles that are written as two adjacent segments of a setting name.
-        /// </summary>
-        private static readonly HashSet<string> PrivacySegmentPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "sharedata", "analyticsconsent"
+            "optout", "optedout"
         };
 
         /// <summary>
@@ -1663,12 +1580,30 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The opt-out markers that are written as two adjacent segments of a setting name.
+        /// The privacy toggles that are written as two adjacent segments of a setting name.
         /// </summary>
-        private static readonly HashSet<string> OptOutSegmentPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> PrivacySegmentPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "optout", "optedout"
+            "sharedata", "analyticsconsent"
         };
+
+        /// <summary>
+        /// The privacy toggles a setting name can carry, matched only as a whole segment of the name.
+        /// </summary>
+        private static readonly HashSet<string> PrivacySegments = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "marketing", "tracking", "advertising", "profiling", "newsletter", "consent"
+        };
+
+        /// <summary>
+        /// Matches the text before an assignment when it is a member or index access on an existing object
+        /// (<c>settings.Flag</c>, <c>flags["X"]</c>), which sets state at run time. A member of <c>this</c>, <c>self</c> or
+        /// <c>base</c> is the object declaring its own default, so it is not matched. A bare name, a typed declaration and
+        /// an initializer entry such as <c>["X"] = true</c> inside an object creation are not matched either.
+        /// </summary>
+        private static readonly Regex RuntimeAssignmentTargetPattern = new Regex(
+            @"^\s*(?!(?:this|self|base)\b)[A-Za-z_@$][A-Za-z0-9_@$]*(?:\.[A-Za-z_@$][A-Za-z0-9_@$]*|\[[^\]]*\])+\s*$",
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Creates the collector.
@@ -1738,67 +1673,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether a line turns on a setting whose name carries a privacy toggle as a whole segment, so an
-        /// internal operational flag such as an analytics rollup job is not read as a user privacy setting. A comment
-        /// documents a setting without declaring it, a <c>name: true</c> in C#, Swift or Kotlin is a named argument of a
-        /// call, and a <c>settings.Flag = true;</c> statement sets state at run time, so none of the three is a default.
-        /// </summary>
-        /// <param name="line">The line to read.</param>
-        /// <param name="path">The repository relative path of the file, which decides how <c>name: true</c> reads.</param>
-        /// <returns>True when a privacy setting on the line is assigned true.</returns>
-        private static bool IsPrivacySettingDefaultOn(string line, string path)
-        {
-            string trimmed = line.TrimStart();
-            foreach (string prefix in CommentPrefixes)
-            {
-                if (trimmed.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    return false;
-                }
-            }
-
-            bool colonIsNamedArgument = IsNamedArgumentLanguage(path);
-            foreach (Match match in AssignedTruePattern.Matches(line))
-            {
-                if (colonIsNamedArgument && line[match.Index] == ':')
-                {
-                    continue;
-                }
-
-                if (RuntimeAssignmentTargetPattern.IsMatch(line.Substring(0, match.Index)))
-                {
-                    continue;
-                }
-
-                if (IsPrivacyName(NameBeforeAssignment(line, match.Index)))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Tells whether <c>name: true</c> in a file is a named argument of a call, which it is in C#, Swift and Kotlin
-        /// and is not in a JavaScript, TypeScript or Python object literal.
-        /// </summary>
-        /// <param name="path">The repository relative path of the file.</param>
-        /// <returns>True when the colon names an argument.</returns>
-        private static bool IsNamedArgumentLanguage(string path)
-        {
-            foreach (string extension in NamedArgumentExtensions)
-            {
-                if (path.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
         /// Tells whether a setting name carries a privacy toggle as a whole segment. A name that also carries an opt-out
         /// marker (<c>marketingOptOut</c>) is an opt-out flag: true turns the processing off, so it is not reported.
         /// </summary>
@@ -1841,6 +1715,80 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Adds the segment being read to the list and starts a new one.
+        /// </summary>
+        /// <param name="segments">The segments read so far.</param>
+        /// <param name="current">The segment being read.</param>
+        private static void Flush(List<string> segments, StringBuilder current)
+        {
+            if (current.Length > 0)
+            {
+                segments.Add(current.ToString());
+                current.Clear();
+            }
+        }
+
+        /// <summary>
+        /// Tells whether a character can be part of a setting name: a letter, a digit or the punctuation a name may hold.
+        /// </summary>
+        /// <param name="value">The character to read.</param>
+        /// <returns>True when the character can be part of a name.</returns>
+        private static bool IsNameCharacter(char value)
+        {
+            return char.IsLetterOrDigit(value) || value == '_' || value == '.' || value == '$' || value == '@';
+        }
+
+        /// <summary>
+        /// Tells whether <c>name: true</c> in a file is a named argument of a call, which it is in C#, Swift and Kotlin
+        /// and is not in a JavaScript, TypeScript or Python object literal.
+        /// </summary>
+        /// <param name="path">The repository relative path of the file.</param>
+        /// <returns>True when the colon names an argument.</returns>
+        private static bool IsNamedArgumentLanguage(string path)
+        {
+            return NamedArgumentExtensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Tells whether a line turns on a setting whose name carries a privacy toggle as a whole segment, so an
+        /// internal operational flag such as an analytics rollup job is not read as a user privacy setting. A comment
+        /// documents a setting without declaring it, a <c>name: true</c> in C#, Swift or Kotlin is a named argument of a
+        /// call, and a <c>settings.Flag = true;</c> statement sets state at run time, so none of the three is a default.
+        /// </summary>
+        /// <param name="line">The line to read.</param>
+        /// <param name="path">The repository relative path of the file, which decides how <c>name: true</c> reads.</param>
+        /// <returns>True when a privacy setting on the line is assigned true.</returns>
+        private static bool IsPrivacySettingDefaultOn(string line, string path)
+        {
+            string trimmed = line.TrimStart();
+            if (CommentPrefixes.Any(prefix => trimmed.StartsWith(prefix, StringComparison.Ordinal)))
+            {
+                return false;
+            }
+
+            bool colonIsNamedArgument = IsNamedArgumentLanguage(path);
+            foreach (int index in AssignedTruePattern.ReadMatches(line).Select(match => match.Index))
+            {
+                if (colonIsNamedArgument && line[index] == ':')
+                {
+                    continue;
+                }
+
+                if (RuntimeAssignmentTargetPattern.CheckedIsMatch(line.Substring(0, index)))
+                {
+                    continue;
+                }
+
+                if (IsPrivacyName(NameBeforeAssignment(line, index)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Reads the name that the assignment operator at <paramref name="index"/> turns on: the identifier or the
         /// quoted key just before the operator. The privacy word must therefore belong to the setting that is assigned
         /// true, so a privacy flag set to false on the same line as an operational flag set to true is not read as on.
@@ -1850,33 +1798,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The assigned name, or null when the line holds none.</returns>
         private static string? NameBeforeAssignment(string line, int index)
         {
-            int end = index - 1;
-            while (end >= 0 && char.IsWhiteSpace(line[end]))
-            {
-                end--;
-            }
-
-            if (end < 0)
-            {
-                return null;
-            }
-
-            // A property declaration puts its accessors between the name and the default.
-            while (end >= 0 && line[end] == '}')
-            {
-                int brace = line.LastIndexOf('{', end);
-                if (brace < 0)
-                {
-                    return null;
-                }
-
-                end = brace - 1;
-                while (end >= 0 && char.IsWhiteSpace(line[end]))
-                {
-                    end--;
-                }
-            }
-
+            int end = PreviousNameEnd(line, index);
             if (end < 0)
             {
                 return null;
@@ -1904,14 +1826,21 @@ namespace AnointedAutomation.Compliance
             return start == end ? null : line.Substring(start + 1, end - start);
         }
 
-        /// <summary>
-        /// Tells whether a character can be part of a setting name: a letter, a digit or the punctuation a name may hold.
-        /// </summary>
-        /// <param name="value">The character to read.</param>
-        /// <returns>True when the character can be part of a name.</returns>
-        private static bool IsNameCharacter(char value)
+        private static int PreviousNameEnd(string line, int index)
         {
-            return char.IsLetterOrDigit(value) || value == '_' || value == '.' || value == '$' || value == '@';
+            int end = SkipSpaces(line, index - 1);
+            // A property declaration puts its accessors between the name and the default.
+            while (end >= 0 && line[end] == '}')
+            {
+                int brace = line.LastIndexOf('{', end);
+                if (brace < 0)
+                {
+                    return -1;
+                }
+
+                end = SkipSpaces(line, brace - 1);
+            }
+            return end;
         }
 
         /// <summary>
@@ -1953,18 +1882,13 @@ namespace AnointedAutomation.Compliance
             return segments;
         }
 
-        /// <summary>
-        /// Adds the segment being read to the list and starts a new one.
-        /// </summary>
-        /// <param name="segments">The segments read so far.</param>
-        /// <param name="current">The segment being read.</param>
-        private static void Flush(List<string> segments, StringBuilder current)
+        private static int SkipSpaces(string line, int end)
         {
-            if (current.Length > 0)
+            while (end >= 0 && char.IsWhiteSpace(line[end]))
             {
-                segments.Add(current.ToString());
-                current.Clear();
+                end--;
             }
+            return end;
         }
     }
 
@@ -1978,7 +1902,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex PrivacyUrlPattern = new Regex(
             @"https?://[^\s""'<>\)\]]*privacy[^\s""'<>\)\]]*",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Creates the collector.
@@ -2000,9 +1924,9 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            foreach (ScannedFile file in Scan.Files)
+            foreach (string filePath in Scan.Files.Select(file => file.Path))
             {
-                string path = file.Path.ToLowerInvariant();
+                string path = filePath.ToLowerInvariant();
                 if (path.IndexOf("privacy", StringComparison.Ordinal) < 0
                     || (path.IndexOf("notice", StringComparison.Ordinal) < 0 && path.IndexOf("policy", StringComparison.Ordinal) < 0))
                 {
@@ -2014,7 +1938,7 @@ namespace AnointedAutomation.Compliance
                 {
                     Kind = "document",
                     Description = "A privacy notice is held in the repository; a person must confirm its wording.",
-                    FilePath = file.Path,
+                    FilePath = filePath,
                     line = 0
                 });
                 AddChecklist(result);
@@ -2023,7 +1947,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (ScannedFile file in Scan.Files)
             {
-                Match match = PrivacyUrlPattern.Match(file.Text);
+                Match match = PrivacyUrlPattern.CheckedMatch(file.Text);
                 if (!match.Success)
                 {
                     continue;

@@ -51,6 +51,9 @@ namespace AnointedAutomation.Analyzers
         /// <summary>Alphabetize nested types.</summary>
         public const string Rule18 = "AA0018";
 
+        /// <summary>Keep a method, constructor, local function or delegate to the maximum parameter count, unless a smaller overload exists.</summary>
+        public const string Rule19 = "AA0019";
+
         /// <summary>
         /// The id reserved for the second rule.
         /// </summary>

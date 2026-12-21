@@ -1,5 +1,9 @@
 # Changelog: AnointedAutomation.GrantKit
 
+## 2.0.0 (unreleased, breaking)
+
+Recompile callers after updating their arguments. Pass (AnswerId, Version) as answer to MappedField. Pass (SourcePath, BankTag, Transform) as source to TemplateField.
+
 ## 1.0.0
 
 First version. Offline grant writing kit: answers in a versioned bank, funder templates in JSON and YAML, typed

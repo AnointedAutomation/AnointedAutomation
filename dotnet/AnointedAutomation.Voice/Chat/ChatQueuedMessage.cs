@@ -10,10 +10,10 @@ namespace AnointedAutomation.Voice.Chat
     /// </summary>
     public sealed class ChatQueuedMessage
     {
-        private readonly byte[] _messageId;
         private readonly byte[] _commitment;
-        private readonly byte[] _stamp;
         private readonly byte[] _envelope;
+        private readonly byte[] _messageId;
+        private readonly byte[] _stamp;
 
         /// <summary>Creates a queued message.</summary>
         /// <param name="messageId">The 16 byte client message id.</param>
@@ -40,37 +40,44 @@ namespace AnointedAutomation.Voice.Chat
             ServerTimeMs = serverTimeMs;
         }
 
-        /// <summary>The 16 byte client message id.</summary>
-        public ReadOnlyMemory<byte> MessageId
-        {
-            get { return _messageId; }
-        }
-
-        /// <summary>The authenticated sender user id.</summary>
-        public string SenderUserId { get; }
-
-        /// <summary>The authenticated sender device id.</summary>
-        public string SenderDeviceId { get; }
-
-        /// <summary>The relay receive time in Unix milliseconds.</summary>
-        public long ServerTimeMs { get; }
-
         /// <summary>The 32 byte sender franking commitment.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public ReadOnlyMemory<byte> Commitment
         {
             get { return _commitment; }
         }
 
-        /// <summary>The 32 byte relay franking stamp.</summary>
-        public ReadOnlyMemory<byte> Stamp
-        {
-            get { return _stamp; }
-        }
-
         /// <summary>The opaque envelope bytes, unchanged.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public ReadOnlyMemory<byte> Envelope
         {
             get { return _envelope; }
+        }
+
+        /// <summary>The 16 byte client message id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public ReadOnlyMemory<byte> MessageId
+        {
+            get { return _messageId; }
+        }
+
+        /// <summary>The authenticated sender device id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string SenderDeviceId { get; }
+
+        /// <summary>The authenticated sender user id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string SenderUserId { get; }
+
+        /// <summary>The relay receive time in Unix milliseconds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public long ServerTimeMs { get; }
+
+        /// <summary>The 32 byte relay franking stamp.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public ReadOnlyMemory<byte> Stamp
+        {
+            get { return _stamp; }
         }
     }
 }

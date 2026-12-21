@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using AnointedAutomation.GrantKit.Templates;
 
@@ -31,8 +32,8 @@ namespace AnointedAutomation.GrantKit.Mapping
         /// <returns>The program data.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="json"/> is null.</exception>
         /// <exception cref="ArgumentException"><paramref name="json"/> is blank.</exception>
-        /// <exception cref="GrantKitFormatException">An object repeats a key, or text follows the value.</exception>
-        /// <exception cref="System.Text.Json.JsonException">The text is not valid JSON.</exception>
+        /// <exception cref="GrantKitFormatException">An object repeats a key.</exception>
+        /// <exception cref="System.Text.Json.JsonException">The text is not valid JSON or text follows the value.</exception>
         public static ProgramData FromJson(string json)
         {
             if (json == null)
@@ -44,10 +45,36 @@ namespace AnointedAutomation.GrantKit.Mapping
                 throw new ArgumentException("The program data JSON is blank.", nameof(json));
             }
 
-            _ = JsonTemplateReader.Read(json);
             using (JsonDocument document = JsonDocument.Parse(json))
             {
+                RequireUniqueKeys(document.RootElement, json);
                 return new ProgramData(document.RootElement.Clone());
+            }
+        }
+
+        private static void RequireUniqueKeys(JsonElement element, string json)
+        {
+            if (element.ValueKind == JsonValueKind.Object)
+            {
+                HashSet<string> keys = new HashSet<string>(StringComparer.Ordinal);
+                foreach (JsonProperty property in element.EnumerateObject())
+                {
+                    if (!keys.Add(property.Name))
+                    {
+                        // The element walk finds the repeat; the token scan only locates its line and column.
+                        throw JsonTemplateReader.DuplicateKeyError(json);
+                    }
+                    RequireUniqueKeys(property.Value, json);
+                }
+                return;
+            }
+
+            if (element.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement item in element.EnumerateArray())
+                {
+                    RequireUniqueKeys(item, json);
+                }
             }
         }
     }

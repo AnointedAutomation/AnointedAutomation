@@ -77,7 +77,26 @@ namespace AnointedAutomation.Algorithms
             Dictionary<string, AlgorithmInfo> byName = new Dictionary<string, AlgorithmInfo>(StringComparer.Ordinal);
             foreach (Type type in types)
             {
-                AddType(found, byName, type);
+                // Inspect metadata for all declared methods so invalid private declarations are rejected.
+                foreach (MethodInfo method in type.GetTypeInfo().DeclaredMethods)
+                {
+                    AlgorithmAttribute? attribute = method.GetCustomAttribute<AlgorithmAttribute>();
+                    if (attribute == null)
+                    {
+                        continue;
+                    }
+
+                    ParameterInfo[] parameters = ValidateSignature(type, method, attribute);
+                    if (byName.ContainsKey(attribute.Name))
+                    {
+                        throw new InvalidOperationException(
+                            "Two algorithms share the name '" + attribute.Name + "', so a caller cannot say which one it wants.");
+                    }
+
+                    AlgorithmInfo info = new AlgorithmInfo(attribute, method, Array.AsReadOnly(parameters));
+                    found.Add(info);
+                    byName.Add(attribute.Name, info);
+                }
             }
 
             found.Sort(CompareByName);
@@ -120,35 +139,6 @@ namespace AnointedAutomation.Algorithms
         }
 
         /// <summary>
-        /// Adds every attributed method declared on one type to the catalog, refusing malformed algorithms.
-        /// </summary>
-        /// <param name="found">The catalog being built.</param>
-        /// <param name="byName">The names already added.</param>
-        /// <param name="type">The type to scan.</param>
-        private static void AddType(List<AlgorithmInfo> found, Dictionary<string, AlgorithmInfo> byName, Type type)
-        {
-            foreach (MethodInfo method in type.GetTypeInfo().DeclaredMethods)
-            {
-                AlgorithmAttribute? attribute = method.GetCustomAttribute<AlgorithmAttribute>();
-                if (attribute == null)
-                {
-                    continue;
-                }
-                ValidateMethod(type, method, attribute);
-                ParameterInfo[] parameters = method.GetParameters();
-                ValidateParameters(attribute, parameters);
-                if (byName.ContainsKey(attribute.Name))
-                {
-                    throw new InvalidOperationException(
-                        "Two algorithms share the name '" + attribute.Name + "', so a caller cannot say which one it wants.");
-                }
-                AlgorithmInfo info = new AlgorithmInfo(attribute, method, Array.AsReadOnly(parameters));
-                found.Add(info);
-                byName.Add(attribute.Name, info);
-            }
-        }
-
-        /// <summary>
         /// Orders two algorithms by name, so the catalog reads the same on every run and every machine.
         /// </summary>
         /// <param name="left">One algorithm.</param>
@@ -168,13 +158,7 @@ namespace AnointedAutomation.Algorithms
             return Build(typeof(AlgorithmCatalog).Assembly.GetTypes());
         }
 
-        /// <summary>
-        /// Checks that an attributed method is public and static and returns a type a command line can print.
-        /// </summary>
-        /// <param name="type">The type that declares the method.</param>
-        /// <param name="method">The attributed method.</param>
-        /// <param name="attribute">The algorithm description on the method.</param>
-        private static void ValidateMethod(Type type, MethodInfo method, AlgorithmAttribute attribute)
+        private static ParameterInfo[] ValidateSignature(Type type, MethodInfo method, AlgorithmAttribute attribute)
         {
             if (!method.IsPublic || !method.IsStatic)
             {
@@ -182,21 +166,15 @@ namespace AnointedAutomation.Algorithms
                     "The algorithm '" + attribute.Name + "' is on " + type.FullName + "." + method.Name
                     + ", which must be a public static method so a caller can run it.");
             }
+
             if (!IsSupported(method.ReturnType))
             {
                 throw new InvalidOperationException(
                     "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
                     + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
             }
-        }
 
-        /// <summary>
-        /// Checks that every parameter type can cross a command line.
-        /// </summary>
-        /// <param name="attribute">The algorithm description on the method.</param>
-        /// <param name="parameters">The method parameters.</param>
-        private static void ValidateParameters(AlgorithmAttribute attribute, ParameterInfo[] parameters)
-        {
+            ParameterInfo[] parameters = method.GetParameters();
             for (int p = 0; p < parameters.Length; p++)
             {
                 if (!IsSupported(parameters[p].ParameterType))
@@ -207,6 +185,8 @@ namespace AnointedAutomation.Algorithms
                         + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
                 }
             }
+
+            return parameters;
         }
     }
 }

@@ -12,7 +12,6 @@ namespace AnointedAutomation.Cryptography.Tests
     /// </summary>
     public class WycheproofTests
     {
-
         /// <summary>
         /// Proves every case of <c>Wycheproof/aes_gcm_test.json</c>: the supported parameter sets match, and every other
         /// parameter set is rejected with an argument error or a failed authentication.
@@ -101,7 +100,7 @@ namespace AnointedAutomation.Cryptography.Tests
                     {
                         Assert.False(verified, identifier);
                     }
-                    else if (mixedOrder == false)
+                    else if (!mixedOrder)
                     {
                         Assert.Fail("An acceptable case has an unexpected flag: " + identifier);
                     }
@@ -185,6 +184,7 @@ namespace AnointedAutomation.Cryptography.Tests
                 }
             }
         }
+
         /// <summary>
         /// Proves every case of <c>Wycheproof/x25519_test.json</c>: a zero shared secret must fail, and any other case
         /// must return the published secret.

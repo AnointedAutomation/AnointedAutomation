@@ -5,7 +5,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 using System.Threading;
 
@@ -47,9 +46,9 @@ namespace AnointedAutomation.Optimization.Logging
     /// </summary>
     public sealed class LogStoreThrottle
     {
+
         /// <summary>Most Error rows one (category, template) may persist per window.</summary>
         public const int MaxErrorsPerTemplatePerWindow = 200;
-
         /// <summary>Most rows with the same rendered text (category + level) per window.</summary>
         public const int MaxIdenticalPerWindow = 5;
 
@@ -64,10 +63,10 @@ namespace AnointedAutomation.Optimization.Logging
 
         /// <summary>Default window length.</summary>
         public static readonly TimeSpan DefaultWindow = TimeSpan.FromMinutes(10);
-
         private readonly TimeSpan _window;
         private readonly ConcurrentQueue<LogStoreThrottleSummary> _ready = new ConcurrentQueue<LogStoreThrottleSummary>();
         private readonly object _resetSync = new object();
+
         private readonly ConcurrentDictionary<string, State> _states = new ConcurrentDictionary<string, State>(StringComparer.Ordinal);
         private readonly Func<DateTime> _utcNow;
 
@@ -150,10 +149,6 @@ namespace AnointedAutomation.Optimization.Logging
             return Pass(templateKey, category, shape, level, rendered, cap, now);
         }
 
-        // A State leaves the table only after it is marked Retired inside its own lock, with its pending count already
-        // summarized. Pass() re-fetches when it locks a retired State, so a concurrent entry is counted on the fresh State
-        // and never on one that is being dropped.
-
         private static string Clip(string text, int max) => text.Length <= max ? text : text.Substring(0, max);
 
         private bool Pass(string key, string category, string shape, MessageType level, string rendered, int cap, DateTime now)
@@ -201,16 +196,25 @@ namespace AnointedAutomation.Optimization.Logging
             return false;
         }
 
+        private void RemoveRetired(List<string> finished)
+        {
+            foreach (string key in finished)
+            {
+                // Remove only the retired instance: a fresh State added for the key meanwhile stays.
+                if (_states.TryGetValue(key, out State? current) && current.Retired)
+                {
+                    // ICollection.Remove(pair) removes only when the value is still this instance, atomically (TryRemove(pair) is .NET 5+ only).
+                    ((ICollection<KeyValuePair<string, State>>)_states).Remove(new KeyValuePair<string, State>(key, current));
+                }
+            }
+        }
+
         private static LogStoreThrottleSummary Summarize(State state, DateTime now)
         {
             StringBuilder text = new StringBuilder();
-            text.Append(string.Format(
-                CultureInfo.InvariantCulture,
+            text.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
                 "[{0} similar {1} entr(ies) suppressed by the log throttle between {2:u} and {3:u}] ",
-                state.Suppressed,
-                state.Level,
-                state.WindowStart,
-                now));
+                state.Suppressed, state.Level, state.WindowStart, now);
             text.Append(state.Category).Append(": '").Append(Clip(state.Template, 300)).Append('\'');
             if (state.Samples.Count > 0)
             {
@@ -219,53 +223,43 @@ namespace AnointedAutomation.Optimization.Logging
             return new LogStoreThrottleSummary(state.Category, state.Level, state.Suppressed, text.ToString());
         }
 
+        // A State leaves the table only after it is marked Retired inside its own lock, with its pending count already
+        // summarized. Pass() re-fetches when it locks a retired State, so a concurrent entry is counted on the fresh State
+        // and never on one that is being dropped.
         private void SummarizeAll(DateTime now, bool force, bool retireAll)
         {
             lock (_resetSync)
             {
-                List<string> finished = _states
-                    .Where(pair => SummarizePair(pair, now, force, retireAll))
-                    .Select(pair => pair.Key)
-                    .ToList();
-                foreach (string key in finished)
+                List<string> finished = new List<string>();
+                foreach (KeyValuePair<string, State> pair in _states)
                 {
-                    // Remove only the retired instance: a fresh State added for the key meanwhile stays.
-                    if (_states.TryGetValue(key, out State? current) && current.Retired)
+                    State state = pair.Value;
+                    lock (state)
                     {
-                        // ICollection.Remove(pair) removes only when the value is still this instance, atomically (TryRemove(pair) is .NET 5+ only).
-                        ((ICollection<KeyValuePair<string, State>>)_states).Remove(new KeyValuePair<string, State>(key, current));
+                        if (state.Retired)
+                        {
+                            continue;
+                        }
+                        bool windowOver = now - state.WindowStart >= _window;
+                        if (!windowOver && !force)
+                        {
+                            continue;
+                        }
+                        if (state.Suppressed > 0)
+                        {
+                            _ready.Enqueue(Summarize(state, now));
+                        }
+                        state.Suppressed = 0;
+                        state.Samples.Clear();
+                        if (windowOver || retireAll)
+                        {
+                            // Every pending count of this key was just summarized, so dropping it loses nothing.
+                            state.Retired = true;
+                            finished.Add(pair.Key);
+                        }
                     }
                 }
-            }
-        }
-
-        private bool SummarizePair(KeyValuePair<string, State> pair, DateTime now, bool force, bool retireAll)
-        {
-            State state = pair.Value;
-            lock (state)
-            {
-                if (state.Retired)
-                {
-                    return false;
-                }
-                bool windowOver = now - state.WindowStart >= _window;
-                if (!windowOver && !force)
-                {
-                    return false;
-                }
-                if (state.Suppressed > 0)
-                {
-                    _ready.Enqueue(Summarize(state, now));
-                }
-                state.Suppressed = 0;
-                state.Samples.Clear();
-                if (windowOver || retireAll)
-                {
-                    // Every pending count of this key was just summarized, so dropping it loses nothing.
-                    state.Retired = true;
-                    return true;
-                }
-                return false;
+                RemoveRetired(finished);
             }
         }
 
@@ -288,6 +282,5 @@ namespace AnointedAutomation.Optimization.Logging
             internal MessageType Level { get; }
             internal string Template { get; }
         }
-
     }
 }

@@ -104,9 +104,9 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, CallSite callSite)
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, (string Member, string File, int Line) caller)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, callSite);
+            return new LogMessage(0, messageType, message, exception, category, callProperties, caller.Member, caller.File, caller.Line);
         }
 
         /// <summary>
@@ -140,16 +140,13 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Packs the inline call-site properties of a factory, skipping unused (null-key) slots.
         /// </summary>
-        internal static (string Key, object? Value)[] Pack(params (string Key, object? Value)[] properties)
+        internal static (string Key, object? Value)[] Pack((string Key, object? Value) p1, (string Key, object? Value) p2, (string Key, object? Value) p3, (string Key, object? Value) p4)
         {
-            List<(string Key, object? Value)> list = new List<(string Key, object? Value)>(properties.Length);
-            foreach ((string key, object? value) in properties)
-            {
-                if (!string.IsNullOrEmpty(key))
-                {
-                    list.Add((key, value));
-                }
-            }
+            List<(string Key, object? Value)> list = new List<(string Key, object? Value)>(4);
+            if (!string.IsNullOrEmpty(p1.Key)) list.Add(p1);
+            if (!string.IsNullOrEmpty(p2.Key)) list.Add(p2);
+            if (!string.IsNullOrEmpty(p3.Key)) list.Add(p3);
+            if (!string.IsNullOrEmpty(p4.Key)) list.Add(p4);
             return list.ToArray();
         }
 
@@ -163,7 +160,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException))
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 string? typeName = value.GetType().FullName;
                 // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while

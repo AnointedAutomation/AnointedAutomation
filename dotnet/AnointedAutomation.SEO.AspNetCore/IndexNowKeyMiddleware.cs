@@ -14,6 +14,7 @@ namespace AnointedAutomation.SEO.AspNetCore
     /// </summary>
     public sealed class IndexNowKeyMiddleware
     {
+        private const char UrlPathSeparator = '/';
         private readonly byte[] _body;
         private readonly RequestDelegate _next;
         private readonly string _path;
@@ -34,7 +35,7 @@ namespace AnointedAutomation.SEO.AspNetCore
             {
                 throw new ArgumentException("An IndexNow key is 8 to 128 letters, digits or dashes.", nameof(key));
             }
-            _path = "/" + key + ".txt";
+            _path = UrlPathSeparator + key + ".txt";
             _body = System.Text.Encoding.UTF8.GetBytes(IndexNowKey.FileContent(key));
         }
 

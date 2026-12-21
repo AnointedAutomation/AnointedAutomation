@@ -28,9 +28,9 @@ namespace AnointedAutomation.DocumentProcessing
         public string FieldName { get; }
 
         /// <summary>
-        /// The converted value.
+        /// The 1-based line number the value was read from.
         /// </summary>
-        public object Value { get; }
+        public int LineNumber { get; }
 
         /// <summary>
         /// The trimmed field value text as it appeared on the line.
@@ -38,8 +38,8 @@ namespace AnointedAutomation.DocumentProcessing
         public string RawText { get; }
 
         /// <summary>
-        /// The 1-based line number the value was read from.
+        /// The converted value.
         /// </summary>
-        public int LineNumber { get; }
+        public object Value { get; }
     }
 }

@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Search.Analysis
 {
@@ -23,75 +24,34 @@ namespace AnointedAutomation.Search.Analysis
             MaxInputWords = maxInputWords;
         }
 
-        /// <summary>The longest input phrase, in words.</summary>
-        public int MaxInputWords { get; }
+        /// <summary>An empty map.</summary>
+        public static SynonymMap Empty { get; } = new SynonymMap(new Dictionary<string, List<string[]>>(StringComparer.Ordinal), 0);
 
         /// <summary>Whether the map holds no synonyms.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool IsEmpty => _map.Count == 0;
 
-        /// <summary>The outputs (each a word sequence) for an input word sequence; empty when none.</summary>
-        public IReadOnlyList<string[]> Lookup(IReadOnlyList<string> words, int start, int count)
-        {
-            string key = Key(words, start, count);
-            List<string[]>? outputs;
-            if (_map.TryGetValue(key, out outputs))
-            {
-                return outputs;
-            }
-            return Array.Empty<string[]>();
-        }
-
-        private static string Key(IReadOnlyList<string> words, int start, int count)
-        {
-            if (count == 1)
-            {
-                return words[start];
-            }
-            string[] parts = new string[count];
-            for (int i = 0; i < count; i++)
-            {
-                parts[i] = words[start + i];
-            }
-            return string.Join(" ", parts);
-        }
+        /// <summary>The longest input phrase, in words.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int MaxInputWords { get; }
 
         /// <summary>Builds a map from equivalence groups and one way rules, analyzing every phrase.</summary>
         public static SynonymMap Build(TextAnalyzer analyzer, IEnumerable<IReadOnlyList<string>> groups, IEnumerable<KeyValuePair<string, IReadOnlyList<string>>> oneWay)
         {
-            if (analyzer == null)
-            {
-                throw new ArgumentNullException(nameof(analyzer));
-            }
-            if (groups == null)
-            {
-                throw new ArgumentNullException(nameof(groups));
-            }
-            if (oneWay == null)
-            {
-                throw new ArgumentNullException(nameof(oneWay));
-            }
+            ArgumentNullException.ThrowIfNull(analyzer);
+            ArgumentNullException.ThrowIfNull(groups);
+            ArgumentNullException.ThrowIfNull(oneWay);
             Dictionary<string, List<string[]>> map = new Dictionary<string, List<string[]>>(StringComparer.Ordinal);
             Dictionary<string, HashSet<string>> seen = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             int maxInput = 0;
             foreach (IReadOnlyList<string> group in groups)
             {
-                List<string[]> phrases = new List<string[]>();
-                foreach (string phrase in group)
-                {
-                    string[] words = Words(analyzer, phrase);
-                    if (words.Length > 0)
-                    {
-                        phrases.Add(words);
-                    }
-                }
+                List<string[]> phrases = AnalyzeGroup(analyzer, group);
                 foreach (string[] input in phrases)
                 {
-                    foreach (string[] output in phrases)
+                    foreach (string[] output in phrases.Where(output => !ReferenceEquals(input, output)))
                     {
-                        if (!ReferenceEquals(input, output))
-                        {
-                            maxInput = Math.Max(maxInput, Add(map, seen, input, output));
-                        }
+                        maxInput = Math.Max(maxInput, Add(map, seen, input, output));
                     }
                 }
             }
@@ -114,8 +74,17 @@ namespace AnointedAutomation.Search.Analysis
             return new SynonymMap(map, maxInput);
         }
 
-        /// <summary>An empty map.</summary>
-        public static SynonymMap Empty { get; } = new SynonymMap(new Dictionary<string, List<string[]>>(StringComparer.Ordinal), 0);
+        /// <summary>The outputs (each a word sequence) for an input word sequence; empty when none.</summary>
+        public IReadOnlyList<string[]> Lookup(IReadOnlyList<string> words, int start, int count)
+        {
+            string key = Key(words, start, count);
+            List<string[]>? outputs;
+            if (_map.TryGetValue(key, out outputs))
+            {
+                return outputs;
+            }
+            return Array.Empty<string[]>();
+        }
 
         private static int Add(Dictionary<string, List<string[]>> map, Dictionary<string, HashSet<string>> seen, string[] input, string[] output)
         {
@@ -137,6 +106,34 @@ namespace AnointedAutomation.Search.Analysis
                 map[key].Add(output);
             }
             return input.Length;
+        }
+
+        private static List<string[]> AnalyzeGroup(TextAnalyzer analyzer, IReadOnlyList<string> group)
+        {
+            List<string[]> phrases = new List<string[]>();
+            foreach (string phrase in group)
+            {
+                string[] words = Words(analyzer, phrase);
+                if (words.Length > 0)
+                {
+                    phrases.Add(words);
+                }
+            }
+            return phrases;
+        }
+
+        private static string Key(IReadOnlyList<string> words, int start, int count)
+        {
+            if (count == 1)
+            {
+                return words[start];
+            }
+            string[] parts = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                parts[i] = words[start + i];
+            }
+            return string.Join(" ", parts);
         }
 
         /// <summary>The main path words of an analyzed phrase (<see cref="TokenGraph.MainPath"/>).</summary>

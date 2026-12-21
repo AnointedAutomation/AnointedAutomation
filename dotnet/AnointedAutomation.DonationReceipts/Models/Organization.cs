@@ -29,22 +29,28 @@ namespace AnointedAutomation.DonationReceipts
             ModelValidator.Validate(this);
         }
 
-        /// <summary>The legal name printed on the acknowledgment.</summary>
-        public string LegalName { get; }
-
-        /// <summary>Employer identification number in <c>NN-NNNNNNN</c> form.</summary>
-        public string Ein { get; }
-
         /// <summary>The organization's postal address.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public PostalAddress Address { get; }
 
+        /// <summary>Employer identification number in <c>NN-NNNNNNN</c> form.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string Ein { get; }
+
         /// <summary>True for a church or other religious organization.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool IsReligiousOrg { get; }
 
+        /// <summary>The legal name printed on the acknowledgment.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string LegalName { get; }
+
         /// <summary>Name of the person who signs the acknowledgment, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string? SignerName { get; }
 
         /// <summary>Title of the person who signs the acknowledgment, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string? SignerTitle { get; }
     }
 }

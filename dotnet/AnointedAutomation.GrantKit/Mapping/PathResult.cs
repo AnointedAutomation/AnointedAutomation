@@ -39,13 +39,13 @@ namespace AnointedAutomation.GrantKit.Mapping
             this.FailedAt = FailedAt;
         }
 
+        /// <summary>The canonical path prefix where resolution stopped, or null when the path found a value.</summary>
+        public string? FailedAt { get; }
+
         /// <summary>True when the path found at least one value.</summary>
         public bool found { get; }
 
         /// <summary>Every matching value, flattened in document order.</summary>
         public IReadOnlyList<JsonElement> Values { get; }
-
-        /// <summary>The canonical path prefix where resolution stopped, or null when the path found a value.</summary>
-        public string? FailedAt { get; }
     }
 }

@@ -21,98 +21,105 @@ namespace AnointedAutomation.DonationReceipts
         internal Receipt(
             string receiptNumber,
             DateOnly issuedOn,
-            string organizationName,
-            string organizationEin,
-            string? signerName,
-            string? signerTitle,
-            string donorId,
-            string donorName,
-            string giftId,
-            DateOnly giftDate,
-            long? amountMinor,
-            string? nonCashDescription,
-            AcknowledgmentLevel acknowledgment,
-            ReceiptPath path,
-            string statement,
-            QuidProQuoResult? quidProQuoResult,
+            Organization organization,
+            Donor donor,
+            Gift gift,
+            (ReceiptRuleResult Rules, ReceiptPath Path, string Statement, QuidProQuoResult? Result) disclosure,
             IReadOnlyList<ReceiptFinding> findings)
         {
             ReceiptNumber = receiptNumber;
             IssuedOn = issuedOn;
-            OrganizationName = organizationName;
-            OrganizationEin = organizationEin;
-            SignerName = signerName;
-            SignerTitle = signerTitle;
-            DonorId = donorId;
-            DonorName = donorName;
-            GiftId = giftId;
-            GiftDate = giftDate;
-            AmountMinor = amountMinor;
-            NonCashDescription = nonCashDescription;
-            Acknowledgment = acknowledgment;
-            Path = path;
-            Statement = statement;
-            QuidProQuoResult = quidProQuoResult;
+            OrganizationName = organization.LegalName;
+            OrganizationEin = organization.Ein;
+            SignerName = organization.SignerName;
+            SignerTitle = organization.SignerTitle;
+            DonorId = donor.Id;
+            DonorName = donor.DisplayName;
+            GiftId = gift.Id;
+            GiftDate = gift.Date;
+            AmountMinor = gift.AmountMinor;
+            NonCashDescription = disclosure.Rules.NonCashDescription;
+            Acknowledgment = disclosure.Rules.Acknowledgment;
+            Path = disclosure.Path;
+            Statement = disclosure.Statement;
+            QuidProQuoResult = disclosure.Result;
             _findings = new List<ReceiptFinding>(findings).AsReadOnly();
         }
 
-        /// <summary>The receipt number from the caller's sequence.</summary>
-        public string ReceiptNumber { get; }
+        /// <summary>Whether the IRS requires this acknowledgment or only recommends it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
+        public AcknowledgmentLevel Acknowledgment { get; }
 
-        /// <summary>The date the acknowledgment was issued, from the caller's clock.</summary>
-        public DateOnly IssuedOn { get; }
-
-        /// <summary>The legal name of the charity that issued the acknowledgment.</summary>
-        public string OrganizationName { get; }
-
-        /// <summary>The charity's employer identification number, in <c>NN-NNNNNNN</c> form.</summary>
-        public string OrganizationEin { get; }
-
-        /// <summary>The name of the person who signs the acknowledgment, when the organization has one.</summary>
-        [JsonIgnore]
-        public string? SignerName { get; }
-
-        /// <summary>The title of the person who signs the acknowledgment, when the organization has one.</summary>
-        [JsonIgnore]
-        public string? SignerTitle { get; }
+        /// <summary>The cash amount in integer minor units, or null for a non-cash gift.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        public long? AmountMinor { get; }
 
         /// <summary>The caller's stable donor id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string DonorId { get; }
 
         /// <summary>The donor name printed on the acknowledgment.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public string DonorName { get; }
 
-        /// <summary>The caller's stable gift id.</summary>
-        public string GiftId { get; }
+        /// <summary>The findings the rules produced, ordered by code.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(16)]
+        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
 
         /// <summary>The calendar date the gift was given, with no time zone.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public DateOnly GiftDate { get; }
 
-        /// <summary>The cash amount in integer minor units, or null for a non-cash gift.</summary>
-        public long? AmountMinor { get; }
+        /// <summary>The caller's stable gift id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        public string GiftId { get; }
+
+        /// <summary>The date the acknowledgment was issued, from the caller's clock.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public DateOnly IssuedOn { get; }
 
         /// <summary>
         /// The non-cash description as <c>{category}: {description}</c>, never a value, or null for a cash-type gift.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
         public string? NonCashDescription { get; }
 
-        /// <summary>Whether the IRS requires this acknowledgment or only recommends it.</summary>
-        public AcknowledgmentLevel Acknowledgment { get; }
+        /// <summary>The charity's employer identification number, in <c>NN-NNNNNNN</c> form.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string OrganizationEin { get; }
+
+        /// <summary>The legal name of the charity that issued the acknowledgment.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string OrganizationName { get; }
 
         /// <summary>Which rule path produced this receipt.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(13)]
         public ReceiptPath Path { get; }
-
-        /// <summary>The goods-or-services statement, filled from the caller's statement texts.</summary>
-        public string Statement { get; }
 
         /// <summary>
         /// The quid pro quo split and disclosure, for a cash-type gift that came with goods or services; null on every
         /// other path, where no disclosure applies.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(15)]
         public QuidProQuoResult? QuidProQuoResult { get; }
 
-        /// <summary>The findings the rules produced, ordered by code.</summary>
-        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
+        /// <summary>The receipt number from the caller's sequence.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string ReceiptNumber { get; }
+
+        /// <summary>The name of the person who signs the acknowledgment, when the organization has one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonIgnore]
+        public string? SignerName { get; }
+
+        /// <summary>The title of the person who signs the acknowledgment, when the organization has one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [JsonIgnore]
+        public string? SignerTitle { get; }
+
+        /// <summary>The goods-or-services statement, filled from the caller's statement texts.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(14)]
+        public string Statement { get; }
 
         /// <summary>Serializes the receipt as indented camelCase JSON, with dates as <c>yyyy-MM-dd</c>.</summary>
         /// <returns>The JSON text. The same receipt always produces the same bytes.</returns>

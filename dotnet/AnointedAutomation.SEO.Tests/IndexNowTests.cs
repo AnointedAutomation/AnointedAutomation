@@ -34,6 +34,17 @@ namespace AnointedAutomation.SEO.Tests
             }
         }
 
+        /// <summary>Borrowed clients remain available after the submitter is disposed.</summary>
+        [Fact]
+        public void DisposeHonorsClientOwnership()
+        {
+            using HttpClient client = new HttpClient(new StubHandler(200, new RequestRecord()));
+            new IndexNowClient(Options(), client).Dispose();
+            client.CancelPendingRequests();
+            new IndexNowClient(Options(), client, ownsClient: true).Dispose();
+            Assert.Throws<ObjectDisposedException>(() => client.CancelPendingRequests());
+        }
+
         /// <summary>The key file, key generation and key validation follow the protocol.</summary>
         [Fact]
         public void KeyFileAndKeyValidationFollowTheProtocol()
@@ -309,11 +320,11 @@ namespace AnointedAutomation.SEO.Tests
         private sealed class RequestRecord
         {
             public int Requests;
-            public List<string> Uris = new List<string>();
+            public string? Body;
+            public string? ContentType;
             public string? Method;
             public string? RequestUri;
-            public string? ContentType;
-            public string? Body;
+            public List<string> Uris = new List<string>();
         }
 
         private sealed class StubHandler : HttpMessageHandler

@@ -33,17 +33,21 @@ namespace AnointedAutomation.SEO.Llms
             Content = string.IsNullOrWhiteSpace(content) ? null : content.Trim();
         }
 
+        /// <summary>The page text used by /llms-full.txt, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string? Content { get; }
+
+        /// <summary>The one line description, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string? Description { get; }
+
         /// <summary>The link text.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
 
         /// <summary>The absolute page URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Url { get; }
-
-        /// <summary>The one line description, when there is one.</summary>
-        public string? Description { get; }
-
-        /// <summary>The page text used by /llms-full.txt, when there is one.</summary>
-        public string? Content { get; }
     }
 
     /// <summary>One H2 section of an llms.txt file: a title, optional details and the links it lists.</summary>
@@ -65,14 +69,17 @@ namespace AnointedAutomation.SEO.Llms
             Details = string.IsNullOrWhiteSpace(details) ? null : details;
         }
 
-        /// <summary>The section heading, rendered as an H2.</summary>
-        public string Title { get; }
-
         /// <summary>The details, rendered as a paragraph under the heading, when there are any.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Details { get; }
 
         /// <summary>The links in insertion order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<LlmsLink> Links { get { return _links; } }
+
+        /// <summary>The section heading, rendered as an H2.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Title { get; }
 
         /// <summary>Adds one link.</summary>
         /// <param name="link">The link to add.</param>
@@ -124,23 +131,28 @@ namespace AnointedAutomation.SEO.Llms
             Details = string.IsNullOrWhiteSpace(details) ? null : details;
         }
 
-        /// <summary>The site title, rendered as an H1.</summary>
-        public string Title { get; }
-
-        /// <summary>The summary, rendered as a blockquote, when there is one.</summary>
-        public string? Summary { get; }
-
         /// <summary>The details, rendered as paragraphs after the summary, when there are any.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Details { get; }
 
         /// <summary>
         /// The absolute URL of /llms-full.txt. When set, /llms.txt links to it so a reader can fetch every page in
         /// full.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? FullTextUrl { get; set; }
 
         /// <summary>The sections in insertion order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<LlmsSection> Sections { get { return _sections; } }
+
+        /// <summary>The summary, rendered as a blockquote, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string? Summary { get; }
+
+        /// <summary>The site title, rendered as an H1.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Title { get; }
 
         /// <summary>Adds a section.</summary>
         /// <param name="title">The section heading (rendered as an H2). Not null or empty.</param>

@@ -11,7 +11,6 @@ namespace AnointedAutomation.AiUseGuard.Redaction
     /// </summary>
     internal static class MaskingNames
     {
-
         /// <summary>Writes the lower-case label form of a category name.</summary>
         /// <param name="category">The category. <see cref="RedactionCategory.None"/> is rejected.</param>
         /// <returns>The name, for example <c>email</c> or <c>pastoral_note</c>.</returns>
@@ -20,6 +19,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         {
             return Upper(category).ToLowerInvariant();
         }
+
         /// <summary>Upper-cases a category name and joins a two-word name with an underscore.</summary>
         /// <param name="category">The category. <see cref="RedactionCategory.None"/> is rejected.</param>
         /// <returns>The name, for example <c>SSN</c> or <c>PASTORAL_NOTE</c>.</returns>
@@ -44,7 +44,6 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                     return "COUNSELING_NOTE";
                 case RedactionCategory.Custom:
                     return "SENSITIVE";
-                case RedactionCategory.None:
                 default:
                     throw new ArgumentException("A mask never names the undetermined category.", nameof(category));
             }

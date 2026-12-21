@@ -241,6 +241,27 @@ class Derived : Base
         }
 
         /// <summary>
+        /// Proves an explicit interface implementation is not checked: its name is fixed by the interface (issue 1724).
+        /// </summary>
+        [Fact]
+        public async Task ExplicitInterfaceImplementation_NoDiagnostic()
+        {
+            string source = @"interface I
+{
+    bool IsDirty { get; }
+}
+
+class C : I
+{
+    private bool _dirty;
+
+    bool I.IsDirty => _dirty;
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<HybridMemberCasingAnalyzer>(source);
+        }
+
+        /// <summary>
         /// Proves a PascalCase reference-type property is already compliant.
         /// </summary>
         [Fact]

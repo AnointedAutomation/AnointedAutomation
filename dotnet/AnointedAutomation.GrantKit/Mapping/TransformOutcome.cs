@@ -57,13 +57,13 @@ namespace AnointedAutomation.GrantKit.Mapping
             this.Message = Message;
         }
 
+        /// <summary>Why the transform wrote no text, or null when it wrote one.</summary>
+        public string? Message { get; }
+
         /// <summary>The status of the transform.</summary>
         public TransformStatus status { get; }
 
         /// <summary>The transformed text, or null when the transform wrote none.</summary>
         public string? Text { get; }
-
-        /// <summary>Why the transform wrote no text, or null when it wrote one.</summary>
-        public string? Message { get; }
     }
 }

@@ -58,21 +58,25 @@ namespace AnointedAutomation.Shopify.GraphQL
             MaxDelay = maxDelay;
         }
 
+        /// <summary>Backoff for attempt 1; doubles each attempt.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public TimeSpan BaseBackoff { get; }
+
         /// <summary>4 attempts for 429/5xx/network, 6 THROTTLED rounds, 1 s base backoff, 30 s cap.</summary>
         public static ShopifyRetryPolicy Default { get; } =
             new ShopifyRetryPolicy(4, 6, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30));
 
         /// <summary>Total attempts allowed for 429, 5xx and network failures (the first send counts).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int MaxAttempts { get; }
 
-        /// <summary>Extra rounds allowed for HTTP 200 THROTTLED answers (counted separately).</summary>
-        public int MaxThrottledRounds { get; }
-
-        /// <summary>Backoff for attempt 1; doubles each attempt.</summary>
-        public TimeSpan BaseBackoff { get; }
-
         /// <summary>Cap on any single wait.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public TimeSpan MaxDelay { get; }
+
+        /// <summary>Extra rounds allowed for HTTP 200 THROTTLED answers (counted separately).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public int MaxThrottledRounds { get; }
 
         /// <summary>Exponential backoff for the given attempt (1-based), capped.</summary>
         public TimeSpan Backoff(int attempt)
@@ -80,6 +84,48 @@ namespace AnointedAutomation.Shopify.GraphQL
             int shift = Math.Clamp(attempt - 1, 0, 20);
             double ms = BaseBackoff.TotalMilliseconds * (1L << shift);
             return TimeSpan.FromMilliseconds(Math.Min(ms, MaxDelay.TotalMilliseconds));
+        }
+
+        /// <summary>Decide after a network failure or timeout (no answer).</summary>
+        public ShopifyRetryDecision OnNetworkFailure(ShopifyGraphQlRequest request, int attempt)
+        {
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+            return OnUnknownOutcome(request, attempt, "network failure");
+        }
+
+        /// <summary>Decide after an HTTP answer. <paramref name="throttled"/> = a 2xx THROTTLED body.</summary>
+        public ShopifyRetryDecision OnResponse(ShopifyGraphQlRequest request, int status, bool throttled, ShopifyQueryCost? cost,
+            RetryConditionHeaderValue? retryAfter, (int Attempt, int ThrottledRounds) progress, DateTimeOffset now)
+        {
+            (int attempt, int throttledRounds) = progress;
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+            if (status == 429)
+            {
+                return attempt < MaxAttempts
+                    ? new ShopifyRetryDecision(ShopifyRetryAction.Retry, RetryAfter(retryAfter, attempt, now), "HTTP 429")
+                    : new ShopifyRetryDecision(ShopifyRetryAction.GiveUp, TimeSpan.Zero, "HTTP 429 after " + attempt + " attempts");
+            }
+            if (status >= 500 && status < 600)
+            {
+                return OnUnknownOutcome(request, attempt, "HTTP " + status);
+            }
+            if (status >= 200 && status < 300)
+            {
+                if (!throttled)
+                {
+                    return new ShopifyRetryDecision(ShopifyRetryAction.Accept, TimeSpan.Zero, null);
+                }
+                return throttledRounds < MaxThrottledRounds
+                    ? new ShopifyRetryDecision(ShopifyRetryAction.Retry, ThrottledWait(cost, throttledRounds + 1), "THROTTLED")
+                    : new ShopifyRetryDecision(ShopifyRetryAction.GiveUp, TimeSpan.Zero, "THROTTLED after " + (throttledRounds + 1) + " rounds");
+            }
+            return new ShopifyRetryDecision(ShopifyRetryAction.GiveUp, TimeSpan.Zero, "HTTP " + status);
         }
 
         /// <summary>Retry-After (seconds or a date) when present, else the backoff; capped.</summary>
@@ -113,47 +159,6 @@ namespace AnointedAutomation.Shopify.GraphQL
             TimeSpan need = TimeSpan.FromMilliseconds(Math.Ceiling((cost.RequestedQueryCost - cost.CurrentlyAvailable) / cost.RestoreRate * 1000.0));
             TimeSpan wait = need > floor ? need : floor;
             return wait > MaxDelay ? MaxDelay : wait;
-        }
-
-        /// <summary>Decide after an HTTP answer. <paramref name="throttled"/> = a 2xx THROTTLED body.</summary>
-        public ShopifyRetryDecision OnResponse(ShopifyGraphQlRequest request, int status, bool throttled, ShopifyQueryCost? cost,
-            RetryConditionHeaderValue? retryAfter, int attempt, int throttledRounds, DateTimeOffset now)
-        {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
-            if (status == 429)
-            {
-                return attempt < MaxAttempts
-                    ? new ShopifyRetryDecision(ShopifyRetryAction.Retry, RetryAfter(retryAfter, attempt, now), "HTTP 429")
-                    : new ShopifyRetryDecision(ShopifyRetryAction.GiveUp, TimeSpan.Zero, "HTTP 429 after " + attempt + " attempts");
-            }
-            if (status >= 500 && status < 600)
-            {
-                return OnUnknownOutcome(request, attempt, "HTTP " + status);
-            }
-            if (status >= 200 && status < 300)
-            {
-                if (!throttled)
-                {
-                    return new ShopifyRetryDecision(ShopifyRetryAction.Accept, TimeSpan.Zero, null);
-                }
-                return throttledRounds < MaxThrottledRounds
-                    ? new ShopifyRetryDecision(ShopifyRetryAction.Retry, ThrottledWait(cost, throttledRounds + 1), "THROTTLED")
-                    : new ShopifyRetryDecision(ShopifyRetryAction.GiveUp, TimeSpan.Zero, "THROTTLED after " + (throttledRounds + 1) + " rounds");
-            }
-            return new ShopifyRetryDecision(ShopifyRetryAction.GiveUp, TimeSpan.Zero, "HTTP " + status);
-        }
-
-        /// <summary>Decide after a network failure or timeout (no answer).</summary>
-        public ShopifyRetryDecision OnNetworkFailure(ShopifyGraphQlRequest request, int attempt)
-        {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
-            return OnUnknownOutcome(request, attempt, "network failure");
         }
 
         private ShopifyRetryDecision OnUnknownOutcome(ShopifyGraphQlRequest request, int attempt, string what)

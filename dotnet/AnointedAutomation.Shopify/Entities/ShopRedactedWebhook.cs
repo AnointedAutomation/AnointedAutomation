@@ -13,14 +13,16 @@ namespace AnointedAutomation.Shopify;
 public class ShopRedactedWebhook
 {
     /// <summary>
-    /// The shop's id.
-    /// </summary>
-    [JsonProperty("shop_id")]
-    public long ShopId { get; set; }
-
-    /// <summary>
     /// The shop's *.myshopify.com domain.
     /// </summary>
-    [JsonProperty("shop_domain")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("shop_domain", Order = 1)]
     public string? ShopDomain { get; set; }
+
+    /// <summary>
+    /// The shop's id.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("shop_id", Order = 0)]
+    public long ShopId { get; set; }
 }

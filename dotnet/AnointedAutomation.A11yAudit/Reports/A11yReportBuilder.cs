@@ -64,8 +64,7 @@ namespace AnointedAutomation.A11yAudit
                 generatedOn,
                 counts.AsReadOnly(),
                 topFixes.AsReadOnly(),
-                pages.AsReadOnly(),
-                cleanPages.AsReadOnly(),
+                (pages.AsReadOnly(), cleanPages.AsReadOnly()),
                 CannotCheck(site).AsReadOnly());
         }
 
@@ -552,7 +551,7 @@ namespace AnointedAutomation.A11yAudit
                 get
                 {
                     RulePlainText.PlainText text = RulePlainText.Get(RuleId, Message);
-                    return (double)(ImpactWeight(_impact) * occurrences) / (int)text.ease;
+                    return (double)(Weight(_impact) * occurrences) / (int)text.ease;
                 }
             }
 
@@ -570,7 +569,7 @@ namespace AnointedAutomation.A11yAudit
             /// <summary>The weight of an impact in the score.</summary>
             /// <param name="impact">The impact.</param>
             /// <returns>4, 3, 2 or 1.</returns>
-            private static int ImpactWeight(A11yImpact impact)
+            private static int Weight(A11yImpact impact)
             {
                 switch (impact)
                 {

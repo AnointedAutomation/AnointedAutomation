@@ -53,22 +53,28 @@ namespace AnointedAutomation.Pipelines
             RunId = runId;
         }
 
-        /// <summary>Gets the run outcome.</summary>
-        public PipelineOutcome Outcome { get; }
-
-        /// <summary>Gets the output value. Set only when <see cref="Outcome"/> is <see cref="PipelineOutcome.Succeeded"/>.</summary>
-        public TOut? Value { get; }
-
-        /// <summary>Gets the id of the stage responsible for a stop, failure or cancellation. Null only on success.</summary>
-        public string? StageId { get; }
-
-        /// <summary>Gets the stop or fail reason, or <c>canceled</c> for a cancellation. Null on success.</summary>
-        public string? Reason { get; }
-
         /// <summary>Gets the exception a stage threw, unchanged. Null when no stage threw.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public Exception? Exception { get; }
 
+        /// <summary>Gets the run outcome.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public PipelineOutcome Outcome { get; }
+
+        /// <summary>Gets the stop or fail reason, or <c>canceled</c> for a cancellation. Null on success.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string? Reason { get; }
+
         /// <summary>Gets the run id of the run that produced this result.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string RunId { get; }
+
+        /// <summary>Gets the id of the stage responsible for a stop, failure or cancellation. Null only on success.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string? StageId { get; }
+
+        /// <summary>Gets the output value. Set only when <see cref="Outcome"/> is <see cref="PipelineOutcome.Succeeded"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public TOut? Value { get; }
     }
 }

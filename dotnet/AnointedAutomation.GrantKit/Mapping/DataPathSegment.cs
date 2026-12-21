@@ -76,20 +76,20 @@ namespace AnointedAutomation.GrantKit.Mapping
             this.FilterValue = FilterValue;
         }
 
-        /// <summary>The property name.</summary>
-        public string Name { get; }
-
-        /// <summary>The selector the segment carries.</summary>
-        public SelectorKind selector { get; }
-
-        /// <summary>The sequence index, or 0 when the selector is not <see cref="SelectorKind.Index"/>.</summary>
-        public int index { get; }
-
         /// <summary>The property name a filter compares, or null.</summary>
         public string? FilterName { get; }
 
         /// <summary>The value a filter compares against, or null.</summary>
         public string? FilterValue { get; }
+
+        /// <summary>The sequence index, or 0 when the selector is not <see cref="SelectorKind.Index"/>.</summary>
+        public int index { get; }
+
+        /// <summary>The property name.</summary>
+        public string Name { get; }
+
+        /// <summary>The selector the segment carries.</summary>
+        public SelectorKind selector { get; }
 
         /// <summary>Writes the canonical text of the segment and its selector.</summary>
         /// <returns>The canonical text.</returns>
@@ -107,12 +107,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 return Name + "[*]";
             }
-            if (selector == SelectorKind.Filter)
-            {
-                return Name + "[" + FilterName + "=" + FilterValue + "]";
-            }
-
-            throw new InvalidOperationException("The segment '" + Name + "' carries no known selector.");
+            return Name + "[" + FilterName + "=" + FilterValue + "]";
         }
     }
 }

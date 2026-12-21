@@ -11,20 +11,6 @@ namespace AnointedAutomation.Notifications
     /// </summary>
     public sealed class RecipientPreferences
     {
-        /// <summary>
-        /// The recipient id.
-        /// </summary>
-        public string RecipientId { get; }
-
-        /// <summary>
-        /// The recipient's preferred channels, in order.
-        /// </summary>
-        public IReadOnlyList<string> PreferredChannels { get; }
-
-        /// <summary>
-        /// Channels the recipient excluded; never chosen even if available or preferred.
-        /// </summary>
-        public IReadOnlyCollection<string> ExcludedChannels { get; }
 
         /// <summary>
         /// Creates preferences. Null arguments throw.
@@ -49,5 +35,19 @@ namespace AnointedAutomation.Notifications
             PreferredChannels = new ReadOnlyCollection<string>(new List<string>(preferredChannels));
             ExcludedChannels = new ReadOnlyCollection<string>(new List<string>(excludedChannels));
         }
+
+        /// <summary>
+        /// Channels the recipient excluded; never chosen even if available or preferred.
+        /// </summary>
+        public IReadOnlyCollection<string> ExcludedChannels { get; }
+
+        /// <summary>
+        /// The recipient's preferred channels, in order.
+        /// </summary>
+        public IReadOnlyList<string> PreferredChannels { get; }
+        /// <summary>
+        /// The recipient id.
+        /// </summary>
+        public string RecipientId { get; }
     }
 }
