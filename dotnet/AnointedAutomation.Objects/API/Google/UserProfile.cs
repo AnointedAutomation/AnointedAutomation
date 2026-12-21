@@ -53,46 +53,11 @@ namespace AnointedAutomation.Objects.Google
         }
 
         /// <summary>
-        /// Gets or sets the user's Google ID.
-        /// </summary>
-        [JsonProperty("id")]
-        public string? id
-        {
-            get; set;
-        }
-
-        /// <summary>
         /// Gets or sets the user's email address.
         /// </summary>
-        [JsonProperty("email")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("email", Order = 1)]
         public string? email
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets a value indicating whether the user's email is verified.
-        /// </summary>
-        [JsonProperty("verified_email")]
-        public bool verifiedEmail
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the user's full name.
-        /// </summary>
-        [JsonProperty("name")]
-        public string? name
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the user's given (first) name.
-        /// </summary>
-        [JsonProperty("given_name")]
-        public string? givenName
         {
             get; set;
         }
@@ -100,26 +65,9 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the user's family (last) name.
         /// </summary>
-        [JsonProperty("family_name")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [JsonProperty("family_name", Order = 5)]
         public string? familyName
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the URL to the user's Google profile.
-        /// </summary>
-        [JsonProperty("link")]
-        public string? link
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the URL to the user's profile picture.
-        /// </summary>
-        [JsonProperty("picture")]
-        public string? picture
         {
             get; set;
         }
@@ -127,8 +75,46 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the user's gender.
         /// </summary>
-        [JsonProperty("gender")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        [JsonProperty("gender", Order = 8)]
         public string? gender
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the user's given (first) name.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("given_name", Order = 4)]
+        public string? givenName
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the hosted domain for G Suite users.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        [JsonProperty("hd", Order = 10)]
+        public string? hd { get; set; }
+
+        /// <summary>
+        /// Gets or sets the user's Google ID.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("id", Order = 0)]
+        public string? id
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the URL to the user's Google profile.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [JsonProperty("link", Order = 6)]
+        public string? link
         {
             get; set;
         }
@@ -136,15 +122,41 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the user's locale preference.
         /// </summary>
-        [JsonProperty("locale")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        [JsonProperty("locale", Order = 9)]
         public string? locale
         {
             get; set;
         }
+
         /// <summary>
-        /// Gets or sets the hosted domain for G Suite users.
+        /// Gets or sets the user's full name.
         /// </summary>
-        [JsonProperty("hd")]
-        public string? hd { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("name", Order = 3)]
+        public string? name
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the URL to the user's profile picture.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [JsonProperty("picture", Order = 7)]
+        public string? picture
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether the user's email is verified.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("verified_email", Order = 2)]
+        public bool verifiedEmail
+        {
+            get; set;
+        }
     }
 }

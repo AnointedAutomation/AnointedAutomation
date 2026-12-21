@@ -5,7 +5,6 @@ using AnointedAutomation.AiUseGuard;
 using AnointedAutomation.AiUseGuard.Audit;
 using AnointedAutomation.AiUseGuard.Detectors;
 using AnointedAutomation.AiUseGuard.Guarding;
-using AnointedAutomation.AiUseGuard.Redaction;
 using Xunit;
 
 namespace AnointedAutomation.AiUseGuard.Tests.Guarding
@@ -17,7 +16,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
         [Fact]
         public void Constructor_AllValues_KeepsThem()
         {
-            RedactionEngine engine = new RedactionEngine();
             RedactionPolicy policy = new RedactionPolicy(BuiltInDetectors.All(), MaskingKind.Placeholder);
             RedactionAuditor auditor = new RedactionAuditor(
                 new InMemoryAuditSink(),
@@ -25,24 +23,21 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
                 new FixedTimeProvider());
 
             RedactingLanguageModelOptions options = new RedactingLanguageModelOptions(
-                engine,
                 policy,
                 auditor,
                 () => "call-1",
                 true);
 
-            Assert.Same(engine, options.Engine);
             Assert.Same(policy, options.Policy);
             Assert.Same(auditor, options.Auditor);
             Assert.Equal("call-1", options.CorrelationIdProvider());
             Assert.True(options.restorePlaceholders);
         }
 
-        /// <summary>Proves a null engine, policy, auditor or correlation id provider names the parameter it rejects.</summary>
+        /// <summary>Proves a null policy, auditor or correlation id provider names the parameter it rejects.</summary>
         [Fact]
         public void Constructor_NullArgument_ThrowsNamingTheParameter()
         {
-            RedactionEngine engine = new RedactionEngine();
             RedactionPolicy policy = new RedactionPolicy(BuiltInDetectors.All(), MaskingKind.Label);
             RedactionAuditor auditor = new RedactionAuditor(
                 new InMemoryAuditSink(),
@@ -51,21 +46,17 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             Func<string> provider = () => "call-1";
 
             Assert.Equal(
-                "engine",
-                Assert.Throws<ArgumentNullException>(
-                    () => new RedactingLanguageModelOptions(null!, policy, auditor, provider, false)).ParamName);
-            Assert.Equal(
                 "policy",
                 Assert.Throws<ArgumentNullException>(
-                    () => new RedactingLanguageModelOptions(engine, null!, auditor, provider, false)).ParamName);
+                    () => new RedactingLanguageModelOptions(null!, auditor, provider, false)).ParamName);
             Assert.Equal(
                 "auditor",
                 Assert.Throws<ArgumentNullException>(
-                    () => new RedactingLanguageModelOptions(engine, policy, null!, provider, false)).ParamName);
+                    () => new RedactingLanguageModelOptions(policy, null!, provider, false)).ParamName);
             Assert.Equal(
                 "correlationIdProvider",
                 Assert.Throws<ArgumentNullException>(
-                    () => new RedactingLanguageModelOptions(engine, policy, auditor, null!, false)).ParamName);
+                    () => new RedactingLanguageModelOptions(policy, auditor, null!, false)).ParamName);
         }
     }
 }

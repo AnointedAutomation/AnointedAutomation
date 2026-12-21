@@ -24,20 +24,25 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.Findings = Findings;
         }
 
-        /// <summary>The findings, in rule order then export order.</summary>
-        public IReadOnlyList<AdGrantsFinding> Findings { get; }
-
-        /// <summary>True when no finding has <see cref="AdGrantSeverity.Error"/>.</summary>
-        public bool Passed { get { return this.errorCount == 0; } }
-
         /// <summary>The number of error findings.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int errorCount { get { return this.Count(AdGrantSeverity.Error); } }
 
-        /// <summary>The number of warning findings.</summary>
-        public int warningCount { get { return this.Count(AdGrantSeverity.Warning); } }
+        /// <summary>The findings, in rule order then export order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public IReadOnlyList<AdGrantsFinding> Findings { get; }
 
         /// <summary>The number of info findings.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public int infoCount { get { return this.Count(AdGrantSeverity.Info); } }
+
+        /// <summary>True when no finding has <see cref="AdGrantSeverity.Error"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public bool Passed { get { return this.errorCount == 0; } }
+
+        /// <summary>The number of warning findings.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public int warningCount { get { return this.Count(AdGrantSeverity.Warning); } }
 
         /// <summary>Counts the findings of one severity.</summary>
         /// <param name="severity">The severity to count.</param>

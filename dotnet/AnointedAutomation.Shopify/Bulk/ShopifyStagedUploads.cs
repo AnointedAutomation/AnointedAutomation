@@ -5,6 +5,7 @@
 // The one stagedUploadsCreate builder: the request, the target reader and the multipart form an upload needs.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
@@ -20,12 +21,11 @@ namespace AnointedAutomation.Shopify.Bulk
         {
             get
             {
-                foreach (KeyValuePair<string, string> p in Parameters)
+                string? key = Parameters.FirstOrDefault(p =>
+                    string.Equals(p.Key, "key", StringComparison.Ordinal) && !string.IsNullOrEmpty(p.Value)).Value;
+                if (key != null)
                 {
-                    if (string.Equals(p.Key, "key", StringComparison.Ordinal) && !string.IsNullOrEmpty(p.Value))
-                    {
-                        return p.Value;
-                    }
+                    return key;
                 }
                 throw new InvalidOperationException("The staged upload target has no 'key' parameter.");
             }
@@ -35,18 +35,18 @@ namespace AnointedAutomation.Shopify.Bulk
     /// <summary>stagedUploadsCreate request builder and target reader.</summary>
     public static class ShopifyStagedUploads
     {
+        /// <summary>Resource for a bulk mutation's JSONL variables file.</summary>
+        public const string BulkMutationVariables = "BULK_MUTATION_VARIABLES";
+
         /// <summary>The payload field.</summary>
         public const string Field = "stagedUploadsCreate";
+
+        /// <summary>MIME type of a JSONL file.</summary>
+        public const string JsonlMimeType = "text/jsonl";
 
         /// <summary>The mutation text.</summary>
         public const string Mutation =
             "mutation StagedUploadsCreate($input: [StagedUploadInput!]!) { stagedUploadsCreate(input: $input) { stagedTargets { url resourceUrl parameters { name value } } userErrors { field message } } }";
-
-        /// <summary>Resource for a bulk mutation's JSONL variables file.</summary>
-        public const string BulkMutationVariables = "BULK_MUTATION_VARIABLES";
-
-        /// <summary>MIME type of a JSONL file.</summary>
-        public const string JsonlMimeType = "text/jsonl";
 
         /// <summary>Build a request for one target. <paramref name="fileSize"/> is required by some resources (VIDEO,
         /// MODEL_3D) and may be null otherwise.</summary>
@@ -96,6 +96,17 @@ namespace AnointedAutomation.Shopify.Bulk
             {
                 throw new InvalidOperationException("stagedUploadsCreate returned a target without a url.");
             }
+            List<KeyValuePair<string, string>> parameters = ReadParameters(t, url);
+            return new ShopifyStagedTarget(url, Str(t, "resourceUrl"), parameters);
+        }
+
+        internal static string? Str(JsonElement obj, string name) =>
+            obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String
+                ? v.GetString()
+                : null;
+
+        private static List<KeyValuePair<string, string>> ReadParameters(JsonElement t, string url)
+        {
             List<KeyValuePair<string, string>> parameters = new List<KeyValuePair<string, string>>();
             if (t.TryGetProperty("parameters", out JsonElement ps) && ps.ValueKind == JsonValueKind.Array)
             {
@@ -115,13 +126,8 @@ namespace AnointedAutomation.Shopify.Bulk
                     parameters.Add(new KeyValuePair<string, string>(name, value));
                 }
             }
-            return new ShopifyStagedTarget(url, Str(t, "resourceUrl"), parameters);
+            return parameters;
         }
-
-        internal static string? Str(JsonElement obj, string name) =>
-            obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String
-                ? v.GetString()
-                : null;
 
         private static void Require(string value, string name)
         {

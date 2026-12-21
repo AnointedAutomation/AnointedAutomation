@@ -51,18 +51,28 @@ namespace AnointedAutomation.Shopify.GraphQL
         }
 
         /// <summary>The operation name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        [Newtonsoft.Json.JsonProperty(Order = -1000)]
         public string Operation { get; }
 
-        /// <summary>The last HTTP status, 0 when no answer arrived.</summary>
-        public int StatusCode { get; }
-
         /// <summary>Failed, or Indeterminate for an unkeyed mutation that may have applied.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+        [Newtonsoft.Json.JsonProperty(Order = -998)]
         public ShopifyCallOutcome Outcome { get; }
 
         /// <summary>Short reason (error messages and codes only).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+        [Newtonsoft.Json.JsonProperty(Order = -997)]
         public string? Reason { get; }
 
         /// <summary>For <see cref="ShopifyCallOutcome.NotSent"/>: when the bucket model expects the cost to be payable.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
+        [Newtonsoft.Json.JsonProperty(Order = -996)]
         public DateTimeOffset? RetryNotBefore { get; }
+
+        /// <summary>The last HTTP status, 0 when no answer arrived.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+        [Newtonsoft.Json.JsonProperty(Order = -999)]
+        public int StatusCode { get; }
     }
 }

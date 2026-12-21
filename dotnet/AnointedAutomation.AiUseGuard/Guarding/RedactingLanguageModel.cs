@@ -25,7 +25,7 @@ namespace AnointedAutomation.AiUseGuard.Guarding
 
         /// <summary>Creates the decorator.</summary>
         /// <param name="inner">The model that receives the masked prompt. Not null.</param>
-        /// <param name="options">The engine, policy, auditor, correlation id provider and restore flag. Not null.</param>
+        /// <param name="options">The policy, auditor, correlation id provider and restore flag. Not null.</param>
         /// <exception cref="ArgumentNullException"><paramref name="inner"/> or <paramref name="options"/> is null.</exception>
         public RedactingLanguageModel(ILanguageModel inner, RedactingLanguageModelOptions options)
         {
@@ -76,7 +76,7 @@ namespace AnointedAutomation.AiUseGuard.Guarding
                     "The correlation id provider returned no id, so the audit entries cannot name this call.");
             }
 
-            RedactionResult result = _options.Engine.Redact(prompt, _options.Policy);
+            RedactionResult result = RedactionEngine.Redact(prompt, _options.Policy);
             await _options.Auditor.RecordAsync(result, prompt, correlationId, ct).ConfigureAwait(false);
 
             if (result.IsBlocked)

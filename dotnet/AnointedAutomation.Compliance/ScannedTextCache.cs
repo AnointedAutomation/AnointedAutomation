@@ -12,11 +12,6 @@ namespace AnointedAutomation.Compliance
     internal sealed class ScannedTextCache
     {
         /// <summary>
-        /// Reads the text of one repository relative path.
-        /// </summary>
-        private readonly Func<string, string> reader;
-
-        /// <summary>
         /// The budget in bytes, counting two bytes per character.
         /// </summary>
         private readonly long budgetBytes;
@@ -28,14 +23,19 @@ namespace AnointedAutomation.Compliance
             new Dictionary<string, LinkedListNode<KeyValuePair<string, string>>>(StringComparer.Ordinal);
 
         /// <summary>
+        /// Guards the cache.
+        /// </summary>
+        private readonly object gate = new object();
+
+        /// <summary>
         /// The cached text, most recently used first.
         /// </summary>
         private readonly LinkedList<KeyValuePair<string, string>> order = new LinkedList<KeyValuePair<string, string>>();
 
         /// <summary>
-        /// Guards the cache.
+        /// Reads the text of one repository relative path.
         /// </summary>
-        private readonly object gate = new object();
+        private readonly Func<string, string> reader;
 
         /// <summary>
         /// Creates a cache.

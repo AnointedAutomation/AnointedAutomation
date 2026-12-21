@@ -14,15 +14,17 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public sealed class ChannelKeyring : IDisposable
     {
+        private const int KeyLength = 32;
+
         /// <summary>
         /// The largest epoch a keyring accepts.
         /// </summary>
         public const uint MaxEpoch = 1000000;
 
         /// <summary>
-        /// The number of days after which a rotation is due.
+        /// The number of days after which an epoch is pruned.
         /// </summary>
-        public const int RotationIntervalDays = 7;
+        public const int RetainDays = 30;
 
         /// <summary>
         /// The newest number of epochs a prune keeps regardless of age.
@@ -30,16 +32,14 @@ namespace AnointedAutomation.Cryptography
         public const int RetainNewestEpochs = 20;
 
         /// <summary>
-        /// The number of days after which an epoch is pruned.
+        /// The number of days after which a rotation is due.
         /// </summary>
-        public const int RetainDays = 30;
-
-        private const int KeyLength = 32;
+        public const int RotationIntervalDays = 7;
         private const long SecondsPerDay = 86400;
-        private readonly object _lock = new object();
         private readonly SortedDictionary<uint, KeyEntry> _entries = new SortedDictionary<uint, KeyEntry>();
-        private uint _latestEpoch;
+        private readonly object _lock = new object();
         private bool _disposed;
+        private uint _latestEpoch;
 
         /// <summary>
         /// Gets the newest epoch held, or 0 when the keyring is empty.
@@ -56,69 +56,102 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Adds or replaces the key of an epoch.
+        /// Zeroes every key held.
         /// </summary>
-        /// <param name="epoch">The epoch, 1 to <see cref="MaxEpoch"/>.</param>
-        /// <param name="key32">The 32 byte channel key.</param>
-        /// <param name="createdUnixSeconds">The key creation time in Unix seconds.</param>
-        /// <exception cref="ArgumentOutOfRangeException">The epoch is 0 or above <see cref="MaxEpoch"/>.</exception>
-        /// <exception cref="ArgumentException">The key is not 32 bytes.</exception>
-        /// <exception cref="ObjectDisposedException">The keyring was disposed.</exception>
-        public void Set(uint epoch, ReadOnlySpan<byte> key32, long createdUnixSeconds)
+        public void Dispose()
         {
-            ValidateEpoch(epoch);
-            if (key32.Length != KeyLength)
-            {
-                throw new ArgumentException("A channel key must be 32 bytes.", nameof(key32));
-            }
-
-            byte[] copy = SecretBuffer.Allocate(KeyLength);
-            key32.CopyTo(copy);
-            lock (_lock)
-            {
-                ThrowIfDisposed();
-                KeyEntry? existing;
-                if (_entries.TryGetValue(epoch, out existing))
-                {
-                    CryptographicOperations.ZeroMemory(existing.Key);
-                }
-
-                _entries[epoch] = new KeyEntry(epoch, createdUnixSeconds, copy);
-                if (epoch > _latestEpoch)
-                {
-                    _latestEpoch = epoch;
-                }
-            }
-        }
-
-        /// <summary>
-        /// Copies the key of an epoch into the destination.
-        /// </summary>
-        /// <param name="epoch">The epoch.</param>
-        /// <param name="key32">The destination for the 32 byte key.</param>
-        /// <returns>True when the epoch is held and the destination is 32 bytes.</returns>
-        public bool TryGetKey(uint epoch, Span<byte> key32)
-        {
-            if (key32.Length != KeyLength)
-            {
-                return false;
-            }
-
             lock (_lock)
             {
                 if (_disposed)
                 {
-                    return false;
+                    return;
                 }
 
-                KeyEntry? entry;
-                if (_entries.TryGetValue(epoch, out entry) == false)
+                foreach (KeyValuePair<uint, KeyEntry> pair in _entries)
                 {
-                    return false;
+                    CryptographicOperations.ZeroMemory(pair.Value.Key);
                 }
 
-                entry.Key.CopyTo(key32);
-                return true;
+                _entries.Clear();
+                _latestEpoch = 0;
+                _disposed = true;
+            }
+        }
+
+        /// <summary>
+        /// Parses a keyring produced by <see cref="ToBytes"/>.
+        /// </summary>
+        /// <param name="bytes">The serialized keyring.</param>
+        /// <returns>The keyring, or null when the bytes are malformed.</returns>
+        public static ChannelKeyring? FromBytes(ReadOnlySpan<byte> bytes)
+        {
+            if (bytes.Length < 4)
+            {
+                return null;
+            }
+
+            uint count = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(0, 4));
+            if (count > (uint)((bytes.Length - 4) / (4 + 8 + KeyLength)) || 4 + (long)count * (4 + 8 + KeyLength) != bytes.Length)
+            {
+                return null;
+            }
+
+            ChannelKeyring keyring = new ChannelKeyring();
+            HashSet<uint> seen = new HashSet<uint>();
+            int offset = 4;
+            for (uint index = 0; index < count; index++)
+            {
+                uint epoch = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(offset, 4));
+                offset += 4;
+                long created = BinaryPrimitives.ReadInt64BigEndian(bytes.Slice(offset, 8));
+                offset += 8;
+                if (epoch == 0 || epoch > MaxEpoch || !seen.Add(epoch))
+                {
+                    keyring.Dispose();
+                    return null;
+                }
+
+                keyring.Set(epoch, bytes.Slice(offset, KeyLength), created);
+                offset += KeyLength;
+            }
+
+            return keyring;
+        }
+
+        /// <summary>
+        /// Removes keys older than <see cref="RetainDays"/> and beyond the newest <see cref="RetainNewestEpochs"/>.
+        /// The newest epoch is never removed.
+        /// </summary>
+        /// <param name="nowUnixSeconds">The current time in Unix seconds.</param>
+        public void Prune(long nowUnixSeconds)
+        {
+            lock (_lock)
+            {
+                if (_disposed || _entries.Count <= 1)
+                {
+                    return;
+                }
+
+                long cutoff = nowUnixSeconds - RetainDays * SecondsPerDay;
+                List<uint> epochs = new List<uint>(_entries.Keys);
+                int count = epochs.Count;
+                for (int index = 0; index < count; index++)
+                {
+                    uint epoch = epochs[index];
+                    if (epoch == _latestEpoch)
+                    {
+                        continue;
+                    }
+
+                    bool beyondNewest = index < count - RetainNewestEpochs;
+                    KeyEntry entry = _entries[epoch];
+                    bool tooOld = entry.CreatedUnixSeconds < cutoff;
+                    if (beyondNewest || tooOld)
+                    {
+                        CryptographicOperations.ZeroMemory(entry.Key);
+                        _entries.Remove(epoch);
+                    }
+                }
             }
         }
 
@@ -174,38 +207,37 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Removes keys older than <see cref="RetainDays"/> and beyond the newest <see cref="RetainNewestEpochs"/>.
-        /// The newest epoch is never removed.
+        /// Adds or replaces the key of an epoch.
         /// </summary>
-        /// <param name="nowUnixSeconds">The current time in Unix seconds.</param>
-        public void Prune(long nowUnixSeconds)
+        /// <param name="epoch">The epoch, 1 to <see cref="MaxEpoch"/>.</param>
+        /// <param name="key32">The 32 byte channel key.</param>
+        /// <param name="createdUnixSeconds">The key creation time in Unix seconds.</param>
+        /// <exception cref="ArgumentOutOfRangeException">The epoch is 0 or above <see cref="MaxEpoch"/>.</exception>
+        /// <exception cref="ArgumentException">The key is not 32 bytes.</exception>
+        /// <exception cref="ObjectDisposedException">The keyring was disposed.</exception>
+        public void Set(uint epoch, ReadOnlySpan<byte> key32, long createdUnixSeconds)
         {
+            ValidateEpoch(epoch);
+            if (key32.Length != KeyLength)
+            {
+                throw new ArgumentException("A channel key must be 32 bytes.", nameof(key32));
+            }
+
+            byte[] copy = SecretBuffer.Allocate(KeyLength);
+            key32.CopyTo(copy);
             lock (_lock)
             {
-                if (_disposed || _entries.Count <= 1)
+                ThrowIfDisposed();
+                KeyEntry? existing;
+                if (_entries.TryGetValue(epoch, out existing))
                 {
-                    return;
+                    CryptographicOperations.ZeroMemory(existing.Key);
                 }
 
-                long cutoff = nowUnixSeconds - RetainDays * SecondsPerDay;
-                List<uint> epochs = new List<uint>(_entries.Keys);
-                int count = epochs.Count;
-                for (int index = 0; index < count; index++)
+                _entries[epoch] = new KeyEntry(epoch, createdUnixSeconds, copy);
+                if (epoch > _latestEpoch)
                 {
-                    uint epoch = epochs[index];
-                    if (epoch == _latestEpoch)
-                    {
-                        continue;
-                    }
-
-                    bool beyondNewest = index < count - RetainNewestEpochs;
-                    KeyEntry entry = _entries[epoch];
-                    bool tooOld = entry.CreatedUnixSeconds < cutoff;
-                    if (beyondNewest || tooOld)
-                    {
-                        CryptographicOperations.ZeroMemory(entry.Key);
-                        _entries.Remove(epoch);
-                    }
+                    _latestEpoch = epoch;
                 }
             }
         }
@@ -239,73 +271,33 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Parses a keyring produced by <see cref="ToBytes"/>.
+        /// Copies the key of an epoch into the destination.
         /// </summary>
-        /// <param name="bytes">The serialized keyring.</param>
-        /// <returns>The keyring, or null when the bytes are malformed.</returns>
-        public static ChannelKeyring? FromBytes(ReadOnlySpan<byte> bytes)
+        /// <param name="epoch">The epoch.</param>
+        /// <param name="key32">The destination for the 32 byte key.</param>
+        /// <returns>True when the epoch is held and the destination is 32 bytes.</returns>
+        public bool TryGetKey(uint epoch, Span<byte> key32)
         {
-            if (bytes.Length < 4)
+            if (key32.Length != KeyLength)
             {
-                return null;
+                return false;
             }
 
-            uint count = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(0, 4));
-            if (count > (uint)((bytes.Length - 4) / (4 + 8 + KeyLength)) || 4 + (long)count * (4 + 8 + KeyLength) != bytes.Length)
-            {
-                return null;
-            }
-
-            ChannelKeyring keyring = new ChannelKeyring();
-            HashSet<uint> seen = new HashSet<uint>();
-            int offset = 4;
-            for (uint index = 0; index < count; index++)
-            {
-                uint epoch = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(offset, 4));
-                offset += 4;
-                long created = BinaryPrimitives.ReadInt64BigEndian(bytes.Slice(offset, 8));
-                offset += 8;
-                if (epoch == 0 || epoch > MaxEpoch || seen.Add(epoch) == false)
-                {
-                    keyring.Dispose();
-                    return null;
-                }
-
-                keyring.Set(epoch, bytes.Slice(offset, KeyLength), created);
-                offset += KeyLength;
-            }
-
-            return keyring;
-        }
-
-        /// <summary>
-        /// Zeroes every key held.
-        /// </summary>
-        public void Dispose()
-        {
             lock (_lock)
             {
                 if (_disposed)
                 {
-                    return;
+                    return false;
                 }
 
-                foreach (KeyValuePair<uint, KeyEntry> pair in _entries)
+                KeyEntry? entry;
+                if (!_entries.TryGetValue(epoch, out entry))
                 {
-                    CryptographicOperations.ZeroMemory(pair.Value.Key);
+                    return false;
                 }
 
-                _entries.Clear();
-                _latestEpoch = 0;
-                _disposed = true;
-            }
-        }
-
-        private static void ValidateEpoch(uint epoch)
-        {
-            if (epoch < 1 || epoch > MaxEpoch)
-            {
-                throw new ArgumentOutOfRangeException(nameof(epoch), "An epoch is 1 to " + MaxEpoch.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+                entry.Key.CopyTo(key32);
+                return true;
             }
         }
 
@@ -314,6 +306,14 @@ namespace AnointedAutomation.Cryptography
             if (_disposed)
             {
                 throw new ObjectDisposedException(nameof(ChannelKeyring));
+            }
+        }
+
+        private static void ValidateEpoch(uint epoch)
+        {
+            if (epoch < 1 || epoch > MaxEpoch)
+            {
+                throw new ArgumentOutOfRangeException(nameof(epoch), "An epoch is 1 to " + MaxEpoch.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
             }
         }
 

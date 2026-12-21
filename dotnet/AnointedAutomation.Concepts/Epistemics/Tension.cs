@@ -43,15 +43,8 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// One of the disagreeing claims.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public TheologicalClaim First
-        {
-            get;
-        }
-
-        /// <summary>
-        /// The other disagreeing claim.
-        /// </summary>
-        public TheologicalClaim Second
         {
             get;
         }
@@ -59,7 +52,17 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// The proposition one claim asserts and the other denies.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public Proposition Proposition
+        {
+            get;
+        }
+
+        /// <summary>
+        /// The other disagreeing claim.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public TheologicalClaim Second
         {
             get;
         }

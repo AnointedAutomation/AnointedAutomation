@@ -142,7 +142,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             Assert.NotNull(first);
             Assert.NotNull(second);
-            Assert.Single(first!.Keys);
+            Assert.Single(first.Keys);
             Assert.Equal(KeyId, first.Keys[0].Kid);
             Assert.Equal(1, handler.Calls);
             Assert.Equal(1, client.CacheCount);
@@ -184,7 +184,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         {
             WebBotAuthKeySet keys = new WebBotAuthKeySet(Agent, new WebBotAuthKey[]
             {
-                new WebBotAuthKey("OKP", "Ed25519", Base64Url.Encode(new byte[32]), null, null, null, KeyId, "ed25519")
+                new WebBotAuthKey("OKP", "Ed25519", Base64Url.Encode(new byte[32]), null, null, null, new WebBotKeyIdentity(KeyId, "ed25519"))
             });
             string signatureInput = "sig1=(\"@authority\" \"@target-uri\" \"signature-agent\");created=" + Now() + ";keyid=\"" + KeyId + "\";alg=\"ed25519\";tag=\"web-bot-auth\"";
             Dictionary<string, string> headers = new Dictionary<string, string>
@@ -401,7 +401,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             ECParameters parameters = key.ExportParameters(false);
             return new WebBotAuthKeySet(Agent, new WebBotAuthKey[]
             {
-                new WebBotAuthKey("EC", "P-256", Base64Url.Encode(parameters.Q.X!), Base64Url.Encode(parameters.Q.Y!), null, null, keyId, "ecdsa-p256-sha256")
+                new WebBotAuthKey("EC", "P-256", Base64Url.Encode(parameters.Q.X!), Base64Url.Encode(parameters.Q.Y!), null, null, new WebBotKeyIdentity(keyId, "ecdsa-p256-sha256"))
             });
         }
 

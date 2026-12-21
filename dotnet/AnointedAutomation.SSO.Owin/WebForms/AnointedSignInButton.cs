@@ -15,22 +15,27 @@ namespace AnointedAutomation.SSO.Owin.WebForms
     [ToolboxData("<{0}:AnointedSignInButton runat=\"server\" StartUrl=\"~/auth/anointed/start\" />")]
     public class AnointedSignInButton : Control
     {
-        /// <summary>Required. Your start route; <c>~/</c> is resolved against the app root.</summary>
-        [Bindable(true)]
-        public string? StartUrl { get; set; }
+        /// <summary>When set, the built-in inline look is dropped so your CSS owns the button.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string? CssClass { get; set; }
+
+        /// <summary>The button text. Default "Sign in with Anointed Automation".</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string Label { get; set; } = AnointedAutomationDefaults.SignInLabel;
 
         /// <summary>Optional local path to land on after sign-in.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         [Bindable(true)]
         public string? ReturnTo { get; set; }
 
         /// <summary>The query parameter that carries <see cref="ReturnTo"/>. Default <c>returnTo</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string ReturnToParam { get; set; } = AnointedAutomationDefaults.ReturnToParam;
 
-        /// <summary>The button text. Default "Sign in with Anointed Automation".</summary>
-        public string Label { get; set; } = AnointedAutomationDefaults.SignInLabel;
-
-        /// <summary>When set, the built-in inline look is dropped so your CSS owns the button.</summary>
-        public string? CssClass { get; set; }
+        /// <summary>Required. Your start route; <c>~/</c> is resolved against the app root.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Bindable(true)]
+        public string? StartUrl { get; set; }
 
         /// <summary>Writes the button markup.</summary>
         /// <param name="writer">The page writer.</param>

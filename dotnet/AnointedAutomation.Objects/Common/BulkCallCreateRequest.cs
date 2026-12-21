@@ -13,10 +13,14 @@ namespace AnointedAutomation.Objects.Common
     /// <typeparam name="TItem">The provider-specific work item type.</typeparam>
     public class BulkCallCreateRequest<TItem>
     {
-        /// <summary>The work items to enqueue.</summary>
-        public List<TItem> Items { get; set; } = new List<TItem>();
-
         /// <summary>An optional human comment shown in the job's status and list views.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         public string? Comment { get; set; }
+
+        /// <summary>The work items to enqueue.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
+        public List<TItem> Items { get; set; } = new List<TItem>();
     }
 }

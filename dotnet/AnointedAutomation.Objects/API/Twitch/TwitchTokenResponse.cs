@@ -16,35 +16,43 @@ namespace AnointedAutomation.Objects.Twitch
     public class TwitchTokenResponse
     {
         /// <summary>The user access token (never stored).</summary>
-        [JsonProperty("access_token")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("access_token", Order = 0)]
         public string? AccessToken { get; set; }
 
         /// <summary>Seconds until the access token expires.</summary>
-        [JsonProperty("expires_in")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("expires_in", Order = 1)]
         public long? ExpiresIn { get; set; }
 
         /// <summary>The signed OIDC id_token (present because the <c>openid</c> scope was requested).</summary>
-        [JsonProperty("id_token")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("id_token", Order = 2)]
         public string? IdToken { get; set; }
 
+        /// <summary>Error text on a refused exchange (e.g. <c>Invalid authorization code</c>).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [JsonProperty("message", Order = 7)]
+        public string? Message { get; set; }
+
         /// <summary>The refresh token (never stored).</summary>
-        [JsonProperty("refresh_token")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("refresh_token", Order = 3)]
         public string? RefreshToken { get; set; }
 
         /// <summary>Twitch answers the granted scopes as a JSON array.</summary>
-        [JsonProperty("scope")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("scope", Order = 4)]
         public List<string>? Scope { get; set; }
 
-        /// <summary>The token type, <c>bearer</c>.</summary>
-        [JsonProperty("token_type")]
-        public string? TokenType { get; set; }
-
         /// <summary>Error answers carry <c>status</c> + <c>message</c>.</summary>
-        [JsonProperty("status")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [JsonProperty("status", Order = 6)]
         public int? Status { get; set; }
 
-        /// <summary>Error text on a refused exchange (e.g. <c>Invalid authorization code</c>).</summary>
-        [JsonProperty("message")]
-        public string? Message { get; set; }
+        /// <summary>The token type, <c>bearer</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [JsonProperty("token_type", Order = 5)]
+        public string? TokenType { get; set; }
     }
 }

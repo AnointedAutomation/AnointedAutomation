@@ -9,15 +9,15 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
     /// Thrown when a language model reply is not a valid <see cref="Interpretation"/>. The reply is
     /// rejected whole; it is never patched or partly accepted.
     /// </summary>
-    public sealed class InterpretationRejected : Exception
+    public sealed class InterpretationRejectedException : Exception
     {
         /// <summary>
-        /// Initializes a new instance of the <see cref="InterpretationRejected"/> class.
+        /// Initializes a new instance of the <see cref="InterpretationRejectedException"/> class.
         /// </summary>
         /// <param name="reason">Why the reply was rejected.</param>
         /// <param name="reply">The raw reply, kept in full for the log.</param>
         /// <param name="inner">The underlying parse or validation error, or null when there is none.</param>
-        public InterpretationRejected(string reason, string reply, Exception? inner)
+        public InterpretationRejectedException(string reason, string reply, Exception? inner)
             : base("Language model reply rejected: " + reason, inner)
         {
             Reason = reason;

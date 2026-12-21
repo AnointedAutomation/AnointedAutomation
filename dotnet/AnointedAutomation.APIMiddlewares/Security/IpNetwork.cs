@@ -116,6 +116,24 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return false;
             }
+            return TryCreate(address, prefix, trimmed, out network);
+        }
+
+        private static byte[] Mask(byte[] bytes, int bits)
+        {
+            byte[] result = new byte[bytes.Length];
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                int bitsInByte = Math.Max(0, Math.Min(8, bits - (i * 8)));
+                int maskByte = bitsInByte == 0 ? 0 : (0xFF << (8 - bitsInByte)) & 0xFF;
+                result[i] = (byte)(bytes[i] & maskByte);
+            }
+            return result;
+        }
+
+        private static bool TryCreate(IPAddress address, int? prefix, string trimmed, [NotNullWhen(true)] out IpNetwork? network)
+        {
+            network = null;
             if (address.IsIPv4MappedToIPv6)
             {
                 address = address.MapToIPv4();
@@ -137,18 +155,6 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
             network = new IpNetwork(Mask(bytes, bits), bits, trimmed);
             return true;
-        }
-
-        private static byte[] Mask(byte[] bytes, int bits)
-        {
-            byte[] result = new byte[bytes.Length];
-            for (int i = 0; i < bytes.Length; i++)
-            {
-                int bitsInByte = Math.Max(0, Math.Min(8, bits - (i * 8)));
-                int maskByte = bitsInByte == 0 ? 0 : (0xFF << (8 - bitsInByte)) & 0xFF;
-                result[i] = (byte)(bytes[i] & maskByte);
-            }
-            return result;
         }
     }
 }
