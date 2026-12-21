@@ -161,7 +161,7 @@ namespace AnointedAutomation.Voice.Chat
                 socket.NoDelay = true;
                 await HandleAuthenticatedAsync(connectionId, socket).ConfigureAwait(false);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 LogMessage.Error("Chat connection failed unexpectedly", ex, (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty));
             }
@@ -293,7 +293,7 @@ namespace AnointedAutomation.Voice.Chat
                 LogMessage.Warning("Chat request cancelled", ex, (RelayLogFields.ConnectionId, connection.Id), (RelayLogFields.UserId, connection.UserId), (RelayLogFields.DeviceId, connection.DeviceId), (RelayLogFields.FrameType, (int)type));
                 connection.Close(VoiceCloseReason.ServerShutdown);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 LogMessage.Error("Chat request failed", ex, (RelayLogFields.ConnectionId, connection.Id), (RelayLogFields.UserId, connection.UserId), (RelayLogFields.DeviceId, connection.DeviceId), (RelayLogFields.FrameType, (int)type));
                 connection.Close(VoiceCloseReason.ProtocolViolation);
@@ -318,45 +318,10 @@ namespace AnointedAutomation.Voice.Chat
             VoiceToken? token = null;
             try
             {
-                using (CancellationTokenSource preAuth = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token))
+                token = await ReadHelloAsync(connectionId, ssl).ConfigureAwait(false);
+                if (token == null)
                 {
-                    preAuth.CancelAfter(_options.PreAuthTimeout);
-                    SslServerAuthenticationOptions tls = new SslServerAuthenticationOptions();
-                    tls.ServerCertificate = _certificate;
-                    tls.ClientCertificateRequired = false;
-                    tls.EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13;
-                    await ssl.AuthenticateAsServerAsync(tls, preAuth.Token).ConfigureAwait(false);
-
-                    byte[] header = new byte[VoiceProtocol.HeaderSize];
-                    if (!await VoiceProtocol.ReadExactAsync(ssl, header, 0, VoiceProtocol.HeaderSize, preAuth.Token).ConfigureAwait(false))
-                    {
-                        return;
-                    }
-
-                    ChatFrameType type = (ChatFrameType)header[0];
-                    int length = (header[1] << 8) | header[2];
-                    if (type != ChatFrameType.Hello || length < 1 || length > VoiceProtocol.MaxTokenBytes)
-                    {
-                        Metrics.CountAuthFailure();
-                        LogMessage.Warning("Chat first frame rejected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty), (RelayLogFields.FrameType, (int)header[0]));
-                        await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, CancellationToken.None).ConfigureAwait(false);
-                        return;
-                    }
-
-                    byte[] payload = new byte[length];
-                    if (!await VoiceProtocol.ReadExactAsync(ssl, payload, 0, length, preAuth.Token).ConfigureAwait(false))
-                    {
-                        return;
-                    }
-
-                    VoiceTokenError error = _validator.Validate(Encoding.ASCII.GetString(payload), DateTimeOffset.UtcNow, out token);
-                    if (error != VoiceTokenError.None || token == null)
-                    {
-                        Metrics.CountAuthFailure();
-                        LogMessage.Warning("Chat token rejected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty), ("error", error.ToString()));
-                        await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, CancellationToken.None).ConfigureAwait(false);
-                        return;
-                    }
+                    return;
                 }
 
                 ChatConnection connection = new ChatConnection(connectionId, token.UserId, token.RoomId, ssl, this);
@@ -615,6 +580,51 @@ namespace AnointedAutomation.Voice.Chat
             }
         }
 
+        private async Task<VoiceToken?> ReadHelloAsync(long connectionId, SslStream ssl)
+        {
+            using (CancellationTokenSource preAuth = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token))
+            {
+                preAuth.CancelAfter(_options.PreAuthTimeout);
+                SslServerAuthenticationOptions tls = new SslServerAuthenticationOptions();
+                tls.ServerCertificate = _certificate;
+                tls.ClientCertificateRequired = false;
+                tls.EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13;
+                await ssl.AuthenticateAsServerAsync(tls, preAuth.Token).ConfigureAwait(false);
+
+                byte[] header = new byte[VoiceProtocol.HeaderSize];
+                if (!await VoiceProtocol.ReadExactAsync(ssl, header, 0, VoiceProtocol.HeaderSize, preAuth.Token).ConfigureAwait(false))
+                {
+                    return null;
+                }
+
+                ChatFrameType type = (ChatFrameType)header[0];
+                int length = (header[1] << 8) | header[2];
+                if (type != ChatFrameType.Hello || length < 1 || length > VoiceProtocol.MaxTokenBytes)
+                {
+                    Metrics.CountAuthFailure();
+                    LogMessage.Warning("Chat first frame rejected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty), (RelayLogFields.FrameType, (int)header[0]));
+                    await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, CancellationToken.None).ConfigureAwait(false);
+                    return null;
+                }
+
+                byte[] payload = new byte[length];
+                if (!await VoiceProtocol.ReadExactAsync(ssl, payload, 0, length, preAuth.Token).ConfigureAwait(false))
+                {
+                    return null;
+                }
+
+                VoiceTokenError error = _validator.Validate(Encoding.ASCII.GetString(payload), DateTimeOffset.UtcNow, out VoiceToken? token);
+                if (error != VoiceTokenError.None || token == null)
+                {
+                    Metrics.CountAuthFailure();
+                    LogMessage.Warning("Chat token rejected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty), ("error", error.ToString()));
+                    await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, CancellationToken.None).ConfigureAwait(false);
+                    return null;
+                }
+                return token;
+            }
+        }
+
         private async Task RunReadLoopAsync(ChatConnection connection, SslStream ssl)
         {
             byte[] header = new byte[VoiceProtocol.HeaderSize];
@@ -693,7 +703,7 @@ namespace AnointedAutomation.Voice.Chat
                     await SendClosingAsync(stream, reason, timeout.Token).ConfigureAwait(false);
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 LogMessage.Warning("Chat closing frame not sent", ex, (RelayLogFields.ConnectionId, 0L), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty));
             }

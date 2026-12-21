@@ -147,6 +147,12 @@ namespace AnointedAutomation.Voice
             {
                 return VoiceTokenError.BadSignature;
             }
+            return ParseClaims(payloadPart, now, out claims);
+        }
+
+        private static VoiceTokenError ParseClaims(string payloadPart, DateTimeOffset now, out VoiceToken? claims)
+        {
+            claims = null;
             string text = Encoding.ASCII.GetString(Base64Url.DecodeFromChars(payloadPart.AsSpan()));
             string[] parts = text.Split('|');
             if (parts.Length != 4)
@@ -180,5 +186,6 @@ namespace AnointedAutomation.Voice
             claims = new VoiceToken(parts[0], parts[1], iat, exp);
             return VoiceTokenError.None;
         }
+
     }
 }

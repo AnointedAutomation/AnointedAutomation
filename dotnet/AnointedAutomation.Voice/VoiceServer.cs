@@ -146,7 +146,7 @@ namespace AnointedAutomation.Voice
                 socket.NoDelay = true;
                 await HandleAuthenticatedAsync(connectionId, socket).ConfigureAwait(false);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 LogMessage.Error("Voice connection failed unexpectedly", ex, (RelayLogFields.ConnectionId, connectionId));
             }
@@ -195,28 +195,8 @@ namespace AnointedAutomation.Voice
                 using (CancellationTokenSource preAuth = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token))
                 {
                     preAuth.CancelAfter(_options.PreAuthTimeout);
-                    SslServerAuthenticationOptions tls = new SslServerAuthenticationOptions();
-                    tls.ServerCertificate = _certificate;
-                    tls.ClientCertificateRequired = false;
-                    tls.EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13;
-                    await ssl.AuthenticateAsServerAsync(tls, preAuth.Token).ConfigureAwait(false);
-
-                    byte[] header = new byte[VoiceProtocol.HeaderSize];
-                    if (!await VoiceProtocol.ReadExactAsync(ssl, header, 0, VoiceProtocol.HeaderSize, preAuth.Token).ConfigureAwait(false))
-                    {
-                        return;
-                    }
-                    VoiceFrameType type = (VoiceFrameType)header[0];
-                    int length = (header[1] << 8) | header[2];
-                    if ((type != VoiceFrameType.Hello && type != VoiceFrameType.ControlHello) || length < 1 || length > VoiceProtocol.MaxClientPayload(type))
-                    {
-                        Metrics.CountAuthFailure();
-                        LogMessage.Warning("Voice first frame rejected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.FrameType, (int)header[0]));
-                        await SendClosingAsync(ssl, VoiceCloseReason.ProtocolViolation, preAuth.Token).ConfigureAwait(false);
-                        return;
-                    }
-                    byte[] payload = new byte[length];
-                    if (!await VoiceProtocol.ReadExactAsync(ssl, payload, 0, length, preAuth.Token).ConfigureAwait(false))
+                    (VoiceFrameType type, byte[]? payload) = await ReadHelloAsync(connectionId, ssl, preAuth.Token).ConfigureAwait(false);
+                    if (payload == null)
                     {
                         return;
                     }
@@ -288,6 +268,36 @@ namespace AnointedAutomation.Voice
                     await ssl.DisposeAsync().ConfigureAwait(false);
                 }
             }
+        }
+
+        private async Task<(VoiceFrameType Type, byte[]? Payload)> ReadHelloAsync(long connectionId, SslStream ssl, CancellationToken cancellationToken)
+        {
+            SslServerAuthenticationOptions tls = new SslServerAuthenticationOptions();
+            tls.ServerCertificate = _certificate;
+            tls.ClientCertificateRequired = false;
+            tls.EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13;
+            await ssl.AuthenticateAsServerAsync(tls, cancellationToken).ConfigureAwait(false);
+
+            byte[] header = new byte[VoiceProtocol.HeaderSize];
+            if (!await VoiceProtocol.ReadExactAsync(ssl, header, 0, VoiceProtocol.HeaderSize, cancellationToken).ConfigureAwait(false))
+            {
+                return default;
+            }
+            VoiceFrameType type = (VoiceFrameType)header[0];
+            int length = (header[1] << 8) | header[2];
+            if ((type != VoiceFrameType.Hello && type != VoiceFrameType.ControlHello) || length < 1 || length > VoiceProtocol.MaxClientPayload(type))
+            {
+                Metrics.CountAuthFailure();
+                LogMessage.Warning("Voice first frame rejected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.FrameType, (int)header[0]));
+                await SendClosingAsync(ssl, VoiceCloseReason.ProtocolViolation, cancellationToken).ConfigureAwait(false);
+                return default;
+            }
+            byte[] payload = new byte[length];
+            if (!await VoiceProtocol.ReadExactAsync(ssl, payload, 0, length, cancellationToken).ConfigureAwait(false))
+            {
+                return default;
+            }
+            return (type, payload);
         }
 
         private async Task RunControlAsync(long connectionId, SslStream ssl)

@@ -49,3 +49,5 @@ Compiled with nullable reference types enabled (nullable was disabled before). T
 - The `certificateValidation` argument of `VoiceClient.ConnectAsync`, `VoiceControlClient.ConnectAsync` and `VoiceClient.DefaultTlsOptions` is nullable (null uses the system trust store, as documented before).
 - `VoiceServer.LocalPort` and `VoiceServer.StopAsync` throw `InvalidOperationException` when the server was not started (they threw a null reference before).
 - A queued frame ring that holds a null slot below its count throws `InvalidOperationException` instead of returning a null frame.
+
+The nine public fields on `VoiceReceivedFrame` are now read/write properties. Recompile callers and replace direct field reflection or ref arguments with property access. Relay error boundaries use the shared recovery policy and propagate process-fatal exceptions.

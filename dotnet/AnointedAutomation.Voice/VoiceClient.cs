@@ -16,32 +16,41 @@ namespace AnointedAutomation.Voice
     /// <summary>One frame read by <see cref="VoiceClient.ReceiveAsync"/>. Opus bytes live in the caller's buffer.</summary>
     public struct VoiceReceivedFrame
     {
+        /// <summary>Why the server closed (Closing only).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public VoiceCloseReason CloseReason { get; set; }
+
         /// <summary>Encrypted media payload bytes (MediaOut only, 0 otherwise).</summary>
-        public int MediaLength;
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int MediaLength { get; set; }
 
         /// <summary>Offset of the encrypted media payload in the buffer (MediaOut only, 0 otherwise).</summary>
-        public int MediaOffset;
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public int MediaOffset { get; set; }
 
         /// <summary>False when the stream ended or the frame was malformed.</summary>
-        public bool Ok;
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public bool Ok { get; set; }
 
         /// <summary>Opus bytes (AudioOut only).</summary>
-        public int OpusLength;
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public int OpusLength { get; set; }
 
         /// <summary>Offset of the Opus packet in the buffer (AudioOut only).</summary>
-        public int OpusOffset;
-
-        /// <summary>Sender's sequence number (AudioOut only).</summary>
-        public uint Sequence;
-
-        /// <summary>Why the server closed (Closing only).</summary>
-        public VoiceCloseReason CloseReason;
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public int OpusOffset { get; set; }
 
         /// <summary>Server-stamped sender (AudioOut only).</summary>
-        public string? SenderId;
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public string? SenderId { get; set; }
+
+        /// <summary>Sender's sequence number (AudioOut only).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public uint Sequence { get; set; }
 
         /// <summary>AudioOut, Pong, Closing or HelloOk.</summary>
-        public VoiceFrameType Type;
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        public VoiceFrameType Type { get; set; }
     }
 
     /// <summary>

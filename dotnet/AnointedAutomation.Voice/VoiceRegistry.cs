@@ -93,15 +93,7 @@ namespace AnointedAutomation.Voice
                 // the first check and Attach: either that scan saw this member and removed it, or this check sees the time.
                 if (IsInvalidated(connection.UserId, issuedAtUnixSeconds))
                 {
-                    if (room.DetachCurrent(connection, _clock()))
-                    {
-                        _metrics.PlayerLeft();
-                        EvictIfEmpty(room, HostStateCutoff());
-                    }
-                    if (previous != null && !object.ReferenceEquals(previous, connection))
-                    {
-                        previous.Close(VoiceCloseReason.Invalidated);
-                    }
+                    HandleInvalidation(connection, room, previous);
                     rejectReason = VoiceCloseReason.Invalidated;
                     return null;
                 }
@@ -329,6 +321,19 @@ namespace AnointedAutomation.Voice
             }
             _metrics.RoomClosed();
             return true;
+        }
+
+        private void HandleInvalidation(IVoiceConnection connection, VoiceRoom room, IVoiceConnection? previous)
+        {
+            if (room.DetachCurrent(connection, _clock()))
+            {
+                _metrics.PlayerLeft();
+                EvictIfEmpty(room, HostStateCutoff());
+            }
+            if (previous != null && !object.ReferenceEquals(previous, connection))
+            {
+                previous.Close(VoiceCloseReason.Invalidated);
+            }
         }
 
         private long HostStateCutoff()

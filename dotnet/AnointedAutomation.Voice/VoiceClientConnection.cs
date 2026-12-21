@@ -106,7 +106,7 @@ namespace AnointedAutomation.Voice
                 {
                     await writer.ConfigureAwait(false);
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
                 {
                     LogMessage.Error("Voice write loop faulted", ex, (RelayLogFields.ConnectionId, ConnectionId), (RelayLogFields.UserId, UserId), (RelayLogFields.RoomId, RoomId));
                 }
