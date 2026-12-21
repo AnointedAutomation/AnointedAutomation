@@ -108,7 +108,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
             {
                 return false;
             }
-            IPBlacklistMiddleware.AddLog(LogMessage.Info($"{ipAddress} was already blocked! Reason: {entry.Reason}"));
+            IPBlacklistMiddleware.AddLog(LogMessage.Info($"{AddressLog.ForLog(ipAddress)} was already blocked! Reason: {entry.Reason}"));
             return true;
         }
 
@@ -140,7 +140,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
             {
                 IPUnbanned?.Invoke(null, ip);
                 IPBlacklistMiddleware.AddLog(
-                    LogMessage.Informational($"IP {ip} removed from blacklist")
+                    LogMessage.Informational($"IP {AddressLog.ForLog(ip)} removed from blacklist")
                 );
                 return true;
             }
@@ -215,7 +215,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
             if (IsNeverBanned(ip))
             {
                 IPBlacklistMiddleware.AddLog(
-                    LogMessage.Warning("IPBlacklist: refused to ban non-public or unknown address " + ip + ". Reason it would have been banned for: " + reason)
+                    LogMessage.Warning("IPBlacklist: refused to ban non-public or unknown address " + AddressLog.ForLog(ip) + ". Reason it would have been banned for: " + reason)
                 );
                 return;
             }
@@ -256,7 +256,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
             if (IsNeverBanned(ip))
             {
                 IPBlacklistMiddleware.AddLog(
-                    LogMessage.Warning("IPBlacklist.ReplaceAll: refused to load a ban on non-public or unknown address " + ip + ". Reason: " + entry.Reason)
+                    LogMessage.Warning("IPBlacklist.ReplaceAll: refused to load a ban on non-public or unknown address " + AddressLog.ForLog(ip) + ". Reason: " + entry.Reason)
                 );
                 return;
             }

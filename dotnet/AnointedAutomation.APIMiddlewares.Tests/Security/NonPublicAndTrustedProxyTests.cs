@@ -157,7 +157,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             LogMessage warning = Assert.Single(LogsFor(path));
             Assert.Equal(MessageType.Warning, warning.messageType);
             Assert.Contains("X-Forwarded-For claims a loopback or private address", warning.Message);
-            Assert.Contains(forwarded, warning.Message);
+            Assert.DoesNotContain(forwarded, warning.Message);
+            Assert.Contains(AddressLog.ForLog(forwarded), warning.Message);
             Assert.Contains("Possible spoofing probe", warning.Message);
 
             // The next request in the same window is still answered from the peer but its warning is held back.

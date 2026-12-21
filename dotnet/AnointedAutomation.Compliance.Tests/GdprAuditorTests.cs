@@ -726,6 +726,10 @@ namespace AnointedAutomation.Compliance.Tests
         [InlineData("trackingSuppressed", false)]
         [InlineData("profilingDisabled", false)]
         [InlineData("marketingOptIn", true)]
+        [InlineData("removeTrackingParameters", false)]
+        [InlineData("strip_tracking_parameters", false)]
+        [InlineData("trackingParameters", true)]
+        [InlineData("removeTrackingParametersAndEnableMarketing", true)]
         public void PrivacyByDefault_ToggleName_MatchesWholeWordsOnly(string name, bool expected)
         {
             Assert.Equal(expected, GdprPrivacyByDefaultCollector.IsPrivacyName(name));

@@ -36,7 +36,7 @@ namespace AnointedAutomation.Analyzers
             category: DiagnosticIds.Category,
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true,
-            description: "A method or constructor with more than 7 parameters is allowed only when a same-named overload with at most 7 parameters and at least the same accessibility exists. Otherwise group the parameters into a type or add the smaller overload. Overrides, interface implementations and generated code are skipped.",
+            description: "A method or constructor with more parameters than the configured maximum (aa0019.max_parameters, 7 by default) is allowed only when a same-named overload within that maximum and with at least the same accessibility exists. Otherwise group the parameters into a type or add the smaller overload. Overrides, interface implementations and generated code are skipped.",
             helpLinkUri: HelpLink);
 
         /// <summary>

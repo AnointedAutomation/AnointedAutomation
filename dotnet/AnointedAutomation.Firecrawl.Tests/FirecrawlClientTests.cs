@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Firecrawl.Tests
@@ -131,6 +132,36 @@ namespace AnointedAutomation.Firecrawl.Tests
 
             FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.ScrapeProductAsync("https://example.org/p"));
             Assert.Equal(FirecrawlFailure.Permanent, error.kind);
+        }
+
+        /// <summary>Keep the exception for callers without writing handler-provided secrets to the log.</summary>
+        [Fact]
+        public async Task NetworkFailure_EmitsSafeWarning()
+        {
+            const string secret = "sensitive-handler-detail";
+            using HttpClient http = new HttpClient(new StubHandler((_, _) =>
+                Task.FromException<HttpResponseMessage>(new HttpRequestException(secret))));
+            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            LogMessage? warning = null;
+            void Capture(object sender, LogMessageEventArgs args) => warning = args.Log;
+
+            LogMessage.LogAdded += Capture;
+            try
+            {
+                warning = null;
+                FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.GetCreditUsageAsync());
+                Assert.Equal(secret, Assert.IsType<HttpRequestException>(error.InnerException).Message);
+                Assert.NotNull(warning);
+                Assert.Equal(MessageType.Warning, warning.messageType);
+                Assert.Contains(FirecrawlClient.CreditUsageEndpoint, warning.Message);
+                Assert.Contains("Transient", warning.Message);
+                Assert.DoesNotContain(secret, warning.Message);
+                Assert.DoesNotContain("fc-test", warning.Message);
+            }
+            finally
+            {
+                LogMessage.LogAdded -= Capture;
+            }
         }
 
         /// <summary>A network error is transient and keeps the HTTP exception.</summary>
