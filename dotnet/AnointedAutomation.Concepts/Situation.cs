@@ -1,8 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
-using System.Linq;
-
 namespace AnointedAutomation.Concepts
 {
     /// <summary>
@@ -65,7 +63,15 @@ namespace AnointedAutomation.Concepts
                 throw new System.ArgumentNullException(nameof(circumstance));
             }
 
-            return circumstances.Any(held => held.Equals(circumstance));
+            foreach (Circumstance held in circumstances)
+            {
+                if (held.Equals(circumstance))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

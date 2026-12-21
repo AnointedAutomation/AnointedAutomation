@@ -37,7 +37,7 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <param name="model">The structured language model; not null.</param>
         /// <param name="store">Where judgments are kept; not null.</param>
         /// <param name="owner">The owner judgments are private to; not null.</param>
-        /// <param name="judgmentTimeout">The bounded time the shared judgment may spend on <see cref="IJudgmentStore.Find"/>, <see cref="IStructuredLanguageModel.Complete"/> and <see cref="IJudgmentStore.AddOrGet"/> before it gives up and leaves the in-flight map; must be positive.</param>
+        /// <param name="judgmentTimeout">The bounded time the shared judgment may spend on <see cref="IJudgmentStore.Find"/>, <see cref="IStructuredLanguageModel.Complete"/> and <see cref="IJudgmentStore.AddOrGet"/> before it gives up and leaves the in-flight map; must be positive, or Timeout.InfiniteTimeSpan for no limit.</param>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="judgmentTimeout"/> is not positive.</exception>
         public ConscienceJudge(IStructuredLanguageModel model, IJudgmentStore store, OwnerScope owner, TimeSpan judgmentTimeout)
@@ -59,7 +59,7 @@ namespace AnointedAutomation.Concepts.Conscience
 
             if (judgmentTimeout != Timeout.InfiniteTimeSpan && judgmentTimeout <= TimeSpan.Zero)
             {
-                throw new ArgumentOutOfRangeException(nameof(judgmentTimeout), judgmentTimeout, "The judgment timeout must be positive.");
+                throw new ArgumentOutOfRangeException(nameof(judgmentTimeout), judgmentTimeout, "The judgment timeout must be positive, or Timeout.InfiniteTimeSpan for no limit.");
             }
 
             this.model = model;
@@ -246,27 +246,24 @@ namespace AnointedAutomation.Concepts.Conscience
                 }
 
                 ComposedPrompt prompt = ConsciencePromptComposer.Compose(action);
-                string reply;
-                JudgmentReply parsed;
-                try
-                {
-                    reply = await model.Complete(prompt.Text, ConsciencePromptComposer.ReplySchema, judgmentToken).ConfigureAwait(false);
-                    parsed = ConscienceReplyParser.Parse(reply, action, model.Name);
-                }
-                catch (Exception exception)
-                {
-                    LogMessage.Error($"Conscience judgment failed for action {action.Id} model {model.Name}", exception);
-                    throw;
-                }
+                string reply = await model.Complete(prompt.Text, ConsciencePromptComposer.ReplySchema, judgmentToken).ConfigureAwait(false);
+                JudgmentReply parsed = ConscienceReplyParser.Parse(reply, action, model.Name);
 
                 ConscienceResult result = Decide(action, parsed);
                 JudgmentRecord record = new JudgmentRecord(owner, actionKey, model.Name, reply, result, DateTimeOffset.UtcNow);
                 JudgmentRecord kept = await store.AddOrGet(record, judgmentToken).ConfigureAwait(false);
                 return kept.Result;
             }
-            finally
+            catch (Exception exception)
             {
-                judgmentTimeoutSource.Dispose();
+                if (exception is OperationCanceledException && judgmentTimeoutSource.IsCancellationRequested)
+                {
+                    LogMessage.Warning($"Conscience judgment timed out for action {action.Id} model {model.Name} after {judgmentTimeout}");
+                    throw new OperationCanceledException(exception.Message, exception, judgmentToken);
+                }
+
+                LogMessage.Error($"Conscience judgment failed for action {action.Id} model {model.Name}", exception);
+                throw;
             }
         }
 
@@ -283,7 +280,7 @@ namespace AnointedAutomation.Concepts.Conscience
         {
             KeyValuePair<string, Lazy<Task<ConscienceResult>>> entry = new KeyValuePair<string, Lazy<Task<ConscienceResult>>>(cacheKey, lazy);
             lazy.Value.ContinueWith(
-                delegate(Task finished) { inFlight.TryRemove(entry); },
+                delegate (Task finished) { inFlight.TryRemove(entry); },
                 CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default);
