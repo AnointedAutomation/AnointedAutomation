@@ -477,7 +477,7 @@ Full-text search in-process, without Lucene.NET or Elasticsearch. In-process ful
 dotnet add package AnointedAutomation.Search
 ```
 
-### AnointedAutomation.APIMiddlewares 5.0.0
+### AnointedAutomation.APIMiddlewares 6.0.0
 
 Pass only the next delegate to EndpointAccessMiddleware. Remove timeout, cleanMem and disposal calls. Request tracking still uses a five-minute window.
 

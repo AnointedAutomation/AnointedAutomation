@@ -200,7 +200,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Error("Captcha verification with " + _provider + " failed; rejecting the token (fail closed).", ex));
                 return new CaptchaResult { Success = false, Reason = "captcha provider unavailable" };

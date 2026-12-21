@@ -904,7 +904,7 @@
     },
     {
       "id": "AnointedAutomation.APIMiddlewares",
-      "version": "5.0.0",
+      "version": "6.0.0",
       "targetFramework": "net10.0",
       "description": "ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and recent request tracking, plus Web Bot Auth verification for signed agent requests.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares",

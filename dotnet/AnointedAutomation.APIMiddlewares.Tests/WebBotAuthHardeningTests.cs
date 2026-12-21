@@ -143,7 +143,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         public void MalformedKeyCoordinatesFailClosedAndLogWarningWithTheKeyId()
         {
             string keyId = "bad-key-" + Guid.NewGuid().ToString("N");
-            WebBotAuthKey badKey = new WebBotAuthKey("EC", "P-256", "not base64!", "not base64!", null, null, keyId, "ecdsa-p256-sha256");
+            WebBotAuthKey badKey = new WebBotAuthKey("EC", "P-256", "not base64!", "not base64!", null, null, new WebBotKeyIdentity(keyId, "ecdsa-p256-sha256"));
             BclWebBotAuthSignatureVerifier verifier = new BclWebBotAuthSignatureVerifier();
 
             WebBotAuthSignatureCheck check = verifier.Verify("ES256", badKey, new byte[] { 1 }, new byte[] { 2 });
@@ -267,7 +267,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             byte[] y = parameters.Q.Y == null ? throw new InvalidOperationException("No Y coordinate.") : parameters.Q.Y;
             return new WebBotAuthKeySet(Agent, new WebBotAuthKey[]
             {
-                new WebBotAuthKey("EC", "P-256", Base64Url.Encode(x), Base64Url.Encode(y), null, null, keyId, "ecdsa-p256-sha256")
+                new WebBotAuthKey("EC", "P-256", Base64Url.Encode(x), Base64Url.Encode(y), null, null, new WebBotKeyIdentity(keyId, "ecdsa-p256-sha256"))
             });
         }
 

@@ -72,9 +72,9 @@ namespace AnointedAutomation.APIMiddleware.Security
         };
 
         /// <summary>Gets the names of all presets.</summary>
-        public static IReadOnlyList<string> Names
+        public static IReadOnlyList<string> GetNames()
         {
-            get { return new List<string>(Sources.Keys); }
+            return new List<string>(Sources.Keys);
         }
 
         /// <summary>

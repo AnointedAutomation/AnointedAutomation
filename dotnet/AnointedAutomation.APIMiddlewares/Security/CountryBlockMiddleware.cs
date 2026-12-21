@@ -85,7 +85,7 @@ namespace AnointedAutomation.APIMiddleware.Security
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                     "CountryBlock blocked " + (client == null ? "(no client address)" : client.ToString())
-                    + " country=" + (country == null ? "unknown" : country) + " " + APIUtility.DescribeRequest(context) + ": " + reason + "."));
+                    + " country=" + (country == null ? "unknown" : country) + " " + ApiUtility.DescribeRequest(context) + ": " + reason + "."));
                 return;
             }
             await _next(context);

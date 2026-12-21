@@ -29,9 +29,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <param name="y">The Y coordinate for EC keys, base64url.</param>
         /// <param name="n">The RSA modulus, base64url.</param>
         /// <param name="e">The RSA exponent, base64url.</param>
-        /// <param name="kid">The key id, matched against the signature's keyid parameter.</param>
-        /// <param name="alg">The algorithm the directory says this key uses, when it says.</param>
-        public WebBotAuthKey(string kty, string? crv, string? x, string? y, string? n, string? e, string? kid, string? alg)
+        /// <param name="identity">The optional key id and algorithm.</param>
+        public WebBotAuthKey(string kty, string? crv, string? x, string? y, string? n, string? e, WebBotKeyIdentity identity)
         {
             Kty = kty;
             Crv = crv;
@@ -39,8 +38,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             Y = y;
             N = n;
             E = e;
-            Kid = kid;
-            Alg = alg;
+            Kid = identity.Kid;
+            Alg = identity.Alg;
         }
 
         /// <summary>The algorithm the directory says this key uses, when it says.</summary>
@@ -96,8 +95,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 ReadString(json, "y"),
                 ReadString(json, "n"),
                 ReadString(json, "e"),
-                ReadString(json, "kid"),
-                ReadString(json, "alg"));
+                new WebBotKeyIdentity(ReadString(json, "kid"), ReadString(json, "alg")));
         }
 
         private static string? ReadString(JsonElement json, string name)
@@ -156,6 +154,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     /// </summary>
     public sealed class HttpWebBotAuthKeyDirectoryClient : IWebBotAuthKeyDirectoryClient
     {
+        private const string DirectoryPrefix = "The key directory at ";
         private static readonly JsonDocumentOptions DocumentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
 
         private static readonly TimeSpan FailureCacheFor = TimeSpan.FromSeconds(30);
@@ -317,10 +316,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 LastFailure = null;
                 return keys;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 RememberFailure(agent, now);
-                LastFailure = "The key directory at " + agent + " could not be read: " + ex.Message;
+                LastFailure = DirectoryPrefix + agent + " could not be read: " + ex.Message;
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth key directory " + agent + " could not be read.", ex));
                 return null;
             }
@@ -346,18 +345,18 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None).ConfigureAwait(false);
             if (IsRedirect((int)response.StatusCode))
             {
-                LastFailure = "The key directory at " + url + " answered a redirect, which is not followed.";
+                LastFailure = DirectoryPrefix + url + " answered a redirect, which is not followed.";
                 return null;
             }
             if (!response.IsSuccessStatusCode)
             {
-                LastFailure = "The key directory at " + url + " answered " + (int)response.StatusCode + ".";
+                LastFailure = DirectoryPrefix + url + " answered " + (int)response.StatusCode + ".";
                 return null;
             }
             Uri? finalUri = response.RequestMessage == null ? null : response.RequestMessage.RequestUri;
             if (finalUri == null || !SameOriginAndPath(finalUri, origin, path))
             {
-                LastFailure = "The key directory at " + url + " was served from another origin or path.";
+                LastFailure = DirectoryPrefix + url + " was served from another origin or path.";
                 return null;
             }
             using Stream stream = await response.Content.ReadAsStreamAsync(CancellationToken.None).ConfigureAwait(false);
@@ -365,11 +364,26 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             WebBotAuthKeySet? keys = Parse(agent, body);
             if (keys == null)
             {
-                LastFailure = "The key directory at " + url + " is not a JWK Set with at least one usable key.";
+                LastFailure = DirectoryPrefix + url + " is not a JWK Set with at least one usable key.";
                 return null;
             }
             Remember(agent, keys, now);
             return keys;
+        }
+
+        private bool IsAllowedOrigin(Uri parsed)
+        {
+            bool https = string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
+            bool http = string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
+            if (!https && (!http || _options.RequireHttps))
+            {
+                return false;
+            }
+            if (parsed.UserInfo.Length != 0 || parsed.Query.Length != 0 || parsed.Fragment.Length != 0 || !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal))
+            {
+                return false;
+            }
+            return true;
         }
 
         private static bool IsRedirect(int statusCode)
@@ -388,7 +402,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 {
                     throw new InvalidOperationException("The key directory is larger than " + limit + " bytes.");
                 }
-                buffer.Write(chunk, 0, read);
+                await buffer.WriteAsync(chunk.AsMemory(0, read), CancellationToken.None).ConfigureAwait(false);
             }
             return buffer.ToArray();
         }
@@ -458,13 +472,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return false;
             }
-            bool https = string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
-            bool http = string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
-            if (!https && (!http || _options.RequireHttps))
-            {
-                return false;
-            }
-            if (parsed.UserInfo.Length != 0 || parsed.Query.Length != 0 || parsed.Fragment.Length != 0 || !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal))
+            if (!IsAllowedOrigin(parsed))
             {
                 return false;
             }

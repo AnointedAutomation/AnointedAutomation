@@ -71,12 +71,6 @@ namespace AnointedAutomation.APIMiddleware.Security
         [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IpAllowlistOptions Options { get; }
 
-        /// <summary>Gets the names of every provider preset in use (allowed or trusted as proxy), the ones a refresh covers.</summary>
-        public IReadOnlyCollection<string> ProviderNames
-        {
-            get { return new List<string>(_lists.Keys); }
-        }
-
         /// <summary>Gets the current trusted proxies (configured entries plus the current trusted provider ranges).</summary>
         public IpNetworkList TrustedProxies
         {
@@ -105,6 +99,12 @@ namespace AnointedAutomation.APIMiddleware.Security
                 }
             }
             return null;
+        }
+
+        /// <summary>Gets the names of every provider preset in use (allowed or trusted as proxy), the ones a refresh covers.</summary>
+        public IReadOnlyCollection<string> GetProviderNames()
+        {
+            return new List<string>(_lists.Keys);
         }
 
         /// <summary>

@@ -75,7 +75,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             DefaultHttpContext context = Make(PublicPeer, "127.0.0.1", null);
 
-            Assert.Equal(PublicPeer, APIUtility.GetClientPublicIPAddress(context));
+            Assert.Equal(PublicPeer, ApiUtility.GetClientPublicIPAddress(context));
         }
 
         /// <summary>
@@ -105,7 +105,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             }
 
             Assert.False(IPBlacklist.IsIPBlocked(claimed));
-            Assert.False(IPBlacklist.IsIPBlocked(APIUtility.UnknownClientIp));
+            Assert.False(IPBlacklist.IsIPBlocked(ApiUtility.UnknownClientIp));
             Assert.True(IPBlacklist.IsIPBlocked(PublicPeer));
         }
 
@@ -119,7 +119,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             DefaultHttpContext context = Make(PublicPeer, "8.8.8.8", null);
 
-            Assert.Equal(PublicPeer, APIUtility.GetClientPublicIPAddress(context));
+            Assert.Equal(PublicPeer, ApiUtility.GetClientPublicIPAddress(context));
         }
 
         /// <summary>
@@ -154,7 +154,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
                 options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("198.51.100.0"), 24)));
             context.RequestServices = services.BuildServiceProvider();
 
-            Assert.Equal("203.0.113.9", APIUtility.GetClientPublicIPAddress(context));
+            Assert.Equal("203.0.113.9", ApiUtility.GetClientPublicIPAddress(context));
         }
 
         /// <summary>
@@ -172,14 +172,14 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             using ServiceProvider provider = services.BuildServiceProvider();
             DefaultHttpContext first = Make("198.51.100.200", "203.0.113.9", null);
             first.RequestServices = provider;
-            Assert.Equal("203.0.113.9", APIUtility.GetClientPublicIPAddress(first));
+            Assert.Equal("203.0.113.9", ApiUtility.GetClientPublicIPAddress(first));
 
             ForwardedHeadersOptions options = provider.GetRequiredService<IOptions<ForwardedHeadersOptions>>().Value;
             options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("203.0.113.0"), 24));
             DefaultHttpContext second = Make("203.0.113.7", "8.8.8.8", null);
             second.RequestServices = provider;
 
-            Assert.Equal("203.0.113.7", APIUtility.GetClientPublicIPAddress(second));
+            Assert.Equal("203.0.113.7", ApiUtility.GetClientPublicIPAddress(second));
         }
 
         /// <summary>
@@ -196,7 +196,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             using ServiceProvider firstProvider = firstServices.BuildServiceProvider();
             DefaultHttpContext first = Make("198.51.100.200", "203.0.113.9", null);
             first.RequestServices = firstProvider;
-            Assert.Equal("203.0.113.9", APIUtility.GetClientPublicIPAddress(first));
+            Assert.Equal("203.0.113.9", ApiUtility.GetClientPublicIPAddress(first));
 
             ServiceCollection secondServices = new ServiceCollection();
             secondServices.Configure<ForwardedHeadersOptions>(options =>
@@ -205,7 +205,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             DefaultHttpContext second = Make("203.0.113.7", "8.8.8.8", null);
             second.RequestServices = secondProvider;
 
-            Assert.Equal("8.8.8.8", APIUtility.GetClientPublicIPAddress(second));
+            Assert.Equal("8.8.8.8", ApiUtility.GetClientPublicIPAddress(second));
         }
 
         /// <summary>
@@ -306,7 +306,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             ClientIpHeaderSetting.Configure(Header);
             DefaultHttpContext context = Make(PublicPeer, null, "127.0.0.1");
 
-            Assert.Equal(PublicPeer, APIUtility.GetClientPublicIPAddress(context));
+            Assert.Equal(PublicPeer, ApiUtility.GetClientPublicIPAddress(context));
         }
 
         /// <summary>
@@ -321,7 +321,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             ClientIpHeaderSetting.Configure(Header);
             DefaultHttpContext context = Make("10.0.0.2", null, "203.0.113.20");
 
-            Assert.Equal("203.0.113.20", APIUtility.GetClientPublicIPAddress(context));
+            Assert.Equal("203.0.113.20", ApiUtility.GetClientPublicIPAddress(context));
         }
 
         /// <summary>
@@ -336,7 +336,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             TrustedProxySetting.Configure(new string[] { PublicPeer });
             DefaultHttpContext context = Make(PublicPeer, "127.0.0.1", null);
 
-            Assert.Equal(PublicPeer, APIUtility.GetClientPublicIPAddress(context));
+            Assert.Equal(PublicPeer, ApiUtility.GetClientPublicIPAddress(context));
         }
 
         /// <summary>
@@ -350,7 +350,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             TrustedProxySetting.Configure(new string[] { "10.0.0.0/8" });
             DefaultHttpContext context = Make("10.0.0.2", "127.0.0.1", null);
 
-            Assert.Equal("198.51.100.255", APIUtility.GetClientPublicIPAddress(context));
+            Assert.Equal("198.51.100.255", ApiUtility.GetClientPublicIPAddress(context));
         }
 
         /// <summary>
@@ -365,7 +365,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             TrustedProxySetting.Configure(new string[] { "10.0.0.0/8" });
             DefaultHttpContext context = Make("10.0.0.2", "198.51.100.10, 203.0.113.9", null);
 
-            Assert.Equal("203.0.113.9", APIUtility.GetClientPublicIPAddress(context));
+            Assert.Equal("203.0.113.9", ApiUtility.GetClientPublicIPAddress(context));
         }
 
         /// <summary>
@@ -412,7 +412,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             TrustedProxySetting.Reset();
             ClientIpHeaderSetting.Reset();
             ClientIpResolver.HeaderProblemThrottle.Reset();
-            APIUtility.MissingIpThrottle.Reset();
+            ApiUtility.MissingIpThrottle.Reset();
             IPBlacklist.ClearBlacklist();
             IPBlacklistMiddleware.ClearLogs();
             InvalidEndpointTrackerMiddleware.ClearFailedAttempts();

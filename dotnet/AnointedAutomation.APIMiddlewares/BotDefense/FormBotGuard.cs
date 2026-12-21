@@ -181,7 +181,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         {
             IPAddress? client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, ClientIpResolver.CloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "FormBotGuard flagged " + (client == null ? "(no client address)" : client.ToString()) + " " + APIUtility.DescribeRequest(context) + ": " + rule + "."));
+                "FormBotGuard flagged " + (client == null ? "(no client address)" : client.ToString()) + " " + ApiUtility.DescribeRequest(context) + ": " + rule + "."));
         }
 
         private string Sign(string payload)

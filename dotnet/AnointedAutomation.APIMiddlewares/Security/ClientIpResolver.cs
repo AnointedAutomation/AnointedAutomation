@@ -248,7 +248,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 IPBlacklistMiddleware.AddLog(
                     LogMessage.Warning(
-                        $"ClientIpResolver.ResolveFromHeader: client IP header {headerName} {problem} for {APIUtility.DescribeRequest(context)}; "
+                        $"ClientIpResolver.ResolveFromHeader: client IP header {headerName} {problem} for {ApiUtility.DescribeRequest(context)}; "
                         + $"using the socket peer {(peer == null ? "(none)" : peer.ToString())}. If this repeats, the host's edge is not setting it on every request. "
                         + $"{suppressed} more in the previous {HeaderProblemThrottle.Window.TotalMinutes:0} min were not logged."
                     )

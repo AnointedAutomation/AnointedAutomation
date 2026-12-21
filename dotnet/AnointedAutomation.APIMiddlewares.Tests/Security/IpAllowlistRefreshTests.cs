@@ -173,7 +173,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             options.Allowlist.Add("203.0.113.0/24");
             options.ClientIp.TrustedProxyProviders.Add("Cloudflare");
             IpAllowlistState state = new IpAllowlistState(options);
-            Assert.Contains("Cloudflare", state.ProviderNames);
+            Assert.Contains("Cloudflare", state.GetProviderNames());
             Assert.True(state.TrustedProxies.Contains(IPAddress.Parse("173.245.48.9")));
             int failures = await new IpAllowlistRefresher(state, GoodCloudflare("198.18.0.0/15", "2001:db8::/32")).RefreshAllAsync(CancellationToken.None);
             Assert.Equal(0, failures);
