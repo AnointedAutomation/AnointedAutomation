@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnointedAutomation.Reconciliation;
 using Xunit;
 
@@ -100,11 +101,21 @@ namespace AnointedAutomation.Reconciliation.Tests
             Assert.Equal(new[] { "L3" }, result.Ambiguous[0].LeftIds);
             Assert.Equal(new[] { "R3", "R4" }, result.Ambiguous[0].RightIds);
 
-            HashSet<string> leftSeen = AssertEachLeftIdOnce(result);
-            HashSet<string> rightSeen = AssertEachRightIdOnce(result);
+            List<string> leftIds = result.Matched.Select(pair => pair.LeftId)
+                .Concat(result.UnmatchedLeft)
+                .Concat(result.Conflicts.SelectMany(conflict => conflict.LeftIds))
+                .Concat(result.Ambiguous.SelectMany(set => set.LeftIds))
+                .ToList();
+            Assert.Equal(10, leftIds.Count);
+            Assert.Equal(10, new HashSet<string>(leftIds, StringComparer.Ordinal).Count);
 
-            Assert.Equal(10, leftSeen.Count);
-            Assert.Equal(10, rightSeen.Count);
+            List<string> rightIds = result.Matched.Select(pair => pair.RightId)
+                .Concat(result.UnmatchedRight)
+                .Concat(result.Conflicts.SelectMany(conflict => conflict.RightIds))
+                .Concat(result.Ambiguous.SelectMany(set => set.RightIds))
+                .ToList();
+            Assert.Equal(10, rightIds.Count);
+            Assert.Equal(10, new HashSet<string>(rightIds, StringComparer.Ordinal).Count);
         }
         /// <summary>
         /// Two records of one bucket with the same amount pair exactly, with a difference of zero.
@@ -373,81 +384,6 @@ namespace AnointedAutomation.Reconciliation.Tests
             }
         }
 
-        /// <summary>
-        /// Collects every left id the result reports and fails as soon as one appears twice, which proves no left
-        /// record lands in more than one outcome.
-        /// </summary>
-        /// <param name="result">The result to read.</param>
-        /// <returns>The distinct left ids, so the caller can count them.</returns>
-        private static HashSet<string> AssertEachLeftIdOnce(ReconciliationResult result)
-        {
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (MatchedPair pair in result.Matched)
-            {
-                Assert.True(seen.Add(pair.LeftId), "Left record " + pair.LeftId + " is counted twice.");
-            }
-
-            foreach (string id in result.UnmatchedLeft)
-            {
-                Assert.True(seen.Add(id), "Left record " + id + " is counted twice.");
-            }
-
-            foreach (ReconConflict conflict in result.Conflicts)
-            {
-                foreach (string id in conflict.LeftIds)
-                {
-                    Assert.True(seen.Add(id), "Left record " + id + " is counted twice.");
-                }
-            }
-
-            foreach (AmbiguousSet set in result.Ambiguous)
-            {
-                foreach (string id in set.LeftIds)
-                {
-                    Assert.True(seen.Add(id), "Left record " + id + " is counted twice.");
-                }
-            }
-
-            return seen;
-        }
-
-        /// <summary>
-        /// Collects every right id the result reports and fails as soon as one appears twice, which proves no right
-        /// record lands in more than one outcome.
-        /// </summary>
-        /// <param name="result">The result to read.</param>
-        /// <returns>The distinct right ids, so the caller can count them.</returns>
-        private static HashSet<string> AssertEachRightIdOnce(ReconciliationResult result)
-        {
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (MatchedPair pair in result.Matched)
-            {
-                Assert.True(seen.Add(pair.RightId), "Right record " + pair.RightId + " is counted twice.");
-            }
-
-            foreach (string id in result.UnmatchedRight)
-            {
-                Assert.True(seen.Add(id), "Right record " + id + " is counted twice.");
-            }
-
-            foreach (ReconConflict conflict in result.Conflicts)
-            {
-                foreach (string id in conflict.RightIds)
-                {
-                    Assert.True(seen.Add(id), "Right record " + id + " is counted twice.");
-                }
-            }
-
-            foreach (AmbiguousSet set in result.Ambiguous)
-            {
-                foreach (string id in set.RightIds)
-                {
-                    Assert.True(seen.Add(id), "Right record " + id + " is counted twice.");
-                }
-            }
-
-            return seen;
-        }
 
         /// <summary>
         /// The ten left records of the twenty-record fixture.
