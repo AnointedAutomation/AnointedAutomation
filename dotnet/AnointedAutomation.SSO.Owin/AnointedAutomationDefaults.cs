@@ -11,9 +11,6 @@ namespace AnointedAutomation.SSO.Owin
         /// <summary>The default OWIN authentication type (scheme) name.</summary>
         public const string AuthenticationType = "Anointed";
 
-        /// <summary>The member of the <c>events</c> claim that marks a back-channel Logout Token.</summary>
-        public const string BackchannelLogoutEvent = "http://schemas.openid.net/event/backchannel-logout";
-
         /// <summary>The prefix every Anointed Automation client_id starts with.</summary>
         public const string ClientIdPrefix = "aa_";
 
@@ -25,9 +22,6 @@ namespace AnointedAutomation.SSO.Owin
 
         /// <summary>The provider's issuer (with the trailing slash, exactly as it appears in <c>iss</c>).</summary>
         public const string Issuer = "https://api.anointedautomation.net/";
-
-        /// <summary>The brand mark shown on the sign-in button.</summary>
-        public const string LogoUrl = "https://www.anointedautomation.net/favicon.svg";
 
         /// <summary>The form field the provider posts the Logout Token in.</summary>
         public const string LogoutTokenFormField = "logout_token";
@@ -58,5 +52,17 @@ namespace AnointedAutomation.SSO.Owin
 
         /// <summary>The default sign-in button label.</summary>
         public const string SignInLabel = "Sign in with Anointed Automation";
+
+        /// <summary>The member of the <c>events</c> claim that marks a back-channel Logout Token.</summary>
+        public static readonly string BackchannelLogoutEvent =
+            new System.Resources.ResourceManager("SignInValues", typeof(AnointedAutomationDefaults).Assembly)
+                .GetString(nameof(BackchannelLogoutEvent), System.Globalization.CultureInfo.InvariantCulture)
+            ?? throw new System.Resources.MissingManifestResourceException(nameof(BackchannelLogoutEvent));
+
+        /// <summary>The brand mark shown on the sign-in button.</summary>
+        public static readonly string LogoUrl =
+            new System.Resources.ResourceManager("SignInValues", typeof(AnointedAutomationDefaults).Assembly)
+                .GetString(nameof(LogoUrl), System.Globalization.CultureInfo.InvariantCulture)
+            ?? throw new System.Resources.MissingManifestResourceException(nameof(LogoUrl));
     }
 }

@@ -18,9 +18,6 @@ namespace AnointedAutomation.SSO.UI
         /// <summary>The default sign-out label.</summary>
         public const string DefaultSignOutLabel = "Sign out";
 
-        /// <summary>The Anointed Automation logo shown in the button (decorative, hidden from screen readers).</summary>
-        public const string LogoUrl = "https://www.anointedautomation.net/favicon.svg";
-
         /// <summary>The default query (or form) parameter that carries the return target.</summary>
         public const string DefaultReturnToParam = "returnTo";
 
@@ -29,6 +26,12 @@ namespace AnointedAutomation.SSO.UI
 
         /// <summary>The inline style of the logo image.</summary>
         public const string LogoStyle = "width:20px;height:20px;display:block;";
+
+        /// <summary>The Anointed Automation logo shown in the button (decorative, hidden from screen readers).</summary>
+        public static readonly string LogoUrl =
+            new System.Resources.ResourceManager("SignInValues", typeof(AnointedButtonLook).Assembly)
+                .GetString(nameof(LogoUrl), System.Globalization.CultureInfo.InvariantCulture)
+            ?? throw new System.Resources.MissingManifestResourceException(nameof(LogoUrl));
 
         /// <summary>
         /// Throws when the start route is missing. There is no default start route (fail fast).

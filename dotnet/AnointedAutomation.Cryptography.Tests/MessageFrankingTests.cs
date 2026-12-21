@@ -38,7 +38,7 @@ namespace AnointedAutomation.Cryptography.Tests
 
         private static byte[] Stamp(FrankedContent franked)
         {
-            return MessageFranking.ServerStamp(ServerKey, franked.Commitment, "sender", "device", MessageId, ServerTimeMs);
+            return MessageFranking.ServerStamp(ServerKey, franked.CopyCommitment(), "sender", "device", MessageId, ServerTimeMs);
         }
 
         /// <summary>Proves two seals of the same message use different random keys and so different commitments.</summary>
@@ -52,8 +52,8 @@ namespace AnointedAutomation.Cryptography.Tests
             FrankedContent second = Sealed();
 
             // Assert
-            Assert.NotEqual(first.Content, second.Content);
-            Assert.NotEqual(first.Commitment, second.Commitment);
+            Assert.NotEqual(first.CopyContent(), second.CopyContent());
+            Assert.NotEqual(first.CopyCommitment(), second.CopyCommitment());
         }
 
         /// <summary>Proves sealed content is the 32 byte key followed by the message and the commitment is 32 bytes.</summary>
@@ -64,13 +64,13 @@ namespace AnointedAutomation.Cryptography.Tests
             FrankedContent franked = Sealed();
 
             // Act
-            bool opened = MessageFranking.TryOpen(franked.Content, out byte[] frankingKey, out byte[] message);
+            bool opened = MessageFranking.TryOpen(franked.CopyContent(), out byte[] frankingKey, out byte[] message);
 
             // Assert
             Assert.True(opened);
-            Assert.Equal(MessageFranking.Length + Message.Length, franked.Content.Length);
-            Assert.Equal(MessageFranking.Length, franked.Commitment.Length);
-            Assert.Equal(franked.Content.AsSpan(0, MessageFranking.Length).ToArray(), frankingKey);
+            Assert.Equal(MessageFranking.Length + Message.Length, franked.CopyContent().Length);
+            Assert.Equal(MessageFranking.Length, franked.CopyCommitment().Length);
+            Assert.Equal(franked.CopyContent().AsSpan(0, MessageFranking.Length).ToArray(), frankingKey);
             Assert.Equal(Message, message);
         }
 
@@ -86,8 +86,8 @@ namespace AnointedAutomation.Cryptography.Tests
             FrankedContent second = MessageFranking.SealWithKey(key, Message);
 
             // Assert
-            Assert.Equal(first.Content, second.Content);
-            Assert.Equal(first.Commitment, second.Commitment);
+            Assert.Equal(first.CopyContent(), second.CopyContent());
+            Assert.Equal(first.CopyCommitment(), second.CopyCommitment());
         }
 
         /// <summary>Proves content shorter than the 32 byte key returns false instead of throwing.</summary>
@@ -110,10 +110,10 @@ namespace AnointedAutomation.Cryptography.Tests
         {
             // Arrange
             FrankedContent franked = Sealed();
-            MessageFranking.TryOpen(franked.Content, out byte[] frankingKey, out byte[] message);
+            MessageFranking.TryOpen(franked.CopyContent(), out byte[] frankingKey, out byte[] message);
 
             // Act
-            bool valid = MessageFranking.VerifyReport(ServerKey, franked.Commitment, Stamp(franked), new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
+            bool valid = MessageFranking.VerifyReport(ServerKey, franked.CopyCommitment(), Stamp(franked), new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
 
             // Assert
             Assert.True(valid);
@@ -134,9 +134,9 @@ namespace AnointedAutomation.Cryptography.Tests
         {
             // Arrange
             FrankedContent franked = Sealed();
-            MessageFranking.TryOpen(franked.Content, out byte[] frankingKey, out byte[] message);
+            MessageFranking.TryOpen(franked.CopyContent(), out byte[] frankingKey, out byte[] message);
             byte[] serverKey = (byte[])ServerKey.Clone();
-            byte[] commitment = franked.Commitment;
+            byte[] commitment = franked.CopyCommitment();
             byte[] stamp = Stamp(franked);
             string senderUserId = "sender";
             string senderDeviceId = "device";
@@ -186,14 +186,14 @@ namespace AnointedAutomation.Cryptography.Tests
         {
             // Arrange
             FrankedContent franked = Sealed();
-            MessageFranking.TryOpen(franked.Content, out byte[] frankingKey, out byte[] message);
+            MessageFranking.TryOpen(franked.CopyContent(), out byte[] frankingKey, out byte[] message);
             byte[] stamp = Stamp(franked);
 
             // Act
-            bool shortServerKey = MessageFranking.VerifyReport(ServerKey.AsSpan(0, 31), franked.Commitment, stamp, new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
-            bool shortCommitment = MessageFranking.VerifyReport(ServerKey, franked.Commitment.AsSpan(0, 31), stamp, new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
-            bool shortStamp = MessageFranking.VerifyReport(ServerKey, franked.Commitment, stamp.AsSpan(0, 31), new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
-            bool shortKey = MessageFranking.VerifyReport(ServerKey, franked.Commitment, stamp, new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey.AsSpan(0, 31), message);
+            bool shortServerKey = MessageFranking.VerifyReport(ServerKey.AsSpan(0, 31), franked.CopyCommitment(), stamp, new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
+            bool shortCommitment = MessageFranking.VerifyReport(ServerKey, franked.CopyCommitment().AsSpan(0, 31), stamp, new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
+            bool shortStamp = MessageFranking.VerifyReport(ServerKey, franked.CopyCommitment(), stamp.AsSpan(0, 31), new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
+            bool shortKey = MessageFranking.VerifyReport(ServerKey, franked.CopyCommitment(), stamp, new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey.AsSpan(0, 31), message);
 
             // Assert
             Assert.False(shortServerKey || shortCommitment || shortStamp || shortKey);
@@ -209,8 +209,8 @@ namespace AnointedAutomation.Cryptography.Tests
             otherId[15] ^= 0x01;
 
             // Act
-            byte[] first = MessageFranking.ServerStamp(ServerKey, franked.Commitment, "sender", "device", MessageId, ServerTimeMs);
-            byte[] second = MessageFranking.ServerStamp(ServerKey, franked.Commitment, "sender", "device", otherId, ServerTimeMs);
+            byte[] first = MessageFranking.ServerStamp(ServerKey, franked.CopyCommitment(), "sender", "device", MessageId, ServerTimeMs);
+            byte[] second = MessageFranking.ServerStamp(ServerKey, franked.CopyCommitment(), "sender", "device", otherId, ServerTimeMs);
 
             // Assert
             Assert.NotEqual(first, second);
@@ -225,7 +225,7 @@ namespace AnointedAutomation.Cryptography.Tests
             FrankedContent franked = Sealed();
 
             // Act / Assert
-            Assert.Throws<ArgumentException>(() => MessageFranking.ServerStamp(shortKey, franked.Commitment, "sender", "device", MessageId, 1));
+            Assert.Throws<ArgumentException>(() => MessageFranking.ServerStamp(shortKey, franked.CopyCommitment(), "sender", "device", MessageId, 1));
         }
 
         /// <summary>
@@ -252,13 +252,13 @@ namespace AnointedAutomation.Cryptography.Tests
 
             // Act
             FrankedContent actual = MessageFranking.SealWithKey(frankingKey, message);
-            byte[] actualStamp = MessageFranking.ServerStamp(serverKey, actual.Commitment, senderUserId, senderDeviceId, messageId, serverTimeMs);
+            byte[] actualStamp = MessageFranking.ServerStamp(serverKey, actual.CopyCommitment(), senderUserId, senderDeviceId, messageId, serverTimeMs);
             bool opened = MessageFranking.TryOpen(expectedContent, out byte[] openedKey, out byte[] openedMessage);
             bool verified = MessageFranking.VerifyReport(serverKey, expectedCommitment, expectedStamp, new FrankingMetadata { SenderUserId = senderUserId, SenderDeviceId = senderDeviceId, ServerTimeMs = serverTimeMs }, messageId, openedKey, openedMessage);
 
             // Assert
-            Assert.Equal(expectedContent, actual.Content);
-            Assert.Equal(expectedCommitment, actual.Commitment);
+            Assert.Equal(expectedContent, actual.CopyContent());
+            Assert.Equal(expectedCommitment, actual.CopyCommitment());
             Assert.Equal(expectedStamp, actualStamp);
             Assert.True(opened);
             Assert.True(verified);

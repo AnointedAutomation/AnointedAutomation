@@ -40,13 +40,16 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         public const int RequestLifetimeSeconds = 300;
 
+        private static readonly byte[] CodeLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.DeviceLink.Code");
+        private static readonly byte[] KeyLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.DeviceLink.Key");
+
         /// <summary>
         /// The URI scheme and prefix of a link request.
         /// </summary>
-        public const string UriPrefix = "anointedchat://link/";
-
-        private static readonly byte[] CodeLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.DeviceLink.Code");
-        private static readonly byte[] KeyLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.DeviceLink.Key");
+        public static readonly string UriPrefix =
+            new System.Resources.ResourceManager("AnointedAutomation.Cryptography.DeviceLinkValues", typeof(DeviceLink).Assembly)
+                .GetString(nameof(UriPrefix), System.Globalization.CultureInfo.InvariantCulture)
+            ?? throw new System.Resources.MissingManifestResourceException(nameof(UriPrefix));
 
         /// <summary>
         /// Creates a link request with a fresh X25519 key pair and a random 16 byte link nonce. It expires after

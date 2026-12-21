@@ -161,7 +161,7 @@ namespace AnointedAutomation.Cryptography.Tests
             byte[] serverKey = Sequence(0x20, 32);
             byte[] messageId = Sequence(0xa0, 16);
             FrankedContent franked = MessageFranking.SealWithKey(frankingKey, message);
-            byte[] stamp = MessageFranking.ServerStamp(serverKey, franked.Commitment, "vector-user", "vector-device", messageId, 1700000000000);
+            byte[] stamp = MessageFranking.ServerStamp(serverKey, franked.CopyCommitment(), "vector-user", "vector-device", messageId, 1700000000000);
             JsonObject document = new JsonObject();
             document["frankingKey"] = WireEncoding.ToHex(frankingKey);
             document["message"] = WireEncoding.ToHex(message);
@@ -170,8 +170,8 @@ namespace AnointedAutomation.Cryptography.Tests
             document["senderDeviceId"] = "vector-device";
             document["messageId"] = WireEncoding.ToHex(messageId);
             document["serverTimeMs"] = 1700000000000L;
-            document["content"] = WireEncoding.ToHex(franked.Content);
-            document["commitment"] = WireEncoding.ToHex(franked.Commitment);
+            document["content"] = WireEncoding.ToHex(franked.CopyContent());
+            document["commitment"] = WireEncoding.ToHex(franked.CopyCommitment());
             document["stamp"] = WireEncoding.ToHex(stamp);
             VectorGenerator.Write("franking.json", document.ToJsonString());
         }

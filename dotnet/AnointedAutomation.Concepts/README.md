@@ -404,7 +404,7 @@ FactPromotion promotion = await ledger.Promote(new OwnerScope(chatId), result.En
 
 ## Logging (3.0.0, breaking)
 
-This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. `new InterpretationParser()` no longer takes an `ILogger`, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Every rejected reply is logged at Error with the full reply; route those logs by subscribing to `LogMessage.LogAdded`.
+This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. `InterpretationParser.Parse` is static, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Every rejected reply is logged at Error with the full reply; route those logs by subscribing to `LogMessage.LogAdded`.
 
 ## Related packages
 

@@ -84,13 +84,13 @@ namespace AnointedAutomation.Voice.Tests
         internal static byte[] Frank(byte[] message, out byte[] frankingKey)
         {
             FrankedContent franked = MessageFranking.Seal(message);
-            bool opened = MessageFranking.TryOpen(franked.Content, out frankingKey, out _);
+            bool opened = MessageFranking.TryOpen(franked.CopyContent(), out frankingKey, out _);
             if (opened == false)
             {
                 throw new InvalidOperationException("Sealed content must hold a franking key.");
             }
 
-            return franked.Commitment;
+            return franked.CopyCommitment();
         }
 
         /// <summary>Parses a bundle result into its status and devices.</summary>

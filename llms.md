@@ -501,11 +501,13 @@ app.UseMiddleware<ApiKeyAuthMiddleware>("X-Api-Key", expectedKey, "/api");
 
 ### AnointedAutomation.Concepts 5.0.0
 
+Use IBehaviorNode and IConcept, call both parsers statically, remove parser constructor arguments from reasoners and catch InterpretationRejectedException.
+
 Theological concepts modeled as code, including a claim consistency engine. Models Biblical concepts as .NET types: love as a behavior tree, a moral reality that reads acts against God's character, and an epistemics engine that checks claims for consistency.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.Logging
 - 5.0.0 requires named inputs for ConscienceResult (ConscienceEvidence), InterpretationEntry (InterpretationExchange) and VirtueEntry (VirtueTerms). Recompile callers and update constructor bindings.
-- Breaking in 3.0.0: logs only through AnointedAutomation.Logging (`LogMessage`); `new InterpretationParser()` no longer takes an `ILogger<InterpretationParser>`. Subscribe to `LogMessage.LogAdded` to route the rejection logs.
+- Breaking in 3.0.0: logs only through AnointedAutomation.Logging (`LogMessage`); `InterpretationParser.Parse` is now static. Subscribe to `LogMessage.LogAdded` to route the rejection logs.
 - Breaking in 4.0.0: compiled with nullable reference types enabled; Love, Agape, SacrificialLove and SelfSeekingLove take and expose string? Lover and Beloved, Bond.Third and the LoveAction members are string?, BehaviorResult.Action is LoveAction? and Situation.Description is string?; IInterpretationStore.Find and FindByQuery return Task<InterpretationEntry?> (implementers must change their signatures) and HybridResult.Entry is nullable; CanonFacts.TryGetFact, TryGetConcept and TryGetAttribute and SinCatalog.TryGet use [NotNullWhen(true)] out T?; InterpretationRejectedException takes Exception? inner; new SinEntry.RequiredCategory. See the package CHANGELOG.md.
 - 4.1.0 adds the virtue catalog: `VirtueCatalog` holds 59 Scripture-referenced virtues (the nine fruits of the Spirit first, with Greek and Hebrew terms), each with a stable `VirtueId`, a `VirtueCategory` and typed Scripture references; `VirtueCatalog.Concept(VirtueId)` returns the existing `MoralConcept` (`VirtueId.Love` is the `Love` triad and points to `Love.Agape()`), `SinEntry.OpposingVirtues` maps each sin to its opposing virtues, and `Creed.ToJson()` / `Creed.ToPrompt()` export the catalog.
 - 4.1.0 (breaking, shipped as a minor by owner decision) folds the hand-written virtue classes into the catalog: the 58 public virtue classes (`Compassion`, `SelfSacrifice`, `Atonement`, `Joy`, `Peace`, `SelfControl` and the rest) are removed, and every virtue is now a `VirtueCatalog` entry. `VirtueCatalog.Concept(VirtueId)` returns a `CataloguedVirtue` (a `MoralConcept` over its entry); `VirtueEntry` now carries `Restoration` and `UpholdsFacets`, so the former classes' facet stance and restoration moved into the catalog unchanged. `Creed.MoralConcepts()` and `CanonFacts` include the catalogued virtues, so the reasoners still answer about them. 5.0.0 also adds `AnointedAutomation.Concepts.Conscience`: `ConscienceCharter` holds the two tenets of Matthew 22:37-40 (`TenetOrder`: LoveGod, LoveNeighbor), all thirteen verses of 1 Corinthians 13 (KJV) in `FirstCorinthians13`, `John3_16`, and one `CharterFacet` per trait (id, tenet, verse, a question an agent answers, the existing `Love` member it models, its `VirtueId`s and `SinId`s), with `ConscienceCharter.Get` and `ForTenet`; a neighbor is any `IAgent` (`Neighbor`, `DescribedAgent`, no kind enum, Luke 10:25-37); `Creed.ToJson()` gains `conscienceCharter` and `Creed.ToPrompt()` a `## Conscience charter` section. See the package CHANGELOG.md.
@@ -938,6 +940,8 @@ if (result.Success)
 
 ### AnointedAutomation.Voice 0.2.5
 
+FrankedContent now exposes CopyContent() and CopyCommitment(). DeviceLink.UriPrefix is read-only.
+
 Run your own voice relay over TLS/TCP (works where UDP is blocked). Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client, and an end-to-end encrypted chat relay that moves opaque envelopes between devices (device auth, key bundles, fan-out, offline queues, franking and abuse reports) without ever decrypting.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging, AnointedAutomation.Cryptography
@@ -991,11 +995,13 @@ RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "e
 
 ### AnointedAutomation.Objects 6.0.0
 
+Use Sso for User.SSO, access PayeeInfo properties and use the converter in AnointedAutomation.Serialization.Newtonsoft.
+
 Shared account, billing and response models so APIs and clients agree on shape. Plain POCO models for user accounts, billing and payments, single sign-on identities (Google, Microsoft, Apple, Facebook, Shopify), and standard API response envelopes.
 
 - Depends on: NuGet MongoDB.Bson 3.14.1, Newtonsoft.Json 13.0.4; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.Shopify, AnointedAutomation.Serialization
 - Namespaces: `AnointedAutomation.Objects`, `AnointedAutomation.Objects.Account`, `AnointedAutomation.Objects.Billing`, `AnointedAutomation.Objects.Common`, `AnointedAutomation.Objects.Google`, `AnointedAutomation.Objects.Apple`
-- Key types: `User`, `UserEmail`, `UserEmailSource`, `Profile`, `SSO`, `ResponseData`, `AiShoppingNote`, `PaginatedResponse<T>`, `PaymentIntent`, `Subscription`
+- Key types: `User`, `UserEmail`, `UserEmailSource`, `Profile`, `Sso`, `ResponseData`, `AiShoppingNote`, `PaginatedResponse<T>`, `PaymentIntent`, `Subscription`
 - Notes: 6.0.0 retires legacy formatter serialization for User and ten billing models. Migrate stored formatter data before upgrading. User.SSO holds one slot per provider: Google (GoogleObjects), Microsoft (MicrosoftUser), Apple (AppleSignIn), Facebook (FacebookLogin), Shopify (AnointedAutomation.Shopify.Customer). A null slot means never linked. User.Emails holds every address (UserEmail, UserEmailSource) and is stored directly under Email; each UserEmail may carry ShopifyCustomerId (long?, the Shopify customer it maps to) and ShopifyLinkedAt; User.Email mirrors the IsPrimary entry. User has a full constructor (every settable property including PendingFriendRequests, declaration order, assigned exactly as passed, no defaults) plus the previous 25-parameter full constructor kept for compatibility (it sets PendingFriendRequests to an empty list); 4.1.0 (additive): User.PendingFriendRequests (List<string>, friend ids of users whose friend request to this user is not yet accepted or declined); the legacy 14-parameter constructor accepts a null password and defaults dates to DateTime.UtcNow. Product (3.0.0, breaking): the full constructor requires a three-letter uppercase ISO 4217 currency (ArgumentNullException/ArgumentException, Product.RequireCurrencyCode), no USD default; the parameterless constructor leaves Currency null. 4.0.0 (breaking): the untyped ResponseData Links key "Online Shopping" is renamed "Shopping" (code reading Links["Online Shopping"] now gets KeyNotFoundException); Links also gains OpenSource. New public static class AiShoppingNote (const Text) and a Note property on ResponseData and ResponseData<T>, defaulting to AiShoppingNote.Text (an AI-agent shopping note pointing at our MCP server); set Note to null to suppress it. 5.2.0 (breaking): the parameterized constructors of Bill, Contact, User (legacy 14-parameter), GoogleObjects and PaginatedResponse<T> throw ArgumentNullException (ArgumentException for an empty Contact first or last name) on a null argument instead of substituting a blank object, and User's legacy ipAddresses and profile parameters are non-nullable. 5.3.0 (additive): ResponseData and ResponseData<T> Links gain Sponsor (the GitHub Sponsors page). 5.3.1 (breaking rename, patch number per the issue): GoogleTokenInfo.expires_in is now expiresIn (long), so the stored BSON element is expiresIn instead of expires_in; the JSON name stays expires_in so Google's answer still binds. Code that reads or sets expires_in must use expiresIn. 5.0.0 (breaking): compiled with nullable reference types enabled (it was disabled); properties that can be absent are now annotated nullable, so consumers with nullable enabled can see new warnings (errors under TreatWarningsAsErrors); the *TokenResponse types are wire-only and nullable-annotated; Product.GetTotalQuantitySold throws ArgumentNullException with ParamName sales (a sale without MenuItem) or products (a product without Name).
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Objects (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Objects/README.md)
 
@@ -1007,7 +1013,7 @@ dotnet add package AnointedAutomation.Objects
 using AnointedAutomation.Objects.Account;
 
 User user = new User();
-user.SSO = new SSO();
+user.SSO = new Sso();
 bool hasGoogle = user.SSO.Google != null;
 bool hasShopify = user.SSO.Shopify != null;
 ```
@@ -1149,7 +1155,9 @@ Customer customer = JsonConvert.DeserializeObject<Customer>(json);
 long? id = customer.Id;
 ```
 
-### AnointedAutomation.SSO 3.0.3
+### AnointedAutomation.SSO 4.0.0
+
+BackchannelLogoutEvent is now a read-only field. Its exact OpenID event key is unchanged.
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO
 - Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.Bcl.Cryptography, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging.
@@ -1164,7 +1172,9 @@ builder.Services.AddAnointedSessionStatus(o => { ... });
 app.MapAnointedBackchannelLogout("/auth/anointed/backchannel-logout", async (logout, httpContext) => { ... });
 ```
 
-### AnointedAutomation.SSO.UI 2.0.2
+### AnointedAutomation.SSO.UI 3.0.0
+
+LogoUrl is now a read-only field. The image URL is unchanged.
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO.UI
 - Target: net10.0. Depends on AnointedAutomation.SSO.
@@ -1177,7 +1187,9 @@ app.MapAnointedAutomationAuth("/auth/anointed"); // GET start, POST sign-out, GE
 // Razor: <anointed-sign-in start-url="/auth/anointed/start" />  <anointed-sign-out action="/auth/anointed/sign-out" />
 ```
 
-### AnointedAutomation.SSO.Owin 3.0.3
+### AnointedAutomation.SSO.Owin 4.0.0
+
+BackchannelLogoutEvent and LogoUrl are now read-only fields. Replace compile-time uses with runtime comparisons.
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO.Owin
 - Target: net472. Depends on Microsoft.AspNet.Mvc, Microsoft.Bcl.Cryptography, Microsoft.Bcl.TimeProvider, Microsoft.IdentityModel.Protocols.OpenIdConnect, Microsoft.Owin.Security.Cookies, Microsoft.Owin.Security.OpenIdConnect, System.Text.Json, AnointedAutomation.Logging.
@@ -1604,7 +1616,7 @@ string body = System.Text.Json.JsonSerializer.Serialize(request, JsonPresets.Sna
 using AnointedAutomation.Objects.Account;
 
 User user = new User();
-user.SSO = new SSO();
+user.SSO = new Sso();
 user.SSO.Shopify = new AnointedAutomation.Shopify.Customer();
 // Google, Microsoft, Apple and Facebook slots stay null until linked.
 ```

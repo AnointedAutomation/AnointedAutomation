@@ -11,9 +11,6 @@ namespace AnointedAutomation.SSO
         /// <summary>The default authentication scheme name.</summary>
         public const string AuthenticationScheme = "Anointed";
 
-        /// <summary>The member of the <c>events</c> claim that marks a back-channel Logout Token.</summary>
-        public const string BackchannelLogoutEvent = "http://schemas.openid.net/event/backchannel-logout";
-
         /// <summary>The prefix every Anointed Automation client_id starts with.</summary>
         public const string ClientIdPrefix = "aa_";
 
@@ -49,5 +46,11 @@ namespace AnointedAutomation.SSO
 
         /// <summary>The only signing algorithm the provider uses and this package accepts.</summary>
         public const string SigningAlgorithm = "RS256";
+
+        /// <summary>The member of the <c>events</c> claim that marks a back-channel Logout Token.</summary>
+        public static readonly string BackchannelLogoutEvent =
+            new System.Resources.ResourceManager("SignInValues", typeof(AnointedAutomationDefaults).Assembly)
+                .GetString(nameof(BackchannelLogoutEvent), System.Globalization.CultureInfo.InvariantCulture)
+            ?? throw new System.Resources.MissingManifestResourceException(nameof(BackchannelLogoutEvent));
     }
 }
