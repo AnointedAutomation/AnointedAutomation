@@ -152,18 +152,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
             HashSet<string> queued = new HashSet<string>(StringComparer.Ordinal);
             Enqueue(queue, queued, start);
 
-            for (int i = 0; i < options.PageUrls.Count; i++)
-            {
-                string? resolved = UrlGuard.ResolveLink(start, options.PageUrls[i]);
-                if (resolved == null && IsAbsoluteHttp(options.PageUrls[i]))
-                {
-                    resolved = UrlGuard.Normalize(options.PageUrls[i]);
-                }
-                if (resolved != null)
-                {
-                    Enqueue(queue, queued, resolved);
-                }
-            }
+            EnqueueConfiguredPages(queue, queued, start, options);
 
             if (options.useSitemap)
             {
@@ -211,32 +200,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 GuardedFetchResult page = await _fetcher.FetchAsync(url, cancellationToken).ConfigureAwait(false);
                 pages.Add(page);
 
-                if (!page.IsHtml() || page.Body.Length == 0)
-                {
-                    continue;
-                }
-
-                HtmlDocument document = HtmlDocument.Parse(page.Body);
-                for (int i = 0; i < document.AllElements.Count; i++)
-                {
-                    HtmlElement element = document.AllElements[i];
-                    if (!string.Equals(element.TagName, "a", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    string? href = element.GetAttribute("href");
-                    if (href == null)
-                    {
-                        continue;
-                    }
-
-                    string? link = UrlGuard.ResolveLink(url, href);
-                    if (link != null)
-                    {
-                        Enqueue(queue, queued, link);
-                    }
-                }
+                EnqueueLinks(queue, queued, url, page);
             }
 
             return new CrawlOutcome(pages.AsReadOnly(), skippedByCap, skippedByRobots);
@@ -251,6 +215,52 @@ namespace AnointedAutomation.A11yAudit.Crawl
             if (queued.Add(url))
             {
                 queue.Enqueue(url);
+            }
+        }
+
+        private static void EnqueueConfiguredPages(Queue<string> queue, HashSet<string> queued, string start, CrawlOptions options)
+        {
+            for (int i = 0; i < options.PageUrls.Count; i++)
+            {
+                string? resolved = UrlGuard.ResolveLink(start, options.PageUrls[i]);
+                if (resolved == null && IsAbsoluteHttp(options.PageUrls[i]))
+                {
+                    resolved = UrlGuard.Normalize(options.PageUrls[i]);
+                }
+                if (resolved != null)
+                {
+                    Enqueue(queue, queued, resolved);
+                }
+            }
+        }
+
+        private static void EnqueueLinks(Queue<string> queue, HashSet<string> queued, string url, GuardedFetchResult page)
+        {
+            if (!page.IsHtml() || page.Body.Length == 0)
+            {
+                return;
+            }
+
+            HtmlDocument document = HtmlDocument.Parse(page.Body);
+            for (int i = 0; i < document.AllElements.Count; i++)
+            {
+                HtmlElement element = document.AllElements[i];
+                if (!string.Equals(element.TagName, "a", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string? href = element.GetAttribute("href");
+                if (href == null)
+                {
+                    continue;
+                }
+
+                string? link = UrlGuard.ResolveLink(url, href);
+                if (link != null)
+                {
+                    Enqueue(queue, queued, link);
+                }
             }
         }
 
@@ -406,31 +416,16 @@ namespace AnointedAutomation.A11yAudit.Crawl
             List<KeyValuePair<bool, string>> rules = new List<KeyValuePair<bool, string>>();
             string[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             bool applies = false;
-            bool inAgentBlock = false;
             bool lastLineWasAgent = false;
 
             for (int i = 0; i < lines.Length; i++)
             {
-                string line = lines[i];
-                int comment = line.IndexOf('#');
-                if (comment >= 0)
-                {
-                    line = line.Substring(0, comment);
-                }
-                line = line.Trim();
-                if (line.Length == 0)
+                (string Key, string Value)? directive = ReadDirective(lines[i]);
+                if (!directive.HasValue)
                 {
                     continue;
                 }
-
-                int colon = line.IndexOf(':');
-                if (colon <= 0)
-                {
-                    continue;
-                }
-
-                string key = line.Substring(0, colon).Trim().ToLowerInvariant();
-                string value = line.Substring(colon + 1).Trim();
+                (string key, string value) = directive.Value;
 
                 if (string.Equals(key, "user-agent", StringComparison.Ordinal))
                 {
@@ -443,29 +438,55 @@ namespace AnointedAutomation.A11yAudit.Crawl
                     applies = applies
                         || string.Equals(value, "*", StringComparison.Ordinal)
                         || value.ToLowerInvariant().Contains(AgentName, StringComparison.Ordinal);
-                    inAgentBlock = true;
                     lastLineWasAgent = true;
                     continue;
                 }
 
                 lastLineWasAgent = false;
 
-                if (!inAgentBlock || !applies)
+                if (applies && value.Length > 0)
                 {
-                    continue;
-                }
-
-                if (string.Equals(key, "disallow", StringComparison.Ordinal) && value.Length > 0)
-                {
-                    rules.Add(new KeyValuePair<bool, string>(false, value));
-                }
-                else if (string.Equals(key, "allow", StringComparison.Ordinal) && value.Length > 0)
-                {
-                    rules.Add(new KeyValuePair<bool, string>(true, value));
+                    AddRule(rules, key, value);
                 }
             }
 
             return new RobotsText(rules);
+        }
+
+        private static void AddRule(List<KeyValuePair<bool, string>> rules, string key, string value)
+        {
+            if (string.Equals(key, "disallow", StringComparison.Ordinal))
+            {
+                rules.Add(new KeyValuePair<bool, string>(false, value));
+            }
+            else if (string.Equals(key, "allow", StringComparison.Ordinal))
+            {
+                rules.Add(new KeyValuePair<bool, string>(true, value));
+            }
+        }
+
+        private static (string Key, string Value)? ReadDirective(string line)
+        {
+            int comment = line.IndexOf('#');
+            if (comment >= 0)
+            {
+                line = line.Substring(0, comment);
+            }
+            line = line.Trim();
+            if (line.Length == 0)
+            {
+                return null;
+            }
+
+            int colon = line.IndexOf(':');
+            if (colon <= 0)
+            {
+                return null;
+            }
+
+            string key = line.Substring(0, colon).Trim().ToLowerInvariant();
+            string value = line.Substring(colon + 1).Trim();
+            return (key, value);
         }
     }
 }

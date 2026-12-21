@@ -12,9 +12,6 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class A11yRule
     {
-        /// <summary>The W3C Understanding page every help URL must sit under.</summary>
-        internal const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
-
         private readonly List<string> _criteria;
 
         /// <summary>Creates a rule.</summary>
@@ -169,10 +166,10 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A rule needs a help URL.", nameof(helpUrl));
             }
-            if (!allowBestPractice && !helpUrl.StartsWith(HelpUrlPrefix, StringComparison.Ordinal))
+            if (!allowBestPractice && !helpUrl.StartsWith(WcagLinks.Understanding, StringComparison.Ordinal))
             {
                 throw new ArgumentException(
-                    "A rule help URL must start with " + HelpUrlPrefix + ".",
+                    "A rule help URL must start with " + WcagLinks.Understanding + ".",
                     nameof(helpUrl));
             }
             if (allowBestPractice

@@ -17,8 +17,6 @@ namespace AnointedAutomation.A11yAudit.Axe
     /// </summary>
     public static class AxeResultsImporter
     {
-        /// <summary>The W3C Understanding prefix a criterion help URL sits under.</summary>
-        private const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
         private const string ResultPrefix = ": result ";
 
 
@@ -313,7 +311,7 @@ namespace AnointedAutomation.A11yAudit.Axe
         {
             if (criteria.Count > 0)
             {
-                return HelpUrlPrefix + "#" + criteria[0];
+                return WcagLinks.Understanding + "#" + criteria[0];
             }
 
             string? axeHelpUrl = ReadString(rule, "helpUrl");
@@ -324,7 +322,7 @@ namespace AnointedAutomation.A11yAudit.Axe
                 return axeHelpUrl;
             }
 
-            return HelpUrlPrefix + "#best-practice";
+            return WcagLinks.Understanding + "#best-practice";
         }
 
         /// <summary>Tells whether two rules share a WCAG criterion.</summary>

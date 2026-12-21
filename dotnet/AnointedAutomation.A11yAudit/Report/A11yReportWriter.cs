@@ -346,7 +346,7 @@ namespace AnointedAutomation.A11yAudit.Report
                     entry.Key,
                     entry.Value,
                     rule == null ? "See the help page for this rule." : rule.Help,
-                    rule == null ? "https://www.w3.org/WAI/WCAG22/quickref/" : rule.HelpUrl));
+                    rule == null ? WcagLinks.QuickReference : rule.HelpUrl));
             }
 
             groups.Sort(CompareGroups);
