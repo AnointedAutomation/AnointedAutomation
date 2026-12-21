@@ -189,9 +189,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         private sealed class Partition
         {
-            public Dictionary<string, DateTimeOffset> Seen { get; } = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
 
             public DateTimeOffset earliestExpiry { get; set; } = DateTimeOffset.MaxValue;
+            public Dictionary<string, DateTimeOffset> Seen { get; } = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
         }
     }
 }

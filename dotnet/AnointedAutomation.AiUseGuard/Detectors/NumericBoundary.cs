@@ -2,13 +2,16 @@
 
 namespace AnointedAutomation.AiUseGuard.Detectors
 {
+    /// <summary>Shared boundaries for phone and Social Security number matches.</summary>
     internal static class NumericBoundary
     {
+        /// <summary>Rejects adjacent letters, digits or underscores and hyphens connecting the match to more digits.</summary>
         internal static bool IsClean(string text, int start, int length)
         {
             return HasCleanStart(text, start) && HasCleanEnd(text, start + length);
         }
 
+        /// <summary>Checks the character after the match and any digit following a hyphen.</summary>
         private static bool HasCleanEnd(string text, int end)
         {
             if (end < text.Length)
@@ -27,6 +30,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return true;
         }
 
+        /// <summary>Checks the character before the match and any digit preceding a hyphen.</summary>
         private static bool HasCleanStart(string text, int start)
         {
             if (start > 0)

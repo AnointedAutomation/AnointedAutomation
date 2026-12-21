@@ -28,14 +28,17 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// <summary>The verdict on one captcha token.</summary>
     public sealed class CaptchaResult
     {
-        /// <summary>Gets or sets whether the token passed (valid and, when a score exists, at or above the threshold).</summary>
-        public bool Success { get; set; }
+        /// <summary>Gets or sets a short reason when the token did not pass.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string? Reason { get; set; }
 
         /// <summary>Gets or sets the provider's score, when it gave one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public double? Score { get; set; }
 
-        /// <summary>Gets or sets a short reason when the token did not pass.</summary>
-        public string? Reason { get; set; }
+        /// <summary>Gets or sets whether the token passed (valid and, when a score exists, at or above the threshold).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public bool Success { get; set; }
     }
 
     /// <summary>Verifies captcha tokens server side.</summary>
@@ -57,17 +60,57 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <summary>The configuration section name.</summary>
         public const string SectionName = "Captcha";
 
+        /// <summary>Gets or sets the least score that passes when the provider returns one (reCAPTCHA v3, hCaptcha Enterprise).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public double MinScore { get; set; } = 0.5;
+
         /// <summary>Gets or sets the provider. Required.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public CaptchaProvider? Provider { get; set; }
 
         /// <summary>Gets or sets the provider's secret key. Required; load it from your secret store, never commit it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? SecretKey { get; set; }
 
-        /// <summary>Gets or sets the least score that passes when the provider returns one (reCAPTCHA v3, hCaptcha Enterprise).</summary>
-        public double MinScore { get; set; } = 0.5;
-
         /// <summary>Gets or sets an alternate verify URL (self-hosted proxy or tests); null uses the provider's official one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? VerifyUrl { get; set; }
+
+        /// <summary>
+        /// Gets the verify URL in effect.
+        /// </summary>
+        /// <returns>The override or the provider's official URL.</returns>
+        public string ResolveVerifyUrl()
+        {
+            if (!string.IsNullOrWhiteSpace(VerifyUrl))
+            {
+                return VerifyUrl;
+            }
+            CaptchaProvider provider = RequireProvider();
+            if (provider == CaptchaProvider.ReCaptchaV3)
+            {
+                return "https://www.google.com/recaptcha/api/siteverify";
+            }
+            if (provider == CaptchaProvider.Turnstile)
+            {
+                return "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+            }
+            return "https://api.hcaptcha.com/siteverify";
+        }
+
+        /// <summary>
+        /// Throws when the options cannot work.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">Thrown for missing values.</exception>
+        public void Validate()
+        {
+            _ = RequireProvider();
+            _ = RequireSecretKey();
+            if (MinScore < 0 || MinScore > 1)
+            {
+                throw new InvalidOperationException("Captcha MinScore must be between 0 and 1.");
+            }
+        }
 
         /// <summary>
         /// Returns the provider, throwing when it has not been set.
@@ -96,42 +139,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 throw new InvalidOperationException("Captcha SecretKey is not set.");
             }
             return key;
-        }
-
-        /// <summary>
-        /// Throws when the options cannot work.
-        /// </summary>
-        /// <exception cref="InvalidOperationException">Thrown for missing values.</exception>
-        public void Validate()
-        {
-            _ = RequireProvider();
-            _ = RequireSecretKey();
-            if (MinScore < 0 || MinScore > 1)
-            {
-                throw new InvalidOperationException("Captcha MinScore must be between 0 and 1.");
-            }
-        }
-
-        /// <summary>
-        /// Gets the verify URL in effect.
-        /// </summary>
-        /// <returns>The override or the provider's official URL.</returns>
-        public string ResolveVerifyUrl()
-        {
-            if (!string.IsNullOrWhiteSpace(VerifyUrl))
-            {
-                return VerifyUrl;
-            }
-            CaptchaProvider provider = RequireProvider();
-            if (provider == CaptchaProvider.ReCaptchaV3)
-            {
-                return "https://www.google.com/recaptcha/api/siteverify";
-            }
-            if (provider == CaptchaProvider.Turnstile)
-            {
-                return "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-            }
-            return "https://api.hcaptcha.com/siteverify";
         }
     }
 

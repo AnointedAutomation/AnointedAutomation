@@ -46,89 +46,61 @@ namespace AnointedAutomation.APIMiddleware.Security
             "https://ftp.afrinic.net/pub/stats/afrinic/delegated-afrinic-extended-latest"
         };
 
-        /// <summary>Gets or sets whether country blocking is enforced. Off by default.</summary>
-        public bool Enabled { get; set; }
-
-        /// <summary>Gets or sets Block or AllowOnly. Required when enabled.</summary>
-        public CountryBlockMode? Mode { get; set; }
-
-        /// <summary>Gets or sets the ISO 3166-1 alpha-2 codes the mode applies to.</summary>
-        public List<string> Countries { get; set; } = new List<string>();
-
-        /// <summary>Gets or sets what happens to a request whose country is unknown. Required when enabled.</summary>
-        public UnknownCountryAction? UnknownCountry { get; set; }
-
         /// <summary>Gets or sets whether loopback and private-network clients skip the check (they have no country).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool AllowPrivateAddresses { get; set; } = true;
 
-        /// <summary>Gets or sets whether the CF-IPCountry header is used when the direct peer is a trusted proxy that is also a Cloudflare edge address.</summary>
-        public bool UseCfIpCountryHeader { get; set; }
-
-        /// <summary>Gets or sets path prefixes (health checks, webhooks) that skip the check.</summary>
-        public List<string> ExemptPaths { get; set; } = new List<string>();
-
         /// <summary>Gets or sets how the client IP is found behind proxies.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public ClientIpOptions ClientIp { get; set; } = new ClientIpOptions();
 
-        /// <summary>Gets or sets whether the RIR files are downloaded and refreshed. Set false when you register your own <see cref="ICountryLookup"/>.</summary>
-        public bool DownloadRirData { get; set; } = true;
+        /// <summary>Gets or sets the ISO 3166-1 alpha-2 codes the mode applies to.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public List<string> Countries { get; set; } = new List<string>();
 
         /// <summary>
         /// Gets or sets the data URLs (RIR delegated extended format). Leave empty to use <see cref="RirDataUrls"/>;
         /// anything configured here REPLACES the defaults (the default list is not pre-populated because
         /// configuration binding would append to it).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public List<string> DataUrls { get; set; } = new List<string>();
 
-        /// <summary>
-        /// Gets the URLs in effect: the configured ones, or the five RIR files when none are configured.
-        /// </summary>
-        /// <returns>The URLs.</returns>
-        public List<string> ResolveDataUrls()
-        {
-            if (DataUrls == null || DataUrls.Count == 0)
-            {
-                return new List<string>(RirDataUrls);
-            }
-            return new List<string>(DataUrls);
-        }
+        /// <summary>Gets or sets whether the RIR files are downloaded and refreshed. Set false when you register your own <see cref="ICountryLookup"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        public bool DownloadRirData { get; set; } = true;
+
+        /// <summary>Gets or sets whether country blocking is enforced. Off by default.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public bool Enabled { get; set; }
+
+        /// <summary>Gets or sets path prefixes (health checks, webhooks) that skip the check.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public List<string> ExemptPaths { get; set; } = new List<string>();
+
+        /// <summary>Gets or sets Block or AllowOnly. Required when enabled.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public CountryBlockMode? Mode { get; set; }
 
         /// <summary>Gets or sets how often the data is refreshed once loaded.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
         public TimeSpan RefreshInterval { get; set; } = TimeSpan.FromDays(7);
 
-        /// <summary>Gets or sets how soon to retry while no data has loaded yet.</summary>
-        public TimeSpan RetryInterval { get; set; } = TimeSpan.FromMinutes(15);
-
         /// <summary>Gets or sets the timeout of one download (the files are several MB each).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
         public TimeSpan RefreshTimeout { get; set; } = TimeSpan.FromMinutes(2);
 
-        /// <summary>
-        /// Returns the mode, throwing when it has not been set.
-        /// </summary>
-        /// <returns>The mode.</returns>
-        /// <exception cref="InvalidOperationException">Thrown when the mode is not set.</exception>
-        internal CountryBlockMode RequireMode()
-        {
-            if (!Mode.HasValue)
-            {
-                throw new InvalidOperationException("CountryBlock is enabled but Mode is not set (Block or AllowOnly).");
-            }
-            return Mode.Value;
-        }
+        /// <summary>Gets or sets how soon to retry while no data has loaded yet.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
+        public TimeSpan RetryInterval { get; set; } = TimeSpan.FromMinutes(15);
 
-        /// <summary>
-        /// Returns the unknown-country action, throwing when it has not been set.
-        /// </summary>
-        /// <returns>The action.</returns>
-        /// <exception cref="InvalidOperationException">Thrown when the action is not set.</exception>
-        internal UnknownCountryAction RequireUnknownCountry()
-        {
-            if (!UnknownCountry.HasValue)
-            {
-                throw new InvalidOperationException("CountryBlock is enabled but UnknownCountry is not set (Block or Allow).");
-            }
-            return UnknownCountry.Value;
-        }
+        /// <summary>Gets or sets what happens to a request whose country is unknown. Required when enabled.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public UnknownCountryAction? UnknownCountry { get; set; }
+
+        /// <summary>Gets or sets whether the CF-IPCountry header is used when the direct peer is a trusted proxy that is also a Cloudflare edge address.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public bool UseCfIpCountryHeader { get; set; }
 
         /// <summary>
         /// Normalizes and returns the configured country codes.
@@ -150,6 +122,19 @@ namespace AnointedAutomation.APIMiddleware.Security
                 }
             }
             return set;
+        }
+
+        /// <summary>
+        /// Gets the URLs in effect: the configured ones, or the five RIR files when none are configured.
+        /// </summary>
+        /// <returns>The URLs.</returns>
+        public List<string> ResolveDataUrls()
+        {
+            if (DataUrls == null || DataUrls.Count == 0)
+            {
+                return new List<string>(RirDataUrls);
+            }
+            return new List<string>(DataUrls);
         }
 
         /// <summary>
@@ -191,6 +176,34 @@ namespace AnointedAutomation.APIMiddleware.Security
                     throw new InvalidOperationException("CountryBlock RefreshInterval, RetryInterval and RefreshTimeout must be positive.");
                 }
             }
+        }
+
+        /// <summary>
+        /// Returns the mode, throwing when it has not been set.
+        /// </summary>
+        /// <returns>The mode.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when the mode is not set.</exception>
+        internal CountryBlockMode RequireMode()
+        {
+            if (!Mode.HasValue)
+            {
+                throw new InvalidOperationException("CountryBlock is enabled but Mode is not set (Block or AllowOnly).");
+            }
+            return Mode.Value;
+        }
+
+        /// <summary>
+        /// Returns the unknown-country action, throwing when it has not been set.
+        /// </summary>
+        /// <returns>The action.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when the action is not set.</exception>
+        internal UnknownCountryAction RequireUnknownCountry()
+        {
+            if (!UnknownCountry.HasValue)
+            {
+                throw new InvalidOperationException("CountryBlock is enabled but UnknownCountry is not set (Block or Allow).");
+            }
+            return UnknownCountry.Value;
         }
     }
 }

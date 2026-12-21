@@ -21,7 +21,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
     /// Sequential collection with the other tests that read them.
     /// </summary>
     [Collection("Sequential")]
-    public class NonPublicAndTrustedProxyTests : IDisposable
+    public sealed class NonPublicAndTrustedProxyTests : IDisposable
     {
         private const string Header = "X-Real-IP";
         private const string PublicPeer = "203.0.113.7";

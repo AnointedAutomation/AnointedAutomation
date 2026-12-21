@@ -25,9 +25,6 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <summary>One "client IP header missing or malformed" warning per 5 minutes, with the count of the ones held back.</summary>
         internal static readonly WindowLogGate HeaderProblemThrottle = new WindowLogGate(TimeSpan.FromMinutes(5));
 
-        /// <summary>Gets Cloudflare's edge ranges as shipped with the package, the only peers whose CF-Connecting-IP is used by default.</summary>
-        public static IpNetworkList CloudflareEdge { get; } = IpNetworkList.Parse(IpProviderPresets.GetShippedRanges(IpProviderPresets.Cloudflare));
-
         /// <summary>
         /// The ranges that are never a public client: unspecified, loopback, shared (the RFC 6598 100.64.0.0/10 CGNAT
         /// space), private and link-local, IPv4 and IPv6. The only copy in the package: bot defense and the country
@@ -40,7 +37,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         };
 
         /// <summary><see cref="NonPublicRanges"/> parsed for matching.</summary>
-        private static readonly IpNetworkList NonPublicNetworks = IpNetworkList.Parse(NonPublicRanges);
+        private static readonly IpNetworkList ParsedNonPublicNetworks = IpNetworkList.Parse(NonPublicRanges);
 
         /// <summary>
         /// The filtered proxy list of each <see cref="ForwardedHeadersOptions"/> instance, parsed once instead of on
@@ -49,6 +46,54 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         private static readonly ConditionalWeakTable<ForwardedHeadersOptions, TrustedProxiesCache> TrustedProxiesByOptions =
             new ConditionalWeakTable<ForwardedHeadersOptions, TrustedProxiesCache>();
+
+        /// <summary>Gets Cloudflare's edge ranges as shipped with the package, the only peers whose CF-Connecting-IP is used by default.</summary>
+        public static IpNetworkList CloudflareEdge { get; } = IpNetworkList.Parse(IpProviderPresets.GetShippedRanges(IpProviderPresets.Cloudflare));
+
+        /// <summary>
+        /// Whether the address is loopback, shared (100.64.0.0/10), private, link-local or unspecified, so it is never
+        /// a public client.
+        /// </summary>
+        /// <param name="address">The address.</param>
+        /// <returns>True when the normalized address is in a non-public network.</returns>
+        public static bool IsNonPublic(IPAddress address)
+        {
+            return ParsedNonPublicNetworks.Contains(Normalize(address));
+        }
+
+        /// <summary>
+        /// Whether the direct peer is both a trusted proxy and a Cloudflare edge address, the only peer whose
+        /// Cloudflare headers (CF-Connecting-IP, CF-IPCountry) are believed. Any other proxy may pass a client's
+        /// forged copy through unchanged.
+        /// </summary>
+        /// <param name="context">The request.</param>
+        /// <param name="trustedProxies">The trusted proxies.</param>
+        /// <param name="cloudflareRanges">The Cloudflare edge ranges (for example a refreshed list).</param>
+        /// <returns>True when the peer is a trusted Cloudflare edge.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="cloudflareRanges"/> is null.</exception>
+        public static bool IsPeerCloudflare(HttpContext context, IpNetworkList? trustedProxies, IpNetworkList cloudflareRanges)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            ArgumentNullException.ThrowIfNull(cloudflareRanges);
+            IPAddress? peer = context.Connection.RemoteIpAddress;
+            return peer != null && IsPeerTrusted(context, trustedProxies) && cloudflareRanges.Contains(peer);
+        }
+
+        /// <summary>
+        /// Whether the direct peer is a trusted proxy. With <paramref name="trustedProxies"/> null, the proxies from
+        /// <see cref="ForwardedHeadersOptions.KnownProxies"/> and <see cref="ForwardedHeadersOptions.KnownIPNetworks"/> in
+        /// the request services decide, exactly as in <see cref="Resolve(HttpContext, IpNetworkList?, bool, IpNetworkList?, string?)"/>.
+        /// </summary>
+        /// <param name="context">The request.</param>
+        /// <param name="trustedProxies">The trusted proxies, or null to read the ASP.NET registration.</param>
+        /// <returns>True when the peer is trusted.</returns>
+        public static bool IsPeerTrusted(HttpContext context, IpNetworkList? trustedProxies)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            IPAddress? peer = context.Connection.RemoteIpAddress;
+            IpNetworkList? trusted = ResolveTrustedProxies(context, trustedProxies);
+            return peer != null && trusted != null && trusted.Contains(peer);
+        }
 
         /// <summary>
         /// Resolves the client IP. The direct peer is the answer unless it is a trusted proxy; then
@@ -149,6 +194,46 @@ namespace AnointedAutomation.APIMiddleware.Security
             return leftMost != null ? leftMost : peer;
         }
 
+        // A value the ASP.NET options system accepted but this parser cannot (a scope id, for example) is skipped:
+        // a bad proxy entry must not fail every request that reads a client IP. It is logged as a Warning naming the
+        // entry, so an operator whose proxy stopped being trusted can see why. The caller runs once per options
+        // instance (see TrustedProxiesByOptions), so the warning is not repeated per request.
+        internal static void AddIfValid(List<IpNetwork> networks, string text)
+        {
+            IpNetwork? parsed;
+            if (IpNetwork.TryParse(text, out parsed))
+            {
+                networks.Add(parsed);
+            }
+            else
+            {
+                LogMessage.Warning($"ClientIpResolver: the trusted proxy entry '{text}' registered in ForwardedHeadersOptions could not be parsed and is not trusted");
+            }
+        }
+
+        /// <summary>
+        /// Canonical form for keys: IPv4 mapped into IPv6 becomes IPv4 and an IPv6 scope id is dropped.
+        /// </summary>
+        /// <param name="address">The address, or null.</param>
+        /// <returns>The canonical address, or null.</returns>
+        [return: NotNullIfNotNull(nameof(address))]
+        internal static IPAddress? Normalize(IPAddress? address)
+        {
+            if (address == null)
+            {
+                return null;
+            }
+            if (address.IsIPv4MappedToIPv6)
+            {
+                return address.MapToIPv4();
+            }
+            if (address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0)
+            {
+                return new IPAddress(address.GetAddressBytes());
+            }
+            return address;
+        }
+
         /// <summary>
         /// Reads the client IP from the header the host's edge overwrites. The one implementation behind every client
         /// IP read when a header is named, so records and bans agree. Mapped IPv4 becomes plain IPv4, brackets, ports and
@@ -194,76 +279,65 @@ namespace AnointedAutomation.APIMiddleware.Security
         }
 
         /// <summary>
-        /// Whether the address is loopback, shared (100.64.0.0/10), private, link-local or unspecified, so it is never
-        /// a public client.
+        /// Parses one header entry, tolerating a port ("1.2.3.4:80", "[2001:db8::1]:80").
         /// </summary>
-        /// <param name="address">The address.</param>
-        /// <returns>True when the normalized address is in a non-public network.</returns>
-        public static bool IsNonPublic(IPAddress address)
+        /// <param name="text">The entry.</param>
+        /// <param name="address">The parsed address.</param>
+        /// <returns>True when parsed.</returns>
+        internal static bool TryParseEntry(string? text, [NotNullWhen(true)] out IPAddress? address)
         {
-            return NonPublicNetworks.Contains(Normalize(address));
-        }
-
-        /// <summary>
-        /// Canonical form for keys: IPv4 mapped into IPv6 becomes IPv4 and an IPv6 scope id is dropped.
-        /// </summary>
-        /// <param name="address">The address, or null.</param>
-        /// <returns>The canonical address, or null.</returns>
-        [return: NotNullIfNotNull(nameof(address))]
-        internal static IPAddress? Normalize(IPAddress? address)
-        {
-            if (address == null)
-            {
-                return null;
-            }
-            if (address.IsIPv4MappedToIPv6)
-            {
-                return address.MapToIPv4();
-            }
-            if (address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0)
-            {
-                return new IPAddress(address.GetAddressBytes());
-            }
-            return address;
-        }
-
-        /// <summary>
-        /// Parses one address, with an optional port or brackets, and nothing looser: a dotted IPv4 must have four
-        /// parts (so "1" or "127.1" are rejected) and a list is rejected.
-        /// </summary>
-        private static bool TryParseSingleAddress(string text, [NotNullWhen(true)] out IPAddress? address)
-        {
-            if (!TryParseEntry(text, out address))
+            address = null;
+            if (string.IsNullOrWhiteSpace(text))
             {
                 return false;
             }
-            if (address.AddressFamily == AddressFamily.InterNetwork)
+            string value = text.Trim();
+            if (value.StartsWith("[", StringComparison.Ordinal))
             {
-                string value = text.Trim();
-                int colon = value.IndexOf(':');
-                if (colon >= 0)
+                int close = value.IndexOf(']');
+                if (close < 0)
                 {
-                    value = value.Substring(0, colon);
+                    return false;
                 }
-                return value.Split('.').Length == 4;
+                value = value.Substring(1, close - 1);
             }
-            return true;
+            else
+            {
+                int firstColon = value.IndexOf(':');
+                if (firstColon >= 0 && firstColon == value.LastIndexOf(':'))
+                {
+                    value = value.Substring(0, firstColon);
+                }
+            }
+            return IPAddress.TryParse(value, out address);
         }
 
-        /// <summary>
-        /// Whether the direct peer is a trusted proxy. With <paramref name="trustedProxies"/> null, the proxies from
-        /// <see cref="ForwardedHeadersOptions.KnownProxies"/> and <see cref="ForwardedHeadersOptions.KnownIPNetworks"/> in
-        /// the request services decide, exactly as in <see cref="Resolve(HttpContext, IpNetworkList?, bool, IpNetworkList?, string?)"/>.
-        /// </summary>
-        /// <param name="context">The request.</param>
-        /// <param name="trustedProxies">The trusted proxies, or null to read the ASP.NET registration.</param>
-        /// <returns>True when the peer is trusted.</returns>
-        public static bool IsPeerTrusted(HttpContext context, IpNetworkList? trustedProxies)
+        // Builds the filtered proxy list for one ForwardedHeadersOptions instance (see <see cref="TrustedProxiesFromServices"/>).
+        private static TrustedProxiesCache BuildTrustedProxies(ForwardedHeadersOptions options)
         {
-            ArgumentNullException.ThrowIfNull(context);
-            IPAddress? peer = context.Connection.RemoteIpAddress;
-            IpNetworkList? trusted = ResolveTrustedProxies(context, trustedProxies);
-            return peer != null && trusted != null && trusted.Contains(peer);
+            List<IpNetwork> networks = new List<IpNetwork>();
+            foreach (IPAddress proxy in options.KnownProxies)
+            {
+                if (!IsFrameworkLoopbackDefault(proxy))
+                {
+                    AddIfValid(networks, proxy.ToString());
+                }
+            }
+            foreach (System.Net.IPNetwork network in options.KnownIPNetworks)
+            {
+                if (!IsFrameworkLoopbackDefault(network.BaseAddress))
+                {
+                    AddIfValid(networks, network.BaseAddress.ToString() + "/" + network.PrefixLength);
+                }
+            }
+            return new TrustedProxiesCache(networks.Count == 0 ? null : new IpNetworkList(networks));
+        }
+
+        // The two loopback entries ForwardedHeadersOptions starts with (127.0.0.1/8 and ::1/128).
+        private static bool IsFrameworkLoopbackDefault(IPAddress address)
+        {
+            IPAddress normalized = Normalize(address);
+            return normalized.Equals(IPAddress.Loopback) || normalized.Equals(IPAddress.IPv6Loopback);
         }
 
         /// <summary>
@@ -317,25 +391,27 @@ namespace AnointedAutomation.APIMiddleware.Security
             return TrustedProxiesByOptions.GetValue(options, BuildTrustedProxies).Networks;
         }
 
-        // Builds the filtered proxy list for one ForwardedHeadersOptions instance (see <see cref="TrustedProxiesFromServices"/>).
-        private static TrustedProxiesCache BuildTrustedProxies(ForwardedHeadersOptions options)
+        /// <summary>
+        /// Parses one address, with an optional port or brackets, and nothing looser: a dotted IPv4 must have four
+        /// parts (so "1" or "127.1" are rejected) and a list is rejected.
+        /// </summary>
+        private static bool TryParseSingleAddress(string text, [NotNullWhen(true)] out IPAddress? address)
         {
-            List<IpNetwork> networks = new List<IpNetwork>();
-            foreach (IPAddress proxy in options.KnownProxies)
+            if (!TryParseEntry(text, out address))
             {
-                if (!IsFrameworkLoopbackDefault(proxy))
-                {
-                    AddIfValid(networks, proxy.ToString());
-                }
+                return false;
             }
-            foreach (System.Net.IPNetwork network in options.KnownIPNetworks)
+            if (address.AddressFamily == AddressFamily.InterNetwork)
             {
-                if (!IsFrameworkLoopbackDefault(network.BaseAddress))
+                string value = text.Trim();
+                int colon = value.IndexOf(':');
+                if (colon >= 0)
                 {
-                    AddIfValid(networks, network.BaseAddress.ToString() + "/" + network.PrefixLength);
+                    value = value.Substring(0, colon);
                 }
+                return value.Split('.').Length == 4;
             }
-            return new TrustedProxiesCache(networks.Count == 0 ? null : new IpNetworkList(networks));
+            return true;
         }
 
         // The cached answer for one options instance; null networks means no proxy was added beyond the defaults.
@@ -347,82 +423,6 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
 
             public IpNetworkList? Networks { get; }
-        }
-
-        // A value the ASP.NET options system accepted but this parser cannot (a scope id, for example) is skipped:
-        // a bad proxy entry must not fail every request that reads a client IP. It is logged as a Warning naming the
-        // entry, so an operator whose proxy stopped being trusted can see why. The caller runs once per options
-        // instance (see TrustedProxiesByOptions), so the warning is not repeated per request.
-        internal static void AddIfValid(List<IpNetwork> networks, string text)
-        {
-            IpNetwork? parsed;
-            if (IpNetwork.TryParse(text, out parsed))
-            {
-                networks.Add(parsed);
-            }
-            else
-            {
-                LogMessage.Warning($"ClientIpResolver: the trusted proxy entry '{text}' registered in ForwardedHeadersOptions could not be parsed and is not trusted");
-            }
-        }
-
-        // The two loopback entries ForwardedHeadersOptions starts with (127.0.0.1/8 and ::1/128).
-        private static bool IsFrameworkLoopbackDefault(IPAddress address)
-        {
-            IPAddress normalized = Normalize(address);
-            return normalized.Equals(IPAddress.Loopback) || normalized.Equals(IPAddress.IPv6Loopback);
-        }
-
-        /// <summary>
-        /// Whether the direct peer is both a trusted proxy and a Cloudflare edge address, the only peer whose
-        /// Cloudflare headers (CF-Connecting-IP, CF-IPCountry) are believed. Any other proxy may pass a client's
-        /// forged copy through unchanged.
-        /// </summary>
-        /// <param name="context">The request.</param>
-        /// <param name="trustedProxies">The trusted proxies.</param>
-        /// <param name="cloudflareRanges">The Cloudflare edge ranges (for example a refreshed list).</param>
-        /// <returns>True when the peer is a trusted Cloudflare edge.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="cloudflareRanges"/> is null.</exception>
-        public static bool IsPeerCloudflare(HttpContext context, IpNetworkList? trustedProxies, IpNetworkList cloudflareRanges)
-        {
-            ArgumentNullException.ThrowIfNull(context);
-            ArgumentNullException.ThrowIfNull(cloudflareRanges);
-            IPAddress? peer = context.Connection.RemoteIpAddress;
-            return peer != null && IsPeerTrusted(context, trustedProxies) && cloudflareRanges.Contains(peer);
-        }
-
-        /// <summary>
-        /// Parses one header entry, tolerating a port ("1.2.3.4:80", "[2001:db8::1]:80").
-        /// </summary>
-        /// <param name="text">The entry.</param>
-        /// <param name="address">The parsed address.</param>
-        /// <returns>True when parsed.</returns>
-        internal static bool TryParseEntry(string? text, [NotNullWhen(true)] out IPAddress? address)
-        {
-            address = null;
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                return false;
-            }
-            string value = text.Trim();
-            if (value.StartsWith("[", StringComparison.Ordinal))
-            {
-                int close = value.IndexOf(']');
-                if (close < 0)
-                {
-                    return false;
-                }
-                value = value.Substring(1, close - 1);
-            }
-            else
-            {
-                int firstColon = value.IndexOf(':');
-                if (firstColon >= 0 && firstColon == value.LastIndexOf(':'))
-                {
-                    value = value.Substring(0, firstColon);
-                }
-            }
-            return IPAddress.TryParse(value, out address);
         }
     }
 }

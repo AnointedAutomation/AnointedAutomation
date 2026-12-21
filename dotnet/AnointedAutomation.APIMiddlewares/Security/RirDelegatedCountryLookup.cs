@@ -253,16 +253,16 @@ namespace AnointedAutomation.APIMiddleware.Security
 
         private struct V4
         {
-            public uint Start;
-            public uint End;
             public ushort Country;
+            public uint End;
+            public uint Start;
         }
 
         private struct V6
         {
-            public UInt128 Start;
-            public UInt128 End;
             public ushort Country;
+            public UInt128 End;
+            public UInt128 Start;
         }
     }
 }

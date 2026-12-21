@@ -27,41 +27,21 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             RawValue = rawValue;
         }
 
-        /// <summary>The signature label.</summary>
-        public string Label { get; }
-
         /// <summary>The covered component identifiers as written, for example <c>@authority</c> or <c>"content-digest";sf</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> Components { get; }
 
+        /// <summary>The signature label.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Label { get; }
+
         /// <summary>The signature parameters (created, expires, keyid, alg, nonce and so on).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyDictionary<string, string> Parameters { get; }
 
         /// <summary>The serialized inner list plus parameters, used verbatim for <c>@signature-params</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string RawValue { get; }
-
-        /// <summary>Reads one parameter, or null when it is absent.</summary>
-        /// <param name="name">The parameter name (case-insensitive).</param>
-        /// <returns>The parameter value, or null. A bare parameter returns an empty string.</returns>
-        public string? Parameter(string name)
-        {
-            string? value;
-            return Parameters.TryGetValue(name, out value) ? value : null;
-        }
-
-        /// <summary>Whether the covered components include a component name, ignoring any parameters.</summary>
-        /// <param name="name">The component name, for example @authority.</param>
-        /// <returns>True when covered.</returns>
-        public bool Covers(string name)
-        {
-            foreach (string component in Components)
-            {
-                if (string.Equals(ComponentName(component), name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
 
         /// <summary>Strips quotes and parameters from a component identifier, so <c>"content-digest";sf</c> becomes <c>content-digest</c>.</summary>
         /// <param name="component">The identifier as written.</param>
@@ -80,6 +60,30 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             int semicolon = value.IndexOf(';');
             return semicolon < 0 ? value.Trim() : value.Substring(0, semicolon).Trim();
         }
+
+        /// <summary>Whether the covered components include a component name, ignoring any parameters.</summary>
+        /// <param name="name">The component name, for example @authority.</param>
+        /// <returns>True when covered.</returns>
+        public bool Covers(string name)
+        {
+            foreach (string component in Components)
+            {
+                if (string.Equals(ComponentName(component), name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Reads one parameter, or null when it is absent.</summary>
+        /// <param name="name">The parameter name (case-insensitive).</param>
+        /// <returns>The parameter value, or null. A bare parameter returns an empty string.</returns>
+        public string? Parameter(string name)
+        {
+            string? value;
+            return Parameters.TryGetValue(name, out value) ? value : null;
+        }
     }
 
     /// <summary>
@@ -89,7 +93,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     /// </summary>
     public static class WebBotAuthSignatureParser
     {
-
         /// <summary>
         /// Builds the RFC 9421 signature base for one signature input: one line per covered component, then the
         /// <c>@signature-params</c> line.
@@ -162,6 +165,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             return uri.GetLeftPart(UriPartial.Authority);
         }
+
         /// <summary>Parses a Signature-Input header into its labelled signatures.</summary>
         /// <param name="header">The Signature-Input header value.</param>
         /// <returns>The parsed inputs, in header order.</returns>

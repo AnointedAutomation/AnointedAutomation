@@ -21,12 +21,12 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public sealed class IpAllowlistState
     {
+        private readonly HashSet<string> _allowProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly IpNetworkList _configured;
         private readonly IpNetworkList _configuredProxies;
-        private readonly HashSet<string> _allowProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _proxyProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private readonly ConcurrentDictionary<string, IpNetworkList> _lists = new ConcurrentDictionary<string, IpNetworkList>(StringComparer.OrdinalIgnoreCase);
         private readonly object _gate = new object();
+        private readonly ConcurrentDictionary<string, IpNetworkList> _lists = new ConcurrentDictionary<string, IpNetworkList>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _proxyProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private IpNetworkList _trusted;
 
         /// <summary>
@@ -46,18 +46,6 @@ namespace AnointedAutomation.APIMiddleware.Security
             _trusted = BuildTrusted();
         }
 
-        /// <summary>Gets the options.</summary>
-        public IpAllowlistOptions Options { get; }
-
-        /// <summary>Gets the path exemptions.</summary>
-        public PathExemptions Exemptions { get; }
-
-        /// <summary>Gets the current trusted proxies (configured entries plus the current trusted provider ranges).</summary>
-        public IpNetworkList TrustedProxies
-        {
-            get { return Volatile.Read(ref _trusted); }
-        }
-
         /// <summary>
         /// Gets the Cloudflare edge ranges used to decide whether CF-Connecting-IP is believed: the refreshed
         /// Cloudflare list when the Cloudflare preset is in use here, otherwise the ranges shipped with the package.
@@ -75,10 +63,24 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
         }
 
+        /// <summary>Gets the path exemptions.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public PathExemptions Exemptions { get; }
+
+        /// <summary>Gets the options.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public IpAllowlistOptions Options { get; }
+
         /// <summary>Gets the names of every provider preset in use (allowed or trusted as proxy), the ones a refresh covers.</summary>
         public IReadOnlyCollection<string> ProviderNames
         {
             get { return new List<string>(_lists.Keys); }
+        }
+
+        /// <summary>Gets the current trusted proxies (configured entries plus the current trusted provider ranges).</summary>
+        public IpNetworkList TrustedProxies
+        {
+            get { return Volatile.Read(ref _trusted); }
         }
 
         /// <summary>
@@ -106,6 +108,17 @@ namespace AnointedAutomation.APIMiddleware.Security
         }
 
         /// <summary>
+        /// Gets how many ranges a provider currently holds.
+        /// </summary>
+        /// <param name="providerName">The preset name.</param>
+        /// <returns>The count, or 0 when the provider is not in use.</returns>
+        public int GetProviderRangeCount(string providerName)
+        {
+            IpNetworkList? list;
+            return _lists.TryGetValue(providerName, out list) ? list.Count : 0;
+        }
+
+        /// <summary>
         /// Replaces a provider's ranges with a refreshed, fully validated list.
         /// </summary>
         /// <param name="providerName">The preset name.</param>
@@ -129,17 +142,6 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
         }
 
-        /// <summary>
-        /// Gets how many ranges a provider currently holds.
-        /// </summary>
-        /// <param name="providerName">The preset name.</param>
-        /// <returns>The count, or 0 when the provider is not in use.</returns>
-        public int GetProviderRangeCount(string providerName)
-        {
-            IpNetworkList? list;
-            return _lists.TryGetValue(providerName, out list) ? list.Count : 0;
-        }
-
         private void AddProviders(List<string>? providers, HashSet<string> target)
         {
             if (providers == null)
@@ -154,11 +156,6 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
         }
 
-        private void RebuildTrusted()
-        {
-            Volatile.Write(ref _trusted, BuildTrusted());
-        }
-
         private IpNetworkList BuildTrusted()
         {
             List<IpNetwork> all = new List<IpNetwork>();
@@ -168,6 +165,11 @@ namespace AnointedAutomation.APIMiddleware.Security
                 all.AddRange(_lists[name].All);
             }
             return new IpNetworkList(all);
+        }
+
+        private void RebuildTrusted()
+        {
+            Volatile.Write(ref _trusted, BuildTrusted());
         }
     }
 }

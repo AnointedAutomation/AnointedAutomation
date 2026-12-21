@@ -13,7 +13,7 @@ using System.Linq;
 namespace AnointedAutomation.APIMiddlewares.Tests.Objects
 {
     [Collection("Sequential")]
-    public class IPBlacklistTests : IDisposable
+    public sealed class IPBlacklistTests : IDisposable
     {
         public IPBlacklistTests()
         {

@@ -20,7 +20,7 @@ using Microsoft.AspNetCore.Routing;
 namespace AnointedAutomation.APIMiddlewares.Tests.Utility
 {
     [Collection("Sequential")]
-    public class APIUtilityTests : IDisposable
+    public sealed class APIUtilityTests : IDisposable
     {
         public APIUtilityTests()
         {

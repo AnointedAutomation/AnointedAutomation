@@ -36,15 +36,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// </summary>
     public sealed class HoneypotMatcher
     {
-        private static readonly string[] SecretsNames = { ".env*", ".git", ".aws", ".svn", ".vscode", ".DS_Store" };
-        private static readonly string[] WordPressPaths = { "/wp-admin", "/wp-login.php", "/xmlrpc.php", "/wp-content", "/wp-includes" };
-        private static readonly string[] WordPressNames = { "wlwmanifest.xml" };
-        private static readonly string[] PhpPaths = { "/phpmyadmin", "/cgi-bin" };
         private static readonly string[] PhpNames = { "info.php", "phpinfo.php", "style.php", "zwso.php" };
+        private static readonly string[] PhpPaths = { "/phpmyadmin", "/cgi-bin" };
         private static readonly string[] ReconPaths = { "/actuator", "/debug/default/view", "/v2/_catalog", "/ecp", "/server-status" };
+        private static readonly string[] SecretsNames = { ".env*", ".git", ".aws", ".svn", ".vscode", ".DS_Store" };
+        private static readonly string[] WordPressNames = { "wlwmanifest.xml" };
+        private static readonly string[] WordPressPaths = { "/wp-admin", "/wp-login.php", "/xmlrpc.php", "/wp-content", "/wp-includes" };
+        private readonly PathExemptions _exclude;
 
         private readonly List<Rule> _rules = new List<Rule>();
-        private readonly PathExemptions _exclude;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="HoneypotMatcher"/> class.
@@ -98,9 +98,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private sealed class Rule
         {
-            private readonly PathExemptions _paths;
-            private readonly HashSet<string> _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             private readonly List<string> _namePrefixes = new List<string>();
+            private readonly HashSet<string> _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            private readonly PathExemptions _paths;
 
             public Rule(HoneypotCategory category, IEnumerable<string>? paths, IEnumerable<string>? names)
             {
