@@ -2,8 +2,9 @@
 
 ## 1.0.0 (unreleased)
 
-Breaking constructor changes require recompilation. The serialized fields and chat frame layout are unchanged.
+Breaking API changes require recompilation. The serialized fields and chat frame layout are unchanged.
 
+- In `TryOpenMediaFragment`, group the five header arguments into `new MediaFragmentHeader(track, flags, frameId, fragmentIndex, fragmentCount)`.
 - In `ChatDeviceBundle`, replace the three consecutive signed prekey arguments with `new ChatSignedPrekey(signedPrekeyId, signedPrekey, signedPrekeySignature)`.
 - In `ChatReport`, keep the reporter first and pass `new ChatMessageOrigin(senderUserId, senderDeviceId, messageId, serverTimeMs)` next. Keep the remaining four arguments in order.
 - Both input structs hold references until the receiving constructor copies the byte arrays. Construct them at the call site.

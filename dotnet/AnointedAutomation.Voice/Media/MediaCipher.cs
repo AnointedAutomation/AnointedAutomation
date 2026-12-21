@@ -238,29 +238,20 @@ namespace AnointedAutomation.Voice.Media
         /// </summary>
         /// <param name="sealedFragment"><c>[streamId u32][ciphertext][tag 16]</c>.</param>
         /// <param name="senderUserId">The sender the server stamped on the frame.</param>
-        /// <param name="track">1 for camera video, 2 for screen share.</param>
-        /// <param name="flags">Only bit 0 (key frame) may be set.</param>
-        /// <param name="frameId">The frame id from the media header.</param>
-        /// <param name="fragmentIndex">This fragment's index.</param>
-        /// <param name="fragmentCount">The frame's fragment count.</param>
+        /// <param name="metadata">The five fields from the media header.</param>
         /// <param name="plainFragment">The destination for the plain fragment.</param>
         /// <param name="length">The plain fragment length when it authenticates.</param>
         /// <returns>True when the fragment authenticates.</returns>
-        public bool TryOpenMediaFragment(ReadOnlySpan<byte> sealedFragment, string senderUserId, byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount, Span<byte> plainFragment, out int length)
+        public bool TryOpenMediaFragment(ReadOnlySpan<byte> sealedFragment, string senderUserId, MediaFragmentHeader metadata, Span<byte> plainFragment, out int length)
         {
+            (byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount) = metadata;
             length = 0;
             if (_disposed || !IsValidHeader(track, flags, fragmentIndex, fragmentCount) || !VoiceProtocol.IsValidId(senderUserId))
             {
                 return false;
             }
 
-            if (sealedFragment.Length < StreamIdSize + 1 + TagSize)
-            {
-                return false;
-            }
-
-            int plainLength = sealedFragment.Length - StreamIdSize - TagSize;
-            if (plainLength > MaxPlainFragmentBytes || plainFragment.Length < plainLength)
+            if (!TryGetPlainLength(sealedFragment.Length, plainFragment.Length, out int plainLength))
             {
                 return false;
             }
@@ -389,6 +380,22 @@ namespace AnointedAutomation.Voice.Media
                 CryptographicOperations.ZeroMemory(senderId);
                 CryptographicOperations.ZeroMemory(info);
             }
+        }
+
+        private static bool TryGetPlainLength(int sealedLength, int capacity, out int plainLength)
+        {
+            if (sealedLength < StreamIdSize + 1 + TagSize)
+            {
+                plainLength = 0;
+                return false;
+            }
+
+            plainLength = sealedLength - StreamIdSize - TagSize;
+            if (plainLength > MaxPlainFragmentBytes || capacity < plainLength)
+            {
+                return false;
+            }
+            return true;
         }
 
         private static void WriteHeader(Span<byte> header, byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount)

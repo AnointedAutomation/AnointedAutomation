@@ -215,7 +215,8 @@ namespace AnointedAutomation.Voice
             {
                 try
                 {
-                    while (true)
+                    bool keepReading = true;
+                    while (keepReading)
                     {
                         idle.CancelAfter(_options.IdleTimeout);
                         if (!await VoiceProtocol.ReadExactAsync(_stream, header, 0, VoiceProtocol.HeaderSize, idle.Token).ConfigureAwait(false))
@@ -233,7 +234,6 @@ namespace AnointedAutomation.Voice
                         {
                             return;
                         }
-                        bool keepReading;
                         switch (type)
                         {
                             case VoiceFrameType.Ping:
@@ -246,10 +246,6 @@ namespace AnointedAutomation.Voice
                             default:
                                 keepReading = ForwardAudio(room, frameBucket, byteBucket, payload, length, ref violations);
                                 break;
-                        }
-                        if (!keepReading)
-                        {
-                            return;
                         }
                     }
                 }

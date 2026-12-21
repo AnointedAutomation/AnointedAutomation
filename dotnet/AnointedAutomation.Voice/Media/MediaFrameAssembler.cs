@@ -95,7 +95,7 @@ namespace AnointedAutomation.Voice.Media
 
                 MediaCipher cipher = CipherForLocked(sender, streamId);
                 byte[] plain = new byte[sealedFragment.Length - MediaCipher.StreamIdSize - MediaCipher.TagSize];
-                if (!cipher.TryOpenMediaFragment(sealedFragment, sender, frameTrack, flags, frameNumber, fragmentIndex, fragmentCount, plain, out int plainLength))
+                if (!cipher.TryOpenMediaFragment(sealedFragment, sender, new MediaFragmentHeader(frameTrack, flags, frameNumber, fragmentIndex, fragmentCount), plain, out int plainLength))
                 {
                     CryptographicOperations.ZeroMemory(plain);
                     return false;
