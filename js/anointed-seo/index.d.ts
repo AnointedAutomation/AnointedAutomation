@@ -628,7 +628,7 @@ export function logError(id: string, message: string, cause?: unknown): void;
 export const WellKnownPaths: {
   readonly securityTxt: "/.well-known/security.txt";
   readonly securityTxtContentType: "text/plain; charset=utf-8";
-  readonly changePassword: "/.well-known/change-password";
+  readonly changePassword: `/.well-known/change-password`;
   readonly apiCatalog: "/.well-known/api-catalog";
   readonly apiCatalogContentType: string;
 };

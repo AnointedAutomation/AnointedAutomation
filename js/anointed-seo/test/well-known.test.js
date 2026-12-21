@@ -176,6 +176,17 @@ test("ChangePassword_TargetIsWellKnown_Throws", () => {
   assert.throws(() => new ChangePasswordRedirect(WellKnownPaths.changePassword, 302), TypeError);
 });
 
+test("ChangePassword_SelfTargetInOtherForms_Throws", () => {
+  // Proves every other form of the well-known URL is refused too: trailing slash, query and an absolute URL on its path.
+  assert.throws(() => new ChangePasswordRedirect("/.well-known/change-password/", 302), TypeError);
+  assert.throws(() => new ChangePasswordRedirect("/.well-known/change-password?next=/home", 302), TypeError);
+  assert.throws(() => new ChangePasswordRedirect("https://example.com/.well-known/change-password", 302), TypeError);
+  assert.throws(
+    () => new ChangePasswordRedirect("https://example.com/.well-known/change-password/?from=email", 303),
+    TypeError,
+  );
+});
+
 test("ChangePassword_RelativeAndAbsoluteTargets_Accepted", () => {
   // Proves a site path and an absolute https URL are both accepted.
   assert.equal(new ChangePasswordRedirect("/account/password", 302).location, "/account/password");

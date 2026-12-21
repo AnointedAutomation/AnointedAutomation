@@ -8,15 +8,21 @@ import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
  * security.txt by RFC 9116 (permanent, IETF), change-password by the W3C "A Well-Known URL for Changing Passwords"
  * (provisional, W3C) and api-catalog by RFC 9727 (permanent, IETF).
  */
+/**
+ * The directory every discovery file sits in, so each path is written in one place and a path cannot drift from the
+ * others.
+ */
+const WELL_KNOWN_PREFIX = "/.well-known/";
+
 export const WellKnownPaths = Object.freeze({
   /** The path of the security contact file (RFC 9116 section 3). */
-  securityTxt: "/.well-known/security.txt",
+  securityTxt: WELL_KNOWN_PREFIX + "security.txt",
   /** The media type to serve security.txt with (RFC 9116 section 3). */
   securityTxtContentType: "text/plain; charset=utf-8",
   /** The path a client calls to change the password (W3C, provisional). */
-  changePassword: "/.well-known/change-password",
+  changePassword: WELL_KNOWN_PREFIX + "change-password",
   /** The path of the API catalog (RFC 9727 section 3). */
-  apiCatalog: "/.well-known/api-catalog",
+  apiCatalog: WELL_KNOWN_PREFIX + "api-catalog",
   /**
    * The media type to serve the API catalog with, including the profile parameter RFC 9727 section 3 asks for, so the
    * serving layer can pass it as the Content-Type header unchanged.
@@ -424,8 +430,10 @@ export class ChangePasswordRedirect {
     if (!absolute && !siteRelative) {
       throw new TypeError(`A target must be an absolute https URL or a site path starting with one slash: ${target}`);
     }
-    if (target === WellKnownPaths.changePassword) {
-      throw new TypeError("The well-known path cannot point at itself; point it at the real change-password page.");
+    if (isSelfTarget(target)) {
+      throw new TypeError(
+        "The well-known path cannot point at itself, in any of its forms; point it at the real change-password page.",
+      );
     }
     this.path = WellKnownPaths.changePassword;
     this.location = target;
@@ -585,6 +593,36 @@ export class ApiCatalog {
 
 function hrefArray(href) {
   return [{ href }];
+}
+
+/**
+ * Tells whether a target names this well-known URL itself. The W3C specification says the well-known URL must not host
+ * the page, so the exact path, the same path with a trailing slash or a query, and an absolute https URL whose path is
+ * that path are all refused.
+ * @param {string} target The target, already checked as an https URL or a site path.
+ * @returns {boolean} True when the target resolves to the well-known path.
+ */
+function isSelfTarget(target) {
+  let path;
+  if (isHttps(target)) {
+    let parsed;
+    try {
+      parsed = new URL(target);
+    } catch {
+      throw new TypeError(`A target must be an absolute https URL or a site path starting with one slash: ${target}`);
+    }
+    path = parsed.pathname;
+  } else {
+    path = target;
+  }
+  const cut = path.search(/[?#]/);
+  if (cut >= 0) {
+    path = path.slice(0, cut);
+  }
+  while (path.endsWith("/")) {
+    path = path.slice(0, -1);
+  }
+  return path === WellKnownPaths.changePassword;
 }
 
 function insecureHref(member, value, page) {

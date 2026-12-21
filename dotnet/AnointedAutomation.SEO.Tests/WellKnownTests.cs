@@ -294,6 +294,23 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         /// <summary>
+        /// Proves that every other form of the well-known URL is refused as a target too: a trailing slash, a query
+        /// string, and an absolute https URL whose path is the well-known path, so a target never redirects back to
+        /// itself.
+        /// </summary>
+        [Fact]
+        public void ChangePassword_SelfTargetInOtherForms_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new ChangePasswordRedirect("/.well-known/change-password/", 302));
+            Assert.Throws<ArgumentException>(
+                () => new ChangePasswordRedirect("/.well-known/change-password?next=/home", 302));
+            Assert.Throws<ArgumentException>(
+                () => new ChangePasswordRedirect("https://example.com/.well-known/change-password", 302));
+            Assert.Throws<ArgumentException>(
+                () => new ChangePasswordRedirect("https://example.com/.well-known/change-password/?from=email", 303));
+        }
+
+        /// <summary>
         /// Proves that a site-relative path and an absolute https URL are both accepted, so a site can point at its own
         /// page or at a page on the account provider's host.
         /// </summary>
