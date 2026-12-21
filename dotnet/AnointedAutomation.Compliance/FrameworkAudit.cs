@@ -65,12 +65,9 @@ namespace AnointedAutomation.Compliance
         private static void EnsureCoverage(IReadOnlyList<FrameworkControlDefinition> catalog, IReadOnlyList<IComplianceCollector> collectors)
         {
             HashSet<string> covered = new HashSet<string>(StringComparer.Ordinal);
-            foreach (IComplianceCollector collector in collectors)
+            if (collectors.Where(c => !covered.Add(c.ControlId)).Any())
             {
-                if (!covered.Add(collector.ControlId))
-                {
-                    throw new InvalidOperationException("More than one collector covers control " + collector.ControlId + ".");
-                }
+                throw new InvalidOperationException("More than one collector covers control " + collectors.First(c => !covered.Add(c.ControlId)).ControlId + ".");
             }
 
             if (covered.Count != catalog.Count)
@@ -79,12 +76,9 @@ namespace AnointedAutomation.Compliance
                     "The collectors cover " + covered.Count + " control(s) but the catalog holds " + catalog.Count + ".");
             }
 
-            foreach (FrameworkControlDefinition definition in catalog)
+            if (catalog.Where(definition => !covered.Contains(definition.Id)).Any())
             {
-                if (!covered.Contains(definition.Id))
-                {
-                    throw new InvalidOperationException("No collector covers control " + definition.Id + ".");
-                }
+                throw new InvalidOperationException("No collector covers control " + catalog.Where(definition => !covered.Contains(definition.Id)).First().Id + ".");
             }
         }
     }

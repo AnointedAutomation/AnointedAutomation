@@ -98,20 +98,16 @@ namespace AnointedAutomation.Compliance
         /// <returns>The finding.</returns>
         protected Finding AtFirstPersonalData(FindingSeverity severity, string message)
         {
-            foreach (DetectedField field in Scan.DetectedFields)
+            var firstNonTestField = Scan.DetectedFields.Where(f => !IsTestSource(f.FilePath)).FirstOrDefault();
+            if (firstNonTestField != null)
             {
-                if (!IsTestSource(field.FilePath))
-                {
-                    return InFile(field.FilePath, field.line, severity, message);
-                }
+                return InFile(firstNonTestField.FilePath, firstNonTestField.line, severity, message);
             }
 
-            foreach (ScannedFile file in Scan.CodeFiles())
+            var firstNonTestFile = Scan.CodeFiles().Where(f => !IsTestSource(f.Path)).FirstOrDefault();
+            if (firstNonTestFile != null)
             {
-                if (!IsTestSource(file.Path))
-                {
-                    return InFile(file.Path, 1, severity, message);
-                }
+                return InFile(firstNonTestFile.Path, 1, severity, message);
             }
 
             return At(severity, message, null);
@@ -163,7 +159,7 @@ namespace AnointedAutomation.Compliance
         /// Marks a control as needing a document or attestation a person must supply.
         /// </summary>
         /// <param name="result">The result to fill.</param>
-        protected void NeedsHuman(ControlResult result)
+        protected static void NeedsHuman(ControlResult result)
         {
             result.status = ControlStatus.NeedsHumanEvidence;
         }
@@ -173,7 +169,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="reason">Why the control does not apply.</param>
-        protected void NotApplicable(ControlResult result, string reason)
+        protected static void NotApplicable(ControlResult result, string reason)
         {
             result.status = ControlStatus.NotApplicable;
             result.Evidence.Add(new EvidenceItem
@@ -190,7 +186,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="description">What the evidence shows.</param>
-        protected void Pass(ControlResult result, string description)
+        protected static void Pass(ControlResult result, string description)
         {
             result.status = ControlStatus.Pass;
             result.Evidence.Add(new EvidenceItem
@@ -209,7 +205,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="description">What the evidence shows.</param>
         /// <param name="filePath">The repository relative path of the file.</param>
         /// <param name="line">The one based line, or 0 for the whole file.</param>
-        protected void Pass(ControlResult result, string description, string filePath, int line)
+        protected static void Pass(ControlResult result, string description, string filePath, int line)
         {
             result.status = ControlStatus.Pass;
             result.Evidence.Add(new EvidenceItem
