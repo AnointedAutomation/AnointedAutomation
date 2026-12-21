@@ -80,7 +80,7 @@ Quantity speed = new Quantity(100.0, Units.Meter) / new Quantity(10.0, Units.Sec
 
 ### AnointedAutomation.Firecrawl 1.0.1
 
-Typed Firecrawl v2 client for deterministic product extraction and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries. No dependencies.
+Typed Firecrawl v2 client for deterministic product extraction and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.Firecrawl`
