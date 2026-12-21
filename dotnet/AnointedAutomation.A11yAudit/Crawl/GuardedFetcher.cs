@@ -38,15 +38,19 @@ namespace AnointedAutomation.A11yAudit.Crawl
         }
 
         /// <summary>The body bytes as the transport read them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public byte[] Body { get; }
 
         /// <summary>The content type, or null.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? ContentType { get; }
 
         /// <summary>The redirect target, or null.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Location { get; }
 
         /// <summary>The HTTP status.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int statusCode { get; }
     }
 
@@ -64,55 +68,56 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <param name="finalUrl">The URL after the one hop, or null.</param>
         /// <param name="statusCode">The HTTP status, or null when no answer was read.</param>
         /// <param name="contentType">The content type, or null.</param>
-        /// <param name="body">The body text as it was read.</param>
-        /// <param name="bytesRead">The bytes read.</param>
-        /// <param name="rest">The truncated flag and the failure text, or null.</param>
+        /// <param name="payload">Decoded text, byte count and truncation state.</param>
+        /// <param name="failure">Why the page could not be read, or null.</param>
         internal GuardedFetchResult(
             string url,
             string? finalUrl,
             int? statusCode,
             string? contentType,
-            string body,
-            long bytesRead,
-            params object?[] rest)
+            (string Text, long Length, bool Truncated) payload,
+            string? failure)
         {
-            if (rest == null || rest.Length != 2 || rest[0] is not bool wasTruncated || (rest[1] != null && rest[1] is not string))
-            {
-                throw new ArgumentException("A fetch result needs its truncated flag and failure text.", nameof(rest));
-            }
-            string? failure = (string?)rest[1];
             Url = url;
             FinalUrl = finalUrl;
             this.statusCode = statusCode;
             ContentType = contentType;
-            Body = body;
-            this.bytesRead = bytesRead;
-            this.truncated = wasTruncated;
+            Body = payload.Text;
+            bytesRead = payload.Length;
+            truncated = payload.Truncated;
             Failure = failure;
         }
 
         /// <summary>The body text, or an empty string when there is none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string Body { get; }
 
         /// <summary>The bytes read from the body.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public long bytesRead { get; }
 
         /// <summary>The content type, or null.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? ContentType { get; }
 
         /// <summary>Why the page could not be read, or null when it was read.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public string? Failure { get; }
 
         /// <summary>The URL after the one hop, or null when no answer was read.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? FinalUrl { get; }
 
         /// <summary>The HTTP status, or null when no answer was read.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int? statusCode { get; }
 
         /// <summary>True when the body was cut at the byte cap.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public bool truncated { get; }
 
         /// <summary>The URL asked for, normalized.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Url { get; }
 
         /// <summary>Tells whether the answer carries an HTML page a rule can read.</summary>
@@ -142,7 +147,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
     /// </summary>
     public sealed class GuardedFetcher
     {
-
         /// <summary>The default byte cap for one page.</summary>
         public const int DefaultMaxBytes = 2 * 1024 * 1024;
 
@@ -151,11 +155,12 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
         /// <summary>The one client the default transport uses; it never follows a redirect itself, so the guard sees it.</summary>
         private static readonly HttpClient Client = CreateClient();
+
         /// <summary>The default timeout for one read.</summary>
         public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(10);
+
         private readonly int _maxBytes;
         private readonly TimeSpan _timeout;
-
         private readonly CrawlHttpHandler _handler;
         private readonly string _userAgent;
 
@@ -228,12 +233,15 @@ namespace AnointedAutomation.A11yAudit.Crawl
         }
 
         /// <summary>The byte cap for one body.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int maxBytes { get { return _maxBytes; } }
 
         /// <summary>The timeout for one read.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public TimeSpan timeout { get { return _timeout; } }
 
         /// <summary>The agent every read names itself with.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string userAgent { get { return _userAgent; } }
 
         /// <summary>
@@ -260,23 +268,44 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 throw new ArgumentException("A fetch needs a URL.", nameof(url));
             }
 
-            Uri start = ParseStartUri(url);
-            string normalized = UrlGuard.Normalize(url);
+            string normalized;
+            Uri start;
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out start!))
+            {
+                throw new ArgumentException("The URL '" + url + "' is not an absolute URL.", nameof(url));
+            }
+            if (!string.Equals(start.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
+                && !string.Equals(start.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+            {
+                throw new ArgumentException("The URL '" + url + "' is not http or https.", nameof(url));
+            }
+            normalized = UrlGuard.Normalize(url);
+
             if (UrlGuard.IsBlockedAddress(start.Host))
             {
                 return Failed(normalized, "The host " + start.Host + " is a loopback or private address, so the crawler will not read it.");
             }
 
-            (CrawlHttpResponse? answer, string? failure) = await ReadWithTimeoutAsync(
-                start,
-                "A11yAudit fetch of " + normalized,
-                "The page did not answer within " + (int)_timeout.TotalSeconds + " seconds.",
-                "The request failed: ",
-                cancellationToken).ConfigureAwait(false);
-            if (failure != null)
+            CrawlHttpResponse answer;
+            try
             {
-                return Failed(normalized, failure);
+                using (CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                {
+                    timeoutSource.CancelAfter(_timeout);
+                    answer = await _handler(start, timeoutSource.Token).ConfigureAwait(false);
+                }
             }
+            catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                LogMessage.Error("A11yAudit fetch of " + normalized + " timed out.", exception);
+                return Failed(normalized, "The page did not answer within " + (int)_timeout.TotalSeconds + " seconds.");
+            }
+            catch (HttpRequestException exception)
+            {
+                LogMessage.Error("A11yAudit fetch of " + normalized + " failed.", exception);
+                return Failed(normalized, "The request failed: " + exception.Message);
+            }
+
             if (answer == null)
             {
                 return Failed(normalized, "The transport returned no answer.");
@@ -284,27 +313,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
             if (IsRedirect(answer.statusCode))
             {
-                if (!TryResolveRedirect(start, answer, out Uri target, out string redirectFailure))
-                {
-                    return Failed(normalized, redirectFailure);
-                }
-
-                (answer, failure) = await ReadWithTimeoutAsync(
-                    target,
-                    "A11yAudit fetch of the redirect target " + target,
-                    "The redirect target did not answer within " + (int)_timeout.TotalSeconds + " seconds.",
-                    "The redirect target failed: ",
-                    cancellationToken).ConfigureAwait(false);
-                if (failure != null)
-                {
-                    return Failed(normalized, failure);
-                }
-                if (answer == null)
-                {
-                    return Failed(normalized, "The transport returned no answer.");
-                }
-
-                normalized = UrlGuard.Normalize(target.AbsoluteUri);
+                return await FollowRedirectAsync(start, normalized, answer, cancellationToken).ConfigureAwait(false);
             }
 
             return CreateResult(normalized, answer);
@@ -336,28 +345,22 @@ namespace AnointedAutomation.A11yAudit.Crawl
             return request;
         }
 
-        /// <summary>Builds the result of a fetched answer with the byte cap applied.</summary>
-        /// <param name="normalized">The normalized page URL.</param>
-        /// <param name="answer">The transport answer.</param>
-        /// <returns>The fetch result.</returns>
         private GuardedFetchResult CreateResult(string normalized, CrawlHttpResponse answer)
         {
             byte[] body = answer.Body;
             bool truncated = body.Length > _maxBytes;
             int length = truncated ? _maxBytes : body.Length;
             string text = Encoding.UTF8.GetString(body, 0, length);
-            string? failure = answer.statusCode >= 200 && answer.statusCode <= 299
-                ? null
-                : "The page answered HTTP " + answer.statusCode + ".";
+
             return new GuardedFetchResult(
                 normalized,
                 normalized,
                 answer.statusCode,
                 answer.ContentType,
-                text,
-                length,
-                truncated,
-                failure);
+                (text, length, truncated),
+                answer.statusCode >= 200 && answer.statusCode <= 299
+                    ? null
+                    : "The page answered HTTP " + answer.statusCode + ".");
         }
 
         /// <summary>Builds a typed failure with no answer.</summary>
@@ -366,7 +369,52 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <returns>The failure result.</returns>
         private static GuardedFetchResult Failed(string url, string failure)
         {
-            return new GuardedFetchResult(url, null, null, null, string.Empty, 0, false, failure);
+            return new GuardedFetchResult(url, null, null, null, (string.Empty, 0, false), failure);
+        }
+
+        private async Task<GuardedFetchResult> FollowRedirectAsync(Uri start, string normalized,
+            CrawlHttpResponse answer, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(answer.Location))
+            {
+                return Failed(normalized, "The page redirected (HTTP " + answer.statusCode + ") without a Location header.");
+            }
+
+            Uri target;
+            if (!Uri.TryCreate(start, answer.Location, out target!))
+            {
+                return Failed(normalized, "The redirect target '" + answer.Location + "' is not a URL.");
+            }
+            if (UrlGuard.IsBlockedAddress(target.Host))
+            {
+                return Failed(normalized, "The redirect goes to the loopback or private host " + target.Host + ", so the crawler stopped.");
+            }
+            if (!string.Equals(target.Host, start.Host, StringComparison.OrdinalIgnoreCase))
+            {
+                return Failed(normalized, "The redirect leaves " + start.Host + " for " + target.Host + ", so the crawler stopped after one hop.");
+            }
+
+            try
+            {
+                using (CancellationTokenSource hopTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                {
+                    hopTimeout.CancelAfter(_timeout);
+                    answer = await _handler(target, hopTimeout.Token).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                LogMessage.Error("A11yAudit fetch of the redirect target " + target + " timed out.", exception);
+                return Failed(normalized, "The redirect target did not answer within " + (int)_timeout.TotalSeconds + " seconds.");
+            }
+            catch (HttpRequestException exception)
+            {
+                LogMessage.Error("A11yAudit fetch of the redirect target " + target + " failed.", exception);
+                return Failed(normalized, "The redirect target failed: " + exception.Message);
+            }
+
+            normalized = UrlGuard.Normalize(target.AbsoluteUri);
+            return CreateResult(normalized, answer);
         }
 
         /// <summary>Tells whether a status is a redirect the crawler may follow once.</summary>
@@ -375,23 +423,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
         private static bool IsRedirect(int statusCode)
         {
             return statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308;
-        }
-
-        /// <summary>Parses and validates the absolute http or https URL.</summary>
-        /// <param name="url">The URL text.</param>
-        /// <returns>The parsed URI.</returns>
-        private static Uri ParseStartUri(string url)
-        {
-            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri? start) || start == null)
-            {
-                throw new ArgumentException("The URL '" + url + "' is not an absolute URL.", nameof(url));
-            }
-            if (!string.Equals(start.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                && !string.Equals(start.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
-            {
-                throw new ArgumentException("The URL '" + url + "' is not http or https.", nameof(url));
-            }
-            return start;
         }
 
         /// <summary>Reads one answer over HTTP with the guard's own cap, timeout and user agent.</summary>
@@ -416,7 +447,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
                         int read;
                         while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
                         {
-                            await buffer.WriteAsync(chunk, 0, read, cancellationToken).ConfigureAwait(false);
+                            await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                             if (buffer.Length >= DefaultMaxBytes * 2)
                             {
                                 // The fetcher caps the body; this only stops an endless stream from filling memory.
@@ -436,75 +467,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
                 return new CrawlHttpResponse((int)response.StatusCode, contentType, body, location);
             }
-        }
-
-        /// <summary>Reads an answer with a timeout and turns transport failures into a message.</summary>
-        /// <param name="uri">The absolute URL to read.</param>
-        /// <param name="logTarget">The target named in the log.</param>
-        /// <param name="timeoutFailure">The failure text for a timeout.</param>
-        /// <param name="requestFailurePrefix">The prefix of the failure text for a request error.</param>
-        /// <param name="cancellationToken">Cancels the read.</param>
-        /// <returns>The answer, or a failure message when the read failed.</returns>
-        private async Task<(CrawlHttpResponse? Answer, string? Failure)> ReadWithTimeoutAsync(
-            Uri uri,
-            string logTarget,
-            string timeoutFailure,
-            string requestFailurePrefix,
-            CancellationToken cancellationToken)
-        {
-            try
-            {
-                using (CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-                {
-                    timeoutSource.CancelAfter(_timeout);
-                    CrawlHttpResponse answer = await _handler(uri, timeoutSource.Token).ConfigureAwait(false);
-                    return (answer, null);
-                }
-            }
-            catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
-            {
-                LogMessage.Error(logTarget + " timed out.", exception);
-                return (null, timeoutFailure);
-            }
-            catch (HttpRequestException exception)
-            {
-                LogMessage.Error(logTarget + " failed.", exception);
-                return (null, requestFailurePrefix + exception.Message);
-            }
-        }
-
-        /// <summary>Checks one redirect and resolves its target on the same host.</summary>
-        /// <param name="start">The start URL of the request.</param>
-        /// <param name="answer">The redirect answer.</param>
-        /// <param name="target">The resolved redirect target.</param>
-        /// <param name="failure">The failure text when the redirect is refused.</param>
-        /// <returns>True when the redirect may be followed.</returns>
-        private static bool TryResolveRedirect(Uri start, CrawlHttpResponse answer, out Uri target, out string failure)
-        {
-            target = start;
-            failure = string.Empty;
-            if (string.IsNullOrWhiteSpace(answer.Location))
-            {
-                failure = "The page redirected (HTTP " + answer.statusCode + ") without a Location header.";
-                return false;
-            }
-            if (!Uri.TryCreate(start, answer.Location, out Uri? resolved) || resolved == null)
-            {
-                failure = "The redirect target '" + answer.Location + "' is not a URL.";
-                return false;
-            }
-            if (UrlGuard.IsBlockedAddress(resolved.Host))
-            {
-                failure = "The redirect goes to the loopback or private host " + resolved.Host + ", so the crawler stopped.";
-                return false;
-            }
-            if (!string.Equals(resolved.Host, start.Host, StringComparison.OrdinalIgnoreCase))
-            {
-                failure = "The redirect leaves " + start.Host + " for " + resolved.Host + ", so the crawler stopped after one hop.";
-                return false;
-            }
-            target = resolved;
-            return true;
         }
     }
 }

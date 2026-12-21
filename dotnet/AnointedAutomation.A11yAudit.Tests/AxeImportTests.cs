@@ -88,6 +88,18 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal(A11yLevel.None, rule.level);
         }
 
+        /// <summary>Preserves Unicode decimal digits and the single optional final line feed.</summary>
+        [Fact]
+        public void Parse_CriterionTagBoundaries()
+        {
+            const string Json = """
+                {"url":"https://example.com/","violations":[{"id":"sample","nodes":[],
+                "tags":["wcag١٢٣","wcag1410\n","wcag12345","wcag123\r\n","WCAG123","wcag123\n\n"]}],"incomplete":[]}
+                """;
+            AxePageResults page = Single(AxeResultsImporter.Parse(Json, "criteria.json"));
+            Assert.Equal(new[] { "١.٢.٣", "1.4.10\n" }, Assert.Single(page.ImportedRules).Criteria);
+        }
+
         /// <summary>Proves an incomplete item becomes a NeedsReview finding, so a check axe could not decide asks a person.</summary>
         [Fact]
         public void Parse_Incomplete_BecomesNeedsReview()

@@ -18,14 +18,17 @@ namespace AnointedAutomation.AiUseGuard.Policy
     public sealed class PolicyText
     {
         private static readonly PolicyText ShippedEnglish = new PolicyText(
-            "{{organizationName}} uses AI tools to save time on writing, planning and research. This policy says where we"
-                + " may use AI, which data may go into a prompt, how a person checks the output, who discloses it and who"
-                + " handles a mistake. It takes effect on {{effectiveDate}}.",
-            "Every person who uses an AI tool for the work of {{organizationName}} follows this policy, including staff,"
-                + " volunteers and contractors. These data classes may be entered into a prompt:\n\n{{allowedClasses}}",
-            "Only the tools below are approved, on the account of the organization and never a personal one:\n\n{{approvedTools}}",
-            "Never type or paste these data classes into a prompt:\n\n{{forbiddenClasses}}\n\nMasked automatically by the"
-                + " AI use guard:\n\n{{guardedCategories}}",
+            new PolicyIntroduction
+            {
+                Purpose = "{{organizationName}} uses AI tools to save time on writing, planning and research. This policy says where we"
+                    + " may use AI, which data may go into a prompt, how a person checks the output, who discloses it and who"
+                    + " handles a mistake. It takes effect on {{effectiveDate}}.",
+                Scope = "Every person who uses an AI tool for the work of {{organizationName}} follows this policy, including staff,"
+                    + " volunteers and contractors. These data classes may be entered into a prompt:\n\n{{allowedClasses}}",
+                ApprovedTools = "Only the tools below are approved, on the account of the organization and never a personal one:\n\n{{approvedTools}}",
+                DataWeNeverEnter = "Never type or paste these data classes into a prompt:\n\n{{forbiddenClasses}}\n\nMasked automatically by the"
+                    + " AI use guard:\n\n{{guardedCategories}}",
+            },
             "A person reads every AI draft before it is sent, published or acted on. Check each fact, name, date and number"
                 + " against the source. {{ownerRole}} decides when a draft needs a second reader.",
             "Say that a text was drafted with AI when it goes to a donor, a member, a board or a public page, and when a"
@@ -42,10 +45,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
             "This document is a starting template and is not legal advice. Review it with your own counsel before adoption.");
 
         /// <summary>Creates a text table.</summary>
-        /// <param name="purpose">The body under "Purpose". Not null or blank.</param>
-        /// <param name="scope">The body under "Scope". Not null or blank.</param>
-        /// <param name="approvedTools">The body under "Approved tools". Not null or blank.</param>
-        /// <param name="dataWeNeverEnter">The body under "Data we never enter". Not null or blank.</param>
+        /// <param name="introduction">The PolicyIntroduction values.</param>
         /// <param name="humanReview">The body under "Human review of AI output". Not null or blank.</param>
         /// <param name="disclosure">The body under "Disclosure". Not null or blank.</param>
         /// <param name="incidentResponse">The body under "Incident response". Not null or blank.</param>
@@ -54,10 +54,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
         /// <param name="footer">The last line of the policy. Not null or blank.</param>
         /// <exception cref="ArgumentException">A template is blank.</exception>
         public PolicyText(
-            string purpose,
-            string scope,
-            string approvedTools,
-            string dataWeNeverEnter,
+            PolicyIntroduction introduction,
             string humanReview,
             string disclosure,
             string incidentResponse,
@@ -65,6 +62,10 @@ namespace AnointedAutomation.AiUseGuard.Policy
             string reviewAndOwnership,
             string footer)
         {
+            string purpose = introduction.Purpose;
+            string scope = introduction.Scope;
+            string approvedTools = introduction.ApprovedTools;
+            string dataWeNeverEnter = introduction.DataWeNeverEnter;
             this.Purpose = Required(purpose, nameof(purpose));
             this.Scope = Required(scope, nameof(scope));
             this.ApprovedTools = Required(approvedTools, nameof(approvedTools));

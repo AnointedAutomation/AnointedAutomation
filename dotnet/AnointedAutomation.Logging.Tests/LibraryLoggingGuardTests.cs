@@ -119,13 +119,13 @@ namespace AnointedAutomation.Logging.Tests
             throw new InvalidOperationException("AnointedAutomation.sln was not found above " + AppContext.BaseDirectory + ".");
         }
 
+        /// <summary>Library project folders: AnointedAutomation.* that hold a csproj, are not tests, are not the bridge and are not analyzers.</summary>
         private static bool InBuildOutput(string path)
         {
             string normalized = path.Replace('\\', '/');
             return normalized.Contains("/obj/", StringComparison.Ordinal) || normalized.Contains("/bin/", StringComparison.Ordinal);
         }
 
-        /// <summary>Library project folders: AnointedAutomation.* that hold a csproj, are not tests, are not the bridge and are not analyzers.</summary>
         private static List<string> LibraryProjects()
         {
             string root = DotnetRoot();

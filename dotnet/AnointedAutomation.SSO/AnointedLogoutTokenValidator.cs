@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
@@ -24,8 +25,11 @@ namespace AnointedAutomation.SSO
     public class AnointedLogoutTokenValidator
     {
         private readonly IConfigurationManager<OpenIdConnectConfiguration> _configurationManager;
+
         private readonly JsonWebTokenHandler _handler = new JsonWebTokenHandler();
+
         private readonly AnointedLogoutValidationOptions _options;
+
         private readonly TimeProvider _timeProvider;
 
         /// <summary>Creates a validator.</summary>
@@ -139,14 +143,32 @@ namespace AnointedAutomation.SSO
         /// <returns>True when a key matches exactly.</returns>
         private static bool HasKey(OpenIdConnectConfiguration configuration, string kid)
         {
-            foreach (SecurityKey key in configuration.SigningKeys)
+            return configuration.SigningKeys.Any(key => string.Equals(key.KeyId, kid, StringComparison.Ordinal));
+        }
+
+        private static bool HasLogoutEvent(JsonElement payload)
+        {
+            return payload.TryGetProperty("events", out JsonElement events)
+                && events.ValueKind == JsonValueKind.Object
+                && events.TryGetProperty(AnointedAutomationDefaults.BackchannelLogoutEvent, out JsonElement logoutEvent)
+                && logoutEvent.ValueKind == JsonValueKind.Object;
+        }
+
+        private static AnointedLogoutValidationResult ReadLogout(JsonElement payload, long exp, string jti)
+        {
+            string? sub = GetString(payload, "sub");
+            string? sid = GetString(payload, "sid");
+            if (sub == null && sid == null)
             {
-                if (string.Equals(key.KeyId, kid, StringComparison.Ordinal))
-                {
-                    return true;
-                }
+                return AnointedLogoutValidationResult.Failure("neither sub nor sid is present");
             }
-            return false;
+            return AnointedLogoutValidationResult.Success(new AnointedLogout
+            {
+                Sub = sub,
+                Sid = sid,
+                Jti = jti,
+                ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(exp),
+            });
         }
 
         /// <summary>Parses a compact JWS, or returns null when it is malformed.</summary>
@@ -226,10 +248,7 @@ namespace AnointedAutomation.SSO
                 {
                     return AnointedLogoutValidationResult.Failure("token is expired");
                 }
-                if (!payload.TryGetProperty("events", out JsonElement events)
-                    || events.ValueKind != JsonValueKind.Object
-                    || !events.TryGetProperty(AnointedAutomationDefaults.BackchannelLogoutEvent, out JsonElement logoutEvent)
-                    || logoutEvent.ValueKind != JsonValueKind.Object)
+                if (!HasLogoutEvent(payload))
                 {
                     return AnointedLogoutValidationResult.Failure("events does not carry the back-channel logout event");
                 }
@@ -242,19 +261,7 @@ namespace AnointedAutomation.SSO
                 {
                     return AnointedLogoutValidationResult.Failure("jti is missing");
                 }
-                string? sub = GetString(payload, "sub");
-                string? sid = GetString(payload, "sid");
-                if (sub == null && sid == null)
-                {
-                    return AnointedLogoutValidationResult.Failure("neither sub nor sid is present");
-                }
-                return AnointedLogoutValidationResult.Success(new AnointedLogout
-                {
-                    Sub = sub,
-                    Sid = sid,
-                    Jti = jti,
-                    ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(exp),
-                });
+                return ReadLogout(payload, exp, jti);
             }
         }
     }

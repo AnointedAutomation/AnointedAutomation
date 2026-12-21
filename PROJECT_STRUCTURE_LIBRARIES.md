@@ -227,7 +227,7 @@ The AnointedAutomation solution contains 11 core libraries targeting .NET 8.0/ne
 
 **Public API Surface:**
 - Base classes: `MongoDocument`, `CreatedMongoDocument`, `TimestampedMongoDocument`, `HistoriedMongoDocument`
-- CRUD operations: `CreateDocumentAsync<T>()`, `GetAllDocumentsAsync<T>()`, `UpdateDocumentAsync<T>()`, `DeleteDocumentAsync<T>()`
+- CRUD operations: `CreateDocumentAsync<T>()`, `GetPagedAsync<T>()`, `UpdateDocumentAsync<T>()`, `DeleteDocumentAsync<T>()`
 - Connection management: `CreateMongoDbInstance()`, `TestConnection()`
 - Utility methods: `ConnectionStringBuilder()`, `GetIdFromObj<T>()`
 - Event system: `LogAdded`, `LogCleared` events

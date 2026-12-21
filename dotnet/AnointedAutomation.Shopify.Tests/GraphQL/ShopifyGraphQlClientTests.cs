@@ -35,7 +35,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK, Bodies.Ok);
             using CancellationTokenSource cts = new CancellationTokenSource();
-            cts.Cancel();
+            await cts.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.Client().SendAsync(Query(), cts.Token));
             Assert.DoesNotContain(h.Logger.Entries, e => Harness.AtLeastWarning(e));
             Assert.Equal(0, h.Bucket.PendingCost);

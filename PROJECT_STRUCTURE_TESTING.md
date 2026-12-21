@@ -65,7 +65,7 @@ with `npm test`).
   - MongoHelper constructor and property tests
   - ConnectionStringBuilder tests (URL encoding, special characters)
   - GetIdFromObj and GetIdFromObjAsString reflection tests
-  - Async CRUD operations (CreateDocumentAsync, DeleteDocumentAsync, GetAllDocumentsAsync, etc.)
+  - Async CRUD operations (CreateDocumentAsync, DeleteDocumentAsync, GetPagedAsync, etc.)
   - GetAllDocumentIdsAsync projection tests
   - Failure scenarios (database errors, document not found)
   - Edge cases (empty collections, no matches)

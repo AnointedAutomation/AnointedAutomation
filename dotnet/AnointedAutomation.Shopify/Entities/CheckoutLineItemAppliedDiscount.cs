@@ -11,19 +11,13 @@ namespace AnointedAutomation.Shopify;
 public class CheckoutLineItemAppliedDiscount
 {
     /// The amount that is deducted from payment_due in presentment currency.
-    [JsonProperty("amount")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("amount", Order = 0)]
     public decimal? Amount { get; set; }
 
-    /// Title of the discount.
-    [JsonProperty("title")]
-    public string? Title { get; set; }
-
-    /// Reason for the discount.
-    [JsonProperty("description")]
-    public string? Description { get; set; }
-
     /// Whether this discount code can be applied to the checkout.
-    [JsonProperty("applicable")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+    [JsonProperty("applicable", Order = 3)]
     public bool? Applicable { get; set; }
 
     /// Describes how the discount was applied to the checkout. Possible values:
@@ -33,18 +27,32 @@ public class CheckoutLineItemAppliedDiscount
     /// <item>manual: The discount was applied manually by the merchant or an app.</item>
     /// <item>script: The discount was applied by a Shopify Script.</item>
     /// </list>
-    [JsonProperty("application_type")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+    [JsonProperty("application_type", Order = 4)]
     public string? ApplicationType { get; set; }
 
+    /// Reason for the discount.
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("description", Order = 2)]
+    public string? Description { get; set; }
+
     /// The reason why the discount is not applicable, if the discount cannot be applied to the checkout.
-    [JsonProperty("non_applicable_reason")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+    [JsonProperty("non_applicable_reason", Order = 5)]
     public string? NonApplicableReason { get; set; }
 
+    /// Title of the discount.
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("title", Order = 1)]
+    public string? Title { get; set; }
+
     /// The value that was used to calculate the final applied discount amount.
-    [JsonProperty("value")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+    [JsonProperty("value", Order = 6)]
     public string? Value { get; set; }
 
     /// The type of value that was used to calculate the final applied discount amount. Valid values: `fixed_amount` and `percentage`.
-    [JsonProperty("value_type")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+    [JsonProperty("value_type", Order = 7)]
     public string? ValueType { get; set; }
 }

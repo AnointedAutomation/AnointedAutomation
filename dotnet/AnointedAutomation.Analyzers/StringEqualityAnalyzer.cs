@@ -107,6 +107,7 @@ namespace AnointedAutomation.Analyzers
 
             Report(context, binary);
         }
+
         private static bool IsExpressionTree(IAnonymousFunctionOperation anonymousFunction)
         {
             // The operation carries the semantic model of its own tree; no Compilation.GetSemanticModel call is
@@ -129,6 +130,7 @@ namespace AnointedAutomation.Analyzers
                 && definition.ContainingNamespace != null
                 && string.Equals(definition.ContainingNamespace.ToDisplayString(), "System.Linq.Expressions", StringComparison.Ordinal);
         }
+
         private static bool IsInsideExpressionTree(IOperation operation)
         {
             IOperation? current = operation.Parent;
@@ -144,6 +146,7 @@ namespace AnointedAutomation.Analyzers
 
             return false;
         }
+
         private static bool IsNullLiteral(IOperation operation)
         {
             if (operation is IConversionOperation conversion)
@@ -153,11 +156,13 @@ namespace AnointedAutomation.Analyzers
 
             return operation.ConstantValue.HasValue && operation.ConstantValue.Value == null;
         }
+
         private static bool IsString(IOperation operation)
         {
             ITypeSymbol? type = operation.Type;
             return type != null && type.SpecialType == SpecialType.System_String;
         }
+
         private static bool IsStringComparison(IBinaryOperation binary)
         {
             if (binary.OperatorKind != BinaryOperatorKind.Equals && binary.OperatorKind != BinaryOperatorKind.NotEquals)
@@ -176,6 +181,7 @@ namespace AnointedAutomation.Analyzers
             // A null check is not a string comparison: 's == null' keeps its meaning and string.Equals would not.
             return !IsNullLiteral(binary.LeftOperand) && !IsNullLiteral(binary.RightOperand);
         }
+
         private static void Report(OperationAnalysisContext context, IBinaryOperation binary)
         {
             Location location = binary.Syntax.GetLocation();

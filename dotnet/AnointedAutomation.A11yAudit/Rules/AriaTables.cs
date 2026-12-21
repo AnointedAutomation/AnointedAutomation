@@ -57,28 +57,28 @@ namespace AnointedAutomation.A11yAudit.Rules
         private const string AriaValueNow = "aria-valuenow";
 
         /// <summary>The <c>button</c> role name.</summary>
-        private const string ButtonRole = "button";
+        private const string RoleButton = "button";
 
         /// <summary>The <c>checkbox</c> role name.</summary>
-        private const string CheckboxRole = "checkbox";
+        private const string RoleCheckbox = "checkbox";
 
         /// <summary>The <c>menuitemcheckbox</c> role name.</summary>
-        private const string MenuItemCheckboxRole = "menuitemcheckbox";
+        private const string RoleMenuItemCheckbox = "menuitemcheckbox";
 
         /// <summary>The <c>menuitemradio</c> role name.</summary>
-        private const string MenuItemRadioRole = "menuitemradio";
+        private const string RoleMenuItemRadio = "menuitemradio";
 
         /// <summary>The <c>option</c> role name.</summary>
-        private const string OptionRole = "option";
+        private const string RoleOption = "option";
 
         /// <summary>The <c>presentation</c> role name.</summary>
-        private const string PresentationRole = "presentation";
+        private const string RolePresentation = "presentation";
 
         /// <summary>The <c>radio</c> role name.</summary>
-        private const string RadioRole = "radio";
+        private const string RoleRadio = "radio";
 
         /// <summary>The <c>switch</c> role name.</summary>
-        private const string SwitchRole = "switch";
+        private const string RoleSwitch = "switch";
 
         /// <summary>Every <c>aria-*</c> state and property of WAI-ARIA 1.2 section 6.6, deprecated ones included.</summary>
         internal static readonly IReadOnlyList<string> AllAttributes = new string[]
@@ -110,9 +110,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             "tel-local-suffix", "tel-extension", "email", "impp", "webauthn"
         };
 
-        /// <summary>The allowed roles of button, submit, reset and image inputs.</summary>
-        private static readonly string[] ButtonInputRoles = new string[] { ButtonRole };
-
         /// <summary>The field names a home, work, mobile, fax or pager token may precede: the phone and email family.</summary>
         internal static readonly IReadOnlyList<string> ContactFieldNames = new string[]
         {
@@ -120,36 +117,60 @@ namespace AnointedAutomation.A11yAudit.Rules
             "tel-local-suffix", "tel-extension", "email", "impp"
         };
 
-        /// <summary>The allowed roles of a heading element.</summary>
-        private static readonly string[] HeadingRoles = new string[] { "heading", "tab", "none", PresentationRole };
+        /// <summary>The roles a heading element from <c>h1</c> to <c>h6</c> may take.</summary>
+        private static readonly IReadOnlyList<string> HeadingRoles = new string[] { "heading", "tab", "none", RolePresentation };
 
-        /// <summary>The allowed roles of an image with no alternative text.</summary>
-        private static readonly string[] ImageFallbackRoles = new string[] { "img", "none", PresentationRole };
+        /// <summary>The roles the text-like <c>input</c> types may take.</summary>
+        private static readonly IReadOnlyList<string> InputTextRoles = new string[] { "combobox", "searchbox", "spinbutton", "textbox" };
 
-        /// <summary>The allowed roles of an image with alternative text.</summary>
-        private static readonly string[] ImageRoles = new string[] { "img" };
-
-        /// <summary>The allowed roles of an input, by its lower-case type.</summary>
-        private static readonly Dictionary<string, string[]> InputRoleTable = CreateInputRoles();
+        /// <summary>The roles a native HTML <c>input</c> may take for each type.</summary>
+        private static readonly Dictionary<string, IReadOnlyList<string>> InputTypeRoles = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            { "checkbox", new string[] { RoleCheckbox, RoleMenuItemCheckbox, RoleOption, RoleSwitch } },
+            { "radio", new string[] { RoleMenuItemRadio, RoleRadio } },
+            { "range", new string[] { "slider" } },
+            { "number", new string[] { "spinbutton" } },
+            { "search", new string[] { "searchbox" } },
+            { "email", InputTextRoles },
+            { "tel", InputTextRoles },
+            { "url", InputTextRoles },
+            { "text", InputTextRoles },
+            { "button", new string[] { RoleButton } },
+            { "submit", new string[] { RoleButton } },
+            { "reset", new string[] { RoleButton } },
+            { "image", new string[] { RoleButton } },
+            { "hidden", new string[] { "none", RolePresentation } }
+        };
 
         /// <summary>The value shape of every state and property.</summary>
         private static readonly Dictionary<string, AriaValueKind> Kinds = CreateKinds();
 
-        /// <summary>The allowed roles of a link with an href.</summary>
-        private static readonly string[] LinkRoles = new string[]
+        /// <summary>The roles <c>ul</c> and <c>ol</c> elements may take.</summary>
+        private static readonly IReadOnlyList<string> ListRoles = new string[]
         {
-            "link", ButtonRole, CheckboxRole, "menuitem", MenuItemCheckboxRole, MenuItemRadioRole, OptionRole, RadioRole,
-            SwitchRole, "tab", "treeitem", "none", PresentationRole
+            "list", "group", "listbox", "menu", "menubar", "none", RolePresentation, "radiogroup", "tablist", "toolbar", "tree"
         };
 
         /// <summary>The attributes a role requires, as WAI-ARIA 1.2 lists them; a role absent here requires none.</summary>
         private static readonly Dictionary<string, string[]> Required = CreateRequired();
 
-        /// <summary>The allowed roles of the elements whose ARIA in HTML table needs no per-element condition.</summary>
-        private static readonly Dictionary<string, string[]> TagRoles = CreateTagRoles();
-
-        /// <summary>The allowed roles of text, search, email, tel and url inputs.</summary>
-        private static readonly string[] TextInputRoles = new string[] { "combobox", "searchbox", "spinbutton", "textbox" };
+        /// <summary>The roles each simple HTML element may take.</summary>
+        private static readonly Dictionary<string, IReadOnlyList<string>> SimpleTagRoles = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            { "button", new string[] { RoleButton, RoleCheckbox, "combobox", "link", "menuitem", RoleMenuItemCheckbox, RoleMenuItemRadio, RoleOption, RoleRadio, "slider", RoleSwitch, "tab" } },
+            { "ul", ListRoles },
+            { "ol", ListRoles },
+            { "li", new string[] { "listitem", "menuitem", RoleMenuItemCheckbox, RoleMenuItemRadio, RoleOption, RoleRadio, "tab", "treeitem", "none", RolePresentation } },
+            { "nav", new string[] { "navigation", "none", RolePresentation } },
+            { "main", new string[] { "main" } },
+            { "header", new string[] { "banner", "group", "none", RolePresentation } },
+            { "footer", new string[] { "contentinfo", "group", "none", RolePresentation } },
+            { "section", new string[] { "region", "none", RolePresentation } },
+            { "article", new string[] { "article", "feed", "main", "none", RolePresentation, "region" } },
+            { "aside", new string[] { "complementary", "feed", "note", "none", RolePresentation, "region", "search" } },
+            { "table", new string[] { "table", "grid", "treegrid", "none", RolePresentation } },
+            { "form", new string[] { "form", "none", RolePresentation, "search" } }
+        };
 
         /// <summary>The allowed tokens of a token-typed state or property.</summary>
         private static readonly Dictionary<string, string[]> Tokens = CreateTokens();
@@ -165,13 +186,14 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             string tag = element.TagName;
+
             if (string.Equals(tag, "a", StringComparison.Ordinal))
             {
-                return element.HasAttribute("href") ? LinkRoles : null;
+                return AllowedRolesForAnchor(element);
             }
             if (string.Equals(tag, "img", StringComparison.Ordinal))
             {
-                return ImageElementRoles(element);
+                return AllowedRolesForImage(element);
             }
             if (string.Equals(tag, "input", StringComparison.Ordinal))
             {
@@ -182,8 +204,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 return HeadingRoles;
             }
 
-            string[]? roles;
-            if (TagRoles.TryGetValue(tag, out roles))
+            if (SimpleTagRoles.TryGetValue(tag, out IReadOnlyList<string>? roles))
             {
                 return roles;
             }
@@ -253,28 +274,35 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
         }
 
-        /// <summary>Builds the allowed-role table of input types.</summary>
-        /// <returns>The table.</returns>
-        private static Dictionary<string, string[]> CreateInputRoles()
+        /// <summary>Returns the roles a link may take.</summary>
+        /// <param name="element">The anchor element.</param>
+        /// <returns>The allowed roles, or null when the anchor has no <c>href</c>.</returns>
+        private static IReadOnlyList<string>? AllowedRolesForAnchor(HtmlElement element)
         {
-            Dictionary<string, string[]> roles = new Dictionary<string, string[]>(StringComparer.Ordinal)
+            if (!element.HasAttribute("href"))
             {
-                { "checkbox", new string[] { CheckboxRole, MenuItemCheckboxRole, OptionRole, SwitchRole } },
-                { "radio", new string[] { MenuItemRadioRole, RadioRole } },
-                { "range", new string[] { "slider" } },
-                { "number", new string[] { "spinbutton" } },
-                { "search", new string[] { "searchbox" } },
-                { "email", TextInputRoles },
-                { "tel", TextInputRoles },
-                { "url", TextInputRoles },
-                { "text", TextInputRoles },
-                { "button", ButtonInputRoles },
-                { "submit", ButtonInputRoles },
-                { "reset", ButtonInputRoles },
-                { "image", ButtonInputRoles },
-                { "hidden", new string[] { "none", PresentationRole } }
+                return null;
+            }
+
+            return new string[]
+            {
+                "link", RoleButton, RoleCheckbox, "menuitem", RoleMenuItemCheckbox, RoleMenuItemRadio, RoleOption, RoleRadio,
+                RoleSwitch, "tab", "treeitem", "none", RolePresentation
             };
-            return roles;
+        }
+
+        /// <summary>Returns the roles an image may take.</summary>
+        /// <param name="element">The image element.</param>
+        /// <returns>The allowed roles for the image's alt text.</returns>
+        private static IReadOnlyList<string>? AllowedRolesForImage(HtmlElement element)
+        {
+            string? alt = element.GetAttribute("alt");
+            if (alt == null || alt.Trim().Length == 0)
+            {
+                return new string[] { "img", "none", RolePresentation };
+            }
+
+            return new string[] { "img" };
         }
 
         /// <summary>Builds the value-shape table.</summary>
@@ -311,63 +339,18 @@ namespace AnointedAutomation.A11yAudit.Rules
         {
             Dictionary<string, string[]> required = new Dictionary<string, string[]>(StringComparer.Ordinal)
             {
-                { "checkbox", new string[] { AriaChecked } },
+                { RoleCheckbox, new string[] { AriaChecked } },
                 { "combobox", new string[] { "aria-expanded" } },
                 { "heading", new string[] { "aria-level" } },
-                { "menuitemcheckbox", new string[] { AriaChecked } },
-                { "menuitemradio", new string[] { AriaChecked } },
+                { RoleMenuItemCheckbox, new string[] { AriaChecked } },
+                { RoleMenuItemRadio, new string[] { AriaChecked } },
                 { "meter", new string[] { AriaValueNow } },
-                { "radio", new string[] { AriaChecked } },
+                { RoleRadio, new string[] { AriaChecked } },
                 { "scrollbar", new string[] { "aria-controls", AriaValueNow } },
                 { "slider", new string[] { AriaValueNow } },
-                { "switch", new string[] { AriaChecked } }
+                { RoleSwitch, new string[] { AriaChecked } }
             };
             return required;
-        }
-
-        /// <summary>Builds the allowed-role table of tags without a per-element condition.</summary>
-        /// <returns>The table.</returns>
-        private static Dictionary<string, string[]> CreateTagRoles()
-        {
-            string[] listRoles = new string[]
-            {
-                "list", "group", "listbox", "menu", "menubar", "none", PresentationRole, "radiogroup", "tablist",
-                "toolbar", "tree"
-            };
-            Dictionary<string, string[]> roles = new Dictionary<string, string[]>(StringComparer.Ordinal)
-            {
-                {
-                    "button",
-                    new string[]
-                    {
-                        ButtonRole, CheckboxRole, "combobox", "link", "menuitem", MenuItemCheckboxRole,
-                        MenuItemRadioRole, OptionRole, RadioRole, "slider", SwitchRole, "tab"
-                    }
-                },
-                { "ul", listRoles },
-                { "ol", listRoles },
-                {
-                    "li",
-                    new string[]
-                    {
-                        "listitem", "menuitem", MenuItemCheckboxRole, MenuItemRadioRole, OptionRole, RadioRole, "tab",
-                        "treeitem", "none", PresentationRole
-                    }
-                },
-                { "nav", new string[] { "navigation", "none", PresentationRole } },
-                { "main", new string[] { "main" } },
-                { "header", new string[] { "banner", "group", "none", PresentationRole } },
-                { "footer", new string[] { "contentinfo", "group", "none", PresentationRole } },
-                { "section", new string[] { "region", "none", PresentationRole } },
-                { "article", new string[] { "article", "feed", "main", "none", PresentationRole, "region" } },
-                {
-                    "aside",
-                    new string[] { "complementary", "feed", "note", "none", PresentationRole, "region", "search" }
-                },
-                { "table", new string[] { "table", "grid", "treegrid", "none", PresentationRole } },
-                { "form", new string[] { "form", "none", PresentationRole, "search" } }
-            };
-            return roles;
         }
 
         /// <summary>Builds the token table.</summary>
@@ -387,24 +370,15 @@ namespace AnointedAutomation.A11yAudit.Rules
             return tokens;
         }
 
-        /// <summary>The allowed roles of an image element.</summary>
-        /// <param name="element">The image element.</param>
-        /// <returns>The roles that fit its alternative text.</returns>
-        private static IReadOnlyList<string> ImageElementRoles(HtmlElement element)
-        {
-            string? alt = element.GetAttribute("alt");
-            return alt == null || alt.Trim().Length == 0 ? ImageFallbackRoles : ImageRoles;
-        }
-
-        /// <summary>Tells whether a name is a job a native HTML input can still take a role for.</summary>
-        /// <param name="element">The input.</param>
+        /// <summary>Returns the roles a native HTML input may take for its type.</summary>
+        /// <param name="element">The input element.</param>
         /// <returns>The allowed roles for its type.</returns>
         private static IReadOnlyList<string>? InputRoles(HtmlElement element)
         {
             string? type = element.GetAttribute("type");
             string kind = type == null ? "text" : type.Trim().ToLowerInvariant();
-            string[]? roles;
-            if (InputRoleTable.TryGetValue(kind, out roles))
+
+            if (InputTypeRoles.TryGetValue(kind, out IReadOnlyList<string>? roles))
             {
                 return roles;
             }
@@ -412,9 +386,9 @@ namespace AnointedAutomation.A11yAudit.Rules
             return null;
         }
 
-        /// <summary>Tells whether a tag name is an HTML heading.</summary>
-        /// <param name="tag">The tag name.</param>
-        /// <returns>True for h1 through h6.</returns>
+        /// <summary>Tells whether a tag is an HTML heading element from <c>h1</c> to <c>h6</c>.</summary>
+        /// <param name="tag">The element tag name.</param>
+        /// <returns>True when the tag is a heading.</returns>
         private static bool IsHeadingTag(string tag)
         {
             return tag.Length == 2 && tag[0] == 'h' && tag[1] >= '1' && tag[1] <= '6';

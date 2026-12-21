@@ -28,11 +28,37 @@ namespace AnointedAutomation.A11yAudit
             IReadOnlyList<string> ruleIds,
             string reason)
         {
-            ValidateCriterionTitle(criterion, title);
-            ValidateLevel(level);
-            ValidateStatus(status, ruleIds);
-            ValidateReason(reason);
-            List<string> copy = CopyRuleIds(ruleIds);
+            if (string.IsNullOrWhiteSpace(criterion))
+            {
+                throw new ArgumentException("A coverage row needs a success criterion.", nameof(criterion));
+            }
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                throw new ArgumentException("A coverage row needs the title of the criterion.", nameof(title));
+            }
+            if (level == A11yLevel.None)
+            {
+                throw new ArgumentException("A coverage row needs a conformance level of A or AA.", nameof(level));
+            }
+            if (status == WcagCoverageStatus.None)
+            {
+                throw new ArgumentException("A coverage row needs a status.", nameof(status));
+            }
+            ValidateRuleIds(ruleIds, status);
+            if (string.IsNullOrWhiteSpace(reason))
+            {
+                throw new ArgumentException("A coverage row needs the reason for its status.", nameof(reason));
+            }
+
+            List<string> copy = new List<string>(ruleIds.Count);
+            for (int i = 0; i < ruleIds.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(ruleIds[i]))
+                {
+                    throw new ArgumentException("A coverage row names a blank rule id.", nameof(ruleIds));
+                }
+                copy.Add(ruleIds[i]);
+            }
 
             Criterion = criterion;
             Title = title;
@@ -43,21 +69,27 @@ namespace AnointedAutomation.A11yAudit
         }
 
         /// <summary>The WCAG 2.2 success criterion, for example <c>1.1.1</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Criterion { get; }
 
         /// <summary>The conformance level, A or AA.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public A11yLevel level { get; }
 
         /// <summary>Why the criterion has that status, in one sentence.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string Reason { get; }
 
         /// <summary>The rule ids that test the criterion, in registry order; empty for a manual row.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<string> RuleIds { get; }
 
         /// <summary>How far the kit checks the criterion from static HTML.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public WcagCoverageStatus status { get; }
 
         /// <summary>The W3C title of the criterion, for example <c>Non-text Content</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Title { get; }
 
         /// <summary>Renders the level as <c>A</c> or <c>AA</c>.</summary>
@@ -83,54 +115,8 @@ namespace AnointedAutomation.A11yAudit
             return "manual";
         }
 
-        private static List<string> CopyRuleIds(IReadOnlyList<string> ruleIds)
+        private static void ValidateRuleIds(IReadOnlyList<string> ruleIds, WcagCoverageStatus status)
         {
-            List<string> copy = new List<string>(ruleIds.Count);
-            for (int i = 0; i < ruleIds.Count; i++)
-            {
-                if (string.IsNullOrWhiteSpace(ruleIds[i]))
-                {
-                    throw new ArgumentException("A coverage row names a blank rule id.", nameof(ruleIds));
-                }
-                copy.Add(ruleIds[i]);
-            }
-            return copy;
-        }
-
-        private static void ValidateCriterionTitle(string criterion, string title)
-        {
-            if (string.IsNullOrWhiteSpace(criterion))
-            {
-                throw new ArgumentException("A coverage row needs a success criterion.", nameof(criterion));
-            }
-            if (string.IsNullOrWhiteSpace(title))
-            {
-                throw new ArgumentException("A coverage row needs the title of the criterion.", nameof(title));
-            }
-        }
-
-        private static void ValidateLevel(A11yLevel level)
-        {
-            if (level == A11yLevel.None)
-            {
-                throw new ArgumentException("A coverage row needs a conformance level of A or AA.", nameof(level));
-            }
-        }
-
-        private static void ValidateReason(string reason)
-        {
-            if (string.IsNullOrWhiteSpace(reason))
-            {
-                throw new ArgumentException("A coverage row needs the reason for its status.", nameof(reason));
-            }
-        }
-
-        private static void ValidateStatus(WcagCoverageStatus status, IReadOnlyList<string>? ruleIds)
-        {
-            if (status == WcagCoverageStatus.None)
-            {
-                throw new ArgumentException("A coverage row needs a status.", nameof(status));
-            }
             if (ruleIds == null)
             {
                 throw new ArgumentNullException(nameof(ruleIds));

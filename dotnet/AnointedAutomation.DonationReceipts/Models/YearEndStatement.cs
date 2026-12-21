@@ -23,34 +23,20 @@ namespace AnointedAutomation.DonationReceipts
         /// <summary>Creates a year-end statement. The builder constructs it; a caller reads it.</summary>
         /// <param name="householdId">The household that receives the statement.</param>
         /// <param name="year">The calendar year the statement covers.</param>
-        /// <param name="issuedOn">The date the statement was issued, from the caller's clock.</param>
-        /// <param name="organizationName">The legal name of the charity.</param>
-        /// <param name="organizationEin">The charity's employer identification number.</param>
-        /// <param name="signerName">The name of the person who signs the statement, when there is one.</param>
-        /// <param name="signerTitle">The title of the person who signs the statement, when there is one.</param>
+        /// <param name="issuer">Issue date and signing organization.</param>
         /// <param name="members">The members and their totals, sorted by donor id. The list is copied.</param>
         /// <param name="lines">The gift lines, in date then gift id order. The list is copied.</param>
-        /// <param name="cashTotalMinor">The cash given by the whole household in integer minor units.</param>
-        /// <param name="deductibleTotalMinor">The deductible part for the whole household in integer minor units.</param>
-        /// <param name="nonCashCount">How many non-cash gifts the household gave in the year.</param>
-        /// <param name="excludedGiftCount">How many of the household's gifts fall outside the year.</param>
+        /// <param name="totals">Household totals and gift counts.</param>
         /// <param name="findings">The findings the rules produced. The list is copied.</param>
         /// <exception cref="ArgumentNullException">A required argument is null.</exception>
         /// <exception cref="ArgumentException">The household id is missing, the year is outside 1 to 9999, or a count is negative.</exception>
         internal YearEndStatement(
             string householdId,
             int year,
-            DateOnly issuedOn,
-            string organizationName,
-            string organizationEin,
-            string? signerName,
-            string? signerTitle,
+            (DateOnly Date, Organization Organization) issuer,
             IReadOnlyList<MemberTotals> members,
             IReadOnlyList<StatementLine> lines,
-            long cashTotalMinor,
-            long deductibleTotalMinor,
-            int nonCashCount,
-            int excludedGiftCount,
+            (long Cash, long Deductible, int NonCash, int Excluded) totals,
             IReadOnlyList<ReceiptFinding> findings)
         {
             if (string.IsNullOrWhiteSpace(householdId))
@@ -73,28 +59,21 @@ namespace AnointedAutomation.DonationReceipts
             {
                 throw new ArgumentNullException(nameof(findings));
             }
-            if (nonCashCount < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(nonCashCount), "A count cannot be negative.");
-            }
-            if (excludedGiftCount < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(excludedGiftCount), "A count cannot be negative.");
-            }
+            ValidateCounts(totals.NonCash, totals.Excluded);
 
             HouseholdId = householdId;
             Year = year;
-            IssuedOn = issuedOn;
-            OrganizationName = organizationName;
-            OrganizationEin = organizationEin;
-            SignerName = signerName;
-            SignerTitle = signerTitle;
+            IssuedOn = issuer.Date;
+            OrganizationName = issuer.Organization.LegalName;
+            OrganizationEin = issuer.Organization.Ein;
+            SignerName = issuer.Organization.SignerName;
+            SignerTitle = issuer.Organization.SignerTitle;
             _members = new List<MemberTotals>(members).AsReadOnly();
             _lines = new List<StatementLine>(lines).AsReadOnly();
-            CashTotalMinor = cashTotalMinor;
-            DeductibleTotalMinor = deductibleTotalMinor;
-            NonCashCount = nonCashCount;
-            ExcludedGiftCount = excludedGiftCount;
+            CashTotalMinor = totals.Cash;
+            DeductibleTotalMinor = totals.Deductible;
+            NonCashCount = totals.NonCash;
+            ExcludedGiftCount = totals.Excluded;
             _findings = new List<ReceiptFinding>(findings).AsReadOnly();
         }
 
@@ -161,6 +140,18 @@ namespace AnointedAutomation.DonationReceipts
         public string ToJson()
         {
             return ReceiptJson.Serialize(this);
+        }
+
+        private static void ValidateCounts(int nonCashCount, int excludedGiftCount)
+        {
+            if (nonCashCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(nonCashCount), "A count cannot be negative.");
+            }
+            if (excludedGiftCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(excludedGiftCount), "A count cannot be negative.");
+            }
         }
     }
 }

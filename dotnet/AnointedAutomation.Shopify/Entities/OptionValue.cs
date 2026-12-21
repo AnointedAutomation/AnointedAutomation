@@ -11,20 +11,23 @@ namespace AnointedAutomation.Shopify;
 public class OptionValue
 {
     /// <summary>
-    /// Custom property option id 
-    /// </summary>
-    [JsonProperty("option_id")]
-    public long OptionId { get; set; }
-
-    /// <summary>
     /// Custom property option name
     /// </summary>
-    [JsonProperty("name")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("name", Order = 1)]
     public string? Name { get; set; }
+
+    /// <summary>
+    /// Custom property option id
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("option_id", Order = 0)]
+    public long OptionId { get; set; }
 
     /// <summary>
     /// Custom property option value
     /// </summary>
-    [JsonProperty("value")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("value", Order = 2)]
     public string? Value { get; set; }
 }

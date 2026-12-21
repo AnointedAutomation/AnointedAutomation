@@ -102,20 +102,6 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// OBSOLETE: loads EVERY document of the collection into application RAM at once, which breaks the
-        /// "no RAM-resident data" rule. Kept only so existing callers compile; nothing in this repository calls it.
-        /// Use <see cref="GetPagedAsync"/>, <see cref="IMongoHelper.GetDocumentIdsPageAsync"/>, or
-        /// <see cref="IMongoHelper.GetFilteredDocumentsAsync{T}(string, FilterDefinition{T}, SortDefinition{T}, int)"/>
-        /// with a filter and a limit instead.
-        /// </summary>
-        /// <returns>A list of all documents in the collection.</returns>
-        [Obsolete(MongoObsoleteMessages.WholeCollectionRead)]
-        public Task<List<TDoc>> GetAllAsync()
-        {
-            return Mongo.GetAllDocumentsAsync<TDoc>(CollectionName);
-        }
-
-        /// <summary>
         /// Gets a single document by its <c>_id</c> (ObjectId- or string-key safe).
         /// </summary>
         /// <param name="id">The document's <c>_id</c> value.</param>

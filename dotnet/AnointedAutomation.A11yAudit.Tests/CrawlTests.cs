@@ -317,7 +317,7 @@ namespace AnointedAutomation.A11yAudit.Tests
             /// <returns>The answer.</returns>
             internal Task<CrawlHttpResponse> Handler(Uri uri, CancellationToken cancellationToken)
             {
-                _ = cancellationToken;
+                cancellationToken.ThrowIfCancellationRequested();
                 requested.Add(uri.AbsolutePath);
                 CrawlHttpResponse answer;
                 if (_answers.TryGetValue(uri.AbsolutePath, out answer!))

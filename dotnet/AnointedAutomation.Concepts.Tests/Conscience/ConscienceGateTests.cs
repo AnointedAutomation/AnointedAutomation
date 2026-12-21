@@ -181,10 +181,13 @@ namespace AnointedAutomation.Concepts.Tests
                 "action:unknown",
                 ConscienceVerdict.Unknown,
                 ConscienceSource.Unknown,
-                new List<CharterFacetId>().AsReadOnly(),
-                new List<CharterFacetId>().AsReadOnly(),
-                new List<SinId>().AsReadOnly(),
-                new List<ScriptureReference>().AsReadOnly(),
+                new ConscienceEvidence
+                {
+                    Upheld = new List<CharterFacetId>().AsReadOnly(),
+                    Violated = new List<CharterFacetId>().AsReadOnly(),
+                    Sins = new List<SinId>().AsReadOnly(),
+                    Scripture = new List<ScriptureReference>().AsReadOnly()
+                },
                 new List<Neighbor>().AsReadOnly(),
                 "No verdict.",
                 null));

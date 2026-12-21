@@ -43,6 +43,23 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         [Fact]
+        public void For_SinglePropertyKeepsCallerAndCategory()
+        {
+            LogSource source = LogMessage.For("Orders");
+            LogMessage entry = source.Info<int>("created", ("id", 42));
+
+            Assert.Equal("Orders", entry.Category);
+            Assert.Equal(42, Props(entry)["id"]);
+            Assert.StartsWith("LogStructuredTests.For_SinglePropertyKeepsCallerAndCategory:", entry.LocalOperationName);
+
+            InvalidOperationException failure = new InvalidOperationException("failed");
+            LogMessage failed = source.Error<int>("failed", failure, ("id", 42));
+            Assert.Equal(failure.GetType().FullName, failed.ExceptionType);
+            Assert.Equal(42, Props(failed)["id"]);
+            Assert.Equal(nameof(For_SinglePropertyKeepsCallerAndCategory), failed.CallerMemberName);
+        }
+
+        [Fact]
         public void For_StampsTypeCategory_AndRejectsEmptyName()
         {
             LogSource log = LogMessage.For<LogStructuredTests>();
@@ -208,11 +225,14 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public async Task Scope_FlowsIntoTasksAndIsIsolatedBetweenFlows()
         {
+            TaskCompletionSource firstReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource secondReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
             Task<LogMessage> a = Task.Run(async () =>
             {
                 using (LogMessage.Scope(("flow", "a")))
                 {
-                    await Task.Delay(20);
+                    firstReady.SetResult();
+                    await secondReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
                     return LogMessage.Info("a");
                 }
             });
@@ -220,7 +240,8 @@ namespace AnointedAutomation.Logging.Tests
             {
                 using (LogMessage.Scope(("flow", "b")))
                 {
-                    await Task.Delay(20);
+                    secondReady.SetResult();
+                    await firstReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
                     return LogMessage.Info("b");
                 }
             });
@@ -281,9 +302,9 @@ namespace AnointedAutomation.Logging.Tests
 
         private sealed class ThrowingToString
         {
-            public override string ToString() => Fail();
+            public override string ToString() => FailFormatting();
 
-            private static string Fail() => throw new InvalidOperationException("bad ToString");
+            private static string FailFormatting() => throw new InvalidOperationException("bad ToString");
         }
     }
 }

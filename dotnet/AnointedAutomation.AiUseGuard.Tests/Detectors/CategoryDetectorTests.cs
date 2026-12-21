@@ -209,6 +209,18 @@ namespace AnointedAutomation.AiUseGuard.Tests.Detectors
             Assert.Equal("A confession!abuse report.", match.Value);
         }
 
+        /// <summary>Proves trailing text with no sentence terminator is still scanned as a sentence.</summary>
+        [Fact]
+        public void Detect_UnterminatedTrailingText_ScansLastSentence()
+        {
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
+
+            IReadOnlyList<Detection> matches = detector.Detect("Hi. a counseling session and a confession");
+
+            Detection match = Assert.Single(matches);
+            Assert.Equal("a counseling session and a confession", match.Value);
+        }
+
         /// <summary>Proves a block pack makes the engine refuse the prompt, with the category and no raw text.</summary>
         [Fact]
         public void Redact_BlockPack_ReturnsBlockedWithTheCategoryAndNoText()
@@ -216,7 +228,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Detectors
             CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(BlockPack));
             RedactionPolicy policy = new RedactionPolicy(new IDetector[] { detector }, MaskingKind.Label);
 
-            RedactionResult result = new RedactionEngine().Redact("Her confession and the abuse came out.", policy);
+            RedactionResult result = RedactionEngine.Redact("Her confession and the abuse came out.", policy);
 
             Assert.True(result.IsBlocked);
             Assert.Null(result.MaskedText);

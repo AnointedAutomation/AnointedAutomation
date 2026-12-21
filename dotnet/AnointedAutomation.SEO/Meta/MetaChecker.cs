@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
@@ -13,25 +14,38 @@ namespace AnointedAutomation.SEO.Meta
     /// Thresholds and requirements for <see cref="MetaChecker"/>. The length defaults follow Google's common guidance:
     /// about 60 characters for a title and 155 for a description.
     /// </summary>
+    [System.Runtime.Serialization.DataContract]
     public sealed class MetaCheckOptions
     {
-        /// <summary>Longest recommended title. Default 60.</summary>
-        public int titleMaxLength { get; set; } = 60;
-
-        /// <summary>Shortest recommended title. Default 30.</summary>
-        public int titleMinLength { get; set; } = 30;
-
         /// <summary>Longest recommended description. Default 155.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [System.Runtime.Serialization.DataMember(Order = 2)]
         public int descriptionMaxLength { get; set; } = 155;
 
         /// <summary>Shortest recommended description. Default 70.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [System.Runtime.Serialization.DataMember(Order = 3)]
         public int descriptionMinLength { get; set; } = 70;
 
         /// <summary>Require <c>og:title</c>, <c>og:description</c> and <c>og:image</c>. Default true.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [System.Runtime.Serialization.DataMember(Order = 4)]
         public bool requireOpenGraph { get; set; } = true;
 
         /// <summary>Report a missing Twitter card as a warning instead of info. Default false.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [System.Runtime.Serialization.DataMember(Order = 5)]
         public bool requireTwitterCard { get; set; }
+
+        /// <summary>Longest recommended title. Default 60.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [System.Runtime.Serialization.DataMember(Order = 0)]
+        public int titleMaxLength { get; set; } = 60;
+
+        /// <summary>Shortest recommended title. Default 30.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [System.Runtime.Serialization.DataMember(Order = 1)]
+        public int titleMinLength { get; set; } = 30;
     }
 
     /// <summary>
@@ -243,19 +257,19 @@ namespace AnointedAutomation.SEO.Meta
 
         private static void AddDuplicates(SeoReport report, Dictionary<string, List<string>> groups, string code, string label)
         {
-            foreach (KeyValuePair<string, List<string>> group in groups)
+            foreach (List<string> urls in groups.Select(group => group.Value))
             {
-                if (group.Value.Count < 2)
+                if (urls.Count < 2)
                 {
                     continue;
                 }
-                for (int i = 0; i < group.Value.Count; i++)
+                for (int i = 0; i < urls.Count; i++)
                 {
                     report.Add(new SeoFinding(
                         code,
                         SeoSeverity.Warning,
-                        label + " is shared by " + group.Value.Count + " pages: " + string.Join(", ", group.Value) + ".",
-                        group.Value[i]));
+                        label + " is shared by " + urls.Count + " pages: " + string.Join(", ", urls) + ".",
+                        urls[i]));
                 }
             }
         }
@@ -270,7 +284,7 @@ namespace AnointedAutomation.SEO.Meta
             urls.Add(url);
         }
 
-        private void CheckCanonical(SeoReport report, MetaHead head, string? page)
+        private static void CheckCanonical(SeoReport report, MetaHead head, string? page)
         {
             if (head.Canonicals.Count == 0)
             {
@@ -342,66 +356,14 @@ namespace AnointedAutomation.SEO.Meta
         private SeoReport CheckHead(MetaHead head, string? page)
         {
             SeoReport report = new SeoReport();
-
-            if (head.Title == null)
-            {
-                report.Add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
-            }
-            else
-            {
-                if (head.Title.Length > Options.titleMaxLength)
-                {
-                    report.Add(new SeoFinding("meta.title.long", SeoSeverity.Warning, "Title is " + head.Title.Length + " characters; search results truncate around " + Options.titleMaxLength + ".", page));
-                }
-                else if (head.Title.Length < Options.titleMinLength)
-                {
-                    report.Add(new SeoFinding("meta.title.short", SeoSeverity.Warning, "Title is only " + head.Title.Length + " characters; it says little about the page.", page));
-                }
-            }
-
-            if (head.Description == null)
-            {
-                report.Add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
-            }
-            else
-            {
-                if (head.Description.Length > Options.descriptionMaxLength)
-                {
-                    report.Add(new SeoFinding("meta.description.long", SeoSeverity.Warning, "Description is " + head.Description.Length + " characters; snippets truncate around " + Options.descriptionMaxLength + ".", page));
-                }
-                else if (head.Description.Length < Options.descriptionMinLength)
-                {
-                    report.Add(new SeoFinding("meta.description.short", SeoSeverity.Warning, "Description is only " + head.Description.Length + " characters.", page));
-                }
-            }
-
+            CheckTitleAndDescription(report, head, page);
             CheckCanonical(report, head, page);
             CheckRobots(report, head, page);
             CheckOpenGraph(report, head, page);
             CheckDuplicateTags(report, head, page);
             CheckLanguage(report, head, page);
 
-            if (head.Alternates.Count > 0 && page != null)
-            {
-                string pageKey = NormalizePage(page);
-                bool selfReferenced = false;
-                for (int i = 0; i < head.Alternates.Count; i++)
-                {
-                    string href = head.Alternates[i].Href;
-                    if (!IsValidHreflang(head.Alternates[i].Hreflang))
-                    {
-                        report.Add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, "hreflang \"" + head.Alternates[i].Hreflang + "\" is not a language tag.", page));
-                    }
-                    if (string.Equals(NormalizePage(href), pageKey, StringComparison.Ordinal))
-                    {
-                        selfReferenced = true;
-                    }
-                }
-                if (!selfReferenced)
-                {
-                    report.Add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
-                }
-            }
+            CheckPageAlternates(report, head, page);
 
             return report;
         }
@@ -412,36 +374,7 @@ namespace AnointedAutomation.SEO.Meta
             {
                 string pageKey = NormalizePage(pages[i].Url);
                 MetaHead head = MetaHead.Parse(pages[i].Html);
-                for (int j = 0; j < head.Alternates.Count; j++)
-                {
-                    HreflangLink alternate = head.Alternates[j];
-                    if (string.Equals(alternate.Hreflang, "x-default", StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-                    string targetKey = NormalizePage(alternate.Href);
-                    if (!heads.TryGetValue(targetKey, out MetaHead? target) || string.Equals(targetKey, pageKey, StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-                    bool returns = false;
-                    for (int k = 0; k < target.Alternates.Count; k++)
-                    {
-                        if (string.Equals(NormalizePage(target.Alternates[k].Href), pageKey, StringComparison.Ordinal))
-                        {
-                            returns = true;
-                            break;
-                        }
-                    }
-                    if (!returns)
-                    {
-                        report.Add(new SeoFinding(
-                            "meta.hreflang.not-reciprocal",
-                            SeoSeverity.Warning,
-                            "hreflang " + alternate.Hreflang + " points at " + alternate.Href + ", which does not point back.",
-                            pages[i].Url));
-                    }
-                }
+                CheckReciprocalLinks(report, heads, pages[i].Url, pageKey, head);
             }
         }
 
@@ -483,7 +416,59 @@ namespace AnointedAutomation.SEO.Meta
             }
         }
 
-        private void CheckRobots(SeoReport report, MetaHead head, string? page)
+        private static void CheckPageAlternates(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Alternates.Count > 0 && page != null)
+            {
+                string pageKey = NormalizePage(page);
+                bool selfReferenced = false;
+                for (int i = 0; i < head.Alternates.Count; i++)
+                {
+                    string href = head.Alternates[i].Href;
+                    if (!IsValidHreflang(head.Alternates[i].Hreflang))
+                    {
+                        report.Add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, "hreflang \"" + head.Alternates[i].Hreflang + "\" is not a language tag.", page));
+                    }
+                    if (string.Equals(NormalizePage(href), pageKey, StringComparison.Ordinal))
+                    {
+                        selfReferenced = true;
+                    }
+                }
+                if (!selfReferenced)
+                {
+                    report.Add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
+                }
+            }
+        }
+
+        private static void CheckReciprocalLinks(SeoReport report, Dictionary<string, MetaHead> heads, string page, string pageKey, MetaHead head)
+        {
+            for (int j = 0; j < head.Alternates.Count; j++)
+            {
+                HreflangLink alternate = head.Alternates[j];
+                if (string.Equals(alternate.Hreflang, "x-default", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                string targetKey = NormalizePage(alternate.Href);
+                if (!heads.TryGetValue(targetKey, out MetaHead? target) || string.Equals(targetKey, pageKey, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                bool returns = target.Alternates.Any(link =>
+                    string.Equals(NormalizePage(link.Href), pageKey, StringComparison.Ordinal));
+                if (!returns)
+                {
+                    report.Add(new SeoFinding(
+                        "meta.hreflang.not-reciprocal",
+                        SeoSeverity.Warning,
+                        "hreflang " + alternate.Hreflang + " points at " + alternate.Href + ", which does not point back.",
+                        page));
+                }
+            }
+        }
+
+        private static void CheckRobots(SeoReport report, MetaHead head, string? page)
         {
             if (head.Robots == null)
             {
@@ -496,6 +481,41 @@ namespace AnointedAutomation.SEO.Meta
             if (head.Robots.IndexOf("nofollow", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 report.Add(new SeoFinding("meta.robots.nofollow", SeoSeverity.Warning, "robots tells crawlers not to follow this page's links.", page));
+            }
+        }
+
+        private void CheckTitleAndDescription(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Title == null)
+            {
+                report.Add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
+            }
+            else
+            {
+                if (head.Title.Length > Options.titleMaxLength)
+                {
+                    report.Add(new SeoFinding("meta.title.long", SeoSeverity.Warning, "Title is " + head.Title.Length + " characters; search results truncate around " + Options.titleMaxLength + ".", page));
+                }
+                else if (head.Title.Length < Options.titleMinLength)
+                {
+                    report.Add(new SeoFinding("meta.title.short", SeoSeverity.Warning, "Title is only " + head.Title.Length + " characters; it says little about the page.", page));
+                }
+            }
+
+            if (head.Description == null)
+            {
+                report.Add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
+            }
+            else
+            {
+                if (head.Description.Length > Options.descriptionMaxLength)
+                {
+                    report.Add(new SeoFinding("meta.description.long", SeoSeverity.Warning, "Description is " + head.Description.Length + " characters; snippets truncate around " + Options.descriptionMaxLength + ".", page));
+                }
+                else if (head.Description.Length < Options.descriptionMinLength)
+                {
+                    report.Add(new SeoFinding("meta.description.short", SeoSeverity.Warning, "Description is only " + head.Description.Length + " characters.", page));
+                }
             }
         }
 
@@ -539,7 +559,7 @@ namespace AnointedAutomation.SEO.Meta
 
         private static string GroupKey(string value)
         {
-            string collapsed = System.Text.RegularExpressions.Regex.Replace(value, "\\s+", " ").Trim();
+            string collapsed = InlineText.Collapse(value);
             return collapsed.ToLowerInvariant();
         }
 

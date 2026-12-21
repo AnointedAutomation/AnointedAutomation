@@ -161,13 +161,7 @@ namespace AnointedAutomation.SEO.Tests
 
             RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
 
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "page", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "html", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/pricing", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "next-app", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/blog/:slug", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "page", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/api/health", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "api", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/about", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "next-pages", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/api/contact", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "api", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/team", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "nuxt", StringComparison.Ordinal));
+            AssertPageRoutes(result);
             Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/docs", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "sveltekit", StringComparison.Ordinal));
             Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/guides/:slug", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "astro", StringComparison.Ordinal));
             Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/checkout", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "router-config", StringComparison.Ordinal));
@@ -242,6 +236,17 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal("/", document.RootElement.GetProperty("endpoints")[0].GetProperty("path").GetString());
             Assert.Contains(document.RootElement.GetProperty("resources").EnumerateArray(), resource => string.Equals(resource.GetProperty("path").GetString(), "/robots.txt", StringComparison.Ordinal) && resource.GetProperty("found").GetBoolean());
             Assert.Contains(document.RootElement.GetProperty("findings").EnumerateArray(), finding => string.Equals(finding.GetProperty("code").GetString(), "repository.sitemap.missing", StringComparison.Ordinal));
+        }
+
+        private static void AssertPageRoutes(RepositoryAuditResult result)
+        {
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "page", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "html", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/pricing", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "next-app", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/blog/:slug", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "page", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/api/health", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "api", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/about", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "next-pages", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/api/contact", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "api", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/team", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "nuxt", StringComparison.Ordinal));
         }
 
         private static string PageFor(string path)

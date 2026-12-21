@@ -8,6 +8,7 @@ using AnointedAutomation.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Threading;
@@ -24,7 +25,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         private static ConcurrentDictionary<string, BanEntry> blacklistedIPs = NewMap();
 
         /// <summary>The clock for ban expiry. Tests replace it; <see cref="ClearBlacklist"/> restores the system clock.</summary>
-        internal static TimeProvider Time = TimeProvider.System;
+        internal static TimeProvider Time { get; set; } = TimeProvider.System;
 
         // Event declaration for when a new IP is added
         /// <summary>
@@ -155,15 +156,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         {
             DateTimeOffset now = Time.GetUtcNow();
             ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
-            int removed = 0;
-            foreach (KeyValuePair<string, BanEntry> pair in map)
-            {
-                if (!pair.Value.IsActive(now) && map.TryRemove(pair))
-                {
-                    removed++;
-                }
-            }
-            return removed;
+            return map.Count(pair => !pair.Value.IsActive(now) && map.TryRemove(pair));
         }
 
         /// <summary>
@@ -171,7 +164,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// or the new one, never a mix. Meant for a refresher that reloads the authoritative list from a shared store
         /// so a ban or unban made by another instance takes effect here. Bans that are already expired are skipped, and
         /// so are entries for loopback, shared, private, link-local or unspecified addresses and the
-        /// <see cref="APIUtility.UnknownClientIp"/> placeholder, so a bad entry in a shared list cannot lock out
+        /// <see cref="ApiUtility.UnknownClientIp"/> placeholder, so a bad entry in a shared list cannot lock out
         /// localhost. Both <see cref="BannedIP.Ipv4"/> and <see cref="BannedIP.Ipv6"/> are blocked when set, a null
         /// <see cref="BannedIP.ExpiresAt"/> is a permanent ban, and no event is raised.
         /// </summary>
@@ -309,7 +302,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         private static bool IsNeverBanned(string? ip)
         {
             IPAddress? parsed;
-            return string.Equals(ip, APIUtility.UnknownClientIp, StringComparison.Ordinal)
+            return string.Equals(ip, ApiUtility.UnknownClientIp, StringComparison.Ordinal)
                 || (IPAddress.TryParse(ip, out parsed) && ClientIpResolver.IsNonPublic(parsed));
         }
 

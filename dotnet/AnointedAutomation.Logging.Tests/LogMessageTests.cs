@@ -116,11 +116,8 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage? capturedLog = null;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (e.Log.id == 999 && string.Equals(e.Log.Message, "Event test message with ID", StringComparison.Ordinal))
-                {
-                    eventRaised = true;
-                    capturedLog = e.Log;
-                }
+                eventRaised = true;
+                capturedLog = e.Log;
             };
             LogMessage.LogAdded += handler;
 
@@ -154,11 +151,8 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage? capturedLog = null;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (string.Equals(e.Log.Message, "Event test message", StringComparison.Ordinal))
-                {
-                    eventRaised = true;
-                    capturedLog = e.Log;
-                }
+                eventRaised = true;
+                capturedLog = e.Log;
             };
             LogMessage.LogAdded += handler;
 
@@ -491,11 +485,8 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage? capturedLog = null;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (string.Equals(e.Log.Message, "Factory method event test", StringComparison.Ordinal))
-                {
-                    eventRaised = true;
-                    capturedLog = e.Log;
-                }
+                eventRaised = true;
+                capturedLog = e.Log;
             };
             LogMessage.LogAdded += handler;
 

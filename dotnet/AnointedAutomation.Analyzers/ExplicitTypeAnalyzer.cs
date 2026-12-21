@@ -87,6 +87,7 @@ namespace AnointedAutomation.Analyzers
 
             return reader.GetBool(context.Node.SyntaxTree, AllowInTestsKey, defaultValue: true);
         }
+
         private static void AnalyzeDeclarationExpression(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
             if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
@@ -114,6 +115,7 @@ namespace AnointedAutomation.Analyzers
 
             Report(context, expression.Type, type);
         }
+
         private static void AnalyzeDeclarationPattern(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
             if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
@@ -140,6 +142,7 @@ namespace AnointedAutomation.Analyzers
 
             Report(context, pattern.Type, type);
         }
+
         private static void AnalyzeForEachStatement(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
             if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
@@ -161,6 +164,7 @@ namespace AnointedAutomation.Analyzers
             ITypeSymbol? type = context.SemanticModel.GetForEachStatementInfo(statement).ElementType;
             Report(context, statement.Type, type);
         }
+
         private static void AnalyzeVariableDeclaration(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
             if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
@@ -187,6 +191,7 @@ namespace AnointedAutomation.Analyzers
 
             Report(context, declaration.Type, type);
         }
+
         private static void AnalyzeVarPattern(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
             if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
@@ -213,6 +218,7 @@ namespace AnointedAutomation.Analyzers
 
             context.ReportDiagnostic(Diagnostic.Create(Rule, pattern.VarKeyword.GetLocation(), TypeNames.Display(type)));
         }
+
         private static bool IsVar(TypeSyntax type)
         {
             if (type == null)
@@ -224,6 +230,7 @@ namespace AnointedAutomation.Analyzers
             // escaped (@var), where the identifier is no longer the keyword form.
             return type is IdentifierNameSyntax identifier && identifier.IsVar;
         }
+
         private static void Report(SyntaxNodeAnalysisContext context, TypeSyntax varType, ITypeSymbol? type)
         {
             if (type != null && !TypeNames.CanBeWritten(type))
@@ -239,6 +246,7 @@ namespace AnointedAutomation.Analyzers
 
             context.ReportDiagnostic(Diagnostic.Create(Rule, location, TypeNames.Display(type)));
         }
+
         private static ITypeSymbol? TypeOf(ISymbol? symbol)
         {
             switch (symbol)
@@ -257,6 +265,7 @@ namespace AnointedAutomation.Analyzers
                     return null;
             }
         }
+
         private static ITypeSymbol? TypeOfDesignation(SemanticModel model, VariableDesignationSyntax? designation)
         {
             if (designation is SingleVariableDesignationSyntax single)

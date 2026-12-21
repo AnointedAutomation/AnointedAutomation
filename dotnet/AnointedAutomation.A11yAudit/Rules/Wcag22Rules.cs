@@ -123,60 +123,38 @@ namespace AnointedAutomation.A11yAudit.Rules
             List<A11yFinding> findings = new List<A11yFinding>();
             foreach (HtmlElement meta in Elements(document, "meta"))
             {
-                if (!IsViewport(meta))
+                string? name = meta.GetAttribute("name");
+                if (name == null || !string.Equals(name.Trim(), "viewport", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
+
                 string? content = meta.GetAttribute("content");
-                if (content != null)
+                if (content == null)
                 {
-                    CheckViewport(document, context, meta, content, findings);
+                    continue;
+                }
+
+                string[] parts = content.Split(',');
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    CheckSetting(parts[i], document, context, meta, findings);
                 }
             }
 
             return findings;
         }
 
-        /// <summary>Checks every pair of a viewport content value.</summary>
-        /// <param name="document">The parsed page.</param>
-        /// <param name="context">The page being audited.</param>
-        /// <param name="meta">The viewport tag.</param>
-        /// <param name="content">The content attribute.</param>
-        /// <param name="findings">Where the findings go.</param>
-        private void CheckViewport(
-            HtmlDocument document,
-            PageContext context,
-            HtmlElement meta,
-            string content,
-            List<A11yFinding> findings)
+        private void CheckSetting(string setting, HtmlDocument document, PageContext context, HtmlElement meta, List<A11yFinding> findings)
         {
-            string[] parts = content.Split(',');
-            for (int i = 0; i < parts.Length; i++)
+            string[] pair = setting.Split('=');
+            if (pair.Length < 2)
             {
-                string[] pair = parts[i].Split('=');
-                if (pair.Length < 2)
-                {
-                    continue;
-                }
-                CheckViewportPair(document, context, meta, pair[0].Trim().ToLowerInvariant(), pair[1].Trim(), findings);
+                return;
             }
-        }
 
-        /// <summary>Checks one name and value pair of a viewport tag.</summary>
-        /// <param name="document">The parsed page.</param>
-        /// <param name="context">The page being audited.</param>
-        /// <param name="meta">The viewport tag.</param>
-        /// <param name="key">The lower-case name.</param>
-        /// <param name="value">The trimmed value.</param>
-        /// <param name="findings">Where the findings go.</param>
-        private void CheckViewportPair(
-            HtmlDocument document,
-            PageContext context,
-            HtmlElement meta,
-            string key,
-            string value,
-            List<A11yFinding> findings)
-        {
+            string key = pair[0].Trim().ToLowerInvariant();
+            string value = pair[1].Trim();
             if (string.Equals(key, "user-scalable", StringComparison.Ordinal))
             {
                 if (string.Equals(value, "no", StringComparison.OrdinalIgnoreCase)
@@ -192,6 +170,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 }
                 return;
             }
+
             if (!string.Equals(key, "maximum-scale", StringComparison.Ordinal))
             {
                 return;
@@ -202,6 +181,7 @@ namespace AnointedAutomation.A11yAudit.Rules
             {
                 return;
             }
+
             if (scale < SmallestMaximumScale)
             {
                 findings.Add(RuleSupport.Failed(
@@ -212,15 +192,6 @@ namespace AnointedAutomation.A11yAudit.Rules
                     "The viewport tag caps zoom at maximum-scale=" + value
                     + ", below the 2 WCAG requires. Remove maximum-scale or raise it to 2 or more."));
             }
-        }
-
-        /// <summary>Tells whether a meta tag is a viewport tag.</summary>
-        /// <param name="meta">The meta tag.</param>
-        /// <returns>True when its name is viewport.</returns>
-        private static bool IsViewport(HtmlElement meta)
-        {
-            string? name = meta.GetAttribute("name");
-            return name != null && string.Equals(name.Trim(), "viewport", StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -443,22 +414,13 @@ namespace AnointedAutomation.A11yAudit.Rules
                     continue;
                 }
 
-                A11yFinding? finding = CheckTarget(document, context, element);
-                if (finding != null)
-                {
-                    findings.Add(finding);
-                }
+                CheckSize(element, document, context, findings);
             }
 
             return findings;
         }
 
-        /// <summary>Checks the inline size of one target.</summary>
-        /// <param name="document">The parsed page.</param>
-        /// <param name="context">The page being audited.</param>
-        /// <param name="element">The target to check.</param>
-        /// <returns>The finding, or null when the target passes or is skipped.</returns>
-        private A11yFinding? CheckTarget(HtmlDocument document, PageContext context, HtmlElement element)
+        private void CheckSize(HtmlElement element, HtmlDocument document, PageContext context, List<A11yFinding> findings)
         {
             string? style = element.GetAttribute("style");
             string? width = InlineStyle.Value(style, "width");
@@ -466,74 +428,61 @@ namespace AnointedAutomation.A11yAudit.Rules
             int? widthPixels = InlineStyle.PixelValue(width);
             int? heightPixels = InlineStyle.PixelValue(height);
 
-            if (widthPixels != null && widthPixels < SmallestTarget)
+            if (widthPixels < SmallestTarget)
             {
-                return RuleSupport.Failed(
+                findings.Add(RuleSupport.Failed(
                     Rule,
                     document,
                     context,
                     element,
                     "This target is " + widthPixels
-                    + " pixels wide, below the 24 WCAG requires. Make it at least 24 by 24 pixels.");
+                    + " pixels wide, below the 24 WCAG requires. Make it at least 24 by 24 pixels."));
+                return;
             }
-            if (heightPixels != null && heightPixels < SmallestTarget)
+
+            if (heightPixels < SmallestTarget)
             {
-                return RuleSupport.Failed(
+                findings.Add(RuleSupport.Failed(
                     Rule,
                     document,
                     context,
                     element,
                     "This target is " + heightPixels
-                    + " pixels tall, below the 24 WCAG requires. Make it at least 24 by 24 pixels.");
+                    + " pixels tall, below the 24 WCAG requires. Make it at least 24 by 24 pixels."));
+                return;
             }
+
             if (InlineStyle.HasOtherUnit(width) || InlineStyle.HasOtherUnit(height))
             {
-                return RuleSupport.Review(
+                findings.Add(RuleSupport.Review(
                     Rule,
                     context,
                     element,
-                    "This target is sized in a unit HTML cannot measure here. Check that it is at least 24 by 24 CSS pixels once the stylesheet applies.");
+                    "This target is sized in a unit HTML cannot measure here. Check that it is at least 24 by 24 CSS pixels once the stylesheet applies."));
+                return;
             }
+
             if (widthPixels != null || heightPixels != null)
             {
-                return null;
+                return;
             }
+
             if (IsInLinkRow(element))
             {
-                return RuleSupport.Review(
+                findings.Add(RuleSupport.Review(
                     Rule,
                     context,
                     element,
-                    "This link sits in a row of links with no inline size. Check that each one is at least 24 by 24 CSS pixels.");
+                    "This link sits in a row of links with no inline size. Check that each one is at least 24 by 24 CSS pixels."));
             }
-            return null;
         }
 
-        /// <summary>Tells whether an element names the button or link role.</summary>
-        /// <param name="element">The element to read.</param>
-        /// <returns>True for the button or link role.</returns>
-        private static bool HasButtonOrLinkRole(HtmlElement element)
+        private static bool HasTargetRole(HtmlElement element)
         {
             string? role = element.GetAttribute("role");
-            if (role == null)
-            {
-                return false;
-            }
-
-            string trimmed = role.Trim();
-            return string.Equals(trimmed, "button", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(trimmed, "link", StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>Tells whether a tag is a button-like control.</summary>
-        /// <param name="tag">The tag name.</param>
-        /// <returns>True for button, select, textarea and summary.</returns>
-        private static bool IsButtonLikeTag(string tag)
-        {
-            return string.Equals(tag, "button", StringComparison.Ordinal)
-                || string.Equals(tag, "select", StringComparison.Ordinal)
-                || string.Equals(tag, "textarea", StringComparison.Ordinal)
-                || string.Equals(tag, "summary", StringComparison.Ordinal);
+            return role != null
+                && (string.Equals(role.Trim(), "button", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(role.Trim(), "link", StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>Tells whether a link is one of three or more links side by side in a list.</summary>
@@ -586,24 +535,22 @@ namespace AnointedAutomation.A11yAudit.Rules
             {
                 return true;
             }
-            if (IsButtonLikeTag(tag))
+
+            if (string.Equals(tag, "button", StringComparison.Ordinal)
+                || string.Equals(tag, "select", StringComparison.Ordinal)
+                || string.Equals(tag, "textarea", StringComparison.Ordinal)
+                || string.Equals(tag, "summary", StringComparison.Ordinal))
             {
                 return true;
             }
+
             if (string.Equals(tag, "input", StringComparison.Ordinal))
             {
-                return IsVisibleInput(element);
+                string? type = element.GetAttribute("type");
+                return type == null || !string.Equals(type.Trim(), "hidden", StringComparison.OrdinalIgnoreCase);
             }
-            return HasButtonOrLinkRole(element);
-        }
 
-        /// <summary>Tells whether an input is a visible target.</summary>
-        /// <param name="element">The input element.</param>
-        /// <returns>False only for type hidden.</returns>
-        private static bool IsVisibleInput(HtmlElement element)
-        {
-            string? type = element.GetAttribute("type");
-            return type == null || !string.Equals(type.Trim(), "hidden", StringComparison.OrdinalIgnoreCase);
+            return HasTargetRole(element);
         }
     }
 
@@ -725,7 +672,8 @@ namespace AnointedAutomation.A11yAudit.Rules
                     continue;
                 }
 
-                if (BlocksPasteField(input))
+                string? onPaste = input.GetAttribute("onpaste");
+                if (onPaste != null && BlocksPaste(onPaste))
                 {
                     findings.Add(RuleSupport.Failed(
                         Rule,
@@ -741,27 +689,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                     continue;
                 }
 
-                string? autocomplete = input.GetAttribute("autocomplete");
-                string value = autocomplete == null ? string.Empty : autocomplete.Trim();
-                if (string.Equals(value, "off", StringComparison.OrdinalIgnoreCase))
-                {
-                    findings.Add(RuleSupport.Failed(
-                        Rule,
-                        document,
-                        context,
-                        input,
-                        "This password field turns autofill off, so a password manager cannot fill it in. Use autocomplete=\"current-password\" or \"new-password\"."));
-                    continue;
-                }
-
-                if (value.Length == 0)
-                {
-                    findings.Add(RuleSupport.Review(
-                        Rule,
-                        context,
-                        input,
-                        "This password field has no autocomplete token, so a password manager may not fill it. Use autocomplete=\"current-password\" or \"new-password\"."));
-                }
+                CheckAutocomplete(input, document, context, findings);
             }
 
             return findings;
@@ -777,13 +705,29 @@ namespace AnointedAutomation.A11yAudit.Rules
                 || lowered.Contains("preventdefault", StringComparison.Ordinal);
         }
 
-        /// <summary>Tells whether an input has a paste handler that blocks paste.</summary>
-        /// <param name="input">The field to read.</param>
-        /// <returns>True when the onpaste handler stops paste.</returns>
-        private static bool BlocksPasteField(HtmlElement input)
+        private void CheckAutocomplete(HtmlElement input, HtmlDocument document, PageContext context, List<A11yFinding> findings)
         {
-            string? onPaste = input.GetAttribute("onpaste");
-            return onPaste != null && BlocksPaste(onPaste);
+            string? autocomplete = input.GetAttribute("autocomplete");
+            string value = autocomplete == null ? string.Empty : autocomplete.Trim();
+            if (string.Equals(value, "off", StringComparison.OrdinalIgnoreCase))
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    input,
+                    "This password field turns autofill off, so a password manager cannot fill it in. Use autocomplete=\"current-password\" or \"new-password\"."));
+                return;
+            }
+
+            if (value.Length == 0)
+            {
+                findings.Add(RuleSupport.Review(
+                    Rule,
+                    context,
+                    input,
+                    "This password field has no autocomplete token, so a password manager may not fill it. Use autocomplete=\"current-password\" or \"new-password\"."));
+            }
         }
 
         /// <summary>Tells whether a field calls itself a one-time code field.</summary>

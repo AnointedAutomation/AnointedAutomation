@@ -21,7 +21,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
     /// Sequential collection with the other tests that read them.
     /// </summary>
     [Collection("Sequential")]
-    public class NonPublicAndTrustedProxyTests : IDisposable
+    public sealed class NonPublicAndTrustedProxyTests : IDisposable
     {
         private const string Header = "X-Real-IP";
         private const string PublicPeer = "203.0.113.7";
@@ -152,7 +152,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             string path = "/spoofed-xff-" + Guid.NewGuid().ToString("N");
 
-            Assert.Equal(PublicPeer, APIUtility.GetClientPublicIPAddress(Make(PublicPeer, forwarded, null, path)));
+            Assert.Equal(PublicPeer, ApiUtility.GetClientPublicIPAddress(Make(PublicPeer, forwarded, null, path)));
 
             LogMessage warning = Assert.Single(LogsFor(path));
             Assert.Equal(MessageType.Warning, warning.messageType);
@@ -161,7 +161,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Contains("Possible spoofing probe", warning.Message);
 
             // The next request in the same window is still answered from the peer but its warning is held back.
-            Assert.Equal(PublicPeer, APIUtility.GetClientPublicIPAddress(Make(PublicPeer, forwarded, null, path)));
+            Assert.Equal(PublicPeer, ApiUtility.GetClientPublicIPAddress(Make(PublicPeer, forwarded, null, path)));
             Assert.Single(LogsFor(path));
         }
 
@@ -194,8 +194,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             TrustedProxySetting.Reset();
             ClientIpHeaderSetting.Reset();
             ClientIpResolver.HeaderProblemThrottle.Reset();
-            APIUtility.MissingIpThrottle.Reset();
-            APIUtility.SpoofedHeaderThrottle.Reset();
+            ApiUtility.MissingIpThrottle.Reset();
+            ApiUtility.SpoofedHeaderThrottle.Reset();
             IPBlacklistMiddleware.ClearLogs();
         }
     }

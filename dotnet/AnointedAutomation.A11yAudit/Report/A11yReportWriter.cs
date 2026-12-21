@@ -24,10 +24,7 @@ namespace AnointedAutomation.A11yAudit.Report
         /// <exception cref="ArgumentNullException"><paramref name="site"/> is null.</exception>
         public static string ToHtml(A11ySiteResult site)
         {
-            if (site == null)
-            {
-                throw new ArgumentNullException(nameof(site));
-            }
+            ArgumentNullException.ThrowIfNull(site);
 
             StringBuilder html = new StringBuilder();
             html.Append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n");
@@ -50,37 +47,23 @@ namespace AnointedAutomation.A11yAudit.Report
             html.Append("</table>\n");
 
             IReadOnlyList<RuleGroup> groups = GroupRules(site);
-            AppendHtmlTopFixes(html, groups);
-
-            for (int i = 0; i < site.Pages.Count; i++)
+            if (groups.Count > 0)
             {
-                A11yPageResult page = site.Pages[i];
-                html.Append("<h2>").Append(Encode(page.Url)).Append("</h2>\n");
-                if (page.Failure != null)
+                html.Append("<h2>What to fix first</h2>\n<ol>\n");
+                int shown = 0;
+                for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
                 {
-                    html.Append("<p>Could not be read: ").Append(Encode(page.Failure)).Append("</p>\n");
-                    continue;
+                    shown++;
+                    html.Append("<li><code>").Append(Encode(groups[i].ruleId)).Append("</code> (")
+                        .Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
+                        .Append(groups[i].count == 1 ? " place): " : " places): ")
+                        .Append(Encode(groups[i].help)).Append(" <a href=\"").Append(Encode(groups[i].helpUrl))
+                        .Append("\">How to fix</a></li>\n");
                 }
-
-                if (page.Findings.Count == 0)
-                {
-                    html.Append("<p>No problem found by the checks that can run without a browser.</p>\n");
-                    continue;
-                }
-
-                html.Append("<ul>\n");
-                for (int f = 0; f < page.Findings.Count; f++)
-                {
-                    A11yFinding finding = page.Findings[f];
-                    html.Append("<li><span class=\"impact-").Append(finding.impact.ToString().ToLowerInvariant()).Append("\">")
-                        .Append(finding.impact.ToString()).Append("</span> <code>").Append(Encode(finding.RuleId))
-                        .Append("</code> line ").Append(finding.line.ToString(CultureInfo.InvariantCulture))
-                        .Append(": ").Append(Encode(finding.Message)).Append(" <code>")
-                        .Append(Encode(finding.Path)).Append("</code> <code>")
-                        .Append(finding.Snippet).Append("</code></li>\n");
-                }
-                html.Append("</ul>\n");
+                html.Append("</ol>\n");
             }
+
+            AppendHtmlPages(html, site);
 
             if (site.SiteFindings.Count > 0)
             {
@@ -106,10 +89,7 @@ namespace AnointedAutomation.A11yAudit.Report
         /// <exception cref="ArgumentNullException"><paramref name="site"/> is null.</exception>
         public static string ToMarkdown(A11ySiteResult site)
         {
-            if (site == null)
-            {
-                throw new ArgumentNullException(nameof(site));
-            }
+            ArgumentNullException.ThrowIfNull(site);
 
             StringBuilder text = new StringBuilder();
             text.Append("# Accessibility report for ").Append(site.SiteUrl).Append('\n');
@@ -124,30 +104,22 @@ namespace AnointedAutomation.A11yAudit.Report
             text.Append('\n');
 
             IReadOnlyList<RuleGroup> groups = GroupRules(site);
-            AppendMarkdownTopFixes(text, groups);
-
-            for (int i = 0; i < site.Pages.Count; i++)
+            if (groups.Count > 0)
             {
-                A11yPageResult page = site.Pages[i];
-                text.Append("## ").Append(page.Url).Append("\n\n");
-                if (page.Failure != null)
+                text.Append("## What to fix first\n\n");
+                int shown = 0;
+                for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
                 {
-                    text.Append("Could not be read: ").Append(EscapeMarkdown(page.Failure)).Append("\n\n");
-                    continue;
-                }
-
-                if (page.Findings.Count == 0)
-                {
-                    text.Append("No problem found by the checks that can run without a browser.\n\n");
-                    continue;
-                }
-
-                for (int f = 0; f < page.Findings.Count; f++)
-                {
-                    text.Append("- ").Append(Describe(page.Findings[f])).Append('\n');
+                    shown++;
+                    text.Append(shown.ToString(CultureInfo.InvariantCulture)).Append(". **")
+                        .Append(groups[i].ruleId).Append("** (").Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
+                        .Append(groups[i].count == 1 ? " place): " : " places): ")
+                        .Append(EscapeMarkdown(groups[i].help)).Append(" [How to fix](").Append(groups[i].helpUrl).Append(")\n");
                 }
                 text.Append('\n');
             }
+
+            AppendMarkdownPages(text, site);
 
             if (site.SiteFindings.Count > 0)
             {
@@ -241,54 +213,66 @@ namespace AnointedAutomation.A11yAudit.Report
                 .Append(Count(site, impact).ToString(CultureInfo.InvariantCulture)).Append("</td></tr>\n");
         }
 
-        /// <summary>Writes the HTML top fixes section when the report has rule groups.</summary>
-        /// <param name="html">The page so far.</param>
-        /// <param name="groups">The grouped failed rules.</param>
-        private static void AppendHtmlTopFixes(StringBuilder html, IReadOnlyList<RuleGroup> groups)
-        {
-            if (groups.Count == 0)
-            {
-                return;
-            }
-
-            html.Append("<h2>What to fix first</h2>\n<ol>\n");
-            int shown = 0;
-            for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
-            {
-                shown++;
-                html.Append("<li><code>").Append(Encode(groups[i].ruleId)).Append("</code> (")
-                    .Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
-                    .Append(groups[i].count == 1 ? " place): " : " places): ")
-                    .Append(Encode(groups[i].help)).Append(" <a href=\"").Append(Encode(groups[i].helpUrl))
-                    .Append("\">How to fix</a></li>\n");
-            }
-            html.Append("</ol>\n");
-        }
-
-        /// <summary>Writes the Markdown top fixes section when the report has rule groups.</summary>
-        /// <param name="text">The report so far.</param>
-        /// <param name="groups">The grouped failed rules.</param>
-        private static void AppendMarkdownTopFixes(StringBuilder text, IReadOnlyList<RuleGroup> groups)
-        {
-            if (groups.Count == 0)
-            {
-                return;
-            }
-
-            text.Append("## What to fix first\n\n");
-            int shown = 0;
-            for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
-            {
-                shown++;
-                text.Append(shown.ToString(CultureInfo.InvariantCulture)).Append(". **")
-                    .Append(groups[i].ruleId).Append("** (").Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
-                    .Append(groups[i].count == 1 ? " place): " : " places): ")
-                    .Append(EscapeMarkdown(groups[i].help)).Append(" [How to fix](").Append(groups[i].helpUrl).Append(")\n");
-            }
-            text.Append('\n');
-        }
-
         /// <summary>Orders rule groups by count, most first, then by id, so the report is stable.</summary>
+        private static void AppendHtmlPages(StringBuilder html, A11ySiteResult site)
+        {
+            for (int i = 0; i < site.Pages.Count; i++)
+            {
+                A11yPageResult page = site.Pages[i];
+                html.Append("<h2>").Append(Encode(page.Url)).Append("</h2>\n");
+                if (page.Failure != null)
+                {
+                    html.Append("<p>Could not be read: ").Append(Encode(page.Failure)).Append("</p>\n");
+                    continue;
+                }
+
+                if (page.Findings.Count == 0)
+                {
+                    html.Append("<p>No problem found by the checks that can run without a browser.</p>\n");
+                    continue;
+                }
+
+                html.Append("<ul>\n");
+                for (int f = 0; f < page.Findings.Count; f++)
+                {
+                    A11yFinding finding = page.Findings[f];
+                    html.Append("<li><span class=\"impact-").Append(finding.impact.ToString().ToLowerInvariant()).Append("\">")
+                        .Append(finding.impact.ToString()).Append("</span> <code>").Append(Encode(finding.RuleId))
+                        .Append("</code> line ").Append(finding.line.ToString(CultureInfo.InvariantCulture))
+                        .Append(": ").Append(Encode(finding.Message)).Append(" <code>")
+                        .Append(Encode(finding.Path)).Append("</code> <code>")
+                        .Append(finding.Snippet).Append("</code></li>\n");
+                }
+                html.Append("</ul>\n");
+            }
+        }
+
+        private static void AppendMarkdownPages(StringBuilder text, A11ySiteResult site)
+        {
+            for (int i = 0; i < site.Pages.Count; i++)
+            {
+                A11yPageResult page = site.Pages[i];
+                text.Append("## ").Append(page.Url).Append("\n\n");
+                if (page.Failure != null)
+                {
+                    text.Append("Could not be read: ").Append(EscapeMarkdown(page.Failure)).Append("\n\n");
+                    continue;
+                }
+
+                if (page.Findings.Count == 0)
+                {
+                    text.Append("No problem found by the checks that can run without a browser.\n\n");
+                    continue;
+                }
+
+                for (int f = 0; f < page.Findings.Count; f++)
+                {
+                    text.Append("- ").Append(Describe(page.Findings[f])).Append('\n');
+                }
+                text.Append('\n');
+            }
+        }
+
         /// <param name="left">The first group.</param>
         /// <param name="right">The second group.</param>
         /// <returns>A negative number, zero or a positive number.</returns>
@@ -362,7 +346,7 @@ namespace AnointedAutomation.A11yAudit.Report
                     entry.Key,
                     entry.Value,
                     rule == null ? "See the help page for this rule." : rule.Help,
-                    rule == null ? Uri.UriSchemeHttps + "://www.w3.org/WAI/WCAG22/quickref/" : rule.HelpUrl));
+                    rule == null ? WcagLinks.QuickReference : rule.HelpUrl));
             }
 
             groups.Sort(CompareGroups);

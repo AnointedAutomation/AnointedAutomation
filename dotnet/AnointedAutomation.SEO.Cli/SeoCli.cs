@@ -17,35 +17,35 @@ namespace AnointedAutomation.SEO.Cli
     /// <summary>The parsed command line.</summary>
     internal sealed class SeoCliOptions
     {
-        internal string? Target { get; set; }
-
-        internal bool Json { get; set; }
-
-        internal bool Quiet { get; set; }
-
-        internal bool CheckMarkdown { get; set; } = true;
+        internal bool AllowPrivateHosts { get; set; }
 
         internal bool CheckLinks { get; set; } = true;
 
-        internal int MaxUrls { get; set; } = 50;
+        internal bool CheckMarkdown { get; set; } = true;
 
         internal int Concurrency { get; set; } = 4;
+
+        internal int? FailUnder { get; set; }
+
+        internal bool Help { get; set; }
+
+        internal bool Json { get; set; }
+
+        internal int MaxPages { get; set; } = 25;
+
+        internal int MaxUrls { get; set; } = 50;
 
         internal bool Pages { get; set; }
 
         internal List<string> PageUrls { get; } = new List<string>();
 
-        internal string? UrlFile { get; set; }
+        internal bool Quiet { get; set; }
 
-        internal int MaxPages { get; set; } = 25;
-
-        internal bool AllowPrivateHosts { get; set; }
-
-        internal int? FailUnder { get; set; }
+        internal string? Target { get; set; }
 
         internal TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
 
-        internal bool Help { get; set; }
+        internal string? UrlFile { get; set; }
 
         internal bool Version { get; set; }
     }
@@ -111,67 +111,7 @@ namespace AnointedAutomation.SEO.Cli
             int start = args.Length > 0 && string.Equals(args[0], "audit", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
             for (int i = start; i < args.Length; i++)
             {
-                string argument = args[i];
-                switch (argument)
-                {
-                    case "-h":
-                    case "--help":
-                        options.Help = true;
-                        break;
-                    case "--version":
-                        options.Version = true;
-                        break;
-                    case "--json":
-                        options.Json = true;
-                        break;
-                    case "--quiet":
-                        options.Quiet = true;
-                        break;
-                    case "--no-markdown":
-                        options.CheckMarkdown = false;
-                        break;
-                    case "--no-links":
-                        options.CheckLinks = false;
-                        break;
-                    case "--allow-private-hosts":
-                        options.AllowPrivateHosts = true;
-                        break;
-                    case "--fail-under":
-                        options.FailUnder = ParseScore(Next(args, ref i, argument));
-                        break;
-                    case "--timeout":
-                        options.Timeout = ParseTimeout(Next(args, ref i, argument));
-                        break;
-                    case "--max-urls":
-                        options.MaxUrls = ParseMaxUrls(Next(args, ref i, argument));
-                        break;
-                    case "--pages":
-                        options.Pages = true;
-                        break;
-                    case "--page-url":
-                        options.PageUrls.Add(ParsePageUrl(Next(args, ref i, argument)));
-                        break;
-                    case "--url-file":
-                        options.UrlFile = ParseUrlFile(Next(args, ref i, argument));
-                        break;
-                    case "--max-pages":
-                        options.MaxPages = ParseMaxPages(Next(args, ref i, argument));
-                        break;
-                    case "--concurrency":
-                        options.Concurrency = ParseConcurrency(Next(args, ref i, argument));
-                        break;
-                    default:
-                        if (argument.StartsWith("-", StringComparison.Ordinal))
-                        {
-                            throw new ArgumentException("Unknown option: " + argument + ".");
-                        }
-                        if (options.Target != null)
-                        {
-                            throw new ArgumentException("Only one directory or URL can be audited at a time.");
-                        }
-                        options.Target = argument;
-                        break;
-                }
+                ApplyArgument(options, args, ref i);
             }
             if (options.Pages && (options.PageUrls.Count > 0 || options.UrlFile != null))
             {
@@ -199,18 +139,9 @@ namespace AnointedAutomation.SEO.Cli
             Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost = null,
             CancellationToken cancellationToken = default)
         {
-            if (args == null)
-            {
-                throw new ArgumentNullException(nameof(args));
-            }
-            if (output == null)
-            {
-                throw new ArgumentNullException(nameof(output));
-            }
-            if (error == null)
-            {
-                throw new ArgumentNullException(nameof(error));
-            }
+            ArgumentNullException.ThrowIfNull(args);
+            ArgumentNullException.ThrowIfNull(output);
+            ArgumentNullException.ThrowIfNull(error);
 
             SeoCliOptions options;
             try
@@ -220,27 +151,27 @@ namespace AnointedAutomation.SEO.Cli
             catch (ArgumentException exception)
             {
                 LogMessage.Warning("The SEO command line was rejected.", exception);
-                error.WriteLine(exception.Message);
-                error.WriteLine();
-                error.Write(Usage);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                await error.WriteLineAsync().ConfigureAwait(false);
+                await error.WriteAsync(Usage).ConfigureAwait(false);
                 return UsageError;
             }
 
             if (options.Help)
             {
-                output.Write(Usage);
+                await output.WriteAsync(Usage).ConfigureAwait(false);
                 return Passed;
             }
             if (options.Version)
             {
-                output.WriteLine(Version());
+                await output.WriteLineAsync(Version()).ConfigureAwait(false);
                 return Passed;
             }
             if (options.Target == null)
             {
-                error.WriteLine("A directory or URL is required.");
-                error.WriteLine();
-                error.Write(Usage);
+                await error.WriteLineAsync("A directory or URL is required.").ConfigureAwait(false);
+                await error.WriteLineAsync().ConfigureAwait(false);
+                await error.WriteAsync(Usage).ConfigureAwait(false);
                 return UsageError;
             }
 
@@ -249,137 +180,97 @@ namespace AnointedAutomation.SEO.Cli
             {
                 if (pageMode)
                 {
-                    error.WriteLine("Page flags apply only to URL audits.");
+                    await error.WriteLineAsync("Page flags apply only to URL audits.").ConfigureAwait(false);
                     return UsageError;
                 }
-                try
-                {
-                    RepositoryAuditResult repository = RepositoryAudit.Check(options.Target);
-                    bool repositoryPassed = repository.Report.Passed
-                        && (options.FailUnder == null || repository.Report.Score >= options.FailUnder.Value);
-                    if (!options.Quiet)
-                    {
-                        if (options.Json)
-                        {
-                            output.WriteLine(repository.ToJson());
-                        }
-                        else
-                        {
-                            output.Write(repository.ToText());
-                        }
-                    }
-                    return repositoryPassed ? Passed : Failed;
-                }
-                catch (ArgumentException exception)
-                {
-                    LogMessage.Warning("The repository audit arguments were rejected.", exception);
-                    error.WriteLine(exception.Message);
-                    return UsageError;
-                }
-                catch (IOException exception)
-                {
-                    LogMessage.Warning("The repository audit could not read the repository.", exception);
-                    error.WriteLine(exception.Message);
-                    return UsageError;
-                }
-                catch (UnauthorizedAccessException exception)
-                {
-                    LogMessage.Warning("The repository audit was denied access to the repository.", exception);
-                    error.WriteLine(exception.Message);
-                    return UsageError;
-                }
+                return await RunRepositoryAsync(options, options.Target, output, error).ConfigureAwait(false);
             }
             if (!options.Target.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                 && !options.Target.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             {
-                error.WriteLine("The directory does not exist: " + options.Target + ".");
-                error.WriteLine();
-                error.Write(Usage);
+                await error.WriteLineAsync("The directory does not exist: " + options.Target + ".").ConfigureAwait(false);
+                await error.WriteLineAsync().ConfigureAwait(false);
+                await error.WriteAsync(Usage).ConfigureAwait(false);
                 return UsageError;
             }
 
-            List<string> pageUrls = new List<string>(options.PageUrls);
-            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            SeoAuditOptions auditOptions = new SeoAuditOptions
             {
-                timeout.CancelAfter(options.Timeout);
-                try
-                {
-                    if (options.UrlFile != null)
-                    {
-                        ReadUrlFile(options.UrlFile, pageUrls);
-                    }
-                    SeoAuditOptions auditOptions = new SeoAuditOptions
-                    {
-                        CheckMarkdown = options.CheckMarkdown,
-                        CheckLinks = options.CheckLinks,
-                        MaxUrls = options.MaxUrls,
-                        Concurrency = options.Concurrency,
-                        AllowPrivateHosts = options.AllowPrivateHosts,
-                        Handler = handler,
-                        ResolveHost = resolveHost,
-                    };
-                    if (pageMode)
-                    {
-                        PageAuditOptions pageOptions = new PageAuditOptions
-                        {
-                            Source = options.Pages ? PageSource.Sitemap : PageSource.List,
-                            Urls = options.Pages ? null : pageUrls,
-                            MaxPages = options.MaxPages,
-                            Concurrency = options.Concurrency,
-                        };
-                        SitePageAuditResult pageResult = await SeoAudit.CheckPagesAsync(
-                            options.Target, auditOptions, pageOptions, timeout.Token).ConfigureAwait(false);
+                CheckMarkdown = options.CheckMarkdown,
+                CheckLinks = options.CheckLinks,
+                MaxUrls = options.MaxUrls,
+                Concurrency = options.Concurrency,
+                AllowPrivateHosts = options.AllowPrivateHosts,
+                Handler = handler,
+                ResolveHost = resolveHost,
+            };
+            return await RunUrlAsync(options, options.Target, auditOptions, output, error, cancellationToken).ConfigureAwait(false);
+        }
 
-                        bool pagePassed = !HasErrors(pageResult)
-                            && (options.FailUnder == null
-                                || (pageResult.Score >= options.FailUnder.Value
-                                    && (pageResult.Summary.PageScoreMin == null
-                                        || pageResult.Summary.PageScoreMin.Value >= options.FailUnder.Value)));
-                        if (!options.Quiet)
-                        {
-                            if (options.Json)
-                            {
-                                output.WriteLine(pageResult.ToJson());
-                            }
-                            else
-                            {
-                                output.Write(pageResult.ToText());
-                            }
-                        }
-                        return pagePassed ? Passed : Failed;
-                    }
+        private static void ApplyArgument(SeoCliOptions options, string[] args, ref int i)
+        {
+            string argument = args[i];
+            switch (argument)
+            {
+                case "-h":
+                case "--help":
+                    options.Help = true;
+                    break;
+                case "--version":
+                    options.Version = true;
+                    break;
+                case "--json":
+                    options.Json = true;
+                    break;
+                case "--quiet":
+                    options.Quiet = true;
+                    break;
+                case "--no-markdown":
+                    options.CheckMarkdown = false;
+                    break;
+                case "--no-links":
+                    options.CheckLinks = false;
+                    break;
+                case "--allow-private-hosts":
+                    options.AllowPrivateHosts = true;
+                    break;
+                default:
+                    ApplyValue(options, args, ref i, argument);
+                    break;
+            }
+        }
 
-                    SeoAuditResult result = await SeoAudit.CheckAsync(options.Target, auditOptions, timeout.Token).ConfigureAwait(false);
-
-                    bool passed = result.Report.Passed
-                        && (options.FailUnder == null || result.Report.Score >= options.FailUnder.Value);
-                    if (!options.Quiet)
-                    {
-                        if (options.Json)
-                        {
-                            output.WriteLine(result.ToJson());
-                        }
-                        else
-                        {
-                            output.Write(result.ToText());
-                        }
-                    }
-                    return passed ? Passed : Failed;
-                }
-                catch (ArgumentException exception)
-                {
-                    LogMessage.Warning("The site audit arguments were rejected.", exception);
-                    error.WriteLine(exception.Message);
-                    error.WriteLine();
-                    error.Write(Usage);
-                    return UsageError;
-                }
-                catch (OperationCanceledException exception)
-                {
-                    LogMessage.Warning("The site audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.", exception);
-                    error.WriteLine("The audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.");
-                    return Failed;
-                }
+        private static void ApplyValue(SeoCliOptions options, string[] args, ref int i, string argument)
+        {
+            switch (argument)
+            {
+                case "--fail-under":
+                    options.FailUnder = ParseScore(Next(args, ref i, argument));
+                    break;
+                case "--timeout":
+                    options.Timeout = ParseTimeout(Next(args, ref i, argument));
+                    break;
+                case "--max-urls":
+                    options.MaxUrls = ParseMaxUrls(Next(args, ref i, argument));
+                    break;
+                case "--pages":
+                    options.Pages = true;
+                    break;
+                case "--page-url":
+                    options.PageUrls.Add(ParsePageUrl(Next(args, ref i, argument)));
+                    break;
+                case "--url-file":
+                    options.UrlFile = ParseUrlFile(Next(args, ref i, argument));
+                    break;
+                case "--max-pages":
+                    options.MaxPages = ParseMaxPages(Next(args, ref i, argument));
+                    break;
+                case "--concurrency":
+                    options.Concurrency = ParseConcurrency(Next(args, ref i, argument));
+                    break;
+                default:
+                    SetTarget(options, argument);
+                    break;
             }
         }
 
@@ -511,6 +402,145 @@ namespace AnointedAutomation.SEO.Cli
                 LogMessage.Warning("The URL file " + path + " could not be read: access denied.", exception);
                 throw new ArgumentException("The URL file could not be read: " + exception.Message, nameof(path), exception);
             }
+        }
+
+        private static async Task<int> RunPagesAsync(SeoCliOptions options, string target, SeoAuditOptions auditOptions, List<string> pageUrls, TextWriter output, CancellationToken cancellationToken)
+        {
+            PageAuditOptions pageOptions = new PageAuditOptions
+            {
+                Source = options.Pages ? PageSource.Sitemap : PageSource.List,
+                Urls = options.Pages ? null : pageUrls,
+                MaxPages = options.MaxPages,
+                Concurrency = options.Concurrency,
+            };
+            SitePageAuditResult pageResult = await SeoAudit.CheckPagesAsync(
+                target, auditOptions, pageOptions, cancellationToken).ConfigureAwait(false);
+
+            bool pagePassed = !HasErrors(pageResult)
+                && (options.FailUnder == null
+                    || (pageResult.Score >= options.FailUnder.Value
+                        && (pageResult.Summary.PageScoreMin == null
+                            || pageResult.Summary.PageScoreMin.Value >= options.FailUnder.Value)));
+            if (!options.Quiet)
+            {
+                if (options.Json)
+                {
+                    await output.WriteLineAsync(pageResult.ToJson()).ConfigureAwait(false);
+                }
+                else
+                {
+                    await output.WriteAsync(pageResult.ToText()).ConfigureAwait(false);
+                }
+            }
+            return pagePassed ? Passed : Failed;
+        }
+
+        private static async Task<int> RunRepositoryAsync(SeoCliOptions options, string target, TextWriter output, TextWriter error)
+        {
+            try
+            {
+                RepositoryAuditResult repository = RepositoryAudit.Check(target);
+                bool repositoryPassed = repository.Report.Passed
+                    && (options.FailUnder == null || repository.Report.Score >= options.FailUnder.Value);
+                if (!options.Quiet)
+                {
+                    if (options.Json)
+                    {
+                        await output.WriteLineAsync(repository.ToJson()).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await output.WriteAsync(repository.ToText()).ConfigureAwait(false);
+                    }
+                }
+                return repositoryPassed ? Passed : Failed;
+            }
+            catch (ArgumentException exception)
+            {
+                LogMessage.Warning("The repository audit arguments were rejected.", exception);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                return UsageError;
+            }
+            catch (IOException exception)
+            {
+                LogMessage.Warning("The repository audit could not read the repository.", exception);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                return UsageError;
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                LogMessage.Warning("The repository audit was denied access to the repository.", exception);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                return UsageError;
+            }
+        }
+
+        private static async Task<int> RunSiteAsync(SeoCliOptions options, string target, SeoAuditOptions auditOptions, TextWriter output, CancellationToken cancellationToken)
+        {
+            SeoAuditResult result = await SeoAudit.CheckAsync(target, auditOptions, cancellationToken).ConfigureAwait(false);
+
+            bool passed = result.Report.Passed
+                && (options.FailUnder == null || result.Report.Score >= options.FailUnder.Value);
+            if (!options.Quiet)
+            {
+                if (options.Json)
+                {
+                    await output.WriteLineAsync(result.ToJson()).ConfigureAwait(false);
+                }
+                else
+                {
+                    await output.WriteAsync(result.ToText()).ConfigureAwait(false);
+                }
+            }
+            return passed ? Passed : Failed;
+        }
+
+        private static async Task<int> RunUrlAsync(SeoCliOptions options, string target, SeoAuditOptions auditOptions, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+        {
+            List<string> pageUrls = new List<string>(options.PageUrls);
+            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                timeout.CancelAfter(options.Timeout);
+                try
+                {
+                    if (options.UrlFile != null)
+                    {
+                        ReadUrlFile(options.UrlFile, pageUrls);
+                    }
+                    if (options.Pages || pageUrls.Count > 0 || options.UrlFile != null)
+                    {
+                        return await RunPagesAsync(options, target, auditOptions, pageUrls, output, timeout.Token).ConfigureAwait(false);
+                    }
+                    return await RunSiteAsync(options, target, auditOptions, output, timeout.Token).ConfigureAwait(false);
+                }
+                catch (ArgumentException exception)
+                {
+                    LogMessage.Warning("The site audit arguments were rejected.", exception);
+                    await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                    await error.WriteLineAsync().ConfigureAwait(false);
+                    await error.WriteAsync(Usage).ConfigureAwait(false);
+                    return UsageError;
+                }
+                catch (OperationCanceledException exception)
+                {
+                    LogMessage.Warning("The site audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.", exception);
+                    await error.WriteLineAsync("The audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.").ConfigureAwait(false);
+                    return Failed;
+                }
+            }
+        }
+
+        private static void SetTarget(SeoCliOptions options, string argument)
+        {
+            if (argument.StartsWith("-", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("Unknown option: " + argument + ".");
+            }
+            if (options.Target != null)
+            {
+                throw new ArgumentException("Only one directory or URL can be audited at a time.");
+            }
+            options.Target = argument;
         }
 
         private static string Version()

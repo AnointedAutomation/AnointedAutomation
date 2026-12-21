@@ -41,16 +41,9 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     {
         private IMongoHelper? _helper;
 
-        public IMongoRunner? Runner { get; private set; }
-
         public IMongoHelper Helper => _helper ?? throw new InvalidOperationException("The fixture has not been initialized.");
 
-        public async Task InitializeAsync()
-        {
-            IMongoRunner runner = await MongoRunner.RunAsync(new MongoRunnerOptions { UseSingleNodeReplicaSet = false });
-            Runner = runner;
-            _helper = new MongoHelper("standard_query_tests", runner.ConnectionString);
-        }
+        public IMongoRunner? Runner { get; private set; }
 
         public Task DisposeAsync()
         {
@@ -61,11 +54,17 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             }
             return Task.CompletedTask;
         }
+
+        public async Task InitializeAsync()
+        {
+            IMongoRunner runner = await MongoRunner.RunAsync(new MongoRunnerOptions { UseSingleNodeReplicaSet = false });
+            Runner = runner;
+            _helper = new MongoHelper("standard_query_tests", runner.ConnectionString);
+        }
     }
 
     public class StandardQueryTests : IClassFixture<MongoServerFixture>
     {
-
         private static readonly Collation CaseInsensitive = new Collation("en", strength: CollationStrength.Secondary);
         private readonly IMongoHelper _helper;
 

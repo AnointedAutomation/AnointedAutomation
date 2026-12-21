@@ -20,7 +20,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
     /// <summary>
     /// Utility class for handling API-related operations, particularly IP address extraction.
     /// </summary>
-    public class APIUtility
+    public static class ApiUtility
     {
         /// <summary>The address returned when no usable client IP exists (TEST-NET-2, never routable).</summary>
         internal const string UnknownClientIp = "198.51.100.255";
@@ -84,7 +84,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
 
                 return ipAddress;
             }
-            catch (System.Exception ex)
+            catch (System.Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 IPBlacklistMiddleware.AddLog(
                     LogMessage.Error($"APIUtility.GetClientPublicIPAddress: reading the client IP for {DescribeRequest(context)} failed; using {UnknownClientIp}", ex)

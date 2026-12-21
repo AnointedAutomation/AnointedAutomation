@@ -14,9 +14,17 @@ namespace AnointedAutomation.Shopify;
 public class FulfillmentShipping
 {
     /// <summary>
+    /// The fulfillment order line items that have to be fulfilled.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+    [JsonProperty("line_items_by_fulfillment_order", Order = 4)]
+    public IEnumerable<LineItemsByFulfillmentOrder>? FulfillmentRequestOrderLineItems { get; set; }
+
+    /// <summary>
     /// An optional message for the fulfillment request.
     /// </summary>
-    [JsonProperty("message")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("message", Order = 0)]
     public string? Message { get; set; }
 
     /// <summary>
@@ -24,24 +32,21 @@ public class FulfillmentShipping
     /// sent when the fulfillment is created or updated. The default value is false for fulfillments
     /// on any orders created initially through the API. For all other orders, the default value is true.
     /// </summary>
-    [JsonProperty("notify_customer")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("notify_customer", Order = 1)]
     public bool? NotifyCustomer { get; set; }
-
-    /// <summary>
-    /// If applicable tracking details for the package.
-    /// </summary>
-    [JsonProperty("tracking_info")]
-    public TrackingInfo? TrackingInfo { get; set; }
 
     /// <summary>
     /// The address of the fulfillment location.
     /// </summary>
-    [JsonProperty("origin_address")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+    [JsonProperty("origin_address", Order = 3)]
     public FulfillmentOriginAddress? OriginAddress { get; set; }
 
     /// <summary>
-    /// The fulfillment order line items that have to be fulfilled.
+    /// If applicable tracking details for the package.
     /// </summary>
-    [JsonProperty("line_items_by_fulfillment_order")]
-    public IEnumerable<LineItemsByFulfillmentOrder>? FulfillmentRequestOrderLineItems { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("tracking_info", Order = 2)]
+    public TrackingInfo? TrackingInfo { get; set; }
 }

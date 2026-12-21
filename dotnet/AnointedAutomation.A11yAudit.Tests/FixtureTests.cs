@@ -114,10 +114,39 @@ namespace AnointedAutomation.A11yAudit.Tests
             HashSet<string> criteria = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < rows.Count; i++)
             {
-                AssertCoverageRow(rows[i], criteria, byId);
+                CoverageRow row = rows[i];
+                Assert.True(criteria.Add(row.Criterion), "The coverage table lists '" + row.Criterion + "' twice.");
+                Assert.True(
+                    string.Equals(row.Level, "A", StringComparison.Ordinal)
+                        || string.Equals(row.Level, "AA", StringComparison.Ordinal),
+                    "The criterion '" + row.Criterion + "' has the level '" + row.Level + "'.");
+
+                bool manual = string.Equals(row.Status, "manual", StringComparison.Ordinal);
+                bool isChecked = string.Equals(row.Status, "checked", StringComparison.Ordinal);
+                bool partly = string.Equals(row.Status, "partly", StringComparison.Ordinal);
+                Assert.True(manual || isChecked || partly, "The criterion '" + row.Criterion + "' has the status '" + row.Status + "'.");
+
+                if (manual)
+                {
+                    Assert.Empty(row.Rules);
+                }
+                else
+                {
+                    Assert.NotEmpty(row.Rules);
+                }
+
+                AssertRuleCoverage(row, byId);
             }
 
-            AssertTableCriteria(criteria, rules);
+            for (int i = 0; i < rules.Count; i++)
+            {
+                for (int c = 0; c < rules[i].Criteria.Count; c++)
+                {
+                    Assert.True(
+                        criteria.Contains(rules[i].Criteria[c]),
+                        "The rule '" + rules[i].Id + "' tests '" + rules[i].Criteria[c] + "', which the table does not list.");
+                }
+            }
         }
 
         /// <summary>
@@ -253,39 +282,8 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal(inOrder, shuffled);
         }
 
-        /// <summary>Orders two page results by their URL, ordinal.</summary>
-        /// <param name="left">The first result.</param>
-        /// <param name="right">The second result.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        /// <summary>Checks one coverage row against the registry and the criteria seen so far.</summary>
-        /// <param name="row">The row to check.</param>
-        /// <param name="criteria">The criteria seen so far.</param>
-        /// <param name="byId">The registered rules, by id.</param>
-        private static void AssertCoverageRow(
-            CoverageRow row,
-            HashSet<string> criteria,
-            Dictionary<string, A11yRule> byId)
+        private static void AssertRuleCoverage(CoverageRow row, IReadOnlyDictionary<string, A11yRule> byId)
         {
-            Assert.True(criteria.Add(row.Criterion), "The coverage table lists '" + row.Criterion + "' twice.");
-            Assert.True(
-                string.Equals(row.Level, "A", StringComparison.Ordinal)
-                    || string.Equals(row.Level, "AA", StringComparison.Ordinal),
-                "The criterion '" + row.Criterion + "' has the level '" + row.Level + "'.");
-
-            bool manual = string.Equals(row.Status, "manual", StringComparison.Ordinal);
-            bool isChecked = string.Equals(row.Status, "checked", StringComparison.Ordinal);
-            bool partly = string.Equals(row.Status, "partly", StringComparison.Ordinal);
-            Assert.True(manual || isChecked || partly, "The criterion '" + row.Criterion + "' has the status '" + row.Status + "'.");
-
-            if (manual)
-            {
-                Assert.Empty(row.Rules);
-            }
-            else
-            {
-                Assert.NotEmpty(row.Rules);
-            }
-
             for (int r = 0; r < row.Rules.Count; r++)
             {
                 A11yRule? rule;
@@ -307,22 +305,10 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
         }
 
-        /// <summary>Checks that every criterion of every registered rule appears in the coverage table.</summary>
-        /// <param name="criteria">The criteria of the coverage table.</param>
-        /// <param name="rules">The registered rules.</param>
-        private static void AssertTableCriteria(HashSet<string> criteria, IReadOnlyList<A11yRule> rules)
-        {
-            for (int i = 0; i < rules.Count; i++)
-            {
-                for (int c = 0; c < rules[i].Criteria.Count; c++)
-                {
-                    Assert.True(
-                        criteria.Contains(rules[i].Criteria[c]),
-                        "The rule '" + rules[i].Id + "' tests '" + rules[i].Criteria[c] + "', which the table does not list.");
-                }
-            }
-        }
-
+        /// <summary>Orders two page results by their URL, ordinal.</summary>
+        /// <param name="left">The first result.</param>
+        /// <param name="right">The second result.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
         private static int CompareByUrl(KeyValuePair<string, string> left, KeyValuePair<string, string> right)
         {
             return string.CompareOrdinal(left.Key, right.Key);

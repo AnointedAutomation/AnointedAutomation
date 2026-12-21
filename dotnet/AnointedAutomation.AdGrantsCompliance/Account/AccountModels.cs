@@ -601,18 +601,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentException("A month row needs a month.", nameof(Month));
             }
-            if (impressions.HasValue && impressions.Value < 0)
-            {
-                throw new ArgumentException("Impressions are not negative.", nameof(impressions));
-            }
-            if (clicks.HasValue && clicks.Value < 0)
-            {
-                throw new ArgumentException("Clicks are not negative.", nameof(clicks));
-            }
-            if (impressions.HasValue && clicks.HasValue && clicks.Value > impressions.Value)
-            {
-                throw new ArgumentException("Clicks cannot exceed impressions.", nameof(clicks));
-            }
+            ValidateClicks(impressions, clicks);
             if (conversions.HasValue && conversions.Value < 0)
             {
                 throw new ArgumentException("Conversions are not negative.", nameof(conversions));
@@ -660,6 +649,22 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The first day of the month.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public DateOnly Month { get; }
+
+        private static void ValidateClicks(long? impressions, long? clicks)
+        {
+            if (impressions.HasValue && impressions.Value < 0)
+            {
+                throw new ArgumentException("Impressions are not negative.", nameof(impressions));
+            }
+            if (clicks.HasValue && clicks.Value < 0)
+            {
+                throw new ArgumentException("Clicks are not negative.", nameof(clicks));
+            }
+            if (impressions.HasValue && clicks.HasValue && clicks.Value > impressions.Value)
+            {
+                throw new ArgumentException("Clicks cannot exceed impressions.", nameof(clicks));
+            }
+        }
     }
 
     /// <summary>Whether the account tracks conversions and in which category it records them.</summary>

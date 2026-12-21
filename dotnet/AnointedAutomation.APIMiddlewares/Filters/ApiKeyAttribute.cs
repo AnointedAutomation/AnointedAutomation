@@ -3,7 +3,6 @@
 // Edited by Takeria Thompson
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
-using AnointedAutomation.APIMiddleware.Utility;
 using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -19,7 +18,7 @@ namespace AnointedAutomation.APIMiddleware.Filters
     /// The correct API key value should be stored in the API_KEY environment variable.
     /// </summary>
     [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method)]
-    public class APIKeyAttribute : System.Attribute, IAsyncActionFilter
+    public class ApiKeyAttribute : System.Attribute, IAsyncActionFilter
     {
         private readonly string _apiKeyHeaderName;
         private readonly byte[] _expectedKey;
@@ -29,7 +28,7 @@ namespace AnointedAutomation.APIMiddleware.Filters
         /// with a clear message instead of a NullReferenceException (HTTP 500) on every request.
         /// </summary>
         /// <exception cref="InvalidOperationException">Thrown when API_KEY or API_KEY_NAME is unset or empty.</exception>
-        public APIKeyAttribute()
+        public ApiKeyAttribute()
         {
             _apiKeyHeaderName = RequireEnvironmentVariable("API_KEY_NAME");
             _expectedKey = Encoding.UTF8.GetBytes(RequireEnvironmentVariable("API_KEY"));
@@ -43,20 +42,19 @@ namespace AnointedAutomation.APIMiddleware.Filters
         /// <returns>A task representing the asynchronous operation.</returns>
         /// <remarks>
         /// If the API key is missing or incorrect, returns an UnauthorizedResult and logs a warning.
-        /// The client's IP address is included in the warning logs for security tracking.
+        /// Rejection logs omit the client address, request path and credentials.
         /// </remarks>
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
             string apiKeyHeaderName = _apiKeyHeaderName;
 
             Microsoft.Extensions.Primitives.StringValues potentialKey = "";
-            string clientIP = APIUtility.GetClientPublicIPAddress(context);
 
             // Try to retrieve the API key from the request headers
             if (!context.HttpContext.Request.Headers.TryGetValue(apiKeyHeaderName, out potentialKey))
             {
                 // A missing key is an ordinary client 401 (Info); a wrong key is worth a Warning.
-                IPBlacklistMiddleware.AddLog(LogMessage.Info($"API Key not found in header '{apiKeyHeaderName}' from IP {clientIP} ({APIUtility.DescribeRequest(context.HttpContext)})"));
+                IPBlacklistMiddleware.AddLog(LogMessage.Info("API Key not found in the required header."));
                 context.Result = new UnauthorizedResult();
                 return;
             }
@@ -65,7 +63,7 @@ namespace AnointedAutomation.APIMiddleware.Filters
             if (!ApiKeyAuthMiddleware.IsAuthorized(potentialKey.ToString(), _expectedKey))
             {
                 // Never log the key that was sent: it may be a real secret (another environment's key, a typo of ours).
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning($"IP {clientIP} provided an incorrect key ({potentialKey.ToString().Length} chars) in header '{apiKeyHeaderName}' for {APIUtility.DescribeRequest(context.HttpContext)}"));
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Request provided an incorrect key in the API key header."));
                 context.Result = new UnauthorizedResult();
                 return;
             }
@@ -84,7 +82,7 @@ namespace AnointedAutomation.APIMiddleware.Filters
             string? value = Environment.GetEnvironmentVariable(name);
             if (string.IsNullOrEmpty(value))
             {
-                throw new InvalidOperationException($"Environment variable {name} must be set to use APIKeyAttribute");
+                throw new InvalidOperationException($"Environment variable {name} must be set to use ApiKeyAttribute");
             }
             return value;
         }

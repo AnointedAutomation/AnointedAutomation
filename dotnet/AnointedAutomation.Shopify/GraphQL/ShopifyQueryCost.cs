@@ -40,6 +40,11 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 return null;
             }
+            return FromCost(cost);
+        }
+
+        private static ShopifyQueryCost FromCost(JsonElement cost)
+        {
             bool hasTs = cost.TryGetProperty("throttleStatus", out JsonElement ts) && ts.ValueKind == JsonValueKind.Object;
             double restore = hasTs ? Number(ts, "restoreRate") : 0;
             return new ShopifyQueryCost

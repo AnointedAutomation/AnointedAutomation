@@ -9,7 +9,7 @@ namespace AnointedAutomation.Cryptography
     /// Arithmetic modulo the order of the Curve25519 base point, L = 2^252 + 27742317777372353535851937790883648493,
     /// with four 64-bit limbs. The long division runs a fixed 512 steps, so the time does not depend on the scalar.
     /// </summary>
-    internal static unsafe class Scalar25519
+    internal static class Scalar25519
     {
         /// <summary>
         /// The length, in bytes, of a reduced scalar.

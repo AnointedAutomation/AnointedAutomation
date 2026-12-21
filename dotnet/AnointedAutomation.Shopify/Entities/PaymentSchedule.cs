@@ -14,36 +14,42 @@ public class PaymentSchedule
     /// <summary>
     /// The amount that is owed according to the payment terms.
     /// </summary>
-    [JsonProperty("amount")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("amount", Order = 0)]
     public decimal? amount { get; set; }
-
-    /// <summary>
-    /// The presentment currency for the payment
-    /// </summary>
-    [JsonProperty("currency")]
-    public string? Currency { get; set; }
-
-    /// <summary>
-    /// The date and time when the payment terms were initiated
-    /// </summary>
-    [JsonProperty("issued_at")]
-    public DateTimeOffset? IssuedAt { get; set; }
-
-    /// <summary>
-    /// The date and time when the payment is due. Calculated based on issued_at and due_in_days or a customized fixed date if the type is fixed.
-    /// </summary>
-    [JsonProperty("due_at")]
-    public DateTimeOffset? DueAt { get; set; }
 
     /// <summary>
     /// The date and time when the purchase is completed. Returns null initially and updates when the payment is captured
     /// </summary>
-    [JsonProperty("completed_at")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+    [JsonProperty("completed_at", Order = 4)]
     public DateTimeOffset? CompletedAt { get; set; }
+
+    /// <summary>
+    /// The presentment currency for the payment
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("currency", Order = 1)]
+    public string? Currency { get; set; }
+
+    /// <summary>
+    /// The date and time when the payment is due. Calculated based on issued_at and due_in_days or a customized fixed date if the type is fixed.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+    [JsonProperty("due_at", Order = 3)]
+    public DateTimeOffset? DueAt { get; set; }
 
     /// <summary>
     /// The name of the payment method gateway.
     /// </summary>
-    [JsonProperty("expected_payment_method")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+    [JsonProperty("expected_payment_method", Order = 5)]
     public string? ExpectedPaymentMethod { get; set; }
+
+    /// <summary>
+    /// The date and time when the payment terms were initiated
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("issued_at", Order = 2)]
+    public DateTimeOffset? IssuedAt { get; set; }
 }

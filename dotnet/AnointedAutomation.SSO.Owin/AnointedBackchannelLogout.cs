@@ -81,7 +81,7 @@ namespace AnointedAutomation.SSO.Owin
             {
                 result = await _validator.ValidateAsync(values[0], context.Request.CallCancelled).ConfigureAwait(false);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 LogMessage.Error("Anointed back-channel logout could not be validated (provider keys unavailable); answering 500 so it is retried.", ex);
                 context.Response.StatusCode = 500;
@@ -107,7 +107,7 @@ namespace AnointedAutomation.SSO.Owin
             {
                 await onLogout(logout, context).ConfigureAwait(false);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 LogMessage.Error("Anointed back-channel logout " + logout.Jti + " handler failed; answering 500 so it is retried.", ex);
                 await _replayStore.RemoveAsync(logout.Jti, context.Request.CallCancelled).ConfigureAwait(false);

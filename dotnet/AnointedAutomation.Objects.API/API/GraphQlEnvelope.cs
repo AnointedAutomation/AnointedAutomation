@@ -167,35 +167,7 @@ namespace AnointedAutomation.Objects.API
         /// <returns>Described user errors, or an empty list when none exist</returns>
         public IReadOnlyList<string> UserErrorDetails(string? mutationField)
         {
-            JsonElement? payload = Payload(mutationField);
-            if (!payload.HasValue || payload.Value.ValueKind != JsonValueKind.Object
-                || !payload.Value.TryGetProperty("userErrors", out JsonElement userErrors)
-                || userErrors.ValueKind != JsonValueKind.Array)
-            {
-                return EmptyMessages;
-            }
-
-            List<string> described = new List<string>();
-            foreach (JsonElement error in userErrors.EnumerateArray())
-            {
-                if (error.ValueKind != JsonValueKind.Object
-                    || !error.TryGetProperty("message", out JsonElement message)
-                    || message.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-                string text = message.ToString();
-                if (error.TryGetProperty("field", out JsonElement field) && field.ValueKind != JsonValueKind.Null && field.ValueKind != JsonValueKind.Undefined)
-                {
-                    text += " [field=" + DescribeField(field) + "]";
-                }
-                if (error.TryGetProperty("code", out JsonElement code) && code.ValueKind == JsonValueKind.String)
-                {
-                    text += " [code=" + code.ToString() + "]";
-                }
-                described.Add(text);
-            }
-            return described;
+            return ReadUserErrors(mutationField, DescribeUserError);
         }
 
         /// <summary>
@@ -206,29 +178,7 @@ namespace AnointedAutomation.Objects.API
         /// <returns>User error messages, or an empty list when none exist</returns>
         public IReadOnlyList<string> UserErrors(string? mutationField)
         {
-            JsonElement? payload = Payload(mutationField);
-            if (!payload.HasValue || payload.Value.ValueKind != JsonValueKind.Object)
-            {
-                return EmptyMessages;
-            }
-
-            if (!payload.Value.TryGetProperty("userErrors", out JsonElement userErrors)
-                || userErrors.ValueKind != JsonValueKind.Array)
-            {
-                return EmptyMessages;
-            }
-
-            List<string> messages = new List<string>();
-            foreach (JsonElement error in userErrors.EnumerateArray())
-            {
-                if (error.ValueKind == JsonValueKind.Object
-                    && error.TryGetProperty("message", out JsonElement message)
-                    && message.ValueKind == JsonValueKind.String)
-                {
-                    messages.Add(message.ToString());
-                }
-            }
-            return messages;
+            return ReadUserErrors(mutationField, static (_, text) => text);
         }
 
         /// <summary>extensions.code from a raw extensions object, or null.</summary>
@@ -274,6 +224,43 @@ namespace AnointedAutomation.Objects.API
                 parts.Add(part.ValueKind == JsonValueKind.String ? part.ToString() : part.GetRawText());
             }
             return string.Join(".", parts);
+        }
+
+        private static string DescribeUserError(JsonElement error, string text)
+        {
+            if (error.TryGetProperty("field", out JsonElement field) && field.ValueKind != JsonValueKind.Null && field.ValueKind != JsonValueKind.Undefined)
+            {
+                text += " [field=" + DescribeField(field) + "]";
+            }
+            if (error.TryGetProperty("code", out JsonElement code) && code.ValueKind == JsonValueKind.String)
+            {
+                text += " [code=" + code.ToString() + "]";
+            }
+            return text;
+        }
+
+        private IReadOnlyList<string> ReadUserErrors(string? mutationField, Func<JsonElement, string, string> describe)
+        {
+            JsonElement? payload = Payload(mutationField);
+            if (!payload.HasValue || payload.Value.ValueKind != JsonValueKind.Object
+                || !payload.Value.TryGetProperty("userErrors", out JsonElement userErrors)
+                || userErrors.ValueKind != JsonValueKind.Array)
+            {
+                return EmptyMessages;
+            }
+
+            List<string> described = new List<string>();
+            foreach (JsonElement error in userErrors.EnumerateArray())
+            {
+                if (error.ValueKind != JsonValueKind.Object
+                    || !error.TryGetProperty("message", out JsonElement message)
+                    || message.ValueKind != JsonValueKind.String)
+                {
+                    continue;
+                }
+                described.Add(describe(error, message.ToString()));
+            }
+            return described;
         }
     }
 
@@ -352,35 +339,46 @@ namespace AnointedAutomation.Objects.API
 
                 List<string> transportErrors = new List<string>();
                 List<GraphQlError> errors = new List<GraphQlError>();
-                if (root.TryGetProperty("errors", out JsonElement errorsElement)
-                    && errorsElement.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (JsonElement error in errorsElement.EnumerateArray())
-                    {
-                        if (error.ValueKind != JsonValueKind.Object)
-                        {
-                            continue;
-                        }
-
-                        string message = error.TryGetProperty("message", out JsonElement messageElement)
-                            && messageElement.ValueKind == JsonValueKind.String
-                                ? messageElement.ToString()
-                                : "GraphQL error without a message";
-                        string? path = error.TryGetProperty("path", out JsonElement pathElement)
-                            && pathElement.ValueKind != JsonValueKind.Null
-                                ? pathElement.GetRawText()
-                                : null;
-                        string? extensions = error.TryGetProperty("extensions", out JsonElement extensionsElement)
-                            && extensionsElement.ValueKind != JsonValueKind.Null
-                                ? extensionsElement.GetRawText()
-                                : null;
-
-                        transportErrors.Add(message);
-                        errors.Add(new GraphQlError(message, path, extensions));
-                    }
-                }
+                ReadErrors(root, transportErrors, errors);
 
                 return new GraphQlResult(data, hasData, transportErrors, errors);
+            }
+        }
+
+        private static GraphQlError ReadError(JsonElement error)
+        {
+            string message = error.TryGetProperty("message", out JsonElement messageElement)
+                && messageElement.ValueKind == JsonValueKind.String
+                    ? messageElement.ToString()
+                    : "GraphQL error without a message";
+            string? path = error.TryGetProperty("path", out JsonElement pathElement)
+                && pathElement.ValueKind != JsonValueKind.Null
+                    ? pathElement.GetRawText()
+                    : null;
+            string? extensions = error.TryGetProperty("extensions", out JsonElement extensionsElement)
+                && extensionsElement.ValueKind != JsonValueKind.Null
+                    ? extensionsElement.GetRawText()
+                    : null;
+
+            return new GraphQlError(message, path, extensions);
+        }
+
+        private static void ReadErrors(JsonElement root, List<string> transportErrors, List<GraphQlError> errors)
+        {
+            if (root.TryGetProperty("errors", out JsonElement errorsElement)
+                && errorsElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement error in errorsElement.EnumerateArray())
+                {
+                    if (error.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
+                    GraphQlError parsed = ReadError(error);
+                    transportErrors.Add(parsed.Message);
+                    errors.Add(parsed);
+                }
             }
         }
     }

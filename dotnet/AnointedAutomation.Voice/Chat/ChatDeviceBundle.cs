@@ -18,13 +18,14 @@ namespace AnointedAutomation.Voice.Chat
         /// <param name="deviceId">The device identifier.</param>
         /// <param name="identityKey">The 32 byte identity public key.</param>
         /// <param name="registrationId">The device registration id.</param>
-        /// <param name="signedPrekeyId">The signed prekey id.</param>
-        /// <param name="signedPrekey">The 32 byte signed prekey public key.</param>
-        /// <param name="signedPrekeySignature">The 64 byte identity signature over the signed prekey.</param>
+        /// <param name="prekey">The signed prekey id, public key and signature.</param>
         /// <param name="oneTimePrekeyId">The claimed one-time prekey id, or null.</param>
         /// <param name="oneTimePrekeyPublic">The claimed 32 byte one-time prekey public key, or null.</param>
-        public ChatDeviceBundle(string deviceId, byte[] identityKey, uint registrationId, uint signedPrekeyId, byte[] signedPrekey, byte[] signedPrekeySignature, uint? oneTimePrekeyId, byte[]? oneTimePrekeyPublic)
+        public ChatDeviceBundle(string deviceId, byte[] identityKey, uint registrationId, ChatSignedPrekey prekey, uint? oneTimePrekeyId, byte[]? oneTimePrekeyPublic)
         {
+            uint signedPrekeyId = prekey.SignedPrekeyId;
+            byte[] signedPrekey = prekey.SignedPrekey;
+            byte[] signedPrekeySignature = prekey.SignedPrekeySignature;
             ArgumentNullException.ThrowIfNull(deviceId);
             ArgumentNullException.ThrowIfNull(identityKey);
             ArgumentNullException.ThrowIfNull(signedPrekey);

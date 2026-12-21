@@ -11,8 +11,8 @@ namespace AnointedAutomation.DataMapper
     public readonly struct ConversionResult
     {
         private readonly bool _success;
-        private readonly JsonNode? _value;
         private readonly string? _reason;
+        private readonly JsonNode? _value;
 
         private ConversionResult(bool success, JsonNode? value, string? reason)
         {
@@ -24,35 +24,28 @@ namespace AnointedAutomation.DataMapper
         /// <summary>
         /// Gets a value indicating whether the conversion succeeded.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool IsSuccess
         {
             get { return _success; }
         }
 
         /// <summary>
-        /// Gets the converted value if the conversion succeeded; otherwise, null.
-        /// </summary>
-        public JsonNode? Value
-        {
-            get { return _value; }
-        }
-
-        /// <summary>
         /// Gets the failure reason if the conversion failed; otherwise, null.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Reason
         {
             get { return _reason; }
         }
 
         /// <summary>
-        /// Creates a successful conversion result with the given value.
+        /// Gets the converted value if the conversion succeeded; otherwise, null.
         /// </summary>
-        /// <param name="value">The converted value. May be null.</param>
-        /// <returns>A successful <see cref="ConversionResult"/>.</returns>
-        public static ConversionResult Success(JsonNode? value)
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public JsonNode? Value
         {
-            return new ConversionResult(true, value, null);
+            get { return _value; }
         }
 
         /// <summary>
@@ -69,6 +62,16 @@ namespace AnointedAutomation.DataMapper
             }
 
             return new ConversionResult(false, null, reason);
+        }
+
+        /// <summary>
+        /// Creates a successful conversion result with the given value.
+        /// </summary>
+        /// <param name="value">The converted value. May be null.</param>
+        /// <returns>A successful <see cref="ConversionResult"/>.</returns>
+        public static ConversionResult Success(JsonNode? value)
+        {
+            return new ConversionResult(true, value, null);
         }
     }
 }

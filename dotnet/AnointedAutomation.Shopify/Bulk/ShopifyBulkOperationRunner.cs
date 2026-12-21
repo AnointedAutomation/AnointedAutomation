@@ -185,43 +185,14 @@ namespace AnointedAutomation.Shopify.Bulk
         /// <summary>Stream the result JSONL of a terminal operation (<see cref="ShopifyBulkOperation.ResultUrl"/>), one
         /// parsed line at a time. Yields nothing when there is no result file. A malformed line throws
         /// <see cref="JsonException"/> (logged with its line number).</summary>
-        public async IAsyncEnumerable<JsonElement> ReadResultsAsync(ShopifyBulkOperation operation,
-            [EnumeratorCancellation] CancellationToken cancellationToken)
+        public IAsyncEnumerable<JsonElement> ReadResultsAsync(ShopifyBulkOperation operation,
+            CancellationToken cancellationToken)
         {
             if (operation == null)
             {
                 throw new ArgumentNullException(nameof(operation));
             }
-            string? url = operation.ResultUrl;
-            if (string.IsNullOrEmpty(url))
-            {
-                yield break;
-            }
-            using (HttpResponseMessage response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
-            {
-                if (!response.IsSuccessStatusCode)
-                {
-                    HttpRequestException ex = new HttpRequestException("Bulk result download failed with HTTP " + (int)response.StatusCode + ".",
-                        null, response.StatusCode);
-                    LogMessage.Error($"Shopify bulk operation {operation.Id} result download failed (HTTP {(int)response.StatusCode})", ex);
-                    throw ex;
-                }
-                using (Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
-                using (StreamReader reader = new StreamReader(stream))
-                {
-                    int lineNumber = 0;
-                    string? line;
-                    while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null)
-                    {
-                        lineNumber++;
-                        if (string.IsNullOrWhiteSpace(line))
-                        {
-                            continue;
-                        }
-                        yield return ParseLine(operation.Id, lineNumber, line);
-                    }
-                }
-            }
+            return ReadLinesAsync(operation, cancellationToken);
         }
 
         /// <summary>Upload <paramref name="jsonl"/> (one variables object per line) once, start
@@ -329,18 +300,10 @@ namespace AnointedAutomation.Shopify.Bulk
                 wait = Next(wait);
                 try
                 {
-                    ShopifyBulkOperation? state = await GetAsync(id, cancellationToken).ConfigureAwait(false);
-                    if (state == null)
+                    ShopifyBulkOperation? terminal = await GetTerminalAsync(id, cancellationToken).ConfigureAwait(false);
+                    if (terminal != null)
                     {
-                        throw new InvalidOperationException("Bulk operation " + id + " was not found.");
-                    }
-                    if (state.IsTerminal)
-                    {
-                        if (!state.IsCompleted)
-                        {
-                            LogMessage.Warning($"Shopify bulk operation {state.Id} ended {state.Status} (errorCode {state.ErrorCode}, {state.ObjectCount} objects)");
-                        }
-                        return state;
+                        return terminal;
                     }
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -366,13 +329,31 @@ namespace AnointedAutomation.Shopify.Bulk
             }
         }
 
+        private async Task<ShopifyBulkOperation?> GetTerminalAsync(string id, CancellationToken cancellationToken)
+        {
+            ShopifyBulkOperation? state = await GetAsync(id, cancellationToken).ConfigureAwait(false);
+            if (state == null)
+            {
+                throw new InvalidOperationException("Bulk operation " + id + " was not found.");
+            }
+            if (state.IsTerminal)
+            {
+                if (!state.IsCompleted)
+                {
+                    LogMessage.Warning($"Shopify bulk operation {state.Id} ended {state.Status} (errorCode {state.ErrorCode}, {state.ObjectCount} objects)");
+                }
+                return state;
+            }
+            return null;
+        }
+
         private TimeSpan Next(TimeSpan wait)
         {
             TimeSpan doubled = TimeSpan.FromTicks(wait.Ticks * 2);
             return doubled > _options.MaxPollInterval ? _options.MaxPollInterval : doubled;
         }
 
-        private JsonElement ParseLine(string operationId, int lineNumber, string line)
+        private static JsonElement ParseLine(string operationId, int lineNumber, string line)
         {
             try
             {
@@ -395,6 +376,41 @@ namespace AnointedAutomation.Shopify.Bulk
                 throw new InvalidOperationException("The answer has no data." + field + ".");
             }
             return ShopifyBulkOperation.Read(op);
+        }
+
+        private async IAsyncEnumerable<JsonElement> ReadLinesAsync(
+            ShopifyBulkOperation operation, [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            string? url = operation.ResultUrl;
+            if (string.IsNullOrEmpty(url))
+            {
+                yield break;
+            }
+            using (HttpResponseMessage response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
+            {
+                if (!response.IsSuccessStatusCode)
+                {
+                    HttpRequestException ex = new HttpRequestException("Bulk result download failed with HTTP " + (int)response.StatusCode + ".",
+                        null, response.StatusCode);
+                    LogMessage.Error($"Shopify bulk operation {operation.Id} result download failed (HTTP {(int)response.StatusCode})", ex);
+                    throw ex;
+                }
+                using (Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+                using (StreamReader reader = new StreamReader(stream))
+                {
+                    int lineNumber = 0;
+                    string? line;
+                    while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null)
+                    {
+                        lineNumber++;
+                        if (string.IsNullOrWhiteSpace(line))
+                        {
+                            continue;
+                        }
+                        yield return ParseLine(operation.Id, lineNumber, line);
+                    }
+                }
+            }
         }
 
         private async Task<ShopifyBulkOperation> StartAsync(ShopifyGraphQlRequest request, string field, string type, CancellationToken ct)

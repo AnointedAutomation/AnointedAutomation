@@ -286,25 +286,7 @@ namespace AnointedAutomation.Optimization
 
             if (includeDecimal128 && value.IsDecimal128)
             {
-                Decimal128 d = value.AsDecimal128;
-                if (Decimal128.IsNaN(d) || Decimal128.IsInfinity(d))
-                {
-                    return null;
-                }
-
-                decimal m;
-                try
-                {
-                    m = Decimal128.ToDecimal(d);
-                }
-                catch (OverflowException ex)
-                {
-                    LogMessage.Warning("BsonMap: a Decimal128 value is outside the decimal range, so it has no integer value.", ex);
-                    return null;
-                }
-
-                decimal t = decimal.Truncate(m);
-                return t >= long.MinValue && t <= long.MaxValue ? (long)t : (long?)null;
+                return DecimalToInt64(value.AsDecimal128);
             }
 
             return null;
@@ -329,6 +311,28 @@ namespace AnointedAutomation.Optimization
             }
 
             return (long)t;
+        }
+
+        private static long? DecimalToInt64(Decimal128 d)
+        {
+            if (Decimal128.IsNaN(d) || Decimal128.IsInfinity(d))
+            {
+                return null;
+            }
+
+            decimal m;
+            try
+            {
+                m = Decimal128.ToDecimal(d);
+            }
+            catch (OverflowException ex)
+            {
+                LogMessage.Warning("BsonMap: a Decimal128 value is outside the decimal range, so it has no integer value.", ex);
+                return null;
+            }
+
+            decimal t = decimal.Truncate(m);
+            return t >= long.MinValue && t <= long.MaxValue ? (long)t : (long?)null;
         }
 
         /// <summary>

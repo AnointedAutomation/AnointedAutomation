@@ -15,7 +15,7 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     [Collection("Sequential")]
-    public class IpAllowlistRefreshTests : IDisposable
+    public sealed class IpAllowlistRefreshTests : IDisposable
     {
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
 
@@ -29,7 +29,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             IpAllowlistState state = Cloudflare();
             using (CancellationTokenSource cts = new CancellationTokenSource())
             {
-                cts.Cancel();
+                await cts.CancelAsync();
                 FakeFetcher fetcher = new FakeFetcher { Throw = new OperationCanceledException(cts.Token) };
                 await Assert.ThrowsAsync<OperationCanceledException>(() => new IpAllowlistRefresher(state, fetcher).RefreshAllAsync(cts.Token));
             }
@@ -82,7 +82,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public async Task NetworkFailure_LogsErrorKeepsLastGoodListAndStaysClosed()
         {
             IpAllowlistState state = Cloudflare();
-            FakeFetcher fetcher = new FakeFetcher { Throw = new HttpRequestExceptionForTest() };
+            FakeFetcher fetcher = new FakeFetcher { Throw = new TestHttpRequestException() };
             int failures = await new IpAllowlistRefresher(state, fetcher).RefreshAllAsync(CancellationToken.None);
             Assert.Equal(1, failures);
             Assert.NotNull(Rule(state, "173.245.48.9"));
@@ -90,7 +90,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Error, log.messageType);
             Assert.Contains("Cloudflare", log.Message);
-            Assert.Contains("HttpRequestExceptionForTest", log.ExceptionType + log.Message);
+            Assert.Contains("TestHttpRequestException", log.ExceptionType + log.Message);
         }
 
         [Fact]
@@ -173,7 +173,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             options.Allowlist.Add("203.0.113.0/24");
             options.ClientIp.TrustedProxyProviders.Add("Cloudflare");
             IpAllowlistState state = new IpAllowlistState(options);
-            Assert.Contains("Cloudflare", state.ProviderNames);
+            Assert.Contains("Cloudflare", state.GetProviderNames());
             Assert.True(state.TrustedProxies.Contains(IPAddress.Parse("173.245.48.9")));
             int failures = await new IpAllowlistRefresher(state, GoodCloudflare("198.18.0.0/15", "2001:db8::/32")).RefreshAllAsync(CancellationToken.None);
             Assert.Equal(0, failures);
@@ -203,9 +203,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
 
         private sealed class FakeFetcher : IProviderRangeFetcher
         {
+            public int Calls;
             public Dictionary<string, string> Bodies = new Dictionary<string, string>();
             public Exception? Throw;
-            public int Calls;
 
             public Task<string> FetchAsync(string url, CancellationToken cancellationToken)
             {
@@ -218,9 +218,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             }
         }
 
-        private sealed class HttpRequestExceptionForTest : Exception
+        public sealed class TestHttpRequestException : Exception
         {
-            public HttpRequestExceptionForTest() : base("boom")
+            public TestHttpRequestException() : base("boom")
             {
             }
         }

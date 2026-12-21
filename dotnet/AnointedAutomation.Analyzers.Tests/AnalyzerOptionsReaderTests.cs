@@ -18,7 +18,6 @@ namespace AnointedAutomation.Analyzers.Tests
     public class AnalyzerOptionsReaderTests
     {
         private const string IsTestProjectKey = "build_property.IsTestProject";
-
         private const string Key = "anointed_automation.sample";
 
         /// <summary>

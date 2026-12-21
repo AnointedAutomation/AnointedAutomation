@@ -49,14 +49,8 @@ namespace AnointedAutomation.A11yAudit
             IReadOnlyList<AxePageResults>? imports,
             CancellationToken cancellationToken)
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
-            if (fetcher == null)
-            {
-                throw new ArgumentNullException(nameof(fetcher));
-            }
+            ArgumentNullException.ThrowIfNull(options);
+            ArgumentNullException.ThrowIfNull(fetcher);
 
             CrawlOutcome crawl = await new SiteCrawler(fetcher)
                 .CrawlAsync(startUrl, options, cancellationToken)
@@ -68,7 +62,46 @@ namespace AnointedAutomation.A11yAudit
 
             for (int i = 0; i < crawl.Pages.Count; i++)
             {
-                HandlePage(crawl.Pages[i], pages, siteFindings, parsed);
+                GuardedFetchResult page = crawl.Pages[i];
+                if (!page.IsHtml())
+                {
+                    pages.Add(new A11yPageResult(
+                        page.Url,
+                        page.FinalUrl,
+                        (page.statusCode, page.ContentType),
+                        (page.bytesRead, page.truncated),
+                        page.Failure == null ? "The page is not HTML, so no rule could read it." : page.Failure,
+                        Array.Empty<A11yFinding>()));
+                    continue;
+                }
+
+                PageContext context = new PageContext(page.FinalUrl == null ? page.Url : page.FinalUrl, page.truncated);
+                IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(page.Body, context);
+
+                pages.Add(new A11yPageResult(
+                    page.Url,
+                    page.FinalUrl,
+                    (page.statusCode, page.ContentType),
+                    (page.bytesRead, page.truncated),
+                    null,
+                    findings));
+
+                if (page.truncated)
+                {
+                    siteFindings.Add(new A11yFinding(
+                        TruncatedPageRuleId,
+                        A11yStatus.NeedsReview,
+                        A11yImpact.Minor,
+                        context.PageUrl,
+                        "html > body",
+                        "<body>",
+                        "The page was longer than the byte cap, so the rules read only its first part. Raise the byte cap to check the rest.",
+                        1,
+                        1,
+                        A11ySource.Native));
+                }
+
+                parsed.Add((context, page.Body));
             }
 
             if (parsed.Count > 0)
@@ -89,57 +122,6 @@ namespace AnointedAutomation.A11yAudit
             }
 
             return site;
-        }
-
-        private static void HandlePage(
-            GuardedFetchResult page,
-            List<A11yPageResult> pages,
-            List<A11yFinding> siteFindings,
-            List<(PageContext Context, string Html)> parsed)
-        {
-            if (!page.IsHtml())
-            {
-                pages.Add(new A11yPageResult(
-                    page.Url,
-                    page.FinalUrl,
-                    page.statusCode,
-                    page.ContentType,
-                    page.bytesRead,
-                    page.truncated,
-                    page.Failure == null ? "The page is not HTML, so no rule could read it." : page.Failure,
-                    Array.Empty<A11yFinding>()));
-                return;
-            }
-
-            PageContext context = new PageContext(page.FinalUrl == null ? page.Url : page.FinalUrl, page.truncated);
-            IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(page.Body, context);
-
-            pages.Add(new A11yPageResult(
-                page.Url,
-                page.FinalUrl,
-                page.statusCode,
-                page.ContentType,
-                page.bytesRead,
-                page.truncated,
-                null,
-                findings));
-
-            if (page.truncated)
-            {
-                siteFindings.Add(new A11yFinding(
-                    TruncatedPageRuleId,
-                    A11yStatus.NeedsReview,
-                    A11yImpact.Minor,
-                    context.PageUrl,
-                    "html > body",
-                    "<body>",
-                    "The page was longer than the byte cap, so the rules read only its first part. Raise the byte cap to check the rest.",
-                    1,
-                    1,
-                    A11ySource.Native));
-            }
-
-            parsed.Add((context, page.Body));
         }
     }
 }

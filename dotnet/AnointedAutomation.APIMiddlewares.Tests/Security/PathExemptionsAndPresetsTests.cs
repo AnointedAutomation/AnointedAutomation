@@ -34,7 +34,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         [Fact]
         public void ShippedRanges_AreAllValidAndSourcesDocumented()
         {
-            foreach (string name in IpProviderPresets.Names)
+            foreach (string name in IpProviderPresets.GetNames())
             {
                 IpProviderSource source = IpProviderPresets.GetSource(name);
                 Assert.NotEmpty(source.Urls);
