@@ -16,7 +16,6 @@ namespace AnointedAutomation.AiUseGuard
     /// </summary>
     public sealed class PromptRedactor
     {
-        private readonly RedactionEngine _engine;
         private readonly RedactionPolicy _policy;
 
         /// <summary>Creates a redactor.</summary>
@@ -29,7 +28,6 @@ namespace AnointedAutomation.AiUseGuard
                 throw new ArgumentNullException(nameof(options));
             }
 
-            _engine = new RedactionEngine();
             _policy = new RedactionPolicy(options.Detectors, options.maskStyle);
         }
 
@@ -41,7 +39,7 @@ namespace AnointedAutomation.AiUseGuard
         /// <exception cref="PromptBlockedException">A detector whose action is <see cref="SensitiveContentAction.Block"/> matched the prompt; nothing is masked or sent.</exception>
         public RedactionResult Redact(string text)
         {
-            RedactionResult result = _engine.Redact(text, _policy);
+            RedactionResult result = RedactionEngine.Redact(text, _policy);
             if (!result.IsBlocked)
             {
                 return result;

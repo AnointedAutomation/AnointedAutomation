@@ -64,11 +64,10 @@ namespace AnointedAutomation.AiUseGuard.Tests
             detectors.Add(new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)));
             detectors.Add(new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true)));
 
-            RedactionEngine engine = new RedactionEngine();
             RedactionPolicy policy = new RedactionPolicy(detectors, MaskingKind.Label);
 
             string prompt = "Write to anna@example.org about the donor 123-45-6789.";
-            RedactionResult result = engine.Redact(prompt, policy);
+            RedactionResult result = RedactionEngine.Redact(prompt, policy);
             Console.WriteLine(result.MaskedText);
             // Write to [REDACTED:email] about the donor [REDACTED:ssn].
             // README:end
@@ -90,7 +89,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
             RedactionAuditor auditor = new RedactionAuditor(new JsonLinesAuditSink(log), auditKey, TimeProvider.System);
 
             RedactingLanguageModelOptions options = new RedactingLanguageModelOptions(
-                new RedactionEngine(),
                 new RedactionPolicy(BuiltInDetectors.All(), MaskingKind.Placeholder),
                 auditor,
                 () => "request-42",
@@ -118,9 +116,8 @@ namespace AnointedAutomation.AiUseGuard.Tests
             List<IDetector> packDetectors = new List<IDetector>();
             packDetectors.Add(new CategoryDetector(pack));
 
-            RedactionEngine packEngine = new RedactionEngine();
             RedactionPolicy packPolicy = new RedactionPolicy(packDetectors, MaskingKind.Label);
-            RedactionResult packResult = packEngine.Redact("A confession about the addiction was shared.", packPolicy);
+            RedactionResult packResult = RedactionEngine.Redact("A confession about the addiction was shared.", packPolicy);
             Console.WriteLine(packResult.MaskedText);
             // [REDACTED:pastoral_note]
             // README:end
@@ -141,10 +138,9 @@ namespace AnointedAutomation.AiUseGuard.Tests
             using MemoryStream log = new MemoryStream();
             JsonLinesAuditSink sink = new JsonLinesAuditSink(log);
 
-            RedactionEngine auditEngine = new RedactionEngine();
             RedactionPolicy auditPolicy = new RedactionPolicy(BuiltInDetectors.All(), MaskingKind.Label);
             string prompt = "Email anna@example.org about the visit.";
-            RedactionResult auditResult = auditEngine.Redact(prompt, auditPolicy);
+            RedactionResult auditResult = RedactionEngine.Redact(prompt, auditPolicy);
 
             RedactionAuditor auditor = new RedactionAuditor(sink, auditKey, TimeProvider.System);
             await auditor.RecordAsync(auditResult, prompt, "example-1", CancellationToken.None);

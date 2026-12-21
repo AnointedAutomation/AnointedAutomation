@@ -33,7 +33,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// and an organization supplies its own pack for its own policy.
     /// </para>
     /// </remarks>
-    public partial class CategoryPackLoader
+    public static partial class CategoryPackLoader
     {
         private const string FieldPrefix = ": field '";
 
@@ -47,7 +47,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
         private static readonly string[] Fields = new string[] { "category", "action", "phrases", "patterns", "minHits" };
 
-        private static readonly LogSource Log = LogMessage.For<CategoryPackLoader>();
+        private static readonly LogSource Log = LogMessage.For(typeof(CategoryPackLoader).FullName ?? throw new InvalidOperationException("Missing loader category."));
 
         private static readonly RegexOptions PatternOptions =
             RegexOptions.NonBacktracking | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;

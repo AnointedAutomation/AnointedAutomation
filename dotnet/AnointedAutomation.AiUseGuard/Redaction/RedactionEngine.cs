@@ -17,7 +17,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
     /// The overlap rule is in <see cref="OverlapResolver"/>: the longer span wins, then the higher confidence, then the
     /// stricter category, then the ordinal-smaller detector id.
     /// </remarks>
-    public sealed class RedactionEngine
+    public static class RedactionEngine
     {
         private const string DetectorPrefix = "The detector '";
 
@@ -30,7 +30,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// </returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="policy"/> is null.</exception>
         /// <exception cref="InvalidOperationException">A detector returned no list, a null detection or a span outside the prompt.</exception>
-        public RedactionResult Redact(string text, RedactionPolicy policy)
+        public static RedactionResult Redact(string text, RedactionPolicy policy)
         {
             if (text == null)
             {
@@ -93,7 +93,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <returns>The text with every known placeholder replaced.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="tokenMap"/> is null.</exception>
         /// <exception cref="ArgumentException">A map key is blank or a map value is null.</exception>
-        public string Restore(string text, IReadOnlyDictionary<string, string> tokenMap)
+        public static string Restore(string text, IReadOnlyDictionary<string, string> tokenMap)
         {
             if (text == null)
             {
