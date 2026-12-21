@@ -16,6 +16,7 @@ namespace AnointedAutomation.SEO.Tests
     /// <summary>Covers the sitemap builder of issue #692.</summary>
     public sealed class SitemapTests
     {
+
         private static readonly string[] IndexSchemas = { "siteindex-0.9.xsd" };
 
         private static readonly string[] UrlSetSchemas = { "sitemap-0.9.xsd", "sitemap-image-1.1.xsd", "sitemap-video-1.1.xsd", "sitemap-news-0.9.xsd", "xhtml-link.xsd" };
@@ -76,7 +77,6 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Contains("<news:title>The shop opens</news:title>", xml, StringComparison.Ordinal);
             Assert.Contains("<xhtml:link rel=\"alternate\" hreflang=\"es-MX\" href=\"https://news.example/es/story\" />", xml, StringComparison.Ordinal);
         }
-
         /// <summary>The document follows the sitemaps.org urlset shape and escapes text.</summary>
         [Fact]
         public void BuildRendersUrlSetWithEscapedText()
@@ -504,7 +504,7 @@ namespace AnointedAutomation.SEO.Tests
             {
                 while (reader.Read())
                 {
-                        Assert.Equal(ReadState.Interactive, reader.ReadState);
+                    _ = reader.NodeType;
                 }
             }
             return problems;

@@ -98,6 +98,13 @@ namespace AnointedAutomation.SEO.IndexNow
             ValidateEndpoint(Endpoint);
         }
 
+        private static bool IsHttpUrl(string? value)
+        {
+            return !string.IsNullOrWhiteSpace(value)
+                && Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
+        }
+
         private static void ValidateEndpoint(string? Endpoint)
         {
             if (!string.IsNullOrWhiteSpace(Endpoint) && !IsHttpUrl(Endpoint))
@@ -128,13 +135,6 @@ namespace AnointedAutomation.SEO.IndexNow
             {
                 throw new ArgumentException("The key location must be an absolute http or https URL.", nameof(KeyLocation));
             }
-        }
-
-        private static bool IsHttpUrl(string? value)
-        {
-            return !string.IsNullOrWhiteSpace(value)
-                && Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
     }
 

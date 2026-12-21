@@ -71,10 +71,10 @@ namespace AnointedAutomation.SEO.Audit
     /// </summary>
     internal static class LinkIntegrityCheck
     {
-        /// <summary>How many child sitemaps of a sitemap index are read, at most.</summary>
-        internal const int MaxChildSitemaps = 5;
 
         private const string AnsweredText = " answered ";
+        /// <summary>How many child sitemaps of a sitemap index are read, at most.</summary>
+        internal const int MaxChildSitemaps = 5;
         private const string SitemapUrlPrefix = "The sitemap URL ";
 
         /// <summary>
@@ -100,60 +100,6 @@ namespace AnointedAutomation.SEO.Audit
                 AddUnique(sitemap.Locs, urls, seen);
             }
             return urls;
-        }
-
-        private static async Task ReadChildSitemapsAsync(Func<string, Task<ChildSitemapAnswer>> getSitemap, List<string> locs, List<string> urls, HashSet<string> seen, SeoReport report)
-        {
-            int children = 0;
-            for (int i = 0; i < locs.Count && children < MaxChildSitemaps; i++)
-            {
-                string child = locs[i];
-                if (!IsHttpUrl(child))
-                {
-                    continue;
-                }
-                children++;
-                ChildSitemapAnswer childAnswer = await getSitemap(child).ConfigureAwait(false);
-                if (childAnswer.BlockedReason != null)
-                {
-                    report.Add(BlockedFinding(child, childAnswer.BlockedReason));
-                    continue;
-                }
-                if (childAnswer.Body == null)
-                {
-                    ReportUnreadableChild(child, childAnswer, report);
-                    continue;
-                }
-                ReadChildDocument(child, childAnswer.Body, urls, seen, report);
-            }
-        }
-
-        private static void ReadChildDocument(string child, string body, List<string> urls, HashSet<string> seen, SeoReport report)
-        {
-            SitemapDocument childDocument = new SitemapDocument();
-            if (!childDocument.TryRead(body))
-            {
-                report.Add(new SeoFinding(
-                    "sitemap.invalid",
-                    SeoSeverity.Error,
-                    "The sitemap is not valid XML: " + childDocument.Failure,
-                    child));
-                return;
-            }
-            if (string.Equals(childDocument.Root, "urlset", StringComparison.OrdinalIgnoreCase))
-            {
-                AddUnique(childDocument.Locs, urls, seen);
-            }
-        }
-
-        private static void ReportUnreadableChild(string child, ChildSitemapAnswer childAnswer, SeoReport report)
-        {
-            string failure = childAnswer.Failure == null ? "the body was not read" : childAnswer.Failure;
-            report.Add(new SeoFinding(
-                "sitemap.unreadable",
-                SeoSeverity.Error,
-                "The child sitemap " + child + " of the sitemap index could not be read: " + failure,
-                child));
         }
 
         /// <summary>
@@ -194,70 +140,6 @@ namespace AnointedAutomation.SEO.Audit
             List<PendingFinding>?[] results = await CheckUrlsAsync(context, urls, limit).ConfigureAwait(false);
             ReportOrderedFindings(context.Report, results);
             ReportCapped(context.Report, urls.Count, limit);
-        }
-
-        private static async Task<List<PendingFinding>?[]> CheckUrlsAsync(LinkRunContext context, List<string> urls, int limit)
-        {
-            ConcurrentDictionary<string, Lazy<Task<SingleHopAnswer>>> cache =
-                new ConcurrentDictionary<string, Lazy<Task<SingleHopAnswer>>>(StringComparer.Ordinal);
-            Func<string, Task<SingleHopAnswer>> fetch = url =>
-            {
-                Lazy<Task<SingleHopAnswer>> task = cache.GetOrAdd(
-                    url,
-                    key => new Lazy<Task<SingleHopAnswer>>(() => context.GetOnce(key), LazyThreadSafetyMode.ExecutionAndPublication));
-                return task.Value;
-            };
-            List<PendingFinding>?[] results = new List<PendingFinding>[limit];
-            using (SemaphoreSlim gate = new SemaphoreSlim(context.Options.Concurrency, context.Options.Concurrency))
-            {
-                Task[] workers = new Task[limit];
-                for (int i = 0; i < limit; i++)
-                {
-                    int index = i;
-                    workers[i] = CheckWorkerAsync(index, gate, urls[index], context, fetch, results);
-                }
-                await Task.WhenAll(workers).ConfigureAwait(false);
-            }
-            return results;
-        }
-
-        private static void ReportCapped(SeoReport report, int total, int limit)
-        {
-            if (total > limit)
-            {
-                report.Add(new SeoFinding(
-                    "audit.links.capped",
-                    SeoSeverity.Info,
-                    "Checked " + limit + " of " + total + " sitemap URLs; " + (total - limit)
-                        + " were skipped because maxUrls is " + limit + ".",
-                    null));
-            }
-        }
-
-        private static void ReportOrderedFindings(SeoReport report, List<PendingFinding>?[] results)
-        {
-            HashSet<string> seenLoops = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < results.Length; i++)
-            {
-                List<PendingFinding>? findings = results[i];
-                if (findings == null)
-                {
-                    continue;
-                }
-                for (int j = 0; j < findings.Count; j++)
-                {
-                    ReportFinding(report, findings[j], seenLoops);
-                }
-            }
-        }
-
-        private static void ReportFinding(SeoReport report, PendingFinding pending, HashSet<string> seenLoops)
-        {
-            if (pending.LoopKey != null && !seenLoops.Add(pending.LoopKey))
-            {
-                return;
-            }
-            report.Add(pending.Finding);
         }
 
         /// <summary>
@@ -372,81 +254,6 @@ namespace AnointedAutomation.SEO.Audit
             TryAddCanonicalLoop(findings, pageUrl, target, pageKey, answer.Body);
         }
 
-        private static void TryAddCanonicalLoop(List<PendingFinding> findings, string pageUrl, string target, string pageKey, string? body)
-        {
-            string? other = FirstCanonical(body);
-            if (other == null)
-            {
-                return;
-            }
-            string? otherTarget = Resolve(other, target);
-            string? otherKey = otherTarget == null ? null : TryNormalize(otherTarget);
-            if (otherKey != null && string.Equals(otherKey, pageKey, StringComparison.Ordinal))
-            {
-                AddLoop(findings, new LoopSpec("cl", pageUrl, target, "audit.canonical.loop", SeoSeverity.Error, "The canonical targets " + pageUrl + " and " + target + " point at each other.", pageUrl));
-            }
-        }
-
-        private static bool ReportCanonicalStatus(List<PendingFinding> findings, SingleHopAnswer answer, string target, string pageUrl)
-        {
-            if (answer.BlockedReason != null)
-            {
-                AddBlocked(findings, target, answer.BlockedReason);
-                return true;
-            }
-            if (answer.Failure != null)
-            {
-                Add(
-                    findings,
-                    "audit.canonical.status",
-                    SeoSeverity.Error,
-                    "The canonical target " + target + " of " + pageUrl + " could not be fetched: " + answer.Failure,
-                    pageUrl);
-                return true;
-            }
-            if (IsRedirect(answer.StatusCode))
-            {
-                Add(
-                    findings,
-                    "audit.canonical.redirect",
-                    SeoSeverity.Warning,
-                    "The canonical target " + target + " of " + pageUrl + AnsweredText + answer.StatusCode
-                        + " with a redirect.",
-                    pageUrl);
-                return true;
-            }
-            if (answer.StatusCode != 200)
-            {
-                Add(
-                    findings,
-                    "audit.canonical.status",
-                    SeoSeverity.Error,
-                    "The canonical target " + target + " of " + pageUrl + AnsweredText + answer.StatusCode + ".",
-                    pageUrl);
-                return true;
-            }
-            return false;
-        }
-
-        private static bool TryAddRedirectCanonicalLoop(List<PendingFinding> findings, string loopSource, string target, string targetKey)
-        {
-            string? sourceKey = TryNormalize(loopSource);
-            if (sourceKey == null || !string.Equals(sourceKey, targetKey, StringComparison.Ordinal))
-            {
-                return false;
-            }
-            AddLoop(findings, new LoopSpec(
-                "rc",
-                loopSource,
-                target,
-                "audit.redirect-canonical-loop",
-                SeoSeverity.Error,
-                SitemapUrlPrefix + loopSource + " redirects to " + target + ", whose canonical points back to "
-                    + loopSource + ".",
-                loopSource));
-            return true;
-        }
-
         /// <summary>Checks one sitemap URL: its status, its redirect and its canonical target.</summary>
         private static async Task<List<PendingFinding>> CheckUrlAsync(
             string url,
@@ -531,6 +338,31 @@ namespace AnointedAutomation.SEO.Audit
             return findings;
         }
 
+        private static async Task<List<PendingFinding>?[]> CheckUrlsAsync(LinkRunContext context, List<string> urls, int limit)
+        {
+            ConcurrentDictionary<string, Lazy<Task<SingleHopAnswer>>> cache =
+                new ConcurrentDictionary<string, Lazy<Task<SingleHopAnswer>>>(StringComparer.Ordinal);
+            Func<string, Task<SingleHopAnswer>> fetch = url =>
+            {
+                Lazy<Task<SingleHopAnswer>> task = cache.GetOrAdd(
+                    url,
+                    key => new Lazy<Task<SingleHopAnswer>>(() => context.GetOnce(key), LazyThreadSafetyMode.ExecutionAndPublication));
+                return task.Value;
+            };
+            List<PendingFinding>?[] results = new List<PendingFinding>[limit];
+            using (SemaphoreSlim gate = new SemaphoreSlim(context.Options.Concurrency, context.Options.Concurrency))
+            {
+                Task[] workers = new Task[limit];
+                for (int i = 0; i < limit; i++)
+                {
+                    int index = i;
+                    workers[i] = CheckWorkerAsync(index, gate, urls[index], context, fetch, results);
+                }
+                await Task.WhenAll(workers).ConfigureAwait(false);
+            }
+            return results;
+        }
+
         /// <summary>Checks one sitemap URL while holding a worker slot, remembering its findings by index.</summary>
         private static async Task CheckWorkerAsync(
             int index,
@@ -601,32 +433,6 @@ namespace AnointedAutomation.SEO.Audit
             }
         }
 
-        private static string RedirectLocation(SingleHopAnswer answer, string fallback)
-        {
-            return answer.Location == null ? fallback : answer.Location;
-        }
-
-        private static bool ReportRedirectTargetFailure(List<PendingFinding> findings, SingleHopAnswer answer, string current, string source)
-        {
-            if (answer.BlockedReason != null)
-            {
-                AddBlocked(findings, current, answer.BlockedReason);
-                return true;
-            }
-            if (answer.Failure != null)
-            {
-                Add(
-                    findings,
-                    "audit.sitemap-url.unreachable",
-                    SeoSeverity.Error,
-                    "The redirect target " + current + " of the sitemap URL " + source + " could not be fetched: "
-                        + answer.Failure,
-                    source);
-                return true;
-            }
-            return false;
-        }
-
         /// <summary>True when a URL names a host other than the audited origin's.</summary>
         private static bool IsForeignHost(string url, string origin)
         {
@@ -655,6 +461,166 @@ namespace AnointedAutomation.SEO.Audit
             return statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308;
         }
 
+        private static void ReadChildDocument(string child, string body, List<string> urls, HashSet<string> seen, SeoReport report)
+        {
+            SitemapDocument childDocument = new SitemapDocument();
+            if (!childDocument.TryRead(body))
+            {
+                report.Add(new SeoFinding(
+                    "sitemap.invalid",
+                    SeoSeverity.Error,
+                    "The sitemap is not valid XML: " + childDocument.Failure,
+                    child));
+                return;
+            }
+            if (string.Equals(childDocument.Root, "urlset", StringComparison.OrdinalIgnoreCase))
+            {
+                AddUnique(childDocument.Locs, urls, seen);
+            }
+        }
+
+        private static async Task ReadChildSitemapsAsync(Func<string, Task<ChildSitemapAnswer>> getSitemap, List<string> locs, List<string> urls, HashSet<string> seen, SeoReport report)
+        {
+            int children = 0;
+            for (int i = 0; i < locs.Count && children < MaxChildSitemaps; i++)
+            {
+                string child = locs[i];
+                if (!IsHttpUrl(child))
+                {
+                    continue;
+                }
+                children++;
+                ChildSitemapAnswer childAnswer = await getSitemap(child).ConfigureAwait(false);
+                if (childAnswer.BlockedReason != null)
+                {
+                    report.Add(BlockedFinding(child, childAnswer.BlockedReason));
+                    continue;
+                }
+                if (childAnswer.Body == null)
+                {
+                    ReportUnreadableChild(child, childAnswer, report);
+                    continue;
+                }
+                ReadChildDocument(child, childAnswer.Body, urls, seen, report);
+            }
+        }
+
+        private static string RedirectLocation(SingleHopAnswer answer, string fallback)
+        {
+            return answer.Location == null ? fallback : answer.Location;
+        }
+
+        private static bool ReportCanonicalStatus(List<PendingFinding> findings, SingleHopAnswer answer, string target, string pageUrl)
+        {
+            if (answer.BlockedReason != null)
+            {
+                AddBlocked(findings, target, answer.BlockedReason);
+                return true;
+            }
+            if (answer.Failure != null)
+            {
+                Add(
+                    findings,
+                    "audit.canonical.status",
+                    SeoSeverity.Error,
+                    "The canonical target " + target + " of " + pageUrl + " could not be fetched: " + answer.Failure,
+                    pageUrl);
+                return true;
+            }
+            if (IsRedirect(answer.StatusCode))
+            {
+                Add(
+                    findings,
+                    "audit.canonical.redirect",
+                    SeoSeverity.Warning,
+                    "The canonical target " + target + " of " + pageUrl + AnsweredText + answer.StatusCode
+                        + " with a redirect.",
+                    pageUrl);
+                return true;
+            }
+            if (answer.StatusCode != 200)
+            {
+                Add(
+                    findings,
+                    "audit.canonical.status",
+                    SeoSeverity.Error,
+                    "The canonical target " + target + " of " + pageUrl + AnsweredText + answer.StatusCode + ".",
+                    pageUrl);
+                return true;
+            }
+            return false;
+        }
+
+        private static void ReportCapped(SeoReport report, int total, int limit)
+        {
+            if (total > limit)
+            {
+                report.Add(new SeoFinding(
+                    "audit.links.capped",
+                    SeoSeverity.Info,
+                    "Checked " + limit + " of " + total + " sitemap URLs; " + (total - limit)
+                        + " were skipped because maxUrls is " + limit + ".",
+                    null));
+            }
+        }
+
+        private static void ReportFinding(SeoReport report, PendingFinding pending, HashSet<string> seenLoops)
+        {
+            if (pending.LoopKey != null && !seenLoops.Add(pending.LoopKey))
+            {
+                return;
+            }
+            report.Add(pending.Finding);
+        }
+
+        private static void ReportOrderedFindings(SeoReport report, List<PendingFinding>?[] results)
+        {
+            HashSet<string> seenLoops = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < results.Length; i++)
+            {
+                List<PendingFinding>? findings = results[i];
+                if (findings == null)
+                {
+                    continue;
+                }
+                for (int j = 0; j < findings.Count; j++)
+                {
+                    ReportFinding(report, findings[j], seenLoops);
+                }
+            }
+        }
+
+        private static bool ReportRedirectTargetFailure(List<PendingFinding> findings, SingleHopAnswer answer, string current, string source)
+        {
+            if (answer.BlockedReason != null)
+            {
+                AddBlocked(findings, current, answer.BlockedReason);
+                return true;
+            }
+            if (answer.Failure != null)
+            {
+                Add(
+                    findings,
+                    "audit.sitemap-url.unreachable",
+                    SeoSeverity.Error,
+                    "The redirect target " + current + " of the sitemap URL " + source + " could not be fetched: "
+                        + answer.Failure,
+                    source);
+                return true;
+            }
+            return false;
+        }
+
+        private static void ReportUnreadableChild(string child, ChildSitemapAnswer childAnswer, SeoReport report)
+        {
+            string failure = childAnswer.Failure == null ? "the body was not read" : childAnswer.Failure;
+            report.Add(new SeoFinding(
+                "sitemap.unreadable",
+                SeoSeverity.Error,
+                "The child sitemap " + child + " of the sitemap index could not be read: " + failure,
+                child));
+        }
+
         /// <summary>Resolves a canonical value against its page URL, keeping only an absolute http or https answer.</summary>
         private static string? Resolve(string value, string baseUrl)
         {
@@ -671,6 +637,40 @@ namespace AnointedAutomation.SEO.Audit
                 return null;
             }
             return IsHttpUrl(resolved.ToString()) ? resolved.ToString() : null;
+        }
+
+        private static void TryAddCanonicalLoop(List<PendingFinding> findings, string pageUrl, string target, string pageKey, string? body)
+        {
+            string? other = FirstCanonical(body);
+            if (other == null)
+            {
+                return;
+            }
+            string? otherTarget = Resolve(other, target);
+            string? otherKey = otherTarget == null ? null : TryNormalize(otherTarget);
+            if (otherKey != null && string.Equals(otherKey, pageKey, StringComparison.Ordinal))
+            {
+                AddLoop(findings, new LoopSpec("cl", pageUrl, target, "audit.canonical.loop", SeoSeverity.Error, "The canonical targets " + pageUrl + " and " + target + " point at each other.", pageUrl));
+            }
+        }
+
+        private static bool TryAddRedirectCanonicalLoop(List<PendingFinding> findings, string loopSource, string target, string targetKey)
+        {
+            string? sourceKey = TryNormalize(loopSource);
+            if (sourceKey == null || !string.Equals(sourceKey, targetKey, StringComparison.Ordinal))
+            {
+                return false;
+            }
+            AddLoop(findings, new LoopSpec(
+                "rc",
+                loopSource,
+                target,
+                "audit.redirect-canonical-loop",
+                SeoSeverity.Error,
+                SitemapUrlPrefix + loopSource + " redirects to " + target + ", whose canonical points back to "
+                    + loopSource + ".",
+                loopSource));
+            return true;
         }
 
         private sealed class LoopSpec

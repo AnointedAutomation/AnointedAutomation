@@ -102,14 +102,6 @@ namespace AnointedAutomation.SEO.JsonLd
             }
         }
 
-        private static void AddFindings(SeoReport target, SeoReport source)
-        {
-            for (int i = 0; i < source.Findings.Count; i++)
-            {
-                target.Add(source.Findings[i]);
-            }
-        }
-
         /// <summary>Writes the product's members, without <c>@context</c> and <c>@type</c>.</summary>
         /// <param name="properties">The JSON object to fill.</param>
         protected override void WriteProperties(JsonObject properties)
@@ -144,6 +136,14 @@ namespace AnointedAutomation.SEO.JsonLd
                 JsonObject rating = new JsonObject();
                 AggregateRating.WriteTo(rating);
                 properties["aggregateRating"] = rating;
+            }
+        }
+
+        private static void AddFindings(SeoReport target, SeoReport source)
+        {
+            for (int i = 0; i < source.Findings.Count; i++)
+            {
+                target.Add(source.Findings[i]);
             }
         }
     }

@@ -375,9 +375,7 @@ namespace AnointedAutomation.SEO.Tests
         private sealed class GatedHandler : HttpMessageHandler
         {
             private readonly TaskCompletionSource<bool> _release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
             private readonly TaskCompletionSource<bool> _started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
             private int _requests;
 
             internal int Requests { get { return Volatile.Read(ref _requests); } }

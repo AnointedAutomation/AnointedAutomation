@@ -72,8 +72,6 @@ namespace AnointedAutomation.SEO.Meta
     {
         private static readonly string[] OpenGraphRequired = { "og:title", "og:description", "og:image" };
 
-        private static readonly Regex WhitespacePattern = new Regex("\\s+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
         /// <summary>Tags a head should declare only once: a second value makes what search engines and social previews read ambiguous.</summary>
         private static readonly SingleValueTag[] SingleValueTags =
         {
@@ -83,6 +81,8 @@ namespace AnointedAutomation.SEO.Meta
             new SingleValueTag("meta.og.image.multiple", "og:image", "property", "og:image"),
             new SingleValueTag("meta.twitter.card.multiple", "twitter:card", "name", "twitter:card")
         };
+
+        private static readonly Regex WhitespacePattern = new Regex("\\s+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <summary>Creates a checker.</summary>
         /// <param name="options">The thresholds; null uses the defaults.</param>
@@ -268,6 +268,32 @@ namespace AnointedAutomation.SEO.Meta
             urls.Add(url);
         }
 
+        private static void CheckAlternates(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Alternates.Count == 0 || page == null)
+            {
+                return;
+            }
+            string pageKey = NormalizePage(page);
+            bool selfReferenced = false;
+            for (int i = 0; i < head.Alternates.Count; i++)
+            {
+                HreflangLink alternate = head.Alternates[i];
+                if (!IsValidHreflang(alternate.Hreflang))
+                {
+                    report.Add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, "hreflang \"" + alternate.Hreflang + "\" is not a language tag.", page));
+                }
+                if (string.Equals(NormalizePage(alternate.Href), pageKey, StringComparison.Ordinal))
+                {
+                    selfReferenced = true;
+                }
+            }
+            if (!selfReferenced)
+            {
+                report.Add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
+            }
+        }
+
         private static void CheckCanonical(SeoReport report, MetaHead head, string? page)
         {
             if (head.Canonicals.Count == 0)
@@ -299,6 +325,22 @@ namespace AnointedAutomation.SEO.Meta
                 && !string.Equals(NormalizePage(page), NormalizePage(new Uri(canonical).AbsoluteUri), StringComparison.Ordinal))
             {
                 report.Add(new SeoFinding("meta.canonical.other", SeoSeverity.Info, "Canonical points at " + canonical + ", not at this page.", page));
+            }
+        }
+
+        private void CheckDescription(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Description == null)
+            {
+                report.Add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
+            }
+            else if (head.Description.Length > Options.descriptionMaxLength)
+            {
+                report.Add(new SeoFinding("meta.description.long", SeoSeverity.Warning, "Description is " + head.Description.Length + " characters; snippets truncate around " + Options.descriptionMaxLength + ".", page));
+            }
+            else if (head.Description.Length < Options.descriptionMinLength)
+            {
+                report.Add(new SeoFinding("meta.description.short", SeoSeverity.Warning, "Description is only " + head.Description.Length + " characters.", page));
             }
         }
 
@@ -334,64 +376,6 @@ namespace AnointedAutomation.SEO.Meta
             {
                 SingleValueTag tag = SingleValueTags[i];
                 CheckDuplicates(report, page, tag.Code, tag.Label, TagContents(head, tag.Attribute, tag.Key));
-            }
-        }
-
-        private void CheckTitle(SeoReport report, MetaHead head, string? page)
-        {
-            if (head.Title == null)
-            {
-                report.Add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
-            }
-            else if (head.Title.Length > Options.titleMaxLength)
-            {
-                report.Add(new SeoFinding("meta.title.long", SeoSeverity.Warning, "Title is " + head.Title.Length + " characters; search results truncate around " + Options.titleMaxLength + ".", page));
-            }
-            else if (head.Title.Length < Options.titleMinLength)
-            {
-                report.Add(new SeoFinding("meta.title.short", SeoSeverity.Warning, "Title is only " + head.Title.Length + " characters; it says little about the page.", page));
-            }
-        }
-
-        private void CheckDescription(SeoReport report, MetaHead head, string? page)
-        {
-            if (head.Description == null)
-            {
-                report.Add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
-            }
-            else if (head.Description.Length > Options.descriptionMaxLength)
-            {
-                report.Add(new SeoFinding("meta.description.long", SeoSeverity.Warning, "Description is " + head.Description.Length + " characters; snippets truncate around " + Options.descriptionMaxLength + ".", page));
-            }
-            else if (head.Description.Length < Options.descriptionMinLength)
-            {
-                report.Add(new SeoFinding("meta.description.short", SeoSeverity.Warning, "Description is only " + head.Description.Length + " characters.", page));
-            }
-        }
-
-        private static void CheckAlternates(SeoReport report, MetaHead head, string? page)
-        {
-            if (head.Alternates.Count == 0 || page == null)
-            {
-                return;
-            }
-            string pageKey = NormalizePage(page);
-            bool selfReferenced = false;
-            for (int i = 0; i < head.Alternates.Count; i++)
-            {
-                HreflangLink alternate = head.Alternates[i];
-                if (!IsValidHreflang(alternate.Hreflang))
-                {
-                    report.Add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, "hreflang \"" + alternate.Hreflang + "\" is not a language tag.", page));
-                }
-                if (string.Equals(NormalizePage(alternate.Href), pageKey, StringComparison.Ordinal))
-                {
-                    selfReferenced = true;
-                }
-            }
-            if (!selfReferenced)
-            {
-                report.Add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
             }
         }
 
@@ -490,6 +474,22 @@ namespace AnointedAutomation.SEO.Meta
             if (head.Robots.IndexOf("nofollow", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 report.Add(new SeoFinding("meta.robots.nofollow", SeoSeverity.Warning, "robots tells crawlers not to follow this page's links.", page));
+            }
+        }
+
+        private void CheckTitle(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Title == null)
+            {
+                report.Add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
+            }
+            else if (head.Title.Length > Options.titleMaxLength)
+            {
+                report.Add(new SeoFinding("meta.title.long", SeoSeverity.Warning, "Title is " + head.Title.Length + " characters; search results truncate around " + Options.titleMaxLength + ".", page));
+            }
+            else if (head.Title.Length < Options.titleMinLength)
+            {
+                report.Add(new SeoFinding("meta.title.short", SeoSeverity.Warning, "Title is only " + head.Title.Length + " characters; it says little about the page.", page));
             }
         }
 

@@ -173,19 +173,6 @@ namespace AnointedAutomation.SEO.Redirects
             return normalizedQuery == null ? working : working + "?" + normalizedQuery;
         }
 
-        private static Uri? AsHttpUri(string value)
-        {
-            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
-            {
-                return null;
-            }
-            if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
-            {
-                return null;
-            }
-            return uri;
-        }
-
         private static void AddKeptParameter(List<string> kept, string pair, CanonicalOptions rules)
         {
             if (pair.Length == 0)
@@ -199,6 +186,19 @@ namespace AnointedAutomation.SEO.Redirects
                 return;
             }
             kept.Add(pair);
+        }
+
+        private static Uri? AsHttpUri(string value)
+        {
+            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
+            {
+                return null;
+            }
+            if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+            {
+                return null;
+            }
+            return uri;
         }
 
         private static string CollapseLeadingSlashes(string working)

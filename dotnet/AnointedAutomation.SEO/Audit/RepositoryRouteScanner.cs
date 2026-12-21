@@ -71,40 +71,6 @@ namespace AnointedAutomation.SEO.Audit
             return endpoints;
         }
 
-        private static List<PublicEndpoint> CollectCandidates(string path, string relative, string[] segments, HashSet<string> siteRoots, SeoReport report)
-        {
-            List<PublicEndpoint> candidates = new List<PublicEndpoint>();
-            PublicEndpoint? endpoint = Match(segments);
-            if (endpoint != null)
-            {
-                candidates.Add(endpoint);
-            }
-            PublicEndpoint? vite = MatchViteHtml(relative, siteRoots);
-            if (vite != null)
-            {
-                candidates.Add(vite);
-            }
-            if (IsRouterConfig(relative))
-            {
-                candidates.AddRange(ReadRouterConfig(path, relative, report));
-            }
-            return candidates;
-        }
-
-        private static void RecordCandidates(List<PublicEndpoint> candidates, Dictionary<string, KeyValuePair<PublicEndpoint, int>> best)
-        {
-            for (int c = 0; c < candidates.Count; c++)
-            {
-                PublicEndpoint candidate = candidates[c];
-                int priority = string.Equals(candidate.Framework, "html", StringComparison.Ordinal) ? 1 : 0;
-                string key = candidate.Kind + "|" + candidate.Path;
-                if (!best.TryGetValue(key, out KeyValuePair<PublicEndpoint, int> existing) || priority < existing.Value)
-                {
-                    best[key] = new KeyValuePair<PublicEndpoint, int>(candidate, priority);
-                }
-            }
-        }
-
         private static void AddPackageRoot(string path, string relative, HashSet<string> roots, SeoReport report)
         {
             try
@@ -185,39 +151,67 @@ namespace AnointedAutomation.SEO.Audit
             return JoinUrlParts(parts);
         }
 
-        private static string JoinUrlParts(List<string> parts)
+        private static List<PublicEndpoint> CollectCandidates(string path, string relative, string[] segments, HashSet<string> siteRoots, SeoReport report)
         {
-            string separator = Path.AltDirectorySeparatorChar.ToString();
-            return parts.Count == 0 ? separator : separator + string.Join(separator, parts);
+            List<PublicEndpoint> candidates = new List<PublicEndpoint>();
+            PublicEndpoint? endpoint = Match(segments);
+            if (endpoint != null)
+            {
+                candidates.Add(endpoint);
+            }
+            PublicEndpoint? vite = MatchViteHtml(relative, siteRoots);
+            if (vite != null)
+            {
+                candidates.Add(vite);
+            }
+            if (IsRouterConfig(relative))
+            {
+                candidates.AddRange(ReadRouterConfig(path, relative, report));
+            }
+            return candidates;
         }
 
-        private static bool TryConvertDirectory(string segment, out string converted)
+        private static bool CollectRemixDirectoryParts(string[] segments, int routes, List<string> parts)
         {
-            converted = string.Empty;
-            if (segment.Length == 0 || IsGroupOrSlotSegment(segment))
+            for (int i = routes + 1; i < segments.Length - 1; i++)
             {
-                return true;
+                string? segment = ConvertRemixSegment(segments[i]);
+                if (segment == null)
+                {
+                    return false;
+                }
+                if (segment.Length > 0)
+                {
+                    parts.Add(segment);
+                }
             }
-            if (segment.StartsWith("_", StringComparison.Ordinal))
-            {
-                return false;
-            }
-            string? value = ConvertSegment(segment);
-            if (value == null)
-            {
-                return false;
-            }
-            converted = value;
             return true;
         }
 
-        private static bool IsGroupOrSlotSegment(string segment)
+        private static bool CollectRemixFileParts(string name, List<string> parts, out bool index)
         {
-            if (segment.StartsWith("@", StringComparison.Ordinal))
+            index = false;
+            string[] routeParts = name.Split('.');
+            for (int i = 0; i < routeParts.Length; i++)
             {
-                return true;
+                string part = routeParts[i];
+                if (string.Equals(part, "_index", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(part, IndexSegment, StringComparison.OrdinalIgnoreCase))
+                {
+                    index = true;
+                    continue;
+                }
+                string? converted = ConvertRemixSegment(part);
+                if (converted == null)
+                {
+                    return false;
+                }
+                if (converted.Length > 0)
+                {
+                    parts.Add(converted);
+                }
             }
-            return segment.StartsWith("(", StringComparison.Ordinal) && segment.EndsWith(")", StringComparison.Ordinal);
+            return true;
         }
 
         private static string? ConvertRemixSegment(string segment)
@@ -329,6 +323,23 @@ namespace AnointedAutomation.SEO.Audit
             return parent.Replace('\\', '/');
         }
 
+        private static bool HasApiSegment(string[] segments, int pages)
+        {
+            for (int i = pages + 1; i < segments.Length - 1; i++)
+            {
+                if (string.Equals(segments[i], "api", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool HasRemixPath(List<string> parts, bool index)
+        {
+            return parts.Count > 0 || index;
+        }
+
         private static bool HasRouterDirectory(string relative)
         {
             string[] segments = relative.Split('/');
@@ -371,6 +382,15 @@ namespace AnointedAutomation.SEO.Audit
                 || string.Equals(extension, ".mdx", StringComparison.OrdinalIgnoreCase);
         }
 
+        private static bool IsGroupOrSlotSegment(string segment)
+        {
+            if (segment.StartsWith("@", StringComparison.Ordinal))
+            {
+                return true;
+            }
+            return segment.StartsWith("(", StringComparison.Ordinal) && segment.EndsWith(")", StringComparison.Ordinal);
+        }
+
         private static bool IsHtmlRelativePath(string relative)
         {
             return string.Equals(Path.GetExtension(relative), ".html", StringComparison.OrdinalIgnoreCase);
@@ -389,6 +409,36 @@ namespace AnointedAutomation.SEO.Audit
             return name.StartsWith("_", StringComparison.Ordinal)
                 || string.Equals(name, "404", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, "500", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsIgnoredNextPagesName(string name)
+        {
+            return name.StartsWith("_", StringComparison.Ordinal)
+                || string.Equals(name, "404", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "500", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "middleware", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsNextAppPage(string name, string extension)
+        {
+            return string.Equals(name, "page", StringComparison.OrdinalIgnoreCase) && PageExtensions.Contains(extension);
+        }
+
+        private static bool IsNextAppRoute(string name, string extension)
+        {
+            return string.Equals(name, "route", StringComparison.OrdinalIgnoreCase) && IsRouterScriptExtension(extension);
+        }
+
+        private static bool IsRemixApi(List<string> parts)
+        {
+            return parts.Count > 0 && string.Equals(parts[0], "api", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsRemixRoutes(string[] segments, int routes)
+        {
+            return routes >= 1
+                && routes < segments.Length - 1
+                && string.Equals(segments[routes - 1], "app", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsRouteEntryName(string name)
@@ -426,6 +476,12 @@ namespace AnointedAutomation.SEO.Audit
         private static bool IsRouterScriptExtension(string extension)
         {
             return string.Equals(extension, ".js", StringComparison.Ordinal) || string.Equals(extension, ".jsx", StringComparison.Ordinal) || string.Equals(extension, ".ts", StringComparison.Ordinal) || string.Equals(extension, ".tsx", StringComparison.Ordinal);
+        }
+
+        private static string JoinUrlParts(List<string> parts)
+        {
+            string separator = Path.AltDirectorySeparatorChar.ToString();
+            return parts.Count == 0 ? separator : separator + string.Join(separator, parts);
         }
 
         private static int LastIndexOf(string[] segments, string value, int start)
@@ -525,16 +581,6 @@ namespace AnointedAutomation.SEO.Audit
             return CreateHtmlEndpoint(path, Relative(segments), "html");
         }
 
-        private static bool IsNextAppPage(string name, string extension)
-        {
-            return string.Equals(name, "page", StringComparison.OrdinalIgnoreCase) && PageExtensions.Contains(extension);
-        }
-
-        private static bool IsNextAppRoute(string name, string extension)
-        {
-            return string.Equals(name, "route", StringComparison.OrdinalIgnoreCase) && IsRouterScriptExtension(extension);
-        }
-
         private static PublicEndpoint? MatchNextApp(string[] segments, string file, string extension)
         {
             int app = LastIndexOf(segments, "app", segments.Length - 2);
@@ -554,26 +600,6 @@ namespace AnointedAutomation.SEO.Audit
             string? path = BuildPath(directories, null);
             string kind = route ? "api" : "page";
             return path == null ? null : new PublicEndpoint(path, kind, Relative(segments), "next-app");
-        }
-
-        private static bool IsIgnoredNextPagesName(string name)
-        {
-            return name.StartsWith("_", StringComparison.Ordinal)
-                || string.Equals(name, "404", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, "500", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, "middleware", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static bool HasApiSegment(string[] segments, int pages)
-        {
-            for (int i = pages + 1; i < segments.Length - 1; i++)
-            {
-                if (string.Equals(segments[i], "api", StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
         }
 
         private static PublicEndpoint? MatchNextPages(string[] segments, string file, string extension)
@@ -615,66 +641,6 @@ namespace AnointedAutomation.SEO.Audit
             }
             string? path = BuildPath(directories, name, true);
             return path == null ? null : new PublicEndpoint(path, "page", Relative(segments), "nuxt");
-        }
-
-        private static bool IsRemixApi(List<string> parts)
-        {
-            return parts.Count > 0 && string.Equals(parts[0], "api", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static bool HasRemixPath(List<string> parts, bool index)
-        {
-            return parts.Count > 0 || index;
-        }
-
-        private static bool IsRemixRoutes(string[] segments, int routes)
-        {
-            return routes >= 1
-                && routes < segments.Length - 1
-                && string.Equals(segments[routes - 1], "app", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static bool CollectRemixDirectoryParts(string[] segments, int routes, List<string> parts)
-        {
-            for (int i = routes + 1; i < segments.Length - 1; i++)
-            {
-                string? segment = ConvertRemixSegment(segments[i]);
-                if (segment == null)
-                {
-                    return false;
-                }
-                if (segment.Length > 0)
-                {
-                    parts.Add(segment);
-                }
-            }
-            return true;
-        }
-
-        private static bool CollectRemixFileParts(string name, List<string> parts, out bool index)
-        {
-            index = false;
-            string[] routeParts = name.Split('.');
-            for (int i = 0; i < routeParts.Length; i++)
-            {
-                string part = routeParts[i];
-                if (string.Equals(part, "_index", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(part, IndexSegment, StringComparison.OrdinalIgnoreCase))
-                {
-                    index = true;
-                    continue;
-                }
-                string? converted = ConvertRemixSegment(part);
-                if (converted == null)
-                {
-                    return false;
-                }
-                if (converted.Length > 0)
-                {
-                    parts.Add(converted);
-                }
-            }
-            return true;
         }
 
         private static PublicEndpoint? MatchRemix(string[] segments, string file, string extension)
@@ -806,9 +772,43 @@ namespace AnointedAutomation.SEO.Audit
             return endpoints;
         }
 
+        private static void RecordCandidates(List<PublicEndpoint> candidates, Dictionary<string, KeyValuePair<PublicEndpoint, int>> best)
+        {
+            for (int c = 0; c < candidates.Count; c++)
+            {
+                PublicEndpoint candidate = candidates[c];
+                int priority = string.Equals(candidate.Framework, "html", StringComparison.Ordinal) ? 1 : 0;
+                string key = candidate.Kind + "|" + candidate.Path;
+                if (!best.TryGetValue(key, out KeyValuePair<PublicEndpoint, int> existing) || priority < existing.Value)
+                {
+                    best[key] = new KeyValuePair<PublicEndpoint, int>(candidate, priority);
+                }
+            }
+        }
+
         private static string Relative(string[] segments)
         {
             return string.Join("/", segments);
+        }
+
+        private static bool TryConvertDirectory(string segment, out string converted)
+        {
+            converted = string.Empty;
+            if (segment.Length == 0 || IsGroupOrSlotSegment(segment))
+            {
+                return true;
+            }
+            if (segment.StartsWith("_", StringComparison.Ordinal))
+            {
+                return false;
+            }
+            string? value = ConvertSegment(segment);
+            if (value == null)
+            {
+                return false;
+            }
+            converted = value;
+            return true;
         }
     }
 }

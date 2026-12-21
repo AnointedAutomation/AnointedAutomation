@@ -161,11 +161,17 @@ namespace AnointedAutomation.SEO.Tests
 
             RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
 
-            AssertPageRoutes(result);
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/docs", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "sveltekit", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/guides/:slug", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "astro", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/checkout", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "router-config", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/faq", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "router-config", StringComparison.Ordinal));
+            AssertEndpoint(result, "/", "page", "html");
+            AssertEndpoint(result, "/pricing", null, "next-app");
+            AssertEndpoint(result, "/blog/:slug", "page", null);
+            AssertEndpoint(result, "/api/health", "api", null);
+            AssertEndpoint(result, "/about", null, "next-pages");
+            AssertEndpoint(result, "/api/contact", "api", null);
+            AssertEndpoint(result, "/team", null, "nuxt");
+            AssertEndpoint(result, "/docs", null, "sveltekit");
+            AssertEndpoint(result, "/guides/:slug", null, "astro");
+            AssertEndpoint(result, "/checkout", null, "router-config");
+            AssertEndpoint(result, "/faq", null, "router-config");
 
             SeoFinding missing = Assert.Single(result.Report.Findings);
             Assert.Equal("sitemap.route.missing", missing.Code);
@@ -238,15 +244,12 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Contains(document.RootElement.GetProperty("findings").EnumerateArray(), finding => string.Equals(finding.GetProperty("code").GetString(), "repository.sitemap.missing", StringComparison.Ordinal));
         }
 
-        private static void AssertPageRoutes(RepositoryAuditResult result)
+        private static void AssertEndpoint(RepositoryAuditResult result, string path, string? kind, string? framework)
         {
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "page", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "html", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/pricing", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "next-app", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/blog/:slug", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "page", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/api/health", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "api", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/about", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "next-pages", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/api/contact", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "api", StringComparison.Ordinal));
-            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/team", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "nuxt", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint =>
+                string.Equals(endpoint.Path, path, StringComparison.Ordinal)
+                && (kind == null || string.Equals(endpoint.Kind, kind, StringComparison.Ordinal))
+                && (framework == null || string.Equals(endpoint.Framework, framework, StringComparison.Ordinal)));
         }
 
         private static string PageFor(string path)
