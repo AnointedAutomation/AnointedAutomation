@@ -163,24 +163,33 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 handler(log, new LogMessageEventArgs(log));
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                // Logged through LoggingFaults: it writes a Warning with the full exception, and falls back to the console
-                // only for a failure that happens while another one is being logged, so it cannot recurse without end.
-                // FullName, not ToString(): the text names the type the way the old code did, and an unnamed generic
-                // parameter has no full name, so "" (the old output for a null declaring type) says that.
-                Type? declaringType = handler.Method.DeclaringType;
-                string declaringTypeName = string.Empty;
-                if (declaringType != null)
-                {
-                    string? declaringTypeFullName = declaringType.FullName;
-                    if (declaringTypeFullName != null)
-                    {
-                        declaringTypeName = declaringTypeFullName;
-                    }
-                }
-                LoggingFaults.LogFailure($"LogAdded subscriber {declaringTypeName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.LocalOperationName}", ex);
+                LogSubscriberFailure(handler, log, ex);
             }
+            catch (ArgumentException ex)
+            {
+                LogSubscriberFailure(handler, log, ex);
+            }
+        }
+
+        private static void LogSubscriberFailure(LogMessage.LogAddedEventHandler handler, LogMessage log, Exception ex)
+        {
+            // Logged through LoggingFaults: it writes a Warning with the full exception, and falls back to the console
+            // only for a failure that happens while another one is being logged, so it cannot recurse without end.
+            // FullName, not ToString(): the text names the type the way the old code did, and an unnamed generic
+            // parameter has no full name, so "" (the old output for a null declaring type) says that.
+            Type? declaringType = handler.Method.DeclaringType;
+            string declaringTypeName = string.Empty;
+            if (declaringType != null)
+            {
+                string? declaringTypeFullName = declaringType.FullName;
+                if (declaringTypeFullName != null)
+                {
+                    declaringTypeName = declaringTypeFullName;
+                }
+            }
+            LoggingFaults.LogFailure($"LogAdded subscriber {declaringTypeName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.LocalOperationName}", ex);
         }
     }
 }
