@@ -33,7 +33,7 @@ namespace AnointedAutomation.Concepts.Conscience
             string actionId,
             ConscienceVerdict verdict,
             ConscienceSource source,
-            (IReadOnlyList<CharterFacetId> Upheld, IReadOnlyList<CharterFacetId> Violated, IReadOnlyList<SinId> Sins, IReadOnlyList<ScriptureReference> Scripture) evidence,
+            ConscienceEvidence evidence,
             IReadOnlyList<Neighbor> affected,
             string reason,
             string? lovingAlternative)
@@ -59,10 +59,10 @@ namespace AnointedAutomation.Concepts.Conscience
             ActionId = actionId;
             this.verdict = verdict;
             this.source = source;
-            Upheld = ReasoningGuard.CopyOf(evidence.Upheld, "upheld");
-            Violated = ReasoningGuard.CopyOf(evidence.Violated, "violated");
-            Sins = ReasoningGuard.CopyOf(evidence.Sins, "sins");
-            Scripture = ReasoningGuard.CopyOf(evidence.Scripture, "scripture");
+            Upheld = ReasoningGuard.CopyOf(evidence.Upheld, nameof(evidence) + "." + nameof(evidence.Upheld));
+            Violated = ReasoningGuard.CopyOf(evidence.Violated, nameof(evidence) + "." + nameof(evidence.Violated));
+            Sins = ReasoningGuard.CopyOf(evidence.Sins, nameof(evidence) + "." + nameof(evidence.Sins));
+            Scripture = ReasoningGuard.CopyOf(evidence.Scripture, nameof(evidence) + "." + nameof(evidence.Scripture));
             Affected = ReasoningGuard.CopyOf(affected, nameof(affected));
             Reason = reason;
             LovingAlternative = lovingAlternative;

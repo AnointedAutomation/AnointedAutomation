@@ -27,7 +27,7 @@ namespace AnointedAutomation.Concepts
         /// <exception cref="ArgumentException">Thrown when the id or category is not a defined member, the name or references are missing, a facet is not a <see cref="DivineAttribute"/> type or is listed twice, or the facets are missing.</exception>
         /// <exception cref="ArgumentNullException">Thrown when the Greek term, Hebrew term or note is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when the restoration is outside 0.0 to 1.0.</exception>
-        public VirtueEntry(VirtueId id, string name, VirtueCategory category, (string Greek, string Hebrew, string Note) terms, double restoration, Type[] upholdsFacets, params ScriptureReference[] references)
+        public VirtueEntry(VirtueId id, string name, VirtueCategory category, VirtueTerms terms, double restoration, Type[] upholdsFacets, params ScriptureReference[] references)
         {
             if (!Enum.IsDefined(typeof(VirtueId), id))
             {
@@ -49,10 +49,9 @@ namespace AnointedAutomation.Concepts
                 throw new ArgumentException("A catalogued virtue needs at least one Scripture reference.", nameof(references));
             }
 
-            (string greekTerm, string hebrewTerm, string note) = terms;
-            ArgumentNullException.ThrowIfNull(greekTerm);
-            ArgumentNullException.ThrowIfNull(hebrewTerm);
-            ArgumentNullException.ThrowIfNull(note);
+            ArgumentNullException.ThrowIfNull(terms.Greek);
+            ArgumentNullException.ThrowIfNull(terms.Hebrew);
+            ArgumentNullException.ThrowIfNull(terms.Note);
 
             if (double.IsNaN(restoration) || restoration < 0.0 || restoration > 1.0)
             {
@@ -64,9 +63,9 @@ namespace AnointedAutomation.Concepts
             Id = id;
             Name = name;
             Category = category;
-            GreekTerm = greekTerm;
-            HebrewTerm = hebrewTerm;
-            Note = note;
+            GreekTerm = terms.Greek;
+            HebrewTerm = terms.Hebrew;
+            Note = terms.Note;
             Restoration = restoration;
             UpholdsFacets = Array.AsReadOnly(copiedFacets);
             References = Array.AsReadOnly((ScriptureReference[])references.Clone());

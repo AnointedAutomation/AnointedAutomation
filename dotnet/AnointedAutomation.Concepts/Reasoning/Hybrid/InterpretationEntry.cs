@@ -25,18 +25,17 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         public InterpretationEntry(
             string id,
             OwnerScope owner,
-            (string QueryKey, Query Query, Answer Answer) exchange,
+            InterpretationExchange exchange,
             Interpretation interpretation,
             Provenance provenance,
             InterpretationStatus status,
             string reviewNote)
         {
-            (string queryKey, Query query, Answer answer) = exchange;
             Id = ReasoningGuard.NotBlank(id, nameof(id));
             Owner = ReasoningGuard.NotNull(owner, nameof(owner));
-            QueryKey = ReasoningGuard.NotBlank(queryKey, nameof(queryKey));
-            Query = ReasoningGuard.NotNull(query, nameof(query));
-            Answer = ReasoningGuard.NotNull(answer, nameof(answer));
+            QueryKey = ReasoningGuard.NotBlank(exchange.QueryKey, nameof(exchange) + "." + nameof(exchange.QueryKey));
+            Query = ReasoningGuard.NotNull(exchange.Query, nameof(exchange) + "." + nameof(exchange.Query));
+            Answer = ReasoningGuard.NotNull(exchange.Answer, nameof(exchange) + "." + nameof(exchange.Answer));
             Interpretation = ReasoningGuard.NotNull(interpretation, nameof(interpretation));
             Provenance = ReasoningGuard.NotNull(provenance, nameof(provenance));
             if (provenance.Source != AnswerSource.Language)
@@ -92,7 +91,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         /// <returns>The reviewed entry.</returns>
         public InterpretationEntry Reviewed(InterpretationStatus status, string note)
         {
-            return new InterpretationEntry(Id, Owner, (QueryKey, Query, Answer), Interpretation, Provenance, status, ReasoningGuard.NotBlank(note, nameof(note)));
+            return new InterpretationEntry(Id, Owner, new InterpretationExchange { QueryKey = QueryKey, Query = Query, Answer = Answer }, Interpretation, Provenance, status, ReasoningGuard.NotBlank(note, nameof(note)));
         }
 
         /// <inheritdoc/>

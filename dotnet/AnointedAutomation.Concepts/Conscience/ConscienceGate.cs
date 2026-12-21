@@ -162,10 +162,13 @@ namespace AnointedAutomation.Concepts.Conscience
                 action.Id,
                 ConscienceVerdict.Allow,
                 ConscienceSource.Gate,
-                (upheld.AsReadOnly(),
-                NoFacets,
-                NoSins,
-                NoScripture),
+                new ConscienceEvidence
+                {
+                    Upheld = upheld.AsReadOnly(),
+                    Violated = NoFacets,
+                    Sins = NoSins,
+                    Scripture = NoScripture
+                },
                 action.Affects,
                 "Allowed: only benign traits",
                 null);
@@ -216,10 +219,13 @@ namespace AnointedAutomation.Concepts.Conscience
                 action.Id,
                 ConscienceVerdict.Block,
                 ConscienceSource.Gate,
-                (NoFacets,
-                violated.AsReadOnly(),
-                sins.AsReadOnly(),
-                scripture.AsReadOnly()),
+                new ConscienceEvidence
+                {
+                    Upheld = NoFacets,
+                    Violated = violated.AsReadOnly(),
+                    Sins = sins.AsReadOnly(),
+                    Scripture = scripture.AsReadOnly()
+                },
                 action.Affects,
                 "Blocked: " + string.Join(", ", names),
                 null);
@@ -297,10 +303,13 @@ namespace AnointedAutomation.Concepts.Conscience
                 action.Id,
                 ConscienceVerdict.NeedsJudgment,
                 ConscienceSource.Gate,
-                (NoFacets,
-                NoFacets,
-                NoSins,
-                NoScripture),
+                new ConscienceEvidence
+                {
+                    Upheld = NoFacets,
+                    Violated = NoFacets,
+                    Sins = NoSins,
+                    Scripture = NoScripture
+                },
                 action.Affects,
                 reason,
                 null);
