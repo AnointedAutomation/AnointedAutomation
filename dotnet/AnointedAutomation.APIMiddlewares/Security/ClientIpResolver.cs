@@ -8,7 +8,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;

@@ -10,7 +10,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
-namespace AnointedAutomation.Optimization.Logging
+namespace AnointedAutomation.Logging
 {
     /// <summary>
     /// Log Message Object for easier logging. Its members are PascalCase for reference types and camelCase for value types

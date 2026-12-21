@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning.Language;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Google.GenAI;
 using Google.GenAI.Types;
 

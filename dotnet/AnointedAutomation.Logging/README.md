@@ -19,7 +19,7 @@ dotnet add package AnointedAutomation.Logging
 
 ```csharp
 using System;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 // Name your program once at startup; every LogMessage copies it into MessageSource.
 LogMessage.MessageSourceSetter = "MyApplication";
@@ -41,11 +41,11 @@ catch (Exception ex)
 }
 ```
 
-Note the namespace: the types live in `AnointedAutomation.Optimization.Logging`, not `AnointedAutomation.Logging`.
+Note the namespace: the types live in `AnointedAutomation.Logging`. Before the namespace rename they lived in `AnointedAutomation.Optimization.Logging` (see "Namespace rename" below).
 
 ## API overview
 
-All types are in the `AnointedAutomation.Optimization.Logging` namespace.
+All types are in the `AnointedAutomation.Logging` namespace.
 
 ### `LogMessage`
 
@@ -109,6 +109,51 @@ Other AnointedAutomation packages build on this one and expose their own log buf
 - [AnointedAutomation.APIMiddlewares](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares)
 - [AnointedAutomation.Repository.Mongo](https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo)
 - [AnointedAutomation.Repository.MySql](https://www.nuget.org/packages/AnointedAutomation.Repository.MySql)
+
+## Namespace rename (breaking)
+
+The namespace is now `AnointedAutomation.Logging`, matching the package id. Replace every
+`using AnointedAutomation.Optimization.Logging;` with `using AnointedAutomation.Logging;` (and any fully qualified
+names). Nothing else changes: type names, members and the wire format are the same. Analyzer settings that list
+logger methods (`aa0005.logger_methods`) must use the new namespace too.
+
+## Shipping logs to the Anointed API
+
+`ApiLogShipper` sends every `LogMessage` to the Anointed log ingest (`POST {BaseUrl}/api/client/logs`, header
+`x-client-api-key`, a key with the `logs:write` scope). Use it instead of writing a sender in your app.
+
+```csharp
+using AnointedAutomation.Logging;
+
+ApiLogShipperOptions options = new ApiLogShipperOptions(baseUrl, clientApiKey) // both required, no defaults
+{
+    Redact = SecretRedactor.Redact, // optional: applied to every message right before it is sent
+};
+ApiLogShipper shipper = new ApiLogShipper(options, httpClient); // or new ApiLogShipper(options) to own a client
+shipper.Start(appStopping);
+
+using (LogMessage.OperationScope("nightly-sync"))
+{
+    LogMessage.Info("Sync started."); // sent with operation "nightly-sync"
+}
+
+await shipper.StopAsync(TimeSpan.FromSeconds(5)); // final flush within the budget
+shipper.Dispose();
+```
+
+- Logging never waits: the `LogAdded` handler only appends to a bounded queue (`capacity`, default 10000; the oldest
+  entry is dropped and the count is shipped as one Warning once the API answers again).
+- Repeats are suppressed by the shared `LogStoreThrottle`; its summaries are shipped as Warnings.
+- A batch of up to `batchSize` (max 500) is posted every `flushInterval` (5 s), or at once when a full batch waits;
+  each POST has `postTimeout` (10 s). Debug and Trace are not shipped; messages are clipped to 10000 characters.
+- The operation is the `LogMessage.OperationScope` name, else the message's `LocalOperationName`. Structured properties
+  are appended to the message as JSON.
+- 400, 413 and other client errors drop that batch and write it once to standard error. 401 and 403 are reported once
+  at Critical on standard error while the shipper keeps retrying every `backoffMax`. 408, 429, 5xx, network errors and
+  timeouts keep the batch and retry after `backoffBase` doubling to `backoffMax` (10 to 60 s). This is the only retry
+  layer, so do not add a retry handler to the HttpClient.
+- The shipper reports its own faults to standard error, never back into `LogMessage`, and nothing logged on its send
+  flow (for example by an HttpClient handler) is queued, so it can never feed itself.
 
 ## Logging (2.1.0)
 

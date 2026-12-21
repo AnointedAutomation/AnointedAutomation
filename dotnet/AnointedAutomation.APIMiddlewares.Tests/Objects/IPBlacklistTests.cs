@@ -6,7 +6,7 @@ using Xunit;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using System;
 using System.Linq;
 

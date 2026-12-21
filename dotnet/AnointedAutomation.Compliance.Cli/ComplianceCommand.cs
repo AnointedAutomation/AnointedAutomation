@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.Compliance;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Compliance.Cli
 {

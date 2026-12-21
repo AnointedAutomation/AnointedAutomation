@@ -2,7 +2,7 @@
 
 using System;
 using System.Text.RegularExpressions;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.DataQuality
 {

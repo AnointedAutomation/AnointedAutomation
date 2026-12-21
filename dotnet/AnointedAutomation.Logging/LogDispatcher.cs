@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 
-namespace AnointedAutomation.Optimization.Logging
+namespace AnointedAutomation.Logging
 {
     /// <summary>
     /// Holds the <see cref="LogMessage.LogAdded"/> subscribers and the opt-in bounded startup buffer. Once

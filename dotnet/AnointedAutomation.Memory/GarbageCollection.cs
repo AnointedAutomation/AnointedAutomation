@@ -4,7 +4,7 @@
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 // Edited 2026-10-28: a refused no-GC region is logged instead of swallowed.
 ﻿using System;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 // Stewarded by Alexander Fields
 

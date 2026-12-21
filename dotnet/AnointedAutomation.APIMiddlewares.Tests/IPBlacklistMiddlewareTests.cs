@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Xunit;
 using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Objects;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Moq;
 
 namespace AnointedAutomation.APIMiddlewares.Tests

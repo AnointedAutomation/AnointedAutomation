@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Security;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
