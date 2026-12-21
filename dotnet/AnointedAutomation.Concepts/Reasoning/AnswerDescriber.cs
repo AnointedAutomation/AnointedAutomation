@@ -27,17 +27,7 @@ namespace AnointedAutomation.Concepts.Reasoning
             Provenance from = answer.Provenance;
             StringBuilder text = new StringBuilder();
             text.Append("Question: does ").Append(asked.Subject).Append(' ').Append(asked.Relation).Append(' ').Append(asked.Object).Append(" hold?\n");
-            if (answer.Query.Context.Count > 0)
-            {
-                List<string> context = new List<string>();
-                foreach (Circumstance circumstance in answer.Query.Context)
-                {
-                    context.Add(circumstance.Name);
-                }
-
-                text.Append("Context: ").Append(string.Join("; ", context)).Append('\n');
-            }
-
+            AppendContext(text, answer.Query);
             text.Append("Answer: ").Append(answer.Truth)
                 .Append(" (confidence ").Append(answer.Confidence.ToString("0.###", CultureInfo.InvariantCulture)).Append(")\n");
             text.Append("Source: ").Append(from.Source).Append(" engine, model ").Append(from.Model)
@@ -51,6 +41,35 @@ namespace AnointedAutomation.Concepts.Reasoning
             }
 
             text.Append("Classified as: ").Append(classes.Count == 0 ? "none" : string.Join(", ", classes)).Append('\n');
+            AppendReasoning(text, answer);
+            List<string> verses = new List<string>();
+            foreach (ScriptureReference reference in answer.Why.Scripture)
+            {
+                verses.Add(reference.ToString());
+            }
+
+            text.Append("Scripture: ").Append(verses.Count == 0 ? "none" : string.Join("; ", verses)).Append('\n');
+            return text.ToString();
+        }
+
+        private static void AppendContext(StringBuilder text, Query query)
+        {
+            if (query.Context.Count == 0)
+            {
+                return;
+            }
+
+            List<string> context = new List<string>();
+            foreach (Circumstance circumstance in query.Context)
+            {
+                context.Add(circumstance.Name);
+            }
+
+            text.Append("Context: ").Append(string.Join("; ", context)).Append('\n');
+        }
+
+        private static void AppendReasoning(StringBuilder text, Answer answer)
+        {
             text.Append("Reasoning:\n");
             if (answer.Why.Steps.Count == 0)
             {
@@ -72,14 +91,6 @@ namespace AnointedAutomation.Concepts.Reasoning
             }
 
             text.Append("Explanation: ").Append(answer.Why.Explanation).Append('\n');
-            List<string> verses = new List<string>();
-            foreach (ScriptureReference reference in answer.Why.Scripture)
-            {
-                verses.Add(reference.ToString());
-            }
-
-            text.Append("Scripture: ").Append(verses.Count == 0 ? "none" : string.Join("; ", verses)).Append('\n');
-            return text.ToString();
         }
     }
 }

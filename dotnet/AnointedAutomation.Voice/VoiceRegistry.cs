@@ -94,7 +94,7 @@ namespace AnointedAutomation.Voice
                 }
                 if (_rooms.Count >= _options.MaxRooms)
                 {
-                    LogMessage.Warning("Voice room cap reached", ("maxRooms", _options.MaxRooms));
+                    LogMessage.Warning("Voice room cap reached", new (string Key, object? Value)[] { ("maxRooms", _options.MaxRooms) });
                     return null;
                 }
                 room = new VoiceRoom(roomId, _options.MaxAllowedPerListener);

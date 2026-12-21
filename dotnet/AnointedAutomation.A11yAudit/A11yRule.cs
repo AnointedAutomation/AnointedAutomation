@@ -13,13 +13,15 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class A11yRule
     {
+
+        /// <summary>The W3C Understanding page every help URL must sit under.</summary>
+        private const string HelpUrlPrefix = "https" + "://www.w3.org/WAI/WCAG22/Understanding/";
+
         /// <summary>The one criterion format a rule may name: major.minor.sub, for example <c>1.1.1</c>.</summary>
         private static readonly Regex CriterionPattern = new Regex(
             "^\\d\\.\\d{1,2}\\.\\d{1,2}$",
-            RegexOptions.CultureInvariant);
-
-        /// <summary>The W3C Understanding page every help URL must sit under.</summary>
-        internal const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
+            RegexOptions.CultureInvariant,
+            TimeSpan.FromSeconds(1));
 
         private readonly List<string> _criteria;
 
@@ -87,10 +89,46 @@ namespace AnointedAutomation.A11yAudit
             string helpUrl,
             bool allowBestPractice)
         {
-            if (string.IsNullOrWhiteSpace(id))
-            {
-                throw new ArgumentException("A rule needs an id.", nameof(id));
-            }
+            RequireText(id, "A rule needs an id.");
+            ValidateLevelAndImpact(level, impact, allowBestPractice);
+            RequireText(help, "A rule needs help text.");
+            RequireText(helpUrl, "A rule needs a help URL.");
+            ValidateHelpUrl(helpUrl, allowBestPractice);
+            _criteria = BuildCriteria(criteria, allowBestPractice);
+            Id = id;
+            this.level = level;
+            this.impact = impact;
+            Help = help;
+            HelpUrl = helpUrl;
+        }
+
+        /// <summary>The WCAG 2.2 success criteria the rule tests, in the order the rule named them.</summary>
+        public IReadOnlyList<string> Criteria { get { return _criteria.AsReadOnly(); } }
+
+        /// <summary>Plain-language explanation and fix.</summary>
+        public string Help { get; }
+
+        /// <summary>The W3C Understanding page for the criterion.</summary>
+        public string HelpUrl { get; }
+
+        /// <summary>Stable kebab-case id, for example <c>img-alt</c>.</summary>
+        public string Id { get; }
+
+        /// <summary>How much a failure blocks a person.</summary>
+        public A11yImpact impact { get; }
+
+        /// <summary>The WCAG conformance level.</summary>
+        public A11yLevel level { get; }
+
+        /// <summary>Renders the rule as <c>id (criteria, level)</c>.</summary>
+        /// <returns>The readable label.</returns>
+        public override string ToString()
+        {
+            return Id + " (" + string.Join(", ", _criteria) + ", " + level + ")";
+        }
+
+        private static List<string> BuildCriteria(IReadOnlyList<string> criteria, bool allowBestPractice)
+        {
             if (criteria == null)
             {
                 throw new ArgumentException("A rule needs a criteria list; use an empty one for a best-practice rule.", nameof(criteria));
@@ -99,35 +137,6 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A rule needs at least one WCAG success criterion.", nameof(criteria));
             }
-            if (level == A11yLevel.None && !allowBestPractice)
-            {
-                throw new ArgumentException("A rule needs a conformance level of A or AA.", nameof(level));
-            }
-            if (impact == A11yImpact.None)
-            {
-                throw new ArgumentException("A rule needs an impact.", nameof(impact));
-            }
-            if (string.IsNullOrWhiteSpace(help))
-            {
-                throw new ArgumentException("A rule needs help text.", nameof(help));
-            }
-            if (string.IsNullOrWhiteSpace(helpUrl))
-            {
-                throw new ArgumentException("A rule needs a help URL.", nameof(helpUrl));
-            }
-            if (!allowBestPractice && !helpUrl.StartsWith(HelpUrlPrefix, StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    "A rule help URL must start with " + HelpUrlPrefix + ".",
-                    nameof(helpUrl));
-            }
-            if (allowBestPractice
-                && !helpUrl.StartsWith("https://", StringComparison.Ordinal)
-                && !helpUrl.StartsWith("http://", StringComparison.Ordinal))
-            {
-                throw new ArgumentException("A rule help URL must be an absolute web URL.", nameof(helpUrl));
-            }
-
             List<string> copy = new List<string>(criteria.Count);
             foreach (string criterion in criteria)
             {
@@ -139,38 +148,41 @@ namespace AnointedAutomation.A11yAudit
                 }
                 copy.Add(criterion);
             }
-
-            Id = id;
-            _criteria = copy;
-            this.level = level;
-            this.impact = impact;
-            Help = help;
-            HelpUrl = helpUrl;
+            return copy;
         }
 
-        /// <summary>Stable kebab-case id, for example <c>img-alt</c>.</summary>
-        public string Id { get; }
-
-        /// <summary>The WCAG 2.2 success criteria the rule tests, in the order the rule named them.</summary>
-        public IReadOnlyList<string> Criteria { get { return _criteria.AsReadOnly(); } }
-
-        /// <summary>The WCAG conformance level.</summary>
-        public A11yLevel level { get; }
-
-        /// <summary>How much a failure blocks a person.</summary>
-        public A11yImpact impact { get; }
-
-        /// <summary>Plain-language explanation and fix.</summary>
-        public string Help { get; }
-
-        /// <summary>The W3C Understanding page for the criterion.</summary>
-        public string HelpUrl { get; }
-
-        /// <summary>Renders the rule as <c>id (criteria, level)</c>.</summary>
-        /// <returns>The readable label.</returns>
-        public override string ToString()
+        private static void RequireText(string? value, string message)
         {
-            return Id + " (" + string.Join(", ", _criteria) + ", " + level + ")";
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ArgumentException(message, nameof(value));
+            }
         }
-    }
+
+        private static void ValidateHelpUrl(string helpUrl, bool allowBestPractice)
+        {
+            if (!allowBestPractice && !helpUrl.StartsWith(HelpUrlPrefix, StringComparison.Ordinal))
+            {
+                throw new ArgumentException("A rule help URL must start with " + HelpUrlPrefix + ".", nameof(helpUrl));
+            }
+            if (allowBestPractice
+                && !helpUrl.StartsWith("https://", StringComparison.Ordinal)
+                && !helpUrl.StartsWith("http://", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("A rule help URL must be an absolute web URL.", nameof(helpUrl));
+            }
+        }
+
+        private static void ValidateLevelAndImpact(A11yLevel level, A11yImpact impact, bool allowBestPractice)
+        {
+            if (level == A11yLevel.None && !allowBestPractice)
+            {
+                throw new ArgumentException("A rule needs a conformance level of A or AA.", nameof(level));
+            }
+            if (impact == A11yImpact.None)
+            {
+                throw new ArgumentException("A rule needs an impact.", nameof(impact));
+            }
+        }
+}
 }

@@ -25,6 +25,12 @@ namespace AnointedAutomation.Concepts
             Reason = reason;
         }
 
+        /// <summary>Gets why the choice was made.</summary>
+        public string Reason
+        {
+            get;
+        }
+
         /// <summary>Gets the position of this choice in the bond's history, starting at 1.</summary>
         public int Sequence
         {
@@ -33,12 +39,6 @@ namespace AnointedAutomation.Concepts
 
         /// <summary>Gets the state the will chose.</summary>
         public Commitment State
-        {
-            get;
-        }
-
-        /// <summary>Gets why the choice was made.</summary>
-        public string Reason
         {
             get;
         }

@@ -15,11 +15,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// </summary>
     public sealed class SitelinksMinimumRule : AdGrantsRule
     {
-        /// <summary>The least number of unique enabled sitelink assets the policy requires.</summary>
-        public const int Minimum = 2;
-
         /// <summary>The fix the finding names.</summary>
         public const string Fix = "Add sitelink assets with different text and landing pages.";
+
+        /// <summary>The least number of unique enabled sitelink assets the policy requires.</summary>
+        public const int Minimum = 2;
 
         private readonly bool _perCampaign;
 

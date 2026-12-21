@@ -35,13 +35,13 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         }
 
         /// <summary>
-        /// Gets the trimmed question text.
-        /// </summary>
-        public string Text { get; }
-
-        /// <summary>
         /// Gets the answer mode.
         /// </summary>
         public AskMode Mode { get; }
+
+        /// <summary>
+        /// Gets the trimmed question text.
+        /// </summary>
+        public string Text { get; }
     }
 }

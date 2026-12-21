@@ -7,7 +7,7 @@
 namespace AnointedAutomation.Concepts
 {
     /// <summary>
-    /// The outcome of evaluating a <see cref="BehaviorNode"/>: whether it succeeded, and the
+    /// The outcome of evaluating a <see cref="IBehaviorNode"/>: whether it succeeded, and the
     /// <see cref="LoveAction"/> it produced (if any).
     /// </summary>
     public class BehaviorResult
@@ -31,6 +31,14 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
+        /// Gets or sets the deed the node produced, if any.
+        /// </summary>
+        public LoveAction? Action
+        {
+            get; set;
+        }
+
+        /// <summary>
         /// Gets or sets whether the node succeeded.
         /// </summary>
         public bool succeeded
@@ -39,11 +47,12 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Gets or sets the deed the node produced, if any.
+        /// Creates a failed result.
         /// </summary>
-        public LoveAction? Action
+        /// <returns>A failed <see cref="BehaviorResult"/>.</returns>
+        public static BehaviorResult Fail()
         {
-            get; set;
+            return new BehaviorResult(false, null);
         }
 
         /// <summary>
@@ -54,15 +63,6 @@ namespace AnointedAutomation.Concepts
         public static BehaviorResult Succeed(LoveAction? action)
         {
             return new BehaviorResult(true, action);
-        }
-
-        /// <summary>
-        /// Creates a failed result.
-        /// </summary>
-        /// <returns>A failed <see cref="BehaviorResult"/>.</returns>
-        public static BehaviorResult Fail()
-        {
-            return new BehaviorResult(false, null);
         }
     }
 }

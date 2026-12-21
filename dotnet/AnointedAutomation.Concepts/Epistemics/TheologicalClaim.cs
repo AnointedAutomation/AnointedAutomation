@@ -3,6 +3,8 @@
 // Edited by Takeria Thompson
 // Stewarded by Alexander Fields
 
+using System.Linq;
+
 namespace AnointedAutomation.Concepts.Epistemics
 {
     /// <summary>
@@ -75,17 +77,9 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// The claim in plain words.
+        /// Propositions the claim asserts.
         /// </summary>
-        public string Statement
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Tradition plus citation, e.g. "Genesis 1:1" or "materialist cosmology".
-        /// </summary>
-        public string Source
+        public System.Collections.Generic.IReadOnlyCollection<Proposition> Asserts
         {
             get;
         }
@@ -99,17 +93,25 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// Propositions the claim asserts.
+        /// Propositions the claim denies.
         /// </summary>
-        public System.Collections.Generic.IReadOnlyCollection<Proposition> Asserts
+        public System.Collections.Generic.IReadOnlyCollection<Proposition> Denies
         {
             get;
         }
 
         /// <summary>
-        /// Propositions the claim denies.
+        /// Tradition plus citation, e.g. "Genesis 1:1" or "materialist cosmology".
         /// </summary>
-        public System.Collections.Generic.IReadOnlyCollection<Proposition> Denies
+        public string Source
+        {
+            get;
+        }
+
+        /// <summary>
+        /// The claim in plain words.
+        /// </summary>
+        public string Statement
         {
             get;
         }
@@ -148,15 +150,7 @@ namespace AnointedAutomation.Concepts.Epistemics
             System.Collections.Generic.IReadOnlyCollection<Proposition> propositions,
             Proposition proposition)
         {
-            foreach (Proposition candidate in propositions)
-            {
-                if (candidate.Equals(proposition))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return propositions.Any(candidate => candidate.Equals(proposition));
         }
     }
 }

@@ -45,11 +45,11 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             Assertions = ReasoningGuard.CopyOf(assertions, nameof(assertions));
         }
 
+        /// <summary>Suggested assertions (unverified).</summary>
+        public IReadOnlyList<Assertion> Assertions { get; }
+
         /// <summary>The concepts the situation falls under.</summary>
         public IReadOnlyList<ConceptRef> Classification { get; }
-
-        /// <summary>The three-valued verdict.</summary>
-        public TruthValue Truth { get; }
 
         /// <summary>Confidence, 0.0 to 1.0.</summary>
         public double Confidence { get; }
@@ -63,7 +63,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         /// <summary>Candidate catalogued sins.</summary>
         public IReadOnlyList<SinId> SinIds { get; }
 
-        /// <summary>Suggested assertions (unverified).</summary>
-        public IReadOnlyList<Assertion> Assertions { get; }
+        /// <summary>The three-valued verdict.</summary>
+        public TruthValue Truth { get; }
     }
 }

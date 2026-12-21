@@ -14,6 +14,7 @@ namespace AnointedAutomation.A11yAudit.Report
     /// </summary>
     public static class A11ySarifExport
     {
+
         /// <summary>The SARIF version this writer produces.</summary>
         public const string SarifVersion = "2.1.0";
 
@@ -183,5 +184,5 @@ namespace AnointedAutomation.A11yAudit.Report
             }
             json.WriteEndObject();
         }
-    }
+}
 }

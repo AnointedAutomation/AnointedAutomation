@@ -13,6 +13,7 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public static class A11yEngine
     {
+
         /// <summary>Evaluates every page rule on one page.</summary>
         /// <param name="html">The page HTML.</param>
         /// <param name="context">The page URL and whether the body was truncated.</param>
@@ -98,5 +99,5 @@ namespace AnointedAutomation.A11yAudit
             A11yFindingOrder.Sort(findings);
             return findings.AsReadOnly();
         }
-    }
+}
 }

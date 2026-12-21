@@ -28,6 +28,11 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         }
 
         /// <summary>
+        /// Gets the meaning in plain English.
+        /// </summary>
+        public string Gloss { get; }
+
+        /// <summary>
         /// Gets the language.
         /// </summary>
         public OriginalLanguage Language { get; }
@@ -38,18 +43,13 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         public string Lemma { get; }
 
         /// <summary>
-        /// Gets the word in Latin letters.
-        /// </summary>
-        public string Transliteration { get; }
-
-        /// <summary>
-        /// Gets the meaning in plain English.
-        /// </summary>
-        public string Gloss { get; }
-
-        /// <summary>
         /// Gets a verse where the word appears.
         /// </summary>
         public ScriptureReference Reference { get; }
+
+        /// <summary>
+        /// Gets the word in Latin letters.
+        /// </summary>
+        public string Transliteration { get; }
     }
 }

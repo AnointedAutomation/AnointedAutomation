@@ -70,11 +70,14 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.WhyItMatters = whyItMatters;
         }
 
+        /// <summary>How well the policy page confirms the rule.</summary>
+        public FindingConfidence confidence { get; }
+
         /// <summary>Stable kebab-case id, for example <c>account-ctr</c>.</summary>
         public string Id { get; }
 
-        /// <summary>The rule in words.</summary>
-        public string Title { get; }
+        /// <summary>What the policy says, in one sentence, for the Markdown report.</summary>
+        public string PolicySummary { get; }
 
         /// <summary>How much a finding of this rule matters.</summary>
         public AdGrantSeverity severity { get; }
@@ -82,11 +85,8 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The policy page the rule cites.</summary>
         public PolicySource Source { get; }
 
-        /// <summary>How well the policy page confirms the rule.</summary>
-        public FindingConfidence confidence { get; }
-
-        /// <summary>What the policy says, in one sentence, for the Markdown report.</summary>
-        public string PolicySummary { get; }
+        /// <summary>The rule in words.</summary>
+        public string Title { get; }
 
         /// <summary>Why the rule matters to the account, in one sentence, for the Markdown report.</summary>
         public string WhyItMatters { get; }

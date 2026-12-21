@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -34,22 +35,30 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </remarks>
     public partial class CategoryPackLoader
     {
-        /// <summary>The example pack for pastoral care and counseling notes.</summary>
-        public const string PastoralCounseling = "pastoral-counseling";
+        private const string FieldLabel = ": field '";
 
         /// <summary>The example pack for medical notes.</summary>
         public const string Medical = "medical";
 
-        private const string JsonParameter = "json";
+        /// <summary>The example pack for pastoral care and counseling notes.</summary>
+        public const string PastoralCounseling = "pastoral-counseling";
+
         private const string ResourcePrefix = "AnointedAutomation.AiUseGuard.Packs.";
         private const string ResourceSuffix = ".example.json";
 
         private static readonly string[] Fields = new string[] { "category", "action", "phrases", "patterns", "minHits" };
 
+        private static readonly string JsonParameter = "json";
+
+        private static readonly LogSource Log = LogMessage.For<CategoryPackLoader>();
+
         private static readonly RegexOptions PatternOptions =
             RegexOptions.NonBacktracking | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
 
-        private static readonly LogSource Log = LogMessage.For<CategoryPackLoader>();
+        /// <summary>Keeps the type from being instantiated; every member is static.</summary>
+        protected CategoryPackLoader()
+        {
+        }
 
         /// <summary>Loads one pack from its JSON.</summary>
         /// <param name="json">The pack JSON. Not null or blank.</param>
@@ -138,65 +147,17 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
         }
 
-        /// <summary>Opens one embedded example pack.</summary>
-        /// <param name="resource">The full logical resource name.</param>
-        /// <returns>The open stream, which the caller closes.</returns>
-        /// <exception cref="InvalidOperationException">The package does not carry the resource.</exception>
-        private static Stream ReadResource(string resource)
+        /// <summary>The rule a pack category name matches.</summary>
+        /// <returns>The compiled pattern.</returns>
+        [GeneratedRegex("^[a-z][a-z0-9-]{0,47}$", RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
+        private static partial Regex CategoryName();
+
+        private static string? FindUnknownField(JsonElement root)
         {
-            Stream? resourceStream = typeof(CategoryPackLoader).Assembly.GetManifestResourceStream(resource);
-            if (resourceStream == null)
-            {
-                throw new InvalidOperationException(
-                    "The embedded category pack '" + resource + "' is missing from the package.");
-            }
-
-            return resourceStream;
-        }
-
-        /// <summary>Names the pack for an error: its category when the JSON states one, otherwise <c>(unnamed)</c>.</summary>
-        /// <param name="root">The JSON root.</param>
-        /// <returns>The message prefix, for example <c>Category pack 'pastoral-care'</c>.</returns>
-        private static string RootLabel(JsonElement root)
-        {
-            JsonElement category;
-            if (root.TryGetProperty("category", out category) && category.ValueKind == JsonValueKind.String)
-            {
-                string? categoryName = category.GetString();
-                if (!string.IsNullOrWhiteSpace(categoryName))
-                {
-                    return "Category pack '" + categoryName + "'";
-                }
-            }
-
-            return "Category pack '(unnamed)'";
-        }
-
-        /// <summary>Requires exactly the five pack fields, so a misspelled or unknown field fails.</summary>
-        /// <param name="root">The JSON root.</param>
-        /// <param name="label">The message prefix.</param>
-        /// <exception cref="ArgumentException">A field is unknown or missing.</exception>
-        private static void RequireFiveFields(JsonElement root, string label)
-        {
-            foreach (JsonProperty property in root.EnumerateObject())
-            {
-                if (!IsField(property.Name))
-                {
-                    throw new ArgumentException(
-                        label + ": field '" + property.Name
-                        + "' is not one of category, action, phrases, patterns, minHits.",
-                        JsonParameter);
-                }
-            }
-
-            for (int i = 0; i < Fields.Length; i++)
-            {
-                JsonElement ignored;
-                if (!root.TryGetProperty(Fields[i], out ignored))
-                {
-                    throw new ArgumentException(label + ": field '" + Fields[i] + "' is missing.", JsonParameter);
-                }
-            }
+            return root.EnumerateObject()
+                .Where(property => !IsField(property.Name))
+                .Select(property => property.Name)
+                .FirstOrDefault();
         }
 
         /// <summary>Tells whether a JSON property is one of the five pack fields.</summary>
@@ -215,22 +176,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return false;
         }
 
-        /// <summary>Reads the category and checks its name.</summary>
-        /// <param name="root">The JSON root.</param>
-        /// <param name="label">The message prefix.</param>
-        /// <returns>The category name.</returns>
-        /// <exception cref="ArgumentException">The category is not a string or does not match the name rule.</exception>
-        private static string ReadCategory(JsonElement root, string label)
+        /// <summary>Builds the message for a rejected pattern, after the catch logged the cause.</summary>
+        /// <param name="pack">The message prefix.</param>
+        /// <param name="index">The position of the pattern in the pack.</param>
+        /// <returns>The message, which names the pack and the pattern position.</returns>
+        private static string PatternMessage(string pack, int index)
         {
-            string category = ReadString(root, "category", label);
-            if (!CategoryName().IsMatch(category))
-            {
-                throw new ArgumentException(
-                    label + ": field 'category' must match ^[a-z][a-z0-9-]{0,47}$.",
-                    JsonParameter);
-            }
-
-            return category;
+            return pack + FieldLabel + "patterns[" + index.ToString(CultureInfo.InvariantCulture)
+                + "]' is not a regular expression this guard can run.";
         }
 
         /// <summary>Reads the action.</summary>
@@ -255,49 +208,47 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             throw new ArgumentException(
-                pack + ": field 'action' must be mask-sentence, mask-paragraph or block.",
+                pack + FieldLabel + "action' must be mask-sentence, mask-paragraph or block.",
                 JsonParameter);
         }
 
-        /// <summary>Reads and trims the phrases.</summary>
+        /// <summary>Reads the category and checks its name.</summary>
+        /// <param name="root">The JSON root.</param>
+        /// <param name="label">The message prefix.</param>
+        /// <returns>The category name.</returns>
+        /// <exception cref="ArgumentException">The category is not a string or does not match the name rule.</exception>
+        private static string ReadCategory(JsonElement root, string label)
+        {
+            string category = ReadString(root, "category", label);
+            if (!CategoryName().IsMatch(category))
+            {
+                throw new ArgumentException(
+                    label + FieldLabel + "category' must match ^[a-z][a-z0-9-]{0,47}$.",
+                    JsonParameter);
+            }
+
+            return category;
+        }
+
+        /// <summary>Reads the hit threshold.</summary>
         /// <param name="root">The JSON root.</param>
         /// <param name="pack">The message prefix.</param>
-        /// <returns>The phrases, in the order the JSON gives them.</returns>
-        /// <exception cref="ArgumentException">The list is empty, is not an array or holds a blank entry.</exception>
-        private static IReadOnlyList<string> ReadPhrases(JsonElement root, string pack)
+        /// <returns>The threshold, at least 1.</returns>
+        /// <exception cref="ArgumentException">The threshold is not a whole number or is below 1.</exception>
+        private static int ReadMinHits(JsonElement root, string pack)
         {
-            JsonElement field = root.GetProperty("phrases");
-            if (field.ValueKind != JsonValueKind.Array)
+            JsonElement field = root.GetProperty("minHits");
+            int minHits;
+            if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out minHits))
             {
-                throw new ArgumentException(pack + ": field 'phrases' must be an array of strings.", JsonParameter);
+                throw new ArgumentException(pack + FieldLabel + "minHits' must be a whole number.", JsonParameter);
+            }
+            if (minHits < 1)
+            {
+                throw new ArgumentException(pack + FieldLabel + "minHits' must be at least 1.", JsonParameter);
             }
 
-            List<string> phrases = new List<string>();
-            int index = 0;
-            foreach (JsonElement item in field.EnumerateArray())
-            {
-                string where = pack + ": field 'phrases[" + index.ToString(CultureInfo.InvariantCulture) + "]'";
-                if (item.ValueKind != JsonValueKind.String)
-                {
-                    throw new ArgumentException(where + " must be a string.", JsonParameter);
-                }
-
-                string? phrase = item.GetString();
-                if (string.IsNullOrWhiteSpace(phrase))
-                {
-                    throw new ArgumentException(where + " must not be blank.", JsonParameter);
-                }
-
-                phrases.Add(phrase.Trim());
-                index++;
-            }
-
-            if (phrases.Count == 0)
-            {
-                throw new ArgumentException(pack + ": field 'phrases' needs at least one phrase.", JsonParameter);
-            }
-
-            return phrases.AsReadOnly();
+            return minHits;
         }
 
         /// <summary>Reads and compiles the patterns, which may be empty.</summary>
@@ -311,14 +262,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             JsonElement field = root.GetProperty("patterns");
             if (field.ValueKind != JsonValueKind.Array)
             {
-                throw new ArgumentException(pack + ": field 'patterns' must be an array of strings.", JsonParameter);
+                throw new ArgumentException(pack + FieldLabel + "patterns' must be an array of strings.", JsonParameter);
             }
 
             List<Regex> patterns = new List<Regex>();
             int index = 0;
             foreach (JsonElement item in field.EnumerateArray())
             {
-                string where = pack + ": field 'patterns[" + index.ToString(CultureInfo.InvariantCulture) + "]'";
+                string where = pack + FieldLabel + "patterns[" + index.ToString(CultureInfo.InvariantCulture) + "]'";
                 if (item.ValueKind != JsonValueKind.String)
                 {
                     throw new ArgumentException(where + " must be a string.", JsonParameter);
@@ -337,12 +288,12 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 }
                 catch (RegexParseException ex)
                 {
-                    Log.Warning("Category pack pattern rejected", ex, ("pack", category), ("index", index));
+                    Log.Warning("Category pack pattern rejected", ex, new (string Key, object? Value)[] { ("pack", category), ("index", index) });
                     throw new ArgumentException(PatternMessage(pack, index), JsonParameter, ex);
                 }
                 catch (NotSupportedException ex)
                 {
-                    Log.Warning("Category pack pattern rejected", ex, ("pack", category), ("index", index));
+                    Log.Warning("Category pack pattern rejected", ex, new (string Key, object? Value)[] { ("pack", category), ("index", index) });
                     throw new ArgumentException(PatternMessage(pack, index), JsonParameter, ex);
                 }
 
@@ -353,25 +304,61 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return patterns.AsReadOnly();
         }
 
-        /// <summary>Reads the hit threshold.</summary>
+        /// <summary>Reads and trims the phrases.</summary>
         /// <param name="root">The JSON root.</param>
         /// <param name="pack">The message prefix.</param>
-        /// <returns>The threshold, at least 1.</returns>
-        /// <exception cref="ArgumentException">The threshold is not a whole number or is below 1.</exception>
-        private static int ReadMinHits(JsonElement root, string pack)
+        /// <returns>The phrases, in the order the JSON gives them.</returns>
+        /// <exception cref="ArgumentException">The list is empty, is not an array or holds a blank entry.</exception>
+        private static IReadOnlyList<string> ReadPhrases(JsonElement root, string pack)
         {
-            JsonElement field = root.GetProperty("minHits");
-            int minHits;
-            if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out minHits))
+            JsonElement field = root.GetProperty("phrases");
+            if (field.ValueKind != JsonValueKind.Array)
             {
-                throw new ArgumentException(pack + ": field 'minHits' must be a whole number.", JsonParameter);
-            }
-            if (minHits < 1)
-            {
-                throw new ArgumentException(pack + ": field 'minHits' must be at least 1.", JsonParameter);
+                throw new ArgumentException(pack + FieldLabel + "phrases' must be an array of strings.", JsonParameter);
             }
 
-            return minHits;
+            List<string> phrases = new List<string>();
+            int index = 0;
+            foreach (JsonElement item in field.EnumerateArray())
+            {
+                string where = pack + FieldLabel + "phrases[" + index.ToString(CultureInfo.InvariantCulture) + "]'";
+                if (item.ValueKind != JsonValueKind.String)
+                {
+                    throw new ArgumentException(where + " must be a string.", JsonParameter);
+                }
+
+                string? phrase = item.GetString();
+                if (string.IsNullOrWhiteSpace(phrase))
+                {
+                    throw new ArgumentException(where + " must not be blank.", JsonParameter);
+                }
+
+                phrases.Add(phrase.Trim());
+                index++;
+            }
+
+            if (phrases.Count == 0)
+            {
+                throw new ArgumentException(pack + FieldLabel + "phrases' needs at least one phrase.", JsonParameter);
+            }
+
+            return phrases.AsReadOnly();
+        }
+
+        /// <summary>Opens one embedded example pack.</summary>
+        /// <param name="resource">The full logical resource name.</param>
+        /// <returns>The open stream, which the caller closes.</returns>
+        /// <exception cref="InvalidOperationException">The package does not carry the resource.</exception>
+        private static Stream ReadResource(string resource)
+        {
+            Stream? resourceStream = typeof(CategoryPackLoader).Assembly.GetManifestResourceStream(resource);
+            if (resourceStream == null)
+            {
+                throw new InvalidOperationException(
+                    "The embedded category pack '" + resource + "' is missing from the package.");
+            }
+
+            return resourceStream;
         }
 
         /// <summary>Reads a field that must be a non-blank string.</summary>
@@ -385,31 +372,59 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             JsonElement field = root.GetProperty(name);
             if (field.ValueKind != JsonValueKind.String)
             {
-                throw new ArgumentException(pack + ": field '" + name + "' must be a string.", JsonParameter);
+                throw new ArgumentException(pack + FieldLabel + name + "' must be a string.", JsonParameter);
             }
 
             string? value = field.GetString();
             if (string.IsNullOrWhiteSpace(value))
             {
-                throw new ArgumentException(pack + ": field '" + name + "' must not be blank.", JsonParameter);
+                throw new ArgumentException(pack + FieldLabel + name + "' must not be blank.", JsonParameter);
             }
 
             return value.Trim();
         }
 
-        /// <summary>Builds the message for a rejected pattern, after the catch logged the cause.</summary>
-        /// <param name="pack">The message prefix.</param>
-        /// <param name="index">The position of the pattern in the pack.</param>
-        /// <returns>The message, which names the pack and the pattern position.</returns>
-        private static string PatternMessage(string pack, int index)
+        /// <summary>Requires exactly the five pack fields, so a misspelled or unknown field fails.</summary>
+        /// <param name="root">The JSON root.</param>
+        /// <param name="label">The message prefix.</param>
+        /// <exception cref="ArgumentException">A field is unknown or missing.</exception>
+        private static void RequireFiveFields(JsonElement root, string label)
         {
-            return pack + ": field 'patterns[" + index.ToString(CultureInfo.InvariantCulture)
-                + "]' is not a regular expression this guard can run.";
+            string? unknown = FindUnknownField(root);
+            if (unknown != null)
+            {
+                throw new ArgumentException(
+                    label + FieldLabel + unknown
+                    + "' is not one of category, action, phrases, patterns, minHits.",
+                    JsonParameter);
+            }
+
+            for (int i = 0; i < Fields.Length; i++)
+            {
+                JsonElement ignored;
+                if (!root.TryGetProperty(Fields[i], out ignored))
+                {
+                    throw new ArgumentException(label + FieldLabel + Fields[i] + "' is missing.", JsonParameter);
+                }
+            }
         }
 
-        /// <summary>The rule a pack category name matches.</summary>
-        /// <returns>The compiled pattern.</returns>
-        [GeneratedRegex("^[a-z][a-z0-9-]{0,47}$", RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
-        private static partial Regex CategoryName();
+        /// <summary>Names the pack for an error: its category when the JSON states one, otherwise <c>(unnamed)</c>.</summary>
+        /// <param name="root">The JSON root.</param>
+        /// <returns>The message prefix, for example <c>Category pack 'pastoral-care'</c>.</returns>
+        private static string RootLabel(JsonElement root)
+        {
+            JsonElement category;
+            if (root.TryGetProperty("category", out category) && category.ValueKind == JsonValueKind.String)
+            {
+                string? categoryName = category.GetString();
+                if (!string.IsNullOrWhiteSpace(categoryName))
+                {
+                    return "Category pack '" + categoryName + "'";
+                }
+            }
+
+            return "Category pack '(unnamed)'";
+        }
     }
 }

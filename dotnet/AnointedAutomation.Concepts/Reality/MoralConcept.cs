@@ -13,15 +13,8 @@ namespace AnointedAutomation.Concepts
     /// This puts the moral nature of an act on the concept itself, once, instead of scattering it
     /// across string lists inside each facet.
     /// </summary>
-    public abstract class MoralConcept : Concept
+    public abstract class MoralConcept : IConcept
     {
-        /// <summary>
-        /// The Scripture this concept answers to.
-        /// </summary>
-        public abstract string Scripture
-        {
-            get;
-        }
 
         /// <summary>
         /// How heinous this concept is, and so how much disorder it unleashes into reality when it is
@@ -35,6 +28,33 @@ namespace AnointedAutomation.Concepts
                 return Gravity.None;
             }
         }
+        /// <summary>
+        /// The name of this concept.
+        /// </summary>
+        public abstract string Name
+        {
+            get;
+        }
+
+        /// <summary>
+        /// How much this concept restores the order that sin has broken, from 0.0 (none) to 1.0 (full).
+        /// Most concepts restore nothing; repentance, atonement, forgiveness, and grace heal the
+        /// record (2 Chronicles 7:14; 1 John 1:9; Romans 5:20).
+        /// </summary>
+        public virtual double Restoration
+        {
+            get
+            {
+                return 0.0;
+            }
+        }
+        /// <summary>
+        /// The Scripture this concept answers to.
+        /// </summary>
+        public abstract string Scripture
+        {
+            get;
+        }
 
         /// <summary>
         /// Whether this concept embodies the given facet of God's character. Indifferent by default;
@@ -43,17 +63,6 @@ namespace AnointedAutomation.Concepts
         /// <param name="facet">A facet of God's character.</param>
         /// <returns><c>true</c> if this concept embodies that facet.</returns>
         public virtual bool Upholds(DivineAttribute facet)
-        {
-            return false;
-        }
-
-        /// <summary>
-        /// Whether this concept offends the given facet of God's character. Indifferent by default;
-        /// concrete concepts declare the facets they violate.
-        /// </summary>
-        /// <param name="facet">A facet of God's character.</param>
-        /// <returns><c>true</c> if this concept offends that facet.</returns>
-        public virtual bool Violates(DivineAttribute facet)
         {
             return false;
         }
@@ -72,6 +81,17 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
+        /// Whether this concept offends the given facet of God's character. Indifferent by default;
+        /// concrete concepts declare the facets they violate.
+        /// </summary>
+        /// <param name="facet">A facet of God's character.</param>
+        /// <returns><c>true</c> if this concept offends that facet.</returns>
+        public virtual bool Violates(DivineAttribute facet)
+        {
+            return false;
+        }
+
+        /// <summary>
         /// Whether this concept offends the given facet, read in the light of the deed's context. By
         /// default context is ignored and the plain reading stands; a context-sensitive concept
         /// overrides this (for example, a deception to save the innocent is not counted as the lie
@@ -83,19 +103,6 @@ namespace AnointedAutomation.Concepts
         public virtual bool Violates(DivineAttribute facet, Act act)
         {
             return Violates(facet);
-        }
-
-        /// <summary>
-        /// How much this concept restores the order that sin has broken, from 0.0 (none) to 1.0 (full).
-        /// Most concepts restore nothing; repentance, atonement, forgiveness, and grace heal the
-        /// record (2 Chronicles 7:14; 1 John 1:9; Romans 5:20).
-        /// </summary>
-        public virtual double Restoration
-        {
-            get
-            {
-                return 0.0;
-            }
         }
     }
 }

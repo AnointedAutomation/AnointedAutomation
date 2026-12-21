@@ -262,11 +262,11 @@ namespace AnointedAutomation.Concepts.Tests.Virtues
         {
             ScriptureReference genesis = new ScriptureReference(BibleBook.Genesis, 1, 1, 0);
 
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, null!, genesis));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, new Type[0], genesis));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, new[] { typeof(string) }, genesis));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, new[] { typeof(LoveFacet), typeof(LoveFacet) }, genesis));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, new Type[] { null! }, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), 0.0, null!, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), 0.0, new Type[0], genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), 0.0, new[] { typeof(string) }, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), 0.0, new[] { typeof(LoveFacet), typeof(LoveFacet) }, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), 0.0, new Type[] { null! }, genesis));
         }
 
         [Fact]
@@ -275,14 +275,14 @@ namespace AnointedAutomation.Concepts.Tests.Virtues
             ScriptureReference genesis = new ScriptureReference(BibleBook.Genesis, 1, 1, 0);
             Type[] love = new[] { typeof(LoveFacet) };
 
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, love));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", (VirtueCategory)0u, string.Empty, string.Empty, string.Empty, 0.0, love, genesis));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(default, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, love, genesis));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, " ", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, love, genesis));
-            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, null!, string.Empty, string.Empty, 0.0, love, genesis));
-            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, null!, string.Empty, 0.0, love, genesis));
-            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, null!, 0.0, love, genesis));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, love, NullArgument.Of<ScriptureReference[]>()));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), 0.0, love));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", (VirtueCategory)0u, (string.Empty, string.Empty, string.Empty), 0.0, love, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(default, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), 0.0, love, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, " ", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), 0.0, love, genesis));
+            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (null!, string.Empty, string.Empty), 0.0, love, genesis));
+            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, null!, string.Empty), 0.0, love, genesis));
+            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, null!), 0.0, love, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), 0.0, love, NullArgument.Of<ScriptureReference[]>()));
         }
 
         /// <summary>
@@ -295,9 +295,9 @@ namespace AnointedAutomation.Concepts.Tests.Virtues
             ScriptureReference genesis = new ScriptureReference(BibleBook.Genesis, 1, 1, 0);
             Type[] love = new[] { typeof(LoveFacet) };
 
-            Assert.Throws<ArgumentOutOfRangeException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, -0.1, love, genesis));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 1.1, love, genesis));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, double.NaN, love, genesis));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), -0.1, love, genesis));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), 1.1, love, genesis));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, (string.Empty, string.Empty, string.Empty), double.NaN, love, genesis));
         }
     }
 }

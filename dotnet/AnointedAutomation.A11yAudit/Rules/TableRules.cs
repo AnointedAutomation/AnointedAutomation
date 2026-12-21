@@ -9,6 +9,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// <summary>WCAG 1.3.1: a list may hold only list items, so a screen reader says how many items it has.</summary>
     internal sealed class ListRule : PageRuleBase
     {
+
         /// <summary>The children a list may hold without being a list item.</summary>
         private static readonly HashSet<string> AllowedChildren = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -79,11 +80,12 @@ namespace AnointedAutomation.A11yAudit.Rules
             string? role = element.GetAttribute("role");
             return role != null && string.Equals(role.Trim(), "list", StringComparison.OrdinalIgnoreCase);
         }
-    }
+}
 
     /// <summary>WCAG 1.3.1: a list item must sit inside a list, or a screen reader does not announce it as one.</summary>
     internal sealed class ListItemRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal ListItemRule()
             : base(
@@ -136,11 +138,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 1.3.1: a headers attribute must name header cells of the same table.</summary>
     internal sealed class TdHeadersAttrRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal TdHeadersAttrRule()
             : base(
@@ -162,40 +165,29 @@ namespace AnointedAutomation.A11yAudit.Rules
             List<A11yFinding> findings = new List<A11yFinding>();
             foreach (HtmlElement table in Elements(document, "table"))
             {
-                HashSet<string> headers = HeaderIds(table);
-                foreach (HtmlElement cell in Descendants(table))
-                {
-                    CheckHeaders(document, context, cell, headers, findings);
-                }
+                HashSet<string> headers = CollectHeaderIds(table);
+                ReportBrokenHeaders(document, context, table, headers, findings);
             }
-
             return findings;
         }
 
-        /// <summary>Reports a cell whose headers attribute names an id outside its table's headers.</summary>
-        /// <param name="document">The parsed page.</param>
-        /// <param name="context">The page being audited.</param>
-        /// <param name="cell">The cell to check.</param>
-        /// <param name="headers">The header ids of the table.</param>
-        /// <param name="findings">Where the findings go.</param>
-        private void CheckHeaders(
+        private void AddBrokenHeaderFindings(
             HtmlDocument document,
             PageContext context,
-            HtmlElement cell,
+            HtmlElement element,
             HashSet<string> headers,
             List<A11yFinding> findings)
         {
-            if (!string.Equals(cell.TagName, "td", StringComparison.Ordinal)
-                && !string.Equals(cell.TagName, "th", StringComparison.Ordinal))
+            if (!string.Equals(element.TagName, "td", StringComparison.Ordinal)
+                && !string.Equals(element.TagName, "th", StringComparison.Ordinal))
             {
                 return;
             }
-            string? value = cell.GetAttribute("headers");
+            string? value = element.GetAttribute("headers");
             if (value == null)
             {
                 return;
             }
-
             string[] parts = value.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
             for (int p = 0; p < parts.Length; p++)
             {
@@ -203,61 +195,68 @@ namespace AnointedAutomation.A11yAudit.Rules
                 {
                     continue;
                 }
-
                 findings.Add(RuleSupport.Failed(
                     Rule,
                     document,
                     context,
-                    cell,
+                    element,
                     "This cell names \"" + parts[p]
                     + "\" in its headers attribute, but no header cell of this table has that id, so a screen reader cannot pair the cell with a header."));
-                break;
+                return;
             }
         }
 
-        /// <summary>Walks an element and its descendants in document order.</summary>
-        /// <param name="root">The first element.</param>
-        /// <returns>The elements, root first.</returns>
-        private static IEnumerable<HtmlElement> Descendants(HtmlElement root)
+        private static HashSet<string> CollectHeaderIds(HtmlElement table)
         {
+            HashSet<string> headers = new HashSet<string>(StringComparer.Ordinal);
             Stack<HtmlElement> stack = new Stack<HtmlElement>();
-            stack.Push(root);
+            stack.Push(table);
             while (stack.Count > 0)
             {
                 HtmlElement element = stack.Pop();
-                yield return element;
-                for (int i = element.Children.Count - 1; i >= 0; i--)
+                if (string.Equals(element.TagName, "th", StringComparison.Ordinal))
                 {
-                    stack.Push(element.Children[i]);
+                    string? id = element.GetAttribute("id");
+                    if (id != null && id.Trim().Length > 0)
+                    {
+                        headers.Add(id);
+                    }
                 }
-            }
-        }
-
-        /// <summary>Reads the ids of the header cells of one table.</summary>
-        /// <param name="table">The table to read.</param>
-        /// <returns>The header ids.</returns>
-        private static HashSet<string> HeaderIds(HtmlElement table)
-        {
-            HashSet<string> headers = new HashSet<string>(StringComparer.Ordinal);
-            foreach (HtmlElement element in Descendants(table))
-            {
-                if (!string.Equals(element.TagName, "th", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-                string? id = element.GetAttribute("id");
-                if (id != null && id.Trim().Length > 0)
-                {
-                    headers.Add(id);
-                }
+                PushChildren(stack, element);
             }
             return headers;
         }
-    }
+
+        private static void PushChildren(Stack<HtmlElement> stack, HtmlElement element)
+        {
+            for (int i = element.Children.Count - 1; i >= 0; i--)
+            {
+                stack.Push(element.Children[i]);
+            }
+        }
+
+        private void ReportBrokenHeaders(
+            HtmlDocument document,
+            PageContext context,
+            HtmlElement table,
+            HashSet<string> headers,
+            List<A11yFinding> findings)
+        {
+            Stack<HtmlElement> stack = new Stack<HtmlElement>();
+            stack.Push(table);
+            while (stack.Count > 0)
+            {
+                HtmlElement element = stack.Pop();
+                AddBrokenHeaderFindings(document, context, element, headers, findings);
+                PushChildren(stack, element);
+            }
+        }
+}
 
     /// <summary>WCAG 1.3.1: a header cell must have data cells, or a screen reader reads a header for nothing.</summary>
     internal sealed class ThHasDataCellsRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal ThHasDataCellsRule()
             : base(
@@ -374,11 +373,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return rows;
         }
-    }
+}
 
     /// <summary>WCAG 1.3.1: a data table should have a caption that says what it holds. HTML cannot tell a layout table from a data table, so a person looks.</summary>
     internal sealed class TableCaptionRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal TableCaptionRule()
             : base(
@@ -400,31 +400,20 @@ namespace AnointedAutomation.A11yAudit.Rules
             List<A11yFinding> findings = new List<A11yFinding>();
             foreach (HtmlElement table in Elements(document, "table"))
             {
-                if (RuleSupport.HasName(table))
+                if (RuleSupport.HasName(table) || !NeedsCaption(table))
                 {
                     continue;
                 }
-
-                (bool hasHeader, bool hasCaption) = ScanTable(table);
-                if (!hasHeader || hasCaption)
-                {
-                    continue;
-                }
-
                 findings.Add(RuleSupport.Review(
                     Rule,
                     context,
                     table,
                     "This table has header cells and no caption. Check that it is a data table, and add a caption or an aria-label that names what it holds."));
             }
-
             return findings;
         }
 
-        /// <summary>Finds whether a table holds a caption and a header cell.</summary>
-        /// <param name="table">The table to scan.</param>
-        /// <returns>True flags for a header cell and a caption.</returns>
-        private static (bool HasHeader, bool HasCaption) ScanTable(HtmlElement table)
+        private static bool NeedsCaption(HtmlElement table)
         {
             bool hasCaption = false;
             bool hasHeader = false;
@@ -441,20 +430,19 @@ namespace AnointedAutomation.A11yAudit.Rules
                 {
                     hasHeader = true;
                 }
-
                 for (int i = element.Children.Count - 1; i >= 0; i--)
                 {
                     stack.Push(element.Children[i]);
                 }
             }
-
-            return (hasHeader, hasCaption);
+            return hasHeader && !hasCaption;
         }
-    }
+}
 
     /// <summary>WCAG 1.3.1: a scope attribute is valid on a header cell only, and only with the four values HTML defines.</summary>
     internal sealed class ScopeAttrValidRule : PageRuleBase
     {
+
         /// <summary>The values a scope attribute may carry.</summary>
         private static readonly HashSet<string> Values = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -517,5 +505,5 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 }

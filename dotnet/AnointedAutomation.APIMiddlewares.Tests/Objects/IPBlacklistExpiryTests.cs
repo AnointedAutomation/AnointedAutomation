@@ -11,7 +11,7 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.Objects
 {
     [Collection("Sequential")]
-    public class IPBlacklistExpiryTests : IDisposable
+    public sealed class IPBlacklistExpiryTests : IDisposable
     {
         private readonly TestClock _clock = new TestClock();
 
@@ -198,7 +198,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             {
                 IPBlacklist.ReplaceAll(list);
             }
-            stop.Cancel();
+            await stop.CancelAsync();
             await reader;
 
             Assert.True(IPBlacklist.IsIPBlocked("192.0.2.19"));

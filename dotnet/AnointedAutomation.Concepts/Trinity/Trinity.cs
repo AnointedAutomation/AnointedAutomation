@@ -79,32 +79,8 @@ namespace AnointedAutomation.Concepts
             Persons = new[] { Father, Son, HolySpirit };
         }
 
-        /// <summary>Gets the reality the Triune God grounds.</summary>
-        public Reality Reality
-        {
-            get;
-        }
-
         /// <summary>Gets the one divine essence, shared whole by every Person.</summary>
         public DivineCharacter Essence
-        {
-            get;
-        }
-
-        /// <summary>Gets the ground appropriated to the Father: the living God.</summary>
-        public Grounding Ground
-        {
-            get;
-        }
-
-        /// <summary>Gets the Word, the medium appropriated to the Son.</summary>
-        public Word Word
-        {
-            get;
-        }
-
-        /// <summary>Gets the presence appropriated to the Holy Spirit.</summary>
-        public Presence Presence
         {
             get;
         }
@@ -115,8 +91,8 @@ namespace AnointedAutomation.Concepts
             get;
         }
 
-        /// <summary>Gets the Son, the Word.</summary>
-        public DivinePerson Son
+        /// <summary>Gets the ground appropriated to the Father: the living God.</summary>
+        public Grounding Ground
         {
             get;
         }
@@ -133,13 +109,28 @@ namespace AnointedAutomation.Concepts
             get;
         }
 
-        /// <summary>
-        /// Whether the three Persons are one God: every Person holds the very same essence instance.
-        /// </summary>
-        /// <returns><c>true</c> when the essence is one.</returns>
-        public bool IsOneEssence()
+        /// <summary>Gets the presence appropriated to the Holy Spirit.</summary>
+        public Presence Presence
         {
-            return Father.IsSameEssenceAs(Son) && Son.IsSameEssenceAs(HolySpirit);
+            get;
+        }
+
+        /// <summary>Gets the reality the Triune God grounds.</summary>
+        public Reality Reality
+        {
+            get;
+        }
+
+        /// <summary>Gets the Son, the Word.</summary>
+        public DivinePerson Son
+        {
+            get;
+        }
+
+        /// <summary>Gets the Word, the medium appropriated to the Son.</summary>
+        public Word Word
+        {
+            get;
         }
 
         /// <summary>
@@ -163,6 +154,15 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
+        /// Whether the three Persons are one God: every Person holds the very same essence instance.
+        /// </summary>
+        /// <returns><c>true</c> when the essence is one.</returns>
+        public bool IsOneEssence()
+        {
+            return Father.IsSameEssenceAs(Son) && Son.IsSameEssenceAs(HolySpirit);
+        }
+
+        /// <summary>
         /// Looks up a Person by kind.
         /// </summary>
         /// <param name="kind">Which Person.</param>
@@ -178,6 +178,15 @@ namespace AnointedAutomation.Concepts
             }
 
             throw new System.ArgumentException("There is no Person of the Godhead of kind " + kind + ".", nameof(kind));
+        }
+
+        /// <summary>
+        /// The Triune God over reality as revealed (<see cref="Reality.Revealed"/>).
+        /// </summary>
+        /// <returns>A <see cref="Trinity"/> over the revealed reality.</returns>
+        public static Trinity Revealed()
+        {
+            return new Trinity(Reality.Revealed());
         }
 
         /// <summary>
@@ -202,15 +211,6 @@ namespace AnointedAutomation.Concepts
         {
             PersonOf(kind);
             return Work(act);
-        }
-
-        /// <summary>
-        /// The Triune God over reality as revealed (<see cref="Reality.Revealed"/>).
-        /// </summary>
-        /// <returns>A <see cref="Trinity"/> over the revealed reality.</returns>
-        public static Trinity Revealed()
-        {
-            return new Trinity(Reality.Revealed());
         }
     }
 }

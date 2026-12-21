@@ -9,15 +9,15 @@ namespace AnointedAutomation.Concepts.Reasoning
     /// </summary>
     public sealed record ConceptRef
     {
-        /// <summary>
-        /// The kind used for catalogued sins (<see cref="SinId"/>).
-        /// </summary>
-        public const string SinKind = "Sin";
 
         /// <summary>
         /// The kind used for every other <see cref="MoralConcept"/>.
         /// </summary>
         public const string MoralConceptKind = "MoralConcept";
+        /// <summary>
+        /// The kind used for catalogued sins (<see cref="SinId"/>).
+        /// </summary>
+        public const string SinKind = "Sin";
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ConceptRef"/> record.
@@ -31,14 +31,14 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
-        /// The concept kind.
-        /// </summary>
-        public string Kind { get; }
-
-        /// <summary>
         /// The id within <see cref="Kind"/>.
         /// </summary>
         public string Id { get; }
+
+        /// <summary>
+        /// The concept kind.
+        /// </summary>
+        public string Kind { get; }
 
         /// <summary>
         /// References a catalogued sin by its stable id.

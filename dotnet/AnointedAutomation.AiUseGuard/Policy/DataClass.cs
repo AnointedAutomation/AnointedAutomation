@@ -36,11 +36,11 @@ namespace AnointedAutomation.AiUseGuard.Policy
             this.Rule = rule;
         }
 
-        /// <summary>The short name a person reads.</summary>
-        public string Name { get; }
-
         /// <summary>One sentence that says which data this is.</summary>
         public string Description { get; }
+
+        /// <summary>The short name a person reads.</summary>
+        public string Name { get; }
 
         /// <summary>What the policy allows with this data.</summary>
         public DataClassRule Rule { get; }

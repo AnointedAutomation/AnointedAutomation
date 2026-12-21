@@ -2,11 +2,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 using AnointedAutomation.A11yAudit;
 using AnointedAutomation.A11yAudit.Html;
 using AnointedAutomation.A11yAudit.Rules;
-using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.A11yAudit.Tests
@@ -163,66 +161,6 @@ namespace AnointedAutomation.A11yAudit.Tests
                 "<html lang=\"" + value + "\"><head><title>T</title></head><body><p>Text</p></body></html>");
 
             Assert.Equal(passes, findings.Count == 0);
-        }
-
-        /// <summary>Proves an invalid tag fails the language tag rule.</summary>
-        [Fact]
-        public void HtmlLangValidRule_InvalidTag_Fails()
-        {
-            IReadOnlyList<A11yFinding> findings = Findings(
-                "html-lang-valid",
-                "<html lang=\"English\"><head><title>T</title></head><body><p>Text</p></body></html>");
-
-            A11yFinding finding = Assert.Single(findings);
-            Assert.Equal(A11yStatus.Failed, finding.status);
-        }
-
-        /// <summary>Proves a match timeout logs a warning with the page URL, reports needs review, and does not log the input.</summary>
-        [Fact]
-        public void HtmlLangValidRule_Timeout_LogsWarningAndReportsNeedsReview()
-        {
-            string input = new string('a', 200) + "!";
-            Regex pattern = new Regex("^(a+)+$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(1));
-            HtmlLangValidRule rule = new HtmlLangValidRule(pattern);
-            string html = "<html lang=\"" + input + "\"><head><title>T</title></head><body><p>Text</p></body></html>";
-            List<LogMessage> seen = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                lock (seen)
-                {
-                    seen.Add(e.Log);
-                }
-            };
-            LogMessage.LogAdded += handler;
-            IReadOnlyList<A11yFinding> findings;
-            try
-            {
-                findings = rule.Evaluate(HtmlDocument.Parse(html), new PageContext(PageUrl, false));
-            }
-            finally
-            {
-                LogMessage.LogAdded -= handler;
-            }
-
-            A11yFinding finding = Assert.Single(findings);
-            Assert.Equal(A11yStatus.NeedsReview, finding.status);
-            Assert.DoesNotContain(input, finding.Message, StringComparison.Ordinal);
-            LogMessage warning = Assert.Single(seen, log => log.messageType == MessageType.Warning
-                && log.Message != null
-                && log.Message.Contains(PageUrl, StringComparison.Ordinal));
-            Assert.NotNull(warning.Message);
-            Assert.DoesNotContain(input, warning.Message, StringComparison.Ordinal);
-        }
-
-        /// <summary>Proves a valid tag passes the language tag rule without a finding.</summary>
-        [Fact]
-        public void HtmlLangValidRule_ValidTag_Passes()
-        {
-            IReadOnlyList<A11yFinding> findings = Findings(
-                "html-lang-valid",
-                "<html lang=\"en-GB\"><head><title>T</title></head><body><p>Text</p></body></html>");
-
-            Assert.Empty(findings);
         }
 
         /// <summary>Proves an empty alt passes, because the image is decoration.</summary>

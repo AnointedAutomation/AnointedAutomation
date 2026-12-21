@@ -94,7 +94,7 @@ namespace AnointedAutomation.Voice
             _listener.Start();
             _acceptTask = AcceptLoopAsync();
             _sweepTask = SweepLoopAsync();
-            LogMessage.Info("Voice server listening", ("port", LocalPort));
+            LogMessage.Info("Voice server listening", new (string Key, object? Value)[] { ("port", LocalPort) });
         }
 
         /// <summary>Stops accepting and closes every connection.</summary>
@@ -133,15 +133,15 @@ namespace AnointedAutomation.Voice
             }
             catch (OperationCanceledException ex)
             {
-                LogMessage.Warning("Voice accept loop stopped", ex, ("port", _options.Port));
+                LogMessage.Warning("Voice accept loop stopped", ex, new (string Key, object? Value)[] { ("port", _options.Port) });
             }
             catch (SocketException ex)
             {
-                LogMessage.Error("Voice accept loop failed", ex, ("port", _options.Port));
+                LogMessage.Error("Voice accept loop failed", ex, new (string Key, object? Value)[] { ("port", _options.Port) });
             }
             catch (ObjectDisposedException ex)
             {
-                LogMessage.Warning("Voice listener disposed", ex, ("port", _options.Port));
+                LogMessage.Warning("Voice listener disposed", ex, new (string Key, object? Value)[] { ("port", _options.Port) });
             }
         }
 
@@ -156,14 +156,14 @@ namespace AnointedAutomation.Voice
                         int evicted = Registry.SweepEmptyRooms();
                         if (evicted > 0)
                         {
-                            LogMessage.Info("Voice empty rooms evicted", ("evicted", evicted), ("rooms", Registry.RoomCount));
+                            LogMessage.Info("Voice empty rooms evicted", new (string Key, object? Value)[] { ("evicted", evicted), ("rooms", Registry.RoomCount) });
                         }
                     }
                 }
             }
             catch (OperationCanceledException ex)
             {
-                LogMessage.Warning("Voice room sweep stopped", ex, ("port", _options.Port));
+                LogMessage.Warning("Voice room sweep stopped", ex, new (string Key, object? Value)[] { ("port", _options.Port) });
             }
         }
 
@@ -173,7 +173,7 @@ namespace AnointedAutomation.Voice
             IPEndPoint? remote = socket.RemoteEndPoint as IPEndPoint;
             if (remote == null)
             {
-                LogMessage.Warning("Voice connection refused: no remote endpoint", ("connectionId", connectionId));
+                LogMessage.Warning("Voice connection refused: no remote endpoint", new (string Key, object? Value)[] { ("connectionId", connectionId) });
                 socket.Dispose();
                 return;
             }
@@ -185,7 +185,7 @@ namespace AnointedAutomation.Voice
             {
                 if (open > _options.MaxConnections || fromAddress > _options.MaxConnectionsPerAddress)
                 {
-                    LogMessage.Warning("Voice connection refused: cap reached", ("connectionId", connectionId));
+                    LogMessage.Warning("Voice connection refused: cap reached", new (string Key, object? Value)[] { ("connectionId", connectionId) });
                     socket.Dispose();
                     return;
                 }
@@ -194,7 +194,7 @@ namespace AnointedAutomation.Voice
             }
             catch (Exception ex)
             {
-                LogMessage.Error("Voice connection failed unexpectedly", ex, ("connectionId", connectionId));
+                LogMessage.Error("Voice connection failed unexpectedly", ex, new (string Key, object? Value)[] { ("connectionId", connectionId) });
             }
             finally
             {
@@ -233,7 +233,7 @@ namespace AnointedAutomation.Voice
                     if ((type != VoiceFrameType.Hello && type != VoiceFrameType.ControlHello) || length < 1 || length > VoiceProtocol.MaxClientPayload(type))
                     {
                         Metrics.CountAuthFailure();
-                        LogMessage.Warning("Voice first frame rejected", ("connectionId", connectionId), ("frameType", (int)header[0]));
+                        LogMessage.Warning("Voice first frame rejected", new (string Key, object? Value)[] { ("connectionId", connectionId), ("frameType", (int)header[0]) });
                         await SendClosingAsync(ssl, VoiceCloseReason.ProtocolViolation, preAuth.Token).ConfigureAwait(false);
                         return;
                     }
@@ -247,7 +247,7 @@ namespace AnointedAutomation.Voice
                         if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(payload), _controlSecretHash))
                         {
                             Metrics.CountAuthFailure();
-                            LogMessage.Warning("Voice control secret rejected", ("connectionId", connectionId));
+                            LogMessage.Warning("Voice control secret rejected", new (string Key, object? Value)[] { ("connectionId", connectionId) });
                             await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, preAuth.Token).ConfigureAwait(false);
                             return;
                         }
@@ -255,7 +255,7 @@ namespace AnointedAutomation.Voice
                         await ssl.WriteAsync(controlHelloOk, preAuth.Token).ConfigureAwait(false);
                         Metrics.CountBytesOut(controlHelloOk.Length);
                         handedOff = true;
-                        LogMessage.Info("Voice control channel opened", ("connectionId", connectionId));
+                        LogMessage.Info("Voice control channel opened", new (string Key, object? Value)[] { ("connectionId", connectionId) });
                         await RunControlAsync(connectionId, ssl).ConfigureAwait(false);
                         return;
                     }
@@ -265,7 +265,7 @@ namespace AnointedAutomation.Voice
                     if (error != VoiceTokenError.None || token == null)
                     {
                         Metrics.CountAuthFailure();
-                        LogMessage.Warning("Voice token rejected", ("connectionId", connectionId), ("error", error.ToString()));
+                        LogMessage.Warning("Voice token rejected", new (string Key, object? Value)[] { ("connectionId", connectionId), ("error", error.ToString()) });
                         await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, preAuth.Token).ConfigureAwait(false);
                         return;
                     }
@@ -276,32 +276,32 @@ namespace AnointedAutomation.Voice
                     if (room == null)
                     {
                         Metrics.CountAuthFailure();
-                        LogMessage.Warning("Voice join rejected", ("connectionId", connectionId), ("userId", token.UserId), ("reason", rejectReason.ToString()));
+                        LogMessage.Warning("Voice join rejected", new (string Key, object? Value)[] { ("connectionId", connectionId), ("userId", token.UserId), ("reason", rejectReason.ToString()) });
                         await SendClosingAsync(ssl, rejectReason, preAuth.Token).ConfigureAwait(false);
                         return;
                     }
                     handedOff = true;
-                    LogMessage.Info("Voice client joined", ("connectionId", connectionId), ("userId", token.UserId), ("roomId", token.RoomId));
+                    LogMessage.Info("Voice client joined", new (string Key, object? Value)[] { ("connectionId", connectionId), ("userId", token.UserId), ("roomId", token.RoomId) });
                     await connection.RunAsync(room, Registry).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException ex)
             {
                 Metrics.CountAuthFailure();
-                LogMessage.Warning("Voice connection pre-auth timed out or server stopped", ex, ("connectionId", connectionId));
+                LogMessage.Warning("Voice connection pre-auth timed out or server stopped", ex, new (string Key, object? Value)[] { ("connectionId", connectionId) });
             }
             catch (AuthenticationException ex)
             {
                 Metrics.CountAuthFailure();
-                LogMessage.Warning("Voice TLS handshake failed", ex, ("connectionId", connectionId));
+                LogMessage.Warning("Voice TLS handshake failed", ex, new (string Key, object? Value)[] { ("connectionId", connectionId) });
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("Voice connection I/O failed", ex, ("connectionId", connectionId));
+                LogMessage.Warning("Voice connection I/O failed", ex, new (string Key, object? Value)[] { ("connectionId", connectionId) });
             }
             catch (ObjectDisposedException ex)
             {
-                LogMessage.Warning("Voice connection disposed", ex, ("connectionId", connectionId));
+                LogMessage.Warning("Voice connection disposed", ex, new (string Key, object? Value)[] { ("connectionId", connectionId) });
             }
             finally
             {
@@ -329,7 +329,7 @@ namespace AnointedAutomation.Voice
                     int length = (header[1] << 8) | header[2];
                     if ((VoiceFrameType)header[0] != VoiceFrameType.Control)
                     {
-                        LogMessage.Warning("Voice control frame type rejected", ("connectionId", connectionId), ("frameType", (int)header[0]));
+                        LogMessage.Warning("Voice control frame type rejected", new (string Key, object? Value)[] { ("connectionId", connectionId), ("frameType", (int)header[0]) });
                         return;
                     }
                     if (!await VoiceProtocol.ReadExactAsync(ssl, payload, 0, length, _stopCts.Token).ConfigureAwait(false))
@@ -345,7 +345,7 @@ namespace AnointedAutomation.Voice
                     else
                     {
                         status = VoiceControlStatus.Malformed;
-                        LogMessage.Warning("Voice control command malformed", ("connectionId", connectionId), ("length", length));
+                        LogMessage.Warning("Voice control command malformed", new (string Key, object? Value)[] { ("connectionId", connectionId), ("length", length) });
                     }
                     ack[VoiceProtocol.HeaderSize] = (byte)status;
                     await ssl.WriteAsync(ack, _stopCts.Token).ConfigureAwait(false);
@@ -354,16 +354,16 @@ namespace AnointedAutomation.Voice
             }
             catch (OperationCanceledException ex)
             {
-                LogMessage.Warning("Voice control channel stopped", ex, ("connectionId", connectionId));
+                LogMessage.Warning("Voice control channel stopped", ex, new (string Key, object? Value)[] { ("connectionId", connectionId) });
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("Voice control channel I/O failed", ex, ("connectionId", connectionId));
+                LogMessage.Warning("Voice control channel I/O failed", ex, new (string Key, object? Value)[] { ("connectionId", connectionId) });
             }
             finally
             {
                 ssl.Dispose();
-                LogMessage.Info("Voice control channel closed", ("connectionId", connectionId));
+                LogMessage.Info("Voice control channel closed", new (string Key, object? Value)[] { ("connectionId", connectionId) });
             }
         }
 

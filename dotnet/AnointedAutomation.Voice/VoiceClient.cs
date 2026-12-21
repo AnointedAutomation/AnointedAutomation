@@ -89,7 +89,7 @@ namespace AnointedAutomation.Voice
             }
             catch (Exception ex)
             {
-                LogMessage.Warning("Voice client join failed; connection disposed", ex, ("port", port));
+                LogMessage.Warning("Voice client join failed; connection disposed", ex, new (string Key, object? Value)[] { ("port", port) });
                 client.Dispose();
                 throw;
             }
@@ -119,7 +119,7 @@ namespace AnointedAutomation.Voice
             }
             catch (Exception ex)
             {
-                LogMessage.Warning("Voice TLS connect failed; socket disposed", ex, ("port", port));
+                LogMessage.Warning("Voice TLS connect failed; socket disposed", ex, new (string Key, object? Value)[] { ("port", port) });
                 if (ssl != null)
                 {
                     ssl.Dispose();
@@ -319,7 +319,7 @@ namespace AnointedAutomation.Voice
             }
             catch (Exception ex)
             {
-                LogMessage.Warning("Voice control connect failed; connection disposed", ex, ("port", port));
+                LogMessage.Warning("Voice control connect failed; connection disposed", ex, new (string Key, object? Value)[] { ("port", port) });
                 client.Dispose();
                 throw;
             }

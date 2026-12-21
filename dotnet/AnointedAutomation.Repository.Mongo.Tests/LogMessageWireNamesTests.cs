@@ -49,7 +49,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
         private static LogMessage FullySet()
         {
-            LogMessage log = LogMessage.Error("boom", new InvalidOperationException("x"), ("orderId", 5));
+            LogMessage log = LogMessage.Error("boom", new InvalidOperationException("x"), new (string Key, object? Value)[] { ("orderId", 5) });
             log.StoreSlug = "shop";
             return log;
         }

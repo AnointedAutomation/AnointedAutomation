@@ -14,8 +14,8 @@ namespace AnointedAutomation.AiUseGuard
     /// </summary>
     public sealed class RedactionPolicy
     {
-        private readonly List<IDetector> _detectors;
         private readonly Dictionary<RedactionCategory, MaskingKind> _categoryStyles;
+        private readonly List<IDetector> _detectors;
 
         /// <summary>Creates a policy that masks every detection and gives every category the same style.</summary>
         /// <param name="detectors">The detectors to run, in order. Not null; at least one entry.</param>
@@ -63,26 +63,15 @@ namespace AnointedAutomation.AiUseGuard
             double minConfidence,
             IReadOnlyDictionary<RedactionCategory, MaskingKind>? categoryStyles)
         {
-            if (detectors == null || detectors.Count == 0)
-            {
-                throw new ArgumentException("A redaction policy needs at least one detector.", nameof(detectors));
-            }
-            if (maskStyle == MaskingKind.Unknown)
-            {
-                throw new ArgumentException(
-                    "A policy needs a mask style of Mask, Label or Placeholder.",
-                    nameof(maskStyle));
-            }
-            if (double.IsNaN(minConfidence) || minConfidence < 0.0 || minConfidence > 1.0)
-            {
-                throw new ArgumentException("A minimum confidence is a number from 0 to 1.", nameof(minConfidence));
-            }
+            ValidateDetectors(detectors);
+            ValidateMaskStyle(maskStyle);
+            ValidateMinConfidence(minConfidence);
 
             List<IDetector> detectorCopy = new List<IDetector>(detectors.Count);
             HashSet<string> seenIds = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < detectors.Count; i++)
             {
-                IDetector? detector = detectors[i];
+                IDetector detector = detectors[i];
                 if (detector == null)
                 {
                     throw new ArgumentException("A detector entry is null.", nameof(detectors));
@@ -126,6 +115,12 @@ namespace AnointedAutomation.AiUseGuard
             this.minConfidence = minConfidence;
         }
 
+        /// <summary>The categories whose style differs from <see cref="maskStyle"/>.</summary>
+        public IReadOnlyDictionary<RedactionCategory, MaskingKind> CategoryStyles
+        {
+            get { return new ReadOnlyDictionary<RedactionCategory, MaskingKind>(_categoryStyles); }
+        }
+
         /// <summary>The detectors to run, in order.</summary>
         public IReadOnlyList<IDetector> Detectors { get { return _detectors.AsReadOnly(); } }
 
@@ -134,12 +129,6 @@ namespace AnointedAutomation.AiUseGuard
 
         /// <summary>The least confidence a detection needs to be masked, from 0 to 1.</summary>
         public double minConfidence { get; }
-
-        /// <summary>The categories whose style differs from <see cref="maskStyle"/>.</summary>
-        public IReadOnlyDictionary<RedactionCategory, MaskingKind> CategoryStyles
-        {
-            get { return new ReadOnlyDictionary<RedactionCategory, MaskingKind>(_categoryStyles); }
-        }
 
         /// <summary>The style one category gets: its own entry, or the default.</summary>
         /// <param name="category">The category of a detection.</param>
@@ -153,6 +142,32 @@ namespace AnointedAutomation.AiUseGuard
             }
 
             return maskStyle;
+        }
+
+        private static void ValidateDetectors(IReadOnlyList<IDetector> detectors)
+        {
+            if (detectors == null || detectors.Count == 0)
+            {
+                throw new ArgumentException("A redaction policy needs at least one detector.", nameof(detectors));
+            }
+        }
+
+        private static void ValidateMaskStyle(MaskingKind maskStyle)
+        {
+            if (maskStyle == MaskingKind.Unknown)
+            {
+                throw new ArgumentException(
+                    "A policy needs a mask style of Mask, Label or Placeholder.",
+                    nameof(maskStyle));
+            }
+        }
+
+        private static void ValidateMinConfidence(double minConfidence)
+        {
+            if (double.IsNaN(minConfidence) || minConfidence < 0.0 || minConfidence > 1.0)
+            {
+                throw new ArgumentException("A minimum confidence is a number from 0 to 1.", nameof(minConfidence));
+            }
         }
     }
 }

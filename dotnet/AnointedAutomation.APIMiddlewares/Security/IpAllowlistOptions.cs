@@ -14,20 +14,20 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <summary>The configuration section name used by the configuration overload of AddIpAllowlist.</summary>
         public const string SectionName = "IpAllowlist";
 
-        /// <summary>Gets or sets whether the allowlist is enforced. Off by default.</summary>
-        public bool Enabled { get; set; }
-
         /// <summary>Gets or sets allowed single IPs and CIDR ranges, IPv4 and IPv6.</summary>
         public List<string> Allowlist { get; set; } = new List<string>();
 
-        /// <summary>Gets or sets provider preset names whose published ranges are allowed (Cloudflare, Fastly, CloudFront).</summary>
-        public List<string> Providers { get; set; } = new List<string>();
+        /// <summary>Gets or sets how the client IP is found behind proxies.</summary>
+        public ClientIpOptions ClientIp { get; set; } = new ClientIpOptions();
+
+        /// <summary>Gets or sets whether the allowlist is enforced. Off by default.</summary>
+        public bool Enabled { get; set; }
 
         /// <summary>Gets or sets path prefixes (health checks, webhooks) that skip the allowlist.</summary>
         public List<string> ExemptPaths { get; set; } = new List<string>();
 
-        /// <summary>Gets or sets how the client IP is found behind proxies.</summary>
-        public ClientIpOptions ClientIp { get; set; } = new ClientIpOptions();
+        /// <summary>Gets or sets provider preset names whose published ranges are allowed (Cloudflare, Fastly, CloudFront).</summary>
+        public List<string> Providers { get; set; } = new List<string>();
 
         /// <summary>Gets or sets whether provider ranges are refreshed from the provider's published list on a schedule.</summary>
         public bool RefreshEnabled { get; set; }
@@ -50,19 +50,13 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return;
             }
-            if ((Allowlist == null || Allowlist.Count == 0) && (Providers == null || Providers.Count == 0))
-            {
-                throw new InvalidOperationException("IpAllowlist is enabled but Allowlist and Providers are both empty; that would block every request. Add an entry or disable it.");
-            }
-            IpNetworkList.Parse(Allowlist);
-            if (Providers != null)
-            {
-                foreach (string provider in Providers)
-                {
-                    IpProviderPresets.GetSource(provider);
-                }
-            }
-            new PathExemptions(ExemptPaths);
+            ValidateEntries();
+            PathExemptions.Validate(ExemptPaths);
+            ValidateClientIp();
+        }
+
+        private void ValidateClientIp()
+        {
             if (ClientIp == null)
             {
                 throw new InvalidOperationException("IpAllowlist ClientIp options must not be null.");
@@ -71,6 +65,23 @@ namespace AnointedAutomation.APIMiddleware.Security
             if (RefreshEnabled && (RefreshInterval <= TimeSpan.Zero || RefreshTimeout <= TimeSpan.Zero))
             {
                 throw new InvalidOperationException("IpAllowlist RefreshInterval and RefreshTimeout must be positive.");
+            }
+        }
+
+        private void ValidateEntries()
+        {
+            if ((Allowlist == null || Allowlist.Count == 0) && (Providers == null || Providers.Count == 0))
+            {
+                throw new InvalidOperationException("IpAllowlist is enabled but Allowlist and Providers are both empty; that would block every request. Add an entry or disable it.");
+            }
+            IpNetworkList.Parse(Allowlist);
+            if (Providers == null)
+            {
+                return;
+            }
+            foreach (string provider in Providers)
+            {
+                IpProviderPresets.GetSource(provider);
             }
         }
     }

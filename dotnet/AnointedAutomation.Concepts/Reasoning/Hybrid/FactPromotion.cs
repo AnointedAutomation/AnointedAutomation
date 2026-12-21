@@ -46,25 +46,25 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             At = at;
         }
 
-        /// <summary>Gets the promoted ledger entry id.</summary>
-        public string EntryId { get; }
-
         /// <summary>Gets the assertion to add.</summary>
         public Assertion Assertion { get; }
 
-        /// <summary>Gets the approved truth value.</summary>
-        public TruthValue Truth { get; }
+        /// <summary>Gets when it was approved.</summary>
+        public System.DateTimeOffset At { get; }
 
-        /// <summary>Gets the scripture to cite.</summary>
-        public IReadOnlyList<ScriptureReference> Scripture { get; }
-
-        /// <summary>Gets who approved it.</summary>
-        public Reviewer Reviewer { get; }
+        /// <summary>Gets the promoted ledger entry id.</summary>
+        public string EntryId { get; }
 
         /// <summary>Gets the reviewer's note.</summary>
         public string Note { get; }
 
-        /// <summary>Gets when it was approved.</summary>
-        public System.DateTimeOffset At { get; }
+        /// <summary>Gets who approved it.</summary>
+        public Reviewer Reviewer { get; }
+
+        /// <summary>Gets the scripture to cite.</summary>
+        public IReadOnlyList<ScriptureReference> Scripture { get; }
+
+        /// <summary>Gets the approved truth value.</summary>
+        public TruthValue Truth { get; }
     }
 }

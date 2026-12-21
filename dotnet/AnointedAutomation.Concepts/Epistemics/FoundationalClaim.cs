@@ -3,6 +3,8 @@
 // Edited by Takeria Thompson
 // Stewarded by Alexander Fields
 
+using System.Linq;
+
 namespace AnointedAutomation.Concepts.Epistemics
 {
     /// <summary>
@@ -101,30 +103,6 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// Unique name of the foundational claim.
-        /// </summary>
-        public string Name
-        {
-            get;
-        }
-
-        /// <summary>
-        /// The claim in plain words.
-        /// </summary>
-        public string Statement
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Where the claim has authority.
-        /// </summary>
-        public LawDomain Domain
-        {
-            get;
-        }
-
-        /// <summary>
         /// Propositions the claim asserts.
         /// </summary>
         public System.Collections.Generic.IReadOnlyCollection<Proposition> Asserts
@@ -141,10 +119,18 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
+        /// Where the claim has authority.
+        /// </summary>
+        public LawDomain Domain
+        {
+            get;
+        }
+
+        /// <summary>
         /// Always true. An unfalsifiable foundational claim would be a decree, not science; the
         /// faith step at the root of the method is explicit in the model.
         /// </summary>
-        public bool Falsifiable
+        public static bool Falsifiable
         {
             get
             {
@@ -153,10 +139,17 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// How much falsification the claim has survived, 0.0 to 1.0. This weight, not type-level
-        /// specialness, is why it functions as bedrock.
+        /// Unique name of the foundational claim.
         /// </summary>
-        public double SurvivedFalsificationWeight
+        public string Name
+        {
+            get;
+        }
+
+        /// <summary>
+        /// The claim in plain words.
+        /// </summary>
+        public string Statement
         {
             get;
         }
@@ -165,6 +158,15 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// How settled this claim is: bedrock law, contested theory, or unproven conjecture.
         /// </summary>
         public EpistemicStatus Status
+        {
+            get;
+        }
+
+        /// <summary>
+        /// How much falsification the claim has survived, 0.0 to 1.0. This weight, not type-level
+        /// specialness, is why it functions as bedrock.
+        /// </summary>
+        public double SurvivedFalsificationWeight
         {
             get;
         }
@@ -203,15 +205,7 @@ namespace AnointedAutomation.Concepts.Epistemics
             System.Collections.Generic.IReadOnlyCollection<Proposition> propositions,
             Proposition proposition)
         {
-            foreach (Proposition candidate in propositions)
-            {
-                if (candidate.Equals(proposition))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return propositions.Any(candidate => candidate.Equals(proposition));
         }
     }
 }

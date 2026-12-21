@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
@@ -27,41 +28,17 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             RawValue = rawValue;
         }
 
-        /// <summary>The signature label.</summary>
-        public string Label { get; }
-
         /// <summary>The covered component identifiers as written, for example <c>@authority</c> or <c>"content-digest";sf</c>.</summary>
         public IReadOnlyList<string> Components { get; }
+
+        /// <summary>The signature label.</summary>
+        public string Label { get; }
 
         /// <summary>The signature parameters (created, expires, keyid, alg, nonce and so on).</summary>
         public IReadOnlyDictionary<string, string> Parameters { get; }
 
         /// <summary>The serialized inner list plus parameters, used verbatim for <c>@signature-params</c>.</summary>
         public string RawValue { get; }
-
-        /// <summary>Reads one parameter, or null when it is absent.</summary>
-        /// <param name="name">The parameter name (case-insensitive).</param>
-        /// <returns>The parameter value, or null. A bare parameter returns an empty string.</returns>
-        public string? Parameter(string name)
-        {
-            string? value;
-            return Parameters.TryGetValue(name, out value) ? value : null;
-        }
-
-        /// <summary>Whether the covered components include a component name, ignoring any parameters.</summary>
-        /// <param name="name">The component name, for example @authority.</param>
-        /// <returns>True when covered.</returns>
-        public bool Covers(string name)
-        {
-            foreach (string component in Components)
-            {
-                if (string.Equals(ComponentName(component), name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
 
         /// <summary>Strips quotes and parameters from a component identifier, so <c>"content-digest";sf</c> becomes <c>content-digest</c>.</summary>
         /// <param name="component">The identifier as written.</param>
@@ -80,6 +57,23 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             int semicolon = value.IndexOf(';');
             return semicolon < 0 ? value.Trim() : value.Substring(0, semicolon).Trim();
         }
+
+        /// <summary>Whether the covered components include a component name, ignoring any parameters.</summary>
+        /// <param name="name">The component name, for example @authority.</param>
+        /// <returns>True when covered.</returns>
+        public bool Covers(string name)
+        {
+            return Components.Any(component => string.Equals(ComponentName(component), name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Reads one parameter, or null when it is absent.</summary>
+        /// <param name="name">The parameter name (case-insensitive).</param>
+        /// <returns>The parameter value, or null. A bare parameter returns an empty string.</returns>
+        public string? Parameter(string name)
+        {
+            string? value;
+            return Parameters.TryGetValue(name, out value) ? value : null;
+        }
     }
 
     /// <summary>
@@ -89,6 +83,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     /// </summary>
     public static class WebBotAuthSignatureParser
     {
+        private static readonly Dictionary<string, Func<WebBotAuthRequest, Uri, string>> SimpleDerived = new Dictionary<string, Func<WebBotAuthRequest, Uri, string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["@authority"] = (request, target) => Authority(target),
+            ["@target-uri"] = (request, target) => request.TargetUri,
+            ["@method"] = (request, target) => request.Method,
+            ["@path"] = (request, target) => string.IsNullOrEmpty(target.AbsolutePath) ? "/" : target.AbsolutePath,
+            ["@query"] = (request, target) => string.IsNullOrEmpty(target.Query) ? "?" : target.Query,
+            ["@scheme"] = (request, target) => target.Scheme
+        };
 
         /// <summary>
         /// Builds the RFC 9421 signature base for one signature input: one line per covered component, then the
@@ -175,46 +178,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             List<WebBotAuthSignatureInput> inputs = new List<WebBotAuthSignatureInput>();
             foreach (string item in SplitTopLevel(header))
             {
-                int equals = item.IndexOf('=');
-                if (equals <= 0)
-                {
-                    throw new FormatException("Signature-Input item has no label.");
-                }
-                string label = item.Substring(0, equals).Trim();
-                string value = item.Substring(equals + 1).Trim();
-                if (label.Length == 0 || value.Length == 0 || value[0] != '(')
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' has no inner list.");
-                }
-                int close = FindClosingParenthesis(value);
-                if (close < 0)
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' has an unterminated inner list.");
-                }
-                string inner = value.Substring(1, close - 1);
-                string parameters = value.Substring(close + 1);
-                List<string> components = new List<string>();
-                foreach (string component in SplitInnerList(inner))
-                {
-                    string trimmed = component.Trim();
-                    if (trimmed.Length == 0)
-                    {
-                        continue;
-                    }
-                    int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
-                    if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
-                    {
-                        throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
-                    }
-                    // The identifier is kept exactly as written (quotes and parameters included), because the
-                    // signature base must reproduce it byte for byte.
-                    components.Add(trimmed);
-                }
-                if (components.Count == 0)
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' covers no components.");
-                }
-                inputs.Add(new WebBotAuthSignatureInput(label, components, ParseParameters(parameters), value));
+                inputs.Add(ParseSignatureInputItem(item));
             }
             if (inputs.Count == 0)
             {
@@ -265,17 +229,19 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         internal static int FindClosingQuote(string value)
         {
-            for (int i = 1; i < value.Length; i++)
+            int i = 1;
+            while (i < value.Length)
             {
                 if (value[i] == '\\')
                 {
-                    i++;
+                    i += 2;
                     continue;
                 }
                 if (value[i] == '"')
                 {
                     return i;
                 }
+                i++;
             }
             return -1;
         }
@@ -296,52 +262,45 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         private static string Derived(WebBotAuthRequest request, Uri target, string name)
         {
-            switch (name.ToLowerInvariant())
+            if (SimpleDerived.TryGetValue(name, out Func<WebBotAuthRequest, Uri, string>? getter))
             {
-                case "@authority":
-                    return Authority(target);
-                case "@target-uri":
-                    return request.TargetUri;
-                case "@method":
-                    return request.Method;
-                case "@path":
-                    return string.IsNullOrEmpty(target.AbsolutePath) ? "/" : target.AbsolutePath;
-                case "@query":
-                    return string.IsNullOrEmpty(target.Query) ? "?" : target.Query;
-                case "@scheme":
-                    return target.Scheme;
-                case "@signature-agent":
-                    string? agent = request.Header("Signature-Agent");
-                    if (agent == null)
-                    {
-                        throw new FormatException("@signature-agent is covered but Signature-Agent is absent.");
-                    }
-                    return agent.Trim();
-                default:
-                    throw new FormatException("Unsupported derived component " + name + ".");
+                return getter(request, target);
             }
+            if (string.Equals(name, "@signature-agent", StringComparison.OrdinalIgnoreCase))
+            {
+                string? agent = request.Header("Signature-Agent");
+                if (agent == null)
+                {
+                    throw new FormatException("@signature-agent is covered but Signature-Agent is absent.");
+                }
+                return agent.Trim();
+            }
+            throw new FormatException("Unsupported derived component " + name + ".");
         }
 
         private static int FindClosingParenthesis(string value)
         {
             bool inQuote = false;
-            for (int i = 1; i < value.Length; i++)
+            int i = 1;
+            while (i < value.Length)
             {
                 char current = value[i];
                 if (current == '\\' && inQuote)
                 {
-                    i++;
+                    i += 2;
                     continue;
                 }
                 if (current == '"')
                 {
                     inQuote = !inQuote;
+                    i++;
                     continue;
                 }
                 if (!inQuote && current == ')')
                 {
                     return i;
                 }
+                i++;
             }
             return -1;
         }
@@ -371,6 +330,23 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         {
             return string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
                 || string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
+        }
+
+        private static string? ParseComponent(string component)
+        {
+            string trimmed = component.Trim();
+            if (trimmed.Length == 0)
+            {
+                return null;
+            }
+            int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
+            if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
+            {
+                throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
+            }
+            // The identifier is kept exactly as written (quotes and parameters included), because the
+            // signature base must reproduce it byte for byte.
+            return trimmed;
         }
 
         private static IReadOnlyDictionary<string, string> ParseParameters(string parameters)
@@ -404,22 +380,60 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return parsed;
         }
 
+        private static WebBotAuthSignatureInput ParseSignatureInputItem(string item)
+        {
+            int equals = item.IndexOf('=');
+            if (equals <= 0)
+            {
+                throw new FormatException("Signature-Input item has no label.");
+            }
+            string label = item.Substring(0, equals).Trim();
+            string value = item.Substring(equals + 1).Trim();
+            if (label.Length == 0 || value.Length == 0 || value[0] != '(')
+            {
+                throw new FormatException("Signature-Input item '" + label + "' has no inner list.");
+            }
+            int close = FindClosingParenthesis(value);
+            if (close < 0)
+            {
+                throw new FormatException("Signature-Input item '" + label + "' has an unterminated inner list.");
+            }
+            string inner = value.Substring(1, close - 1);
+            string parameters = value.Substring(close + 1);
+            List<string> components = new List<string>();
+            foreach (string component in SplitInnerList(inner))
+            {
+                string? parsedComponent = ParseComponent(component);
+                if (parsedComponent != null)
+                {
+                    components.Add(parsedComponent);
+                }
+            }
+            if (components.Count == 0)
+            {
+                throw new FormatException("Signature-Input item '" + label + "' covers no components.");
+            }
+            return new WebBotAuthSignatureInput(label, components, ParseParameters(parameters), value);
+        }
+
         private static IEnumerable<string> SplitInnerList(string inner)
         {
             List<string> items = new List<string>();
             int start = 0;
             bool inQuote = false;
-            for (int i = 0; i < inner.Length; i++)
+            int i = 0;
+            while (i < inner.Length)
             {
                 char current = inner[i];
                 if (current == '\\' && inQuote)
                 {
-                    i++;
+                    i += 2;
                     continue;
                 }
                 if (current == '"')
                 {
                     inQuote = !inQuote;
+                    i++;
                     continue;
                 }
                 if (!inQuote && (current == ' ' || current == '\t'))
@@ -427,6 +441,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     items.Add(inner.Substring(start, i - start));
                     start = i + 1;
                 }
+                i++;
             }
             items.Add(inner.Substring(start));
             return items;
@@ -437,17 +452,19 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             List<string> items = new List<string>();
             int start = 0;
             bool inQuote = false;
-            for (int i = 0; i < value.Length; i++)
+            int i = 0;
+            while (i < value.Length)
             {
                 char current = value[i];
                 if (current == '\\' && inQuote)
                 {
-                    i++;
+                    i += 2;
                     continue;
                 }
                 if (current == '"')
                 {
                     inQuote = !inQuote;
+                    i++;
                     continue;
                 }
                 if (!inQuote && current == ';')
@@ -455,6 +472,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     items.Add(value.Substring(start, i - start));
                     start = i + 1;
                 }
+                i++;
             }
             items.Add(value.Substring(start));
             return items;
@@ -466,31 +484,36 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             int start = 0;
             bool inQuote = false;
             int depth = 0;
-            for (int i = 0; i < value.Length; i++)
+            int i = 0;
+            while (i < value.Length)
             {
                 char current = value[i];
                 if (current == '\\' && inQuote)
                 {
-                    i++;
+                    i += 2;
                     continue;
                 }
                 if (current == '"')
                 {
                     inQuote = !inQuote;
+                    i++;
                     continue;
                 }
                 if (inQuote)
                 {
+                    i++;
                     continue;
                 }
                 if (current == '(')
                 {
                     depth++;
+                    i++;
                     continue;
                 }
                 if (current == ')')
                 {
                     depth--;
+                    i++;
                     continue;
                 }
                 if (current == ',' && depth == 0)
@@ -498,6 +521,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     items.Add(value.Substring(start, i - start));
                     start = i + 1;
                 }
+                i++;
             }
             items.Add(value.Substring(start));
             return items;

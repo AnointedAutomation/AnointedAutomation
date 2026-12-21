@@ -104,10 +104,7 @@ namespace AnointedAutomation.StateMachines
                 {
                     LogMessage.Warning(
                         "StateMachineDefinition.Fire: the guard of a transition threw.",
-                        ex,
-                        ("transitionId", transition.Id),
-                        ("state", current.ToString()),
-                        ("trigger", trigger.ToString()));
+                        ex, new (string Key, object? Value)[] { ("transitionId", transition.Id), ("state", current.ToString()), ("trigger", trigger.ToString()) });
                     return new TransitionResult<TState, TTrigger>(
                         current,
                         current,

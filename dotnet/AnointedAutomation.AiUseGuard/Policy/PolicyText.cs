@@ -53,6 +53,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
         /// <param name="reviewAndOwnership">The body under "Review and ownership". Not null or blank.</param>
         /// <param name="footer">The last line of the policy. Not null or blank.</param>
         /// <exception cref="ArgumentException">A template is blank.</exception>
+#pragma warning disable S107 // The public constructor shape is fixed by existing callers; each template is its own parameter.
         public PolicyText(
             string purpose,
             string scope,
@@ -76,15 +77,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
             this.ReviewAndOwnership = Required(reviewAndOwnership, nameof(reviewAndOwnership));
             this.Footer = Required(footer, nameof(footer));
         }
-
-        /// <summary>The shipped English wording, used when an organization has no table of its own.</summary>
-        public static PolicyText English { get { return ShippedEnglish; } }
-
-        /// <summary>The body under "Purpose".</summary>
-        public string Purpose { get; }
-
-        /// <summary>The body under "Scope".</summary>
-        public string Scope { get; }
+#pragma warning restore S107
 
         /// <summary>The body under "Approved tools".</summary>
         public string ApprovedTools { get; }
@@ -92,23 +85,32 @@ namespace AnointedAutomation.AiUseGuard.Policy
         /// <summary>The body under "Data we never enter".</summary>
         public string DataWeNeverEnter { get; }
 
-        /// <summary>The body under "Human review of AI output".</summary>
-        public string HumanReview { get; }
-
         /// <summary>The body under "Disclosure".</summary>
         public string Disclosure { get; }
+
+        /// <summary>The shipped English wording, used when an organization has no table of its own.</summary>
+        public static PolicyText English { get { return ShippedEnglish; } }
+
+        /// <summary>The last line of the policy, which says it is a starting template and not legal advice.</summary>
+        public string Footer { get; }
+
+        /// <summary>The body under "Human review of AI output".</summary>
+        public string HumanReview { get; }
 
         /// <summary>The body under "Incident response".</summary>
         public string IncidentResponse { get; }
 
-        /// <summary>The body under "Training".</summary>
-        public string Training { get; }
+        /// <summary>The body under "Purpose".</summary>
+        public string Purpose { get; }
 
         /// <summary>The body under "Review and ownership".</summary>
         public string ReviewAndOwnership { get; }
 
-        /// <summary>The last line of the policy, which says it is a starting template and not legal advice.</summary>
-        public string Footer { get; }
+        /// <summary>The body under "Scope".</summary>
+        public string Scope { get; }
+
+        /// <summary>The body under "Training".</summary>
+        public string Training { get; }
 
         /// <summary>Rejects a blank template, so a section never goes out empty.</summary>
         /// <param name="template">The template.</param>

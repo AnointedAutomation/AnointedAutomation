@@ -20,7 +20,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
     /// <summary>
     /// Utility class for handling API-related operations, particularly IP address extraction.
     /// </summary>
-    public class APIUtility
+    public static class ApiUtility
     {
         /// <summary>The address returned when no usable client IP exists (TEST-NET-2, never routable).</summary>
         internal const string UnknownClientIp = "198.51.100.255";
@@ -84,10 +84,10 @@ namespace AnointedAutomation.APIMiddleware.Utility
 
                 return ipAddress;
             }
-            catch (System.Exception ex)
+            catch (System.Exception ex) when (ex.GetType() != typeof(OutOfMemoryException))
             {
                 IPBlacklistMiddleware.AddLog(
-                    LogMessage.Error($"APIUtility.GetClientPublicIPAddress: reading the client IP for {DescribeRequest(context)} failed; using {UnknownClientIp}", ex)
+                    LogMessage.Error($"ApiUtility.GetClientPublicIPAddress: reading the client IP for {DescribeRequest(context)} failed; using {UnknownClientIp}", ex)
                 );
                 return UnknownClientIp;
             }
@@ -171,7 +171,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
             }
             IPBlacklistMiddleware.AddLog(
                 LogMessage.Warning(
-                    $"APIUtility.GetClientPublicIPAddress: no client IP for {DescribeRequest(context)} (no X-Forwarded-For, null RemoteIpAddress); using {UnknownClientIp}. "
+                    $"ApiUtility.GetClientPublicIPAddress: no client IP for {DescribeRequest(context)} (no X-Forwarded-For, null RemoteIpAddress); using {UnknownClientIp}. "
                     + $"{suppressed} more in the previous {MissingIpThrottle.Window.TotalMinutes:0} min were not logged."
                 )
             );
@@ -226,7 +226,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
                 {
                     IPBlacklistMiddleware.AddLog(
                         LogMessage.Warning(
-                            "APIUtility: X-Forwarded-For claims a loopback or private address for " + DescribeRequest(context)
+                            "ApiUtility: X-Forwarded-For claims a loopback or private address for " + DescribeRequest(context)
                             + " (raw X-Forwarded-For: '" + raw + "'); ignored, using " + (resolved == null ? "(none)" : resolved.ToString())
                             + ". Possible spoofing probe. " + suppressed + " more in the previous 5 min were not logged."
                         )

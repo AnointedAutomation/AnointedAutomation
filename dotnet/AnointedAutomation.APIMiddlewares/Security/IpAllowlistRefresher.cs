@@ -114,7 +114,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 throw;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Error(
                     "IpAllowlist refresh of provider '" + provider + "' failed; keeping the last good list of "

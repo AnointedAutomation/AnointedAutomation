@@ -195,9 +195,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
                 Guid.NewGuid().ToString("N"),
                 owner,
                 queryKey,
-                result.Answer.Query,
-                result.Answer,
-                result.Interpretation,
+                (result.Answer.Query, result.Answer, result.Interpretation),
                 provenance,
                 InterpretationStatus.Unverified,
                 string.Empty);

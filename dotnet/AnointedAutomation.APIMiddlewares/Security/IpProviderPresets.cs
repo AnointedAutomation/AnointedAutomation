@@ -35,14 +35,14 @@ namespace AnointedAutomation.APIMiddleware.Security
             Format = format;
         }
 
+        /// <summary>Gets the published format.</summary>
+        public IpProviderFormat Format { get; }
+
         /// <summary>Gets the preset name.</summary>
         public string Name { get; }
 
         /// <summary>Gets the official URLs the ranges are published at.</summary>
         public IReadOnlyList<string> Urls { get; }
-
-        /// <summary>Gets the published format.</summary>
-        public IpProviderFormat Format { get; }
     }
 
     /// <summary>
@@ -55,39 +55,28 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <summary>The Cloudflare preset name.</summary>
         public const string Cloudflare = "Cloudflare";
 
-        /// <summary>The Fastly preset name.</summary>
-        public const string Fastly = "Fastly";
+        private const string CloudflareV4Source = "https://www.cloudflare.com/ips-v4";
+        private const string CloudflareV6Source = "https://www.cloudflare.com/ips-v6";
 
         /// <summary>The AWS CloudFront preset name.</summary>
         public const string CloudFront = "CloudFront";
+        private const string CloudFrontSource = "https://ip-ranges.amazonaws.com/ip-ranges.json";
+
+        /// <summary>The Fastly preset name.</summary>
+        public const string Fastly = "Fastly";
+        private const string FastlySource = "https://api.fastly.com/public-ip-list";
 
         private static readonly Dictionary<string, IpProviderSource> Sources = new Dictionary<string, IpProviderSource>(StringComparer.OrdinalIgnoreCase)
         {
-            { Cloudflare, new IpProviderSource(Cloudflare, new string[] { "https://www.cloudflare.com/ips-v4", "https://www.cloudflare.com/ips-v6" }, IpProviderFormat.LineSeparated) },
-            { Fastly, new IpProviderSource(Fastly, new string[] { "https://api.fastly.com/public-ip-list" }, IpProviderFormat.FastlyJson) },
-            { CloudFront, new IpProviderSource(CloudFront, new string[] { "https://ip-ranges.amazonaws.com/ip-ranges.json" }, IpProviderFormat.AwsCloudFrontJson) }
+            { Cloudflare, new IpProviderSource(Cloudflare, new string[] { CloudflareV4Source, CloudflareV6Source }, IpProviderFormat.LineSeparated) },
+            { Fastly, new IpProviderSource(Fastly, new string[] { FastlySource }, IpProviderFormat.FastlyJson) },
+            { CloudFront, new IpProviderSource(CloudFront, new string[] { CloudFrontSource }, IpProviderFormat.AwsCloudFrontJson) }
         };
 
         /// <summary>Gets the names of all presets.</summary>
-        public static IReadOnlyList<string> Names
+        public static IReadOnlyCollection<string> Names
         {
-            get { return new List<string>(Sources.Keys); }
-        }
-
-        /// <summary>
-        /// Gets the source description for a preset.
-        /// </summary>
-        /// <param name="name">The preset name (case-insensitive).</param>
-        /// <returns>The source.</returns>
-        /// <exception cref="ArgumentException">Thrown for an unknown preset name.</exception>
-        public static IpProviderSource GetSource(string name)
-        {
-            IpProviderSource? source;
-            if (name == null || !Sources.TryGetValue(name.Trim(), out source))
-            {
-                throw new ArgumentException("Unknown IP provider preset '" + name + "'. Known: " + string.Join(", ", Sources.Keys) + ".", nameof(name));
-            }
-            return source;
+            get { return Sources.Keys; }
         }
 
         /// <summary>
@@ -108,6 +97,22 @@ namespace AnointedAutomation.APIMiddleware.Security
                 return FastlyRanges;
             }
             return CloudFrontRanges;
+        }
+
+        /// <summary>
+        /// Gets the source description for a preset.
+        /// </summary>
+        /// <param name="name">The preset name (case-insensitive).</param>
+        /// <returns>The source.</returns>
+        /// <exception cref="ArgumentException">Thrown for an unknown preset name.</exception>
+        public static IpProviderSource GetSource(string name)
+        {
+            IpProviderSource? source;
+            if (name == null || !Sources.TryGetValue(name.Trim(), out source))
+            {
+                throw new ArgumentException("Unknown IP provider preset '" + name + "'. Known: " + string.Join(", ", Sources.Keys) + ".", nameof(name));
+            }
+            return source;
         }
     }
 }

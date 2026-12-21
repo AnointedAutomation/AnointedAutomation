@@ -28,6 +28,20 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public abstract class Love
     {
+
+        /// <summary>
+        /// The reason recorded when a love is constructed: a concrete love is built as a choice already
+        /// made, so existing loves keep acting exactly as before (added in 1.1.0).
+        /// </summary>
+        public const string ConstructedCommitment = "Chosen when this love was made: we love because he first loved us (1 John 4:19).";
+
+        /// <summary>
+        /// The maximum value <see cref="Completeness"/> can return — the count of Biblical
+        /// attributes that define perfect love.
+        /// </summary>
+        public const int MaxCompleteness = 17;
+
+        private IBehaviorNode? behavior;
         /// <summary>
         /// Initializes a new instance of the <see cref="Love"/> class. Virtues default to their
         /// unformed state; concrete loves (such as <see cref="Agape"/>) establish their own
@@ -52,68 +66,6 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// The reason recorded when a love is constructed: a concrete love is built as a choice already
-        /// made, so existing loves keep acting exactly as before (added in 1.1.0).
-        /// </summary>
-        public const string ConstructedCommitment = "Chosen when this love was made: we love because he first loved us (1 John 4:19).";
-
-        /// <summary>
-        /// Gets the bond: love itself, the third member of the triad lover x beloved x love
-        /// (Augustine, De Trinitate VIII-IX), carrying the commitment gate (added in 1.1.0).
-        /// </summary>
-        public Bond Bond
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Commits the will to this love (Deuteronomy 30:19; Joshua 24:15). Added in 1.1.0.
-        /// </summary>
-        /// <param name="reason">Why the will chooses.</param>
-        /// <returns>This love.</returns>
-        public Love Commit(string reason)
-        {
-            Bond.Commit(reason);
-            return this;
-        }
-
-        /// <summary>
-        /// Withdraws the will from this love. A withdrawn love cannot act until it is chosen again, no
-        /// matter its feelings. Added in 1.1.0.
-        /// </summary>
-        /// <param name="reason">Why the will withdraws.</param>
-        /// <returns>This love.</returns>
-        public Love Withdraw(string reason)
-        {
-            Bond.Withdraw(reason);
-            return this;
-        }
-
-        /// <summary>
-        /// Whether this love exists as a whole triad: a named lover, a named beloved, and a committed
-        /// bond. Any one missing means no love is instantiated (added in 1.1.0).
-        /// </summary>
-        /// <returns><c>true</c> when the triad is complete and the gate is open.</returns>
-        public bool Exists()
-        {
-            return !string.IsNullOrEmpty(Lover)
-                && !string.IsNullOrEmpty(Beloved)
-                && Triad.Exists(Lover, Beloved, Bond)
-                && Bond.IsCommitted;
-        }
-
-        /// <summary>
-        /// Whether this love is complete: perfect agape (<see cref="IsPerfect"/>) that exists as a whole
-        /// triad and is shared toward a third (condilectio, Richard of St. Victor, De Trinitate III).
-        /// Added in 1.1.0.
-        /// </summary>
-        /// <returns><c>true</c> when this love is perfect, committed, and shared.</returns>
-        public bool IsComplete()
-        {
-            return IsPerfect() && Exists() && Bond.IsCondilectio(Lover, Beloved);
-        }
-
-        /// <summary>
         /// Gets or sets the one (or thing) who is loved (Matthew 22:39).
         /// </summary>
         public string? Beloved
@@ -128,6 +80,15 @@ namespace AnointedAutomation.Concepts
         public bool boastful
         {
             get; set;
+        }
+
+        /// <summary>
+        /// Gets the bond: love itself, the third member of the triad lover x beloved x love
+        /// (Augustine, De Trinitate VIII-IX), carrying the commitment gate (added in 1.1.0).
+        /// </summary>
+        public Bond Bond
+        {
+            get;
         }
 
         /// <summary>
@@ -313,7 +274,68 @@ namespace AnointedAutomation.Concepts
             get; set;
         }
 
-        private BehaviorNode? behavior;
+        /// <summary>
+        /// Whether this love abides. "And now these three remain: faith, hope and love. But the
+        /// greatest of these is love." (1 Corinthians 13:13); love never fails (1 Corinthians 13:8).
+        /// </summary>
+        /// <returns><c>true</c> if this love endures and never fails.</returns>
+        public bool Abides()
+        {
+            return neverFails;
+        }
+
+        /// <summary>
+        /// Creates the perfect pattern of love — agape — exactly as described in
+        /// 1 Corinthians 13:4-8: every virtue present, every vice absent, sacrificial, and never
+        /// failing.
+        /// </summary>
+        /// <param name="lover">The one who loves.</param>
+        /// <param name="beloved">The one (or thing) who is loved.</param>
+        /// <returns>An <see cref="Agape"/> conformed to the full Biblical standard.</returns>
+        public static Love Agape(string? lover = null, string? beloved = null)
+        {
+            return new Agape(lover, beloved);
+        }
+
+        /// <summary>
+        /// Whether this love "bears all things" (1 Corinthians 13:7, KJV) — it always protects.
+        /// </summary>
+        /// <returns><c>true</c> if this love protects.</returns>
+        public bool Bears()
+        {
+            return protects;
+        }
+
+        /// <summary>
+        /// Whether this love "believes all things" (1 Corinthians 13:7, KJV) — it always trusts.
+        /// </summary>
+        /// <returns><c>true</c> if this love trusts.</returns>
+        public bool Believes()
+        {
+            return trusts;
+        }
+
+        /// <summary>
+        /// Commits the will to this love (Deuteronomy 30:19; Joshua 24:15). Added in 1.1.0.
+        /// </summary>
+        /// <param name="reason">Why the will chooses.</param>
+        /// <returns>This love.</returns>
+        public Love Commit(string reason)
+        {
+            Bond.Commit(reason);
+            return this;
+        }
+
+        /// <summary>
+        /// Counts how many of the seventeen Biblical attributes this love embodies — a measure of
+        /// how fully an expression of love is conformed to agape. Perfect love scores the maximum
+        /// (<see cref="MaxCompleteness"/>); "if I have not love, I am nothing" (1 Corinthians 13:2).
+        /// </summary>
+        /// <returns>The number of attributes conformed to agape (0 through 17).</returns>
+        public int Completeness()
+        {
+            return PresentAttributes() + AbsentVices();
+        }
 
         /// <summary>
         /// Decides what this love does in a concrete <see cref="Situation"/> by walking its behavior
@@ -359,144 +381,6 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Builds this love's behavior tree — its built-in repertoire of responses, in priority
-        /// order (normally a <see cref="Selector"/> of <see cref="Sequence"/>s ending in a fallback
-        /// <see cref="Deed"/>). Called once, lazily, on the first <see cref="Decide(Situation)"/>.
-        /// </summary>
-        /// <returns>The root <see cref="BehaviorNode"/> of this love's decision tree.</returns>
-        protected abstract BehaviorNode BuildBehavior();
-
-        /// <summary>
-        /// Creates the perfect pattern of love — agape — exactly as described in
-        /// 1 Corinthians 13:4-8: every virtue present, every vice absent, sacrificial, and never
-        /// failing.
-        /// </summary>
-        /// <param name="lover">The one who loves.</param>
-        /// <param name="beloved">The one (or thing) who is loved.</param>
-        /// <returns>An <see cref="Agape"/> conformed to the full Biblical standard.</returns>
-        public static Love Agape(string? lover = null, string? beloved = null)
-        {
-            return new Agape(lover, beloved);
-        }
-
-        /// <summary>
-        /// Determines whether this love matches the complete Biblical pattern of agape: every
-        /// virtue of 1 Corinthians 13:4-8 present, every vice absent, and sacrificial.
-        /// </summary>
-        /// <returns><c>true</c> if this love is perfect; otherwise <c>false</c>.</returns>
-        public bool IsPerfect()
-        {
-            return patient
-                && kind
-                && rejoicesWithTruth
-                && protects
-                && trusts
-                && hopeful
-                && perseveres
-                && neverFails
-                && sacrificial
-                && !envious
-                && !boastful
-                && !proud
-                && !rude
-                && !selfSeeking
-                && !easilyAngered
-                && !keepsRecordOfWrongs
-                && !delightsInEvil;
-        }
-
-        /// <summary>
-        /// Counts how many of the seventeen Biblical attributes this love embodies — a measure of
-        /// how fully an expression of love is conformed to agape. Perfect love scores the maximum
-        /// (<see cref="MaxCompleteness"/>); "if I have not love, I am nothing" (1 Corinthians 13:2).
-        /// </summary>
-        /// <returns>The number of attributes conformed to agape (0 through 17).</returns>
-        public int Completeness()
-        {
-            int score = 0;
-            if (patient) score++;
-            if (kind) score++;
-            if (rejoicesWithTruth) score++;
-            if (protects) score++;
-            if (trusts) score++;
-            if (hopeful) score++;
-            if (perseveres) score++;
-            if (neverFails) score++;
-            if (sacrificial) score++;
-            if (!envious) score++;
-            if (!boastful) score++;
-            if (!proud) score++;
-            if (!rude) score++;
-            if (!selfSeeking) score++;
-            if (!easilyAngered) score++;
-            if (!keepsRecordOfWrongs) score++;
-            if (!delightsInEvil) score++;
-            return score;
-        }
-
-        /// <summary>
-        /// The maximum value <see cref="Completeness"/> can return — the count of Biblical
-        /// attributes that define perfect love.
-        /// </summary>
-        public const int MaxCompleteness = 17;
-
-        /// <summary>
-        /// Whether this love "bears all things" (1 Corinthians 13:7, KJV) — it always protects.
-        /// </summary>
-        /// <returns><c>true</c> if this love protects.</returns>
-        public bool Bears()
-        {
-            return protects;
-        }
-
-        /// <summary>
-        /// Whether this love "believes all things" (1 Corinthians 13:7, KJV) — it always trusts.
-        /// </summary>
-        /// <returns><c>true</c> if this love trusts.</returns>
-        public bool Believes()
-        {
-            return trusts;
-        }
-
-        /// <summary>
-        /// Whether this love "hopes all things" (1 Corinthians 13:7, KJV) — it always hopes.
-        /// </summary>
-        /// <returns><c>true</c> if this love is hopeful.</returns>
-        public bool Hopes()
-        {
-            return hopeful;
-        }
-
-        /// <summary>
-        /// Whether this love "endures all things" (1 Corinthians 13:7, KJV) — it always perseveres.
-        /// </summary>
-        /// <returns><c>true</c> if this love perseveres.</returns>
-        public bool Endures()
-        {
-            return perseveres;
-        }
-
-        /// <summary>
-        /// Whether this love embodies the greatest love of all: "Greater love has no one than this:
-        /// to lay down one's life for one's friends." (John 15:13).
-        /// </summary>
-        /// <returns><c>true</c> if this love is sacrificial.</returns>
-        public bool GreaterLove()
-        {
-            return sacrificial;
-        }
-
-        /// <summary>
-        /// Whether this love abides. "And now these three remain: faith, hope and love. But the
-        /// greatest of these is love." (1 Corinthians 13:13); love never fails (1 Corinthians 13:8).
-        /// </summary>
-        /// <returns><c>true</c> if this love endures and never fails.</returns>
-        public bool Abides()
-        {
-            return neverFails;
-        }
-
-        /// <summary>
         /// Produces a human-readable description of this love, including its source, the parties
         /// involved (when known), and the Scripture that defines it.
         /// </summary>
@@ -518,6 +402,142 @@ namespace AnointedAutomation.Concepts
             }
             builder.Append(Scripture);
             return builder.ToString();
+        }
+
+        /// <summary>
+        /// Whether this love "endures all things" (1 Corinthians 13:7, KJV) — it always perseveres.
+        /// </summary>
+        /// <returns><c>true</c> if this love perseveres.</returns>
+        public bool Endures()
+        {
+            return perseveres;
+        }
+
+        /// <summary>
+        /// Whether this love exists as a whole triad: a named lover, a named beloved, and a committed
+        /// bond. Any one missing means no love is instantiated (added in 1.1.0).
+        /// </summary>
+        /// <returns><c>true</c> when the triad is complete and the gate is open.</returns>
+        public bool Exists()
+        {
+            return !string.IsNullOrEmpty(Lover)
+                && !string.IsNullOrEmpty(Beloved)
+                && Triad.Exists(Lover, Beloved, Bond)
+                && Bond.IsCommitted;
+        }
+
+        /// <summary>
+        /// Whether this love embodies the greatest love of all: "Greater love has no one than this:
+        /// to lay down one's life for one's friends." (John 15:13).
+        /// </summary>
+        /// <returns><c>true</c> if this love is sacrificial.</returns>
+        public bool GreaterLove()
+        {
+            return sacrificial;
+        }
+
+        /// <summary>
+        /// Whether this love "hopes all things" (1 Corinthians 13:7, KJV) — it always hopes.
+        /// </summary>
+        /// <returns><c>true</c> if this love is hopeful.</returns>
+        public bool Hopes()
+        {
+            return hopeful;
+        }
+
+        /// <summary>
+        /// Whether this love is complete: perfect agape (<see cref="IsPerfect"/>) that exists as a whole
+        /// triad and is shared toward a third (condilectio, Richard of St. Victor, De Trinitate III).
+        /// Added in 1.1.0.
+        /// </summary>
+        /// <returns><c>true</c> when this love is perfect, committed, and shared.</returns>
+        public bool IsComplete()
+        {
+            return IsPerfect() && Exists() && Bond.IsCondilectio(Lover, Beloved);
+        }
+
+        /// <summary>
+        /// Determines whether this love matches the complete Biblical pattern of agape: every
+        /// virtue of 1 Corinthians 13:4-8 present, every vice absent, and sacrificial.
+        /// </summary>
+        /// <returns><c>true</c> if this love is perfect; otherwise <c>false</c>.</returns>
+        public bool IsPerfect()
+        {
+            return HasPerfectVirtues() && HasNoVices();
+        }
+
+        /// <summary>
+        /// Withdraws the will from this love. A withdrawn love cannot act until it is chosen again, no
+        /// matter its feelings. Added in 1.1.0.
+        /// </summary>
+        /// <param name="reason">Why the will withdraws.</param>
+        /// <returns>This love.</returns>
+        public Love Withdraw(string reason)
+        {
+            Bond.Withdraw(reason);
+            return this;
+        }
+
+        /// <summary>
+        /// Builds this love's behavior tree — its built-in repertoire of responses, in priority
+        /// order (normally a <see cref="Selector"/> of <see cref="Sequence"/>s ending in a fallback
+        /// <see cref="Deed"/>). Called once, lazily, on the first <see cref="Decide(Situation)"/>.
+        /// </summary>
+        /// <returns>The root <see cref="IBehaviorNode"/> of this love's decision tree.</returns>
+        protected abstract IBehaviorNode BuildBehavior();
+
+        private int AbsentVices()
+        {
+            int score = 0;
+            if (!envious) score++;
+            if (!boastful) score++;
+            if (!proud) score++;
+            if (!rude) score++;
+            if (!selfSeeking) score++;
+            if (!easilyAngered) score++;
+            if (!keepsRecordOfWrongs) score++;
+            if (!delightsInEvil) score++;
+            return score;
+        }
+
+        private bool HasNoVices()
+        {
+            return !envious
+                && !boastful
+                && !proud
+                && !rude
+                && !selfSeeking
+                && !easilyAngered
+                && !keepsRecordOfWrongs
+                && !delightsInEvil;
+        }
+
+        private bool HasPerfectVirtues()
+        {
+            return patient
+                && kind
+                && rejoicesWithTruth
+                && protects
+                && trusts
+                && hopeful
+                && perseveres
+                && neverFails
+                && sacrificial;
+        }
+
+        private int PresentAttributes()
+        {
+            int score = 0;
+            if (patient) score++;
+            if (kind) score++;
+            if (rejoicesWithTruth) score++;
+            if (protects) score++;
+            if (trusts) score++;
+            if (hopeful) score++;
+            if (perseveres) score++;
+            if (neverFails) score++;
+            if (sacrificial) score++;
+            return score;
         }
     }
 }

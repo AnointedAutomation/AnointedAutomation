@@ -35,6 +35,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <summary>The configuration section name.</summary>
         public const string SectionName = "FormBotGuard";
 
+        /// <summary>Gets or sets how the client IP is found behind proxies (used for log lines).</summary>
+        public ClientIpOptions ClientIp { get; set; } = new ClientIpOptions();
+
         /// <summary>Gets or sets whether the guard checks anything. Off by default.</summary>
         public bool Enabled { get; set; }
 
@@ -44,14 +47,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <summary>Gets or sets the least seconds between rendering and submitting the form; 0 turns the timing check off.</summary>
         public int MinSubmitSeconds { get; set; }
 
-        /// <summary>Gets or sets how long a timing token stays valid.</summary>
-        public TimeSpan TokenMaxAge { get; set; } = TimeSpan.FromHours(2);
-
         /// <summary>Gets or sets the secret used to sign timing tokens. Required when the timing check is on. Read it from your secret store, never commit it.</summary>
         public string? SigningKey { get; set; }
 
-        /// <summary>Gets or sets how the client IP is found behind proxies (used for log lines).</summary>
-        public ClientIpOptions ClientIp { get; set; } = new ClientIpOptions();
+        /// <summary>Gets or sets how long a timing token stays valid.</summary>
+        public TimeSpan TokenMaxAge { get; set; } = TimeSpan.FromHours(2);
 
         /// <summary>
         /// Throws when the options cannot work.
@@ -175,7 +175,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         {
             IPAddress? client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, ClientIpResolver.CloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "FormBotGuard flagged " + (client == null ? "(no client address)" : client.ToString()) + " " + APIUtility.DescribeRequest(context) + ": " + rule + "."));
+                "FormBotGuard flagged " + (client == null ? "(no client address)" : client.ToString()) + " " + ApiUtility.DescribeRequest(context) + ": " + rule + "."));
         }
 
         private string Sign(string payload)

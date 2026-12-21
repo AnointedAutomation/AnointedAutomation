@@ -19,6 +19,8 @@ namespace AnointedAutomation.AiUseGuard.Redaction
     /// </remarks>
     public sealed class RedactionEngine
     {
+        private const string DetectorPrefix = "The detector '";
+
         /// <summary>Masks one prompt with the policy's detectors and styles.</summary>
         /// <param name="text">The prompt. Not null; an empty prompt gives no detection.</param>
         /// <param name="policy">The detectors, mask style, minimum confidence and per-category styles. Not null.</param>
@@ -28,6 +30,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// </returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="policy"/> is null.</exception>
         /// <exception cref="InvalidOperationException">A detector returned no list, a null detection or a span outside the prompt.</exception>
+#pragma warning disable S2325, CA1822 // The engine is a stateless public service used as an instance by callers.
         public RedactionResult Redact(string text, RedactionPolicy policy)
         {
             if (text == null)
@@ -75,6 +78,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             masked.Append(text, cursor, text.Length - cursor);
             return new RedactionResult(masked.ToString(), kept, placeholders);
         }
+#pragma warning restore S2325, CA1822
 
         /// <summary>
         /// Puts the original values back into text that holds placeholders, for example the reply of a language model.
@@ -91,6 +95,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <returns>The text with every known placeholder replaced.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="tokenMap"/> is null.</exception>
         /// <exception cref="ArgumentException">A map key is blank or a map value is null.</exception>
+#pragma warning disable S2325, CA1822 // The engine is a stateless public service used as an instance by callers.
         public string Restore(string text, IReadOnlyDictionary<string, string> tokenMap)
         {
             if (text == null)
@@ -116,6 +121,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
 
             return RestoreTokens(text, tokenMap);
         }
+#pragma warning restore S2325, CA1822
 
         /// <summary>
         /// Replaces every known placeholder in one left-to-right pass, leaving an unknown one untouched. The keys are
@@ -132,46 +138,12 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                 return text;
             }
 
-            Dictionary<char, List<string>> tokensByFirst = new Dictionary<char, List<string>>();
-            foreach (string key in tokenMap.Keys)
-            {
-                List<string>? bucket;
-                if (!tokensByFirst.TryGetValue(key[0], out bucket))
-                {
-                    bucket = new List<string>();
-                    tokensByFirst.Add(key[0], bucket);
-                }
-
-                bucket.Add(key);
-            }
-
-            foreach (List<string> bucket in tokensByFirst.Values)
-            {
-                bucket.Sort(CompareLongestThenOrdinal);
-            }
-
+            Dictionary<char, List<string>> tokensByFirst = BuildTokenBuckets(tokenMap);
             StringBuilder restored = new StringBuilder(text.Length);
             int index = 0;
             while (index < text.Length)
             {
-                List<string>? candidates;
-                string? token = null;
-                if (tokensByFirst.TryGetValue(text[index], out candidates))
-                {
-                    for (int i = 0; i < candidates.Count; i++)
-                    {
-                        if (text.Length - index < candidates[i].Length)
-                        {
-                            continue;
-                        }
-                        if (string.CompareOrdinal(text, index, candidates[i], 0, candidates[i].Length) == 0)
-                        {
-                            token = candidates[i];
-                            break;
-                        }
-                    }
-                }
-
+                string? token = FindToken(tokensByFirst, text, index);
                 if (token == null)
                 {
                     restored.Append(text[index]);
@@ -206,6 +178,29 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             return above;
         }
 
+        private static Dictionary<char, List<string>> BuildTokenBuckets(IReadOnlyDictionary<string, string> tokenMap)
+        {
+            Dictionary<char, List<string>> tokensByFirst = new Dictionary<char, List<string>>();
+            foreach (string key in tokenMap.Keys)
+            {
+                List<string>? bucket;
+                if (!tokensByFirst.TryGetValue(key[0], out bucket))
+                {
+                    bucket = new List<string>();
+                    tokensByFirst.Add(key[0], bucket);
+                }
+
+                bucket.Add(key);
+            }
+
+            foreach (List<string> bucket in tokensByFirst.Values)
+            {
+                bucket.Sort(CompareLongestThenOrdinal);
+            }
+
+            return tokensByFirst;
+        }
+
         /// <summary>Runs every detector and sorts each detection into the masking pile or the blocking pile.</summary>
         /// <param name="text">The prompt.</param>
         /// <param name="policy">The policy.</param>
@@ -225,28 +220,13 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                 IReadOnlyList<Detection> found = detector.Detect(text);
                 if (found == null)
                 {
-                    throw new InvalidOperationException("The detector '" + detector.Id + "' returned no detection list.");
+                    throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned no detection list.");
                 }
 
                 for (int f = 0; f < found.Count; f++)
                 {
                     Detection detection = found[f];
-                    if (detection == null)
-                    {
-                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a null detection.");
-                    }
-                    if (detection.start + detection.length > text.Length)
-                    {
-                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a span outside the prompt.");
-                    }
-                    if (!string.Equals(
-                        text.Substring(detection.start, detection.length),
-                        detection.Value,
-                        StringComparison.Ordinal))
-                    {
-                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a value that is not at its span.");
-                    }
-
+                    ValidateDetection(detector, detection, text);
                     if (detector.action == SensitiveContentAction.Block)
                     {
                         blocking.Add(detection);
@@ -287,6 +267,30 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             return string.CompareOrdinal(left, right);
         }
 
+        private static string? FindToken(Dictionary<char, List<string>> tokensByFirst, string text, int index)
+        {
+            List<string>? candidates;
+            if (!tokensByFirst.TryGetValue(text[index], out candidates))
+            {
+                return null;
+            }
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                int length = candidates[i].Length;
+                if (text.Length - index < length)
+                {
+                    continue;
+                }
+                if (string.CompareOrdinal(text, index, candidates[i], 0, length) == 0)
+                {
+                    return candidates[i];
+                }
+            }
+
+            return null;
+        }
+
         /// <summary>Writes the replacement of one detection with the style its category uses.</summary>
         /// <param name="match">The detection to replace.</param>
         /// <param name="policy">The policy.</param>
@@ -317,6 +321,25 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                 default:
                     throw new InvalidOperationException(
                         "The policy carries a mask style the engine cannot write: " + policy.maskStyle + ".");
+            }
+        }
+
+        private static void ValidateDetection(IDetector detector, Detection detection, string text)
+        {
+            if (detection == null)
+            {
+                throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned a null detection.");
+            }
+            if (detection.start + detection.length > text.Length)
+            {
+                throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned a span outside the prompt.");
+            }
+            if (!string.Equals(
+                text.Substring(detection.start, detection.length),
+                detection.Value,
+                StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned a value that is not at its span.");
             }
         }
     }

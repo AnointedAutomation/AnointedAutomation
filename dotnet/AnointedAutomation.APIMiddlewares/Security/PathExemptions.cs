@@ -21,24 +21,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <exception cref="ArgumentException">Thrown when a prefix does not start with "/".</exception>
         public PathExemptions(IEnumerable<string>? prefixes)
         {
-            List<PathString> list = new List<PathString>();
-            if (prefixes != null)
-            {
-                foreach (string prefix in prefixes)
-                {
-                    if (string.IsNullOrWhiteSpace(prefix) || !prefix.StartsWith("/", StringComparison.Ordinal))
-                    {
-                        throw new ArgumentException("An exempt path must start with '/': '" + prefix + "'.", nameof(prefixes));
-                    }
-                    string trimmed = prefix.TrimEnd('/');
-                    if (trimmed.Length == 0)
-                    {
-                        throw new ArgumentException("Exempting '/' would exempt every path; name a prefix.", nameof(prefixes));
-                    }
-                    list.Add(new PathString(trimmed));
-                }
-            }
-            _prefixes = list.ToArray();
+            _prefixes = Parse(prefixes);
         }
 
         /// <summary>
@@ -56,6 +39,38 @@ namespace AnointedAutomation.APIMiddleware.Security
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// Checks that every prefix is valid without building the list, for options validation.
+        /// </summary>
+        /// <param name="prefixes">Prefixes such as "/health".</param>
+        /// <exception cref="ArgumentException">Thrown when a prefix is not a valid path prefix.</exception>
+        public static void Validate(IEnumerable<string>? prefixes)
+        {
+            _ = Parse(prefixes);
+        }
+
+        private static PathString[] Parse(IEnumerable<string>? prefixes)
+        {
+            List<PathString> list = new List<PathString>();
+            if (prefixes != null)
+            {
+                foreach (string prefix in prefixes)
+                {
+                    if (string.IsNullOrWhiteSpace(prefix) || !prefix.StartsWith("/", StringComparison.Ordinal))
+                    {
+                        throw new ArgumentException("An exempt path must start with '/': '" + prefix + "'.", nameof(prefixes));
+                    }
+                    string trimmed = prefix.TrimEnd('/');
+                    if (trimmed.Length == 0)
+                    {
+                        throw new ArgumentException("Exempting '/' would exempt every path; name a prefix.", nameof(prefixes));
+                    }
+                    list.Add(new PathString(trimmed));
+                }
+            }
+            return list.ToArray();
         }
     }
 }

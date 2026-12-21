@@ -8,6 +8,7 @@ namespace AnointedAutomation.A11yAudit
     /// <summary>Every finding of a run, in one list: the page findings in page order, then the site findings.</summary>
     public static class A11yFindings
     {
+
         /// <summary>Collects every finding of a site result.</summary>
         /// <param name="site">The site result. Not null.</param>
         /// <returns>The page findings in page order, then the site findings.</returns>
@@ -28,11 +29,12 @@ namespace AnointedAutomation.A11yAudit
             findings.AddRange(site.SiteFindings);
             return findings.AsReadOnly();
         }
-    }
+}
 
     /// <summary>What the CI gate decided about one run.</summary>
     public sealed class A11yGateResult
     {
+
         /// <summary>Creates a gate result; the gate calls this.</summary>
         /// <param name="failed">How many findings failed a rule.</param>
         /// <param name="newFailed">How many of them the baseline does not accept.</param>
@@ -52,30 +54,30 @@ namespace AnointedAutomation.A11yAudit
             passed = !readNothing && newFailed <= failUnder;
         }
 
-        /// <summary>How many findings failed a rule.</summary>
-        public int failed { get; }
-
-        /// <summary>How many failed findings the baseline does not accept, which the gate counts.</summary>
-        public int newFailed { get; }
-
         /// <summary>How many failed findings the baseline accepted.</summary>
         public int acceptedByBaseline { get; }
 
-        /// <summary>How many findings need a person to look.</summary>
-        public int needsReview { get; }
+        /// <summary>How many findings failed a rule.</summary>
+        public int failed { get; }
 
         /// <summary>The largest number of new failures that still passes.</summary>
         public int failUnder { get; }
 
+        /// <summary>How many findings need a person to look.</summary>
+        public int needsReview { get; }
+
+        /// <summary>How many failed findings the baseline does not accept, which the gate counts.</summary>
+        public int newFailed { get; }
+
         /// <summary>How many pages the run read, which is every page whose fetch did not fail.</summary>
         public int pagesRead { get; }
 
-        /// <summary>True when the run read no page at all, so the site was never audited.</summary>
-        public bool readNothing { get; }
-
         /// <summary>True when the run read at least one page and its new failures are at most <see cref="failUnder"/>.</summary>
         public bool passed { get; }
-    }
+
+        /// <summary>True when the run read no page at all, so the site was never audited.</summary>
+        public bool readNothing { get; }
+}
 
     /// <summary>
     /// The CI gate: a run passes when it read at least one page and its new failed findings are at most <c>fail-under</c>,
@@ -85,6 +87,7 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public static class A11yGate
     {
+
         /// <summary>The default threshold: a run with no new failure passes.</summary>
         public const int DefaultFailUnder = 0;
 
@@ -139,5 +142,5 @@ namespace AnointedAutomation.A11yAudit
 
             return new A11yGateResult(failed, newFailed, accepted, site.needsReviewCount, failUnder, pagesRead);
         }
-    }
+}
 }

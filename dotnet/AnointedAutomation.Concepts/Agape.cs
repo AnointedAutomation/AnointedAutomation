@@ -20,6 +20,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Agape : Love
     {
+        private const string LeastOfThese = "Whatever you did for one of the least of these, you did for Me.";
+
         /// <summary>
         /// Initializes a new instance of the <see cref="Agape"/> class conformed to the full
         /// Biblical standard of love.
@@ -60,7 +62,7 @@ namespace AnointedAutomation.Concepts
         /// wins, and a patient, kind deed catches every situation no branch matched.
         /// </summary>
         /// <returns>The root of agape's decision tree.</returns>
-        protected override BehaviorNode BuildBehavior()
+        protected override IBehaviorNode BuildBehavior()
         {
             return new Selector(
                 new Sequence(Condition.For(new Grievance()), new Deed(Forgive())),
@@ -95,7 +97,7 @@ namespace AnointedAutomation.Concepts
                 "Look after them and tend their sickness.",
                 "kind; patient; protects; perseveres",
                 "Matthew 25:36",
-                "Whatever you did for one of the least of these, you did for Me.");
+                LeastOfThese);
         }
 
         private static LoveAction Clothe()
@@ -105,7 +107,7 @@ namespace AnointedAutomation.Concepts
                 "Clothe them and cover their need.",
                 "kind; not self-seeking",
                 "Matthew 25:36",
-                "Whatever you did for one of the least of these, you did for Me.");
+                LeastOfThese);
         }
 
         private static LoveAction Feed()
@@ -115,7 +117,7 @@ namespace AnointedAutomation.Concepts
                 "Give them something to eat.",
                 "kind; not self-seeking",
                 "Matthew 25:35",
-                "Whatever you did for one of the least of these, you did for Me.");
+                LeastOfThese);
         }
 
         private static LoveAction FeedYourEnemy()
@@ -145,7 +147,7 @@ namespace AnointedAutomation.Concepts
                 "Give them something to drink.",
                 "kind; not self-seeking",
                 "Matthew 25:35",
-                "Whatever you did for one of the least of these, you did for Me.");
+                LeastOfThese);
         }
 
         private static LoveAction LoveEnemy()
@@ -195,7 +197,7 @@ namespace AnointedAutomation.Concepts
                 "Go to them in prison and visit them.",
                 "kind; not self-seeking; perseveres",
                 "Matthew 25:36",
-                "Whatever you did for one of the least of these, you did for Me.");
+                LeastOfThese);
         }
 
         private static LoveAction Welcome()
@@ -205,7 +207,7 @@ namespace AnointedAutomation.Concepts
                 "Invite them in and make them welcome.",
                 "kind; not self-seeking; protects",
                 "Matthew 25:35",
-                "Whatever you did for one of the least of these, you did for Me.");
+                LeastOfThese);
         }
     }
 }

@@ -47,6 +47,21 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
+        /// The concepts the situation was classified under.
+        /// </summary>
+        public IReadOnlyList<ConceptRef> Classification { get; }
+
+        /// <summary>
+        /// Confidence, 0.0 to 1.0.
+        /// </summary>
+        public double Confidence { get; }
+
+        /// <summary>
+        /// Where the answer came from.
+        /// </summary>
+        public Provenance Provenance { get; }
+
+        /// <summary>
         /// The query answered.
         /// </summary>
         public Query Query { get; }
@@ -57,23 +72,8 @@ namespace AnointedAutomation.Concepts.Reasoning
         public TruthValue Truth { get; }
 
         /// <summary>
-        /// Confidence, 0.0 to 1.0.
-        /// </summary>
-        public double Confidence { get; }
-
-        /// <summary>
-        /// The concepts the situation was classified under.
-        /// </summary>
-        public IReadOnlyList<ConceptRef> Classification { get; }
-
-        /// <summary>
         /// The justification.
         /// </summary>
         public Justification Why { get; }
-
-        /// <summary>
-        /// Where the answer came from.
-        /// </summary>
-        public Provenance Provenance { get; }
     }
 }

@@ -183,14 +183,14 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.excluded = excluded;
         }
 
+        /// <summary>True when the campaign excludes the location instead of targeting it.</summary>
+        public bool excluded { get; }
+
         /// <summary>The target as the export names it.</summary>
         public string Name { get; }
 
         /// <summary>How specific the target is, or <see cref="GeoSpecificity.Unknown"/> when the export does not say.</summary>
         public GeoSpecificity specificity { get; }
-
-        /// <summary>True when the campaign excludes the location instead of targeting it.</summary>
-        public bool excluded { get; }
     }
 
     /// <summary>One ad of an ad group.</summary>
@@ -224,11 +224,11 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The ad id from the export.</summary>
         public string Id { get; }
 
-        /// <summary>The kind of ad.</summary>
-        public AdType type { get; }
-
         /// <summary>The served state.</summary>
         public AdStatus status { get; }
+
+        /// <summary>The kind of ad.</summary>
+        public AdType type { get; }
     }
 
     /// <summary>One keyword of an ad group, with the Quality Score the export reports and how it matches.</summary>
@@ -267,15 +267,6 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.status = status;
         }
 
-        /// <summary>The keyword text.</summary>
-        public string Text { get; }
-
-        /// <summary>The Quality Score from 1 to 10, or 0 when the export has none.</summary>
-        public int qualityScore { get; }
-
-        /// <summary>The impressions of the keyword, or null when the export has none.</summary>
-        public long? impressions { get; }
-
         /// <summary>The clicks of the keyword, or null when the export has none.</summary>
         public long? clicks { get; }
 
@@ -293,11 +284,8 @@ namespace AnointedAutomation.AdGrantsCompliance
             }
         }
 
-        /// <summary>The match type as the export names it, or null when the export does not say.</summary>
-        public string? MatchType { get; }
-
-        /// <summary>The served state. The constructor defaults to <see cref="EntityStatus.Enabled"/>, and the importer sets Enabled, Paused or Removed from the status cell.</summary>
-        public EntityStatus status { get; }
+        /// <summary>The impressions of the keyword, or null when the export has none.</summary>
+        public long? impressions { get; }
 
         /// <summary>True when the export reports the keyword as enabled.</summary>
         public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
@@ -315,6 +303,18 @@ namespace AnointedAutomation.AdGrantsCompliance
                 return this.MatchType.IndexOf("Negative", StringComparison.OrdinalIgnoreCase) >= 0;
             }
         }
+
+        /// <summary>The match type as the export names it, or null when the export does not say.</summary>
+        public string? MatchType { get; }
+
+        /// <summary>The Quality Score from 1 to 10, or 0 when the export has none.</summary>
+        public int qualityScore { get; }
+
+        /// <summary>The served state. The constructor defaults to <see cref="EntityStatus.Enabled"/>, and the importer sets Enabled, Paused or Removed from the status cell.</summary>
+        public EntityStatus status { get; }
+
+        /// <summary>The keyword text.</summary>
+        public string Text { get; }
     }
 
     /// <summary>One ad group with its ads and keywords.</summary>
@@ -359,23 +359,8 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.status = status;
         }
 
-        /// <summary>The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</summary>
-        public EntityStatus status { get; }
-
-        /// <summary>True when the export reports the ad group as enabled.</summary>
-        public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
-
-        /// <summary>The ad group id from the export.</summary>
-        public string Id { get; }
-
-        /// <summary>The ad group name.</summary>
-        public string Name { get; }
-
         /// <summary>The ads of the ad group.</summary>
         public IReadOnlyList<AdData> Ads { get; }
-
-        /// <summary>The keywords of the ad group.</summary>
-        public IReadOnlyList<KeywordData> Keywords { get; }
 
         /// <summary>True when the ad group holds an enabled responsive search ad.</summary>
         public bool HasEnabledResponsiveSearchAd
@@ -392,6 +377,21 @@ namespace AnointedAutomation.AdGrantsCompliance
                 return false;
             }
         }
+
+        /// <summary>The ad group id from the export.</summary>
+        public string Id { get; }
+
+        /// <summary>True when the export reports the ad group as enabled.</summary>
+        public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
+
+        /// <summary>The keywords of the ad group.</summary>
+        public IReadOnlyList<KeywordData> Keywords { get; }
+
+        /// <summary>The ad group name.</summary>
+        public string Name { get; }
+
+        /// <summary>The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</summary>
+        public EntityStatus status { get; }
 
         /// <summary>Counts the ads that can serve.</summary>
         /// <returns>The number of enabled ads.</returns>
@@ -457,20 +457,8 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.type = type;
         }
 
-        /// <summary>The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</summary>
-        public EntityStatus status { get; }
-
-        /// <summary>True when the export reports the campaign as enabled.</summary>
-        public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
-
-        /// <summary>The campaign type, or <see cref="CampaignType.Unknown"/> when the export does not say.</summary>
-        public CampaignType type { get; }
-
-        /// <summary>The campaign id from the export.</summary>
-        public string Id { get; }
-
-        /// <summary>The campaign name.</summary>
-        public string Name { get; }
+        /// <summary>The ad groups.</summary>
+        public IReadOnlyList<AdGroupData> AdGroups { get; }
 
         /// <summary>How the campaign targets locations.</summary>
         public GeoSetting geoSetting { get; }
@@ -478,8 +466,20 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The location targets.</summary>
         public IReadOnlyList<GeoTarget> GeoTargets { get; }
 
-        /// <summary>The ad groups.</summary>
-        public IReadOnlyList<AdGroupData> AdGroups { get; }
+        /// <summary>The campaign id from the export.</summary>
+        public string Id { get; }
+
+        /// <summary>True when the export reports the campaign as enabled.</summary>
+        public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
+
+        /// <summary>The campaign name.</summary>
+        public string Name { get; }
+
+        /// <summary>The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</summary>
+        public EntityStatus status { get; }
+
+        /// <summary>The campaign type, or <see cref="CampaignType.Unknown"/> when the export does not say.</summary>
+        public CampaignType type { get; }
     }
 
     /// <summary>
@@ -519,6 +519,18 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.campaignName = string.IsNullOrWhiteSpace(campaignName) ? null : campaignName;
         }
 
+        /// <summary>The campaign the asset belongs to, or null for an account level asset.</summary>
+        public string? campaignName { get; }
+
+        /// <summary>The landing page.</summary>
+        public string FinalUrl { get; }
+
+        /// <summary>The served state.</summary>
+        public EntityStatus status { get; }
+
+        /// <summary>The asset text.</summary>
+        public string Text { get; }
+
         /// <summary>Tells whether a text is an absolute web address with the http or https scheme.</summary>
         /// <param name="text">The URL text.</param>
         /// <returns>True when the text parses as an absolute web address.</returns>
@@ -538,18 +550,6 @@ namespace AnointedAutomation.AdGrantsCompliance
             return string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
         }
-
-        /// <summary>The asset text.</summary>
-        public string Text { get; }
-
-        /// <summary>The landing page.</summary>
-        public string FinalUrl { get; }
-
-        /// <summary>The served state.</summary>
-        public EntityStatus status { get; }
-
-        /// <summary>The campaign the asset belongs to, or null for an account level asset.</summary>
-        public string? campaignName { get; }
     }
 
     /// <summary>One month of account performance.</summary>
@@ -567,22 +567,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentException("A month row needs a month.", nameof(Month));
             }
-            if (impressions.HasValue && impressions.Value < 0)
-            {
-                throw new ArgumentException("Impressions are not negative.", nameof(impressions));
-            }
-            if (clicks.HasValue && clicks.Value < 0)
-            {
-                throw new ArgumentException("Clicks are not negative.", nameof(clicks));
-            }
-            if (impressions.HasValue && clicks.HasValue && clicks.Value > impressions.Value)
-            {
-                throw new ArgumentException("Clicks cannot exceed impressions.", nameof(clicks));
-            }
-            if (conversions.HasValue && conversions.Value < 0)
-            {
-                throw new ArgumentException("Conversions are not negative.", nameof(conversions));
-            }
+            ValidateCounts(impressions, clicks, conversions);
 
             this.Month = Month;
             this.impressions = impressions;
@@ -590,17 +575,8 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.conversions = conversions;
         }
 
-        /// <summary>The first day of the month.</summary>
-        public DateOnly Month { get; }
-
-        /// <summary>The impressions of the month, or null when the export has none.</summary>
-        public long? impressions { get; }
-
         /// <summary>The clicks of the month, or null when the export has none.</summary>
         public long? clicks { get; }
-
-        /// <summary>The conversions of the month, or null when the export has none. Fractional, because attribution gives part of a conversion.</summary>
-        public decimal? conversions { get; }
 
         /// <summary>
         /// The account click-through rate of the month, in percent, or null when the export has no impressions or no
@@ -619,6 +595,35 @@ namespace AnointedAutomation.AdGrantsCompliance
                     return 0m;
                 }
                 return (decimal)this.clicks.Value * 100m / (decimal)this.impressions.Value;
+            }
+        }
+
+        /// <summary>The conversions of the month, or null when the export has none. Fractional, because attribution gives part of a conversion.</summary>
+        public decimal? conversions { get; }
+
+        /// <summary>The impressions of the month, or null when the export has none.</summary>
+        public long? impressions { get; }
+
+        /// <summary>The first day of the month.</summary>
+        public DateOnly Month { get; }
+
+        private static void ValidateCounts(long? impressions, long? clicks, decimal? conversions)
+        {
+            if (impressions.HasValue && impressions.Value < 0)
+            {
+                throw new ArgumentException("Impressions are not negative.", nameof(impressions));
+            }
+            if (clicks.HasValue && clicks.Value < 0)
+            {
+                throw new ArgumentException("Clicks are not negative.", nameof(clicks));
+            }
+            if (impressions.HasValue && clicks.HasValue && clicks.Value > impressions.Value)
+            {
+                throw new ArgumentException("Clicks cannot exceed impressions.", nameof(clicks));
+            }
+            if (conversions.HasValue && conversions.Value < 0)
+            {
+                throw new ArgumentException("Conversions are not negative.", nameof(conversions));
             }
         }
     }
@@ -641,11 +646,11 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.metricCategory = metricCategory;
         }
 
-        /// <summary>True when the account has conversion tracking.</summary>
-        public bool trackingEnabled { get; }
-
         /// <summary>The conversion category.</summary>
         public ConversionCategory metricCategory { get; }
+
+        /// <summary>True when the account has conversion tracking.</summary>
+        public bool trackingEnabled { get; }
     }
 
     /// <summary>
@@ -685,17 +690,8 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.includeInConversions = includeInConversions;
         }
 
-        /// <summary>The action name as the export shows it.</summary>
-        public string Name { get; }
-
-        /// <summary>The action type as the export names it, or null when the export does not say.</summary>
-        public string? Type { get; }
-
         /// <summary>The category the export names, for example Other or Purchase.</summary>
         public string Category { get; }
-
-        /// <summary>The served state. The constructor defaults to <see cref="EntityStatus.Enabled"/>.</summary>
-        public EntityStatus status { get; }
 
         /// <summary>True when the account counts the action in Conversions.</summary>
         public bool includeInConversions { get; }
@@ -708,6 +704,15 @@ namespace AnointedAutomation.AdGrantsCompliance
         {
             get { return string.Equals(this.Category.Trim(), "Other", StringComparison.OrdinalIgnoreCase); }
         }
+
+        /// <summary>The action name as the export shows it.</summary>
+        public string Name { get; }
+
+        /// <summary>The served state. The constructor defaults to <see cref="EntityStatus.Enabled"/>.</summary>
+        public EntityStatus status { get; }
+
+        /// <summary>The action type as the export names it, or null when the export does not say.</summary>
+        public string? Type { get; }
     }
 
     /// <summary>
@@ -840,15 +845,6 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The campaigns, in export order.</summary>
         public IReadOnlyList<CampaignData> Campaigns { get; }
 
-        /// <summary>The monthly performance, oldest first.</summary>
-        public IReadOnlyList<MonthlyPerformance> Months { get; }
-
-        /// <summary>The number of account and campaign sitelink assets, derived from <see cref="Sitelinks"/>.</summary>
-        public int sitelinkAssets { get { return this.Sitelinks.Count; } }
-
-        /// <summary>The sitelink assets, account level and campaign level.</summary>
-        public IReadOnlyList<SitelinkAsset> Sitelinks { get; }
-
         /// <summary>The conversion tracking setup.</summary>
         public ConversionTracking Conversion { get; }
 
@@ -860,5 +856,14 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>The reports the snapshot was read from, in enum order.</summary>
         public IReadOnlyList<ReportType> loadedReports { get; }
+
+        /// <summary>The monthly performance, oldest first.</summary>
+        public IReadOnlyList<MonthlyPerformance> Months { get; }
+
+        /// <summary>The number of account and campaign sitelink assets, derived from <see cref="Sitelinks"/>.</summary>
+        public int sitelinkAssets { get { return this.Sitelinks.Count; } }
+
+        /// <summary>The sitelink assets, account level and campaign level.</summary>
+        public IReadOnlyList<SitelinkAsset> Sitelinks { get; }
     }
 }

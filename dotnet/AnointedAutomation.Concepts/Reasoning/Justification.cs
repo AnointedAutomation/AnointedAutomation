@@ -35,14 +35,9 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
-        /// The ordered derivation steps.
+        /// The plain-words explanation.
         /// </summary>
-        public IReadOnlyList<ProofStep> Steps { get; }
-
-        /// <summary>
-        /// The scripture the answer rests on.
-        /// </summary>
-        public IReadOnlyList<ScriptureReference> Scripture { get; }
+        public string Explanation { get; }
 
         /// <summary>
         /// The assertions used as facts.
@@ -50,8 +45,13 @@ namespace AnointedAutomation.Concepts.Reasoning
         public IReadOnlyList<Assertion> FactsUsed { get; }
 
         /// <summary>
-        /// The plain-words explanation.
+        /// The scripture the answer rests on.
         /// </summary>
-        public string Explanation { get; }
+        public IReadOnlyList<ScriptureReference> Scripture { get; }
+
+        /// <summary>
+        /// The ordered derivation steps.
+        /// </summary>
+        public IReadOnlyList<ProofStep> Steps { get; }
     }
 }

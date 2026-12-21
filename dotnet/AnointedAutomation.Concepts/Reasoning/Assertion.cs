@@ -24,9 +24,9 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
-        /// What the statement is about.
+        /// What the subject is related to.
         /// </summary>
-        public ConceptRef Subject { get; }
+        public ConceptRef Object { get; }
 
         /// <summary>
         /// The claimed relation.
@@ -34,8 +34,8 @@ namespace AnointedAutomation.Concepts.Reasoning
         public RelationKind Relation { get; }
 
         /// <summary>
-        /// What the subject is related to.
+        /// What the statement is about.
         /// </summary>
-        public ConceptRef Object { get; }
+        public ConceptRef Subject { get; }
     }
 }

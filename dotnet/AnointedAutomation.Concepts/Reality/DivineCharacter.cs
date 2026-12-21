@@ -3,6 +3,8 @@
 // Edited by Takeria Thompson
 // Stewarded by Alexander Fields
 
+using System.Linq;
+
 namespace AnointedAutomation.Concepts
 {
     /// <summary>
@@ -98,15 +100,12 @@ namespace AnointedAutomation.Concepts
         private double Disorder(Act act)
         {
             double disorder = 0.0;
-            foreach (MoralConcept concept in act.Concepts)
+            foreach (MoralConcept concept in act.Concepts.Where(concept => Offends(concept, act)))
             {
-                if (Offends(concept, act))
+                double weight = Weight(concept.Gravity);
+                if (weight > disorder)
                 {
-                    double weight = Weight(concept.Gravity);
-                    if (weight > disorder)
-                    {
-                        disorder = weight;
-                    }
+                    disorder = weight;
                 }
             }
 
@@ -121,15 +120,7 @@ namespace AnointedAutomation.Concepts
         /// <returns><c>true</c> if the concept violates at least one facet here.</returns>
         private bool Offends(MoralConcept concept, Act act)
         {
-            foreach (DivineAttribute facet in facets)
-            {
-                if (concept.Violates(facet, act))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return facets.Any(facet => concept.Violates(facet, act));
         }
 
         /// <summary>
@@ -140,16 +131,7 @@ namespace AnointedAutomation.Concepts
         /// <returns>The restoration it offers, from 0.0 to 1.0.</returns>
         private static double Restoration(Act act)
         {
-            double restoration = 0.0;
-            foreach (MoralConcept concept in act.Concepts)
-            {
-                if (concept.Restoration > restoration)
-                {
-                    restoration = concept.Restoration;
-                }
-            }
-
-            return restoration;
+            return System.Math.Max(0.0, act.Concepts.Select(concept => concept.Restoration).DefaultIfEmpty(0.0).Max());
         }
 
         /// <summary>

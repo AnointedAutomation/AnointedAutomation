@@ -49,17 +49,17 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// The proposition the step turned on.
+        /// What happened, in plain words.
         /// </summary>
-        public string PropositionName
+        public string Outcome
         {
             get;
         }
 
         /// <summary>
-        /// What happened, in plain words.
+        /// The proposition the step turned on.
         /// </summary>
-        public string Outcome
+        public string PropositionName
         {
             get;
         }

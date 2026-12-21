@@ -28,26 +28,26 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// <summary>One temporary ban. Every field is filled, so a ban list can always say who, what, when and why.</summary>
     public sealed class BanRecord
     {
-        /// <summary>Gets or sets the banned IP text.</summary>
-        public required string Ip { get; set; }
-
-        /// <summary>Gets or sets why the IP was banned (the rule that fired and the path).</summary>
-        public required string Reason { get; set; }
-
         /// <summary>Gets or sets the rule family that banned the IP.</summary>
         public BanCategory Category { get; set; }
-
-        /// <summary>Gets or sets the request path that caused the ban (null for a manual ban without one).</summary>
-        public string? Path { get; set; }
-
-        /// <summary>Gets or sets the User-Agent of the request that caused the ban.</summary>
-        public string? UserAgent { get; set; }
 
         /// <summary>Gets or sets when the ban was created.</summary>
         public DateTimeOffset CreatedAt { get; set; }
 
         /// <summary>Gets or sets when the ban ends.</summary>
         public DateTimeOffset ExpiresAt { get; set; }
+
+        /// <summary>Gets or sets the banned IP text.</summary>
+        public required string Ip { get; set; }
+
+        /// <summary>Gets or sets the request path that caused the ban (null for a manual ban without one).</summary>
+        public string? Path { get; set; }
+
+        /// <summary>Gets or sets why the IP was banned (the rule that fired and the path).</summary>
+        public required string Reason { get; set; }
+
+        /// <summary>Gets or sets the User-Agent of the request that caused the ban.</summary>
+        public string? UserAgent { get; set; }
     }
 
     /// <summary>
@@ -130,7 +130,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             _bans.AddOrUpdate(
                 ip,
                 new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = now, ExpiresAt = expires },
-                (key, existing) => new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = existing.CreatedAt, ExpiresAt = existing.ExpiresAt > expires ? existing.ExpiresAt : expires });
+                (key, existing) => new BanRecord { Ip = key, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = existing.CreatedAt, ExpiresAt = existing.ExpiresAt > expires ? existing.ExpiresAt : expires });
             return Task.CompletedTask;
         }
 

@@ -11,6 +11,7 @@ namespace AnointedAutomation.A11yAudit.Axe
     /// </summary>
     public sealed class AxeImportException : FormatException
     {
+
         /// <summary>Creates the exception.</summary>
         /// <param name="message">What is wrong with the file, for the user.</param>
         public AxeImportException(string message)
@@ -25,5 +26,5 @@ namespace AnointedAutomation.A11yAudit.Axe
             : base(message, innerException)
         {
         }
-    }
+}
 }

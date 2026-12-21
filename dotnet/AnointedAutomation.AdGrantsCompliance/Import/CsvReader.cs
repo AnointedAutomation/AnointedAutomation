@@ -27,164 +27,196 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 throw new ArgumentNullException(nameof(reader));
             }
 
-            List<CsvRow> rows = new List<CsvRow>();
-            List<string> cells = new List<string>();
-            StringBuilder field = new StringBuilder();
-            CsvState state = CsvState.FieldStart;
-            bool quotedField = false;
-            bool rowHasInput = false;
-            bool lastWasCarriageReturn = false;
-            bool atInputStart = true;
-            int line = 1;
-            int rowStart = 1;
+            return new CsvParser(reader).ReadAll();
+        }
 
-            int read;
-            while ((read = reader.Read()) >= 0)
+        private sealed class CsvParser
+        {
+            private readonly List<string> _cells = new List<string>();
+            private readonly StringBuilder _field = new StringBuilder();
+            private readonly TextReader _reader;
+            private readonly List<CsvRow> _rows = new List<CsvRow>();
+            private bool AtInputStart = true;
+            private bool LastWasCarriageReturn;
+            private int Line = 1;
+            private bool QuotedField;
+            private bool RowHasInput;
+            private int RowStart = 1;
+            private CsvState State = CsvState.FieldStart;
+
+            public CsvParser(TextReader reader)
             {
-                char current = (char)read;
-                if (atInputStart)
+                _reader = reader;
+            }
+
+            public IReadOnlyList<CsvRow> ReadAll()
+            {
+                int read;
+                while ((read = _reader.Read()) >= 0)
                 {
-                    atInputStart = false;
-                    if (current == '\uFEFF')
+                    char current = (char)read;
+                    if (SkipIgnored(current))
                     {
                         continue;
                     }
+
+                    Step(current);
                 }
 
-                if (lastWasCarriageReturn)
+                if (State == CsvState.Quoted)
                 {
-                    lastWasCarriageReturn = false;
-                    if (current == '\n')
-                    {
-                        continue;
-                    }
-                }
-
-                if (state == CsvState.Quoted)
-                {
-                    rowHasInput = true;
-                    if (current == '"')
-                    {
-                        state = CsvState.QuoteInQuoted;
-                        continue;
-                    }
-                    if (current == '\n')
-                    {
-                        line++;
-                    }
-                    field.Append(current);
-                    continue;
-                }
-
-                if (state == CsvState.QuoteInQuoted)
-                {
-                    rowHasInput = true;
-                    if (current == '"')
-                    {
-                        field.Append('"');
-                        state = CsvState.Quoted;
-                        continue;
-                    }
-                    if (current == ',')
-                    {
-                        cells.Add(field.ToString());
-                        field.Length = 0;
-                        state = CsvState.FieldStart;
-                        continue;
-                    }
-                    if (current == '\r' || current == '\n')
-                    {
-                        EndRecord(rows, cells, field, quotedField, rowStart);
-                        quotedField = false;
-                        rowHasInput = false;
-                        line++;
-                        rowStart = line;
-                        lastWasCarriageReturn = current == '\r';
-                        state = CsvState.FieldStart;
-                        continue;
-                    }
-
                     throw new AdGrantsCsvException(
                         ReportType.None,
                         string.Empty,
-                        line,
-                        "Text follows a closing quote.");
+                        RowStart,
+                        "A quoted field is not closed.");
                 }
 
-                if (current == ',')
+                if (RowHasInput || _cells.Count > 0 || _field.Length > 0)
                 {
-                    rowHasInput = true;
-                    cells.Add(field.ToString());
-                    field.Length = 0;
-                    state = CsvState.FieldStart;
-                    continue;
+                    EndRecord(_rows, _cells, _field, QuotedField, RowStart);
                 }
 
-                if (current == '\r' || current == '\n')
-                {
-                    EndRecord(rows, cells, field, quotedField, rowStart);
-                    quotedField = false;
-                    rowHasInput = false;
-                    line++;
-                    rowStart = line;
-                    lastWasCarriageReturn = current == '\r';
-                    state = CsvState.FieldStart;
-                    continue;
-                }
-
-                if (current == '"' && state == CsvState.FieldStart)
-                {
-                    rowHasInput = true;
-                    quotedField = true;
-                    state = CsvState.Quoted;
-                    continue;
-                }
-
-                rowHasInput = true;
-                field.Append(current);
-                state = CsvState.Unquoted;
+                return _rows.AsReadOnly();
             }
 
-            if (state == CsvState.Quoted)
+            private static void EndRecord(
+                List<CsvRow> rows,
+                List<string> cells,
+                StringBuilder field,
+                bool quotedField,
+                int rowStart)
             {
+                cells.Add(field.ToString());
+                field.Length = 0;
+                if (cells.Count == 1 && cells[0].Length == 0 && !quotedField)
+                {
+                    cells.Clear();
+                    return;
+                }
+
+                rows.Add(new CsvRow(rowStart, new List<string>(cells).AsReadOnly()));
+                cells.Clear();
+            }
+
+            private void FinishRecord(bool carriageReturn)
+            {
+                EndRecord(_rows, _cells, _field, QuotedField, RowStart);
+                QuotedField = false;
+                RowHasInput = false;
+                Line++;
+                RowStart = Line;
+                LastWasCarriageReturn = carriageReturn;
+                State = CsvState.FieldStart;
+            }
+
+            private void HandleQuoted(char current)
+            {
+                RowHasInput = true;
+                if (current == '"')
+                {
+                    State = CsvState.QuoteInQuoted;
+                    return;
+                }
+                if (current == '\n')
+                {
+                    Line++;
+                }
+                _field.Append(current);
+            }
+
+            private void HandleQuoteInQuoted(char current)
+            {
+                RowHasInput = true;
+                if (current == '"')
+                {
+                    _field.Append('"');
+                    State = CsvState.Quoted;
+                    return;
+                }
+                if (current == ',')
+                {
+                    _cells.Add(_field.ToString());
+                    _field.Length = 0;
+                    State = CsvState.FieldStart;
+                    return;
+                }
+                if (current == '\r' || current == '\n')
+                {
+                    FinishRecord(current == '\r');
+                    return;
+                }
+
                 throw new AdGrantsCsvException(
                     ReportType.None,
                     string.Empty,
-                    rowStart,
-                    "A quoted field is not closed.");
+                    Line,
+                    "Text follows a closing quote.");
             }
 
-            if (rowHasInput || cells.Count > 0 || field.Length > 0)
+            private void HandleUnquoted(char current)
             {
-                EndRecord(rows, cells, field, quotedField, rowStart);
+                if (current == ',')
+                {
+                    RowHasInput = true;
+                    _cells.Add(_field.ToString());
+                    _field.Length = 0;
+                    State = CsvState.FieldStart;
+                    return;
+                }
+                if (current == '\r' || current == '\n')
+                {
+                    FinishRecord(current == '\r');
+                    return;
+                }
+                if (current == '"' && State == CsvState.FieldStart)
+                {
+                    RowHasInput = true;
+                    QuotedField = true;
+                    State = CsvState.Quoted;
+                    return;
+                }
+
+                RowHasInput = true;
+                _field.Append(current);
+                State = CsvState.Unquoted;
             }
 
-            return rows.AsReadOnly();
-        }
-
-        /// <summary>Ends the current record, adds it to the rows, and drops a blank line.</summary>
-        /// <param name="rows">The rows read so far.</param>
-        /// <param name="cells">The cells of the current record.</param>
-        /// <param name="field">The field being read.</param>
-        /// <param name="quotedField">True when a field of the record was quoted.</param>
-        /// <param name="rowStart">The 1-based line the record started on.</param>
-        private static void EndRecord(
-            List<CsvRow> rows,
-            List<string> cells,
-            StringBuilder field,
-            bool quotedField,
-            int rowStart)
-        {
-            cells.Add(field.ToString());
-            field.Length = 0;
-            if (cells.Count == 1 && cells[0].Length == 0 && !quotedField)
+            private bool SkipIgnored(char current)
             {
-                cells.Clear();
-                return;
+                if (AtInputStart)
+                {
+                    AtInputStart = false;
+                    if (current == '\uFEFF')
+                    {
+                        return true;
+                    }
+                }
+                if (LastWasCarriageReturn)
+                {
+                    LastWasCarriageReturn = false;
+                    if (current == '\n')
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
 
-            rows.Add(new CsvRow(rowStart, new List<string>(cells).AsReadOnly()));
-            cells.Clear();
+            private void Step(char current)
+            {
+                if (State == CsvState.Quoted)
+                {
+                    HandleQuoted(current);
+                    return;
+                }
+                if (State == CsvState.QuoteInQuoted)
+                {
+                    HandleQuoteInQuoted(current);
+                    return;
+                }
+                HandleUnquoted(current);
+            }
         }
 
         /// <summary>Where the reader is inside the record.</summary>

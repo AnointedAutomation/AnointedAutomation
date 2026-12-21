@@ -51,19 +51,14 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         public string Answer { get; }
 
         /// <summary>
-        /// Gets the verdict: Unknown when Scripture does not settle it or the question is not yes/no.
-        /// </summary>
-        public TruthValue Verdict { get; }
-
-        /// <summary>
         /// Gets the confidence from 0 to 1.
         /// </summary>
         public double Confidence { get; }
 
         /// <summary>
-        /// Gets the cited verses.
+        /// Gets the model that answered.
         /// </summary>
-        public IReadOnlyList<ScriptureReference> Scripture { get; }
+        public string Model { get; }
 
         /// <summary>
         /// Gets the original-language words.
@@ -76,8 +71,13 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         public string PromptId { get; }
 
         /// <summary>
-        /// Gets the model that answered.
+        /// Gets the cited verses.
         /// </summary>
-        public string Model { get; }
+        public IReadOnlyList<ScriptureReference> Scripture { get; }
+
+        /// <summary>
+        /// Gets the verdict: Unknown when Scripture does not settle it or the question is not yes/no.
+        /// </summary>
+        public TruthValue Verdict { get; }
     }
 }

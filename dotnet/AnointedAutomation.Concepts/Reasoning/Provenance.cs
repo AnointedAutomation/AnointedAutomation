@@ -45,9 +45,9 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
-        /// The engine that produced the answer.
+        /// When the answer was produced.
         /// </summary>
-        public AnswerSource Source { get; }
+        public System.DateTimeOffset At { get; }
 
         /// <summary>
         /// The engine or model identifier and version.
@@ -55,18 +55,18 @@ namespace AnointedAutomation.Concepts.Reasoning
         public string Model { get; }
 
         /// <summary>
-        /// When the answer was produced.
+        /// The canon rule id or prompt id that produced the answer.
         /// </summary>
-        public System.DateTimeOffset At { get; }
+        public string RuleOrPromptId { get; }
+
+        /// <summary>
+        /// The engine that produced the answer.
+        /// </summary>
+        public AnswerSource Source { get; }
 
         /// <summary>
         /// Whether the answer was checked against canon.
         /// </summary>
         public VerificationStatus Status { get; }
-
-        /// <summary>
-        /// The canon rule id or prompt id that produced the answer.
-        /// </summary>
-        public string RuleOrPromptId { get; }
     }
 }

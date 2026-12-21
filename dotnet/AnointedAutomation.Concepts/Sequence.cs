@@ -12,17 +12,17 @@ namespace AnointedAutomation.Concepts
     /// so a sequence of conditions followed by a <see cref="Deed"/> yields that deed only when every
     /// condition holds.
     /// </summary>
-    public class Sequence : BehaviorNode
+    public class Sequence : IBehaviorNode
     {
-        private readonly System.Collections.Generic.List<BehaviorNode> children;
+        private readonly System.Collections.Generic.List<IBehaviorNode> children;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="Sequence"/> class.
         /// </summary>
         /// <param name="children">The child nodes that must all succeed, in order.</param>
-        public Sequence(params BehaviorNode[] children)
+        public Sequence(params IBehaviorNode[] children)
         {
-            this.children = new System.Collections.Generic.List<BehaviorNode>(children);
+            this.children = new System.Collections.Generic.List<IBehaviorNode>(children);
         }
 
         /// <summary>
@@ -31,10 +31,10 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="situation">The situation to evaluate.</param>
         /// <returns>The sequence result.</returns>
-        public override BehaviorResult Tick(Situation situation)
+        public BehaviorResult Tick(Situation situation)
         {
             LoveAction? action = null;
-            foreach (BehaviorNode child in children)
+            foreach (IBehaviorNode child in children)
             {
                 BehaviorResult result = child.Tick(situation);
                 if (!result.succeeded)

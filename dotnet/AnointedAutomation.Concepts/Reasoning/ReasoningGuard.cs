@@ -21,12 +21,10 @@ namespace AnointedAutomation.Concepts.Reasoning
             }
 
             List<T> copy = new List<T>(items);
-            foreach (T item in copy)
+            if (!typeof(T).IsValueType
+                && copy.Exists(item => EqualityComparer<T>.Default.Equals(item, default(T))))
             {
-                if (item == null)
-                {
-                    throw new System.ArgumentException("The list must not contain null entries.", parameterName);
-                }
+                throw new System.ArgumentException("The list must not contain null entries.", parameterName);
             }
 
             return copy.AsReadOnly();

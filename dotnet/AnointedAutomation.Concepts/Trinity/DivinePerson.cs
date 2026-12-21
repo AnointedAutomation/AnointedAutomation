@@ -37,6 +37,36 @@ namespace AnointedAutomation.Concepts
             Essence = essence;
         }
 
+        /// <summary>
+        /// Gets the part of the one undivided work that Scripture appropriates to this Person: the
+        /// Father grounds, the Son conforms (all things made through the Word), the Spirit empowers
+        /// and completes. Appropriation is not division; every Person is at work in every work.
+        /// </summary>
+        public string Appropriation
+        {
+            get;
+        }
+
+        /// <summary>
+        /// Gets the attributes of God this Person possesses: all of them, because they belong to the
+        /// one essence, never to one Person apart from the others.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyList<DivineAttribute> Attributes
+        {
+            get
+            {
+                return Essence.Facets;
+            }
+        }
+
+        /// <summary>
+        /// Gets the one divine essence this Person is. The same instance for all three Persons.
+        /// </summary>
+        public DivineCharacter Essence
+        {
+            get;
+        }
+
         /// <summary>Gets which Person this is.</summary>
         public DivinePersonKind Kind
         {
@@ -58,40 +88,10 @@ namespace AnointedAutomation.Concepts
             get;
         }
 
-        /// <summary>
-        /// Gets the part of the one undivided work that Scripture appropriates to this Person: the
-        /// Father grounds, the Son conforms (all things made through the Word), the Spirit empowers
-        /// and completes. Appropriation is not division; every Person is at work in every work.
-        /// </summary>
-        public string Appropriation
-        {
-            get;
-        }
-
         /// <summary>Gets the Scripture this Person is confessed from.</summary>
         public string Scripture
         {
             get;
-        }
-
-        /// <summary>
-        /// Gets the one divine essence this Person is. The same instance for all three Persons.
-        /// </summary>
-        public DivineCharacter Essence
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Gets the attributes of God this Person possesses: all of them, because they belong to the
-        /// one essence, never to one Person apart from the others.
-        /// </summary>
-        public System.Collections.Generic.IReadOnlyList<DivineAttribute> Attributes
-        {
-            get
-            {
-                return Essence.Facets;
-            }
         }
 
         /// <summary>

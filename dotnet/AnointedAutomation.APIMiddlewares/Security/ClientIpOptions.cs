@@ -13,15 +13,6 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public class ClientIpOptions
     {
-        /// <summary>Gets or sets proxy addresses or CIDR ranges whose forwarded headers are trusted.</summary>
-        public List<string> TrustedProxies { get; set; } = new List<string>();
-
-        /// <summary>Gets or sets preset names (for example "Cloudflare") whose shipped ranges count as trusted proxies.</summary>
-        public List<string> TrustedProxyProviders { get; set; } = new List<string>();
-
-        /// <summary>Gets or sets whether CF-Connecting-IP is used before X-Forwarded-For. It is believed only when the direct peer is both a trusted proxy and a Cloudflare edge address.</summary>
-        public bool HonorCfConnectingIp { get; set; }
-
         /// <summary>
         /// Gets or sets the name of a request header that the host's edge overwrites on every request with the real
         /// client address (for example "X-Real-IP"). When set, it is the client IP for this section:
@@ -34,19 +25,14 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         public string? ClientIpHeader { get; set; }
 
-        /// <summary>
-        /// Throws when the options cannot work: an unusable trusted proxy entry, preset name or header name.
-        /// </summary>
-        /// <exception cref="FormatException">Thrown for an invalid proxy entry.</exception>
-        /// <exception cref="ArgumentException">Thrown for an unknown preset name or an invalid header name.</exception>
-        public void Validate()
-        {
-            if (ClientIpHeader != null)
-            {
-                ClientIpHeaderSetting.Normalize(ClientIpHeader);
-            }
-            BuildTrustedProxies();
-        }
+        /// <summary>Gets or sets whether CF-Connecting-IP is used before X-Forwarded-For. It is believed only when the direct peer is both a trusted proxy and a Cloudflare edge address.</summary>
+        public bool HonorCfConnectingIp { get; set; }
+
+        /// <summary>Gets or sets proxy addresses or CIDR ranges whose forwarded headers are trusted.</summary>
+        public List<string> TrustedProxies { get; set; } = new List<string>();
+
+        /// <summary>Gets or sets preset names (for example "Cloudflare") whose shipped ranges count as trusted proxies.</summary>
+        public List<string> TrustedProxyProviders { get; set; } = new List<string>();
 
         /// <summary>
         /// Builds the trusted proxy list.
@@ -69,6 +55,20 @@ namespace AnointedAutomation.APIMiddleware.Security
                 }
             }
             return IpNetworkList.Parse(entries);
+        }
+
+        /// <summary>
+        /// Throws when the options cannot work: an unusable trusted proxy entry, preset name or header name.
+        /// </summary>
+        /// <exception cref="FormatException">Thrown for an invalid proxy entry.</exception>
+        /// <exception cref="ArgumentException">Thrown for an unknown preset name or an invalid header name.</exception>
+        public void Validate()
+        {
+            if (ClientIpHeader != null)
+            {
+                ClientIpHeaderSetting.Normalize(ClientIpHeader);
+            }
+            BuildTrustedProxies();
         }
     }
 }

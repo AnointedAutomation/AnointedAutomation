@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Epistemics;
@@ -20,14 +21,14 @@ namespace AnointedAutomation.Concepts.Reasoning
         /// <summary>The model name recorded in <see cref="Provenance.Model"/>.</summary>
         public const string ModelName = "canon";
 
-        /// <summary>The explanation given when no fact or rule settles a query: plainly admits it does not know.</summary>
-        public const string UnknownExplanation = "I don't know. No scripture fact or rule in the catalog settles this question.";
-
         /// <summary>The rule id recorded when no rule settles a query.</summary>
         public const string NoRuleId = "canon.none";
 
-        private readonly CanonFacts facts;
+        /// <summary>The explanation given when no fact or rule settles a query: plainly admits it does not know.</summary>
+        public const string UnknownExplanation = "I don't know. No scripture fact or rule in the catalog settles this question.";
         private readonly TimeProvider clock;
+
+        private readonly CanonFacts facts;
         private readonly Dictionary<RelationKind, IReadOnlyList<ICanonRule>> rulesByRelation;
 
         /// <summary>
@@ -106,37 +107,7 @@ namespace AnointedAutomation.Concepts.Reasoning
             {
                 foreach (ICanonRule rule in rules)
                 {
-                    TruthValue result = rule.Apply(query, facts, out ProofStep[] ruleSteps, out CanonFact[] ruleGrounds);
-                    if (!Enum.IsDefined(typeof(TruthValue), result))
-                    {
-                        throw new InvalidOperationException("Rule '" + rule.Id + "' returned an undefined truth value " + (int)result + ".");
-                    }
-
-                    if (result == TruthValue.Unknown)
-                    {
-                        continue;
-                    }
-
-                    if (ruleGrounds == null || ruleGrounds.Length == 0 || ruleSteps == null || ruleSteps.Length == 0)
-                    {
-                        throw new InvalidOperationException(
-                            "Rule '" + rule.Id + "' established " + result + " for " + CanonProof.Describe(query.Assertion)
-                            + " without proof steps and canon facts.");
-                    }
-
-                    if (chosen == null)
-                    {
-                        chosen = rule;
-                        truth = result;
-                        steps = ruleSteps;
-                        grounds = ruleGrounds;
-                    }
-                    else if (result != truth)
-                    {
-                        throw new InvalidOperationException(
-                            "Canon contradiction on " + CanonProof.Describe(query.Assertion) + ": rule '" + chosen.Id + "' says "
-                            + truth + " but rule '" + rule.Id + "' says " + result + ".");
-                    }
+                    EvaluateRule(query, rule, ref chosen, ref truth, ref steps, ref grounds);
                 }
             }
 
@@ -156,30 +127,16 @@ namespace AnointedAutomation.Concepts.Reasoning
         private Answer Compose(Query query, ICanonRule? chosen, TruthValue truth, ProofStep[] steps, CanonFact[] grounds)
         {
             ConceptRef subject = query.Assertion.Subject;
-            List<ConceptRef> classification = new List<ConceptRef>();
-            foreach (CanonFact fact in facts.About(subject, RelationKind.InCategory))
-            {
-                classification.Add(fact.Assertion.Object);
-            }
+            List<ConceptRef> classification = facts.About(subject, RelationKind.InCategory)
+                .Concat(facts.About(subject, RelationKind.IsInstanceOf))
+                .Select(fact => fact.Assertion.Object)
+                .ToList();
 
-            foreach (CanonFact fact in facts.About(subject, RelationKind.IsInstanceOf))
-            {
-                classification.Add(fact.Assertion.Object);
-            }
-
-            List<ScriptureReference> scripture = new List<ScriptureReference>();
-            List<Assertion> used = new List<Assertion>(grounds.Length);
-            foreach (CanonFact fact in grounds)
-            {
-                used.Add(fact.Assertion);
-                foreach (ScriptureReference reference in fact.Scripture)
-                {
-                    if (!scripture.Contains(reference))
-                    {
-                        scripture.Add(reference);
-                    }
-                }
-            }
+            List<ScriptureReference> scripture = grounds
+                .SelectMany(fact => fact.Scripture)
+                .Distinct()
+                .ToList();
+            List<Assertion> used = grounds.Select(fact => fact.Assertion).ToList();
 
             string described = CanonProof.Describe(query.Assertion);
             string explanation = chosen == null
@@ -192,6 +149,47 @@ namespace AnointedAutomation.Concepts.Reasoning
                 classification,
                 new Justification(steps, scripture, used, explanation),
                 new Provenance(AnswerSource.Canon, ModelName, clock.GetUtcNow(), chosen == null ? VerificationStatus.Unverified : VerificationStatus.Verified, chosen == null ? NoRuleId : chosen.Id));
+        }
+
+        private void EvaluateRule(
+            Query query,
+            ICanonRule rule,
+            ref ICanonRule? chosen,
+            ref TruthValue truth,
+            ref ProofStep[] steps,
+            ref CanonFact[] grounds)
+        {
+            TruthValue result = rule.Apply(query, facts, out ProofStep[] ruleSteps, out CanonFact[] ruleGrounds);
+            if (!Enum.IsDefined(typeof(TruthValue), result))
+            {
+                throw new InvalidOperationException("Rule '" + rule.Id + "' returned an undefined truth value " + (int)result + ".");
+            }
+
+            if (result == TruthValue.Unknown)
+            {
+                return;
+            }
+
+            if (ruleGrounds == null || ruleGrounds.Length == 0 || ruleSteps == null || ruleSteps.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    "Rule '" + rule.Id + "' established " + result + " for " + CanonProof.Describe(query.Assertion)
+                    + " without proof steps and canon facts.");
+            }
+
+            if (chosen == null)
+            {
+                chosen = rule;
+                truth = result;
+                steps = ruleSteps;
+                grounds = ruleGrounds;
+            }
+            else if (result != truth)
+            {
+                throw new InvalidOperationException(
+                    "Canon contradiction on " + CanonProof.Describe(query.Assertion) + ": rule '" + chosen.Id + "' says "
+                    + truth + " but rule '" + rule.Id + "' says " + result + ".");
+            }
         }
     }
 }

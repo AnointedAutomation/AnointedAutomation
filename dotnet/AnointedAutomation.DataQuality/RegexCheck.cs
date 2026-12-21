@@ -78,9 +78,7 @@ namespace AnointedAutomation.DataQuality
             {
                 LogMessage.Warning(
                     "RegexCheck: the format check timed out.",
-                    ex,
-                    ("ruleId", RuleId),
-                    ("field", Field));
+                    ex, new (string Key, object? Value)[] { ("ruleId", RuleId), ("field", Field) });
                 return "check-timeout";
             }
         }

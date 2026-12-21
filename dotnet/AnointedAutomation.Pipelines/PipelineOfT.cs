@@ -80,7 +80,7 @@ namespace AnointedAutomation.Pipelines
                 }
                 catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
                 {
-                    LogMessage.Warning("Pipeline canceled", ex, ("stageId", entry.Id), ("runId", context.RunId));
+                    LogMessage.Warning("Pipeline canceled", ex, new (string Key, object? Value)[] { ("stageId", entry.Id), ("runId", context.RunId) });
                     return new PipelineResult<TOut>(
                         PipelineOutcome.Canceled,
                         default(TOut),
@@ -91,7 +91,7 @@ namespace AnointedAutomation.Pipelines
                 }
                 catch (Exception ex)
                 {
-                    LogMessage.Error("Pipeline stage failed", ex, ("stageId", entry.Id), ("runId", context.RunId));
+                    LogMessage.Error("Pipeline stage failed", ex, new (string Key, object? Value)[] { ("stageId", entry.Id), ("runId", context.RunId) });
                     return new PipelineResult<TOut>(
                         PipelineOutcome.Failed,
                         default(TOut),

@@ -97,20 +97,8 @@ namespace AnointedAutomation.AiUseGuard
             this.confidence = confidence;
         }
 
-        /// <summary>The stable id of the detector that found the value.</summary>
-        public string DetectorId { get; }
-
         /// <summary>The category of the value.</summary>
         public RedactionCategory category { get; }
-
-        /// <summary>The 0-based offset of the value in the prompt.</summary>
-        public int start { get; }
-
-        /// <summary>The length of the value in characters.</summary>
-        public int length { get; }
-
-        /// <summary>The detected text itself. Never write it to a log, an audit record or an exception.</summary>
-        public string Value { get; }
 
         /// <summary>
         /// How sure the signal is, from 0 to 1. A gazetteer name is 0.95, a name after a title is 0.80, a guessed
@@ -118,5 +106,17 @@ namespace AnointedAutomation.AiUseGuard
         /// the five-argument constructor reports 1.0.
         /// </summary>
         public double confidence { get; }
+
+        /// <summary>The stable id of the detector that found the value.</summary>
+        public string DetectorId { get; }
+
+        /// <summary>The length of the value in characters.</summary>
+        public int length { get; }
+
+        /// <summary>The 0-based offset of the value in the prompt.</summary>
+        public int start { get; }
+
+        /// <summary>The detected text itself. Never write it to a log, an audit record or an exception.</summary>
+        public string Value { get; }
     }
 }

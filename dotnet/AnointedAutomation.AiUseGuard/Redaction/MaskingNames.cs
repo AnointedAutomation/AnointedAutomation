@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 
 namespace AnointedAutomation.AiUseGuard.Redaction
 {
@@ -11,6 +12,18 @@ namespace AnointedAutomation.AiUseGuard.Redaction
     /// </summary>
     internal static class MaskingNames
     {
+        private static readonly Dictionary<RedactionCategory, string> Names =
+            new Dictionary<RedactionCategory, string>
+            {
+                { RedactionCategory.Email, "EMAIL" },
+                { RedactionCategory.Phone, "PHONE" },
+                { RedactionCategory.SocialSecurityNumber, "SSN" },
+                { RedactionCategory.PersonName, "NAME" },
+                { RedactionCategory.StreetAddress, "ADDRESS" },
+                { RedactionCategory.PastoralNote, "PASTORAL_NOTE" },
+                { RedactionCategory.CounselingNote, "COUNSELING_NOTE" },
+                { RedactionCategory.Custom, "SENSITIVE" }
+            };
 
         /// <summary>Writes the lower-case label form of a category name.</summary>
         /// <param name="category">The category. <see cref="RedactionCategory.None"/> is rejected.</param>
@@ -26,28 +39,13 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <exception cref="ArgumentException"><paramref name="category"/> is <see cref="RedactionCategory.None"/>.</exception>
         internal static string Upper(RedactionCategory category)
         {
-            switch (category)
+            string? name;
+            if (!Names.TryGetValue(category, out name))
             {
-                case RedactionCategory.Email:
-                    return "EMAIL";
-                case RedactionCategory.Phone:
-                    return "PHONE";
-                case RedactionCategory.SocialSecurityNumber:
-                    return "SSN";
-                case RedactionCategory.PersonName:
-                    return "NAME";
-                case RedactionCategory.StreetAddress:
-                    return "ADDRESS";
-                case RedactionCategory.PastoralNote:
-                    return "PASTORAL_NOTE";
-                case RedactionCategory.CounselingNote:
-                    return "COUNSELING_NOTE";
-                case RedactionCategory.Custom:
-                    return "SENSITIVE";
-                case RedactionCategory.None:
-                default:
-                    throw new ArgumentException("A mask never names the undetermined category.", nameof(category));
+                throw new ArgumentException("A mask never names the undetermined category.", nameof(category));
             }
+
+            return name;
         }
     }
 }
