@@ -12,7 +12,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>Channel-independent notification messages, validation findings, per-channel formatting with caller-supplied formatters, and deterministic delivery-channel resolution from recipient preferences, exclusions and an ordered fallback list.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <PackageTags>notifications;message;template;formatter;routing;channel;offline</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/develop/dotnet/AnointedAutomation.Notifications</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

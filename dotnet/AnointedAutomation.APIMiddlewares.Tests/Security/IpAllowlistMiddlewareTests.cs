@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Security;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;

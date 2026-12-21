@@ -18,7 +18,7 @@ using AnointedAutomation.Deliverability.Readiness;
 using AnointedAutomation.Deliverability.Spf;
 using AnointedAutomation.Deliverability.TenDlc;
 using AnointedAutomation.Deliverability.Unsubscribe;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Deliverability.Cli
 {

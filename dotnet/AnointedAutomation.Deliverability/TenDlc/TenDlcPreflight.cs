@@ -8,7 +8,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Deliverability.TenDlc
 {
@@ -566,7 +566,7 @@ namespace AnointedAutomation.Deliverability.TenDlc
                 return;
             }
             string text = registration.PrivacyPolicyText.Trim();
-            if (preflight._privacyStatement.IsMatch(text) || preflight._privacyStatementSwapped.IsMatch(text))
+            if (preflight._privacyStatement.CheckedIsMatch(text) || preflight._privacyStatementSwapped.CheckedIsMatch(text))
             {
                 return;
             }
@@ -680,7 +680,7 @@ namespace AnointedAutomation.Deliverability.TenDlc
             for (int i = 0; i < registration.SampleMessages.Count; i++)
             {
                 string? sample = registration.SampleMessages[i];
-                if (sample != null && preflight._optOutPattern.IsMatch(sample))
+                if (sample != null && preflight._optOutPattern.CheckedIsMatch(sample))
                 {
                     return;
                 }
@@ -1136,12 +1136,12 @@ namespace AnointedAutomation.Deliverability.TenDlc
                 return urls;
             }
 
-            foreach (Match match in _schemeUrl.Matches(text))
+            foreach (Match match in _schemeUrl.ReadMatches(text))
             {
                 AddUrl(urls, match.Value);
             }
-            string rest = _schemeUrl.Replace(text, " ");
-            foreach (Match match in _bareHost.Matches(rest))
+            string rest = RegexExecution.Run(() => _schemeUrl.Replace(text, " "));
+            foreach (Match match in _bareHost.ReadMatches(rest))
             {
                 AddUrl(urls, match.Value);
             }

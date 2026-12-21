@@ -95,6 +95,21 @@ namespace AnointedAutomation.Serialization.Tests.Wire
             Assert.Empty(result.Stamp.Exceptions);
         }
 
+        /// <summary>The longest supported timestamp remains a value. An extra digit makes it ordinary text.</summary>
+        /// <param name="timestamp">The vendor string.</param>
+        /// <param name="key">The expected mapped key.</param>
+        [Theory]
+        [InlineData("2026-12-17", "createdAt")]
+        [InlineData("2026-12-17T10:00:00.123456789+00:00", "createdAt")]
+        [InlineData("2026-12-17T10:00:00.1234567890+00:00", "CreatedAt")]
+        [InlineData("2026-12-1", "CreatedAt")]
+        public void Inbound_DateString_LengthBoundaries(string timestamp, string key)
+        {
+            WireResult result = In(Profile("T", WireStyle.Snake), "{\"created_at\":\"" + timestamp + "\"}");
+            Assert.Equal(new List<string> { key }, Keys(result.Data));
+            Assert.Empty(result.Stamp.Exceptions);
+        }
+
         /// <summary>A key the profile cannot reverse is recorded by pointer and restored.</summary>
         [Fact]
         public void Inbound_IrregularKey_RecordsPointer()

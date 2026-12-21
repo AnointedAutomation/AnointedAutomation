@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Compliance.Tests

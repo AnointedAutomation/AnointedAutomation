@@ -10,7 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Serialization.Json;
 
 namespace AnointedAutomation.Objects.API

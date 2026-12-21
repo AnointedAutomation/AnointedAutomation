@@ -6,7 +6,7 @@
 //Stewarded by Alexander Fields
 
 using AnointedAutomation.APIMiddleware.Security;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Filters;

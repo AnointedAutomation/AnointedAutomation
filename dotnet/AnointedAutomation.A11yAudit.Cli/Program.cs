@@ -9,7 +9,7 @@ using System.Threading;
 using AnointedAutomation.A11yAudit.Axe;
 using AnointedAutomation.A11yAudit.Crawl;
 using AnointedAutomation.A11yAudit.Report;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.A11yAudit.Cli
 {
