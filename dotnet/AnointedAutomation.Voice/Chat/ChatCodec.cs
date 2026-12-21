@@ -104,7 +104,7 @@ namespace AnointedAutomation.Voice.Chat
             byte[] frankingKey = payload.Slice(offset, CommitmentLength).ToArray();
             offset += CommitmentLength;
             byte[] message = payload.Slice(offset).ToArray();
-            report = new ChatReport(reporterUserId, senderUserId, senderDeviceId, messageId, serverTimeMs, commitment, stamp, frankingKey, message);
+            report = new ChatReport(reporterUserId, new ChatMessageOrigin(senderUserId, senderDeviceId, messageId, serverTimeMs), commitment, stamp, frankingKey, message);
             return true;
         }
 

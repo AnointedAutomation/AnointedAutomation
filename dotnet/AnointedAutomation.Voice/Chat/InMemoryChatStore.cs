@@ -205,7 +205,7 @@ namespace AnointedAutomation.Voice.Chat
                     continue;
                 }
 
-                result.Add(new ChatReportSummary(report.Id, report.ReporterUserId, report.SenderUserId, report.SenderDeviceId, report.MessageId.ToArray(), report.ServerTimeMs, report.State, report.CreatedUtc));
+                result.Add(new ChatReportSummary(report));
             }
 
             return Task.FromResult<IReadOnlyList<ChatReportSummary>>(result);
@@ -374,7 +374,7 @@ namespace AnointedAutomation.Voice.Chat
                         oneTimePublic = prekey.PublicKey;
                     }
 
-                    return new ChatDeviceBundle(DeviceId, bundle.IdentityKey.ToArray(), bundle.RegistrationId, bundle.SignedPrekeyId, bundle.SignedPrekey.ToArray(), bundle.SignedPrekeySignature.ToArray(), oneTimeId, oneTimePublic);
+                    return new ChatDeviceBundle(DeviceId, bundle.IdentityKey.ToArray(), bundle.RegistrationId, new ChatSignedPrekey(bundle.SignedPrekeyId, bundle.SignedPrekey.ToArray(), bundle.SignedPrekeySignature.ToArray()), oneTimeId, oneTimePublic);
                 }
             }
 

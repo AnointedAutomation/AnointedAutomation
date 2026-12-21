@@ -1,8 +1,14 @@
 # Changelog: AnointedAutomation.Voice
 
-## Unreleased
+## 1.0.0 (unreleased)
 
-End-to-end encrypted call media: audio, video and screen share now travel as ciphertext, and the relay forwards video and screen share as opaque, fragmented media frames. Media keys are derived from the voice channel key, so the relay cannot hear or see a call. No version bump; the release that publishes this also publishes the dependent packages.
+Breaking constructor changes require recompilation. The serialized fields and chat frame layout are unchanged.
+
+- In `ChatDeviceBundle`, replace the three consecutive signed prekey arguments with `new ChatSignedPrekey(signedPrekeyId, signedPrekey, signedPrekeySignature)`.
+- In `ChatReport`, keep the reporter first and pass `new ChatMessageOrigin(senderUserId, senderDeviceId, messageId, serverTimeMs)` next. Keep the remaining four arguments in order.
+- Both input structs hold references until the receiving constructor copies the byte arrays. Construct them at the call site.
+
+End-to-end encrypted call media: audio, video and screen share now travel as ciphertext, and the relay forwards video and screen share as opaque, fragmented media frames. Media keys are derived from the voice channel key, so the relay cannot hear or see a call.
 
 - `VoiceFrameType.Media` (0x05, client to server) and `VoiceFrameType.MediaOut` (0x85, server to listeners), with the payload `[track][flags][frameId u32][fragmentIndex u16][fragmentCount u16][sealed fragment]` and the server-stamped sender id, as for audio.
 - `VoiceProtocol.MediaHeaderSize`, `MaxMediaFragmentBytes`, `MaxMediaFragments`, `MaxMediaPayload`, `MaxMediaOutPayload`, `MediaTrackCamera`, `MediaTrackScreen`, `MediaFlagKeyFrame`, `IsValidMediaPayload`, `BuildMediaOut` and `TryParseMediaOut`.

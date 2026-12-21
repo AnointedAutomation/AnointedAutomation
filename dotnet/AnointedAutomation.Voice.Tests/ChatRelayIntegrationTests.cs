@@ -307,7 +307,7 @@ namespace AnointedAutomation.Voice.Tests
             // Arrange
             using ChatTestClient reporter = await ConnectAsync("carol", "device-c");
             byte[] message = new byte[60001];
-            ChatReport report = new ChatReport("carol", "sender", "sender-device", Id(10), 1, Commitment(1), Commitment(2), Commitment(3), message);
+            ChatReport report = new ChatReport("carol", new ChatMessageOrigin("sender", "sender-device", Id(10), 1), Commitment(1), Commitment(2), Commitment(3), message);
 
             // Act
             ChatStatus status = await SendReportAsync(reporter, report);
@@ -333,7 +333,7 @@ namespace AnointedAutomation.Voice.Tests
                 byte[] commitment = ChatTestSupport.Frank(message, out byte[] key);
                 long serverTimeMs = 1700000000000 + index;
                 byte[] stamp = MessageFranking.ServerStamp(_options.FrankingServerKey, commitment, "sender", "sender-device", messageId, serverTimeMs);
-                ChatReport report = new ChatReport("carol", "sender", "sender-device", messageId, serverTimeMs, commitment, stamp, key, message);
+                ChatReport report = new ChatReport("carol", new ChatMessageOrigin("sender", "sender-device", messageId, serverTimeMs), commitment, stamp, key, message);
                 last = await SendReportAsync(reporter, report);
             }
 
@@ -634,7 +634,7 @@ namespace AnointedAutomation.Voice.Tests
                     break;
             }
 
-            return new ChatReport(report.ReporterUserId, senderUserId, senderDeviceId, messageId, serverTimeMs, commitment, stamp, key, message);
+            return new ChatReport(report.ReporterUserId, new ChatMessageOrigin(senderUserId, senderDeviceId, messageId, serverTimeMs), commitment, stamp, key, message);
         }
 
         private static byte[] Commitment(byte fill)

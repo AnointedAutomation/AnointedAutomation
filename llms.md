@@ -936,7 +936,7 @@ if (result.Success)
 
 ```
 
-### AnointedAutomation.Voice 0.2.5
+### AnointedAutomation.Voice 1.0.0
 
 FrankedContent now exposes CopyContent() and CopyCommitment(). DeviceLink.UriPrefix is read-only.
 
