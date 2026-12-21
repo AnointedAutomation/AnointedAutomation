@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
+using AnointedAutomation.APIMiddleware.Utility;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -135,7 +136,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
             catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + address + "; treating as unverified.", ex));
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
                 return false;
             }
             Remember(key, verified);

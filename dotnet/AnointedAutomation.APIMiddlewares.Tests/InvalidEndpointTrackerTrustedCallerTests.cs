@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
+using AnointedAutomation.APIMiddleware.Utility;
 using System;
 using System.IO;
 using System.Linq;
@@ -120,7 +121,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             await Tracker(StatusCodes.Status200OK, () => next++).InvokeAsync(context);
             Assert.Equal(1, next);
             Assert.Equal(200, context.Response.StatusCode);
-            Assert.Contains(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Warning && l.Message != null && l.Message.Contains("partner-42") && l.Message.Contains(Ip));
+            Assert.Contains(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Warning && l.Message != null && l.Message.Contains("partner-42") && l.Message.Contains(AddressLog.ForLog(Ip)));
         }
 
         [Fact]

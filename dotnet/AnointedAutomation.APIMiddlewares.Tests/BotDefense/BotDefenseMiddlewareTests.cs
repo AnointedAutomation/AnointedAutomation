@@ -33,6 +33,22 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
         }
 
+        [Fact]
+        public void AddressLog_PreservesAllCausesWithoutProviderMessages()
+        {
+            const string sensitive = "198.51.100.77";
+            Exception cause = System.Runtime.ExceptionServices.ExceptionDispatchInfo.SetCurrentStackTrace(new TimeoutException(sensitive));
+            Exception other = new ArgumentException(sensitive);
+            Exception failure = new InvalidOperationException(sensitive, new AggregateException(cause, other));
+            string description = AddressLog.DescribeFailure(failure);
+            Assert.Contains(nameof(InvalidOperationException), description);
+            Assert.Contains(nameof(AggregateException), description);
+            Assert.Contains(nameof(TimeoutException), description);
+            Assert.Contains(nameof(ArgumentException), description);
+            Assert.Contains(nameof(AddressLog_PreservesAllCausesWithoutProviderMessages), description);
+            Assert.DoesNotContain(sensitive, description);
+        }
+
         /// <summary>
         /// Asking the middleware to ban a private, carrier-grade NAT, loopback, or unknown address returns false, never
         /// touches the ban store, and writes one warning that the ban was refused and which address was named. This
@@ -58,7 +74,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
             Assert.Contains("refused to ban", log.Message);
-            Assert.Contains(ip, log.Message);
+            Assert.DoesNotContain(ip, log.Message);
+            Assert.Contains(AddressLog.ForLog(ip), log.Message);
         }
 
         /// <summary>
@@ -92,7 +109,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(1, next);
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Error, log.messageType);
-            Assert.Contains("StoreDownException", log.ExceptionType);
+            Assert.Contains("StoreDownException", log.Message);
+            Assert.Contains("/ok", log.Message);
 
             options.BlockWhenBanStoreFails = true;
             DefaultHttpContext blocked = Request("198.51.100.1", "/ok");
@@ -129,7 +147,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(1, next);
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Error, log.messageType);
-            Assert.Contains("InvalidOperationException", log.ExceptionType);
+            Assert.Contains("InvalidOperationException", log.Message);
 
             options.BlockWhenBanStoreFails = true;
             DefaultHttpContext blocked = Request("198.51.100.1", "/ok");
@@ -321,7 +339,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(0, next);
             LogMessage log = _logs.Get().Single();
             Assert.Contains("spoofed crawler", log.Message);
-            Assert.Contains("198.51.100.1", log.Message);
+            Assert.DoesNotContain("198.51.100.1", log.Message);
+            Assert.Contains(AddressLog.ForLog("198.51.100.1"), log.Message);
         }
 
         [Fact]
@@ -365,7 +384,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.NotNull(await bans.GetBanAsync("198.51.100.1", CancellationToken.None));
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains("198.51.100.1", log.Message);
+            Assert.DoesNotContain("198.51.100.1", log.Message);
+            Assert.Contains(AddressLog.ForLog("198.51.100.1"), log.Message);
             Assert.Contains("honeypot", log.Message);
             Assert.Contains(path, log.Message, StringComparison.OrdinalIgnoreCase);
 
@@ -407,9 +427,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             await Build(failing, new ThrowingWriteStore(), () => { }).InvokeAsync(Request("198.51.100.82", "/wp-admin"));
 
             List<LogMessage> logs = _logs.Get();
-            Assert.Contains(logs, log => log.Message != null && log.Message.Contains("198.51.100.80") && log.Message.Contains("IP banned permanently"));
-            Assert.Contains(logs, log => log.Message != null && log.Message.Contains("198.51.100.81") && log.Message.Contains("IP banned for 00:07:00"));
-            Assert.Contains(logs, log => log.Message != null && log.Message.Contains("198.51.100.82") && log.Message.Contains("IP not banned (ban store failed or no client address)"));
+            Assert.Contains(logs, log => log.Message != null && log.Message.Contains(AddressLog.ForLog("198.51.100.80")) && log.Message.Contains("IP banned permanently"));
+            Assert.Contains(logs, log => log.Message != null && log.Message.Contains(AddressLog.ForLog("198.51.100.81")) && log.Message.Contains("IP banned for 00:07:00"));
+            Assert.Contains(logs, log => log.Message != null && log.Message.Contains(AddressLog.ForLog("198.51.100.82")) && log.Message.Contains("IP not banned (ban store failed or no client address)"));
         }
 
         [Fact]
@@ -591,7 +611,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.False(await verifier.VerifyAsync(IPAddress.Parse("192.0.2.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains("SocketException", log.ExceptionType);
+            Assert.Contains("SocketException", log.Message);
         }
 
         [Fact]

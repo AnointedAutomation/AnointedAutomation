@@ -265,7 +265,7 @@ namespace AnointedAutomation.A11yAudit.Tests
 
         /// <summary>
         /// Proves the engine gives the same bytes when the pages arrive in a different order: in crawl order, reversed and
-        /// shuffled with the seed 20261210. The output is the pages sorted by URL, so the test checks that a finding does
+        /// in the fixed permutation originally generated with seed 20261210. The output is the pages sorted by URL, so the test checks that a finding does
         /// not depend on what ran before it.
         /// </summary>
         [Fact]
@@ -276,7 +276,7 @@ namespace AnointedAutomation.A11yAudit.Tests
 
             byte[] inOrder = Output(names);
             byte[] reversed = Output(Reverse(names));
-            byte[] shuffled = Output(Shuffled(names, 20261210));
+            byte[] shuffled = Output(Shuffled(names));
 
             Assert.Equal(inOrder, reversed);
             Assert.Equal(inOrder, shuffled);
@@ -634,25 +634,16 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
         }
 
-        /// <summary>Shuffles the page names with a fixed seed, so the test is the same on every run.</summary>
-        /// <param name="values">The page names.</param>
-        /// <param name="seed">The seed of the shuffle.</param>
-        /// <returns>A new array in the shuffled order.</returns>
-        private static string[] Shuffled(string[] values, int seed)
+        /// <summary>Replays the original ten-page fixture order without depending on a runtime PRNG.</summary>
+        /// <param name="values">The ten page names in crawl order.</param>
+        /// <returns>The fixed permutation of all ten inputs.</returns>
+        private static string[] Shuffled(string[] values)
         {
-            string[] shuffled = new string[values.Length];
-            Array.Copy(values, shuffled, values.Length);
-
-            Random random = new Random(seed);
-            for (int i = shuffled.Length - 1; i > 0; i--)
+            return new string[]
             {
-                int j = random.Next(i + 1);
-                string swap = shuffled[i];
-                shuffled[i] = shuffled[j];
-                shuffled[j] = swap;
-            }
-
-            return shuffled;
+                values[5], values[8], values[9], values[6], values[2],
+                values[3], values[4], values[1], values[0], values[7]
+            };
         }
 
         /// <summary>One row of the coverage table.</summary>
