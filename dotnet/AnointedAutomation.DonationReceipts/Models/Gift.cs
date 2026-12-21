@@ -13,15 +13,6 @@ namespace AnointedAutomation.DonationReceipts
     {
         private readonly IReadOnlyList<GiftBenefit> _benefits;
 
-        /// <summary>Creates a gift with the specified id, kind, and benefits.</summary>
-        /// <param name="id">The caller's stable gift id. Not null or empty.</param>
-        /// <param name="kind">How the gift was given. <see cref="GiftKind.None"/> is rejected.</param>
-        /// <param name="benefits">What the donor received in return. The list is copied.</param>
-        public Gift(string id, GiftKind kind, IReadOnlyList<GiftBenefit> benefits)
-            : this(id, string.Empty, new DateOnly(2000, 1, 1), kind, null, "USD", null, NonCashCategory.None, null, benefits)
-        {
-        }
-
         /// <summary>Creates a gift.</summary>
         /// <param name="id">The caller's stable gift id. Not null or empty.</param>
         /// <param name="donorId">The id of the <see cref="Donor"/> the gift came from.</param>
