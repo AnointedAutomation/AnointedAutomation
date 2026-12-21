@@ -3,9 +3,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {
@@ -157,7 +158,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 throw;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth could not read the key directory at " + agent + ".", ex));
                 return WebBotAuthResult.DirectoryUnavailable("The key directory at " + agent + " could not be read: " + ex.Message, agent);
@@ -167,33 +168,48 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 return WebBotAuthResult.DirectoryUnavailable("The key directory at " + agent + " is unavailable or empty.", agent);
             }
 
-            WebBotAuthResult? failure = null;
-            foreach (WebBotAuthSignatureInput input in inputs)
+            return VerifyInputs(request, inputs, signatures, keySet, agent);
+        }
+
+        private WebBotAuthResult AcceptSignature(WebBotAuthSignatureInput input, WebBotAuthKey key, string agent, DateTimeOffset now, DateTimeOffset createdAt, string? expiresValue)
+        {
+            if (Options.ReplayGuardEnabled && _nonces != null)
             {
-                byte[]? signature;
-                if (!signatures.TryGetValue(input.Label, out signature))
+                string? nonce = input.Parameter("nonce");
+                if (nonce != null && nonce.Length > 0)
                 {
-                    if (failure == null)
+                    DateTimeOffset until = NonceRetention(now, createdAt, expiresValue);
+                    if (!_nonces.TryAccept(agent, key.Kid, nonce, until))
                     {
-                        failure = WebBotAuthResult.Invalid("Signature-Input labels '" + input.Label + "' but Signature has no such label.", null, agent);
+                        return WebBotAuthResult.Invalid("The nonce was already used; this is a replayed request.", key.Kid, agent);
                     }
-                    continue;
-                }
-                WebBotAuthResult result = VerifyOne(request, input, signature, keySet, agent);
-                if (result.verified)
-                {
-                    return result;
-                }
-                if (failure == null)
-                {
-                    failure = result;
                 }
             }
-            if (failure == null)
+            return WebBotAuthResult.Verified(key.Kid == null ? "unknown" : key.Kid, agent);
+        }
+
+        private static string InferAlgorithm(WebBotAuthKey key)
+        {
+            if (string.Equals(key.Kty, "EC", StringComparison.OrdinalIgnoreCase))
             {
-                return WebBotAuthResult.Invalid("No signature could be verified.", null, agent);
+                if (string.Equals(key.Crv, "P-256", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "ecdsa-p256-sha256";
+                }
+                if (string.Equals(key.Crv, "P-384", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "ecdsa-p384-sha384";
+                }
             }
-            return failure;
+            if (string.Equals(key.Kty, "RSA", StringComparison.OrdinalIgnoreCase))
+            {
+                return "rsa-v1_5-sha256";
+            }
+            if (string.Equals(key.Kty, "OKP", StringComparison.OrdinalIgnoreCase) && string.Equals(key.Crv, "Ed25519", StringComparison.OrdinalIgnoreCase))
+            {
+                return "ed25519";
+            }
+            return string.Empty;
         }
 
         private static void LogMalformed(string part, string? agent, string? keyId, Exception ex)
@@ -201,6 +217,14 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                 "Web Bot Auth could not parse " + part + " (agent " + (agent == null ? "none" : agent) + ", keyid " + (keyId == null ? "none" : keyId) + "); the request is malformed.",
                 ex));
+        }
+
+        private static WebBotAuthResult MissingKey(string? keyId, string agent)
+        {
+            return WebBotAuthResult.Invalid(
+                keyId == null ? "The key directory publishes no usable key." : "The key directory has no key '" + keyId + "'.",
+                keyId,
+                agent);
         }
 
         /// <summary>
@@ -211,6 +235,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// expiring in 2100 must not pin a guard slot for decades. When MaxSignatureAge is zero (the age check is
         /// off) the signer's expires is the only bound.
         /// </summary>
+
         private DateTimeOffset NonceRetention(DateTimeOffset now, DateTimeOffset createdAt, string? expiresValue)
         {
             DateTimeOffset until;
@@ -244,58 +269,37 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return key.Alg.Trim();
             }
-            if (string.Equals(key.Kty, "EC", StringComparison.OrdinalIgnoreCase))
-            {
-                if (string.Equals(key.Crv, "P-256", StringComparison.OrdinalIgnoreCase))
-                {
-                    return "ecdsa-p256-sha256";
-                }
-                if (string.Equals(key.Crv, "P-384", StringComparison.OrdinalIgnoreCase))
-                {
-                    return "ecdsa-p384-sha384";
-                }
-            }
-            if (string.Equals(key.Kty, "RSA", StringComparison.OrdinalIgnoreCase))
-            {
-                return "rsa-v1_5-sha256";
-            }
-            if (string.Equals(key.Kty, "OKP", StringComparison.OrdinalIgnoreCase) && string.Equals(key.Crv, "Ed25519", StringComparison.OrdinalIgnoreCase))
-            {
-                return "ed25519";
-            }
-            return string.Empty;
+            return InferAlgorithm(key);
         }
 
         private static WebBotAuthKey? SelectKey(WebBotAuthKeySet keySet, string? keyId)
         {
             if (!string.IsNullOrEmpty(keyId))
             {
-                foreach (WebBotAuthKey key in keySet.Keys)
-                {
-                    if (string.Equals(key.Kid, keyId, StringComparison.Ordinal))
-                    {
-                        return key;
-                    }
-                }
-                return null;
+                return keySet.Keys.FirstOrDefault(key => string.Equals(key.Kid, keyId, StringComparison.Ordinal));
             }
             return keySet.Keys.Count > 0 ? keySet.Keys[0] : null;
         }
 
-        private WebBotAuthResult VerifyOne(WebBotAuthRequest request, WebBotAuthSignatureInput input, byte[] signature, WebBotAuthKeySet keySet, string agent)
+        private static WebBotAuthResult? ValidateCoverage(WebBotAuthSignatureInput input, string agent)
         {
-            foreach (string required in RequiredComponents)
+            string? required = Array.Find(RequiredComponents, component => !input.Covers(component));
+            if (required != null)
             {
-                if (!input.Covers(required))
-                {
-                    return WebBotAuthResult.Invalid("The signature does not cover " + required + ", so it could be replayed against another target.", null, agent);
-                }
+                return WebBotAuthResult.Invalid("The signature does not cover " + required + ", so it could be replayed against another target.", null, agent);
             }
             string? tag = input.Parameter("tag");
             if (!string.Equals(tag, "web-bot-auth", StringComparison.OrdinalIgnoreCase))
             {
                 return WebBotAuthResult.Invalid("The signature must carry tag=\"web-bot-auth\"; this request names another signature use.", null, agent);
             }
+            return null;
+        }
+
+        private WebBotAuthResult? ValidateCreation(WebBotAuthSignatureInput input, string agent, out DateTimeOffset now, out DateTimeOffset createdAt)
+        {
+            now = default;
+            createdAt = default;
             string? createdValue = input.Parameter("created");
             if (string.IsNullOrEmpty(createdValue))
             {
@@ -306,8 +310,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return WebBotAuthResult.Malformed("The created parameter is not a Unix time.", agent);
             }
-            DateTimeOffset now = _clock();
-            DateTimeOffset createdAt = DateTimeOffset.FromUnixTimeSeconds(created);
+            now = _clock();
+            createdAt = DateTimeOffset.FromUnixTimeSeconds(created);
             if (createdAt > now + Options.ClockSkew)
             {
                 return WebBotAuthResult.Invalid("The signature was created in the future.", null, agent);
@@ -316,7 +320,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return WebBotAuthResult.Invalid("The signature is older than " + Options.MaxSignatureAge + ".", null, agent);
             }
-            string? expiresValue = input.Parameter("expires");
+            return null;
+        }
+
+        private WebBotAuthResult? ValidateExpiry(string? expiresValue, DateTimeOffset now, string agent)
+        {
             if (!string.IsNullOrEmpty(expiresValue))
             {
                 long expires;
@@ -329,15 +337,64 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     return WebBotAuthResult.Invalid("The signature has expired.", null, agent);
                 }
             }
+            return null;
+        }
+
+        private WebBotAuthResult VerifyInputs(WebBotAuthRequest request, IReadOnlyList<WebBotAuthSignatureInput> inputs, IReadOnlyDictionary<string, byte[]> signatures, WebBotAuthKeySet keySet, string agent)
+        {
+            WebBotAuthResult? failure = null;
+            foreach (WebBotAuthSignatureInput input in inputs)
+            {
+                byte[]? signature;
+                if (!signatures.TryGetValue(input.Label, out signature))
+                {
+                    if (failure == null)
+                    {
+                        failure = WebBotAuthResult.Invalid("Signature-Input labels '" + input.Label + "' but Signature has no such label.", null, agent);
+                    }
+                    continue;
+                }
+                WebBotAuthResult result = VerifyOne(request, input, signature, keySet, agent);
+                if (result.verified)
+                {
+                    return result;
+                }
+                if (failure == null)
+                {
+                    failure = result;
+                }
+            }
+            if (failure == null)
+            {
+                return WebBotAuthResult.Invalid("No signature could be verified.", null, agent);
+            }
+            return failure;
+        }
+
+        private WebBotAuthResult VerifyOne(WebBotAuthRequest request, WebBotAuthSignatureInput input, byte[] signature, WebBotAuthKeySet keySet, string agent)
+        {
+            WebBotAuthResult? failure = ValidateCoverage(input, agent);
+            if (failure != null)
+            {
+                return failure;
+            }
+            failure = ValidateCreation(input, agent, out DateTimeOffset now, out DateTimeOffset createdAt);
+            if (failure != null)
+            {
+                return failure;
+            }
+            string? expiresValue = input.Parameter("expires");
+            failure = ValidateExpiry(expiresValue, now, agent);
+            if (failure != null)
+            {
+                return failure;
+            }
 
             string? keyId = input.Parameter("keyid");
             WebBotAuthKey? key = SelectKey(keySet, keyId);
             if (key == null)
             {
-                return WebBotAuthResult.Invalid(
-                    keyId == null ? "The key directory publishes no usable key." : "The key directory has no key '" + keyId + "'.",
-                    keyId,
-                    agent);
+                return MissingKey(keyId, agent);
             }
             string algorithm = ResolveAlgorithm(input.Parameter("alg"), key);
             if (algorithm.Length == 0)
@@ -361,19 +418,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 WebBotAuthSignatureCheck check = verifier.Verify(algorithm, key, signatureBase, signature);
                 if (check == WebBotAuthSignatureCheck.Valid)
                 {
-                    if (Options.ReplayGuardEnabled && _nonces != null)
-                    {
-                        string? nonce = input.Parameter("nonce");
-                        if (nonce != null && nonce.Length > 0)
-                        {
-                            DateTimeOffset until = NonceRetention(now, createdAt, expiresValue);
-                            if (!_nonces.TryAccept(agent, key.Kid, nonce, until))
-                            {
-                                return WebBotAuthResult.Invalid("The nonce was already used; this is a replayed request.", key.Kid, agent);
-                            }
-                        }
-                    }
-                    return WebBotAuthResult.Verified(key.Kid == null ? "unknown" : key.Kid, agent);
+                    return AcceptSignature(input, key, agent, now, createdAt, expiresValue);
                 }
                 if (check == WebBotAuthSignatureCheck.Invalid)
                 {

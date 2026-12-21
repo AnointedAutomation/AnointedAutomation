@@ -97,7 +97,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             string[] lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            Assert.Equal(30, lines.Length);
+            Assert.Equal(31, lines.Length);
             Assert.StartsWith("align-down\t", lines[0], StringComparison.Ordinal);
             for (int i = 0; i < lines.Length; i++)
             {

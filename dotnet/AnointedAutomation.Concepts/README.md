@@ -50,13 +50,13 @@ Namespace: `AnointedAutomation.Concepts`
 | `Situation` | A description plus a list of `Circumstance`s. `With(Circumstance)` and `Has(Circumstance)`. |
 | `Circumstance` | Base class for circumstances, compared by `Name`. Built in: `Hunger`, `Thirst`, `Estrangement`, `Nakedness`, `Sickness`, `Imprisonment`, `Need`, `Means`, `Grievance`, `Enmity`, `Grief`, `Gladness`, `MortalPeril`. |
 | `LoveAction` | The result of a decision: `acts`, `Deed`, `Virtue`, `Reference`, `Exhortation`. |
-| `BehaviorNode` | Abstract node with `BehaviorResult Tick(Situation)`. |
+| `IBehaviorNode` | Abstract node with `BehaviorResult Tick(Situation)`. |
 | `Selector`, `Sequence` | Composite nodes. `Selector` returns the first child that succeeds; `Sequence` succeeds only if every child succeeds, in order. |
 | `Condition` | Leaf that tests the situation. `Condition.For(Circumstance)`, `And`, `Or`, `Not`. |
 | `Deed` | Leaf that always succeeds with a `LoveAction`. |
 | `BehaviorResult` | `succeeded` and `Action`, with `Succeed(LoveAction)` and `Fail()` factories. |
 
-To define your own kind of love, derive from `Love` and override `protected abstract BehaviorNode BuildBehavior()`:
+To define your own kind of love, derive from `Love` and override `protected abstract IBehaviorNode BuildBehavior()`:
 
 ```csharp
 using AnointedAutomation.Concepts;
@@ -68,7 +68,7 @@ public class Encouragement : Love
         kind = true;
     }
 
-    protected override BehaviorNode BuildBehavior()
+    protected override IBehaviorNode BuildBehavior()
     {
         return new Selector(
             new Sequence(
@@ -369,7 +369,7 @@ using AnointedAutomation.Concepts.Reasoning.Language;
 
 public interface ILanguageModel { string Name { get; } Task<string> Complete(string prompt, CancellationToken ct); }
 
-LanguageReasoner language = new LanguageReasoner(myModel, new InterpretationParser(), TimeProvider.System);
+LanguageReasoner language = new LanguageReasoner(myModel, TimeProvider.System);
 LanguageResult result = await language.Interpret(query, CancellationToken.None); // one model call
 Console.WriteLine(AnswerDescriber.Describe(result.Answer));
 ```
@@ -377,7 +377,7 @@ Console.WriteLine(AnswerDescriber.Describe(result.Answer));
 | Type | Description |
 |---|---|
 | `PromptComposer` | `Compose(Query)` gives deterministic English: the concept names, the Scripture the catalog ties to them, the context, and the exact JSON schema (`ReplySchema`) of the reply. It asks once for everything any consumer needs: classification, truth (`true`/`false`/`unknown`), confidence 0..1, explanation, scripture, candidate SinIds and suggested assertions. The prompt id is `prompt-` plus the first 16 hex digits of the SHA-256 of the text. |
-| `InterpretationParser` | Strict JSON parsing into an `Interpretation`. Malformed JSON, a missing, extra or repeated field, a truth outside the three values, a confidence outside [0,1], a scripture reference that fails `ScriptureReference.Parse` or its chapter bounds, or a SinId not in `SinCatalog` rejects the whole reply with `InterpretationRejected`, logged at Error with the full reply. A reply is never patched. |
+| `InterpretationParser` | Strict JSON parsing into an `Interpretation`. Malformed JSON, a missing, extra or repeated field, a truth outside the three values, a confidence outside [0,1], a scripture reference that fails `ScriptureReference.Parse` or its chapter bounds, or a SinId not in `SinCatalog` rejects the whole reply with `InterpretationRejectedException`, logged at Error with the full reply. A reply is never patched. |
 | `LanguageReasoner` | `Ask` returns the `Answer`; `Interpret` also returns the full `Interpretation` (candidate sins, suggested assertions) so later steps reuse it instead of paying for a second call. Provenance is `(Language, model.Name, now, Unverified, prompt id)`; an answer is never Verified, only the owner promotes an interpretation into a fact. |
 | `AnswerDescriber` | `Describe(Answer)` renders any answer, canon or language, as plain text: the question, the truth and confidence, the source, the reasoning steps, the facts used and the Scripture. |
 
@@ -404,7 +404,7 @@ FactPromotion promotion = await ledger.Promote(new OwnerScope(chatId), result.En
 
 ## Logging (3.0.0, breaking)
 
-This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. `new InterpretationParser()` no longer takes an `ILogger`, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Every rejected reply is logged at Error with the full reply; route those logs by subscribing to `LogMessage.LogAdded`.
+This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. `InterpretationParser.Parse` is static, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Every rejected reply is logged at Error with the full reply; route those logs by subscribing to `LogMessage.LogAdded`.
 
 ## Related packages
 

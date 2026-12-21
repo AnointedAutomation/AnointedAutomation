@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using AnointedAutomation.Concepts.Reasoning.Language.FreeText;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Concepts.Tests.Reasoning.Language.FreeText
@@ -75,7 +75,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language.FreeText
         {
             using LogStoreCapture capture = LogStoreCapture.Start();
 
-            InterpretationRejected rejected = Assert.Throws<InterpretationRejected>(() => new FreeTextAnswerParser().Parse(reply, "freetext-1", LanguageKit.ModelName));
+            InterpretationRejectedException rejected = Assert.Throws<InterpretationRejectedException>(() => FreeTextAnswerParser.Parse(reply, "freetext-1", LanguageKit.ModelName));
 
             Assert.Contains(expectedReason, rejected.Reason, StringComparison.Ordinal);
             Assert.Equal(reply, rejected.Reply);
@@ -85,7 +85,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language.FreeText
         [Fact]
         public void Parse_ValidReply_ReturnsEverything()
         {
-            FreeTextAnswer answer = new FreeTextAnswerParser().Parse(ValidReply, "freetext-1", LanguageKit.ModelName);
+            FreeTextAnswer answer = FreeTextAnswerParser.Parse(ValidReply, "freetext-1", LanguageKit.ModelName);
 
             Assert.Equal("God loved the world (John 3:16).", answer.Answer);
             Assert.Equal(TruthValue.True, answer.Verdict);
@@ -139,16 +139,16 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language.FreeText
         [Fact]
         public async Task Reasoner_InvalidReply_Throws()
         {
-            FreeTextReasoner reasoner = new FreeTextReasoner(new FakeStructuredModel("{}"), new FreeTextAnswerParser());
+            FreeTextReasoner reasoner = new FreeTextReasoner(new FakeStructuredModel("{}"));
 
-            await Assert.ThrowsAsync<InterpretationRejected>(() => reasoner.Ask(new FreeTextQuestion("Hi", AskMode.DreamAnalysis), CancellationToken.None));
+            await Assert.ThrowsAsync<InterpretationRejectedException>(() => reasoner.Ask(new FreeTextQuestion("Hi", AskMode.DreamAnalysis), CancellationToken.None));
         }
 
         [Fact]
         public async Task Reasoner_MakesOneSchemaCall_AndParsesIt()
         {
             FakeStructuredModel model = new FakeStructuredModel(ValidReply);
-            FreeTextReasoner reasoner = new FreeTextReasoner(model, new FreeTextAnswerParser());
+            FreeTextReasoner reasoner = new FreeTextReasoner(model);
             FreeTextQuestion question = new FreeTextQuestion("Does God love the world?", AskMode.BibleAnswer);
 
             FreeTextAnswer answer = await reasoner.Ask(question, CancellationToken.None);

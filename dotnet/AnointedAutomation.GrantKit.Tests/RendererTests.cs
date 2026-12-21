@@ -72,8 +72,7 @@ namespace AnointedAutomation.GrantKit.Tests
                     "organization",
                     "We serve.",
                     null,
-                    "mission-statement",
-                    null,
+                    ("mission-statement", null),
                     null,
                     null));
         }
@@ -83,7 +82,7 @@ namespace AnointedAutomation.GrantKit.Tests
         public void MappedField_BlankText_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new MappedField("mission", "organization", " ", null, null, null, null, null));
+                () => new MappedField("mission", "organization", " ", null, (null, null), null, null));
         }
 
         /// <summary>An invalid answer id is refused, as every id in the kit is.</summary>
@@ -91,7 +90,7 @@ namespace AnointedAutomation.GrantKit.Tests
         public void MappedField_InvalidAnswerId_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new MappedField("mission", "organization", "We serve.", null, "Mission Statement", 1, null, null));
+                () => new MappedField("mission", "organization", "We serve.", null, ("Mission Statement", 1), null, null));
         }
 
         /// <summary>A version without an answer id is refused, because no answer filled the field.</summary>
@@ -99,7 +98,7 @@ namespace AnointedAutomation.GrantKit.Tests
         public void MappedField_VersionWithoutAnswerId_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new MappedField("mission", "organization", "We serve.", null, null, 2, null, null));
+                () => new MappedField("mission", "organization", "We serve.", null, (null, 2), null, null));
         }
 
         /// <summary>A field id used twice in one report is refused, so a finding always names one field.</summary>
@@ -108,8 +107,8 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             List<MappedField> fields = new List<MappedField>
             {
-                new MappedField("mission", "organization", "We serve.", null, null, null, null, null),
-                new MappedField("mission", "organization", "We serve still.", null, null, null, null, null),
+                new MappedField("mission", "organization", "We serve.", null, (null, null), null, null),
+                new MappedField("mission", "organization", "We serve still.", null, (null, null), null, null),
             };
 
             Assert.Throws<ArgumentException>(
@@ -212,7 +211,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             List<MappedField> fields = new List<MappedField>(RendererFixture.Report().Fields)
             {
-                new MappedField("extra-field", "results", "Extra text", null, null, null, null, null),
+                new MappedField("extra-field", "results", "Extra text", null, (null, null), null, null),
             };
             MappedReport report = new MappedReport(
                 "foundation-annual",

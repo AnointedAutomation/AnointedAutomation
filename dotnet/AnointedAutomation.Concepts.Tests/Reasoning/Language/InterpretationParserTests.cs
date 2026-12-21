@@ -4,7 +4,7 @@
 using System.Linq;
 using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             var logger = LogStoreCapture.Start();
             string reply = LanguageKit.Golden(fixture);
 
-            InterpretationRejected rejected = Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser().Parse(reply, "prompt-x", LanguageKit.ModelName));
+            InterpretationRejectedException rejected = Assert.Throws<InterpretationRejectedException>(() => InterpretationParser.Parse(reply, "prompt-x", LanguageKit.ModelName));
 
             Assert.Equal(reply, rejected.Reply);
             Assert.DoesNotContain(reply, rejected.Message);
@@ -42,7 +42,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         public void Parse_ConfidenceBounds_Accepted(string value)
         {
 
-            Interpretation result = LanguageKit.Parser().Parse(LanguageKit.Golden("reply-valid.json").Replace("0.9", value), "prompt-x", LanguageKit.ModelName);
+            Interpretation result = InterpretationParser.Parse(LanguageKit.Golden("reply-valid.json").Replace("0.9", value), "prompt-x", LanguageKit.ModelName);
 
             Assert.Equal(double.Parse(value, System.Globalization.CultureInfo.InvariantCulture), result.Confidence);
         }
@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             string valid = LanguageKit.Golden("reply-valid.json");
             Assert.Contains(find, valid);
 
-            Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser().Parse(valid.Replace(find, replace), "prompt-x", LanguageKit.ModelName));
+            Assert.Throws<InterpretationRejectedException>(() => InterpretationParser.Parse(valid.Replace(find, replace), "prompt-x", LanguageKit.ModelName));
             Assert.Single(logger.Entries);
         }
 
@@ -88,7 +88,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             // A dynamic local carries the possibly null theory value to the non-nullable parameter.
             dynamic? blank = reply;
 
-            Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser().Parse(blank, "prompt-x", LanguageKit.ModelName));
+            Assert.Throws<InterpretationRejectedException>(() => InterpretationParser.Parse(blank, "prompt-x", LanguageKit.ModelName));
             Assert.Single(logger.Entries);
         }
 
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         public void Parse_OtherTruths_Accepted(string find, string replace, TruthValue expected)
         {
 
-            Interpretation result = LanguageKit.Parser().Parse(LanguageKit.Golden("reply-valid.json").Replace(find, replace), "prompt-x", LanguageKit.ModelName);
+            Interpretation result = InterpretationParser.Parse(LanguageKit.Golden("reply-valid.json").Replace(find, replace), "prompt-x", LanguageKit.ModelName);
 
             Assert.Equal(expected, result.Truth);
         }
@@ -107,7 +107,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         {
             var logger = LogStoreCapture.Start();
 
-            Interpretation result = LanguageKit.Parser().Parse(LanguageKit.Golden("reply-valid.json"), "prompt-x", LanguageKit.ModelName);
+            Interpretation result = InterpretationParser.Parse(LanguageKit.Golden("reply-valid.json"), "prompt-x", LanguageKit.ModelName);
 
             Assert.Equal(TruthValue.True, result.Truth);
             Assert.Equal(0.9, result.Confidence);

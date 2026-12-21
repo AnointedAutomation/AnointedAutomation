@@ -11,7 +11,7 @@ using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.BotDefense;
 using AnointedAutomation.APIMiddleware.Utility;
 using AnointedAutomation.APIMiddlewares.Tests.Security;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -22,139 +22,214 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 {
     [Collection("Sequential")]
-    public class BotDefenseMiddlewareTests : IDisposable
+    public sealed class BotDefenseMiddlewareTests : IDisposable
     {
+        private readonly FakeCrawlerVerifier _crawlers = new FakeCrawlerVerifier();
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
 
-        private sealed class FakeCrawlerVerifier : ICrawlerVerifier
-        {
-            public bool Result;
-            public int Calls;
-            public IReadOnlyList<string>? LastSuffixes;
-
-            public Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
-            {
-                Calls++;
-                LastSuffixes = hostSuffixes;
-                return Task.FromResult(Result);
-            }
-        }
-
-        private sealed class ThrowingBanStore : IBanStore
-        {
-
-            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
-            {
-                throw new InvalidOperationException("store down");
-            }
-            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
-            {
-                throw new InvalidOperationException("store down");
-            }
-
-            public Task UnbanAsync(string ip, CancellationToken cancellationToken)
-            {
-                throw new InvalidOperationException("store down");
-            }
-        }
-
-        private sealed class StoreDownException : Exception
-        {
-            public StoreDownException(string message) : base(message)
-            {
-            }
-        }
-
-        /// <summary>
-        /// A store that throws a plain custom exception (not one of the historically expected store failure types) to
-        /// prove the middleware catches arbitrary store exceptions per the IBanStore contract instead of letting them
-        /// escape and 500 the request.
-        /// </summary>
-        private sealed class ThrowingCustomStore : IBanStore
-        {
-            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
-            {
-                throw new StoreDownException("store down");
-            }
-            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
-            {
-                throw new StoreDownException("store down");
-            }
-            public Task UnbanAsync(string ip, CancellationToken cancellationToken)
-            {
-                throw new StoreDownException("store down");
-            }
-        }
-
         private DateTimeOffset _now = new DateTimeOffset(2026, 11, 2, 12, 0, 0, TimeSpan.Zero);
-        private readonly FakeCrawlerVerifier _crawlers = new FakeCrawlerVerifier();
 
         public BotDefenseMiddlewareTests()
         {
         }
 
-        public void Dispose()
+        /// <summary>
+        /// Asking the middleware to ban a private, carrier-grade NAT, loopback, or unknown address returns false, never
+        /// touches the ban store, and writes one warning that the ban was refused and which address was named. This
+        /// stops a forged client address from writing a ban against the operator's own gateway, proxy, or the site's
+        /// own health checks, which would take real visitors offline while leaving the attacker free.
+        /// </summary>
+        [Theory]
+        [InlineData("10.1.2.3")]
+        [InlineData("100.64.0.5")]
+        [InlineData("127.0.0.1")]
+        [InlineData(ApiUtility.UnknownClientIp)]
+        public async Task BanAsync_RefusesNonPublicOrUnknownAddressAndLogsRefusal(string ip)
         {
+            CountingBanStore store = new CountingBanStore();
+            BotDefenseMiddleware middleware = Build(On(), store, () => { });
+            BanRecord record = new BanRecord { Ip = ip, Reason = "honeypot path /wp-admin", Category = BanCategory.Honeypot };
+
+            bool banned = await middleware.BanAsync(ip, record);
+
+            Assert.False(banned);
+            Assert.Equal(0, store.BanCalls);
+            Assert.Empty(store.Banned);
+            LogMessage log = _logs.Get().Single();
+            Assert.Equal(MessageType.Warning, log.messageType);
+            Assert.Contains("refused to ban", log.Message);
+            Assert.Contains(ip, log.Message);
         }
 
-        private BotDefenseMiddleware Build(BotDefenseOptions options, IBanStore bans, Action onNext, Func<int, int> random)
+        /// <summary>
+        /// A ban for an ordinary public address reports success, reaches the store exactly once with that address, and
+        /// writes no warning. The refusal above must not swallow real bans: an attacker hammering the honeypot has to
+        /// stay blocked, and the absence of a warning keeps the logs meaningful for genuine mistakes.
+        /// </summary>
+        [Fact]
+        public async Task BanAsync_WritesAPublicAddressToTheStore()
         {
-            return new BotDefenseMiddleware(
-                context => { onNext(); return Task.CompletedTask; },
-                Options.Create(options),
-                bans,
-                _crawlers,
-                new FixedWindowRateLimiter(() => _now),
-                random);
-        }
+            CountingBanStore store = new CountingBanStore();
+            BotDefenseMiddleware middleware = Build(On(), store, () => { });
+            BanRecord record = new BanRecord { Ip = "203.0.113.9", Reason = "honeypot path /wp-admin", Category = BanCategory.Honeypot };
 
-        private BotDefenseMiddleware Build(BotDefenseOptions options, IBanStore bans, Action onNext)
-        {
-            return new BotDefenseMiddleware(
-                context => { onNext(); return Task.CompletedTask; },
-                Options.Create(options),
-                bans,
-                _crawlers,
-                new FixedWindowRateLimiter(() => _now));
-        }
+            Assert.True(await middleware.BanAsync("203.0.113.9", record));
 
-        private static DefaultHttpContext Request(string peer, string path, string? userAgent = null, string method = "GET")
-        {
-            DefaultHttpContext http = new DefaultHttpContext();
-            http.Connection.RemoteIpAddress = IPAddress.Parse(peer);
-            http.Request.Path = path;
-            http.Request.Method = method;
-            if (userAgent != null)
-            {
-                http.Request.Headers["User-Agent"] = userAgent;
-            }
-            return http;
-        }
-
-        private static BotDefenseOptions On()
-        {
-            return new BotDefenseOptions { Enabled = true };
-        }
-
-        private InMemoryBanStore NewStore()
-        {
-            return new InMemoryBanStore(() => _now);
+            Assert.Equal(1, store.BanCalls);
+            Assert.Equal("203.0.113.9", Assert.Single(store.Banned));
+            Assert.Empty(_logs.Get());
         }
 
         [Fact]
-        public async Task OffByDefault_PassesEverything()
+        public async Task BanStoreCustomExceptionReadFailure_LogsErrorAndFollowsSetting()
         {
-            Assert.False(new BotDefenseOptions().Enabled);
-            Assert.False(new BotDefenseOptions().HoneypotPaths.Enabled);
-            Assert.False(new BotDefenseOptions().UserAgent.Enabled);
-            Assert.False(new BotDefenseOptions().RateLimit.Enabled);
-            int next = 0;
-            BotDefenseOptions options = new BotDefenseOptions();
+            BotDefenseOptions options = On();
             options.HoneypotPaths.Enabled = true;
             options.HoneypotPaths.WordPress = true;
             options.HoneypotPaths.Php = true;
-            await Build(options, NewStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/wp-admin"));
+            int next = 0;
+            await Build(options, new ThrowingCustomStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/ok"));
             Assert.Equal(1, next);
+            LogMessage log = _logs.Get().Single();
+            Assert.Equal(MessageType.Error, log.messageType);
+            Assert.Contains("StoreDownException", log.ExceptionType);
+
+            options.BlockWhenBanStoreFails = true;
+            DefaultHttpContext blocked = Request("198.51.100.1", "/ok");
+            await Build(options, new ThrowingCustomStore(), () => next++).InvokeAsync(blocked);
+            Assert.Equal(503, blocked.Response.StatusCode);
+            Assert.Equal(1, next);
+        }
+
+        [Fact]
+        public async Task BanStoreCustomExceptionWriteFailure_LogsErrorButStillAnswersHoneypot()
+        {
+            BotDefenseOptions options = On();
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
+            options.BlockWhenBanStoreFails = false;
+            DefaultHttpContext http = Request("198.51.100.1", "/wp-admin");
+            await Build(options, new ThrowingCustomStore(), () => { }).InvokeAsync(http);
+            Assert.Equal(403, http.Response.StatusCode);
+            List<LogMessage> logs = _logs.Get().ToList();
+            Assert.Contains(logs, l => l.messageType == MessageType.Error && l.Message != null && l.Message.Contains("not banned"));
+            Assert.Contains(logs, l => l.messageType == MessageType.Warning);
+        }
+
+        [Fact]
+        public async Task BanStoreReadFailure_LogsErrorAndFollowsSetting()
+        {
+            BotDefenseOptions options = On();
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
+            int next = 0;
+            await Build(options, new ThrowingBanStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/ok"));
+            Assert.Equal(1, next);
+            LogMessage log = _logs.Get().Single();
+            Assert.Equal(MessageType.Error, log.messageType);
+            Assert.Contains("InvalidOperationException", log.ExceptionType);
+
+            options.BlockWhenBanStoreFails = true;
+            DefaultHttpContext blocked = Request("198.51.100.1", "/ok");
+            await Build(options, new ThrowingBanStore(), () => next++).InvokeAsync(blocked);
+            Assert.Equal(503, blocked.Response.StatusCode);
+            Assert.Equal(1, next);
+        }
+
+        [Fact]
+        public async Task BanStoreWriteFailure_LogsErrorButStillAnswersHoneypot()
+        {
+            BotDefenseOptions options = On();
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
+            options.BlockWhenBanStoreFails = false;
+            ThrowingWriteStore store = new ThrowingWriteStore();
+            DefaultHttpContext http = Request("198.51.100.1", "/wp-admin");
+            await Build(options, store, () => { }).InvokeAsync(http);
+            Assert.Equal(403, http.Response.StatusCode);
+            List<LogMessage> logs = _logs.Get().ToList();
+            Assert.Contains(logs, l => l.messageType == MessageType.Error && l.Message != null && l.Message.Contains("not banned"));
+            Assert.Contains(logs, l => l.messageType == MessageType.Warning);
+        }
+
+        [Fact]
+        public async Task Ban_ExpiresAfterConfiguredDuration()
+        {
+            BotDefenseOptions options = On();
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
+            options.HoneypotPaths.BanDuration = TimeSpan.FromMinutes(10);
+            int next = 0;
+            BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
+            await middleware.InvokeAsync(Request("198.51.100.1", "/wp-admin"));
+            _now = _now.AddMinutes(9);
+            await middleware.InvokeAsync(Request("198.51.100.1", "/ok"));
+            Assert.Equal(0, next);
+            _now = _now.AddMinutes(2);
+            await middleware.InvokeAsync(Request("198.51.100.1", "/ok"));
+            Assert.Equal(1, next);
+        }
+
+        [Fact]
+        public async Task ConfigurationBinding_AppendsHoneypotListsAndReplacesCrawlers()
+        {
+            Microsoft.Extensions.Configuration.IConfiguration config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    { "BotDefense:Enabled", "true" },
+                    { "BotDefense:HoneypotPaths:Enabled", "true" },
+                    { "BotDefense:HoneypotPaths:Paths:0", "/only" },
+                    { "BotDefense:HoneypotPaths:FileNames:0", "x.cfg" },
+                    { "BotDefense:HoneypotPaths:Exclude:0", "/only/ok" },
+                    { "BotDefense:UserAgent:GoodCrawlers:0:Name", "Mine" },
+                    { "BotDefense:UserAgent:GoodCrawlers:0:UserAgentFragment", "MyBot" },
+                    { "BotDefense:UserAgent:GoodCrawlers:0:HostSuffixes:0", ".mine.example" }
+                })
+                .Build();
+            ServiceCollection services = new ServiceCollection();
+            services.AddBotDefense(config.GetSection("BotDefense"));
+            BotDefenseOptions bound = services.BuildServiceProvider().GetRequiredService<IOptions<BotDefenseOptions>>().Value;
+            Assert.Equal(new string[] { "/only" }, bound.HoneypotPaths.Paths.ToArray());
+            Assert.Equal(new string[] { "x.cfg" }, bound.HoneypotPaths.FileNames.ToArray());
+            Assert.Equal(new string[] { "/only/ok" }, bound.HoneypotPaths.Exclude.ToArray());
+            Assert.True(bound.HoneypotPaths.Secrets);
+            Assert.False(bound.HoneypotPaths.WordPress);
+            Assert.Equal("Mine", bound.UserAgent.ResolveGoodCrawlers().Single().Name);
+        }
+
+        [Fact]
+        public async Task ConfiguredHoneypotListsAreAddedToCategories_AndConfiguredCrawlersReplaceDefaults()
+        {
+            BotDefenseOptions options = On();
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.Paths.Add("/only-this");
+            options.HoneypotPaths.FileNames.Add("secret.txt");
+            int next = 0;
+            BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
+            await middleware.InvokeAsync(Request("198.51.100.1", "/wp-admin"));
+            Assert.Equal(1, next);
+            DefaultHttpContext envHit = Request("198.51.100.4", "/.env");
+            await middleware.InvokeAsync(envHit);
+            Assert.Equal(403, envHit.Response.StatusCode);
+            DefaultHttpContext hit = Request("198.51.100.2", "/only-this");
+            await middleware.InvokeAsync(hit);
+            Assert.Equal(403, hit.Response.StatusCode);
+            DefaultHttpContext fileHit = Request("198.51.100.3", "/x/secret.txt");
+            await middleware.InvokeAsync(fileHit);
+            Assert.Equal(403, fileHit.Response.StatusCode);
+
+            BotDefenseOptions defaults = On();
+            Assert.Equal(5, defaults.UserAgent.ResolveGoodCrawlers().Count);
+            defaults.UserAgent.GoodCrawlers.Add(new GoodCrawler { Name = "Mine", UserAgentFragment = "MyBot", HostSuffixes = new List<string> { ".mine.example" } });
+            Assert.Single(defaults.UserAgent.ResolveGoodCrawlers());
+        }
+
+        public void Dispose()
+        {
         }
 
         [Fact]
@@ -163,6 +238,108 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             int next = 0;
             await Build(On(), NewStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/wp-admin", "sqlmap"));
             Assert.Equal(1, next);
+        }
+
+        [Fact]
+        public async Task ExemptPath_SkipsEveryRule()
+        {
+            BotDefenseOptions options = On();
+            options.ExemptPaths.Add("/health");
+            options.UserAgent.Enabled = true;
+            options.UserAgent.BlockEmpty = true;
+            int next = 0;
+            await Build(options, NewStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/health"));
+            Assert.Equal(1, next);
+        }
+
+        [Fact]
+        public void Extensions_HostBanStoreWinsAndInvalidOptionsThrow()
+        {
+            ThrowingBanStore custom = new ThrowingBanStore();
+            ServiceCollection services = new ServiceCollection();
+            services.AddSingleton<IBanStore>(custom);
+            services.AddBotDefense(options =>
+            {
+                options.Enabled = true;
+                options.RateLimit.Enabled = true;
+            });
+            ServiceProvider provider = services.BuildServiceProvider();
+            Assert.Same(custom, provider.GetRequiredService<IBanStore>());
+            Assert.Throws<InvalidOperationException>(() => new ApplicationBuilder(provider).UseBotDefense());
+        }
+
+        [Fact]
+        public void Extensions_RegisterAndBuildPipeline()
+        {
+            ServiceCollection services = new ServiceCollection();
+            services.AddBotDefense(options =>
+            {
+                options.Enabled = true;
+                options.HoneypotPaths.Enabled = true;
+                options.HoneypotPaths.WordPress = true;
+                options.HoneypotPaths.Php = true;
+            });
+            ServiceProvider provider = services.BuildServiceProvider();
+            Assert.IsType<InMemoryBanStore>(provider.GetRequiredService<IBanStore>());
+            Assert.NotNull(new ApplicationBuilder(provider).UseBotDefense());
+        }
+
+        [Fact]
+        public async Task ForwardedFor_OnlyHonoredFromTrustedProxyForBansAndLimits()
+        {
+            BotDefenseOptions options = On();
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
+            options.ClientIp.TrustedProxies.Add("10.0.0.0/8");
+            InMemoryBanStore bans = NewStore();
+            int next = 0;
+            BotDefenseMiddleware middleware = Build(options, bans, () => next++);
+            DefaultHttpContext viaProxy = Request("10.0.0.4", "/wp-admin");
+            viaProxy.Request.Headers["X-Forwarded-For"] = "203.0.113.50";
+            await middleware.InvokeAsync(viaProxy);
+            Assert.NotNull(await bans.GetBanAsync("203.0.113.50", CancellationToken.None));
+            Assert.Null(await bans.GetBanAsync("10.0.0.4", CancellationToken.None));
+
+            DefaultHttpContext forged = Request("198.51.100.9", "/wp-admin");
+            forged.Request.Headers["X-Forwarded-For"] = "203.0.113.99";
+            await middleware.InvokeAsync(forged);
+            Assert.NotNull(await bans.GetBanAsync("198.51.100.9", CancellationToken.None));
+            Assert.Null(await bans.GetBanAsync("203.0.113.99", CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task GoodCrawler_SpoofedIsBlockedAndLogged()
+        {
+            _crawlers.Result = false;
+            BotDefenseOptions options = On();
+            options.UserAgent.Enabled = true;
+            int next = 0;
+            DefaultHttpContext http = Request("198.51.100.1", "/x", "Mozilla/5.0 (compatible; bingbot/2.0)");
+            await Build(options, NewStore(), () => next++).InvokeAsync(http);
+            Assert.Equal(403, http.Response.StatusCode);
+            Assert.Equal(0, next);
+            LogMessage log = _logs.Get().Single();
+            Assert.Contains("spoofed crawler", log.Message);
+            Assert.Contains("198.51.100.1", log.Message);
+        }
+
+        [Fact]
+        public async Task GoodCrawler_VerifiedPassesEvenOnHoneypotAndBadRules()
+        {
+            _crawlers.Result = true;
+            BotDefenseOptions options = On();
+            options.UserAgent.Enabled = true;
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
+            int next = 0;
+            await Build(options, NewStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/wp-admin", "Mozilla/5.0 (compatible; Googlebot/2.1)"));
+            Assert.Equal(1, next);
+            Assert.Equal(1, _crawlers.Calls);
+            Assert.NotNull(_crawlers.LastSuffixes);
+            Assert.Contains(".googlebot.com", _crawlers.LastSuffixes);
+            Assert.Empty(_logs.Get());
         }
 
         [Theory]
@@ -197,7 +374,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             await middleware.InvokeAsync(second);
             Assert.Equal(403, second.Response.StatusCode);
             Assert.Equal(0, next);
-            Assert.Contains("banned", _logs.Get().Last().Message);
+            Assert.Contains("banned", _logs.Get()[^1].Message);
 
             // Another IP is unaffected.
             await middleware.InvokeAsync(Request("198.51.100.2", "/api/products"));
@@ -251,116 +428,77 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         }
 
         [Fact]
-        public async Task Ban_ExpiresAfterConfiguredDuration()
+        public void HostMatches_RequiresLabelBoundary()
+        {
+            Assert.True(ReverseDnsCrawlerVerifier.HostMatches("crawl-66-249-66-1.googlebot.com", new string[] { ".googlebot.com" }));
+            Assert.True(ReverseDnsCrawlerVerifier.HostMatches("CRAWL.GOOGLEBOT.COM", new string[] { "googlebot.com" }));
+            Assert.False(ReverseDnsCrawlerVerifier.HostMatches("evilgooglebot.com", new string[] { ".googlebot.com" }));
+            Assert.False(ReverseDnsCrawlerVerifier.HostMatches("googlebot.com.evil.example", new string[] { ".googlebot.com" }));
+        }
+
+        [Fact]
+        public async Task InMemoryBanStore_ExtendsAndUnbans()
+        {
+            InMemoryBanStore store = NewStore();
+            await store.BanAsync("1.1.1.1", "a", BanCategory.Manual, null, null, TimeSpan.FromMinutes(10), CancellationToken.None);
+            await store.BanAsync("1.1.1.1", "b", BanCategory.Manual, null, null, TimeSpan.FromMinutes(1), CancellationToken.None);
+            _now = _now.AddMinutes(5);
+            BanRecord? record = await store.GetBanAsync("1.1.1.1", CancellationToken.None);
+            Assert.NotNull(record);
+            Assert.NotNull(record);
+            await store.UnbanAsync("1.1.1.1", CancellationToken.None);
+            Assert.Null(await store.GetBanAsync("1.1.1.1", CancellationToken.None));
+            Assert.Equal(0, store.Count);
+        }
+
+        [Fact]
+        public async Task MappedIpv4Peer_SharesBanKeyWithPlainIpv4AndVerifiesAsCrawler()
         {
             BotDefenseOptions options = On();
             options.HoneypotPaths.Enabled = true;
             options.HoneypotPaths.WordPress = true;
             options.HoneypotPaths.Php = true;
-            options.HoneypotPaths.BanDuration = TimeSpan.FromMinutes(10);
+            InMemoryBanStore bans = NewStore();
             int next = 0;
-            BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
-            await middleware.InvokeAsync(Request("198.51.100.1", "/wp-admin"));
-            _now = _now.AddMinutes(9);
-            await middleware.InvokeAsync(Request("198.51.100.1", "/ok"));
-            Assert.Equal(0, next);
-            _now = _now.AddMinutes(2);
-            await middleware.InvokeAsync(Request("198.51.100.1", "/ok"));
-            Assert.Equal(1, next);
+            BotDefenseMiddleware middleware = Build(options, bans, () => next++);
+            await middleware.InvokeAsync(Request("::ffff:198.51.100.1", "/wp-admin"));
+            Assert.NotNull(await bans.GetBanAsync("198.51.100.1", CancellationToken.None));
+            DefaultHttpContext plain = Request("198.51.100.1", "/ok");
+            await middleware.InvokeAsync(plain);
+            Assert.Equal(403, plain.Response.StatusCode);
         }
 
         [Fact]
-        public async Task ExemptPath_SkipsEveryRule()
+        public async Task OffByDefault_PassesEverything()
         {
-            BotDefenseOptions options = On();
-            options.ExemptPaths.Add("/health");
-            options.UserAgent.Enabled = true;
-            options.UserAgent.BlockEmpty = true;
+            Assert.False(new BotDefenseOptions().Enabled);
+            Assert.False(new BotDefenseOptions().HoneypotPaths.Enabled);
+            Assert.False(new BotDefenseOptions().UserAgent.Enabled);
+            Assert.False(new BotDefenseOptions().RateLimit.Enabled);
             int next = 0;
-            await Build(options, NewStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/health"));
-            Assert.Equal(1, next);
-        }
-
-        [Theory]
-        [InlineData("sqlmap/1.7")]
-        [InlineData("Mozilla/5.0 (compatible; Nikto/2.1.6)")]
-        [InlineData("Nmap Scripting Engine")]
-        public async Task UserAgent_KnownBadIsBlocked(string userAgent)
-        {
-            BotDefenseOptions options = On();
-            options.UserAgent.Enabled = true;
-            int next = 0;
-            DefaultHttpContext http = Request("198.51.100.1", "/x", userAgent);
-            await Build(options, NewStore(), () => next++).InvokeAsync(http);
-            Assert.Equal(403, http.Response.StatusCode);
-            Assert.Equal(0, next);
-            Assert.Contains("bad bot", _logs.Get().Single().Message);
-        }
-
-        [Fact]
-        public async Task UserAgent_CustomFragmentEmptyAndNormalBrowsers()
-        {
-            BotDefenseOptions options = On();
-            options.UserAgent.Enabled = true;
-            options.UserAgent.BlockEmpty = true;
-            options.UserAgent.BlockedFragments.Add("EvilScraper");
-            int next = 0;
-            BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
-            DefaultHttpContext custom = Request("198.51.100.1", "/x", "xx evilscraper xx");
-            await middleware.InvokeAsync(custom);
-            Assert.Equal(403, custom.Response.StatusCode);
-            DefaultHttpContext empty = Request("198.51.100.1", "/x");
-            await middleware.InvokeAsync(empty);
-            Assert.Equal(403, empty.Response.StatusCode);
-            await middleware.InvokeAsync(Request("198.51.100.1", "/x", "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0"));
-            await middleware.InvokeAsync(Request("198.51.100.1", "/x", "curl/8.5.0"));
-            Assert.Equal(2, next);
-        }
-
-        [Fact]
-        public async Task UserAgent_EmptyAllowedWhenNotConfigured_AndKnownBadCanBeDisabled()
-        {
-            BotDefenseOptions options = On();
-            options.UserAgent.Enabled = true;
-            options.UserAgent.BlockKnownBad = false;
-            int next = 0;
-            BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
-            await middleware.InvokeAsync(Request("198.51.100.1", "/x"));
-            await middleware.InvokeAsync(Request("198.51.100.1", "/x", "sqlmap"));
-            Assert.Equal(2, next);
-        }
-
-        [Fact]
-        public async Task GoodCrawler_VerifiedPassesEvenOnHoneypotAndBadRules()
-        {
-            _crawlers.Result = true;
-            BotDefenseOptions options = On();
-            options.UserAgent.Enabled = true;
+            BotDefenseOptions options = new BotDefenseOptions();
             options.HoneypotPaths.Enabled = true;
             options.HoneypotPaths.WordPress = true;
             options.HoneypotPaths.Php = true;
-            int next = 0;
-            await Build(options, NewStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/wp-admin", "Mozilla/5.0 (compatible; Googlebot/2.1)"));
+            await Build(options, NewStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/wp-admin"));
             Assert.Equal(1, next);
-            Assert.NotNull(_crawlers.LastSuffixes);
-            Assert.Contains(".googlebot.com", _crawlers.LastSuffixes);
-            Assert.Empty(_logs.Get());
         }
 
         [Fact]
-        public async Task GoodCrawler_SpoofedIsBlockedAndLogged()
+        public async Task RateLimit_LongestRoutePrefixWins()
         {
-            _crawlers.Result = false;
             BotDefenseOptions options = On();
-            options.UserAgent.Enabled = true;
+            options.RateLimit.Enabled = true;
+            options.RateLimit.Routes.Add(new RouteRateLimit { PathPrefix = "/api", Limit = 100, Window = TimeSpan.FromMinutes(1) });
+            options.RateLimit.Routes.Add(new RouteRateLimit { PathPrefix = "/api/search", Limit = 1, Window = TimeSpan.FromMinutes(1) });
             int next = 0;
-            DefaultHttpContext http = Request("198.51.100.1", "/x", "Mozilla/5.0 (compatible; bingbot/2.0)");
-            await Build(options, NewStore(), () => next++).InvokeAsync(http);
-            Assert.Equal(403, http.Response.StatusCode);
-            Assert.Equal(0, next);
-            LogMessage log = _logs.Get().Single();
-            Assert.Contains("spoofed crawler", log.Message);
-            Assert.Contains("198.51.100.1", log.Message);
+            BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
+            await middleware.InvokeAsync(Request("198.51.100.1", "/api/search"));
+            DefaultHttpContext second = Request("198.51.100.1", "/api/search");
+            await middleware.InvokeAsync(second);
+            Assert.Equal(429, second.Response.StatusCode);
+            await middleware.InvokeAsync(Request("198.51.100.1", "/api/other"));
+            Assert.Equal(2, next);
         }
 
         [Fact]
@@ -413,207 +551,124 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         }
 
         [Fact]
-        public async Task RateLimit_LongestRoutePrefixWins()
+        public async Task ReverseDnsVerifier_CacheStaysBounded()
+        {
+            ReverseDnsCrawlerVerifier verifier = new ReverseDnsCrawlerVerifier(TimeSpan.FromHours(1), () => _now, FakeDnsFail());
+            for (int i = 0; i < ReverseDnsCrawlerVerifier.MaxCacheEntries + 500; i++)
+            {
+                await verifier.VerifyAsync(new IPAddress(new byte[] { 10, (byte)(i >> 16), (byte)(i >> 8), (byte)i }), new string[] { ".googlebot.com" }, CancellationToken.None);
+            }
+            Assert.True(verifier.CacheCount <= ReverseDnsCrawlerVerifier.MaxCacheEntries);
+            // Once entries expire, space is reclaimed.
+            _now = _now.AddHours(2);
+            _now = _now.AddMinutes(2);
+            await verifier.VerifyAsync(IPAddress.Parse("192.0.2.77"), new string[] { ".googlebot.com" }, CancellationToken.None);
+            Assert.True(verifier.CacheCount < ReverseDnsCrawlerVerifier.MaxCacheEntries);
+        }
+
+        [Fact]
+        public async Task ReverseDnsVerifier_ConfirmsForwardAndReverseAndCaches()
+        {
+            Dictionary<string, IPHostEntry> table = new Dictionary<string, IPHostEntry>
+            {
+                { "66.249.66.1", new IPHostEntry { HostName = "crawl-66-249-66-1.googlebot.com." } },
+                { "crawl-66-249-66-1.googlebot.com", new IPHostEntry { HostName = "crawl-66-249-66-1.googlebot.com", AddressList = new IPAddress[] { IPAddress.Parse("66.249.66.1") } } }
+            };
+            List<string> calls = new List<string>();
+            ReverseDnsCrawlerVerifier verifier = new ReverseDnsCrawlerVerifier(TimeSpan.FromHours(1), () => _now, FakeDns(table, calls));
+            Assert.True(await verifier.VerifyAsync(IPAddress.Parse("66.249.66.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
+            Assert.True(await verifier.VerifyAsync(IPAddress.Parse("66.249.66.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
+            Assert.Equal(2, calls.Count);
+            _now = _now.AddHours(2);
+            Assert.True(await verifier.VerifyAsync(IPAddress.Parse("66.249.66.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
+            Assert.Equal(4, calls.Count);
+        }
+
+        [Fact]
+        public async Task ReverseDnsVerifier_DnsFailureLogsWarningWithExceptionAndIsUnverified()
+        {
+            ReverseDnsCrawlerVerifier verifier = new ReverseDnsCrawlerVerifier(TimeSpan.FromHours(1), () => _now, FakeDns(new Dictionary<string, IPHostEntry>(), new List<string>()));
+            Assert.False(await verifier.VerifyAsync(IPAddress.Parse("192.0.2.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
+            LogMessage log = _logs.Get().Single();
+            Assert.Equal(MessageType.Warning, log.messageType);
+            Assert.Contains("SocketException", log.ExceptionType);
+        }
+
+        [Fact]
+        public async Task ReverseDnsVerifier_MappedPeerAndMappedForwardResultsStillVerify()
+        {
+            Dictionary<string, IPHostEntry> table = new Dictionary<string, IPHostEntry>
+            {
+                { "66.249.66.1", new IPHostEntry { HostName = "crawl.googlebot.com" } },
+                { "crawl.googlebot.com", new IPHostEntry { HostName = "crawl.googlebot.com", AddressList = new IPAddress[] { IPAddress.Parse("::ffff:66.249.66.1") } } }
+            };
+            ReverseDnsCrawlerVerifier verifier = new ReverseDnsCrawlerVerifier(TimeSpan.FromHours(1), () => _now, FakeDns(table, new List<string>()));
+            Assert.True(await verifier.VerifyAsync(IPAddress.Parse("::ffff:66.249.66.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
+            Assert.True(await verifier.VerifyAsync(IPAddress.Parse("66.249.66.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task ReverseDnsVerifier_RejectsWrongSuffixAndForwardMismatch()
+        {
+            Dictionary<string, IPHostEntry> table = new Dictionary<string, IPHostEntry>
+            {
+                { "198.51.100.1", new IPHostEntry { HostName = "bot.evil.example" } },
+                { "198.51.100.2", new IPHostEntry { HostName = "crawl.googlebot.com" } },
+                { "crawl.googlebot.com", new IPHostEntry { HostName = "crawl.googlebot.com", AddressList = new IPAddress[] { IPAddress.Parse("66.249.66.1") } } }
+            };
+            ReverseDnsCrawlerVerifier verifier = new ReverseDnsCrawlerVerifier(TimeSpan.FromHours(1), () => _now, FakeDns(table, new List<string>()));
+            Assert.False(await verifier.VerifyAsync(IPAddress.Parse("198.51.100.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
+            Assert.False(await verifier.VerifyAsync(IPAddress.Parse("198.51.100.2"), new string[] { ".googlebot.com" }, CancellationToken.None));
+            Assert.Empty(_logs.Get());
+        }
+
+        [Fact]
+        public async Task UserAgent_CustomFragmentEmptyAndNormalBrowsers()
         {
             BotDefenseOptions options = On();
-            options.RateLimit.Enabled = true;
-            options.RateLimit.Routes.Add(new RouteRateLimit { PathPrefix = "/api", Limit = 100, Window = TimeSpan.FromMinutes(1) });
-            options.RateLimit.Routes.Add(new RouteRateLimit { PathPrefix = "/api/search", Limit = 1, Window = TimeSpan.FromMinutes(1) });
+            options.UserAgent.Enabled = true;
+            options.UserAgent.BlockEmpty = true;
+            options.UserAgent.BlockedFragments.Add("EvilScraper");
             int next = 0;
             BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
-            await middleware.InvokeAsync(Request("198.51.100.1", "/api/search"));
-            DefaultHttpContext second = Request("198.51.100.1", "/api/search");
-            await middleware.InvokeAsync(second);
-            Assert.Equal(429, second.Response.StatusCode);
-            await middleware.InvokeAsync(Request("198.51.100.1", "/api/other"));
+            DefaultHttpContext custom = Request("198.51.100.1", "/x", "xx evilscraper xx");
+            await middleware.InvokeAsync(custom);
+            Assert.Equal(403, custom.Response.StatusCode);
+            DefaultHttpContext empty = Request("198.51.100.1", "/x");
+            await middleware.InvokeAsync(empty);
+            Assert.Equal(403, empty.Response.StatusCode);
+            await middleware.InvokeAsync(Request("198.51.100.1", "/x", "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0"));
+            await middleware.InvokeAsync(Request("198.51.100.1", "/x", "curl/8.5.0"));
             Assert.Equal(2, next);
         }
 
         [Fact]
-        public async Task ForwardedFor_OnlyHonoredFromTrustedProxyForBansAndLimits()
+        public async Task UserAgent_EmptyAllowedWhenNotConfigured_AndKnownBadCanBeDisabled()
         {
             BotDefenseOptions options = On();
-            options.HoneypotPaths.Enabled = true;
-            options.HoneypotPaths.WordPress = true;
-            options.HoneypotPaths.Php = true;
-            options.ClientIp.TrustedProxies.Add("10.0.0.0/8");
-            InMemoryBanStore bans = NewStore();
+            options.UserAgent.Enabled = true;
+            options.UserAgent.BlockKnownBad = false;
             int next = 0;
-            BotDefenseMiddleware middleware = Build(options, bans, () => next++);
-            DefaultHttpContext viaProxy = Request("10.0.0.4", "/wp-admin");
-            viaProxy.Request.Headers["X-Forwarded-For"] = "203.0.113.50";
-            await middleware.InvokeAsync(viaProxy);
-            Assert.NotNull(await bans.GetBanAsync("203.0.113.50", CancellationToken.None));
-            Assert.Null(await bans.GetBanAsync("10.0.0.4", CancellationToken.None));
-
-            DefaultHttpContext forged = Request("198.51.100.9", "/wp-admin");
-            forged.Request.Headers["X-Forwarded-For"] = "203.0.113.99";
-            await middleware.InvokeAsync(forged);
-            Assert.NotNull(await bans.GetBanAsync("198.51.100.9", CancellationToken.None));
-            Assert.Null(await bans.GetBanAsync("203.0.113.99", CancellationToken.None));
+            BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
+            await middleware.InvokeAsync(Request("198.51.100.1", "/x"));
+            await middleware.InvokeAsync(Request("198.51.100.1", "/x", "sqlmap"));
+            Assert.Equal(2, next);
         }
 
-        [Fact]
-        public async Task BanStoreReadFailure_LogsErrorAndFollowsSetting()
-        {
-            BotDefenseOptions options = On();
-            options.HoneypotPaths.Enabled = true;
-            options.HoneypotPaths.WordPress = true;
-            options.HoneypotPaths.Php = true;
-            int next = 0;
-            await Build(options, new ThrowingBanStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/ok"));
-            Assert.Equal(1, next);
-            LogMessage log = _logs.Get().Single();
-            Assert.Equal(MessageType.Error, log.messageType);
-            Assert.Contains("InvalidOperationException", log.ExceptionType);
-
-            options.BlockWhenBanStoreFails = true;
-            DefaultHttpContext blocked = Request("198.51.100.1", "/ok");
-            await Build(options, new ThrowingBanStore(), () => next++).InvokeAsync(blocked);
-            Assert.Equal(503, blocked.Response.StatusCode);
-            Assert.Equal(1, next);
-        }
-
-        [Fact]
-        public async Task BanStoreWriteFailure_LogsErrorButStillAnswersHoneypot()
-        {
-            BotDefenseOptions options = On();
-            options.HoneypotPaths.Enabled = true;
-            options.HoneypotPaths.WordPress = true;
-            options.HoneypotPaths.Php = true;
-            options.BlockWhenBanStoreFails = false;
-            ThrowingWriteStore store = new ThrowingWriteStore();
-            DefaultHttpContext http = Request("198.51.100.1", "/wp-admin");
-            await Build(options, store, () => { }).InvokeAsync(http);
-            Assert.Equal(403, http.Response.StatusCode);
-            List<LogMessage> logs = _logs.Get().ToList();
-            Assert.Contains(logs, l => l.messageType == MessageType.Error && l.Message != null && l.Message.Contains("not banned"));
-            Assert.Contains(logs, l => l.messageType == MessageType.Warning);
-        }
-
-        [Fact]
-        public async Task BanStoreCustomExceptionReadFailure_LogsErrorAndFollowsSetting()
-        {
-            BotDefenseOptions options = On();
-            options.HoneypotPaths.Enabled = true;
-            options.HoneypotPaths.WordPress = true;
-            options.HoneypotPaths.Php = true;
-            int next = 0;
-            await Build(options, new ThrowingCustomStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/ok"));
-            Assert.Equal(1, next);
-            LogMessage log = _logs.Get().Single();
-            Assert.Equal(MessageType.Error, log.messageType);
-            Assert.Contains("StoreDownException", log.ExceptionType);
-
-            options.BlockWhenBanStoreFails = true;
-            DefaultHttpContext blocked = Request("198.51.100.1", "/ok");
-            await Build(options, new ThrowingCustomStore(), () => next++).InvokeAsync(blocked);
-            Assert.Equal(503, blocked.Response.StatusCode);
-            Assert.Equal(1, next);
-        }
-
-        [Fact]
-        public async Task BanStoreCustomExceptionWriteFailure_LogsErrorButStillAnswersHoneypot()
-        {
-            BotDefenseOptions options = On();
-            options.HoneypotPaths.Enabled = true;
-            options.HoneypotPaths.WordPress = true;
-            options.HoneypotPaths.Php = true;
-            options.BlockWhenBanStoreFails = false;
-            DefaultHttpContext http = Request("198.51.100.1", "/wp-admin");
-            await Build(options, new ThrowingCustomStore(), () => { }).InvokeAsync(http);
-            Assert.Equal(403, http.Response.StatusCode);
-            List<LogMessage> logs = _logs.Get().ToList();
-            Assert.Contains(logs, l => l.messageType == MessageType.Error && l.Message != null && l.Message.Contains("not banned"));
-            Assert.Contains(logs, l => l.messageType == MessageType.Warning);
-        }
-
-        private sealed class CountingBanStore : IBanStore
-        {
-            public int BanCalls;
-            public List<string> Banned { get; } = new List<string>();
-
-            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
-            {
-                BanCalls++;
-                Banned.Add(ip);
-                return Task.CompletedTask;
-            }
-
-            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
-            {
-                return Task.FromResult<BanRecord?>(null);
-            }
-
-            public Task UnbanAsync(string ip, CancellationToken cancellationToken)
-            {
-                return Task.CompletedTask;
-            }
-        }
-
-        /// <summary>
-        /// Asking the middleware to ban a private, carrier-grade NAT, loopback, or unknown address returns false, never
-        /// touches the ban store, and writes one warning that the ban was refused and which address was named. This
-        /// stops a forged client address from writing a ban against the operator's own gateway, proxy, or the site's
-        /// own health checks, which would take real visitors offline while leaving the attacker free.
-        /// </summary>
         [Theory]
-        [InlineData("10.1.2.3")]
-        [InlineData("100.64.0.5")]
-        [InlineData("127.0.0.1")]
-        [InlineData(APIUtility.UnknownClientIp)]
-        public async Task BanAsync_RefusesNonPublicOrUnknownAddressAndLogsRefusal(string ip)
+        [InlineData("sqlmap/1.7")]
+        [InlineData("Mozilla/5.0 (compatible; Nikto/2.1.6)")]
+        [InlineData("Nmap Scripting Engine")]
+        public async Task UserAgent_KnownBadIsBlocked(string userAgent)
         {
-            CountingBanStore store = new CountingBanStore();
-            BotDefenseMiddleware middleware = Build(On(), store, () => { });
-            BanRecord record = new BanRecord { Ip = ip, Reason = "honeypot path /wp-admin", Category = BanCategory.Honeypot };
-
-            bool banned = await middleware.BanAsync(ip, record);
-
-            Assert.False(banned);
-            Assert.Equal(0, store.BanCalls);
-            Assert.Empty(store.Banned);
-            LogMessage log = _logs.Get().Single();
-            Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains("refused to ban", log.Message);
-            Assert.Contains(ip, log.Message);
-        }
-
-        /// <summary>
-        /// A ban for an ordinary public address reports success, reaches the store exactly once with that address, and
-        /// writes no warning. The refusal above must not swallow real bans: an attacker hammering the honeypot has to
-        /// stay blocked, and the absence of a warning keeps the logs meaningful for genuine mistakes.
-        /// </summary>
-        [Fact]
-        public async Task BanAsync_WritesAPublicAddressToTheStore()
-        {
-            CountingBanStore store = new CountingBanStore();
-            BotDefenseMiddleware middleware = Build(On(), store, () => { });
-            BanRecord record = new BanRecord { Ip = "203.0.113.9", Reason = "honeypot path /wp-admin", Category = BanCategory.Honeypot };
-
-            Assert.True(await middleware.BanAsync("203.0.113.9", record));
-
-            Assert.Equal(1, store.BanCalls);
-            Assert.Equal("203.0.113.9", Assert.Single(store.Banned));
-            Assert.Empty(_logs.Get());
-        }
-
-        private sealed class ThrowingWriteStore : IBanStore
-        {
-
-            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
-            {
-                throw new InvalidOperationException("write failed");
-            }
-            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
-            {
-                return Task.FromResult<BanRecord?>(null);
-            }
-
-            public Task UnbanAsync(string ip, CancellationToken cancellationToken)
-            {
-                return Task.CompletedTask;
-            }
+            BotDefenseOptions options = On();
+            options.UserAgent.Enabled = true;
+            int next = 0;
+            DefaultHttpContext http = Request("198.51.100.1", "/x", userAgent);
+            await Build(options, NewStore(), () => next++).InvokeAsync(http);
+            Assert.Equal(403, http.Response.StatusCode);
+            Assert.Equal(0, next);
+            Assert.Contains("bad bot", _logs.Get().Single().Message);
         }
 
         [Fact]
@@ -661,133 +716,25 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             new BotDefenseOptions { HoneypotPaths = NullArgument.Of<HoneypotPathOptions>() }.Validate();
         }
 
-        [Fact]
-        public async Task ConfiguredHoneypotListsAreAddedToCategories_AndConfiguredCrawlersReplaceDefaults()
+        private BotDefenseMiddleware Build(BotDefenseOptions options, IBanStore bans, Action onNext, Func<int, int> random)
         {
-            BotDefenseOptions options = On();
-            options.HoneypotPaths.Enabled = true;
-            options.HoneypotPaths.Paths.Add("/only-this");
-            options.HoneypotPaths.FileNames.Add("secret.txt");
-            int next = 0;
-            BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
-            await middleware.InvokeAsync(Request("198.51.100.1", "/wp-admin"));
-            Assert.Equal(1, next);
-            DefaultHttpContext envHit = Request("198.51.100.4", "/.env");
-            await middleware.InvokeAsync(envHit);
-            Assert.Equal(403, envHit.Response.StatusCode);
-            DefaultHttpContext hit = Request("198.51.100.2", "/only-this");
-            await middleware.InvokeAsync(hit);
-            Assert.Equal(403, hit.Response.StatusCode);
-            DefaultHttpContext fileHit = Request("198.51.100.3", "/x/secret.txt");
-            await middleware.InvokeAsync(fileHit);
-            Assert.Equal(403, fileHit.Response.StatusCode);
-
-            BotDefenseOptions defaults = On();
-            Assert.Equal(5, defaults.UserAgent.ResolveGoodCrawlers().Count);
-            defaults.UserAgent.GoodCrawlers.Add(new GoodCrawler { Name = "Mine", UserAgentFragment = "MyBot", HostSuffixes = new List<string> { ".mine.example" } });
-            Assert.Single(defaults.UserAgent.ResolveGoodCrawlers());
+            return new BotDefenseMiddleware(
+                context => { onNext(); return Task.CompletedTask; },
+                Options.Create(options),
+                bans,
+                _crawlers,
+                new FixedWindowRateLimiter(() => _now),
+                random);
         }
 
-        [Fact]
-        public async Task ConfigurationBinding_AppendsHoneypotListsAndReplacesCrawlers()
+        private BotDefenseMiddleware Build(BotDefenseOptions options, IBanStore bans, Action onNext)
         {
-            Microsoft.Extensions.Configuration.IConfiguration config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    { "BotDefense:Enabled", "true" },
-                    { "BotDefense:HoneypotPaths:Enabled", "true" },
-                    { "BotDefense:HoneypotPaths:Paths:0", "/only" },
-                    { "BotDefense:HoneypotPaths:FileNames:0", "x.cfg" },
-                    { "BotDefense:HoneypotPaths:Exclude:0", "/only/ok" },
-                    { "BotDefense:UserAgent:GoodCrawlers:0:Name", "Mine" },
-                    { "BotDefense:UserAgent:GoodCrawlers:0:UserAgentFragment", "MyBot" },
-                    { "BotDefense:UserAgent:GoodCrawlers:0:HostSuffixes:0", ".mine.example" }
-                })
-                .Build();
-            ServiceCollection services = new ServiceCollection();
-            services.AddBotDefense(config.GetSection("BotDefense"));
-            BotDefenseOptions bound = services.BuildServiceProvider().GetRequiredService<IOptions<BotDefenseOptions>>().Value;
-            Assert.Equal(new string[] { "/only" }, bound.HoneypotPaths.Paths.ToArray());
-            Assert.Equal(new string[] { "x.cfg" }, bound.HoneypotPaths.FileNames.ToArray());
-            Assert.Equal(new string[] { "/only/ok" }, bound.HoneypotPaths.Exclude.ToArray());
-            Assert.True(bound.HoneypotPaths.Secrets);
-            Assert.False(bound.HoneypotPaths.WordPress);
-            Assert.Equal("Mine", bound.UserAgent.ResolveGoodCrawlers().Single().Name);
-        }
-
-        [Fact]
-        public async Task MappedIpv4Peer_SharesBanKeyWithPlainIpv4AndVerifiesAsCrawler()
-        {
-            BotDefenseOptions options = On();
-            options.HoneypotPaths.Enabled = true;
-            options.HoneypotPaths.WordPress = true;
-            options.HoneypotPaths.Php = true;
-            InMemoryBanStore bans = NewStore();
-            int next = 0;
-            BotDefenseMiddleware middleware = Build(options, bans, () => next++);
-            await middleware.InvokeAsync(Request("::ffff:198.51.100.1", "/wp-admin"));
-            Assert.NotNull(await bans.GetBanAsync("198.51.100.1", CancellationToken.None));
-            DefaultHttpContext plain = Request("198.51.100.1", "/ok");
-            await middleware.InvokeAsync(plain);
-            Assert.Equal(403, plain.Response.StatusCode);
-        }
-
-        [Fact]
-        public async Task ReverseDnsVerifier_MappedPeerAndMappedForwardResultsStillVerify()
-        {
-            Dictionary<string, IPHostEntry> table = new Dictionary<string, IPHostEntry>
-            {
-                { "66.249.66.1", new IPHostEntry { HostName = "crawl.googlebot.com" } },
-                { "crawl.googlebot.com", new IPHostEntry { HostName = "crawl.googlebot.com", AddressList = new IPAddress[] { IPAddress.Parse("::ffff:66.249.66.1") } } }
-            };
-            ReverseDnsCrawlerVerifier verifier = new ReverseDnsCrawlerVerifier(TimeSpan.FromHours(1), () => _now, FakeDns(table, new List<string>()));
-            Assert.True(await verifier.VerifyAsync(IPAddress.Parse("::ffff:66.249.66.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
-            Assert.True(await verifier.VerifyAsync(IPAddress.Parse("66.249.66.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
-        }
-
-        [Fact]
-        public async Task ReverseDnsVerifier_CacheStaysBounded()
-        {
-            ReverseDnsCrawlerVerifier verifier = new ReverseDnsCrawlerVerifier(TimeSpan.FromHours(1), () => _now, FakeDnsFail());
-            for (int i = 0; i < ReverseDnsCrawlerVerifier.MaxCacheEntries + 500; i++)
-            {
-                await verifier.VerifyAsync(new IPAddress(new byte[] { 10, (byte)(i >> 16), (byte)(i >> 8), (byte)i }), new string[] { ".googlebot.com" }, CancellationToken.None);
-            }
-            Assert.True(verifier.CacheCount <= ReverseDnsCrawlerVerifier.MaxCacheEntries);
-            // Once entries expire, space is reclaimed.
-            _now = _now.AddHours(2);
-            _now = _now.AddMinutes(2);
-            await verifier.VerifyAsync(IPAddress.Parse("192.0.2.77"), new string[] { ".googlebot.com" }, CancellationToken.None);
-            Assert.True(verifier.CacheCount < ReverseDnsCrawlerVerifier.MaxCacheEntries);
-        }
-
-        private static Func<string, CancellationToken, Task<IPHostEntry>> FakeDnsFail()
-        {
-            return (name, token) => Task.FromResult(new IPHostEntry { HostName = "nothing.example" });
-        }
-
-        [Fact]
-        public async Task InMemoryBanStore_ExtendsAndUnbans()
-        {
-            InMemoryBanStore store = NewStore();
-            await store.BanAsync("1.1.1.1", "a", BanCategory.Manual, null, null, TimeSpan.FromMinutes(10), CancellationToken.None);
-            await store.BanAsync("1.1.1.1", "b", BanCategory.Manual, null, null, TimeSpan.FromMinutes(1), CancellationToken.None);
-            _now = _now.AddMinutes(5);
-            BanRecord? record = await store.GetBanAsync("1.1.1.1", CancellationToken.None);
-            Assert.NotNull(record);
-            Assert.NotNull(record);
-            await store.UnbanAsync("1.1.1.1", CancellationToken.None);
-            Assert.Null(await store.GetBanAsync("1.1.1.1", CancellationToken.None));
-            Assert.Equal(0, store.Count);
-        }
-
-        [Fact]
-        public void HostMatches_RequiresLabelBoundary()
-        {
-            Assert.True(ReverseDnsCrawlerVerifier.HostMatches("crawl-66-249-66-1.googlebot.com", new string[] { ".googlebot.com" }));
-            Assert.True(ReverseDnsCrawlerVerifier.HostMatches("CRAWL.GOOGLEBOT.COM", new string[] { "googlebot.com" }));
-            Assert.False(ReverseDnsCrawlerVerifier.HostMatches("evilgooglebot.com", new string[] { ".googlebot.com" }));
-            Assert.False(ReverseDnsCrawlerVerifier.HostMatches("googlebot.com.evil.example", new string[] { ".googlebot.com" }));
+            return new BotDefenseMiddleware(
+                context => { onNext(); return Task.CompletedTask; },
+                Options.Create(options),
+                bans,
+                _crawlers,
+                new FixedWindowRateLimiter(() => _now));
         }
 
         private static Func<string, CancellationToken, Task<IPHostEntry>> FakeDns(Dictionary<string, IPHostEntry> table, List<string> calls)
@@ -804,79 +751,133 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             };
         }
 
-        [Fact]
-        public async Task ReverseDnsVerifier_ConfirmsForwardAndReverseAndCaches()
+        private static Func<string, CancellationToken, Task<IPHostEntry>> FakeDnsFail()
         {
-            Dictionary<string, IPHostEntry> table = new Dictionary<string, IPHostEntry>
-            {
-                { "66.249.66.1", new IPHostEntry { HostName = "crawl-66-249-66-1.googlebot.com." } },
-                { "crawl-66-249-66-1.googlebot.com", new IPHostEntry { HostName = "crawl-66-249-66-1.googlebot.com", AddressList = new IPAddress[] { IPAddress.Parse("66.249.66.1") } } }
-            };
-            List<string> calls = new List<string>();
-            ReverseDnsCrawlerVerifier verifier = new ReverseDnsCrawlerVerifier(TimeSpan.FromHours(1), () => _now, FakeDns(table, calls));
-            Assert.True(await verifier.VerifyAsync(IPAddress.Parse("66.249.66.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
-            Assert.True(await verifier.VerifyAsync(IPAddress.Parse("66.249.66.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
-            Assert.Equal(2, calls.Count);
-            _now = _now.AddHours(2);
-            Assert.True(await verifier.VerifyAsync(IPAddress.Parse("66.249.66.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
-            Assert.Equal(4, calls.Count);
+            return (name, token) => Task.FromResult(new IPHostEntry { HostName = "nothing.example" });
         }
 
-        [Fact]
-        public async Task ReverseDnsVerifier_RejectsWrongSuffixAndForwardMismatch()
+        private InMemoryBanStore NewStore()
         {
-            Dictionary<string, IPHostEntry> table = new Dictionary<string, IPHostEntry>
-            {
-                { "198.51.100.1", new IPHostEntry { HostName = "bot.evil.example" } },
-                { "198.51.100.2", new IPHostEntry { HostName = "crawl.googlebot.com" } },
-                { "crawl.googlebot.com", new IPHostEntry { HostName = "crawl.googlebot.com", AddressList = new IPAddress[] { IPAddress.Parse("66.249.66.1") } } }
-            };
-            ReverseDnsCrawlerVerifier verifier = new ReverseDnsCrawlerVerifier(TimeSpan.FromHours(1), () => _now, FakeDns(table, new List<string>()));
-            Assert.False(await verifier.VerifyAsync(IPAddress.Parse("198.51.100.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
-            Assert.False(await verifier.VerifyAsync(IPAddress.Parse("198.51.100.2"), new string[] { ".googlebot.com" }, CancellationToken.None));
-            Assert.Empty(_logs.Get());
+            return new InMemoryBanStore(() => _now);
         }
 
-        [Fact]
-        public async Task ReverseDnsVerifier_DnsFailureLogsWarningWithExceptionAndIsUnverified()
+        private static BotDefenseOptions On()
         {
-            ReverseDnsCrawlerVerifier verifier = new ReverseDnsCrawlerVerifier(TimeSpan.FromHours(1), () => _now, FakeDns(new Dictionary<string, IPHostEntry>(), new List<string>()));
-            Assert.False(await verifier.VerifyAsync(IPAddress.Parse("192.0.2.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
-            LogMessage log = _logs.Get().Single();
-            Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains("SocketException", log.ExceptionType);
+            return new BotDefenseOptions { Enabled = true };
         }
 
-        [Fact]
-        public void Extensions_RegisterAndBuildPipeline()
+        private static DefaultHttpContext Request(string peer, string path, string? userAgent = null, string method = "GET")
         {
-            ServiceCollection services = new ServiceCollection();
-            services.AddBotDefense(options =>
+            DefaultHttpContext http = new DefaultHttpContext();
+            http.Connection.RemoteIpAddress = IPAddress.Parse(peer);
+            http.Request.Path = path;
+            http.Request.Method = method;
+            if (userAgent != null)
             {
-                options.Enabled = true;
-                options.HoneypotPaths.Enabled = true;
-                options.HoneypotPaths.WordPress = true;
-                options.HoneypotPaths.Php = true;
-            });
-            ServiceProvider provider = services.BuildServiceProvider();
-            Assert.IsType<InMemoryBanStore>(provider.GetRequiredService<IBanStore>());
-            Assert.NotNull(new ApplicationBuilder(provider).UseBotDefense());
+                http.Request.Headers["User-Agent"] = userAgent;
+            }
+            return http;
         }
 
-        [Fact]
-        public void Extensions_HostBanStoreWinsAndInvalidOptionsThrow()
+        private sealed class CountingBanStore : IBanStore
         {
-            ThrowingBanStore custom = new ThrowingBanStore();
-            ServiceCollection services = new ServiceCollection();
-            services.AddSingleton<IBanStore>(custom);
-            services.AddBotDefense(options =>
+            public int BanCalls;
+            public List<string> Banned { get; } = new List<string>();
+
+            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
-                options.Enabled = true;
-                options.RateLimit.Enabled = true;
-            });
-            ServiceProvider provider = services.BuildServiceProvider();
-            Assert.Same(custom, provider.GetRequiredService<IBanStore>());
-            Assert.Throws<InvalidOperationException>(() => new ApplicationBuilder(provider).UseBotDefense());
+                BanCalls++;
+                Banned.Add(ip);
+                return Task.CompletedTask;
+            }
+
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
+            {
+                return Task.FromResult<BanRecord?>(null);
+            }
+
+            public Task UnbanAsync(string ip, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+        }
+
+        private sealed class FakeCrawlerVerifier : ICrawlerVerifier
+        {
+            public int Calls;
+            public bool Result;
+            public IReadOnlyList<string>? LastSuffixes;
+
+            public Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
+            {
+                Calls++;
+                LastSuffixes = hostSuffixes;
+                return Task.FromResult(Result);
+            }
+        }
+
+        public sealed class StoreDownException : Exception
+        {
+            public StoreDownException(string message) : base(message)
+            {
+            }
+        }
+
+        private sealed class ThrowingBanStore : IBanStore
+        {
+
+            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
+            {
+                throw new InvalidOperationException("store down");
+            }
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
+            {
+                throw new InvalidOperationException("store down");
+            }
+
+            public Task UnbanAsync(string ip, CancellationToken cancellationToken)
+            {
+                throw new InvalidOperationException("store down");
+            }
+        }
+
+        /// <summary>
+        /// A store that throws a plain custom exception (not one of the historically expected store failure types) to
+        /// prove the middleware catches arbitrary store exceptions per the IBanStore contract instead of letting them
+        /// escape and 500 the request.
+        /// </summary>
+        private sealed class ThrowingCustomStore : IBanStore
+        {
+            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
+            {
+                throw new StoreDownException("store down");
+            }
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
+            {
+                throw new StoreDownException("store down");
+            }
+            public Task UnbanAsync(string ip, CancellationToken cancellationToken)
+            {
+                throw new StoreDownException("store down");
+            }
+        }
+
+        private sealed class ThrowingWriteStore : IBanStore
+        {
+
+            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
+            {
+                throw new InvalidOperationException("write failed");
+            }
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
+            {
+                return Task.FromResult<BanRecord?>(null);
+            }
+
+            public Task UnbanAsync(string ip, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
         }
     }
 }

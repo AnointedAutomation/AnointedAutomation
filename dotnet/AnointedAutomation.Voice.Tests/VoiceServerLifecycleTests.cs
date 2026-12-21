@@ -8,7 +8,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Voice.Tests
@@ -16,47 +16,8 @@ namespace AnointedAutomation.Voice.Tests
     /// <summary>Lifecycle contract of a <see cref="VoiceServer"/> that is not started, and sockets it cannot serve.</summary>
     public sealed class VoiceServerLifecycleTests
     {
-        private static readonly byte[] TokenSecret = Encoding.UTF8.GetBytes("test-token-secret-0123456789abcdef");
         private static readonly byte[] ControlSecret = Encoding.UTF8.GetBytes("test-control-secret-0123456789abcd");
-
-        private static VoiceServer NewServer(X509Certificate2 certificate)
-        {
-            VoiceServerOptions options = new VoiceServerOptions();
-            options.Port = 0;
-            return new VoiceServer(options, certificate, new VoiceTokenValidator(TokenSecret), ControlSecret);
-        }
-
-        private static X509Certificate2 NewCertificate()
-        {
-            using (RSA rsa = RSA.Create(2048))
-            {
-                CertificateRequest request = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-                using (X509Certificate2 created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1)))
-                {
-                    return X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pkcs12), null);
-                }
-            }
-        }
-
-        [Fact]
-        public void LocalPort_BeforeStart_ThrowsInvalidOperation()
-        {
-            using (X509Certificate2 certificate = NewCertificate())
-            using (VoiceServer server = NewServer(certificate))
-            {
-                Assert.Throws<InvalidOperationException>(() => server.LocalPort);
-            }
-        }
-
-        [Fact]
-        public async Task StopAsync_BeforeStart_ThrowsInvalidOperation()
-        {
-            using (X509Certificate2 certificate = NewCertificate())
-            using (VoiceServer server = NewServer(certificate))
-            {
-                await Assert.ThrowsAsync<InvalidOperationException>(() => server.StopAsync());
-            }
-        }
+        private static readonly byte[] TokenSecret = Encoding.UTF8.GetBytes("test-token-secret-0123456789abcdef");
 
         [Fact]
         public async Task HandleSocketAsync_SocketWithoutRemoteEndpoint_IsDisposedAndWarningLogged()
@@ -92,6 +53,45 @@ namespace AnointedAutomation.Voice.Tests
                 Assert.Single(refused);
                 Assert.Equal(MessageType.Warning, refused[0].messageType);
             }
+        }
+
+        [Fact]
+        public void LocalPort_BeforeStart_ThrowsInvalidOperation()
+        {
+            using (X509Certificate2 certificate = NewCertificate())
+            using (VoiceServer server = NewServer(certificate))
+            {
+                Assert.Throws<InvalidOperationException>(() => server.LocalPort);
+            }
+        }
+
+        [Fact]
+        public async Task StopAsync_BeforeStart_ThrowsInvalidOperation()
+        {
+            using (X509Certificate2 certificate = NewCertificate())
+            using (VoiceServer server = NewServer(certificate))
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => server.StopAsync());
+            }
+        }
+
+        private static X509Certificate2 NewCertificate()
+        {
+            using (RSA rsa = RSA.Create(2048))
+            {
+                CertificateRequest request = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+                using (X509Certificate2 created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1)))
+                {
+                    return X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pkcs12), null);
+                }
+            }
+        }
+
+        private static VoiceServer NewServer(X509Certificate2 certificate)
+        {
+            VoiceServerOptions options = new VoiceServerOptions();
+            options.Port = 0;
+            return new VoiceServer(options, certificate, new VoiceTokenValidator(TokenSecret), ControlSecret);
         }
     }
 }

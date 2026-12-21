@@ -17,6 +17,8 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public sealed partial class ReportMapper
     {
+        private const string FieldPrefix = "Field '";
+
         private const string ProfilePrefix = "profile.";
 
         private const string ProfileRoot = "profile";
@@ -150,7 +152,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             findings.Add(new MappingFinding(
                 FindingCodes.OverLimit,
                 FindingSeverity.Warning,
-                "Field '" + field.Id + "' is " + count + " " + unit + ", over the limit of "
+                FieldPrefix + field.Id + "' is " + count + " " + unit + ", over the limit of "
                     + limit.max + " " + unit + ".",
                 field.Id,
                 null));
@@ -264,13 +266,13 @@ namespace AnointedAutomation.GrantKit.Mapping
             Answer? answer = FindByTag(tag);
             if (answer == null)
             {
-                fields.Add(new MappedField(field.Id, sectionId, null, null, null, null, null, field.Limit));
+                fields.Add(new MappedField(field.Id, sectionId, null, null, (null, null), null, field.Limit));
                 if (field.required)
                 {
                     findings.Add(new MappingFinding(
                         FindingCodes.MissingRequired,
                         FindingSeverity.Error,
-                        "Field '" + field.Id + "' is required and no answer has the tag '" + tag + "'.",
+                        FieldPrefix + field.Id + "' is required and no answer has the tag '" + tag + "'.",
                         field.Id,
                         null));
                 }
@@ -284,8 +286,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 sectionId,
                 text,
                 null,
-                answer.Id,
-                answer.latestVersion,
+                (answer.Id, answer.latestVersion),
                 CountText(text, field.Limit),
                 field.Limit));
 
@@ -304,7 +305,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             AddLimitFinding(field, text, findings);
         }
 
-        private void MapFromData(
+        private static void MapFromData(
             TemplateField field,
             string sectionId,
             string path,
@@ -319,23 +320,17 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 if (IsSensitivePath(path))
                 {
-                    fields.Add(new MappedField(field.Id, sectionId, null, null, null, null, null, field.Limit));
+                    fields.Add(new MappedField(field.Id, sectionId, null, null, (null, null), null, field.Limit));
                     findings.Add(new MappingFinding(
                         FindingCodes.SensitiveExcluded,
                         FindingSeverity.Warning,
-                        "Field '" + field.Id + "' names the sensitive profile path '" + path + "', so the report leaves "
+                        FieldPrefix + field.Id + "' names the sensitive profile path '" + path + "', so the report leaves "
                             + "it out; name one value inside it to include that value.",
                         field.Id,
                         path));
                     return;
                 }
-                if (profile == null)
-                {
-                    throw new ArgumentException(
-                        "Field '" + field.Id + "' names the profile path '" + path
-                            + "' but the map has no organization profile.",
-                        nameof(profile));
-                }
+                profile = RequireProfile(profile, field, path);
                 pathText = path.Substring(ProfilePrefix.Length);
                 jsonRoot = profile.MappingRoot;
             }
@@ -347,60 +342,20 @@ namespace AnointedAutomation.GrantKit.Mapping
             PathResult resolved = PathResolver.Resolve(DataPath.Parse(pathText), jsonRoot);
             if (field.Transform != null)
             {
-                if (!resolved.found)
-                {
-                    AddMissingField(field, sectionId, path, fields, findings);
-                    return;
-                }
-
-                TransformOutcome outcome = TransformRegistry.Apply(
-                    TransformRegistry.Parse(field.Transform),
-                    resolved.Values,
-                    jsonRoot);
-                if (outcome.status == TransformStatus.NoValue)
-                {
-                    AddMissingField(field, sectionId, path, fields, findings);
-                    return;
-                }
-
-                string? text = outcome.Text;
-                if (outcome.status == TransformStatus.TypeMismatch)
-                {
-                    findings.Add(new MappingFinding(
-                        FindingCodes.TypeMismatch,
-                        FindingSeverity.Warning,
-                        "Program data at path '" + path + "' cannot run transform '" + field.Transform + "': "
-                            + outcome.Message,
-                        field.Id,
-                        path));
-                }
-
-                fields.Add(new MappedField(
-                    field.Id,
-                    sectionId,
-                    text,
-                    path,
-                    null,
-                    null,
-                    CountText(text, field.Limit),
-                    field.Limit));
-                if (text != null)
-                {
-                    AddLimitFinding(field, text, findings);
-                }
+                MapTransformed(field, sectionId, path, resolved, (jsonRoot, field.Transform), fields, findings);
 
                 return;
             }
 
             if (!resolved.found || IsNullValue(resolved.Values))
             {
-                fields.Add(new MappedField(field.Id, sectionId, null, path, null, null, null, field.Limit));
+                fields.Add(new MappedField(field.Id, sectionId, null, path, (null, null), null, field.Limit));
                 if (field.required)
                 {
                     findings.Add(new MappingFinding(
                         FindingCodes.MissingRequired,
                         FindingSeverity.Error,
-                        "Field '" + field.Id + "' is required and has no value at path '" + path + "'.",
+                        FieldPrefix + field.Id + "' is required and has no value at path '" + path + "'.",
                         field.Id,
                         path));
                 }
@@ -433,13 +388,62 @@ namespace AnointedAutomation.GrantKit.Mapping
                 sectionId,
                 plainText,
                 path,
-                null,
-                null,
+                (null, null),
                 CountText(plainText, field.Limit),
                 field.Limit));
             if (plainText != null)
             {
                 AddLimitFinding(field, plainText, findings);
+            }
+        }
+
+        private static void MapTransformed(TemplateField field,
+            string sectionId,
+            string path,
+            PathResult resolved,
+            (JsonElement Root, string Transform) source,
+            List<MappedField> fields,
+            List<MappingFinding> findings)
+        {
+            if (!resolved.found)
+            {
+                AddMissingField(field, sectionId, path, fields, findings);
+                return;
+            }
+
+            TransformOutcome outcome = TransformRegistry.Apply(
+                TransformRegistry.Parse(source.Transform),
+                resolved.Values,
+                source.Root);
+            if (outcome.status == TransformStatus.NoValue)
+            {
+                AddMissingField(field, sectionId, path, fields, findings);
+                return;
+            }
+
+            string? text = outcome.Text;
+            if (outcome.status == TransformStatus.TypeMismatch)
+            {
+                findings.Add(new MappingFinding(
+                    FindingCodes.TypeMismatch,
+                    FindingSeverity.Warning,
+                    "Program data at path '" + path + "' cannot run transform '" + field.Transform + "': "
+                        + outcome.Message,
+                    field.Id,
+                    path));
+            }
+
+            fields.Add(new MappedField(
+                field.Id,
+                sectionId,
+                text,
+                path,
+                (null, null),
+                CountText(text, field.Limit),
+                field.Limit));
+            if (text != null)
+            {
+                AddLimitFinding(field, text, findings);
             }
         }
 
@@ -453,13 +457,22 @@ namespace AnointedAutomation.GrantKit.Mapping
                     TemplateField field = section.Fields[j];
                     if (field.SourcePath != null && IsProfilePath(field.SourcePath))
                     {
-                        throw new ArgumentException(
-                            "Field '" + field.Id + "' names the profile path '" + field.SourcePath
-                                + "' but the map has no organization profile.",
-                            "profile");
+                        RequireProfile(null, field, field.SourcePath);
                     }
                 }
             }
+        }
+
+        private static OrgProfile RequireProfile(OrgProfile? profile, TemplateField field, string path)
+        {
+            if (profile == null)
+            {
+                throw new ArgumentException(
+                    FieldPrefix + field.Id + "' names the profile path '" + path
+                        + "' but the map has no organization profile.",
+                    nameof(profile));
+            }
+            return profile;
         }
     }
 }

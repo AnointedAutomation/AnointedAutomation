@@ -27,15 +27,7 @@ namespace AnointedAutomation.GrantKit.Bank
             int latestVersion,
             bool retired)
         {
-            if (Id == null)
-            {
-                throw new ArgumentNullException(nameof(Id));
-            }
-            if (!IdRules.IsValid(Id))
-            {
-                throw new ArgumentException(
-                    "Answer id '" + Id + "' must match " + IdRules.DisplayPattern + ".");
-            }
+            IdRules.Require(Id, "Answer", nameof(Id));
             if (string.IsNullOrWhiteSpace(Title))
             {
                 throw new ArgumentException("An answer needs a title.", nameof(Title));

@@ -24,11 +24,13 @@ namespace AnointedAutomation.Serialization.Tests
 
     public class EnumHolder
     {
-        [JsonConverter(typeof(TolerantEnumConverter))]
-        public Status Plain { get; set; }
-
+        [JsonProperty(Order = 1)]
         [JsonConverter(typeof(TolerantEnumConverter))]
         public Status? Maybe { get; set; }
+
+        [JsonProperty(Order = 0)]
+        [JsonConverter(typeof(TolerantEnumConverter))]
+        public Status Plain { get; set; }
     }
 
     public class BoolHolder
@@ -45,17 +47,21 @@ namespace AnointedAutomation.Serialization.Tests
 
     public class ErrorHolder
     {
+        [JsonProperty(Order = 0)]
         [JsonConverter(typeof(NullOnErrorConverter))]
         public DateTimeOffset? At { get; set; }
 
-        [JsonConverter(typeof(NullOnErrorConverter))]
-        public DateTime? When { get; set; }
-
+        [JsonProperty(Order = 2)]
         [JsonConverter(typeof(NullOnErrorConverter))]
         public int? Number { get; set; }
 
+        [JsonProperty(Order = 3)]
         [JsonConverter(typeof(NullOnErrorConverter))]
         public string? Text { get; set; }
+
+        [JsonProperty(Order = 1)]
+        [JsonConverter(typeof(NullOnErrorConverter))]
+        public DateTime? When { get; set; }
     }
 
     public class NewtonsoftConverterTests
@@ -64,10 +70,10 @@ namespace AnointedAutomation.Serialization.Tests
         [Fact]
         public void DateFormat_WritesFormat()
         {
-            Assert.Equal("{\"Expires\":\"2026-02-03\"}", JsonConvert.SerializeObject(new DateHolder { Expires = new DateTime(2026, 2, 3, 4, 5, 6) }));
+            Assert.Equal("{\"Expires\":\"2026-02-03\"}", JsonConvert.SerializeObject(new DateHolder { Expires = new DateTime(2026, 2, 3, 4, 5, 6, DateTimeKind.Unspecified) }));
             DateHolder? read = JsonConvert.DeserializeObject<DateHolder>("{\"Expires\":\"2026-02-03\"}");
             Assert.NotNull(read);
-            Assert.Equal(new DateTime(2026, 2, 3), read.Expires);
+            Assert.Equal(new DateTime(2026, 2, 3, 0, 0, 0, DateTimeKind.Unspecified), read.Expires);
         }
         [Theory]
         [InlineData("\"in-progress\"", Status.InProgress, Status.InProgress)]
@@ -115,8 +121,8 @@ namespace AnointedAutomation.Serialization.Tests
         [Fact]
         public void NullOnError_LogsEachDroppedValueWithItsPath_ButNotShopifyZeroDates()
         {
-            System.Collections.Generic.List<AnointedAutomation.Optimization.Logging.LogMessage> seen = new System.Collections.Generic.List<AnointedAutomation.Optimization.Logging.LogMessage>();
-            AnointedAutomation.Optimization.Logging.LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            System.Collections.Generic.List<AnointedAutomation.Logging.LogMessage> seen = new System.Collections.Generic.List<AnointedAutomation.Logging.LogMessage>();
+            AnointedAutomation.Logging.LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
                 if (e.Log.Message != null && e.Log.Message.StartsWith("NullOnErrorConverter:", StringComparison.Ordinal))
                 {
@@ -126,19 +132,19 @@ namespace AnointedAutomation.Serialization.Tests
                     }
                 }
             };
-            AnointedAutomation.Optimization.Logging.LogMessage.LogAdded += handler;
+            AnointedAutomation.Logging.LogMessage.LogAdded += handler;
             try
             {
                 JsonConvert.DeserializeObject<ErrorHolder>("{\"At\":\"0000-12-31T18:09:24-05:50\",\"Number\":\"xyz-dropped\",\"Text\":\"ok\"}");
 
-                AnointedAutomation.Optimization.Logging.LogMessage only = Assert.Single(seen, l => l.Message != null && l.Message.Contains("'Number'", StringComparison.Ordinal));
-                Assert.Equal(AnointedAutomation.Optimization.Logging.MessageType.Warning, only.messageType);
+                AnointedAutomation.Logging.LogMessage only = Assert.Single(seen, l => l.Message != null && l.Message.Contains("'Number'", StringComparison.Ordinal));
+                Assert.Equal(AnointedAutomation.Logging.MessageType.Warning, only.messageType);
                 Assert.Contains("Int32 at path 'Number'", only.Message);
                 Assert.DoesNotContain(seen, l => l.Message != null && l.Message.Contains("'At'", StringComparison.Ordinal));
             }
             finally
             {
-                AnointedAutomation.Optimization.Logging.LogMessage.LogAdded -= handler;
+                AnointedAutomation.Logging.LogMessage.LogAdded -= handler;
             }
         }
 

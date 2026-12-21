@@ -5,7 +5,7 @@
 using System;
 using System.Threading.Tasks;
 using Xunit;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Logging.Tests
 {
@@ -127,7 +127,7 @@ namespace AnointedAutomation.Logging.Tests
             try
             {
                 // Act
-                LogMessage logMessage = new LogMessage(testId, MessageType.Critical, testMessage);
+                _ = new LogMessage(testId, MessageType.Critical, testMessage);
 
                 // Assert
                 Assert.True(eventRaised, "LogAdded event should be raised");
@@ -161,7 +161,7 @@ namespace AnointedAutomation.Logging.Tests
             try
             {
                 // Act
-                LogMessage logMessage = new LogMessage(MessageType.Informational, testMessage);
+                _ = new LogMessage(MessageType.Informational, testMessage);
 
                 // Assert
                 Assert.True(eventRaised, "LogAdded event should be raised");
@@ -495,7 +495,7 @@ namespace AnointedAutomation.Logging.Tests
             try
             {
                 // Act
-                LogMessage logMessage = LogMessage.Error(testMessage);
+                _ = LogMessage.Error(testMessage);
 
                 // Assert
                 Assert.True(eventRaised, "LogAdded event should be raised from factory method");
@@ -791,7 +791,7 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(MessageType.Warning, logMessage.messageType);
         }
 
-        private async Task TestAsyncMethodAsync(Action createLog)
+        private static async Task TestAsyncMethodAsync(Action createLog)
         {
             await Task.Delay(1); // Simulate async work
             createLog();

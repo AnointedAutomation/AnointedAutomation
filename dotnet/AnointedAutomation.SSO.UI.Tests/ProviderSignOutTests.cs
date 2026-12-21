@@ -106,6 +106,12 @@ namespace AnointedAutomation.SSO.UI.Tests
             return await client.SendAsync(request);
         }
 
+        private static async Task SignInRequestAsync(HttpContext context)
+        {
+            ClaimsIdentity identity = new ClaimsIdentity(new[] { new Claim(AnointedClaims.Subject, "user-1") }, CookieAuthenticationDefaults.AuthenticationScheme);
+            await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+        }
+
         private static async Task<IHost> StartAsync(string? endSessionEndpoint, bool signOutOfProvider)
         {
             return await new HostBuilder()
@@ -136,11 +142,7 @@ namespace AnointedAutomation.SSO.UI.Tests
                         app.UseEndpoints(endpoints =>
                         {
                             endpoints.MapAnointedAutomationAuth("/auth/anointed", o => o.SignOutOfProvider = signOutOfProvider);
-                            endpoints.MapGet("/test/sign-in", async (HttpContext context) =>
-                            {
-                                ClaimsIdentity identity = new ClaimsIdentity(new[] { new Claim(AnointedClaims.Subject, "user-1") }, CookieAuthenticationDefaults.AuthenticationScheme);
-                                await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
-                            });
+                            endpoints.MapGet("/test/sign-in", SignInRequestAsync);
                             endpoints.MapGet("/test/token", (HttpContext context, IAntiforgery antiforgery) => antiforgery.GetAndStoreTokens(context).RequestToken);
                         });
                     }))

@@ -18,32 +18,57 @@ namespace AnointedAutomation.Serialization.Tests
 
     public class Widget
     {
-        public string? Name { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int Count { get; set; }
-        public long? OrderId { get; set; }
-        public Color Shade { get; set; }
-        public DateTime CreatedAt { get; set; }
-        public List<string>? Tags { get; set; }
-        public Point Origin { get; set; }
 
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public DateTime CreatedAt { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         [JsonPropertyName("custom_name")]
         public string? Custom { get; set; }
 
-        public string? URLValue { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public int IDNumber { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string? Name { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public long? OrderId { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public Point Origin { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public Color Shade { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public List<string>? Tags { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        public string? URLValue { get; set; }
     }
 
     public struct Point
     {
-        public int X { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Label { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int X { get; set; }
     }
 
     public class SnakeDto
     {
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? FirstName { get; set; }
-        public long? OrderId { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Missing { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public long? OrderId { get; set; }
     }
 
     public class SystemTextJsonTests

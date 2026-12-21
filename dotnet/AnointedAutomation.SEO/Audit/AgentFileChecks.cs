@@ -1,12 +1,13 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using AnointedAutomation.SEO.Robots;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.SEO.Audit
 {
@@ -37,7 +38,7 @@ namespace AnointedAutomation.SEO.Audit
     {
         private static readonly Regex JsonLdPattern = new Regex(
             "<script[^>]*type\\s*=\\s*[\"']application/ld\\+json[\"'][^>]*>(?<json>.*?)</script>",
-            RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>Reports an agent file that answered with the site's HTML page instead of the file.</summary>
         /// <param name="report">The report to add the finding to.</param>
@@ -82,7 +83,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <param name="report">The report to add findings to.</param>
         internal static void CheckJsonLd(string html, string page, SeoReport report)
         {
-            MatchCollection matches = JsonLdPattern.Matches(html);
+            IReadOnlyList<Match> matches = new List<Match>(JsonLdPattern.ReadMatches(html));
             if (matches.Count == 0)
             {
                 report.Add(new SeoFinding("jsonld.missing", SeoSeverity.Info, "The page carries no JSON-LD structured data.", page));

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Http;
 using Xunit;
 
@@ -28,8 +28,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             context.Request.Path = "/api/orders";
             context.Request.QueryString = new QueryString("?token=secret");
 
-            Assert.Equal("GET /api/orders", APIUtility.DescribeRequest(context));
-            Assert.Equal("(no HttpContext)", APIUtility.DescribeRequest(null));
+            Assert.Equal("GET /api/orders", ApiUtility.DescribeRequest(context));
+            Assert.Equal("(no HttpContext)", ApiUtility.DescribeRequest(null));
         }
 
         /// <summary>
@@ -60,7 +60,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
                 context.Request.Path = path;
                 context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("::1");
 
-                APIUtility.GetClientPublicIPAddress(context);
+                ApiUtility.GetClientPublicIPAddress(context);
 
                 Assert.Equal(MessageType.Informational, Assert.Single(seen).messageType);
             }
@@ -100,14 +100,14 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             LogMessage.LogAdded += handler;
             try
             {
-                APIUtility.MissingIpThrottle.Reset();
+                ApiUtility.MissingIpThrottle.Reset();
                 DefaultHttpContext context = new DefaultHttpContext();
                 context.Request.Method = "POST";
                 context.Request.Path = path;
                 context.Connection.RemoteIpAddress = null;
 
-                string first = APIUtility.GetClientPublicIPAddress(context);
-                string second = APIUtility.GetClientPublicIPAddress(context);
+                string first = ApiUtility.GetClientPublicIPAddress(context);
+                string second = ApiUtility.GetClientPublicIPAddress(context);
 
                 Assert.Equal("198.51.100.255", first);
                 Assert.Equal("198.51.100.255", second);

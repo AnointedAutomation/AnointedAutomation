@@ -73,8 +73,8 @@ Donor pat = new Donor(
 Donor sam = new Donor(
     "donor-2", "Sam Example", "Example", address, new List<string> { "sam@example.com" }, "household-1");
 Gift cash = new Gift(
-    "g-cash", pat.Id, new DateOnly(2026, 12, 1), GiftKind.Cash, 25000L, "USD", null,
-    NonCashCategory.None, "General fund", new List<GiftBenefit>());
+    "g-cash", pat.Id, new DateOnly(2026, 12, 1), (GiftKind.Cash, 25000L, "USD"),
+    (null, NonCashCategory.None), "General fund", new List<GiftBenefit>());
 
 ReceiptOptions options = new ReceiptOptions(
     StatementTexts.Pub1771,
@@ -94,8 +94,8 @@ deductible split:
 
 ```csharp
 Gift quidProQuo = new Gift(
-    "g-quid-pro-quo", sam.Id, new DateOnly(2026, 6, 1), GiftKind.Card, 10000L, "USD", null,
-    NonCashCategory.None, "Spring benefit",
+    "g-quid-pro-quo", sam.Id, new DateOnly(2026, 6, 1), (GiftKind.Card, 10000L, "USD"),
+    (null, NonCashCategory.None), "Spring benefit",
     new List<GiftBenefit> { new GiftBenefit("A concert ticket", 4000L, false, false) });
 
 Receipt receipt = ReceiptBuilder.Build(organization, sam, quidProQuo, options);
@@ -112,8 +112,8 @@ A non-cash gift has no amount and is never valued by the charity:
 
 ```csharp
 Gift piano = new Gift(
-    "g-non-cash", sam.Id, new DateOnly(2026, 9, 15), GiftKind.NonCash, null, "USD",
-    "A used upright piano", NonCashCategory.Property, null, new List<GiftBenefit>());
+    "g-non-cash", sam.Id, new DateOnly(2026, 9, 15), (GiftKind.NonCash, null, "USD"),
+    ("A used upright piano", NonCashCategory.Property), null, new List<GiftBenefit>());
 
 Receipt receipt = ReceiptBuilder.Build(organization, sam, piano, options);
 Console.WriteLine(receipt.NonCashDescription); // Property: A used upright piano

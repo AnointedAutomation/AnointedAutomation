@@ -12,24 +12,28 @@ namespace AnointedAutomation.Shopify;
 public class OutgoingRequest
 {
     /// <summary>
+    /// The kind of request. Known valid values: "fulfillment_request", "cancellation_request", or "legacy_fulfill_request".
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+    [JsonProperty("kind", Order = 3)]
+    public string? Kind { get; set; }
+
+    /// <summary>
     /// The message returned by the merchant, if any.
     /// </summary>
-    [JsonProperty("message")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("message", Order = 0)]
     public string? Message { get; set; }
 
     /// <summary>
     /// The request options returned by the merchant, if any.
     /// </summary>
-    [JsonProperty("request_options")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("request_options", Order = 1)]
     public OutgoingFulfillmentRequestOptions? RequestOptions { get; set; }
 
     /// <summary>Gets or sets the sent at.</summary>
-    [JsonProperty("sent_at")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("sent_at", Order = 2)]
     public DateTimeOffset? SentAt { get; set; }
-
-    /// <summary>
-    /// The kind of request. Known valid values: "fulfillment_request", "cancellation_request", or "legacy_fulfill_request".
-    /// </summary>
-    [JsonProperty("kind")]
-    public string? Kind { get; set; }
 }

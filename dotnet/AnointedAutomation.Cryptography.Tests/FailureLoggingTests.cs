@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Cryptography.Tests
@@ -61,7 +61,7 @@ namespace AnointedAutomation.Cryptography.Tests
                 }
 
                 Assert.NotNull(logged);
-                Assert.Equal(MessageType.Warning, logged!.messageType);
+                Assert.Equal(MessageType.Warning, logged.messageType);
                 Assert.Equal("System.Security.Cryptography.AuthenticationTagMismatchException", logged.ExceptionType);
                 Assert.DoesNotContain("a secret message", logged.Message, StringComparison.Ordinal);
             }

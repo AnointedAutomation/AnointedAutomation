@@ -19,7 +19,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class MongoDurabilityOptionsTests
     {
-
         [Fact]
         public async Task Auto_OnStandalone_RunsWithoutSession()
         {
@@ -342,12 +341,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         private static BsonDocument Standalone() => new BsonDocument { { "isWritablePrimary", true }, { "ok", 1 } };
         private sealed class Rig
         {
-            public Mock<IMongoDatabase> Db = new Mock<IMongoDatabase>();
-            public Mock<IMongoCollection<MongoTestDoc>> Raw = new Mock<IMongoCollection<MongoTestDoc>>();
+            public int HelloCalls;
             public Mock<IMongoCollection<MongoTestDoc>> Applied = new Mock<IMongoCollection<MongoTestDoc>>();
             public List<WriteConcern> Concerns = new List<WriteConcern>();
+            public Mock<IMongoDatabase> Db = new Mock<IMongoDatabase>();
+            public Mock<IMongoCollection<MongoTestDoc>> Raw = new Mock<IMongoCollection<MongoTestDoc>>();
             public List<ReadPreference> Reads = new List<ReadPreference>();
-            public int HelloCalls;
         }
     }
 }

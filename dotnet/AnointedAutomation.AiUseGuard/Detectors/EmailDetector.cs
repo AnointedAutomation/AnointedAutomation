@@ -22,11 +22,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <summary>The longest address this detector accepts, the RFC 5321 forward-path limit.</summary>
         private const int MaxAddressLength = 254;
 
-        /// <summary>The confidence of a standard address.</summary>
-        private const double StandardConfidence = 0.95;
-
         /// <summary>The confidence of an obfuscated address.</summary>
         private const double ObfuscatedConfidence = 0.70;
+
+        /// <summary>The confidence of a standard address.</summary>
+        private const double StandardConfidence = 0.95;
 
         /// <summary>
         /// The file extensions that end a name, not a domain. A last label from this list makes the candidate a file name
@@ -62,14 +62,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             _detectObfuscated = options.DetectObfuscated;
         }
 
-        /// <summary>The stable detector id, <see cref="DetectorIds.Email"/>.</summary>
-        public string Id { get { return DetectorIds.Email; } }
+        /// <summary>Masks what it finds; it never blocks the prompt.</summary>
+        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
 
         /// <summary>The category of every match.</summary>
         public RedactionCategory category { get { return RedactionCategory.Email; } }
 
-        /// <summary>Masks what it finds; it never blocks the prompt.</summary>
-        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
+        /// <summary>The stable detector id, <see cref="DetectorIds.Email"/>.</summary>
+        public string Id { get { return DetectorIds.Email; } }
 
         /// <summary>Finds every email address in the text.</summary>
         /// <param name="text">The text to scan. Not null; an empty text gives an empty list.</param>
@@ -100,21 +100,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return matches.AsReadOnly();
         }
 
-        /// <summary>The pattern of a standard address: a bounded local part, an at sign and a dotted domain.</summary>
-        [GeneratedRegex(
-            @"(?<local>[A-Za-z0-9._%+\-]{1,64})@(?<domain>(?:[A-Za-z0-9\-]{1,63}\.)+)(?<tld>[A-Za-z]{2,24})",
-            RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
-        private static partial Regex AddressPattern();
-
-        /// <summary>
-        /// The pattern of the obfuscated form. The at and dot tokens are bracketed, parenthesised or bare, in any case,
-        /// with one space or none on either side.
-        /// </summary>
-        [GeneratedRegex(
-            @"(?<local>[A-Za-z0-9._%+\-]{1,64})[ ]?(?:\[at\]|\(at\)|at)[ ]?(?<domain>(?:[A-Za-z0-9\-]{1,63}\.)*[A-Za-z0-9\-]{1,63})[ ]?(?:\[dot\]|\(dot\)|dot)[ ]?(?<tld>[A-Za-z]{2,24})",
-            RegexOptions.NonBacktracking | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-        private static partial Regex ObfuscatedPattern();
-
         /// <summary>Adds one match when its parts and its boundary pass every check.</summary>
         /// <param name="matches">The list to add to.</param>
         /// <param name="text">The text that was scanned.</param>
@@ -144,17 +129,78 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 confidence));
         }
 
-        /// <summary>Tells whether the local part follows the practical rules.</summary>
-        /// <param name="local">The local part before the at sign.</param>
-        /// <returns>False for an empty part, a leading or trailing dot, or two dots in a row.</returns>
-        private static bool HasValidLocal(string local)
+        /// <summary>The pattern of a standard address: a bounded local part, an at sign and a dotted domain.</summary>
+        [GeneratedRegex(
+            @"(?<local>[A-Za-z0-9._%+\-]{1,64})@(?<domain>(?:[A-Za-z0-9\-]{1,63}\.)+)(?<tld>[A-Za-z]{2,24})",
+            RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
+        private static partial Regex AddressPattern();
+
+        /// <summary>Orders two matches by start, then by length from longest to shortest.</summary>
+        /// <param name="left">The first match.</param>
+        /// <param name="right">The second match.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareMatches(Detection left, Detection right)
         {
-            if (local.Length == 0 || local[0] == '.' || local[local.Length - 1] == '.')
+            if (left.start != right.start)
+            {
+                return left.start.CompareTo(right.start);
+            }
+            if (left.length != right.length)
+            {
+                return right.length.CompareTo(left.length);
+            }
+
+            return string.CompareOrdinal(left.DetectorId, right.DetectorId);
+        }
+
+        /// <summary>
+        /// Tells whether the text around a match is a boundary: a letter, a digit, an underscore, a hyphen or a dot
+        /// before an alphanumeric character would mean the match is part of a longer token, such as a file name.
+        /// </summary>
+        /// <param name="text">The text that was scanned.</param>
+        /// <param name="start">The 0-based start of the match.</param>
+        /// <param name="length">The length of the match.</param>
+        /// <returns>True when neither side continues the token.</returns>
+        private static bool HasCleanBoundary(string text, int start, int length)
+        {
+            if (!HasCleanStart(text, start))
             {
                 return false;
             }
 
-            return !local.Contains("..", StringComparison.Ordinal);
+            int end = start + length;
+            if (end < text.Length)
+            {
+                char after = text[end];
+                if (char.IsLetterOrDigit(after) || after == '_' || after == '-')
+                {
+                    return false;
+                }
+                if (after == '.' && end + 1 < text.Length && char.IsLetterOrDigit(text[end + 1]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool HasCleanStart(string text, int start)
+        {
+            if (start > 0)
+            {
+                char before = text[start - 1];
+                if (char.IsLetterOrDigit(before) || before == '_' || before == '-')
+                {
+                    return false;
+                }
+                if (before == '.' && char.IsLetterOrDigit(text[start]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>Tells whether every domain label follows the practical rules.</summary>
@@ -178,62 +224,26 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return true;
         }
 
+        /// <summary>Tells whether the local part follows the practical rules.</summary>
+        /// <param name="local">The local part before the at sign.</param>
+        /// <returns>False for an empty part, a leading or trailing dot, or two dots in a row.</returns>
+        private static bool HasValidLocal(string local)
+        {
+            if (local.Length == 0 || local[0] == '.' || local[local.Length - 1] == '.')
+            {
+                return false;
+            }
+
+            return !local.Contains("..", StringComparison.Ordinal);
+        }
+
         /// <summary>
-        /// Tells whether the text around a match is a boundary: a letter, a digit, an underscore, a hyphen or a dot
-        /// before an alphanumeric character would mean the match is part of a longer token, such as a file name.
+        /// The pattern of the obfuscated form. The at and dot tokens are bracketed, parenthesised or bare, in any case,
+        /// with one space or none on either side.
         /// </summary>
-        /// <param name="text">The text that was scanned.</param>
-        /// <param name="start">The 0-based start of the match.</param>
-        /// <param name="length">The length of the match.</param>
-        /// <returns>True when neither side continues the token.</returns>
-        private static bool HasCleanBoundary(string text, int start, int length)
-        {
-            if (start > 0)
-            {
-                char before = text[start - 1];
-                if (char.IsLetterOrDigit(before) || before == '_' || before == '-')
-                {
-                    return false;
-                }
-                if (before == '.' && char.IsLetterOrDigit(text[start]))
-                {
-                    return false;
-                }
-            }
-
-            int end = start + length;
-            if (end < text.Length)
-            {
-                char after = text[end];
-                if (char.IsLetterOrDigit(after) || after == '_' || after == '-')
-                {
-                    return false;
-                }
-                if (after == '.' && end + 1 < text.Length && char.IsLetterOrDigit(text[end + 1]))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        /// <summary>Orders two matches by start, then by length from longest to shortest.</summary>
-        /// <param name="left">The first match.</param>
-        /// <param name="right">The second match.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(Detection left, Detection right)
-        {
-            if (left.start != right.start)
-            {
-                return left.start.CompareTo(right.start);
-            }
-            if (left.length != right.length)
-            {
-                return right.length.CompareTo(left.length);
-            }
-
-            return string.CompareOrdinal(left.DetectorId, right.DetectorId);
-        }
+        [GeneratedRegex(
+            @"(?<local>[A-Za-z0-9._%+\-]{1,64})[ ]?(?:\[at\]|\(at\)|at)[ ]?(?<domain>(?:[A-Za-z0-9\-]{1,63}\.)*[A-Za-z0-9\-]{1,63})[ ]?(?:\[dot\]|\(dot\)|dot)[ ]?(?<tld>[A-Za-z]{2,24})",
+            RegexOptions.NonBacktracking | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+        private static partial Regex ObfuscatedPattern();
     }
 }

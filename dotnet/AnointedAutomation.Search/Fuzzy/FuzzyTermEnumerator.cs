@@ -15,6 +15,8 @@ namespace AnointedAutomation.Search.Fuzzy
     /// <summary>One dictionary term within the edit budget of a fuzzy query.</summary>
     public readonly struct FuzzyMatch
     {
+        private readonly string _term;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="FuzzyMatch"/> class.
         /// </summary>
@@ -22,14 +24,17 @@ namespace AnointedAutomation.Search.Fuzzy
         /// <param name="distance">The distance.</param>
         public FuzzyMatch(string term, int distance)
         {
-            Term = term;
+            _term = term;
             Distance = distance;
         }
 
-        /// <summary>The matching dictionary term.</summary>
-        public string Term { get; }
         /// <summary>The edit distance between the query term and the match.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int Distance { get; }
+
+        /// <summary>The matching dictionary term.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Term => _term;
     }
 
     /// <summary>Enumerates the terms of a <see cref="TermDictionary"/> within an edit distance of a query.</summary>
@@ -42,14 +47,8 @@ namespace AnointedAutomation.Search.Fuzzy
         /// <param name="prefixLength">Leading characters that must match exactly (Lucene FuzzyQuery prefixLength).</param>
         public static List<FuzzyMatch> Enumerate(TermDictionary dictionary, string query, int maxEdits, bool transpositions, int prefixLength)
         {
-            if (dictionary == null)
-            {
-                throw new ArgumentNullException(nameof(dictionary));
-            }
-            if (query == null)
-            {
-                throw new ArgumentNullException(nameof(query));
-            }
+            ArgumentNullException.ThrowIfNull(dictionary);
+            ArgumentNullException.ThrowIfNull(query);
             if (prefixLength < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(prefixLength));

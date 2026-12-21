@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.Extensions.Hosting;
 
 namespace AnointedAutomation.APIMiddleware.Security
@@ -103,7 +103,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 throw;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Error(
                     "CountryBlock data refresh failed; " + (_state.HasData ? "keeping the last good data." : "no data loaded yet, unknown-country policy applies."), ex));
