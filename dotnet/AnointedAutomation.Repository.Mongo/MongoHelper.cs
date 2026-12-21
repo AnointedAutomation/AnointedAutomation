@@ -590,10 +590,9 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Gets all document IDs from the specified collection WITHOUT loading full documents.
-        /// This is the SAFE alternative to GetAllDocumentsAsync - use this when you need to
-        /// iterate over all documents but don't need the full document data immediately.
-        /// Uses projection to only fetch the _id field, preventing memory issues.
+        /// Projects only _id and returns every ID as a string (24 hex characters for ObjectId).
+        /// For bounded reads, use <see cref="GetDocumentIdsPageAsync"/> for IDs
+        /// or <see cref="GetPagedAsync{T}"/> for full documents.
         /// </summary>
         /// <param name="collectionName">The name of the collection.</param>
         /// <returns>A list of all document IDs in the collection.</returns>
