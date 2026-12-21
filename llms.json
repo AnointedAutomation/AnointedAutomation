@@ -2113,6 +2113,33 @@
         "DefinitionProblem"
       ],
       "notes": "StateMachineBuilder<TState, TTrigger> collects states (AddState(state, isTerminal)) and transitions (AddTransition(transitionId, source, trigger, target) with an optional guard); Build() collects every definition problem in one pass (no-states, duplicate-state, duplicate-transition-id, unknown-source, unknown-target, ambiguous-transition, terminal-source) and throws StateMachineDefinitionException with Problems. Fire(current, trigger) returns a TransitionResult with PreviousState, ResultingState, Trigger, Outcome, TransitionId (null when no transition matched) and GuardException; outcomes are Accepted, Unhandled, GuardRejected, GuardFailed and TerminalState. A throwing guard is caught, logged at Warning through AnointedAutomation.Logging and returned as GuardFailed with the exception attached; the state is unchanged."
+    },
+    {
+      "id": "AnointedAutomation.Forms",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Forms",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Forms",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Forms/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Forms"
+      ],
+      "keyTypes": [
+        "FormSchema",
+        "FormField",
+        "FormValidator",
+        "FormValidationResult",
+        "FieldError",
+        "FormErrorCodes",
+        "FieldKind",
+        "FormSchemaException"
+      ],
+      "notes": "FormSchema.Create(formId, fields) rejects duplicate ids, parent-and-child ids, invalid bounds, empty or duplicate choices and blank ids with FormSchemaException carrying every problem. FormValidator.Validate(schema, submission) resolves dot-path field ids through nested JSON objects, treats absent and JSON null as not supplied (while false and 0 are supplied values), returns required, type, too-short, too-long, below-min, above-max, invalid-choice, invalid-date and unknown-field codes, and reports a number outside decimal range as type instead of throwing."
     }
   ],
   "support": {

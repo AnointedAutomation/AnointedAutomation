@@ -888,6 +888,13 @@ Pure, in-memory tabular reporting: group records by caller keys, compute count, 
 - Tests: `AnointedAutomation.Reporting.Tests`.
 - README.md: usage and reference.
 
+### 51. AnointedAutomation.Forms v1.0.0 (`dotnet/AnointedAutomation.Forms/`)
+Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.
+
+- Key types: `FormSchema`, `FormField`, `FormValidator`, `FormValidationResult`, `FieldError`, `FormErrorCodes`, `FieldKind`, `FormSchemaException`
+- Tests: `AnointedAutomation.Forms.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
