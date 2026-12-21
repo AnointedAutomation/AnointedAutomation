@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
 
             Task<HybridResult> cancelled = reasoner.AskWithEntry(Unsettled(), cancel.Token);
             Task<HybridResult> waiting = reasoner.AskWithEntry(Unsettled(), CancellationToken.None);
-            cancel.Cancel();
+            await cancel.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
             Assert.False(waiting.IsCompleted);
             model.Release();
@@ -333,23 +333,23 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
                 Ledger = new InterpretationLedger(Store, new OwnerOnlyPolicy(Owner), new CanonKit.FixedClock(CanonKit.Now));
             }
 
-            public LanguageKit.FakeLanguageModel Model { get; }
-
             public LanguageReasoner Language { get; }
+
+            public InterpretationLedger Ledger { get; }
+
+            public LanguageKit.FakeLanguageModel Model { get; }
 
             public InMemoryInterpretationStore Store { get; }
 
-            public InterpretationLedger Ledger { get; }
+            public HybridReasoner For(OwnerScope owner)
+            {
+                return new HybridReasoner(CanonKit.Reasoner(), Language, Ledger, owner);
+            }
 
             public HybridReasoner With(ILanguageModel model, OwnerScope owner)
             {
                 var language = new LanguageReasoner(model, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
                 return new HybridReasoner(CanonKit.Reasoner(), language, Ledger, owner);
-            }
-
-            public HybridReasoner For(OwnerScope owner)
-            {
-                return new HybridReasoner(CanonKit.Reasoner(), Language, Ledger, owner);
             }
         }
 

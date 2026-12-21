@@ -91,7 +91,7 @@ namespace AnointedAutomation.Objects.Tests
             DateTime after = DateTime.UtcNow;
 
             Assert.Null(user.Password);
-            Assert.Equal(new DateTime(1900, 1, 1), user.banned);
+            Assert.Equal(new DateTime(1900, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), user.banned);
             Assert.Equal(DateTimeKind.Utc, user.createdDate.Kind);
             Assert.Equal(DateTimeKind.Utc, user.lastActiveDate.Kind);
             Assert.InRange(user.createdDate, before, after);

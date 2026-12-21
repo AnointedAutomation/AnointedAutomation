@@ -15,18 +15,6 @@ namespace AnointedAutomation.Objects.Tests
     {
 
         [Fact]
-        public void GoogleTokenInfo_StoresExpiresInAsCamelCaseBsonElement()
-        {
-            GoogleTokenInfo token = new GoogleTokenInfo { expiresIn = 3599 };
-
-            BsonDocument doc = token.ToBsonDocument();
-
-            Assert.True(doc.Contains("expiresIn"));
-            Assert.False(doc.Contains("expires_in"));
-            Assert.Equal(3599L, doc["expiresIn"].AsInt64);
-        }
-
-        [Fact]
         public void GoogleTokenInfo_BindsGoogleExpiresInJsonToExpiresIn()
         {
             GoogleTokenInfo? token = JsonConvert.DeserializeObject<GoogleTokenInfo>("{\"expires_in\":3599}");
@@ -53,6 +41,18 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Equal("google-123", restored.sub);
             Assert.Equal("user@example.com", restored.email);
             Assert.Equal("client-id", restored.aud);
+        }
+
+        [Fact]
+        public void GoogleTokenInfo_StoresExpiresInAsCamelCaseBsonElement()
+        {
+            GoogleTokenInfo token = new GoogleTokenInfo { expiresIn = 3599 };
+
+            BsonDocument doc = token.ToBsonDocument();
+
+            Assert.True(doc.Contains("expiresIn"));
+            Assert.False(doc.Contains("expires_in"));
+            Assert.Equal(3599L, doc["expiresIn"].AsInt64);
         }
         [Fact]
         public void UserProfile_SerializesWithGoogleJsonPropertyNames()

@@ -57,9 +57,9 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
                 this.reply = reply;
             }
 
-            public List<string> Prompts { get; } = new List<string>();
-
             public string Name => ModelName;
+
+            public List<string> Prompts { get; } = new List<string>();
 
             public Task<string> Complete(string prompt, CancellationToken ct)
             {
