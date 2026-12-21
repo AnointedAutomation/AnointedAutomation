@@ -44,7 +44,6 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                     return "COUNSELING_NOTE";
                 case RedactionCategory.Custom:
                     return "SENSITIVE";
-                case RedactionCategory.None:
                 default:
                     throw new ArgumentException("A mask never names the undetermined category.", nameof(category));
             }

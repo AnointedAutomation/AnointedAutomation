@@ -168,7 +168,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             int index = 0;
             while (index < tokens.Count)
             {
-                if (covered[index] || !char.IsUpper(tokens[index].Text[0]) || IsStopWord(tokens[index].Text))
+                if (!IsCandidate(tokens, covered, index))
                 {
                     index++;
                     continue;
@@ -176,17 +176,10 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
                 int startIndex = index;
                 int endIndex = index;
-                while (endIndex + 1 < tokens.Count)
+                while (endIndex + 1 < tokens.Count && IsCandidate(tokens, covered, endIndex + 1))
                 {
-                    int next = endIndex + 1;
-                    if (covered[next] || !char.IsUpper(tokens[next].Text[0]) || IsStopWord(tokens[next].Text))
-                    {
-                        break;
-                    }
-
-                    endIndex = next;
+                    endIndex++;
                 }
-
                 int count = endIndex - startIndex + 1;
                 bool atSentenceStart = StartsSentence(text, tokens[startIndex].start);
                 if (count >= 2 && count <= 3 && !atSentenceStart)
@@ -217,10 +210,12 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="matches">The match list to add to.</param>
         private void CollectCues(string text, List<Token> tokens, bool[] covered, List<Detection> matches)
         {
-            for (int index = 0; index < tokens.Count; index++)
+            int index = 0;
+            while (index < tokens.Count)
             {
                 if (covered[index] || !IsCue(tokens[index].Text))
                 {
+                    index++;
                     continue;
                 }
 
@@ -228,8 +223,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 int count = 0;
                 while (endIndex < tokens.Count && count < 3)
                 {
-                    Token token = tokens[endIndex];
-                    if (covered[endIndex] || !char.IsUpper(token.Text[0]) || IsStopWord(token.Text))
+                    if (!IsCandidate(tokens, covered, endIndex))
                     {
                         break;
                     }
@@ -240,6 +234,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
                 if (count == 0)
                 {
+                    index++;
                     continue;
                 }
 
@@ -257,7 +252,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                     covered[tokenIndex] = true;
                 }
 
-                index = endIndex - 1;
+                index = endIndex;
             }
         }
 
@@ -339,6 +334,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return right.length.CompareTo(left.length);
+        }
+
+        private static bool IsCandidate(List<Token> tokens, bool[] covered, int index)
+        {
+            return !covered[index] && char.IsUpper(tokens[index].Text[0]) && !IsStopWord(tokens[index].Text);
         }
 
         /// <summary>Tells whether a token is a title or a role cue, without a difference in case.</summary>

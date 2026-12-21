@@ -150,6 +150,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 return end;
             }
 
+            return ExtendStateZip(text, stateComma, end);
+        }
+
+        private static int ExtendStateZip(string text, int stateComma, int end)
+        {
             int stateStart = SkipSpaces(text, stateComma + 1);
             if (stateStart + 2 > text.Length)
             {
@@ -225,6 +230,27 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return valueEnd;
         }
 
+        private static int ExtendZip(string text, int index)
+        {
+            int end = index;
+            if (end + 1 < text.Length && text[end] == '-' && char.IsDigit(text[end + 1]))
+            {
+                int extension = end + 1;
+                int count = 0;
+                while (extension < text.Length && count < 4 && char.IsDigit(text[extension]))
+                {
+                    extension++;
+                    count++;
+                }
+
+                if (count == 4)
+                {
+                    end = extension;
+                }
+            }
+            return end;
+        }
+
         /// <summary>Tells whether the character after a street suffix ends the word.</summary>
         /// <param name="text">The prompt.</param>
         /// <param name="end">The exclusive end of the street match.</param>
@@ -270,11 +296,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             int end = start;
             while (words < 3 && index < text.Length && char.IsUpper(text[index]))
             {
-                index++;
-                while (index < text.Length && IsCityChar(text[index]))
-                {
-                    index++;
-                }
+                index = ReadCityWord(text, index);
 
                 words++;
                 end = index;
@@ -371,22 +393,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 return -1;
             }
 
-            int end = index;
-            if (end + 1 < text.Length && text[end] == '-' && char.IsDigit(text[end + 1]))
-            {
-                int extension = end + 1;
-                int count = 0;
-                while (extension < text.Length && count < 4 && char.IsDigit(text[extension]))
-                {
-                    extension++;
-                    count++;
-                }
-
-                if (count == 4)
-                {
-                    end = extension;
-                }
-            }
+            int end = ExtendZip(text, index);
 
             if (end < text.Length && char.IsDigit(text[end]))
             {
@@ -402,6 +409,16 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             @"\bP\.?\s?O\.?\s?Box\s[0-9]{1,8}\b",
             RegexOptions.NonBacktracking | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
         private static partial Regex PoBoxPattern();
+
+        private static int ReadCityWord(string text, int index)
+        {
+            index++;
+            while (index < text.Length && IsCityChar(text[index]))
+            {
+                index++;
+            }
+            return index;
+        }
 
         /// <summary>Skips the whitespace at an offset.</summary>
         /// <param name="text">The prompt.</param>

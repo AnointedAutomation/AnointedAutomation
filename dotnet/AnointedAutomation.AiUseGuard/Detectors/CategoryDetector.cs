@@ -175,6 +175,17 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return count;
         }
 
+        private static int FirstNonWhitespace(string text, int lineStart, int lineEnd)
+        {
+            int first = lineStart;
+            while (first < lineEnd && char.IsWhiteSpace(text[first]))
+            {
+                first++;
+            }
+
+            return first;
+        }
+
         /// <summary>Tells whether a hit stands alone, with no letter or digit on either side.</summary>
         /// <param name="text">The unit text.</param>
         /// <param name="index">The offset of the hit.</param>
@@ -221,15 +232,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                     lineEnd++;
                 }
 
-                bool blank = true;
-                for (int position = lineStart; position < lineEnd; position++)
-                {
-                    if (!char.IsWhiteSpace(text[position]))
-                    {
-                        blank = false;
-                        break;
-                    }
-                }
+                bool blank = text.AsSpan(lineStart, lineEnd - lineStart).IsWhiteSpace();
 
                 if (blank)
                 {
@@ -244,20 +247,10 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 {
                     if (paragraphStart < 0)
                     {
-                        int first = lineStart;
-                        while (first < lineEnd && char.IsWhiteSpace(text[first]))
-                        {
-                            first++;
-                        }
-
-                        paragraphStart = first;
+                        paragraphStart = FirstNonWhitespace(text, lineStart, lineEnd);
                     }
 
-                    paragraphEnd = lineEnd;
-                    while (paragraphEnd > paragraphStart && char.IsWhiteSpace(text[paragraphEnd - 1]))
-                    {
-                        paragraphEnd--;
-                    }
+                    paragraphEnd = TrimEnd(text, paragraphStart, lineEnd);
                 }
 
                 index = lineEnd + 1;
@@ -269,6 +262,21 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return units;
+        }
+
+        private static int ReadSentence(string text, int index)
+        {
+            while (index < text.Length)
+            {
+                char current = text[index];
+                index++;
+                if ((current == '.' || current == '!' || current == '?')
+                    && (index >= text.Length || char.IsWhiteSpace(text[index])))
+                {
+                    break;
+                }
+            }
+            return index;
         }
 
         /// <summary>
@@ -295,22 +303,9 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 }
 
                 int start = index;
-                while (index < text.Length)
-                {
-                    char current = text[index];
-                    index++;
-                    if ((current == '.' || current == '!' || current == '?')
-                        && (index >= text.Length || char.IsWhiteSpace(text[index])))
-                    {
-                        break;
-                    }
-                }
+                index = ReadSentence(text, index);
 
-                int end = index;
-                while (end > start && char.IsWhiteSpace(text[end - 1]))
-                {
-                    end--;
-                }
+                int end = TrimEnd(text, start, index);
 
                 if (end > start)
                 {
@@ -319,6 +314,16 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return units;
+        }
+
+        private static int TrimEnd(string text, int paragraphStart, int lineEnd)
+        {
+            int paragraphEnd = lineEnd;
+            while (paragraphEnd > paragraphStart && char.IsWhiteSpace(text[paragraphEnd - 1]))
+            {
+                paragraphEnd--;
+            }
+            return paragraphEnd;
         }
 
         /// <summary>One unit of text the pack can match: its first offset and its length in characters.</summary>

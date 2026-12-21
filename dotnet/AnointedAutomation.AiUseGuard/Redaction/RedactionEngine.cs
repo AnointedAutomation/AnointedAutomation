@@ -19,6 +19,8 @@ namespace AnointedAutomation.AiUseGuard.Redaction
     /// </remarks>
     public sealed class RedactionEngine
     {
+        private const string DetectorPrefix = "The detector '";
+
         /// <summary>Masks one prompt with the policy's detectors and styles.</summary>
         /// <param name="text">The prompt. Not null; an empty prompt gives no detection.</param>
         /// <param name="policy">The detectors, mask style, minimum confidence and per-category styles. Not null.</param>
@@ -154,23 +156,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             int index = 0;
             while (index < text.Length)
             {
-                List<string>? candidates;
-                string? token = null;
-                if (tokensByFirst.TryGetValue(text[index], out candidates))
-                {
-                    for (int i = 0; i < candidates.Count; i++)
-                    {
-                        if (text.Length - index < candidates[i].Length)
-                        {
-                            continue;
-                        }
-                        if (string.CompareOrdinal(text, index, candidates[i], 0, candidates[i].Length) == 0)
-                        {
-                            token = candidates[i];
-                            break;
-                        }
-                    }
-                }
+                string? token = FindToken(tokensByFirst, text, index);
 
                 if (token == null)
                 {
@@ -225,27 +211,13 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                 IReadOnlyList<Detection> found = detector.Detect(text);
                 if (found == null)
                 {
-                    throw new InvalidOperationException("The detector '" + detector.Id + "' returned no detection list.");
+                    throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned no detection list.");
                 }
 
                 for (int f = 0; f < found.Count; f++)
                 {
                     Detection detection = found[f];
-                    if (detection == null)
-                    {
-                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a null detection.");
-                    }
-                    if (detection.start + detection.length > text.Length)
-                    {
-                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a span outside the prompt.");
-                    }
-                    if (!string.Equals(
-                        text.Substring(detection.start, detection.length),
-                        detection.Value,
-                        StringComparison.Ordinal))
-                    {
-                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a value that is not at its span.");
-                    }
+                    ValidateDetection(detection, detector, text);
 
                     if (detector.action == SensitiveContentAction.Block)
                     {
@@ -287,6 +259,28 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             return string.CompareOrdinal(left, right);
         }
 
+        private static string? FindToken(Dictionary<char, List<string>> tokensByFirst, string text, int index)
+        {
+            List<string>? candidates;
+            string? token = null;
+            if (tokensByFirst.TryGetValue(text[index], out candidates))
+            {
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    if (text.Length - index < candidates[i].Length)
+                    {
+                        continue;
+                    }
+                    if (string.CompareOrdinal(text, index, candidates[i], 0, candidates[i].Length) == 0)
+                    {
+                        token = candidates[i];
+                        break;
+                    }
+                }
+            }
+            return token;
+        }
+
         /// <summary>Writes the replacement of one detection with the style its category uses.</summary>
         /// <param name="match">The detection to replace.</param>
         /// <param name="policy">The policy.</param>
@@ -317,6 +311,25 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                 default:
                     throw new InvalidOperationException(
                         "The policy carries a mask style the engine cannot write: " + policy.maskStyle + ".");
+            }
+        }
+
+        private static void ValidateDetection(Detection detection, IDetector detector, string text)
+        {
+            if (detection == null)
+            {
+                throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned a null detection.");
+            }
+            if (detection.start + detection.length > text.Length)
+            {
+                throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned a span outside the prompt.");
+            }
+            if (!string.Equals(
+                text.Substring(detection.start, detection.length),
+                detection.Value,
+                StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned a value that is not at its span.");
             }
         }
     }
