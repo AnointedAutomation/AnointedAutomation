@@ -55,7 +55,7 @@ dotnet tool install -g AnointedAutomation.Algorithms.Cli
 anointed-algo wrap-add 11 3 12
 ```
 
-### AnointedAutomation.Units 1.0.0
+### AnointedAutomation.Units 1.0.1
 
 Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.
 
@@ -78,7 +78,7 @@ Quantity speed = new Quantity(100.0, Units.Meter) / new Quantity(10.0, Units.Sec
 ```
 
 
-### AnointedAutomation.Firecrawl 1.0.0
+### AnointedAutomation.Firecrawl 1.0.1
 
 Typed Firecrawl v2 client for deterministic product extraction and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries. No dependencies.
 
@@ -104,7 +104,7 @@ FirecrawlProductResult product = await client.ScrapeProductAsync("https://exampl
 ```
 
 
-### AnointedAutomation.GraphTheory 1.0.0
+### AnointedAutomation.GraphTheory 1.0.1
 
 Generic directed graph algorithms for .NET: insertion-ordered vertices and edges, breadth-first and depth-first traversal, stable topological sort that returns a cycle when ordering fails, and Dijkstra shortest paths for nonnegative edge weights.
 
@@ -131,7 +131,7 @@ TopologicalSortResult<string> sorted = TopologicalSort.Sort(graph);
 ```
 
 
-### AnointedAutomation.Pipelines 1.0.0
+### AnointedAutomation.Pipelines 1.0.1
 
 Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.
 
@@ -165,7 +165,7 @@ PipelineResult<string> result = await pipeline.RunAsync(21, CancellationToken.No
 ```
 
 
-### AnointedAutomation.RulesEngine 1.0.0
+### AnointedAutomation.RulesEngine 1.0.1
 
 Evaluate typed rule expressions against a supplied fact set for .NET with no dependencies: comparisons, AND, OR, NOT and null checks over `string`, `bool`, `long`, `decimal` and `DateTimeOffset` facts, a three-valued decision (True, False, Indeterminate), the ids of the expressions evaluated in order, and precise `missing-fact`, `null-fact` and `type-mismatch` problems. Rules are data, never code.
 
@@ -661,7 +661,7 @@ using AnointedAutomation.Concepts.OpenAI;
 builder.Services.AddOpenAILanguageModel(builder.Configuration.GetSection("OpenAI"));
 ```
 
-### AnointedAutomation.DataQuality 1.0.0
+### AnointedAutomation.DataQuality 1.0.1
 
 Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.
 
@@ -693,7 +693,7 @@ IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(normalized,
 DuplicateReport duplicates = DataQualityEngine.FindDuplicates(normalized, new string[] { "name" });
 ```
 
-### AnointedAutomation.Reporting 1.0.0
+### AnointedAutomation.Reporting 1.0.1
 
 Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.
 
@@ -728,7 +728,7 @@ ReportDefinition definition = new ReportDefinition(
 ReportTable table = ReportBuilder.Build(definition, rows);
 ```
 
-### AnointedAutomation.DocumentProcessing 1.0.0
+### AnointedAutomation.DocumentProcessing 1.0.1
 
 Offline plain-text document parsing with no dependencies: numbered lines, blank-line separated sections, labeled field extraction with caller converters, and typed findings for missing, duplicate and invalid fields.
 
@@ -774,7 +774,7 @@ foreach (ExtractionProblem problem in result.Problems)
 }
 ```
 
-### AnointedAutomation.Workflows 1.0.0
+### AnointedAutomation.Workflows 1.0.1
 
 Offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time; the library never runs a step.
 
@@ -858,7 +858,7 @@ run.Controls.Add(new ControlResult { ControlId = "CC6.1", Title = "Logical acces
 string json = ComplianceJson.Serialize(run);
 ```
 
-### AnointedAutomation.DataMapper 1.0.0
+### AnointedAutomation.DataMapper 1.0.1
 
 
 
@@ -962,7 +962,7 @@ using VoiceControlClient control = await VoiceControlClient.ConnectAsync(host, p
 await control.SendAsync(VoiceControlCommand.SetAllowed("party:42", "user-1", new[] { "user-2" }), ct);
 ```
 
-### AnointedAutomation.Notifications 1.0.0
+### AnointedAutomation.Notifications 1.0.1
 
 Channel-independent notification messages for .NET: build a message once, validate it, format it per channel with a caller-supplied formatter, and resolve one delivery channel per recipient from preferences, exclusions and an ordered fallback list. Pure, synchronous, in-memory and dependency-free: no I/O, no clock reads, no third party NuGet.
 
@@ -1196,7 +1196,7 @@ BackchannelLogoutEvent and LogoUrl are now read-only fields. Replace compile-tim
 
 Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.
 
-### AnointedAutomation.Scheduling 1.0.0
+### AnointedAutomation.Scheduling 1.0.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Scheduling
 - Target: net10.0. No NuGet dependencies. No AnointedAutomation dependencies.
@@ -1257,7 +1257,7 @@ dotnet add package AnointedAutomation.Analyzers
 anointed_automation.sample_option = first;second
 ```
 
-### AnointedAutomation.Reconciliation 1.0.0
+### AnointedAutomation.Reconciliation 1.0.1
 
 Match two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.
 
@@ -1284,7 +1284,7 @@ ReconciliationResult result = Reconciler.Reconcile(new[] { left }, new[] { right
 MatchedPair pair = result.Matched[0]; // 0.01 difference; per-currency totals balance
 ```
 
-### AnointedAutomation.StateMachines 1.0.0
+### AnointedAutomation.StateMachines 1.0.1
 
 Define states, triggers, guarded transitions and terminal states once, then ask `Fire(currentState, trigger)` for an explicit result. The library never stores or advances state itself. Pure, in-memory, no I/O and no clock reads.
 
@@ -1314,7 +1314,7 @@ TransitionResult<string, string> result = door.Fire("Closed", "Open");
 // result.Outcome is Accepted; result.ResultingState is "Open"
 ```
 
-### AnointedAutomation.Webhooks 1.0.0
+### AnointedAutomation.Webhooks 1.0.1
 
 Provider-independent webhook delivery decisions for .NET with no I/O: envelope validation with the caller's payload validator on the original bytes, new/duplicate/expired classification against caller-supplied receipt state, and bounded retry or give-up decisions. The package holds no state and reads no clock: the caller owns the wiring, the storage and the deduplication.
 
