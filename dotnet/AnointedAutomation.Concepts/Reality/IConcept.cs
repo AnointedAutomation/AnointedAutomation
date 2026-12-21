@@ -16,12 +16,12 @@ namespace AnointedAutomation.Concepts
     /// (hunger, enmity, grief). It carries no moral weight of its own; it is simply the case.</description></item>
     /// </list>
     /// </summary>
-    public abstract class Concept
+    public interface IConcept
     {
         /// <summary>
         /// The name of this concept.
         /// </summary>
-        public abstract string Name
+        string Name
         {
             get;
         }

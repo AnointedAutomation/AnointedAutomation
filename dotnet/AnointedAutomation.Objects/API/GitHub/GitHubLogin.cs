@@ -13,15 +13,21 @@ namespace AnointedAutomation.Objects.GitHub
     /// </summary>
     public class GitHubLogin
     {
+        /// <summary>The <c>GET /user/emails</c> response (needs the <c>user:email</c> scope).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
+        public List<GitHubEmail>? Emails { get; set; }
+
         /// <summary>The <c>GET /user</c> response.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
         public GitHubUser? User { get; set; }
 
         /// <summary>
         /// The address from <c>GET /user/emails</c> that is BOTH <c>primary</c> and <c>verified</c>, null when there is none.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         public string? VerifiedPrimaryEmail { get; set; }
-
-        /// <summary>The <c>GET /user/emails</c> response (needs the <c>user:email</c> scope).</summary>
-        public List<GitHubEmail>? Emails { get; set; }
     }
 }

@@ -71,19 +71,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 throw new ArgumentException(pack + ": field 'minHits' must be at least 1.", nameof(minHits));
             }
 
-            List<string> phraseCopy = new List<string>(phrases.Count);
-            for (int i = 0; i < phrases.Count; i++)
-            {
-                string phrase = phrases[i];
-                if (string.IsNullOrWhiteSpace(phrase))
-                {
-                    throw new ArgumentException(
-                        pack + ": field 'phrases[" + i.ToString(CultureInfo.InvariantCulture) + "]' must not be blank.",
-                        nameof(phrases));
-                }
-
-                phraseCopy.Add(phrase.Trim());
-            }
+            List<string> phraseCopy = CopyPhrases(phrases, pack);
 
             List<Regex> patternCopy = new List<Regex>(patterns.Count);
             for (int i = 0; i < patterns.Count; i++)
@@ -149,6 +137,24 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return RedactionCategory.Custom;
+        }
+
+        private static List<string> CopyPhrases(IReadOnlyList<string> phrases, string pack)
+        {
+            List<string> phraseCopy = new List<string>(phrases.Count);
+            for (int i = 0; i < phrases.Count; i++)
+            {
+                string phrase = phrases[i];
+                if (string.IsNullOrWhiteSpace(phrase))
+                {
+                    throw new ArgumentException(
+                        pack + ": field 'phrases[" + i.ToString(CultureInfo.InvariantCulture) + "]' must not be blank.",
+                        nameof(phrases));
+                }
+
+                phraseCopy.Add(phrase.Trim());
+            }
+            return phraseCopy;
         }
     }
 }

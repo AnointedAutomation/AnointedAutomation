@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
@@ -15,6 +16,8 @@ namespace AnointedAutomation.GrantKit.Bank
     /// </summary>
     public static class AnswerBankJson
     {
+        private const string PropertyPrefix = "The property at ";
+
         private static readonly string[] AnswerProperties = { "id", "title", "tags", "latestVersion", "retired", "versions" };
 
         private static readonly string[] RootProperties = { "schemaVersion", "answers" };
@@ -46,18 +49,9 @@ namespace AnointedAutomation.GrantKit.Bank
         /// <exception cref="JsonException">The text is not valid JSON.</exception>
         public static AnswerBank Import(string json, IAnswerBankStore store, IGrantClock clock)
         {
-            if (json == null)
-            {
-                throw new ArgumentNullException(nameof(json));
-            }
-            if (store == null)
-            {
-                throw new ArgumentNullException(nameof(store));
-            }
-            if (clock == null)
-            {
-                throw new ArgumentNullException(nameof(clock));
-            }
+            ArgumentNullException.ThrowIfNull(json);
+            ArgumentNullException.ThrowIfNull(store);
+            ArgumentNullException.ThrowIfNull(clock);
             int held = store.All().Count;
             if (held != 0)
             {
@@ -152,52 +146,10 @@ namespace AnointedAutomation.GrantKit.Bank
             {
                 throw Error("The title at " + path + ".title is blank.", path + ".title", spots);
             }
-            List<string> tags = ReadStringArray(Required(element, "tags", path, spots), path + ".tags", spots);
-            for (int i = 0; i < tags.Count; i++)
-            {
-                if (string.IsNullOrWhiteSpace(tags[i]))
-                {
-                    throw Error(
-                        "The tag at "
-                        + path
-                        + ".tags["
-                        + i.ToString(CultureInfo.InvariantCulture)
-                        + "] is blank.",
-                        path + ".tags[" + i.ToString(CultureInfo.InvariantCulture) + "]",
-                        spots);
-                }
-            }
+            List<string> tags = ReadTags(element, path, spots);
             int latestVersion = ReadInt(Required(element, "latestVersion", path, spots), path + ".latestVersion", spots);
             bool retired = ReadBool(Required(element, "retired", path, spots), path + ".retired", spots);
-            JsonElement versionsElement = Required(element, "versions", path, spots);
-            if (versionsElement.ValueKind != JsonValueKind.Array)
-            {
-                throw Error("The versions at " + path + ".versions must be an array.", path + ".versions", spots);
-            }
-            List<AnswerVersion> versions = new List<AnswerVersion>();
-            int index = 0;
-            foreach (JsonElement versionElement in versionsElement.EnumerateArray())
-            {
-                string versionPath = path + ".versions[" + index.ToString(CultureInfo.InvariantCulture) + "]";
-                versions.Add(ReadVersion(versionElement, versionPath, spots));
-                index++;
-            }
-            for (int i = 0; i < versions.Count; i++)
-            {
-                if (versions[i].version != i + 1)
-                {
-                    throw Error(
-                        "The versions of an answer are numbered 1 up with no gap, and "
-                        + path
-                        + ".versions holds version "
-                        + versions[i].version.ToString(CultureInfo.InvariantCulture)
-                        + " at position "
-                        + (i + 1).ToString(CultureInfo.InvariantCulture)
-                        + ".",
-                        path + ".versions",
-                        spots);
-                }
-            }
+            List<AnswerVersion> versions = ReadVersions(element, path, spots);
             if (latestVersion < 1 || latestVersion > versions.Count)
             {
                 throw Error(
@@ -222,19 +174,19 @@ namespace AnointedAutomation.GrantKit.Bank
             {
                 return false;
             }
-            throw Error("The property at " + path + " must be true or false.", path, spots);
+            throw Error(PropertyPrefix + path + " must be true or false.", path, spots);
         }
 
         private static int ReadInt(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
         {
             if (element.ValueKind != JsonValueKind.Number)
             {
-                throw Error("The property at " + path + " must be a whole number.", path, spots);
+                throw Error(PropertyPrefix + path + " must be a whole number.", path, spots);
             }
             int value;
             if (!element.TryGetInt32(out value))
             {
-                throw Error("The property at " + path + " must be a whole number that fits an int.", path, spots);
+                throw Error(PropertyPrefix + path + " must be a whole number that fits an int.", path, spots);
             }
             return value;
         }
@@ -252,12 +204,12 @@ namespace AnointedAutomation.GrantKit.Bank
         {
             if (element.ValueKind != JsonValueKind.String)
             {
-                throw Error("The property at " + path + " must be a string.", path, spots);
+                throw Error(PropertyPrefix + path + " must be a string.", path, spots);
             }
             string? value = element.GetString();
             if (value == null)
             {
-                throw Error("The property at " + path + " must be a string.", path, spots);
+                throw Error(PropertyPrefix + path + " must be a string.", path, spots);
             }
             return value;
         }
@@ -269,7 +221,7 @@ namespace AnointedAutomation.GrantKit.Bank
         {
             if (element.ValueKind != JsonValueKind.Array)
             {
-                throw Error("The property at " + path + " must be an array of strings.", path, spots);
+                throw Error(PropertyPrefix + path + " must be an array of strings.", path, spots);
             }
             List<string> values = new List<string>();
             int index = 0;
@@ -279,6 +231,26 @@ namespace AnointedAutomation.GrantKit.Bank
                 index++;
             }
             return values;
+        }
+
+        private static List<string> ReadTags(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
+        {
+            List<string> tags = ReadStringArray(Required(element, "tags", path, spots), path + ".tags", spots);
+            for (int i = 0; i < tags.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(tags[i]))
+                {
+                    throw Error(
+                        "The tag at "
+                        + path
+                        + ".tags["
+                        + i.ToString(CultureInfo.InvariantCulture)
+                        + "] is blank.",
+                        path + ".tags[" + i.ToString(CultureInfo.InvariantCulture) + "]",
+                        spots);
+                }
+            }
+            return tags;
         }
 
         private static AnswerVersion ReadVersion(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
@@ -342,6 +314,40 @@ namespace AnointedAutomation.GrantKit.Bank
             return version;
         }
 
+        private static List<AnswerVersion> ReadVersions(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
+        {
+            JsonElement versionsElement = Required(element, "versions", path, spots);
+            if (versionsElement.ValueKind != JsonValueKind.Array)
+            {
+                throw Error("The versions at " + path + ".versions must be an array.", path + ".versions", spots);
+            }
+            List<AnswerVersion> versions = new List<AnswerVersion>();
+            int index = 0;
+            foreach (JsonElement versionElement in versionsElement.EnumerateArray())
+            {
+                string versionPath = path + ".versions[" + index.ToString(CultureInfo.InvariantCulture) + "]";
+                versions.Add(ReadVersion(versionElement, versionPath, spots));
+                index++;
+            }
+            for (int i = 0; i < versions.Count; i++)
+            {
+                if (versions[i].version != i + 1)
+                {
+                    throw Error(
+                        "The versions of an answer are numbered 1 up with no gap, and "
+                        + path
+                        + ".versions holds version "
+                        + versions[i].version.ToString(CultureInfo.InvariantCulture)
+                        + " at position "
+                        + (i + 1).ToString(CultureInfo.InvariantCulture)
+                        + ".",
+                        path + ".versions",
+                        spots);
+                }
+            }
+            return versions;
+        }
+
         private static JsonElement Required(
             JsonElement parent,
             string name,
@@ -365,22 +371,12 @@ namespace AnointedAutomation.GrantKit.Bank
             string[] allowed,
             Dictionary<string, JsonSpot> spots)
         {
-            foreach (JsonProperty property in element.EnumerateObject())
+            string? unknown = element.EnumerateObject().Select(property => property.Name)
+                .FirstOrDefault(name => !allowed.Contains(name, StringComparer.Ordinal));
+            if (unknown != null)
             {
-                bool known = false;
-                for (int i = 0; i < allowed.Length; i++)
-                {
-                    if (string.Equals(allowed[i], property.Name, StringComparison.Ordinal))
-                    {
-                        known = true;
-                        break;
-                    }
-                }
-                if (!known)
-                {
-                    string propertyPath = path + "." + property.Name;
-                    throw Error("Unknown property '" + property.Name + "' at " + propertyPath + ".", propertyPath, spots);
-                }
+                string propertyPath = path + "." + unknown;
+                throw Error("Unknown property '" + unknown + "' at " + propertyPath + ".", propertyPath, spots);
             }
         }
     }

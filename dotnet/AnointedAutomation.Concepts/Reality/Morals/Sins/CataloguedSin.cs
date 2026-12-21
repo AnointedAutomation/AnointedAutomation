@@ -2,6 +2,7 @@
 
 // Edited by Takeria Thompson
 using System;
+using System.Collections.Generic;
 using AnointedAutomation.Enums;
 
 namespace AnointedAutomation.Concepts
@@ -16,6 +17,46 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class CataloguedSin : MoralConcept
     {
+        private static readonly Dictionary<SinCategory, Func<MoralConcept>> CategoryFactories = new()
+        {
+            { SinCategory.AgainstGod, static () => new Disobedience() },
+            { SinCategory.FalseWorshipAndOccult, static () => new Idolatry() },
+            { SinCategory.ScriptureAndDoctrine, static () => new Disobedience() },
+            { SinCategory.Speech, static () => new Slander() },
+            { SinCategory.AgainstOthers, static () => new Heartlessness() },
+            { SinCategory.AngerAndViolence, static () => new Hatred() },
+            { SinCategory.Sexual, static () => new Impurity() },
+            { SinCategory.GreedAndMoney, static () => new Covetousness() },
+            { SinCategory.DishonestyAndTheft, static () => new Deceit() },
+            { SinCategory.Pride, static () => new Pride() },
+            { SinCategory.HeartAndMind, static () => new WickedScheming() },
+            { SinCategory.BodyAndExcess, static () => new Debauchery() },
+            { SinCategory.FamilyAndMarriage, static () => new DishonoringParents() },
+            { SinCategory.AuthorityAndWork, static () => new Rebellion() },
+            { SinCategory.Omission, static () => new Indifference() },
+            { SinCategory.Worldliness, static () => new SelfSeeking() },
+            { SinCategory.Leadership, static () => new Hypocrisy() },
+            { SinCategory.AgainstBelievers, static () => new Malice() },
+        };
+
+        private static readonly Dictionary<Sin, Func<MoralConcept>> SinFactories = new()
+        {
+            { Sin.Blasphemy, static () => new Blasphemy() },
+            { Sin.Idolatry, static () => new Idolatry() },
+            { Sin.Sorcery, static () => new Sorcery() },
+            { Sin.SexualImmorality, static () => new SexualImmorality() },
+            { Sin.Pride, static () => new Pride() },
+            { Sin.Greed, static () => new Greed() },
+            { Sin.Lust, static () => new Lust() },
+            { Sin.Wrath, static () => new FitsOfRage() },
+            { Sin.Envy, static () => new Envy() },
+            { Sin.Gluttony, static () => new Gluttony() },
+            { Sin.Sloth, static () => new Sloth() },
+            { Sin.Deceit, static () => new Deceit() },
+            { Sin.Theft, static () => new Theft() },
+            { Sin.Murder, static () => new Murder() },
+        };
+
         /// <summary>
         /// Creates the concept for a catalogued, non-omitted entry.
         /// </summary>
@@ -39,19 +80,56 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>The catalog entry.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public SinEntry Entry { get; }
 
+        /// <summary>The grounding vice's gravity.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1996)]
+        public override Gravity Gravity => GroundingVice.Gravity;
+
         /// <summary>The engine's existing vice this sin is grounded in.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public MoralConcept GroundingVice { get; }
 
         /// <summary>The stable id's name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override string Name => Entry.Id.ToString();
 
         /// <summary>The entry's first Scripture reference; all of them are on <see cref="SinEntry.References"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1997)]
         public override string Scripture => Entry.References[0].ToString();
 
-        /// <summary>The grounding vice's gravity.</summary>
-        public override Gravity Gravity => GroundingVice.Gravity;
+        /// <summary>
+        /// The engine's vice for a coarse moderation sin.
+        /// </summary>
+        /// <param name="sin">The coarse sin.</param>
+        /// <returns>The vice.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined value.</exception>
+        public static MoralConcept ViceFor(Sin sin)
+        {
+            if (SinFactories.TryGetValue(sin, out Func<MoralConcept>? create))
+            {
+                return create();
+            }
+
+            throw new ArgumentOutOfRangeException(nameof(sin), sin, "No vice is defined for this Sin.");
+        }
+
+        /// <summary>
+        /// The engine's vice for a sin category.
+        /// </summary>
+        /// <param name="category">The category.</param>
+        /// <returns>The vice.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined value.</exception>
+        public static MoralConcept ViceFor(SinCategory category)
+        {
+            if (CategoryFactories.TryGetValue(category, out Func<MoralConcept>? create))
+            {
+                return create();
+            }
+
+            throw new ArgumentOutOfRangeException(nameof(category), category, "No vice is defined for this category.");
+        }
 
         /// <summary>
         /// Whether this sin offends a facet of God's character.
@@ -67,65 +145,5 @@ namespace AnointedAutomation.Concepts
         /// <param name="act">The act and its context.</param>
         /// <returns>The grounding vice's answer.</returns>
         public override bool Violates(DivineAttribute facet, Act act) => GroundingVice.Violates(facet, act);
-
-        /// <summary>
-        /// The engine's vice for a coarse moderation sin.
-        /// </summary>
-        /// <param name="sin">The coarse sin.</param>
-        /// <returns>The vice.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined value.</exception>
-        public static MoralConcept ViceFor(Sin sin)
-        {
-            switch (sin)
-            {
-                case Sin.Blasphemy: return new Blasphemy();
-                case Sin.Idolatry: return new Idolatry();
-                case Sin.Sorcery: return new Sorcery();
-                case Sin.SexualImmorality: return new SexualImmorality();
-                case Sin.Pride: return new Pride();
-                case Sin.Greed: return new Greed();
-                case Sin.Lust: return new Lust();
-                case Sin.Wrath: return new FitsOfRage();
-                case Sin.Envy: return new Envy();
-                case Sin.Gluttony: return new Gluttony();
-                case Sin.Sloth: return new Sloth();
-                case Sin.Deceit: return new Deceit();
-                case Sin.Theft: return new Theft();
-                case Sin.Murder: return new Murder();
-                default: throw new ArgumentOutOfRangeException(nameof(sin), sin, "No vice is defined for this Sin.");
-            }
-        }
-
-        /// <summary>
-        /// The engine's vice for a sin category.
-        /// </summary>
-        /// <param name="category">The category.</param>
-        /// <returns>The vice.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined value.</exception>
-        public static MoralConcept ViceFor(SinCategory category)
-        {
-            switch (category)
-            {
-                case SinCategory.AgainstGod: return new Disobedience();
-                case SinCategory.FalseWorshipAndOccult: return new Idolatry();
-                case SinCategory.ScriptureAndDoctrine: return new Disobedience();
-                case SinCategory.Speech: return new Slander();
-                case SinCategory.AgainstOthers: return new Heartlessness();
-                case SinCategory.AngerAndViolence: return new Hatred();
-                case SinCategory.Sexual: return new Impurity();
-                case SinCategory.GreedAndMoney: return new Covetousness();
-                case SinCategory.DishonestyAndTheft: return new Deceit();
-                case SinCategory.Pride: return new Pride();
-                case SinCategory.HeartAndMind: return new WickedScheming();
-                case SinCategory.BodyAndExcess: return new Debauchery();
-                case SinCategory.FamilyAndMarriage: return new DishonoringParents();
-                case SinCategory.AuthorityAndWork: return new Rebellion();
-                case SinCategory.Omission: return new Indifference();
-                case SinCategory.Worldliness: return new SelfSeeking();
-                case SinCategory.Leadership: return new Hypocrisy();
-                case SinCategory.AgainstBelievers: return new Malice();
-                default: throw new ArgumentOutOfRangeException(nameof(category), category, "No vice is defined for this category.");
-            }
-        }
     }
 }

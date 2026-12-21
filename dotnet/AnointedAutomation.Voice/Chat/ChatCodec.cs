@@ -82,8 +82,8 @@ namespace AnointedAutomation.Voice.Chat
 
             byte[] messageId = payload.Slice(offset, MessageIdLength).ToArray();
             offset += MessageIdLength;
-            if (TryReadString(payload, ref offset, out string? senderUserId) == false
-                || TryReadString(payload, ref offset, out string? senderDeviceId) == false
+            if (!TryReadString(payload, ref offset, out string? senderUserId)
+                || !TryReadString(payload, ref offset, out string? senderDeviceId)
                 || senderUserId == null
                 || senderDeviceId == null)
             {
@@ -104,7 +104,7 @@ namespace AnointedAutomation.Voice.Chat
             byte[] frankingKey = payload.Slice(offset, CommitmentLength).ToArray();
             offset += CommitmentLength;
             byte[] message = payload.Slice(offset).ToArray();
-            report = new ChatReport(reporterUserId, senderUserId, senderDeviceId, messageId, serverTimeMs, commitment, stamp, frankingKey, message);
+            report = new ChatReport(reporterUserId, new ChatMessageOrigin(senderUserId, senderDeviceId, messageId, serverTimeMs), commitment, stamp, frankingKey, message);
             return true;
         }
 
@@ -129,7 +129,7 @@ namespace AnointedAutomation.Voice.Chat
             List<string> ids = new List<string>(count);
             for (int index = 0; index < count; index++)
             {
-                if (TryReadString(payload, ref offset, out string? deviceId) == false || deviceId == null)
+                if (!TryReadString(payload, ref offset, out string? deviceId) || deviceId == null)
                 {
                     return false;
                 }
@@ -167,7 +167,7 @@ namespace AnointedAutomation.Voice.Chat
             byte[] bytes = payload.Slice(offset, length).ToArray();
             offset += length;
             string text = Encoding.ASCII.GetString(bytes);
-            if (VoiceProtocol.IsValidId(text) == false)
+            if (!VoiceProtocol.IsValidId(text))
             {
                 return false;
             }
@@ -240,15 +240,7 @@ namespace AnointedAutomation.Voice.Chat
             }
         }
 
-        internal static byte[] WriteReportResult(ReadOnlySpan<byte> messageId, ChatStatus status)
-        {
-            byte[] result = new byte[MessageIdLength + 1];
-            messageId.CopyTo(result);
-            result[MessageIdLength] = (byte)status;
-            return result;
-        }
-
-        internal static byte[] WriteSendResult(ReadOnlySpan<byte> messageId, ChatStatus status)
+        internal static byte[] WriteMessageResult(ReadOnlySpan<byte> messageId, ChatStatus status)
         {
             byte[] result = new byte[MessageIdLength + 1];
             messageId.CopyTo(result);

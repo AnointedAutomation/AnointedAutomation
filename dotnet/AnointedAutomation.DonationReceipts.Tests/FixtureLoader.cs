@@ -264,7 +264,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 long start = RequireLong(numbering, "start", caseName);
                 DateOnly? donorFilingDeadline = OptionalDate(root, "donorFilingDeadline", caseName);
                 IReadOnlyList<Gift> gifts = ParseGifts(caseName, root);
-                return new ReceiptFixture(caseName, organization, donors, gifts, clock, prefix, start, donorFilingDeadline);
+                return new ReceiptFixture(caseName, organization, donors, gifts, (clock, prefix, start, donorFilingDeadline));
             }
 
             if (string.Equals(kind, "statement", StringComparison.Ordinal))
@@ -286,10 +286,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
                     donors,
                     gifts,
                     year,
-                    clock,
-                    prefix,
-                    start,
-                    donorFilingDeadline,
+                    (clock, prefix, start, donorFilingDeadline),
                     options);
             }
 
@@ -388,7 +385,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 RequireString(element, "nonCashCategory", caseName));
             string? fundOrNote = OptionalString(element, "fundOrNote", caseName);
             IReadOnlyList<GiftBenefit> benefits = ParseBenefits(caseName, RequireProperty(element, "benefits", caseName));
-            return new Gift(id, donorId, date, kind, amountMinor, currency, description, nonCashCategory, fundOrNote, benefits);
+            return new Gift(id, donorId, date, (kind, amountMinor, currency), (description, nonCashCategory), fundOrNote, benefits);
         }
 
         private static IReadOnlyList<Gift> ParseGifts(string caseName, JsonElement root)

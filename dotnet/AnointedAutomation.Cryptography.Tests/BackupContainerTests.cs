@@ -124,7 +124,7 @@ namespace AnointedAutomation.Cryptography.Tests
                     changed[position] ^= (byte)(1 << bit);
                     BackupOpenError error = OpenWithKey(changed, out byte[] plaintext);
                     bool refused = error == BackupOpenError.AuthFailed || error == BackupOpenError.Malformed || error == BackupOpenError.UnsupportedFormat;
-                    if (refused == false || plaintext.Length != 0)
+                    if (!refused || plaintext.Length != 0)
                     {
                         failures++;
                     }

@@ -11,9 +11,9 @@ using System;
 
 namespace AnointedAutomation.SSO.UI.Tests
 {
-    public class ComponentTests : IDisposable
+    public sealed class ComponentTests : IDisposable
     {
-        private BunitContext _context;
+        private readonly BunitContext _context;
 
         public ComponentTests()
         {

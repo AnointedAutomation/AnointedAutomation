@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Reconciliation
 {
@@ -50,51 +51,9 @@ namespace AnointedAutomation.Reconciliation
             Dictionary<BucketKey, List<ReconRecord>> rightBuckets = Bucket(right, options, nameof(right));
 
             ResultBuilder builder = new ResultBuilder();
-            foreach (ReconRecord record in left)
-            {
-                builder.TotalsFor(record.Currency).LeftTotal += record.Amount;
-            }
-
-            foreach (ReconRecord record in right)
-            {
-                builder.TotalsFor(record.Currency).RightTotal += record.Amount;
-            }
-
-            List<ReconRecord> noRecords = new List<ReconRecord>();
-            foreach (KeyValuePair<BucketKey, List<ReconRecord>> entry in leftBuckets)
-            {
-                List<ReconRecord>? bucketRight;
-                if (!rightBuckets.TryGetValue(entry.Key, out bucketRight))
-                {
-                    bucketRight = noRecords;
-                }
-
-                ProcessBucket(entry.Value[0].Currency, entry.Value, bucketRight, options.Tolerance, builder);
-            }
-
-            foreach (KeyValuePair<BucketKey, List<ReconRecord>> entry in rightBuckets)
-            {
-                if (!leftBuckets.ContainsKey(entry.Key))
-                {
-                    ProcessBucket(entry.Value[0].Currency, noRecords, entry.Value, options.Tolerance, builder);
-                }
-            }
-
-            List<string> currencies = new List<string>(builder.totals.Keys);
-            currencies.Sort(StringComparer.Ordinal);
-            List<CurrencyTotals> totals = new List<CurrencyTotals>(currencies.Count);
-            foreach (string currency in currencies)
-            {
-                CurrencyAccumulator accumulator = builder.totals[currency];
-                totals.Add(new CurrencyTotals(
-                    currency,
-                    accumulator.LeftTotal,
-                    accumulator.RightTotal,
-                    accumulator.MatchedLeft,
-                    accumulator.MatchedRight,
-                    accumulator.LeftTotal - accumulator.MatchedLeft,
-                    accumulator.RightTotal - accumulator.MatchedRight));
-            }
+            AccumulateTotals(left, right, builder);
+            ProcessBuckets(leftBuckets, rightBuckets, options.Tolerance, builder);
+            List<CurrencyTotals> totals = BuildTotals(builder);
 
             builder.matched.Sort(CompareMatched);
             builder.unmatchedLeft.Sort(StringComparer.Ordinal);
@@ -125,6 +84,65 @@ namespace AnointedAutomation.Reconciliation
             }
 
             return second - first;
+        }
+
+        /// <summary>
+        /// Adds every amount of both sides to the running total of its currency, so the totals of a currency hold
+        /// both sides whatever the buckets decide.
+        /// </summary>
+        /// <param name="left">The left records.</param>
+        /// <param name="right">The right records.</param>
+        /// <param name="builder">The collector the totals are added to.</param>
+        private static void AccumulateTotals(
+            IReadOnlyList<ReconRecord> left,
+            IReadOnlyList<ReconRecord> right,
+            ResultBuilder builder)
+        {
+            foreach (ReconRecord record in left)
+            {
+                builder.TotalsFor(record.Currency).LeftTotal += record.Amount;
+            }
+
+            foreach (ReconRecord record in right)
+            {
+                builder.TotalsFor(record.Currency).RightTotal += record.Amount;
+            }
+        }
+
+        /// <summary>
+        /// Assigns every connected component of a bucket: a component of one left and one right record becomes a
+        /// matched pair whose totals are added, every larger component becomes an ambiguous set that assigns nothing.
+        /// </summary>
+        /// <param name="components">The components of the bucket by root index.</param>
+        /// <param name="lefts">The left records of the bucket, sorted by amount.</param>
+        /// <param name="rights">The right records of the bucket, sorted by amount.</param>
+        /// <param name="currency">The currency every record of the bucket shares.</param>
+        /// <param name="builder">The collector the categorized records are added to.</param>
+        private static void AssignComponents(
+            Dictionary<int, Component> components,
+            List<ReconRecord> lefts,
+            List<ReconRecord> rights,
+            string currency,
+            ResultBuilder builder)
+        {
+            foreach (Component component in components.Values)
+            {
+                if (component.leftIndexes.Count == 1 && component.rightIndexes.Count == 1)
+                {
+                    ReconRecord leftRecord = lefts[component.leftIndexes[0]];
+                    ReconRecord rightRecord = rights[component.rightIndexes[0]];
+                    builder.matched.Add(new MatchedPair(leftRecord.Id, rightRecord.Id, rightRecord.Amount - leftRecord.Amount));
+                    CurrencyAccumulator accumulator = builder.TotalsFor(currency);
+                    accumulator.MatchedLeft += leftRecord.Amount;
+                    accumulator.MatchedRight += rightRecord.Amount;
+                }
+                else
+                {
+                    builder.ambiguous.Add(new AmbiguousSet(
+                        SortedIds(lefts, component.leftIndexes),
+                        SortedIds(rights, component.rightIndexes)));
+                }
+            }
         }
 
         /// <summary>
@@ -171,6 +189,92 @@ namespace AnointedAutomation.Reconciliation
             }
 
             return buckets;
+        }
+
+        /// <summary>
+        /// Turns the running totals of the currencies into one <see cref="CurrencyTotals"/> per currency, ordered
+        /// by currency.
+        /// </summary>
+        /// <param name="builder">The collector holding the running totals.</param>
+        /// <returns>The totals of every currency, sorted ordinally.</returns>
+        private static List<CurrencyTotals> BuildTotals(ResultBuilder builder)
+        {
+            List<string> currencies = new List<string>(builder.totals.Keys);
+            currencies.Sort(StringComparer.Ordinal);
+            List<CurrencyTotals> totals = new List<CurrencyTotals>(currencies.Count);
+            foreach (string currency in currencies)
+            {
+                CurrencyAccumulator accumulator = builder.totals[currency];
+                totals.Add(new CurrencyTotals(
+                    currency,
+                    accumulator.LeftTotal,
+                    accumulator.RightTotal,
+                    accumulator.MatchedLeft,
+                    accumulator.MatchedRight,
+                    accumulator.LeftTotal - accumulator.MatchedLeft,
+                    accumulator.RightTotal - accumulator.MatchedRight));
+            }
+
+            return totals;
+        }
+
+        /// <summary>
+        /// Groups the touched records of both sides into connected components: every record joined to at least one
+        /// within-tolerance edge lands in the component of its root.
+        /// </summary>
+        /// <param name="parent">The union-find parent of every index of the bucket.</param>
+        /// <param name="touched">Set for every index that reached an edge.</param>
+        /// <param name="lefts">The left records of the bucket, sorted by amount.</param>
+        /// <param name="rights">The right records of the bucket, sorted by amount.</param>
+        /// <returns>The components by root index; only touched records are in one.</returns>
+        private static Dictionary<int, Component> CollectComponents(
+            int[] parent,
+            bool[] touched,
+            List<ReconRecord> lefts,
+            List<ReconRecord> rights)
+        {
+            Dictionary<int, Component> components = new Dictionary<int, Component>();
+            for (int leftIndex = 0; leftIndex < lefts.Count; leftIndex++)
+            {
+                if (touched[leftIndex])
+                {
+                    Component component = ComponentOf(components, Find(parent, leftIndex));
+                    component.leftIndexes.Add(leftIndex);
+                }
+            }
+
+            for (int rightIndex = 0; rightIndex < rights.Count; rightIndex++)
+            {
+                int node = lefts.Count + rightIndex;
+                if (touched[node])
+                {
+                    Component component = ComponentOf(components, Find(parent, node));
+                    component.rightIndexes.Add(rightIndex);
+                }
+            }
+
+            return components;
+        }
+
+        /// <summary>
+        /// Reads the records of one side that reached no edge, in amount order.
+        /// </summary>
+        /// <param name="records">The records of one side, sorted by amount.</param>
+        /// <param name="touched">Set for every index that reached an edge.</param>
+        /// <param name="offset">The index the side starts at inside <paramref name="touched"/>.</param>
+        /// <returns>The records of the side that reached nothing.</returns>
+        private static List<ReconRecord> CollectIsolated(List<ReconRecord> records, bool[] touched, int offset)
+        {
+            List<ReconRecord> isolated = new List<ReconRecord>();
+            for (int index = 0; index < records.Count; index++)
+            {
+                if (!touched[offset + index])
+                {
+                    isolated.Add(records[index]);
+                }
+            }
+
+            return isolated;
         }
 
         /// <summary>
@@ -355,8 +459,8 @@ namespace AnointedAutomation.Reconciliation
         }
 
         /// <summary>
-        /// Categorizes one bucket: it sorts both sides by amount, finds the within-tolerance edges by binary search,
-        /// unions them into connected components and assigns every record of the bucket exactly once.
+        /// Categorizes one bucket: it sorts both sides by amount, finds the within-tolerance edges, unions them
+        /// into connected components, assigns every component and reports the records that reached nothing.
         /// </summary>
         /// <param name="currency">The currency every record of the bucket shares.</param>
         /// <param name="lefts">The left records of the bucket; sorted in place.</param>
@@ -382,76 +486,13 @@ namespace AnointedAutomation.Reconciliation
                 parent[i] = i;
             }
 
-            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
-            {
-                decimal low = lefts[leftIndex].Amount - tolerance;
-                decimal high = lefts[leftIndex].Amount + tolerance;
-                int start = LowerBound(rights, low);
-                for (int rightIndex = start; rightIndex < rightCount && rights[rightIndex].Amount <= high; rightIndex++)
-                {
-                    Union(parent, leftIndex, leftCount + rightIndex);
-                    touched[leftIndex] = true;
-                    touched[leftCount + rightIndex] = true;
-                }
-            }
+            UnionWithinTolerance(lefts, rights, tolerance, parent, touched);
 
-            Dictionary<int, Component> components = new Dictionary<int, Component>();
-            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
-            {
-                if (touched[leftIndex])
-                {
-                    Component component = ComponentOf(components, Find(parent, leftIndex));
-                    component.leftIndexes.Add(leftIndex);
-                }
-            }
+            Dictionary<int, Component> components = CollectComponents(parent, touched, lefts, rights);
+            AssignComponents(components, lefts, rights, currency, builder);
 
-            for (int rightIndex = 0; rightIndex < rightCount; rightIndex++)
-            {
-                int node = leftCount + rightIndex;
-                if (touched[node])
-                {
-                    Component component = ComponentOf(components, Find(parent, node));
-                    component.rightIndexes.Add(rightIndex);
-                }
-            }
-
-            foreach (KeyValuePair<int, Component> entry in components)
-            {
-                Component component = entry.Value;
-                if (component.leftIndexes.Count == 1 && component.rightIndexes.Count == 1)
-                {
-                    ReconRecord leftRecord = lefts[component.leftIndexes[0]];
-                    ReconRecord rightRecord = rights[component.rightIndexes[0]];
-                    builder.matched.Add(new MatchedPair(leftRecord.Id, rightRecord.Id, rightRecord.Amount - leftRecord.Amount));
-                    CurrencyAccumulator accumulator = builder.TotalsFor(currency);
-                    accumulator.MatchedLeft += leftRecord.Amount;
-                    accumulator.MatchedRight += rightRecord.Amount;
-                }
-                else
-                {
-                    builder.ambiguous.Add(new AmbiguousSet(
-                        SortedIds(lefts, component.leftIndexes),
-                        SortedIds(rights, component.rightIndexes)));
-                }
-            }
-
-            List<ReconRecord> isolatedLefts = new List<ReconRecord>();
-            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
-            {
-                if (!touched[leftIndex])
-                {
-                    isolatedLefts.Add(lefts[leftIndex]);
-                }
-            }
-
-            List<ReconRecord> isolatedRights = new List<ReconRecord>();
-            for (int rightIndex = 0; rightIndex < rightCount; rightIndex++)
-            {
-                if (!touched[leftCount + rightIndex])
-                {
-                    isolatedRights.Add(rights[rightIndex]);
-                }
-            }
+            List<ReconRecord> isolatedLefts = CollectIsolated(lefts, touched, 0);
+            List<ReconRecord> isolatedRights = CollectIsolated(rights, touched, leftCount);
 
             if (isolatedLefts.Count > 0 && isolatedRights.Count > 0)
             {
@@ -471,6 +512,41 @@ namespace AnointedAutomation.Reconciliation
                 {
                     builder.unmatchedRight.Add(record.Id);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Categorizes every bucket that exists on either side: a left bucket meets its right bucket when the
+        /// right side has one, and a right bucket without a left counterpart is processed against an empty side.
+        /// </summary>
+        /// <param name="leftBuckets">The left records by bucket.</param>
+        /// <param name="rightBuckets">The right records by bucket.</param>
+        /// <param name="tolerance">The inclusive absolute amount tolerance.</param>
+        /// <param name="builder">The collector the categorized records are added to.</param>
+        private static void ProcessBuckets(
+            Dictionary<BucketKey, List<ReconRecord>> leftBuckets,
+            Dictionary<BucketKey, List<ReconRecord>> rightBuckets,
+            decimal tolerance,
+            ResultBuilder builder)
+        {
+            List<ReconRecord> noRecords = new List<ReconRecord>();
+            foreach (KeyValuePair<BucketKey, List<ReconRecord>> entry in leftBuckets)
+            {
+                List<ReconRecord>? bucketRight;
+                if (!rightBuckets.TryGetValue(entry.Key, out bucketRight))
+                {
+                    bucketRight = noRecords;
+                }
+
+                ProcessBucket(entry.Value[0].Currency, entry.Value, bucketRight, tolerance, builder);
+            }
+
+            IEnumerable<List<ReconRecord>> rightOnly = rightBuckets
+                .Where(pair => !leftBuckets.ContainsKey(pair.Key))
+                .Select(pair => pair.Value);
+            foreach (List<ReconRecord> bucket in rightOnly)
+            {
+                ProcessBucket(bucket[0].Currency, noRecords, bucket, tolerance, builder);
             }
         }
 
@@ -559,16 +635,48 @@ namespace AnointedAutomation.Reconciliation
         }
 
         /// <summary>
+        /// Unions every pair of a left and a right record whose amounts are within the inclusive tolerance, found
+        /// by binary search, and marks both records as touched so they are never reported as isolated.
+        /// </summary>
+        /// <param name="lefts">The left records of the bucket, sorted by amount.</param>
+        /// <param name="rights">The right records of the bucket, sorted by amount.</param>
+        /// <param name="tolerance">The inclusive absolute amount tolerance.</param>
+        /// <param name="parent">The union-find parent of every index of the bucket.</param>
+        /// <param name="touched">Set for every index that reached an edge.</param>
+        private static void UnionWithinTolerance(
+            List<ReconRecord> lefts,
+            List<ReconRecord> rights,
+            decimal tolerance,
+            int[] parent,
+            bool[] touched)
+        {
+            int leftCount = lefts.Count;
+            int rightCount = rights.Count;
+            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
+            {
+                decimal low = lefts[leftIndex].Amount - tolerance;
+                decimal high = lefts[leftIndex].Amount + tolerance;
+                int start = LowerBound(rights, low);
+                for (int rightIndex = start; rightIndex < rightCount && rights[rightIndex].Amount <= high; rightIndex++)
+                {
+                    Union(parent, leftIndex, leftCount + rightIndex);
+                    touched[leftIndex] = true;
+                    touched[leftCount + rightIndex] = true;
+                }
+            }
+        }
+
+        /// <summary>
         /// The bucket a record belongs to: its key field values in options order, plus its currency, all compared
         /// ordinally. Two records share a bucket only when every key value and the currency are equal.
         /// </summary>
         private readonly struct BucketKey : IEquatable<BucketKey>
         {
-            /// <summary>The key field values in options order.</summary>
-            private readonly string[] values;
-
             /// <summary>The ISO 4217 currency code of the bucket.</summary>
             private readonly string currency;
+
+            /// <summary>The key field values in options order.</summary>
+            private readonly string[] values;
 
             /// <summary>
             /// Creates a bucket key.
@@ -616,12 +724,12 @@ namespace AnointedAutomation.Reconciliation
             /// <returns>True when the object is a <see cref="BucketKey"/> with the same values.</returns>
             public override bool Equals(object? obj)
             {
-                if (obj == null || obj.GetType() != typeof(BucketKey))
+                if (obj is not BucketKey other)
                 {
                     return false;
                 }
 
-                return Equals((BucketKey)obj);
+                return Equals(other);
             }
 
             /// <summary>
@@ -678,24 +786,24 @@ namespace AnointedAutomation.Reconciliation
         /// </summary>
         private sealed class ResultBuilder
         {
+            /// <summary>The ambiguous sets: components with more than one possible pair.</summary>
+            internal readonly List<AmbiguousSet> ambiguous = new List<AmbiguousSet>();
+
+            /// <summary>The conflicts: one per bucket whose leftovers could pair with none.</summary>
+            internal readonly List<ReconConflict> conflicts = new List<ReconConflict>();
+
             /// <summary>The matched pairs.</summary>
             internal readonly List<MatchedPair> matched = new List<MatchedPair>();
+
+            /// <summary>The running totals per currency.</summary>
+            internal readonly Dictionary<string, CurrencyAccumulator> totals =
+                new Dictionary<string, CurrencyAccumulator>(StringComparer.Ordinal);
 
             /// <summary>The left ids that reached no right record.</summary>
             internal readonly List<string> unmatchedLeft = new List<string>();
 
             /// <summary>The right ids that reached no left record.</summary>
             internal readonly List<string> unmatchedRight = new List<string>();
-
-            /// <summary>The conflicts: one per bucket whose leftovers could pair with none.</summary>
-            internal readonly List<ReconConflict> conflicts = new List<ReconConflict>();
-
-            /// <summary>The ambiguous sets: components with more than one possible pair.</summary>
-            internal readonly List<AmbiguousSet> ambiguous = new List<AmbiguousSet>();
-
-            /// <summary>The running totals per currency.</summary>
-            internal readonly Dictionary<string, CurrencyAccumulator> totals =
-                new Dictionary<string, CurrencyAccumulator>(StringComparer.Ordinal);
 
             /// <summary>
             /// Gets the accumulator of a currency, creating it the first time the currency is seen.

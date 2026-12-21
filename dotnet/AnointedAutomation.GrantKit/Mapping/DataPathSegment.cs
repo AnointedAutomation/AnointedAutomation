@@ -107,12 +107,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 return Name + "[*]";
             }
-            if (selector == SelectorKind.Filter)
-            {
-                return Name + "[" + FilterName + "=" + FilterValue + "]";
-            }
-
-            throw new InvalidOperationException("The segment '" + Name + "' carries no known selector.");
+            return Name + "[" + FilterName + "=" + FilterValue + "]";
         }
     }
 }

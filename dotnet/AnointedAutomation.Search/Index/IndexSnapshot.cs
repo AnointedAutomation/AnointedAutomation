@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.Search.Analysis;
+using System.Linq;
 
 namespace AnointedAutomation.Search.Index
 {
@@ -26,13 +27,16 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>The indexed documents, addressed by document id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<TDocument> Documents { get; }
 
-        /// <summary>The inverted index over the text fields.</summary>
-        public InvertedIndex Index { get; }
-
         /// <summary>Increases by one on every rebuild.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public long Generation { get; }
+
+        /// <summary>The inverted index over the text fields.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public InvertedIndex Index { get; }
 
         /// <summary>
         /// Gets a fast field column by name.
@@ -79,12 +83,9 @@ namespace AnointedAutomation.Search.Index
                     IEnumerable<string?>? raw = textFields[f].Values(doc);
                     if (raw != null)
                     {
-                        foreach (string? v in raw)
+                        foreach (string v in raw.OfType<string>().Where(v => !string.IsNullOrWhiteSpace(v)))
                         {
-                            if (!string.IsNullOrWhiteSpace(v))
-                            {
-                                values.Add(v);
-                            }
+                            values.Add(v);
                         }
                     }
                     perField[f] = values;

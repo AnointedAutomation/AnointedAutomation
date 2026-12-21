@@ -11,23 +11,28 @@ namespace AnointedAutomation.SSO.Owin
     /// <summary>What the "Sign in with Anointed Automation" button links to and how it reads.</summary>
     public class AnointedSignInButtonOptions
     {
+        /// <summary>When set, the built-in inline look is dropped so your CSS owns the button.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string? CssClass { get; set; }
+
+        /// <summary>The button text. Default "Sign in with Anointed Automation".</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string Label { get; set; } = AnointedAutomationDefaults.SignInLabel;
+
+        /// <summary>Optional local path (<c>/account</c>) to land on after sign-in. Your start route must check it again.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string? ReturnTo { get; set; }
+
+        /// <summary>The query parameter that carries <see cref="ReturnTo"/>. Default <c>returnTo</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string ReturnToParam { get; set; } = AnointedAutomationDefaults.ReturnToParam;
+
         /// <summary>
         /// Required. Your server's start route (the action that challenges the Anointed scheme), as a root-relative
         /// path (<c>/auth/anointed/start</c>) or an absolute http(s) URL. The MVC and Web Forms helpers also resolve <c>~/</c>.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? StartUrl { get; set; }
-
-        /// <summary>Optional local path (<c>/account</c>) to land on after sign-in. Your start route must check it again.</summary>
-        public string? ReturnTo { get; set; }
-
-        /// <summary>The query parameter that carries <see cref="ReturnTo"/>. Default <c>returnTo</c>.</summary>
-        public string ReturnToParam { get; set; } = AnointedAutomationDefaults.ReturnToParam;
-
-        /// <summary>The button text. Default "Sign in with Anointed Automation".</summary>
-        public string Label { get; set; } = AnointedAutomationDefaults.SignInLabel;
-
-        /// <summary>When set, the built-in inline look is dropped so your CSS owns the button.</summary>
-        public string? CssClass { get; set; }
     }
 
     /// <summary>

@@ -18,9 +18,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
         private readonly List<string> _guardedCategories;
 
         /// <summary>Creates the options.</summary>
-        /// <param name="organizationName">The organization the policy is for. Not null or blank.</param>
-        /// <param name="effectiveDate">The date the policy takes effect. The caller supplies it, so no clock is read.</param>
-        /// <param name="ownerRole">The role that owns the policy and reviews it. Not null or blank.</param>
+        /// <param name="identity">The PolicyIdentity values.</param>
         /// <param name="approvedTools">The AI tools the organization approves. Not null; at least one; no blank entry.</param>
         /// <param name="dataClasses">The data classes and their rules. Not null; at least one; at least one forbidden; no undecided rule; no repeated name.</param>
         /// <param name="reviewIntervalMonths">How many months between reviews, 1 to 36.</param>
@@ -32,27 +30,16 @@ namespace AnointedAutomation.AiUseGuard.Policy
         /// months, or a list entry is blank.
         /// </exception>
         public PolicyOptions(
-            string organizationName,
-            DateOnly effectiveDate,
-            string ownerRole,
+            PolicyIdentity identity,
             IReadOnlyList<string> approvedTools,
             IReadOnlyList<DataClass> dataClasses,
             int reviewIntervalMonths,
             string contactRole,
             IReadOnlyList<string> guardedCategories)
         {
-            if (string.IsNullOrWhiteSpace(organizationName))
-            {
-                throw new ArgumentException("A policy needs the organization name.", nameof(organizationName));
-            }
-            if (string.IsNullOrWhiteSpace(ownerRole))
-            {
-                throw new ArgumentException("A policy needs the role that owns it.", nameof(ownerRole));
-            }
-            if (string.IsNullOrWhiteSpace(contactRole))
-            {
-                throw new ArgumentException("A policy needs the role to contact when something goes wrong.", nameof(contactRole));
-            }
+            string organizationName = identity.OrganizationName;
+            string ownerRole = identity.OwnerRole;
+            ValidateRoles(organizationName, ownerRole, contactRole);
             if (approvedTools == null)
             {
                 throw new ArgumentException("A policy needs the approved tools list.", nameof(approvedTools));
@@ -79,7 +66,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
             }
 
             OrganizationName = organizationName;
-            this.effectiveDate = effectiveDate;
+            this.effectiveDate = identity.EffectiveDate;
             OwnerRole = ownerRole;
             _approvedTools = CopyStrings(approvedTools, nameof(approvedTools));
             _dataClasses = CopyClasses(dataClasses);
@@ -121,32 +108,32 @@ namespace AnointedAutomation.AiUseGuard.Policy
         public int reviewIntervalMonths { get; }
 
         /// <summary>Copies the data classes and checks every rule the policy states for them.</summary>
-        /// <param name="values">The data classes to copy.</param>
+        /// <param name="dataClasses">The data classes to copy.</param>
         /// <returns>The copied list.</returns>
         /// <exception cref="ArgumentException">A class is null, has an unknown rule, repeats a name, or no class is forbidden.</exception>
-        private static List<DataClass> CopyClasses(IReadOnlyList<DataClass> values)
+        private static List<DataClass> CopyClasses(IReadOnlyList<DataClass> dataClasses)
         {
-            List<DataClass> copy = new List<DataClass>(values.Count);
+            List<DataClass> copy = new List<DataClass>(dataClasses.Count);
             HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             bool forbidden = false;
-            for (int i = 0; i < values.Count; i++)
+            for (int i = 0; i < dataClasses.Count; i++)
             {
-                DataClass item = values[i];
+                DataClass item = dataClasses[i];
                 if (item == null)
                 {
-                    throw new ArgumentException("A data class entry is null.", "dataClasses");
+                    throw new ArgumentException("A data class entry is null.", nameof(dataClasses));
                 }
                 if (item.Rule == DataClassRule.Unknown)
                 {
                     throw new ArgumentException(
                         "The data class '" + item.Name + "' has no rule; give it Allowed or Forbidden.",
-                        "dataClasses");
+                        nameof(dataClasses));
                 }
                 if (!names.Add(item.Name))
                 {
                     throw new ArgumentException(
                         "The data class name '" + item.Name + "' repeats; each name is listed once.",
-                        "dataClasses");
+                        nameof(dataClasses));
                 }
 
                 if (item.Rule == DataClassRule.Forbidden)
@@ -159,7 +146,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
 
             if (!forbidden)
             {
-                throw new ArgumentException("A policy needs at least one forbidden data class.", "dataClasses");
+                throw new ArgumentException("A policy needs at least one forbidden data class.", nameof(dataClasses));
             }
 
             return copy;
@@ -184,6 +171,22 @@ namespace AnointedAutomation.AiUseGuard.Policy
             }
 
             return copy;
+        }
+
+        private static void ValidateRoles(string organizationName, string ownerRole, string contactRole)
+        {
+            if (string.IsNullOrWhiteSpace(organizationName))
+            {
+                throw new ArgumentException("A policy needs the organization name.", nameof(organizationName));
+            }
+            if (string.IsNullOrWhiteSpace(ownerRole))
+            {
+                throw new ArgumentException("A policy needs the role that owns it.", nameof(ownerRole));
+            }
+            if (string.IsNullOrWhiteSpace(contactRole))
+            {
+                throw new ArgumentException("A policy needs the role to contact when something goes wrong.", nameof(contactRole));
+            }
         }
     }
 }
