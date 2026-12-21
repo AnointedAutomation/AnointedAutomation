@@ -1686,6 +1686,25 @@ namespace AnointedAutomation.Compliance
             }
 
             List<string> segments = SegmentsOf(name);
+            return !RemovesTrackingParameters(segments) && HasProcessingDefault(segments);
+        }
+
+        /// <summary>
+        /// Adds the segment being read to the list and starts a new one.
+        /// </summary>
+        /// <param name="segments">The segments read so far.</param>
+        /// <param name="current">The segment being read.</param>
+        private static void Flush(List<string> segments, StringBuilder current)
+        {
+            if (current.Length > 0)
+            {
+                segments.Add(current.ToString());
+                current.Clear();
+            }
+        }
+
+        private static bool HasProcessingDefault(List<string> segments)
+        {
             bool hasPrivacySegment = false;
             bool hasOptOutMarker = false;
             for (int i = 0; i < segments.Count; i++)
@@ -1712,20 +1731,6 @@ namespace AnointedAutomation.Compliance
             }
 
             return hasPrivacySegment && !hasOptOutMarker;
-        }
-
-        /// <summary>
-        /// Adds the segment being read to the list and starts a new one.
-        /// </summary>
-        /// <param name="segments">The segments read so far.</param>
-        /// <param name="current">The segment being read.</param>
-        private static void Flush(List<string> segments, StringBuilder current)
-        {
-            if (current.Length > 0)
-            {
-                segments.Add(current.ToString());
-                current.Clear();
-            }
         }
 
         /// <summary>
@@ -1841,6 +1846,16 @@ namespace AnointedAutomation.Compliance
                 end = SkipSpaces(line, brace - 1);
             }
             return end;
+        }
+
+        // A removal default protects privacy. Do not exempt a compound name with another processing toggle.
+        private static bool RemovesTrackingParameters(List<string> segments)
+        {
+            return segments.Count == 3
+                && (string.Equals(segments[0], "remove", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(segments[0], "strip", StringComparison.OrdinalIgnoreCase))
+                && string.Equals(segments[1], "tracking", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(segments[2], "parameters", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
