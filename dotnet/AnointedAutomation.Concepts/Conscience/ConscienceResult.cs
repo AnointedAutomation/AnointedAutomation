@@ -23,20 +23,20 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <param name="actionId">The identity of the action judged. Not null or blank.</param>
         /// <param name="verdict">The verdict; <see cref="ConscienceVerdict.Unknown"/> is rejected.</param>
         /// <param name="source">The layer that decided it.</param>
-        /// <param name="evidence">Upheld and violated facets, sins and supporting scripture, in their original order.</param>
+        /// <param name="facets">The charter facets the action upholds and violates. Not null.</param>
+        /// <param name="evidence">The catalogued sins the action hits and the verses behind the sins and facets. Not null.</param>
         /// <param name="affected">The neighbors the action affects. Not null.</param>
-        /// <param name="reason">The plain reason for the verdict. Not null or blank.</param>
-        /// <param name="lovingAlternative">A loving way to reach the same end, or null when there is none.</param>
+        /// <param name="judgment">The plain reason for the verdict (not null or blank) and a loving way to reach the same end, or null.</param>
         /// <exception cref="ArgumentNullException">A list, an identity or the reason is null.</exception>
         /// <exception cref="ArgumentException">The verdict is <see cref="ConscienceVerdict.Unknown"/> or undefined, or the identity or reason is blank.</exception>
         public ConscienceResult(
             string actionId,
             ConscienceVerdict verdict,
             ConscienceSource source,
-            ConscienceEvidence evidence,
+            (IReadOnlyList<CharterFacetId> Upheld, IReadOnlyList<CharterFacetId> Violated) facets,
+            (IReadOnlyList<SinId> Sins, IReadOnlyList<ScriptureReference> Scripture) evidence,
             IReadOnlyList<Neighbor> affected,
-            string reason,
-            string? lovingAlternative)
+            (string Reason, string? LovingAlternative) judgment)
         {
             ReasoningGuard.NotBlank(actionId, nameof(actionId));
             if (verdict == ConscienceVerdict.Unknown)
@@ -54,76 +54,48 @@ namespace AnointedAutomation.Concepts.Conscience
                 throw new ArgumentException("No conscience source has value " + (int)source + ".", nameof(source));
             }
 
-            ReasoningGuard.NotBlank(reason, nameof(reason));
+            ReasoningGuard.NotBlank(judgment.Reason, nameof(judgment));
 
             ActionId = actionId;
             this.verdict = verdict;
             this.source = source;
-            Upheld = ReasoningGuard.CopyOf(evidence.Upheld, nameof(evidence) + "." + nameof(evidence.Upheld));
-            Violated = ReasoningGuard.CopyOf(evidence.Violated, nameof(evidence) + "." + nameof(evidence.Violated));
-            Sins = ReasoningGuard.CopyOf(evidence.Sins, nameof(evidence) + "." + nameof(evidence.Sins));
-            Scripture = ReasoningGuard.CopyOf(evidence.Scripture, nameof(evidence) + "." + nameof(evidence.Scripture));
+            Upheld = ReasoningGuard.CopyOf(facets.Upheld, nameof(facets));
+            Violated = ReasoningGuard.CopyOf(facets.Violated, nameof(facets));
+            Sins = ReasoningGuard.CopyOf(evidence.Sins, nameof(evidence));
+            Scripture = ReasoningGuard.CopyOf(evidence.Scripture, nameof(evidence));
             Affected = ReasoningGuard.CopyOf(affected, nameof(affected));
-            Reason = reason;
-            LovingAlternative = lovingAlternative;
+            Reason = judgment.Reason;
+            LovingAlternative = judgment.LovingAlternative;
         }
 
         /// <summary>The identity of the action judged.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string ActionId { get; }
 
         /// <summary>The neighbors the action affects.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public IReadOnlyList<Neighbor> Affected { get; }
 
         /// <summary>A loving way to reach the same end, or null when there is none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public string? LovingAlternative { get; }
 
         /// <summary>The plain reason for the verdict.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public string Reason { get; }
 
         /// <summary>The verses behind the sins and facets named.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IReadOnlyList<ScriptureReference> Scripture { get; }
 
         /// <summary>The catalogued sins the action hits.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IReadOnlyList<SinId> Sins { get; }
 
         /// <summary>The layer that decided it.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public ConscienceSource source { get; }
 
         /// <summary>The charter facets the action upholds.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<CharterFacetId> Upheld { get; }
 
         /// <summary>The verdict, never <see cref="ConscienceVerdict.Unknown"/>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public ConscienceVerdict verdict { get; }
 
         /// <summary>The charter facets the action violates.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<CharterFacetId> Violated { get; }
-
-        /// <inheritdoc/>
-        public override string ToString()
-        {
-            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(ConscienceResult));
-            builder.Append(" { ");
-            builder.Append("ActionId = ").Append(ActionId);
-            builder.Append(", verdict = ").Append(verdict);
-            builder.Append(", source = ").Append(source);
-            builder.Append(", Upheld = ").Append(Upheld);
-            builder.Append(", Violated = ").Append(Violated);
-            builder.Append(", Sins = ").Append(Sins);
-            builder.Append(", Scripture = ").Append(Scripture);
-            builder.Append(", Affected = ").Append(Affected);
-            builder.Append(", Reason = ").Append(Reason);
-            builder.Append(", LovingAlternative = ").Append(LovingAlternative);
-            return builder.Append(" }").ToString();
-        }
     }
 }
