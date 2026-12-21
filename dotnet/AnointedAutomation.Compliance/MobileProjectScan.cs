@@ -931,12 +931,12 @@ namespace AnointedAutomation.Compliance
             Regex spaced = new Regex(@"targetSdk(?:Version)?\s+(\d+)", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
             foreach (string content in DependencyFiles().Select(file => file.Text))
             {
-                foreach (Match match in equals.Matches(content))
+                foreach (Match match in equals.ReadMatches(content))
                 {
                     target = Higher(target, match);
                 }
 
-                foreach (Match match in spaced.Matches(content))
+                foreach (Match match in spaced.ReadMatches(content))
                 {
                     target = Higher(target, match);
                 }

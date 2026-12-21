@@ -193,7 +193,7 @@ namespace AnointedAutomation.SEO.Meta
                 return new MetaHead(titles, null, null, null, canonicals, tags, alternates);
             }
 
-            foreach (Match titleMatch in TitlePattern.Matches(html))
+            foreach (Match titleMatch in TitlePattern.ReadMatches(html))
             {
                 string text = InlineText.Collapse(Decode(titleMatch.Groups["text"].Value));
                 if (text.Length > 0)
@@ -202,14 +202,14 @@ namespace AnointedAutomation.SEO.Meta
                 }
             }
 
-            Match langMatch = HtmlLangPattern.Match(html);
+            Match langMatch = HtmlLangPattern.CheckedMatch(html);
             if (langMatch.Success)
             {
                 string value = langMatch.Groups["lang"].Value.Trim();
                 lang = value.Length == 0 ? null : value;
             }
 
-            foreach (GroupCollection groups in TagPattern.Matches(html).Select(match => match.Groups))
+            foreach (GroupCollection groups in TagPattern.ReadMatches(html).Select(match => match.Groups))
             {
                 Dictionary<string, string> attributes = ParseAttributes(groups["attrs"].Value);
                 string tagName = groups["tag"].Value;
@@ -328,7 +328,7 @@ namespace AnointedAutomation.SEO.Meta
         private static Dictionary<string, string> ParseAttributes(string text)
         {
             Dictionary<string, string> attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (GroupCollection groups in AttributePattern.Matches(text).Select(match => match.Groups))
+            foreach (GroupCollection groups in AttributePattern.ReadMatches(text).Select(match => match.Groups))
             {
                 string name = groups["name"].Value;
                 if (!attributes.ContainsKey(name))

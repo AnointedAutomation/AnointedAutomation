@@ -381,7 +381,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    Match match = probe.Pattern.Match(file.Text);
+                    Match match = probe.Pattern.CheckedMatch(file.Text);
                     if (!match.Success)
                     {
                         continue;

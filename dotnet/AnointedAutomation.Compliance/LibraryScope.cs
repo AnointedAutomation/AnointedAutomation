@@ -88,7 +88,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                if (KubernetesWorkloadPattern.IsMatch(file.Text))
+                if (KubernetesWorkloadPattern.CheckedIsMatch(file.Text))
                 {
                     return true;
                 }

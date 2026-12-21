@@ -177,7 +177,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (HipaaPracticeMarkers.SharedAccount.IsMatch(lines[i]))
+                    if (HipaaPracticeMarkers.SharedAccount.CheckedIsMatch(lines[i]))
                     {
                         Fail(result, InFile(
                             file.Path,
@@ -370,7 +370,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (!HipaaPracticeMarkers.PhiValueInLog.IsMatch(lines[i]))
+                    if (!HipaaPracticeMarkers.PhiValueInLog.CheckedIsMatch(lines[i]))
                     {
                         continue;
                     }
@@ -486,7 +486,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line is a declaration shape.</returns>
         private static bool DeclaresPhi(string line)
         {
-            if (!HipaaPracticeMarkers.PhiField.IsMatch(line))
+            if (!HipaaPracticeMarkers.PhiField.CheckedIsMatch(line))
             {
                 return false;
             }
@@ -495,7 +495,7 @@ namespace AnointedAutomation.Compliance
                 || line.Contains("{get", StringComparison.OrdinalIgnoreCase)
                 || line.Contains("varchar", StringComparison.OrdinalIgnoreCase)
                 || line.Contains("column", StringComparison.OrdinalIgnoreCase)
-                || HipaaPracticeMarkers.PhiJsonProperty.IsMatch(line);
+                || HipaaPracticeMarkers.PhiJsonProperty.CheckedIsMatch(line);
         }
 
     }
@@ -537,7 +537,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (HipaaPracticeMarkers.SelectAllFromPhi.IsMatch(lines[i]))
+                    if (HipaaPracticeMarkers.SelectAllFromPhi.CheckedIsMatch(lines[i]))
                     {
                         Fail(result, InFile(
                             file.Path,
@@ -547,7 +547,7 @@ namespace AnointedAutomation.Compliance
                         return;
                     }
 
-                    if (phiQuery == null && HipaaPracticeMarkers.QueryFromPhi.IsMatch(lines[i]))
+                    if (phiQuery == null && HipaaPracticeMarkers.QueryFromPhi.CheckedIsMatch(lines[i]))
                     {
                         phiQuery = file;
                     }

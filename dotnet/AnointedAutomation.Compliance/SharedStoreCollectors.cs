@@ -75,7 +75,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null when no privacy URL was found.</returns>
         private ScannedFile? FindPolicyUrl()
         {
-            return Scan.Files.FirstOrDefault(file => UrlPattern.Matches(file.Text)
+            return Scan.Files.FirstOrDefault(file => UrlPattern.ReadMatches(file.Text)
                 .Any(match => match.Value.IndexOf("privacy", StringComparison.OrdinalIgnoreCase) >= 0));
         }
 
@@ -146,7 +146,7 @@ namespace AnointedAutomation.Compliance
             {
                 foreach (SecretPattern pattern in Patterns)
                 {
-                    if (!pattern.Pattern.IsMatch(file.Text))
+                    if (!pattern.Pattern.CheckedIsMatch(file.Text))
                     {
                         continue;
                     }

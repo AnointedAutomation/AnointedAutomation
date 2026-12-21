@@ -83,7 +83,7 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            return regex.IsMatch(relativePath);
+            return regex.CheckedIsMatch(relativePath);
         }
 
         /// <summary>

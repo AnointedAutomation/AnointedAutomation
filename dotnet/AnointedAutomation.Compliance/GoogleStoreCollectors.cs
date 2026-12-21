@@ -682,7 +682,7 @@ namespace AnointedAutomation.Compliance
             Regex url = new Regex(@"https?://[^\s""'<>)\(\]]+", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
             foreach (ScannedFile file in Scan.Files)
             {
-                foreach (Match match in url.Matches(file.Text))
+                foreach (Match match in url.ReadMatches(file.Text))
                 {
                     string value = match.Value.ToLowerInvariant();
                     if (value.Contains("delete") && (value.Contains("account") || value.Contains("data")))

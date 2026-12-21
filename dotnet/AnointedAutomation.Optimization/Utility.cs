@@ -634,7 +634,7 @@ namespace AnointedAutomation.Optimization
                     break;
                 }
 
-                string[] rows = Regex.Split(line, Regex.Escape(delimiter.ToString()) + "(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2));
+                string[] rows = RegexExecution.Run(() => Regex.Split(line, Regex.Escape(delimiter.ToString()) + "(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2)));
                 DataRow dr = dataTable.NewRow();
                 for (int i = 0; i < headers.Length; i++)
                 {

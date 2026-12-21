@@ -703,13 +703,13 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the class name or class route names the user or the account.</returns>
         private static bool ScopeProvesUser(ScannedFile file)
         {
-            Match classMatch = ClassPattern.Match(file.Text);
+            Match classMatch = ClassPattern.CheckedMatch(file.Text);
             if (classMatch.Success && HasAnyWord(WordsOf(classMatch.Groups["name"].Value), UserScopeWords))
             {
                 return true;
             }
 
-            Match routeMatch = ClassRoutePattern.Match(file.Text);
+            Match routeMatch = ClassRoutePattern.CheckedMatch(file.Text);
             return routeMatch.Success && HasAnyWord(WordsOf(routeMatch.Groups["route"].Value), UserScopeWords);
         }
 
@@ -728,7 +728,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (ScannedFile file in Scan.ProductionCodeFiles())
             {
-                Match match = ExportHandlerClassPattern.Match(file.Text);
+                Match match = ExportHandlerClassPattern.CheckedMatch(file.Text);
                 if (!match.Success)
                 {
                     continue;
@@ -760,7 +760,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                foreach (Match match in RoutePattern.Matches(file.Text))
+                foreach (Match match in RoutePattern.ReadMatches(file.Text))
                 {
                     if (!RouteProvesRight(match.Groups["verb"].Value, match.Groups["route"].Value))
                     {
@@ -1011,14 +1011,14 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line logs a personal data value without hiding it first.</returns>
         internal static bool LogsPersonalData(string line)
         {
-            Match call = LogCallPattern.Match(line);
-            if (!call.Success || PseudonymisationPattern.IsMatch(line))
+            Match call = LogCallPattern.CheckedMatch(line);
+            if (!call.Success || PseudonymisationPattern.CheckedIsMatch(line))
             {
                 return false;
             }
 
             string values = LoggedValues(line.Substring(call.Index));
-            foreach (Match chain in IdentifierChainPattern.Matches(values))
+            foreach (Match chain in IdentifierChainPattern.ReadMatches(values))
             {
                 int next = chain.Index + chain.Length;
                 bool endsInCall = next < values.Length && values[next] == '(';
@@ -1208,7 +1208,7 @@ namespace AnointedAutomation.Compliance
         private static List<string> MemberWords(string member)
         {
             List<string> words = new List<string>();
-            foreach (Match word in NameWordPattern.Matches(member))
+            foreach (Match word in NameWordPattern.ReadMatches(member))
             {
                 words.Add(word.Value.ToLowerInvariant());
             }
@@ -1752,14 +1752,14 @@ namespace AnointedAutomation.Compliance
             }
 
             bool colonIsNamedArgument = IsNamedArgumentLanguage(path);
-            foreach (int index in AssignedTruePattern.Matches(line).Select(match => match.Index))
+            foreach (int index in AssignedTruePattern.ReadMatches(line).Select(match => match.Index))
             {
                 if (colonIsNamedArgument && line[index] == ':')
                 {
                     continue;
                 }
 
-                if (RuntimeAssignmentTargetPattern.IsMatch(line.Substring(0, index)))
+                if (RuntimeAssignmentTargetPattern.CheckedIsMatch(line.Substring(0, index)))
                 {
                     continue;
                 }
@@ -1932,7 +1932,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (ScannedFile file in Scan.Files)
             {
-                Match match = PrivacyUrlPattern.Match(file.Text);
+                Match match = PrivacyUrlPattern.CheckedMatch(file.Text);
                 if (!match.Success)
                 {
                     continue;

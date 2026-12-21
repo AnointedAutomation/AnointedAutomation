@@ -289,7 +289,7 @@ namespace AnointedAutomation.Compliance
 
                     // The control asks for a log line in the catch itself: rethrowing the exception or handing it to a
                     // handler is better than losing it, but nothing records the failure where it happened, so it is Partial.
-                    if (LoggingMarkers.LogCallPattern.IsMatch(body) || LogsCaughtException(body, CaughtVariable(clause)))
+                    if (LoggingMarkers.LogCallPattern.CheckedIsMatch(body) || LogsCaughtException(body, CaughtVariable(clause)))
                     {
                         continue;
                     }
@@ -555,7 +555,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when a member other than <c>ToString()</c> is read.</returns>
         private static bool IsOtherMemberAccess(string text, int after)
         {
-            return OtherMemberAccessPattern.IsMatch(text.Substring(after));
+            return OtherMemberAccessPattern.CheckedIsMatch(text.Substring(after));
         }
 
         /// <summary>
@@ -568,12 +568,12 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the clause declares a cancellation type.</returns>
         private static bool IsQuietCancellation(string? clause)
         {
-            if (clause == null || !TypedCatchClausePattern.IsMatch(clause))
+            if (clause == null || !TypedCatchClausePattern.CheckedIsMatch(clause))
             {
                 return false;
             }
 
-            return QuietCatchTypes.Any(type => Regex.IsMatch(clause, "\\b" + type + "\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)));
+            return QuietCatchTypes.Any(type => RegexExecution.Run(() => Regex.IsMatch(clause, "\\b" + type + "\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2))));
         }
 
         /// <summary>
@@ -590,7 +590,7 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            foreach (Match match in LoggingMarkers.LogHelperCallPattern.Matches(body))
+            foreach (Match match in LoggingMarkers.LogHelperCallPattern.ReadMatches(body))
             {
                 int open = match.Index + match.Length - 1;
                 int close = MatchingClose(body, open, '(', ')');

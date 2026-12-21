@@ -392,7 +392,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    Match match = CredentialPattern.Match(lines[i]);
+                    Match match = CredentialPattern.CheckedMatch(lines[i]);
                     if (!match.Success || IsSafe(match.Groups["value"].Value))
                     {
                         continue;
@@ -421,7 +421,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the value is not a real secret.</returns>
         private static bool IsSafe(string value)
         {
-            return SafeValuePatterns.Any(pattern => pattern.IsMatch(value));
+            return SafeValuePatterns.Any(pattern => pattern.CheckedIsMatch(value));
         }
     }
 
@@ -1133,7 +1133,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The version, or null when it cannot be parsed.</returns>
         private static Version? ParseVersion(string text)
         {
-            Match match = VersionNumber.Match(text);
+            Match match = VersionNumber.CheckedMatch(text);
             if (!match.Success)
             {
                 return null;
@@ -1162,7 +1162,7 @@ namespace AnointedAutomation.Compliance
 
                 if (System.IO.Path.GetFileName(manifest.Path).Equals("package.json", StringComparison.OrdinalIgnoreCase))
                 {
-                    foreach (GroupCollection groups in JsonDependency.Matches(line).Select(match => match.Groups))
+                    foreach (GroupCollection groups in JsonDependency.ReadMatches(line).Select(match => match.Groups))
                     {
                         uses.Add(new DependencyUse(groups["name"].Value, groups["version"].Value, i + 1));
                     }
@@ -1176,8 +1176,8 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                Match name = IncludeAttribute.Match(line);
-                Match version = VersionAttribute.Match(line);
+                Match name = IncludeAttribute.CheckedMatch(line);
+                Match version = VersionAttribute.CheckedMatch(line);
                 if (name.Success && version.Success)
                 {
                     uses.Add(new DependencyUse(name.Groups["value"].Value, version.Groups["value"].Value, i + 1));
@@ -1383,7 +1383,7 @@ namespace AnointedAutomation.Compliance
                 int line = 0;
                 foreach (ScannedFile candidate in Scan.Files)
                 {
-                    Match match = pattern.Match(candidate.Text);
+                    Match match = pattern.CheckedMatch(candidate.Text);
                     if (!match.Success)
                     {
                         continue;

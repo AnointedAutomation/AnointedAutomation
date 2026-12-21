@@ -246,14 +246,14 @@ namespace AnointedAutomation.Compliance
             }
 
             string code = StripStringLiterals(line);
-            MatchCollection arguments = SecretArgument.Matches(code);
+            IReadOnlyList<Match> arguments = new List<Match>(SecretArgument.ReadMatches(code));
             if (arguments.Count == 0)
             {
                 return false;
             }
 
             int parametersEnd = -1;
-            Match declaration = DeclarationPattern.Match(code);
+            Match declaration = DeclarationPattern.CheckedMatch(code);
             if (declaration.Success)
             {
                 Group parameters = declaration.Groups["parameters"];
@@ -794,7 +794,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (!IsoPracticeMarkers.PlaintextCredentialComparison.IsMatch(lines[i]))
+                    if (!IsoPracticeMarkers.PlaintextCredentialComparison.CheckedIsMatch(lines[i]))
                     {
                         continue;
                     }
@@ -916,7 +916,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (!insecureDefault.IsMatch(lines[i]))
+                    if (!insecureDefault.CheckedIsMatch(lines[i]))
                     {
                         continue;
                     }
@@ -1286,7 +1286,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line uses one of them.</returns>
         private static bool MatchesDangerousPattern(string line)
         {
-            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.IsMatch(line));
+            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.CheckedIsMatch(line));
         }
     }
 
@@ -1416,7 +1416,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line uses one of them.</returns>
         private static bool MatchesDangerous(string line)
         {
-            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.IsMatch(line));
+            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.CheckedIsMatch(line));
         }
     }
 }

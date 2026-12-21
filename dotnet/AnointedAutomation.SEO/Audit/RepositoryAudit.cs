@@ -526,7 +526,7 @@ namespace AnointedAutomation.SEO.Audit
             }
             if (origin.Length == 0)
             {
-                Match canonical = CanonicalOriginPattern.Match(html);
+                Match canonical = CanonicalOriginPattern.CheckedMatch(html);
                 if (canonical.Success)
                 {
                     origin = canonical.Groups["href"].Value;
