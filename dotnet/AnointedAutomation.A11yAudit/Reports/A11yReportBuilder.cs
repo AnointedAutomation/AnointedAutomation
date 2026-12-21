@@ -123,7 +123,7 @@ namespace AnointedAutomation.A11yAudit
                 FixGroup? group;
                 if (byId.TryGetValue(finding.RuleId, out group))
                 {
-                    group.Add(finding);
+                    group.AddFinding(finding);
                     continue;
                 }
 
@@ -558,7 +558,7 @@ namespace AnointedAutomation.A11yAudit
 
             /// <summary>Adds one more finding, keeping the most severe impact of the group.</summary>
             /// <param name="finding">The finding to add.</param>
-            internal void Add(A11yFinding finding)
+            internal void AddFinding(A11yFinding finding)
             {
                 occurrences++;
                 if (finding.impact > _impact)

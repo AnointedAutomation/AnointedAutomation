@@ -14,12 +14,25 @@ namespace AnointedAutomation.A11yAudit
     public sealed class A11yRule
     {
         /// <summary>The W3C Understanding page every help URL must sit under.</summary>
-        internal const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
+        internal const string HelpUrlPrefix = UrlScheme + UrlSeparator + W3CHost + W3CCatalog;
+
+        /// <summary>The https scheme, without its authority delimiter.</summary>
+        private const string UrlScheme = "https";
+
+        /// <summary>The delimiter between a URL scheme and its authority.</summary>
+        private const string UrlSeparator = "://";
+
+        /// <summary>The W3C catalog path, including its leading separator.</summary>
+        private const string W3CCatalog = "/WAI/WCAG22/Understanding/";
+
+        /// <summary>The W3C host that serves the Understanding pages.</summary>
+        private const string W3CHost = "www.w3.org";
 
         /// <summary>The one criterion format a rule may name: major.minor.sub, for example <c>1.1.1</c>.</summary>
         private static readonly Regex CriterionPattern = new Regex(
             "^\\d\\.\\d{1,2}\\.\\d{1,2}$",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant,
+            TimeSpan.FromSeconds(10));
 
         private readonly List<string> _criteria;
 
@@ -87,56 +100,13 @@ namespace AnointedAutomation.A11yAudit
             string helpUrl,
             bool allowBestPractice)
         {
-            if (string.IsNullOrWhiteSpace(id))
-            {
-                throw new ArgumentException("A rule needs an id.", nameof(id));
-            }
-            if (criteria == null)
-            {
-                throw new ArgumentException("A rule needs a criteria list; use an empty one for a best-practice rule.", nameof(criteria));
-            }
-            if (criteria.Count == 0 && !allowBestPractice)
-            {
-                throw new ArgumentException("A rule needs at least one WCAG success criterion.", nameof(criteria));
-            }
-            if (level == A11yLevel.None && !allowBestPractice)
-            {
-                throw new ArgumentException("A rule needs a conformance level of A or AA.", nameof(level));
-            }
-            if (impact == A11yImpact.None)
-            {
-                throw new ArgumentException("A rule needs an impact.", nameof(impact));
-            }
-            if (string.IsNullOrWhiteSpace(help))
-            {
-                throw new ArgumentException("A rule needs help text.", nameof(help));
-            }
-            if (string.IsNullOrWhiteSpace(helpUrl))
-            {
-                throw new ArgumentException("A rule needs a help URL.", nameof(helpUrl));
-            }
-            if (!allowBestPractice && !helpUrl.StartsWith(HelpUrlPrefix, StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    "A rule help URL must start with " + HelpUrlPrefix + ".",
-                    nameof(helpUrl));
-            }
-            if (allowBestPractice
-                && !helpUrl.StartsWith("https://", StringComparison.Ordinal)
-                && !helpUrl.StartsWith("http://", StringComparison.Ordinal))
-            {
-                throw new ArgumentException("A rule help URL must be an absolute web URL.", nameof(helpUrl));
-            }
+            ValidateIdentity(id, criteria, level, impact, allowBestPractice);
+            ValidateHelp(help, helpUrl, allowBestPractice);
+            ValidateCriteriaEntries(criteria);
 
             List<string> copy = new List<string>(criteria.Count);
             foreach (string criterion in criteria)
             {
-                if (string.IsNullOrWhiteSpace(criterion) || !CriterionPattern.IsMatch(criterion))
-                {
-                    throw new ArgumentException(
-                        "The WCAG success criterion '" + criterion + "' is not major.minor.sub, for example 1.1.1.",
-                        nameof(criteria));
-                }
                 copy.Add(criterion);
             }
 
@@ -177,6 +147,88 @@ namespace AnointedAutomation.A11yAudit
         public override string ToString()
         {
             return Id + " (" + string.Join(", ", _criteria) + ", " + level + ")";
+        }
+
+        /// <summary>Requires at least one well-formed criterion entry.</summary>
+        /// <param name="criteria">The criteria to check.</param>
+        /// <exception cref="ArgumentException">A criterion is null, blank or not major.minor.sub.</exception>
+        private static void ValidateCriteriaEntries(IReadOnlyList<string> criteria)
+        {
+            for (int i = 0; i < criteria.Count; i++)
+            {
+                string criterion = criteria[i];
+                if (string.IsNullOrWhiteSpace(criterion) || !CriterionPattern.IsMatch(criterion))
+                {
+                    throw new ArgumentException(
+                        "The WCAG success criterion '" + criterion + "' is not major.minor.sub, for example 1.1.1.",
+                        nameof(criteria));
+                }
+            }
+        }
+
+        /// <summary>Requires non-blank help text and a help URL with the expected shape.</summary>
+        /// <param name="help">The help text.</param>
+        /// <param name="helpUrl">The help URL.</param>
+        /// <param name="allowBestPractice">True when an absolute web URL is enough.</param>
+        /// <exception cref="ArgumentException">A string is blank or the help URL is not the expected page.</exception>
+        private static void ValidateHelp(string help, string helpUrl, bool allowBestPractice)
+        {
+            if (string.IsNullOrWhiteSpace(help))
+            {
+                throw new ArgumentException("A rule needs help text.", nameof(help));
+            }
+            if (string.IsNullOrWhiteSpace(helpUrl))
+            {
+                throw new ArgumentException("A rule needs a help URL.", nameof(helpUrl));
+            }
+            if (!allowBestPractice && !helpUrl.StartsWith(HelpUrlPrefix, StringComparison.Ordinal))
+            {
+                throw new ArgumentException(
+                    "A rule help URL must start with " + HelpUrlPrefix + ".",
+                    nameof(helpUrl));
+            }
+            if (allowBestPractice
+                && !helpUrl.StartsWith("https://", StringComparison.Ordinal)
+                && !helpUrl.StartsWith("http://", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("A rule help URL must be an absolute web URL.", nameof(helpUrl));
+            }
+        }
+
+        /// <summary>Requires an id, a criteria list and a non-None level and impact.</summary>
+        /// <param name="id">The rule id.</param>
+        /// <param name="criteria">The criteria list.</param>
+        /// <param name="level">The conformance level.</param>
+        /// <param name="impact">The impact.</param>
+        /// <param name="allowBestPractice">True to allow no criterion and no level.</param>
+        /// <exception cref="ArgumentException">A value is missing or not allowed for a best-practice rule.</exception>
+        private static void ValidateIdentity(
+            string id,
+            IReadOnlyList<string> criteria,
+            A11yLevel level,
+            A11yImpact impact,
+            bool allowBestPractice)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                throw new ArgumentException("A rule needs an id.", nameof(id));
+            }
+            if (criteria == null)
+            {
+                throw new ArgumentException("A rule needs a criteria list; use an empty one for a best-practice rule.", nameof(criteria));
+            }
+            if (criteria.Count == 0 && !allowBestPractice)
+            {
+                throw new ArgumentException("A rule needs at least one WCAG success criterion.", nameof(criteria));
+            }
+            if (level == A11yLevel.None && !allowBestPractice)
+            {
+                throw new ArgumentException("A rule needs a conformance level of A or AA.", nameof(level));
+            }
+            if (impact == A11yImpact.None)
+            {
+                throw new ArgumentException("A rule needs an impact.", nameof(impact));
+            }
         }
     }
 }

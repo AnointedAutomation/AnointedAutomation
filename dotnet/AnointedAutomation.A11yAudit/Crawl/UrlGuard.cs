@@ -43,22 +43,12 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
             if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
             {
-                byte[] bytes = address.GetAddressBytes();
-                return bytes[0] == 0
-                    || bytes[0] == 10
-                    || bytes[0] == 127
-                    || (bytes[0] == 169 && bytes[1] == 254)
-                    || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
-                    || (bytes[0] == 192 && bytes[1] == 168)
-                    || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127);
+                return IsIpv4Blocked(address);
             }
 
             if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
             {
-                return address.IsIPv6LinkLocal
-                    || address.IsIPv6SiteLocal
-                    || address.IsIPv6UniqueLocal
-                    || address.Equals(IPAddress.IPv6Any);
+                return IsIpv6Blocked(address);
             }
 
             return false;
@@ -155,6 +145,31 @@ namespace AnointedAutomation.A11yAudit.Crawl
             return text.ToString();
         }
 
+        /// <summary>Tells whether an IPv4 address is loopback, private, link-local or shared space.</summary>
+        /// <param name="address">The address to test.</param>
+        /// <returns>True when the crawler must not fetch it.</returns>
+        private static bool IsIpv4Blocked(IPAddress address)
+        {
+            byte[] bytes = address.GetAddressBytes();
+            if (bytes[0] == 0 || bytes[0] == 10 || bytes[0] == 127)
+            {
+                return true;
+            }
+
+            return IsPrivateRange(bytes);
+        }
+
+        /// <summary>Tells whether an IPv6 address is loopback, link-local, site-local or unique local.</summary>
+        /// <param name="address">The address to test.</param>
+        /// <returns>True when the crawler must not fetch it.</returns>
+        private static bool IsIpv6Blocked(IPAddress address)
+        {
+            return address.IsIPv6LinkLocal
+                || address.IsIPv6SiteLocal
+                || address.IsIPv6UniqueLocal
+                || address.Equals(IPAddress.IPv6Any);
+        }
+
         /// <summary>Tells whether a URL looks like an HTML page rather than a file the audit cannot read.</summary>
         /// <param name="uri">The URL to read.</param>
         /// <returns>True when the path has no file extension, or an html, htm or xhtml one.</returns>
@@ -175,6 +190,17 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 || string.Equals(extension, "xhtml", StringComparison.Ordinal)
                 || string.Equals(extension, "php", StringComparison.Ordinal)
                 || string.Equals(extension, "asp", StringComparison.Ordinal);
+        }
+
+        /// <summary>Tells whether an IPv4 address is in a link-local or private range.</summary>
+        /// <param name="bytes">The address bytes.</param>
+        /// <returns>True when the crawler must not fetch it.</returns>
+        private static bool IsPrivateRange(byte[] bytes)
+        {
+            return (bytes[0] == 169 && bytes[1] == 254)
+                || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+                || (bytes[0] == 192 && bytes[1] == 168)
+                || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127);
         }
     }
 }

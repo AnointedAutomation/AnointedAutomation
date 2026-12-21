@@ -65,7 +65,39 @@ namespace AnointedAutomation.A11yAudit
             List<A11yFinding> siteFindings = new List<A11yFinding>();
             List<A11yPageResult> pages = new List<A11yPageResult>(crawl.Pages.Count);
             List<(PageContext Context, string Html)> parsed = new List<(PageContext, string)>();
+            EvaluatePages(crawl, pages, siteFindings, parsed);
 
+            if (parsed.Count > 0)
+            {
+                siteFindings.AddRange(A11yEngine.EvaluateSite(parsed.AsReadOnly()));
+            }
+
+            A11ySiteResult site = new A11ySiteResult(
+                startUrl,
+                pages.AsReadOnly(),
+                siteFindings.AsReadOnly(),
+                crawl.pagesSkippedByCap,
+                crawl.pagesSkippedByRobots);
+
+            if (imports != null && imports.Count > 0)
+            {
+                return AxeResultsImporter.Merge(site, imports);
+            }
+
+            return site;
+        }
+
+        /// <summary>Evaluates every crawled page and adds the truncated-page finding.</summary>
+        /// <param name="crawl">The pages the crawl read.</param>
+        /// <param name="pages">The page results to fill.</param>
+        /// <param name="siteFindings">The site findings to fill.</param>
+        /// <param name="parsed">The parsed pages the site rules read.</param>
+        private static void EvaluatePages(
+            CrawlOutcome crawl,
+            List<A11yPageResult> pages,
+            List<A11yFinding> siteFindings,
+            List<(PageContext Context, string Html)> parsed)
+        {
             for (int i = 0; i < crawl.Pages.Count; i++)
             {
                 GuardedFetchResult page = crawl.Pages[i];
@@ -113,25 +145,6 @@ namespace AnointedAutomation.A11yAudit
 
                 parsed.Add((context, page.Body));
             }
-
-            if (parsed.Count > 0)
-            {
-                siteFindings.AddRange(A11yEngine.EvaluateSite(parsed.AsReadOnly()));
-            }
-
-            A11ySiteResult site = new A11ySiteResult(
-                startUrl,
-                pages.AsReadOnly(),
-                siteFindings.AsReadOnly(),
-                crawl.pagesSkippedByCap,
-                crawl.pagesSkippedByRobots);
-
-            if (imports != null && imports.Count > 0)
-            {
-                return AxeResultsImporter.Merge(site, imports);
-            }
-
-            return site;
         }
     }
 }
