@@ -103,7 +103,7 @@ namespace AnointedAutomation.Voice
                 }
                 catch (Exception ex)
                 {
-                    LogMessage.Error("Voice write loop faulted", ex, ("connectionId", ConnectionId), ("userId", UserId), ("roomId", RoomId));
+                    LogMessage.Error("Voice write loop faulted", ex, (RelayLogFields.ConnectionId, ConnectionId), (RelayLogFields.UserId, UserId), (RelayLogFields.RoomId, RoomId));
                 }
                 finally
                 {
@@ -111,7 +111,7 @@ namespace AnointedAutomation.Voice
                     registry.Remove(this);
                 }
             }
-            LogMessage.Info("Voice connection closed", ("connectionId", ConnectionId), ("userId", UserId), ("roomId", RoomId), ("reason", CloseReason.ToString()));
+            LogMessage.Info("Voice connection closed", (RelayLogFields.ConnectionId, ConnectionId), (RelayLogFields.UserId, UserId), (RelayLogFields.RoomId, RoomId), ("reason", CloseReason.ToString()));
         }
 
         private async Task ReadLoopAsync(VoiceRoom room)
@@ -223,15 +223,15 @@ namespace AnointedAutomation.Voice
                     {
                         Close(VoiceCloseReason.IdleTimeout);
                     }
-                    LogMessage.Warning("Voice read loop ended by close or idle timeout", ("connectionId", ConnectionId), ("userId", UserId), ("roomId", RoomId), ("reason", CloseReason.ToString()));
+                    LogMessage.Warning("Voice read loop ended by close or idle timeout", (RelayLogFields.ConnectionId, ConnectionId), (RelayLogFields.UserId, UserId), (RelayLogFields.RoomId, RoomId), ("reason", CloseReason.ToString()));
                 }
                 catch (IOException ex)
                 {
-                    LogMessage.Warning("Voice read failed", ex, ("connectionId", ConnectionId), ("userId", UserId), ("roomId", RoomId));
+                    LogMessage.Warning("Voice read failed", ex, (RelayLogFields.ConnectionId, ConnectionId), (RelayLogFields.UserId, UserId), (RelayLogFields.RoomId, RoomId));
                 }
                 catch (ObjectDisposedException ex)
                 {
-                    LogMessage.Warning("Voice read on a disposed stream", ex, ("connectionId", ConnectionId), ("userId", UserId), ("roomId", RoomId));
+                    LogMessage.Warning("Voice read on a disposed stream", ex, (RelayLogFields.ConnectionId, ConnectionId), (RelayLogFields.UserId, UserId), (RelayLogFields.RoomId, RoomId));
                 }
             }
         }
@@ -312,17 +312,17 @@ namespace AnointedAutomation.Voice
                 catch (OperationCanceledException ex)
                 {
                     Close(VoiceCloseReason.WriteTimeout);
-                    LogMessage.Warning("Voice write timed out", ex, ("connectionId", ConnectionId));
+                    LogMessage.Warning("Voice write timed out", ex, (RelayLogFields.ConnectionId, ConnectionId));
                 }
                 catch (IOException ex)
                 {
                     Close(VoiceCloseReason.RemoteClosed);
-                    LogMessage.Warning("Voice write failed", ex, ("connectionId", ConnectionId));
+                    LogMessage.Warning("Voice write failed", ex, (RelayLogFields.ConnectionId, ConnectionId));
                 }
                 catch (ObjectDisposedException ex)
                 {
                     Close(VoiceCloseReason.RemoteClosed);
-                    LogMessage.Warning("Voice write on a disposed stream", ex, ("connectionId", ConnectionId));
+                    LogMessage.Warning("Voice write on a disposed stream", ex, (RelayLogFields.ConnectionId, ConnectionId));
                 }
                 finally
                 {

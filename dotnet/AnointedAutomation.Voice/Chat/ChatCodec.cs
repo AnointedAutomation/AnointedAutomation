@@ -240,15 +240,7 @@ namespace AnointedAutomation.Voice.Chat
             }
         }
 
-        internal static byte[] WriteReportResult(ReadOnlySpan<byte> messageId, ChatStatus status)
-        {
-            byte[] result = new byte[MessageIdLength + 1];
-            messageId.CopyTo(result);
-            result[MessageIdLength] = (byte)status;
-            return result;
-        }
-
-        internal static byte[] WriteSendResult(ReadOnlySpan<byte> messageId, ChatStatus status)
+        internal static byte[] WriteMessageResult(ReadOnlySpan<byte> messageId, ChatStatus status)
         {
             byte[] result = new byte[MessageIdLength + 1];
             messageId.CopyTo(result);

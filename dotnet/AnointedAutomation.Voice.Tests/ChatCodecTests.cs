@@ -182,7 +182,7 @@ namespace AnointedAutomation.Voice.Tests
             byte[] id = Fill(5, 16);
 
             // Act
-            byte[] result = ChatCodec.WriteReportResult(id, ChatStatus.Ok);
+            byte[] result = ChatCodec.WriteMessageResult(id, ChatStatus.Ok);
 
             // Assert
             Assert.Equal(17, result.Length);

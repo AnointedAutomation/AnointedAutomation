@@ -140,7 +140,7 @@ namespace AnointedAutomation.Voice.Chat
             IPEndPoint? remote = socket.RemoteEndPoint as IPEndPoint;
             if (remote == null)
             {
-                LogMessage.Warning("Chat connection refused: no remote endpoint", ("connectionId", connectionId));
+                LogMessage.Warning("Chat connection refused: no remote endpoint", (RelayLogFields.ConnectionId, connectionId));
                 socket.Dispose();
                 return;
             }
@@ -153,7 +153,7 @@ namespace AnointedAutomation.Voice.Chat
             {
                 if (open > _options.MaxConnections || fromAddress > _options.MaxConnectionsPerAddress)
                 {
-                    LogMessage.Warning("Chat connection refused: cap reached", ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty));
+                    LogMessage.Warning("Chat connection refused: cap reached", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty));
                     socket.Dispose();
                     return;
                 }
@@ -163,7 +163,7 @@ namespace AnointedAutomation.Voice.Chat
             }
             catch (Exception ex)
             {
-                LogMessage.Error("Chat connection failed unexpectedly", ex, ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty));
+                LogMessage.Error("Chat connection failed unexpectedly", ex, (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty));
             }
             finally
             {
@@ -249,12 +249,12 @@ namespace AnointedAutomation.Voice.Chat
             }
             catch (OperationCanceledException ex)
             {
-                LogMessage.Warning("Chat request cancelled", ex, ("connectionId", connection.Id), ("userId", connection.UserId), ("deviceId", connection.DeviceId), ("frameType", (int)type));
+                LogMessage.Warning("Chat request cancelled", ex, (RelayLogFields.ConnectionId, connection.Id), (RelayLogFields.UserId, connection.UserId), (RelayLogFields.DeviceId, connection.DeviceId), (RelayLogFields.FrameType, (int)type));
                 connection.Close(VoiceCloseReason.ServerShutdown);
             }
             catch (Exception ex)
             {
-                LogMessage.Error("Chat request failed", ex, ("connectionId", connection.Id), ("userId", connection.UserId), ("deviceId", connection.DeviceId), ("frameType", (int)type));
+                LogMessage.Error("Chat request failed", ex, (RelayLogFields.ConnectionId, connection.Id), (RelayLogFields.UserId, connection.UserId), (RelayLogFields.DeviceId, connection.DeviceId), (RelayLogFields.FrameType, (int)type));
                 connection.Close(VoiceCloseReason.ProtocolViolation);
             }
         }
@@ -297,7 +297,7 @@ namespace AnointedAutomation.Voice.Chat
                     if (type != ChatFrameType.Hello || length < 1 || length > VoiceProtocol.MaxTokenBytes)
                     {
                         Metrics.CountAuthFailure();
-                        LogMessage.Warning("Chat first frame rejected", ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty), ("frameType", (int)header[0]));
+                        LogMessage.Warning("Chat first frame rejected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty), (RelayLogFields.FrameType, (int)header[0]));
                         await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, CancellationToken.None).ConfigureAwait(false);
                         return;
                     }
@@ -312,7 +312,7 @@ namespace AnointedAutomation.Voice.Chat
                     if (error != VoiceTokenError.None || token == null)
                     {
                         Metrics.CountAuthFailure();
-                        LogMessage.Warning("Chat token rejected", ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty), ("error", error.ToString()));
+                        LogMessage.Warning("Chat token rejected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty), ("error", error.ToString()));
                         await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, CancellationToken.None).ConfigureAwait(false);
                         return;
                     }
@@ -327,7 +327,7 @@ namespace AnointedAutomation.Voice.Chat
                 });
                 if (replaced != null)
                 {
-                    LogMessage.Info("Chat device replaced", ("connectionId", connectionId), ("userId", token.UserId), ("deviceId", token.RoomId));
+                    LogMessage.Info("Chat device replaced", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, token.UserId), (RelayLogFields.DeviceId, token.RoomId));
                     replaced.Close(VoiceCloseReason.Replaced);
                 }
 
@@ -337,7 +337,7 @@ namespace AnointedAutomation.Voice.Chat
 
                 IReadOnlyList<ChatQueuedMessage> backlog = await _store.PeekQueueAsync(token.RoomId, _options.MaxQueuedPerDevice, _stopCts.Token).ConfigureAwait(false);
                 connection.EnqueueBacklog(backlog);
-                LogMessage.Info("Chat device connected", ("connectionId", connectionId), ("userId", token.UserId), ("deviceId", token.RoomId), ("queued", backlog.Count));
+                LogMessage.Info("Chat device connected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, token.UserId), (RelayLogFields.DeviceId, token.RoomId), ("queued", backlog.Count));
 
                 try
                 {
@@ -347,7 +347,7 @@ namespace AnointedAutomation.Voice.Chat
                 {
                     connection.Close(VoiceCloseReason.RemoteClosed);
                     _connections.TryRemove(new KeyValuePair<string, ChatConnection>(token.RoomId, connection));
-                    LogMessage.Info("Chat device disconnected", ("connectionId", connectionId), ("userId", token.UserId), ("deviceId", token.RoomId));
+                    LogMessage.Info("Chat device disconnected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, token.UserId), (RelayLogFields.DeviceId, token.RoomId));
                 }
             }
             catch (OperationCanceledException ex)
@@ -355,26 +355,26 @@ namespace AnointedAutomation.Voice.Chat
                 if (!handedOff)
                 {
                     Metrics.CountAuthFailure();
-                    LogMessage.Warning("Chat connection pre-auth timed out or server stopped", ex, ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty));
+                    LogMessage.Warning("Chat connection pre-auth timed out or server stopped", ex, (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty));
                     await TrySendClosingAsync(ssl, VoiceCloseReason.AuthTimeout).ConfigureAwait(false);
                 }
                 else
                 {
-                    LogMessage.Warning("Chat connection canceled while active", ex, ("connectionId", connectionId), ("userId", token!.UserId), ("deviceId", token!.RoomId));
+                    LogMessage.Warning("Chat connection canceled while active", ex, (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, token!.UserId), (RelayLogFields.DeviceId, token.RoomId));
                 }
             }
             catch (AuthenticationException ex)
             {
                 Metrics.CountAuthFailure();
-                LogMessage.Warning("Chat TLS handshake failed", ex, ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty));
+                LogMessage.Warning("Chat TLS handshake failed", ex, (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty));
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("Chat connection I/O failed", ex, ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty));
+                LogMessage.Warning("Chat connection I/O failed", ex, (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty));
             }
             catch (ObjectDisposedException ex)
             {
-                LogMessage.Warning("Chat connection disposed", ex, ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty));
+                LogMessage.Warning("Chat connection disposed", ex, (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty));
             }
             finally
             {
@@ -423,7 +423,7 @@ namespace AnointedAutomation.Voice.Chat
             if (!Ed25519.VerifyStrict(bundle.IdentityKey.Span, bundle.SignedPrekey.Span, bundle.SignedPrekeySignature.Span))
             {
                 connection.Enqueue(BuildFrame(ChatFrameType.BundleResult, ChatCodec.WriteBundleResult(ChatStatus.BadSignature, null)));
-                LogMessage.Warning("Chat bundle signature rejected", ("connectionId", connection.Id), ("userId", connection.UserId), ("deviceId", connection.DeviceId));
+                LogMessage.Warning("Chat bundle signature rejected", (RelayLogFields.ConnectionId, connection.Id), (RelayLogFields.UserId, connection.UserId), (RelayLogFields.DeviceId, connection.DeviceId));
                 return;
             }
 
@@ -441,21 +441,21 @@ namespace AnointedAutomation.Voice.Chat
             ChatReport? report;
             if (!ChatCodec.TryReadReport(payload, connection.UserId, out report) || report == null)
             {
-                connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteReportResult(ReadOnlySpan<byte>.Empty, ChatStatus.Malformed)));
+                connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteMessageResult(ReadOnlySpan<byte>.Empty, ChatStatus.Malformed)));
                 return;
             }
 
             if (report.Message.Length > _options.MaxReportMessageBytes)
             {
-                connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteReportResult(report.MessageId.Span, ChatStatus.TooLarge)));
+                connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteMessageResult(report.MessageId.Span, ChatStatus.TooLarge)));
                 return;
             }
 
             bool verified = MessageFranking.VerifyReport(_options.FrankingServerKey, report.Commitment.Span, report.Stamp.Span, new FrankingMetadata { SenderUserId = report.SenderUserId, SenderDeviceId = report.SenderDeviceId, ServerTimeMs = report.ServerTimeMs }, report.MessageId.Span, report.FrankingKey.Span, report.Message.Span);
             if (!verified)
             {
-                connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteReportResult(report.MessageId.Span, ChatStatus.InvalidReport)));
-                LogMessage.Warning("Chat report rejected", ("connectionId", connection.Id), ("userId", connection.UserId), ("deviceId", connection.DeviceId));
+                connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteMessageResult(report.MessageId.Span, ChatStatus.InvalidReport)));
+                LogMessage.Warning("Chat report rejected", (RelayLogFields.ConnectionId, connection.Id), (RelayLogFields.UserId, connection.UserId), (RelayLogFields.DeviceId, connection.DeviceId));
                 return;
             }
 
@@ -463,12 +463,12 @@ namespace AnointedAutomation.Voice.Chat
             if (!TakeReportSlot(connection.UserId, nowMs))
             {
                 Metrics.CountRateLimited();
-                connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteReportResult(report.MessageId.Span, ChatStatus.RateLimited)));
+                connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteMessageResult(report.MessageId.Span, ChatStatus.RateLimited)));
                 return;
             }
 
             await _store.SubmitReportAsync(report, _stopCts.Token).ConfigureAwait(false);
-            connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteReportResult(report.MessageId.Span, ChatStatus.Ok)));
+            connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteMessageResult(report.MessageId.Span, ChatStatus.Ok)));
         }
 
         private async Task HandleSendAsync(ChatConnection connection, byte[] payload)
@@ -480,26 +480,26 @@ namespace AnointedAutomation.Voice.Chat
             if (!ChatCodec.TryReadSend(payload, out messageId, out commitment, out recipients, out envelope))
             {
                 ReadOnlySpan<byte> malformedId = payload.AsSpan(0, Math.Min(payload.Length, ChatCodec.MessageIdLength));
-                connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteSendResult(malformedId, ChatStatus.Malformed)));
+                connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteMessageResult(malformedId, ChatStatus.Malformed)));
                 return;
             }
 
             if (recipients.Count < 1 || recipients.Count > _options.MaxRecipientsPerSend)
             {
-                connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteSendResult(messageId, ChatStatus.TooManyRecipients)));
+                connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteMessageResult(messageId, ChatStatus.TooManyRecipients)));
                 return;
             }
 
             if (envelope.Length < 1 || envelope.Length > _options.MaxEnvelopeBytes)
             {
-                connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteSendResult(messageId, ChatStatus.TooLarge)));
+                connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteMessageResult(messageId, ChatStatus.TooLarge)));
                 return;
             }
 
             if (!connection.TryTakeSend())
             {
                 Metrics.CountRateLimited();
-                connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteSendResult(messageId, ChatStatus.RateLimited)));
+                connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteMessageResult(messageId, ChatStatus.RateLimited)));
                 return;
             }
 
@@ -509,7 +509,7 @@ namespace AnointedAutomation.Voice.Chat
                 string? owner = await _store.FindUserOfDeviceAsync(recipients[index], _stopCts.Token).ConfigureAwait(false);
                 if (owner == null)
                 {
-                    connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteSendResult(messageId, ChatStatus.UnknownRecipient)));
+                    connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteMessageResult(messageId, ChatStatus.UnknownRecipient)));
                     return;
                 }
 
@@ -528,7 +528,7 @@ namespace AnointedAutomation.Voice.Chat
             {
                 if (!await _store.CanEnqueueAsync(recipient.Key, recipient.Value, _stopCts.Token).ConfigureAwait(false))
                 {
-                    connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteSendResult(messageId, ChatStatus.QueueFull)));
+                    connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteMessageResult(messageId, ChatStatus.QueueFull)));
                     return;
                 }
             }
@@ -556,7 +556,7 @@ namespace AnointedAutomation.Voice.Chat
                 }
             }
 
-            connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteSendResult(messageId, result)));
+            connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteMessageResult(messageId, result)));
         }
 
         private static bool IsClientFrame(ChatFrameType type)
@@ -620,7 +620,7 @@ namespace AnointedAutomation.Voice.Chat
                     int length = (header[1] << 8) | header[2];
                     if (!IsClientFrame(type))
                     {
-                        LogMessage.Warning("Chat frame type from client rejected", ("connectionId", connection.Id), ("userId", connection.UserId), ("deviceId", connection.DeviceId), ("frameType", (int)header[0]));
+                        LogMessage.Warning("Chat frame type from client rejected", (RelayLogFields.ConnectionId, connection.Id), (RelayLogFields.UserId, connection.UserId), (RelayLogFields.DeviceId, connection.DeviceId), (RelayLogFields.FrameType, (int)header[0]));
                         connection.Close(VoiceCloseReason.ProtocolViolation);
                         return;
                     }
@@ -681,7 +681,7 @@ namespace AnointedAutomation.Voice.Chat
             }
             catch (Exception ex)
             {
-                LogMessage.Warning("Chat closing frame not sent", ex, ("connectionId", 0L), ("userId", string.Empty), ("deviceId", string.Empty));
+                LogMessage.Warning("Chat closing frame not sent", ex, (RelayLogFields.ConnectionId, 0L), (RelayLogFields.UserId, string.Empty), (RelayLogFields.DeviceId, string.Empty));
             }
         }
 
@@ -769,7 +769,7 @@ namespace AnointedAutomation.Voice.Chat
                     int dropped = _queue.Enqueue(frame);
                     if (dropped > 0)
                     {
-                        LogMessage.Warning("Chat outbound frame dropped: slow reader", ("connectionId", _id), ("userId", _userId), ("deviceId", _deviceId));
+                        LogMessage.Warning("Chat outbound frame dropped: slow reader", (RelayLogFields.ConnectionId, _id), (RelayLogFields.UserId, _userId), (RelayLogFields.DeviceId, _deviceId));
                     }
                 }
             }
@@ -827,15 +827,15 @@ namespace AnointedAutomation.Voice.Chat
                 }
                 catch (OperationCanceledException ex)
                 {
-                    LogMessage.Warning("Chat write timed out or connection closed", ex, ("connectionId", _id), ("userId", _userId), ("deviceId", _deviceId));
+                    LogMessage.Warning("Chat write timed out or connection closed", ex, (RelayLogFields.ConnectionId, _id), (RelayLogFields.UserId, _userId), (RelayLogFields.DeviceId, _deviceId));
                 }
                 catch (IOException ex)
                 {
-                    LogMessage.Warning("Chat write failed", ex, ("connectionId", _id), ("userId", _userId), ("deviceId", _deviceId));
+                    LogMessage.Warning("Chat write failed", ex, (RelayLogFields.ConnectionId, _id), (RelayLogFields.UserId, _userId), (RelayLogFields.DeviceId, _deviceId));
                 }
                 catch (ObjectDisposedException ex)
                 {
-                    LogMessage.Warning("Chat write stream disposed", ex, ("connectionId", _id), ("userId", _userId), ("deviceId", _deviceId));
+                    LogMessage.Warning("Chat write stream disposed", ex, (RelayLogFields.ConnectionId, _id), (RelayLogFields.UserId, _userId), (RelayLogFields.DeviceId, _deviceId));
                 }
                 finally
                 {
