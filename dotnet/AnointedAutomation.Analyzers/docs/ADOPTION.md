@@ -36,6 +36,15 @@ frameworks, `net472` and `net10.0`.
 AA0002, AA0003 and AA0005 are not in the table: #930, #931 and #934 fixed every hit and made each rule an error, so
 they now report 0.
 
+## AA0019 (parameter count, replaces Sonar S107)
+
+AA0019 is an error by default in the package, so every consumer that installs it enforces it. This repository adopts it
+the way it adopted AA0001: `.editorconfig` sets it to `warning` and `dotnet/Directory.Build.props` lists it in
+`<WarningsNotAsErrors>`, because the rule counts every parameter (optional and caller-info ones too, which S107 did
+not) and the existing hits have not been measured by a full build yet. The follow-up is one issue per project group
+with a hit: add the smaller overload or group the parameters into a type, then flip AA0019 to `error` and remove it
+from `<WarningsNotAsErrors>` in the pull request that takes the count to zero.
+
 ## Plan to zero
 
 One row is one follow-up issue, largest count first, and packages before tests inside a rule. `pts` is one point per 20

@@ -34,46 +34,18 @@ namespace AnointedAutomation.Search.Analysis
         /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
-            if (tokens == null)
-            {
-                throw new ArgumentNullException(nameof(tokens));
-            }
+            ArgumentNullException.ThrowIfNull(tokens);
             if (_map.IsEmpty || tokens.Count == 0)
             {
                 return tokens;
             }
-            List<Token> units = new List<Token>();
-            List<string> words = new List<string>();
-            int last = -1;
-            foreach (Token t in tokens)
-            {
-                if (t.Position != last)
-                {
-                    units.Add(t);
-                    words.Add(t.Term);
-                    last = t.Position;
-                }
-            }
+            List<Token> units = TokenGraph.FirstAtEachPosition(tokens);
+            List<string> words = units.ConvertAll(token => token.Term);
             Dictionary<int, List<Token>> injected = new Dictionary<int, List<Token>>();
             int u = 0;
             while (u < units.Count)
             {
-                int matched = 0;
-                IReadOnlyList<string[]> outputs = Array.Empty<string[]>();
-                for (int len = Math.Min(_map.MaxInputWords, units.Count - u); len >= 1; len--)
-                {
-                    if (!Contiguous(units, u, len))
-                    {
-                        continue;
-                    }
-                    IReadOnlyList<string[]> found = _map.Lookup(words, u, len);
-                    if (found.Count > 0)
-                    {
-                        matched = len;
-                        outputs = found;
-                        break;
-                    }
-                }
+                (int matched, IReadOnlyList<string[]> outputs) = FindLongestMatch(units, words, u);
                 if (matched == 0)
                 {
                     u++;
@@ -81,22 +53,61 @@ namespace AnointedAutomation.Search.Analysis
                 }
                 Token first = units[u];
                 Token lastUnit = units[u + matched - 1];
-                List<Token> list = new List<Token>();
-                foreach (string[] output in outputs)
-                {
-                    if (output.Length == 1)
-                    {
-                        list.Add(new Token(output[0], first.Position, matched, first.StartOffset, lastUnit.EndOffset, TokenType.Synonym));
-                        continue;
-                    }
-                    for (int w = 0; w < output.Length; w++)
-                    {
-                        list.Add(new Token(output[w], first.Position + w, 1, first.StartOffset, lastUnit.EndOffset, TokenType.Synonym));
-                    }
-                }
-                injected[first.Position] = list;
+                injected[first.Position] = CreateSynonyms(outputs, first, lastUnit, matched);
                 u += matched;
             }
+            return Merge(tokens, injected);
+        }
+
+        private static bool Contiguous(List<Token> units, int start, int len)
+        {
+            for (int i = 1; i < len; i++)
+            {
+                if (units[start + i].Position != units[start + i - 1].Position + 1)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static List<Token> CreateSynonyms(IReadOnlyList<string[]> outputs, Token first, Token lastUnit, int matched)
+        {
+            List<Token> list = new List<Token>();
+            foreach (string[] output in outputs)
+            {
+                if (output.Length == 1)
+                {
+                    list.Add(new Token(output[0], first.Position, matched, first.StartOffset, lastUnit.EndOffset, TokenType.Synonym));
+                    continue;
+                }
+                for (int w = 0; w < output.Length; w++)
+                {
+                    list.Add(new Token(output[w], first.Position + w, 1, first.StartOffset, lastUnit.EndOffset, TokenType.Synonym));
+                }
+            }
+            return list;
+        }
+
+        private (int Length, IReadOnlyList<string[]> Outputs) FindLongestMatch(List<Token> units, List<string> words, int u)
+        {
+            for (int len = Math.Min(_map.MaxInputWords, units.Count - u); len >= 1; len--)
+            {
+                if (!Contiguous(units, u, len))
+                {
+                    continue;
+                }
+                IReadOnlyList<string[]> found = _map.Lookup(words, u, len);
+                if (found.Count > 0)
+                {
+                    return (len, found);
+                }
+            }
+            return (0, Array.Empty<string[]>());
+        }
+
+        private static List<Token> Merge(List<Token> tokens, Dictionary<int, List<Token>> injected)
+        {
             if (injected.Count == 0)
             {
                 return tokens;
@@ -113,18 +124,6 @@ namespace AnointedAutomation.Search.Analysis
                 }
             }
             return merged.OrderBy(x => x.Position).ToList();
-        }
-
-        private static bool Contiguous(List<Token> units, int start, int len)
-        {
-            for (int i = 1; i < len; i++)
-            {
-                if (units[start + i].Position != units[start + i - 1].Position + 1)
-                {
-                    return false;
-                }
-            }
-            return true;
         }
     }
 }

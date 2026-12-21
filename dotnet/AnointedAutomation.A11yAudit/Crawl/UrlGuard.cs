@@ -24,7 +24,8 @@ namespace AnointedAutomation.A11yAudit.Crawl
             }
 
             string trimmed = host.Trim().Trim('[', ']');
-            if (IsLocalhost(trimmed))
+            if (string.Equals(trimmed, "localhost", StringComparison.OrdinalIgnoreCase)
+                || trimmed.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -42,12 +43,12 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
             if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
             {
-                return IsBlockedIPv4(address);
+                return IsBlockedIpv4(address.GetAddressBytes());
             }
 
             if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
             {
-                return IsBlockedIPv6(address);
+                return IsBlockedIpv6(address);
             }
 
             return false;
@@ -144,51 +145,28 @@ namespace AnointedAutomation.A11yAudit.Crawl
             return text.ToString();
         }
 
-        private static bool IsBlockedFirstOctet(byte first)
+        private static bool InRange(byte[] bytes, int first, int minSecond, int maxSecond)
         {
-            return first == 0 || first == 10 || first == 127;
+            return bytes[0] == first && bytes[1] >= minSecond && bytes[1] <= maxSecond;
         }
 
-        private static bool IsBlockedIPv4(IPAddress address)
+        private static bool IsBlockedIpv4(byte[] bytes)
         {
-            byte[] bytes = address.GetAddressBytes();
-            return IsBlockedFirstOctet(bytes[0])
-                || (bytes.Length > 1 && IsBlockedSecondRange(bytes[0], bytes[1]));
+            return bytes[0] == 0
+                || bytes[0] == 10
+                || bytes[0] == 127
+                || (bytes[0] == 169 && bytes[1] == 254)
+                || InRange(bytes, 172, 16, 31)
+                || (bytes[0] == 192 && bytes[1] == 168)
+                || InRange(bytes, 100, 64, 127);
         }
 
-        private static bool IsBlockedIPv6(IPAddress address)
+        private static bool IsBlockedIpv6(IPAddress address)
         {
             return address.IsIPv6LinkLocal
                 || address.IsIPv6SiteLocal
                 || address.IsIPv6UniqueLocal
                 || address.Equals(IPAddress.IPv6Any);
-        }
-
-        private static bool IsBlockedSecondRange(byte first, byte second)
-        {
-            if (first == 169)
-            {
-                return second == 254;
-            }
-            if (first == 192)
-            {
-                return second == 168;
-            }
-            if (first == 172)
-            {
-                return second >= 16 && second <= 31;
-            }
-            if (first == 100)
-            {
-                return second >= 64 && second <= 127;
-            }
-            return false;
-        }
-
-        private static bool IsLocalhost(string host)
-        {
-            return string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
-                || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Tells whether a URL looks like an HTML page rather than a file the audit cannot read.</summary>

@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.RegularExpressions;
 using AnointedAutomation.A11yAudit;
 using AnointedAutomation.A11yAudit.Axe;
 using AnointedAutomation.Optimization.Logging;
@@ -84,7 +83,7 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
             """;
 
-            A11ySiteResult merged = AxeResultsImporter.Merge(site, new[] { ParseJson(json) });
+            A11ySiteResult merged = AxeResultsImporter.Merge(site, new[] { Single(AxeResultsImporter.Parse(json, "inline.json")) });
 
             A11yFinding duplicate = Assert.Single(merged.Pages[0].Findings, entry => string.Equals(entry.RuleId, "img-alt", StringComparison.Ordinal));
             Assert.Equal(A11ySource.Both, duplicate.source);
@@ -142,6 +141,18 @@ namespace AnointedAutomation.A11yAudit.Tests
             A11yRule rule = Assert.Single(page.ImportedRules);
             Assert.Empty(rule.Criteria);
             Assert.Equal(A11yLevel.None, rule.level);
+        }
+
+        /// <summary>Preserves Unicode decimal digits and the single optional final line feed.</summary>
+        [Fact]
+        public void Parse_CriterionTagBoundaries()
+        {
+            const string Json = """
+                {"url":"https://example.com/","violations":[{"id":"sample","nodes":[],
+                "tags":["wcag١٢٣","wcag1410\n","wcag12345","wcag123\r\n","WCAG123","wcag123\n\n"]}],"incomplete":[]}
+                """;
+            AxePageResults page = Single(AxeResultsImporter.Parse(Json, "criteria.json"));
+            Assert.Equal(new[] { "١.٢.٣", "1.4.10\n" }, Assert.Single(page.ImportedRules).Criteria);
         }
 
         /// <summary>Proves an incomplete item becomes a NeedsReview finding, so a check axe could not decide asks a person.</summary>
@@ -288,18 +299,6 @@ namespace AnointedAutomation.A11yAudit.Tests
         }
 
         /// <summary>
-        /// Proves the WCAG tag matcher carries a bounded timeout, so a hostile tag cannot stall an import even
-        /// though this simple anchored pattern cannot reach the bound on its own.
-        /// </summary>
-        [Fact]
-        public void Parse_WcagTag_HasBoundedMatchTimeout()
-        {
-            Assert.Equal(AxeResultsImporter.TagMatchTimeout, AxeResultsImporter.WcagTag.MatchTimeout);
-            Assert.NotEqual(Regex.InfiniteMatchTimeout, AxeResultsImporter.WcagTag.MatchTimeout);
-            Assert.True(AxeResultsImporter.WcagTag.MatchTimeout > TimeSpan.Zero);
-        }
-
-        /// <summary>
         /// Proves a WCAG tag with three or four digits maps to its criterion, while two-digit, non-numeric and
         /// non-WCAG tags do not match, so a bad tag cannot invent a success criterion.
         /// </summary>
@@ -368,14 +367,6 @@ namespace AnointedAutomation.A11yAudit.Tests
         {
             string path = Fixture(name);
             return AxeResultsImporter.Parse(File.ReadAllText(path), path);
-        }
-
-        /// <summary>Parses one inline JSON document.</summary>
-        /// <param name="json">The JSON text.</param>
-        /// <returns>The page results.</returns>
-        private static AxePageResults ParseJson(string json)
-        {
-            return Single(AxeResultsImporter.Parse(json, "inline.json"));
         }
 
         /// <summary>Writes the rule, path and source of every finding of every page, so two merges can be compared.</summary>

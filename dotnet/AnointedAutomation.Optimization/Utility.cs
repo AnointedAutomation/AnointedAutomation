@@ -399,14 +399,13 @@ namespace AnointedAutomation.Optimization
                 + "abcdefghijklmnopqrztuvwxyz"
                 + "0123456789";
 
-            Random random = new Random();
             if (length <= 0)
             {
-                length = random.Next(7, 255);
+                length = System.Security.Cryptography.RandomNumberGenerator.GetInt32(7, 255);
             }
 
             IEnumerable<char> chars = Enumerable.Range(0, length)
-                .Select(_ => pool[random.Next(0, pool.Length)]);
+                .Select(_ => pool[System.Security.Cryptography.RandomNumberGenerator.GetInt32(pool.Length)]);
 
             return new string(chars.ToArray());
         }
@@ -618,7 +617,7 @@ namespace AnointedAutomation.Optimization
             foreach (string header in headers)
             {
                 string newHeader = header;
-                if (newHeader.StartsWith("\"") && newHeader.EndsWith("\""))
+                if (newHeader.StartsWith('"') && newHeader.EndsWith('"'))
                 {
                     newHeader = newHeader.Substring(1, newHeader.Length - 2);
                 }
@@ -634,12 +633,12 @@ namespace AnointedAutomation.Optimization
                     break;
                 }
 
-                string[] rows = Regex.Split(line, Regex.Escape(delimiter.ToString()) + "(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
+                string[] rows = RegexExecution.Run(() => Regex.Split(line, Regex.Escape(delimiter.ToString()) + "(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2)));
                 DataRow dr = dataTable.NewRow();
                 for (int i = 0; i < headers.Length; i++)
                 {
                     string field = rows[i].Trim();
-                    if (field.StartsWith("\"") && field.EndsWith("\""))
+                    if (field.StartsWith('"') && field.EndsWith('"'))
                     {
                         field = field.Substring(1, field.Length - 2);
                     }

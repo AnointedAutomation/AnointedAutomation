@@ -99,11 +99,33 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             DateTimeOffset now = _clock();
             lock (_gate)
             {
-                if (!TryGetOrCreatePartition(signer, now, out Partition? partition))
+                Partition? partition = GetPartition(signer, now);
+                if (partition == null)
                 {
                     return false;
                 }
-                return RecordNonce(partition!, nonce, now, expiresAt);
+                DateTimeOffset existing;
+                if (partition.Seen.TryGetValue(nonce, out existing))
+                {
+                    if (existing > now)
+                    {
+                        return false;
+                    }
+                    partition.Seen.Remove(nonce);
+                    _count--;
+                }
+                if (!EnsureCapacity(partition, now))
+                {
+                    return false;
+                }
+                DateTimeOffset until = expiresAt > now ? expiresAt : now;
+                partition.Seen[nonce] = until;
+                _count++;
+                if (until < partition.earliestExpiry)
+                {
+                    partition.earliestExpiry = until;
+                }
+                return true;
             }
         }
 
@@ -124,18 +146,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
         }
 
-        private bool RecordNonce(Partition partition, string nonce, DateTimeOffset now, DateTimeOffset expiresAt)
+        /// <summary>Removes the expired nonces of one signer; skipped until its earliest nonce has expired.</summary>
+        private bool EnsureCapacity(Partition partition, DateTimeOffset now)
         {
-            DateTimeOffset existing;
-            if (partition.Seen.TryGetValue(nonce, out existing))
-            {
-                if (existing > now)
-                {
-                    return false;
-                }
-                partition.Seen.Remove(nonce);
-                _count--;
-            }
             if (partition.Seen.Count >= _capacity)
             {
                 Sweep(partition, now);
@@ -144,17 +157,28 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     return false;
                 }
             }
-            DateTimeOffset until = expiresAt > now ? expiresAt : now;
-            partition.Seen[nonce] = until;
-            _count++;
-            if (until < partition.earliestExpiry)
-            {
-                partition.earliestExpiry = until;
-            }
             return true;
         }
 
-        /// <summary>Removes the expired nonces of one signer; skipped until its earliest nonce has expired.</summary>
+        private Partition? GetPartition(string signer, DateTimeOffset now)
+        {
+            Partition? partition;
+            if (!_partitions.TryGetValue(signer, out partition))
+            {
+                if (_partitions.Count >= _maxSigners)
+                {
+                    DropExpiredSigners(now);
+                    if (_partitions.Count >= _maxSigners)
+                    {
+                        return null;
+                    }
+                }
+                partition = new Partition();
+                _partitions[signer] = partition;
+            }
+            return partition;
+        }
+
         private void Sweep(Partition partition, DateTimeOffset now)
         {
             if (partition.earliestExpiry > now)
@@ -182,32 +206,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             partition.earliestExpiry = earliest;
         }
 
-        private bool TryGetOrCreatePartition(string signer, DateTimeOffset now, out Partition? partition)
-        {
-            if (_partitions.TryGetValue(signer, out partition))
-            {
-                return true;
-            }
-            if (_partitions.Count >= _maxSigners)
-            {
-                DropExpiredSigners(now);
-                if (_partitions.Count >= _maxSigners)
-                {
-                    partition = null;
-                    return false;
-                }
-            }
-            partition = new Partition();
-            _partitions[signer] = partition;
-            return true;
-        }
-
-
-
         private sealed class Partition
         {
-            public DateTimeOffset earliestExpiry { get; set; } = DateTimeOffset.MaxValue;
 
+            public DateTimeOffset earliestExpiry { get; set; } = DateTimeOffset.MaxValue;
             public Dictionary<string, DateTimeOffset> Seen { get; } = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
         }
     }

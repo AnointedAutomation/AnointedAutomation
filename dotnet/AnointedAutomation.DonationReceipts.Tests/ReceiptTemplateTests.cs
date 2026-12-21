@@ -163,11 +163,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 "gift-1",
                 "donor-1",
                 new DateOnly(2026, 12, 1),
-                amountMinor.HasValue ? GiftKind.Cash : GiftKind.NonCash,
-                amountMinor,
-                "USD",
-                description,
-                category,
+                (amountMinor.HasValue ? GiftKind.Cash : GiftKind.NonCash, amountMinor, "USD"),
+                (description, category),
                 null,
                 benefits);
             ReceiptOptions options = new ReceiptOptions(

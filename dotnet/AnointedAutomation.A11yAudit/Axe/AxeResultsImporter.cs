@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.A11yAudit.Axe
@@ -18,23 +17,14 @@ namespace AnointedAutomation.A11yAudit.Axe
     /// </summary>
     public static class AxeResultsImporter
     {
-        /// <summary>The result position label every import message uses.</summary>
-        private const string ResultLabel = ": result ";
+        private const string ResultPrefix = ": result ";
 
-        /// <summary>The W3C Understanding prefix a criterion help URL sits under.</summary>
-        private static readonly string HelpUrlPrefix = Uri.UriSchemeHttps + "://www.w3.org/WAI/WCAG22/Understanding/";
 
         /// <summary>The tags that name level AA.</summary>
         private static readonly string[] LevelAATags = new string[] { "wcag2aa", "wcag21aa", "wcag22aa" };
 
         /// <summary>The tags that name level A.</summary>
         private static readonly string[] LevelATags = new string[] { "wcag2a", "wcag21a", "wcag22a" };
-
-        /// <summary>The bound on one WCAG tag match, so a hostile tag cannot stall an import.</summary>
-        internal static readonly TimeSpan TagMatchTimeout = TimeSpan.FromSeconds(2);
-
-        /// <summary>The tag shape of a WCAG criterion, for example <c>wcag143</c> or <c>wcag1410</c>.</summary>
-        internal static readonly Regex WcagTag = new Regex("^wcag\\d{3,4}$", RegexOptions.CultureInvariant, TagMatchTimeout);
 
         /// <summary>
         /// Merges imported axe findings into a site result, so one report holds both. A page is matched by its URL, after
@@ -50,16 +40,16 @@ namespace AnointedAutomation.A11yAudit.Axe
         /// <exception cref="ArgumentNullException">The site or the imports are null.</exception>
         public static A11ySiteResult Merge(A11ySiteResult site, IReadOnlyList<AxePageResults> imports)
         {
-            if (site == null)
+            ArgumentNullException.ThrowIfNull(site);
+            ArgumentNullException.ThrowIfNull(imports);
+
+            Dictionary<string, IReadOnlyList<string>> nativeCriteria = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            IReadOnlyList<A11yRule> known = RuleRegistry.AllRules();
+            for (int i = 0; i < known.Count; i++)
             {
-                throw new ArgumentNullException(nameof(site));
-            }
-            if (imports == null)
-            {
-                throw new ArgumentNullException(nameof(imports));
+                nativeCriteria[known[i].Id] = known[i].Criteria;
             }
 
-            Dictionary<string, IReadOnlyList<string>> nativeCriteria = ReadNativeCriteria();
             List<A11yPageResult> pages = new List<A11yPageResult>(site.Pages);
             List<A11yRule> importedRules = new List<A11yRule>(site.ImportedRules);
             Dictionary<string, bool> importedIds = new Dictionary<string, bool>(StringComparer.Ordinal);
@@ -71,7 +61,18 @@ namespace AnointedAutomation.A11yAudit.Axe
             for (int i = 0; i < imports.Count; i++)
             {
                 AxePageResults import = imports[i];
-                Dictionary<string, IReadOnlyList<string>> axeCriteria = ImportRules(import, importedRules, importedIds);
+                Dictionary<string, IReadOnlyList<string>> axeCriteria = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+                for (int r = 0; r < import.ImportedRules.Count; r++)
+                {
+                    A11yRule rule = import.ImportedRules[r];
+                    axeCriteria[rule.Id] = rule.Criteria;
+                    if (!importedIds.ContainsKey(rule.Id))
+                    {
+                        importedRules.Add(rule);
+                        importedIds[rule.Id] = true;
+                    }
+                }
+
                 int pageIndex = FindPage(pages, import.Url);
                 if (pageIndex < 0)
                 {
@@ -88,7 +89,7 @@ namespace AnointedAutomation.A11yAudit.Axe
                     continue;
                 }
 
-                pages[pageIndex] = MergePage(pages[pageIndex], import, axeCriteria, nativeCriteria);
+                MergeFindings(pages, pageIndex, import, axeCriteria, nativeCriteria);
             }
 
             return new A11ySiteResult(
@@ -179,6 +180,18 @@ namespace AnointedAutomation.A11yAudit.Axe
             }
         }
 
+        private static void AddSelector(JsonElement element, List<string> selectors)
+        {
+            if (element.ValueKind == JsonValueKind.String)
+            {
+                string? text = element.GetString();
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    selectors.Add(text.Trim());
+                }
+            }
+        }
+
         /// <summary>Collapses every run of whitespace to one space and trims the ends.</summary>
         /// <param name="text">The text to collapse.</param>
         /// <returns>The collapsed text.</returns>
@@ -204,23 +217,6 @@ namespace AnointedAutomation.A11yAudit.Axe
             }
 
             return builder.ToString();
-        }
-
-        /// <summary>Tells whether a rule id is already in the imported rule list.</summary>
-        /// <param name="rules">The imported rules.</param>
-        /// <param name="id">The rule id.</param>
-        /// <returns>True when the id is present.</returns>
-        private static bool ContainsRule(IReadOnlyList<A11yRule> rules, string id)
-        {
-            for (int i = 0; i < rules.Count; i++)
-            {
-                if (string.Equals(rules[i].Id, id, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         /// <summary>Finds the native finding an axe finding duplicates: same criteria and same element start tag.</summary>
@@ -307,37 +303,6 @@ namespace AnointedAutomation.A11yAudit.Axe
             return text;
         }
 
-        /// <summary>Tells whether a tags array holds one of the given level tags.</summary>
-        /// <param name="tags">The tags array.</param>
-        /// <param name="levelTags">The level tags.</param>
-        /// <returns>True when one tag matches.</returns>
-        private static bool HasLevelTag(JsonElement tags, string[] levelTags)
-        {
-            foreach (JsonElement tag in tags.EnumerateArray())
-            {
-                if (tag.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-
-                string? value = tag.GetString();
-                if (value == null)
-                {
-                    continue;
-                }
-
-                for (int i = 0; i < levelTags.Length; i++)
-                {
-                    if (string.Equals(value, levelTags[i], StringComparison.Ordinal))
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
         /// <summary>Builds the help URL of an imported rule: its first criterion, else the page axe gave.</summary>
         /// <param name="rule">The axe rule.</param>
         /// <param name="criteria">The criteria of the rule.</param>
@@ -346,7 +311,7 @@ namespace AnointedAutomation.A11yAudit.Axe
         {
             if (criteria.Count > 0)
             {
-                return HelpUrlPrefix + "#" + criteria[0];
+                return WcagLinks.Understanding + "#" + criteria[0];
             }
 
             string? axeHelpUrl = ReadString(rule, "helpUrl");
@@ -357,32 +322,7 @@ namespace AnointedAutomation.A11yAudit.Axe
                 return axeHelpUrl;
             }
 
-            return HelpUrlPrefix + "#best-practice";
-        }
-
-        /// <summary>Adds the imported rules of one page and returns their criteria by rule id.</summary>
-        /// <param name="import">The imported page.</param>
-        /// <param name="importedRules">Where new imported rules go.</param>
-        /// <param name="importedIds">The ids already imported.</param>
-        /// <returns>The criteria of the page's rules, by rule id.</returns>
-        private static Dictionary<string, IReadOnlyList<string>> ImportRules(
-            AxePageResults import,
-            List<A11yRule> importedRules,
-            Dictionary<string, bool> importedIds)
-        {
-            Dictionary<string, IReadOnlyList<string>> axeCriteria = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-            for (int r = 0; r < import.ImportedRules.Count; r++)
-            {
-                A11yRule rule = import.ImportedRules[r];
-                axeCriteria[rule.Id] = rule.Criteria;
-                if (!importedIds.ContainsKey(rule.Id))
-                {
-                    importedRules.Add(rule);
-                    importedIds[rule.Id] = true;
-                }
-            }
-
-            return axeCriteria;
+            return WcagLinks.Understanding + "#best-practice";
         }
 
         /// <summary>Tells whether two rules share a WCAG criterion.</summary>
@@ -405,41 +345,10 @@ namespace AnointedAutomation.A11yAudit.Axe
             return false;
         }
 
-        /// <summary>Joins the selectors of one nested iframe target step.</summary>
-        /// <param name="part">The nested target array.</param>
-        /// <returns>The selectors joined with a child combinator, or an empty string.</returns>
-        private static string JoinNestedTarget(JsonElement part)
+        private static void MergeFindings(List<A11yPageResult> pages, int pageIndex, AxePageResults import,
+            Dictionary<string, IReadOnlyList<string>> axeCriteria, Dictionary<string, IReadOnlyList<string>> nativeCriteria)
         {
-            List<string> inner = new List<string>();
-            foreach (JsonElement deep in part.EnumerateArray())
-            {
-                if (deep.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-
-                string? text = deep.GetString();
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    inner.Add(text.Trim());
-                }
-            }
-
-            return string.Join(" > ", inner);
-        }
-
-        /// <summary>Merges the findings of one import into its page.</summary>
-        /// <param name="page">The audited page.</param>
-        /// <param name="import">The imported axe page.</param>
-        /// <param name="axeCriteria">The criteria of the imported rules, by rule id.</param>
-        /// <param name="nativeCriteria">The criteria of the native rules, by rule id.</param>
-        /// <returns>The merged page, or the same page when nothing changed.</returns>
-        private static A11yPageResult MergePage(
-            A11yPageResult page,
-            AxePageResults import,
-            Dictionary<string, IReadOnlyList<string>> axeCriteria,
-            Dictionary<string, IReadOnlyList<string>> nativeCriteria)
-        {
+            A11yPageResult page = pages[pageIndex];
             List<A11yFinding> findings = new List<A11yFinding>(page.Findings);
             bool changed = false;
             for (int f = 0; f < import.Findings.Count; f++)
@@ -460,20 +369,19 @@ namespace AnointedAutomation.A11yAudit.Axe
                 }
             }
 
-            if (!changed)
+            if (changed)
             {
-                return page;
+                pages[pageIndex] = new A11yPageResult(
+                    page.Url,
+                    page.FinalUrl,
+                    page.statusCode,
+                    page.ContentType,
+                    page.bytesRead,
+                    page.truncated,
+                    page.Failure,
+                    findings,
+                    false);
             }
-            return new A11yPageResult(
-                page.Url,
-                page.FinalUrl,
-                page.statusCode,
-                page.ContentType,
-                page.bytesRead,
-                page.truncated,
-                page.Failure,
-                findings,
-                false);
         }
 
         /// <summary>Removes the fragment and a trailing slash from a page URL, so two spellings match.</summary>
@@ -516,7 +424,7 @@ namespace AnointedAutomation.A11yAudit.Axe
                 }
 
                 string? value = tag.GetString();
-                if (value == null || !WcagTag.IsMatch(value))
+                if (value == null || !CriterionFormat.IsTag(value))
                 {
                     continue;
                 }
@@ -544,30 +452,31 @@ namespace AnointedAutomation.A11yAudit.Axe
                 return A11yLevel.None;
             }
 
-            if (HasLevelTag(tags, LevelAATags))
+            bool levelA = false;
+            foreach (JsonElement tag in tags.EnumerateArray())
             {
-                return A11yLevel.AA;
-            }
-            if (HasLevelTag(tags, LevelATags))
-            {
-                return A11yLevel.A;
+                if (tag.ValueKind != JsonValueKind.String)
+                {
+                    continue;
+                }
+
+                string? value = tag.GetString();
+                if (value == null)
+                {
+                    continue;
+                }
+
+                if (Array.IndexOf(LevelAATags, value) >= 0)
+                {
+                    return A11yLevel.AA;
+                }
+                if (Array.IndexOf(LevelATags, value) >= 0)
+                {
+                    levelA = true;
+                }
             }
 
-            return A11yLevel.None;
-        }
-
-        /// <summary>Builds the criteria table of the native rules, by rule id.</summary>
-        /// <returns>The criteria table.</returns>
-        private static Dictionary<string, IReadOnlyList<string>> ReadNativeCriteria()
-        {
-            Dictionary<string, IReadOnlyList<string>> nativeCriteria = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-            IReadOnlyList<A11yRule> known = RuleRegistry.AllRules();
-            for (int i = 0; i < known.Count; i++)
-            {
-                nativeCriteria[known[i].Id] = known[i].Criteria;
-            }
-
-            return nativeCriteria;
+            return levelA ? A11yLevel.A : A11yLevel.None;
         }
 
         /// <summary>Reads one result object of the file.</summary>
@@ -580,13 +489,13 @@ namespace AnointedAutomation.A11yAudit.Axe
         {
             if (result.ValueKind != JsonValueKind.Object)
             {
-                throw new AxeImportException(sourceName + ResultLabel + index + " is not a JSON object.");
+                throw new AxeImportException(sourceName + ResultPrefix + index + " is not a JSON object.");
             }
 
             string? url = ReadString(result, "url");
             if (string.IsNullOrWhiteSpace(url))
             {
-                throw new AxeImportException(sourceName + ResultLabel + index + " has no 'url' string.");
+                throw new AxeImportException(sourceName + ResultPrefix + index + " has no 'url' string.");
             }
 
             Uri? parsed = null;
@@ -595,7 +504,7 @@ namespace AnointedAutomation.A11yAudit.Axe
                     && !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
             {
                 throw new AxeImportException(
-                    sourceName + ResultLabel + index + " has the URL '" + url + "', which is not an absolute http or https URL.");
+                    sourceName + ResultPrefix + index + " has the URL '" + url + "', which is not an absolute http or https URL.");
             }
 
             JsonElement violations = RequireArray(result, "violations", index, sourceName);
@@ -603,144 +512,122 @@ namespace AnointedAutomation.A11yAudit.Axe
 
             List<A11yFinding> findings = new List<A11yFinding>();
             List<A11yRule> rules = new List<A11yRule>();
-            ReadRules(violations, new RuleImport(sourceName, url, index, A11yStatus.Failed, findings, rules));
-            ReadRules(incomplete, new RuleImport(sourceName, url, index, A11yStatus.NeedsReview, findings, rules));
+            Dictionary<string, A11yRule> rulesById = new Dictionary<string, A11yRule>(StringComparer.Ordinal);
+            ReadRules(violations, A11yStatus.Failed, (url, index, sourceName), findings, rules, rulesById);
+            ReadRules(incomplete, A11yStatus.NeedsReview, (url, index, sourceName), findings, rules, rulesById);
 
             return new AxePageResults(url, findings.AsReadOnly(), rules.AsReadOnly());
         }
 
-        /// <summary>Reads one rule, registers it and returns the text its nodes share.</summary>
-        /// <param name="rule">The rule object.</param>
-        /// <param name="id">The axe rule id.</param>
-        /// <param name="page">The page import context.</param>
-        /// <returns>The help text, impact and whether axe gave no impact.</returns>
-        private static (string Help, A11yImpact impact, bool noImpact) ReadRule(
-            JsonElement rule,
-            string id,
-            RuleImport page)
+        private static void ReadRuleNodes(JsonElement nodes, (string Url, int Index, string SourceName) page,
+            A11yStatus status, (string Id, string RuleId) identifiers, string help, (A11yImpact Impact, bool Missing) severity, List<A11yFinding> findings)
         {
-            List<string> criteria = ReadCriteria(rule);
-            A11yLevel level = ReadLevel(rule);
-            A11yImpact impact;
-            bool noImpact = false;
-            string? impactText = ReadString(rule, "impact");
-            if (!TryParseImpact(impactText, out impact) && !AxeRuleTexts.TryGetImpact(id, out impact))
-            {
-                impact = A11yImpact.Minor;
-                noImpact = true;
-            }
-
-            string help;
-            if (!AxeRuleTexts.TryGetHelp(id, out help))
-            {
-                string? axeHelp = ReadString(rule, "help");
-                if (!string.IsNullOrWhiteSpace(axeHelp))
-                {
-                    help = axeHelp + " (from axe-core)";
-                }
-                else
-                {
-                    help = "The axe rule '" + id + "' reported a problem on this element.";
-                }
-            }
-
-            string ruleId = "axe/" + id;
-            if (!ContainsRule(page.ImportedRules, ruleId))
-            {
-                A11yRule imported = new A11yRule(
-                    ruleId,
-                    criteria.AsReadOnly(),
-                    level,
-                    impact,
-                    help,
-                    HelpUrl(rule, criteria),
-                    true);
-                page.ImportedRules.Add(imported);
-            }
-
-            return (help, impact, noImpact);
-        }
-
-        /// <summary>Reads every node of one rule and adds its findings.</summary>
-        /// <param name="nodes">The rule's nodes array.</param>
-        /// <param name="id">The axe rule id.</param>
-        /// <param name="text">The help text, impact and missing-impact flag of the rule.</param>
-        /// <param name="page">The page import context.</param>
-        private static void ReadRuleNodes(
-            JsonElement nodes,
-            string id,
-            (string Help, A11yImpact impact, bool noImpact) text,
-            RuleImport page)
-        {
+            (string url, int index, string sourceName) = page;
+            (A11yImpact impact, bool noImpact) = severity;
+            (string id, string ruleId) = identifiers;
             foreach (JsonElement node in nodes.EnumerateArray())
             {
                 if (node.ValueKind != JsonValueKind.Object)
                 {
-                    throw new AxeImportException(page.SourceName + ResultLabel + page.index + " holds a node that is not a JSON object.");
+                    throw new AxeImportException(sourceName + ResultPrefix + index + " holds a node that is not a JSON object.");
                 }
 
                 string? html = ReadString(node, "html");
                 if (string.IsNullOrWhiteSpace(html))
                 {
                     throw new AxeImportException(
-                        page.SourceName + ": the axe node of '" + id + "' in result " + page.index + " has no 'html' string.");
+                        sourceName + ": the axe node of '" + id + "' in result " + index + " has no 'html' string.");
                 }
 
                 string path = ReadTarget(node);
                 if (path.Length == 0)
                 {
                     throw new AxeImportException(
-                        page.SourceName + ": the axe node of '" + id + "' in result " + page.index + " has no 'target' selector.");
+                        sourceName + ": the axe node of '" + id + "' in result " + index + " has no 'target' selector.");
                 }
 
                 string summary = FirstLine(ReadString(node, "failureSummary"));
-                string message = summary.Length == 0 ? text.Help : summary;
-                if (text.noImpact)
+                string message = summary.Length == 0 ? help : summary;
+                if (noImpact)
                 {
                     message = message + " (axe gave no impact)";
                 }
 
-                page.Findings.Add(new A11yFinding(
-                    "axe/" + id,
-                    page.status,
-                    text.impact,
-                    page.Url,
+                findings.Add(new A11yFinding(
+                    ruleId,
+                    (status, impact, A11ySource.Axe),
+                    url,
                     path,
                     html,
                     message,
-                    1,
-                    1,
-                    A11ySource.Axe));
+                    (1, 1)));
             }
         }
 
         /// <summary>Reads every rule of one array and turns its nodes into findings.</summary>
         /// <param name="rules">The violations or incomplete array.</param>
-        /// <param name="page">The page import context.</param>
+        /// <param name="status">The status every finding of the array gets.</param>
+        /// <param name="page">Page URL and location in the import.</param>
+        /// <param name="findings">Where the findings go.</param>
+        /// <param name="importedRules">Where the registered rules go.</param>
+        /// <param name="rulesById">The rules already registered by the other array of this result.</param>
         /// <exception cref="AxeImportException">A rule or node lacks a required field.</exception>
-        private static void ReadRules(JsonElement rules, RuleImport page)
+        private static void ReadRules(
+            JsonElement rules,
+            A11yStatus status,
+            (string Url, int Index, string SourceName) page,
+            List<A11yFinding> findings,
+            List<A11yRule> importedRules,
+            Dictionary<string, A11yRule> rulesById)
         {
+            (string _, int index, string sourceName) = page;
             foreach (JsonElement rule in rules.EnumerateArray())
             {
                 if (rule.ValueKind != JsonValueKind.Object)
                 {
-                    throw new AxeImportException(page.SourceName + ResultLabel + page.index + " holds a rule that is not a JSON object.");
+                    throw new AxeImportException(sourceName + ResultPrefix + index + " holds a rule that is not a JSON object.");
                 }
 
                 string? id = ReadString(rule, "id");
                 if (string.IsNullOrWhiteSpace(id))
                 {
-                    throw new AxeImportException(page.SourceName + ResultLabel + page.index + " has a rule with no 'id' string.");
+                    throw new AxeImportException(sourceName + ResultPrefix + index + " has a rule with no 'id' string.");
                 }
 
-                (string Help, A11yImpact impact, bool noImpact) text = ReadRule(rule, id, page);
+                List<string> criteria = ReadCriteria(rule);
+                A11yLevel level = ReadLevel(rule);
+                A11yImpact impact;
+                bool noImpact = false;
+                if (!TryParseImpact(ReadString(rule, "impact"), out impact) && !AxeRuleTexts.TryGetImpact(id, out impact))
+                {
+                    impact = A11yImpact.Minor;
+                    noImpact = true;
+                }
+
+                string help = RuleHelp(rule, id);
+
+                string ruleId = "axe/" + id;
+                if (!rulesById.ContainsKey(ruleId))
+                {
+                    A11yRule imported = new A11yRule(
+                        ruleId,
+                        criteria.AsReadOnly(),
+                        level,
+                        impact,
+                        help,
+                        HelpUrl(rule, criteria),
+                        true);
+                    rulesById.Add(ruleId, imported);
+                    importedRules.Add(imported);
+                }
+
                 JsonElement nodes;
                 if (!rule.TryGetProperty("nodes", out nodes) || nodes.ValueKind != JsonValueKind.Array)
                 {
                     continue;
                 }
 
-                ReadRuleNodes(nodes, id, text, page);
+                ReadRuleNodes(nodes, page, status, (id, ruleId), help, (impact, noImpact), findings);
             }
         }
 
@@ -773,25 +660,21 @@ namespace AnointedAutomation.A11yAudit.Axe
             List<string> selectors = new List<string>();
             foreach (JsonElement part in target.EnumerateArray())
             {
-                if (part.ValueKind == JsonValueKind.String)
-                {
-                    string? text = part.GetString();
-                    if (!string.IsNullOrWhiteSpace(text))
-                    {
-                        selectors.Add(text.Trim());
-                    }
-                    continue;
-                }
-
                 if (part.ValueKind != JsonValueKind.Array)
                 {
+                    AddSelector(part, selectors);
                     continue;
                 }
 
-                string joined = JoinNestedTarget(part);
-                if (joined.Length > 0)
+                List<string> inner = new List<string>();
+                foreach (JsonElement deep in part.EnumerateArray())
                 {
-                    selectors.Add(joined);
+                    AddSelector(deep, inner);
+                }
+
+                if (inner.Count > 0)
+                {
+                    selectors.Add(string.Join(" > ", inner));
                 }
             }
 
@@ -810,10 +693,28 @@ namespace AnointedAutomation.A11yAudit.Axe
             JsonElement value;
             if (!result.TryGetProperty(name, out value) || value.ValueKind != JsonValueKind.Array)
             {
-                throw new AxeImportException(sourceName + ResultLabel + index + " has no '" + name + "' array.");
+                throw new AxeImportException(sourceName + ResultPrefix + index + " has no '" + name + "' array.");
             }
 
             return value;
+        }
+
+        private static string RuleHelp(JsonElement rule, string id)
+        {
+            string help;
+            if (!AxeRuleTexts.TryGetHelp(id, out help))
+            {
+                string? axeHelp = ReadString(rule, "help");
+                if (!string.IsNullOrWhiteSpace(axeHelp))
+                {
+                    help = axeHelp + " (from axe-core)";
+                }
+                else
+                {
+                    help = "The axe rule '" + id + "' reported a problem on this element.";
+                }
+            }
+            return help;
         }
 
         /// <summary>The start tag of a snippet, decoded and with its whitespace collapsed, so two stacks compare one element.</summary>
@@ -884,51 +785,6 @@ namespace AnointedAutomation.A11yAudit.Axe
                 source,
                 finding.ElementText,
                 finding.HeadingText);
-        }
-
-        /// <summary>The page and output lists one result's rules and nodes write to.</summary>
-        private sealed class RuleImport
-        {
-            /// <summary>Creates the context of one result array.</summary>
-            /// <param name="sourceName">The file name, for the messages.</param>
-            /// <param name="url">The page URL axe ran on.</param>
-            /// <param name="index">The result position, for the messages.</param>
-            /// <param name="status">The status every finding gets.</param>
-            /// <param name="findings">Where the findings go.</param>
-            /// <param name="rules">Where the imported rules go.</param>
-            internal RuleImport(
-                string sourceName,
-                string url,
-                int index,
-                A11yStatus status,
-                List<A11yFinding> findings,
-                List<A11yRule> rules)
-            {
-                SourceName = sourceName;
-                Url = url;
-                this.index = index;
-                this.status = status;
-                Findings = findings;
-                ImportedRules = rules;
-            }
-
-            /// <summary>Where the findings go.</summary>
-            internal List<A11yFinding> Findings { get; }
-
-            /// <summary>Where the imported rules go.</summary>
-            internal List<A11yRule> ImportedRules { get; }
-
-            /// <summary>The result position, for the messages.</summary>
-            internal int index { get; }
-
-            /// <summary>The file name, for the messages.</summary>
-            internal string SourceName { get; }
-
-            /// <summary>The status every finding gets.</summary>
-            internal A11yStatus status { get; }
-
-            /// <summary>The page URL axe ran on.</summary>
-            internal string Url { get; }
         }
     }
 }

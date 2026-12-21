@@ -98,8 +98,9 @@ namespace AnointedAutomation.Shopify.GraphQL
 
         /// <summary>Decide after an HTTP answer. <paramref name="throttled"/> = a 2xx THROTTLED body.</summary>
         public ShopifyRetryDecision OnResponse(ShopifyGraphQlRequest request, int status, bool throttled, ShopifyQueryCost? cost,
-            RetryConditionHeaderValue? retryAfter, int attempt, int throttledRounds, DateTimeOffset now)
+            RetryConditionHeaderValue? retryAfter, (int Attempt, int ThrottledRounds) progress, DateTimeOffset now)
         {
+            (int attempt, int throttledRounds) = progress;
             if (request == null)
             {
                 throw new ArgumentNullException(nameof(request));

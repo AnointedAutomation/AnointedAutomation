@@ -14,20 +14,23 @@ namespace AnointedAutomation.Shopify;
 public class RedactedCustomer
 {
     /// <summary>
-    /// The customer's id.
-    /// </summary>
-    [JsonProperty("id")]
-    public long? Id { get; set; }
-
-    /// <summary>
     /// The customer's email address.
     /// </summary>
-    [JsonProperty("email")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("email", Order = 1)]
     public string? Email { get; set; }
+
+    /// <summary>
+    /// The customer's id.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("id", Order = 0)]
+    public long? Id { get; set; }
 
     /// <summary>
     /// The customer's phone number.
     /// </summary>
-    [JsonProperty("phone")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("phone", Order = 2)]
     public string? Phone { get; set; }
 }

@@ -28,8 +28,8 @@ namespace AnointedAutomation.Pipelines
     internal readonly struct StageResultBox
     {
         private readonly StageOutcomeKind kind;
-        private readonly object? value;
         private readonly string? reason;
+        private readonly object? value;
 
         private StageResultBox(StageOutcomeKind kind, object? value, string? reason)
         {
@@ -47,21 +47,21 @@ namespace AnointedAutomation.Pipelines
             }
         }
 
-        /// <summary>Gets the value passed to the next stage, null for <see cref="StageOutcomeKind.Stop"/> and <see cref="StageOutcomeKind.Fail"/>.</summary>
-        internal object? Value
-        {
-            get
-            {
-                return value;
-            }
-        }
-
         /// <summary>Gets the stop or fail reason, null for <see cref="StageOutcomeKind.Continue"/>.</summary>
         internal string? Reason
         {
             get
             {
                 return reason;
+            }
+        }
+
+        /// <summary>Gets the value passed to the next stage, null for <see cref="StageOutcomeKind.Stop"/> and <see cref="StageOutcomeKind.Fail"/>.</summary>
+        internal object? Value
+        {
+            get
+            {
+                return value;
             }
         }
 
@@ -73,20 +73,20 @@ namespace AnointedAutomation.Pipelines
             return new StageResultBox(StageOutcomeKind.Continue, value, null);
         }
 
-        /// <summary>Creates a stop box with the reason.</summary>
-        /// <param name="reason">The non-blank stop reason.</param>
-        /// <returns>The box.</returns>
-        internal static StageResultBox Stop(string? reason)
-        {
-            return new StageResultBox(StageOutcomeKind.Stop, null, reason);
-        }
-
         /// <summary>Creates a fail box with the reason.</summary>
         /// <param name="reason">The non-blank fail reason.</param>
         /// <returns>The box.</returns>
         internal static StageResultBox Fail(string? reason)
         {
             return new StageResultBox(StageOutcomeKind.Fail, null, reason);
+        }
+
+        /// <summary>Creates a stop box with the reason.</summary>
+        /// <param name="reason">The non-blank stop reason.</param>
+        /// <returns>The box.</returns>
+        internal static StageResultBox Stop(string? reason)
+        {
+            return new StageResultBox(StageOutcomeKind.Stop, null, reason);
         }
     }
 

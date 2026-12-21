@@ -144,47 +144,15 @@ namespace AnointedAutomation.Cryptography.Tests
         {
             List<string> naming = new List<string>();
 
-            string scripts = File.ReadAllText(Path.Combine(root, "dotnet", "publish-packages.sh"));
-            if (scripts.Contains(ProjectPath, StringComparison.Ordinal))
-            {
-                naming.Add("dotnet/publish-packages.sh");
-            }
-
-            string nugetPublish = File.ReadAllText(Path.Combine(root, ".github", "workflows", "nuget-publish.yml"));
-            if (nugetPublish.Contains(ProjectPath, StringComparison.Ordinal))
-            {
-                naming.Add(".github/workflows/nuget-publish.yml");
-            }
-
-            string versionIncrement = File.ReadAllText(Path.Combine(root, ".github", "workflows", "version-increment.yml"));
-            if (versionIncrement.Contains(ProjectPath, StringComparison.Ordinal))
-            {
-                naming.Add(".github/workflows/version-increment.yml");
-            }
-
-            string publishing = File.ReadAllText(Path.Combine(root, "dotnet", "PUBLISHING.md"));
-            if (publishing.Contains("nuget.org/packages/" + PackageId, StringComparison.Ordinal))
-            {
-                naming.Add("dotnet/PUBLISHING.md");
-            }
-
-            string readme = File.ReadAllText(Path.Combine(root, "README.md"));
-            if (readme.Contains("nuget.org/packages/" + PackageId, StringComparison.Ordinal))
-            {
-                naming.Add("README.md");
-            }
-
-            string index = File.ReadAllText(Path.Combine(root, "llms.txt"));
-            if (index.Contains("[" + PackageId + "](", StringComparison.Ordinal))
-            {
-                naming.Add("llms.txt");
-            }
-
-            string guide = File.ReadAllText(Path.Combine(root, "llms.md"));
-            if (guide.Contains("[" + PackageId + "](", StringComparison.Ordinal))
-            {
-                naming.Add("llms.md");
-            }
+            CheckRegistration("dotnet/publish-packages.sh", ProjectPath);
+            CheckRegistration(".github/workflows/nuget-publish.yml", ProjectPath);
+            CheckRegistration(".github/workflows/version-increment.yml", ProjectPath);
+            string nugetLink = "nuget.org/packages/" + PackageId;
+            CheckRegistration("dotnet/PUBLISHING.md", nugetLink);
+            CheckRegistration("README.md", nugetLink);
+            string markdownLink = "[" + PackageId + "](";
+            CheckRegistration("llms.txt", markdownLink);
+            CheckRegistration("llms.md", markdownLink);
 
             using (JsonDocument json = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "llms.json"))))
             {
@@ -201,6 +169,15 @@ namespace AnointedAutomation.Cryptography.Tests
             }
 
             return naming;
+
+            void CheckRegistration(string relativePath, string marker)
+            {
+                string contents = File.ReadAllText(Path.Combine(root, relativePath));
+                if (contents.Contains(marker, StringComparison.Ordinal))
+                {
+                    naming.Add(relativePath);
+                }
+            }
         }
 
         /// <summary>

@@ -59,7 +59,7 @@ namespace AnointedAutomation.Optimization.Tests
 
             Assert.Equal(1L, flat["a"]);
             Assert.Equal("x", flat["b_c"]);
-            Assert.Equal(true, flat["b_d"]);
+            Assert.True(Assert.IsType<bool>(flat["b_d"]));
             Assert.True(flat.ContainsKey("b")); // parent object stored as raw json
         }
     }

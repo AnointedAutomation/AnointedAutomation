@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -65,12 +66,10 @@ namespace AnointedAutomation.Compliance
         private static void EnsureCoverage(IReadOnlyList<FrameworkControlDefinition> catalog, IReadOnlyList<IComplianceCollector> collectors)
         {
             HashSet<string> covered = new HashSet<string>(StringComparer.Ordinal);
-            foreach (IComplianceCollector collector in collectors)
+            IComplianceCollector? collector = collectors.FirstOrDefault(collector => !covered.Add(collector.ControlId));
+            if (collector != null)
             {
-                if (!covered.Add(collector.ControlId))
-                {
-                    throw new InvalidOperationException("More than one collector covers control " + collector.ControlId + ".");
-                }
+                throw new InvalidOperationException("More than one collector covers control " + collector.ControlId + ".");
             }
 
             if (covered.Count != catalog.Count)
@@ -79,12 +78,10 @@ namespace AnointedAutomation.Compliance
                     "The collectors cover " + covered.Count + " control(s) but the catalog holds " + catalog.Count + ".");
             }
 
-            foreach (FrameworkControlDefinition definition in catalog)
+            FrameworkControlDefinition? definition = catalog.FirstOrDefault(definition => !covered.Contains(definition.Id));
+            if (definition != null)
             {
-                if (!covered.Contains(definition.Id))
-                {
-                    throw new InvalidOperationException("No collector covers control " + definition.Id + ".");
-                }
+                throw new InvalidOperationException("No collector covers control " + definition.Id + ".");
             }
         }
     }

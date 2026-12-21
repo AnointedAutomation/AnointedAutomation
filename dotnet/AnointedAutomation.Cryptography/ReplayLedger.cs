@@ -27,8 +27,8 @@ namespace AnointedAutomation.Cryptography
 
         private const int MessageIdLength = 16;
         private const long SecondsPerDay = 86400;
-        private readonly object _lock = new object();
         private readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        private readonly object _lock = new object();
         private readonly Queue<string> _order = new Queue<string>();
 
         /// <summary>
@@ -89,6 +89,37 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Parses a ledger produced by <see cref="ToBytes"/>.
+        /// </summary>
+        /// <param name="bytes">The serialized ledger.</param>
+        /// <returns>The ledger, or null when the bytes are malformed.</returns>
+        public static ReplayLedger? FromBytes(ReadOnlySpan<byte> bytes)
+        {
+            if (bytes.Length < 4)
+            {
+                return null;
+            }
+
+            uint count = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(0, 4));
+            if (count > (uint)(bytes.Length / (4 + 4 + 4 + MessageIdLength + 8)))
+            {
+                return null;
+            }
+
+            ReplayLedger ledger = new ReplayLedger();
+            int offset = 4;
+            for (uint index = 0; index < count; index++)
+            {
+                if (!ledger.TryReadEntry(bytes, ref offset))
+                {
+                    return null;
+                }
+            }
+
+            return offset == bytes.Length ? ledger : null;
+        }
+
+        /// <summary>
         /// Serializes the ledger: a big-endian count, then per entry the channel, user and device identifiers, the
         /// 16 byte message id and the claim time.
         /// </summary>
@@ -127,69 +158,70 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        /// <summary>
-        /// Parses a ledger produced by <see cref="ToBytes"/>.
-        /// </summary>
-        /// <param name="bytes">The serialized ledger.</param>
-        /// <returns>The ledger, or null when the bytes are malformed.</returns>
-        public static ReplayLedger? FromBytes(ReadOnlySpan<byte> bytes)
+        private static string BuildKey(string channelId, string senderUserId, string senderDeviceId, ReadOnlySpan<byte> messageId16)
         {
-            if (bytes.Length < 4)
-            {
-                return null;
-            }
-
-            uint count = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(0, 4));
-            if (count > (uint)(bytes.Length / (4 + 4 + 4 + MessageIdLength + 8)))
-            {
-                return null;
-            }
-
-            ReplayLedger ledger = new ReplayLedger();
-            int offset = 4;
-            for (uint index = 0; index < count; index++)
-            {
-                string? channelId;
-                string? senderUserId;
-                string? senderDeviceId;
-                if (TryReadString(bytes, ref offset, out channelId) == false
-                    || TryReadString(bytes, ref offset, out senderUserId) == false
-                    || TryReadString(bytes, ref offset, out senderDeviceId) == false)
-                {
-                    return null;
-                }
-
-                if (channelId == null || senderUserId == null || senderDeviceId == null
-                    || channelId.Length == 0 || senderUserId.Length == 0 || senderDeviceId.Length == 0
-                    || bytes.Length - offset < MessageIdLength + 8)
-                {
-                    return null;
-                }
-
-                byte[] messageId = bytes.Slice(offset, MessageIdLength).ToArray();
-                offset += MessageIdLength;
-                long claimed = BinaryPrimitives.ReadInt64BigEndian(bytes.Slice(offset, 8));
-                offset += 8;
-                string key = BuildKey(channelId, senderUserId, senderDeviceId, messageId);
-                if (ledger._entries.ContainsKey(key))
-                {
-                    return null;
-                }
-
-                ledger._entries[key] = new Entry(channelId, senderUserId, senderDeviceId, messageId, claimed);
-                ledger._order.Enqueue(key);
-            }
-
-            return offset == bytes.Length ? ledger : null;
+            return channelId.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + channelId + "\n"
+                + senderUserId + "\n" + senderDeviceId + "\n" + Convert.ToHexString(messageId16);
         }
 
-        private static int WriteString(byte[] bytes, int offset, string value)
+        private void EvictOldestLocked()
         {
-            int length = Encoding.UTF8.GetByteCount(value);
-            BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(offset, 4), (uint)length);
-            offset += 4;
-            Encoding.UTF8.GetBytes(value, bytes.AsSpan(offset, length));
-            return offset + length;
+            while (_order.Count > 0)
+            {
+                string key = _order.Dequeue();
+                if (_entries.Remove(key))
+                {
+                    return;
+                }
+            }
+        }
+
+        private List<Entry> LiveEntriesLocked()
+        {
+            List<Entry> entries = new List<Entry>(_entries.Count);
+            foreach (string key in _order)
+            {
+                Entry? entry;
+                if (_entries.TryGetValue(key, out entry))
+                {
+                    entries.Add(entry);
+                }
+            }
+
+            return entries;
+        }
+
+        private bool TryReadEntry(ReadOnlySpan<byte> bytes, ref int offset)
+        {
+            string? channelId;
+            string? senderUserId;
+            string? senderDeviceId;
+            if (!TryReadString(bytes, ref offset, out channelId)
+                || !TryReadString(bytes, ref offset, out senderUserId)
+                || !TryReadString(bytes, ref offset, out senderDeviceId))
+            {
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(channelId) || string.IsNullOrEmpty(senderUserId) || string.IsNullOrEmpty(senderDeviceId)
+                || bytes.Length - offset < MessageIdLength + 8)
+            {
+                return false;
+            }
+
+            byte[] messageId = bytes.Slice(offset, MessageIdLength).ToArray();
+            offset += MessageIdLength;
+            long claimed = BinaryPrimitives.ReadInt64BigEndian(bytes.Slice(offset, 8));
+            offset += 8;
+            string key = BuildKey(channelId, senderUserId, senderDeviceId, messageId);
+            if (_entries.ContainsKey(key))
+            {
+                return false;
+            }
+
+            _entries[key] = new Entry(channelId, senderUserId, senderDeviceId, messageId, claimed);
+            _order.Enqueue(key);
+            return true;
         }
 
         private static bool TryReadString(ReadOnlySpan<byte> bytes, ref int offset, out string? value)
@@ -208,7 +240,7 @@ namespace AnointedAutomation.Cryptography
             }
 
             ReadOnlySpan<byte> text = bytes.Slice(offset, (int)length);
-            if (Utf8.IsValid(text) == false)
+            if (!Utf8.IsValid(text))
             {
                 return false;
             }
@@ -219,37 +251,13 @@ namespace AnointedAutomation.Cryptography
             return true;
         }
 
-        private List<Entry> LiveEntriesLocked()
+        private static int WriteString(byte[] bytes, int offset, string value)
         {
-            List<Entry> entries = new List<Entry>(_entries.Count);
-            foreach (string key in _order)
-            {
-                Entry? entry;
-                if (_entries.TryGetValue(key, out entry))
-                {
-                    entries.Add(entry);
-                }
-            }
-
-            return entries;
-        }
-
-        private static string BuildKey(string channelId, string senderUserId, string senderDeviceId, ReadOnlySpan<byte> messageId16)
-        {
-            return channelId.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + channelId + "\n"
-                + senderUserId + "\n" + senderDeviceId + "\n" + Convert.ToHexString(messageId16);
-        }
-
-        private void EvictOldestLocked()
-        {
-            while (_order.Count > 0)
-            {
-                string key = _order.Dequeue();
-                if (_entries.Remove(key))
-                {
-                    return;
-                }
-            }
+            int length = Encoding.UTF8.GetByteCount(value);
+            BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(offset, 4), (uint)length);
+            offset += 4;
+            Encoding.UTF8.GetBytes(value, bytes.AsSpan(offset, length));
+            return offset + length;
         }
 
         private sealed class Entry

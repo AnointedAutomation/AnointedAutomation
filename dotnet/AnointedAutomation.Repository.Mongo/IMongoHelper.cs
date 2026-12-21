@@ -512,29 +512,13 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Gets all document IDs from the specified collection WITHOUT loading full documents.
-        /// This is the SAFE alternative to GetAllDocumentsAsync - use this when you need to
-        /// iterate over all documents but don't need the full document data immediately.
-        /// Ids are returned as strings (an ObjectId becomes its 24-char hex form). This still reads every id,
-        /// so for large collections use <see cref="GetDocumentIdsPageAsync"/>.
+        /// Projects only _id and returns every ID as a string (24 hex characters for ObjectId).
+        /// For bounded reads, use <see cref="GetDocumentIdsPageAsync"/> for IDs
+        /// or <see cref="GetPagedAsync{T}"/> for full documents.
         /// </summary>
         /// <param name="collectionName">The name of the collection.</param>
         /// <returns>A list of all document IDs in the collection.</returns>
         Task<List<string>> GetAllDocumentIdsAsync(string collectionName);
-
-        /// <summary>
-        /// OBSOLETE: loads EVERY document of the collection, with every field, into application RAM at once.
-        /// That breaks the "no RAM-resident data" rule: a growing collection becomes an OutOfMemoryException.
-        /// Use a bounded read instead:
-        /// <see cref="GetDocumentIdsPageAsync"/> to walk ids page by page,
-        /// <see cref="GetPagedAsync{T}"/> to walk documents page by page, or
-        /// <see cref="GetFilteredDocumentsAsync{T}(string, FilterDefinition{T}, SortDefinition{T}, int)"/> with a filter and a limit.
-        /// </summary>
-        /// <typeparam name="T">The type of documents to retrieve.</typeparam>
-        /// <param name="collectionName">The name of the collection.</param>
-        /// <returns>A list of all documents in the collection.</returns>
-        [Obsolete(MongoObsoleteMessages.WholeCollectionRead)]
-        Task<List<T>> GetAllDocumentsAsync<T>(string collectionName);
 
         // ---- Standard read queries (additive) ------------------------------
 

@@ -13,7 +13,6 @@ namespace AnointedAutomation.A11yAudit.Html
     /// </summary>
     internal sealed class HtmlTreeBuilder
     {
-
         /// <summary>The start tags that close an open paragraph.</summary>
         private static readonly HashSet<string> BlockTags = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -38,6 +37,7 @@ namespace AnointedAutomation.A11yAudit.Html
             { "dt", "term" },
             { "dd", "term" }
         };
+
         /// <summary>The elements that never take children.</summary>
         private static readonly HashSet<string> VoidTags = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -136,23 +136,6 @@ namespace AnointedAutomation.A11yAudit.Html
             }
         }
 
-        /// <summary>Applies the attributes of a start tag to a new element.</summary>
-        /// <param name="element">The element to fill.</param>
-        /// <param name="token">The start tag token.</param>
-        /// <param name="foreign">True to keep attribute names in their source case.</param>
-        private static void ApplyAttributes(HtmlElement element, HtmlToken token, bool foreign)
-        {
-            for (int i = 0; i < token.Attributes.Count; i++)
-            {
-                string name = token.Attributes[i].Key;
-                if (!foreign)
-                {
-                    name = name.ToLowerInvariant();
-                }
-                element.AddAttribute(name, token.Attributes[i].Value);
-            }
-        }
-
         /// <summary>Closes the nearest open element with a tag, and every element opened after it; an unmatched end tag is ignored.</summary>
         /// <param name="tagName">The lower-case end tag name.</param>
         private void CloseElement(string tagName)
@@ -169,6 +152,25 @@ namespace AnointedAutomation.A11yAudit.Html
                     PopThrough(i);
                     return;
                 }
+            }
+        }
+
+        private void CloseImplicitly(string tagName)
+        {
+            if (string.Equals(tagName, "body", StringComparison.Ordinal))
+            {
+                CloseOpenElement("head");
+            }
+
+            if (BlockTags.Contains(tagName))
+            {
+                CloseOpenParagraph();
+            }
+
+            string? group;
+            if (SiblingGroups.TryGetValue(tagName, out group))
+            {
+                CloseOpenSibling(group);
             }
         }
 
@@ -299,16 +301,6 @@ namespace AnointedAutomation.A11yAudit.Html
             return false;
         }
 
-        /// <summary>Tells whether a start tag is or sits inside a foreign svg or math element.</summary>
-        /// <param name="token">The start tag token.</param>
-        /// <returns>True inside a foreign element.</returns>
-        private bool IsForeignElement(HtmlToken token)
-        {
-            return string.Equals(token.Name, "svg", StringComparison.Ordinal)
-                || string.Equals(token.Name, "math", StringComparison.Ordinal)
-                || InsideForeignElement();
-        }
-
         /// <summary>Opens one element from a start tag.</summary>
         /// <param name="token">The start tag token.</param>
         private void OpenElement(HtmlToken token)
@@ -328,23 +320,12 @@ namespace AnointedAutomation.A11yAudit.Html
                 return;
             }
 
-            if (string.Equals(token.Name, "body", StringComparison.Ordinal))
-            {
-                CloseOpenElement("head");
-            }
+            CloseImplicitly(token.Name);
 
-            if (BlockTags.Contains(token.Name))
-            {
-                CloseOpenParagraph();
-            }
+            bool foreign = string.Equals(token.Name, "svg", StringComparison.Ordinal)
+                || string.Equals(token.Name, "math", StringComparison.Ordinal)
+                || InsideForeignElement();
 
-            string? group;
-            if (SiblingGroups.TryGetValue(token.Name, out group))
-            {
-                CloseOpenSibling(group);
-            }
-
-            bool foreign = IsForeignElement(token);
             HtmlElement parent = Current();
             HtmlElement element = new HtmlElement(
                 token.Name,
@@ -353,7 +334,15 @@ namespace AnointedAutomation.A11yAudit.Html
                 token.Column,
                 token.SourceIndex,
                 token.StartTagSource);
-            ApplyAttributes(element, token, foreign);
+            for (int i = 0; i < token.Attributes.Count; i++)
+            {
+                string name = token.Attributes[i].Key;
+                if (!foreign)
+                {
+                    name = name.ToLowerInvariant();
+                }
+                element.AddAttribute(name, token.Attributes[i].Value);
+            }
 
             parent.AddChild(element);
             _allElements.Add(element);
