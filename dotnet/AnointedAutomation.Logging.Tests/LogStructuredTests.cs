@@ -43,6 +43,23 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         [Fact]
+        public void For_SinglePropertyKeepsCallerAndCategory()
+        {
+            LogSource source = LogMessage.For("Orders");
+            LogMessage entry = source.Info<int>("created", ("id", 42));
+
+            Assert.Equal("Orders", entry.Category);
+            Assert.Equal(42, Props(entry)["id"]);
+            Assert.StartsWith("LogStructuredTests.For_SinglePropertyKeepsCallerAndCategory:", entry.LocalOperationName);
+
+            InvalidOperationException failure = new InvalidOperationException("failed");
+            LogMessage failed = source.Error<int>("failed", failure, ("id", 42));
+            Assert.Equal(failure.GetType().FullName, failed.ExceptionType);
+            Assert.Equal(42, Props(failed)["id"]);
+            Assert.Equal(nameof(For_SinglePropertyKeepsCallerAndCategory), failed.CallerMemberName);
+        }
+
+        [Fact]
         public void For_StampsTypeCategory_AndRejectsEmptyName()
         {
             LogSource log = LogMessage.For<LogStructuredTests>();
@@ -179,7 +196,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             DateTime when = new DateTime(2026, 11, 12, 1, 2, 3, DateTimeKind.Utc);
 
-            LogMessage log = LogMessage.Error("kinds", LogProps.Of(("nan", double.NaN), ("when", when), ("level", MessageType.Debug), ("none", null)));
+            LogMessage log = LogMessage.Error("kinds", ("nan", double.NaN), ("when", when), ("level", MessageType.Debug), ("none", null));
 
             Assert.Equal("{\"nan\":\"NaN\",\"when\":\"2026-11-12T01:02:03.0000000Z\",\"level\":\"Debug\",\"none\":null}", log.Properties);
         }
@@ -259,7 +276,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             InvalidOperationException ex = new InvalidOperationException("boom");
 
-            LogMessage log = LogMessage.Warning("Refund failed", ex, LogProps.Of(("orderId", 42L), ("store", "aaa")));
+            LogMessage log = LogMessage.Warning("Refund failed", ex, ("orderId", 42L), ("store", "aaa"));
 
             Assert.Equal(MessageType.Warning, log.messageType);
             Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);

@@ -134,13 +134,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// faith step at the root of the method is explicit in the model.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public bool Falsifiable
-        {
-            get
-            {
-                return true;
-            }
-        }
+        public bool Falsifiable { get; } = true;
 
         /// <summary>
         /// Unique name of the foundational claim.

@@ -90,6 +90,24 @@ namespace AnointedAutomation.GrantKit.Mapping
             return new MappedReport(template.Id, options.Clock.utcNow, fields, findings);
         }
 
+        private static void AddMappedSource(TemplateField field, string sectionId, string path, MappingOptions options, List<MappedField> fields, List<MappingFinding> findings, string? text)
+        {
+            int? count = CountOf(text, field.Limit, options.wordCounting);
+            fields.Add(new MappedField(field.Id, sectionId, text, path, (null, null), count, field.Limit));
+            if (text != null && field.Limit != null && count != null && count.Value > field.Limit.max)
+            {
+                findings.Add(new MappingFinding(
+                    FindingCodes.OverLimit,
+                    FindingSeverity.Warning,
+                    FieldPrefix + field.Id + "' is " + count.Value + " " + UnitName(field.Limit)
+                        + ", over the limit of " + field.Limit.max + " " + UnitName(field.Limit)
+                        + ". The value comes from program data path '" + path
+                        + "', so the kit does not trim it.",
+                    field.Id,
+                    path));
+            }
+        }
+
         private static void AddMissingField(
             TemplateField field,
             string sectionId,
@@ -97,7 +115,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             List<MappedField> fields,
             List<MappingFinding> findings)
         {
-            fields.Add(new MappedField(field.Id, sectionId, null, path, null, null, null, field.Limit));
+            fields.Add(new MappedField(field.Id, sectionId, null, path, (null, null), null, field.Limit));
             if (field.required)
             {
                 findings.Add(new MappingFinding(
@@ -205,7 +223,7 @@ namespace AnointedAutomation.GrantKit.Mapping
 
             if (live.Count == 0)
             {
-                fields.Add(new MappedField(field.Id, sectionId, null, null, null, null, null, field.Limit));
+                fields.Add(new MappedField(field.Id, sectionId, null, null, (null, null), null, field.Limit));
                 if (field.required)
                 {
                     findings.Add(new MappingFinding(
@@ -274,8 +292,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 sectionId,
                 text,
                 null,
-                answer.Id,
-                answer.latestVersion,
+                (answer.Id, answer.latestVersion),
                 count,
                 field.Limit));
 
@@ -342,63 +359,57 @@ namespace AnointedAutomation.GrantKit.Mapping
                     return;
                 }
 
-                if (field.type == FieldType.Number)
-                {
-                    text = ProgramText(resolved.Values);
-                    if (text == null || !IsNumber(text))
-                    {
-                        text = null;
-                        findings.Add(new MappingFinding(
-                            FindingCodes.TypeMismatch,
-                            FindingSeverity.Error,
-                            ProgramDataPrefix + path + "' is not a number, which field '" + field.Id + "' needs.",
-                            field.Id,
-                            path));
-                    }
-                }
-                else if (field.type == FieldType.Date)
-                {
-                    text = ProgramText(resolved.Values);
-                    if (text == null || !IsIsoDate(text))
-                    {
-                        text = null;
-                        findings.Add(new MappingFinding(
-                            FindingCodes.TypeMismatch,
-                            FindingSeverity.Error,
-                            ProgramDataPrefix + path + "' is not an ISO date, which field '" + field.Id + "' needs.",
-                            field.Id,
-                            path));
-                    }
-                }
-                else
-                {
-                    text = PlainText(resolved.Values);
-                    if (text == null)
-                    {
-                        findings.Add(new MappingFinding(
-                            FindingCodes.TypeMismatch,
-                            FindingSeverity.Error,
-                            ProgramDataPrefix + path + "' is an object, not a value a report can write.",
-                            field.Id,
-                            path));
-                    }
-                }
+                text = ParseFieldText(field, path, resolved, findings);
             }
 
-            int? count = CountOf(text, field.Limit, options.wordCounting);
-            fields.Add(new MappedField(field.Id, sectionId, text, path, null, null, count, field.Limit));
-            if (text != null && field.Limit != null && count != null && count.Value > field.Limit.max)
+            AddMappedSource(field, sectionId, path, options, fields, findings, text);
+        }
+
+        private static string? ParseFieldText(TemplateField field, string path, PathResult resolved, List<MappingFinding> findings)
+        {
+            string? text;
+            if (field.type == FieldType.Number)
             {
-                findings.Add(new MappingFinding(
-                    FindingCodes.OverLimit,
-                    FindingSeverity.Warning,
-                    FieldPrefix + field.Id + "' is " + count.Value + " " + UnitName(field.Limit)
-                        + ", over the limit of " + field.Limit.max + " " + UnitName(field.Limit)
-                        + ". The value comes from program data path '" + path
-                        + "', so the kit does not trim it.",
-                    field.Id,
-                    path));
+                text = ProgramText(resolved.Values);
+                if (text == null || !IsNumber(text))
+                {
+                    text = null;
+                    findings.Add(new MappingFinding(
+                        FindingCodes.TypeMismatch,
+                        FindingSeverity.Error,
+                        ProgramDataPrefix + path + "' is not a number, which field '" + field.Id + "' needs.",
+                        field.Id,
+                        path));
+                }
             }
+            else if (field.type == FieldType.Date)
+            {
+                text = ProgramText(resolved.Values);
+                if (text == null || !IsIsoDate(text))
+                {
+                    text = null;
+                    findings.Add(new MappingFinding(
+                        FindingCodes.TypeMismatch,
+                        FindingSeverity.Error,
+                        ProgramDataPrefix + path + "' is not an ISO date, which field '" + field.Id + "' needs.",
+                        field.Id,
+                        path));
+                }
+            }
+            else
+            {
+                text = PlainText(resolved.Values);
+                if (text == null)
+                {
+                    findings.Add(new MappingFinding(
+                        FindingCodes.TypeMismatch,
+                        FindingSeverity.Error,
+                        ProgramDataPrefix + path + "' is an object, not a value a report can write.",
+                        field.Id,
+                        path));
+                }
+            }
+            return text;
         }
 
         private static string? PlainText(IReadOnlyList<JsonElement> values)

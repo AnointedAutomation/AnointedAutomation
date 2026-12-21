@@ -112,7 +112,7 @@ namespace AnointedAutomation.SEO.Audit
 
         private static void AddRouterMatches(Regex pattern, string text, string relative, HashSet<string> seen, List<PublicEndpoint> endpoints)
         {
-            MatchCollection matches = pattern.Matches(text);
+            IReadOnlyList<Match> matches = new List<Match>(pattern.ReadMatches(text));
             for (int i = 0; i < matches.Count; i++)
             {
                 string value = matches[i].Groups["path"].Value.Trim();
@@ -631,7 +631,7 @@ namespace AnointedAutomation.SEO.Audit
 
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
             AddRouterMatches(JsxRoutePattern, text, relative, seen, endpoints);
-            if (RouterObjectContext.IsMatch(text))
+            if (RouterObjectContext.CheckedIsMatch(text))
             {
                 AddRouterMatches(ObjectRoutePattern, text, relative, seen, endpoints);
             }

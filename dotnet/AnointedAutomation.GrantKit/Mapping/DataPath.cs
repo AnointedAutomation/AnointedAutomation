@@ -127,28 +127,10 @@ namespace AnointedAutomation.GrantKit.Mapping
             int position = 0;
             while (true)
             {
-                string? name;
-                if (!TryReadName(text, ref position, out name) || name == null)
-                {
-                    error = "The path has the character '"
-                        + CharAt(text, position)
-                        + AtIndex
-                        + position.ToString(CultureInfo.InvariantCulture)
-                        + " where a segment name starts with a letter or an underscore.";
-                    return false;
-                }
-
-                SelectorKind selector = SelectorKind.NoSelector;
-                int index = 0;
-                string? filterName = null;
-                string? filterValue = null;
-                if (position < text.Length && text[position] == '[' &&
-                    !TryReadSelector(text, ref position, out selector, out index, out filterName, out filterValue, out error))
+                if (!TryReadSegment(text, ref position, segments, out error))
                 {
                     return false;
                 }
-
-                segments.Add(new DataPathSegment(name, selector, index, filterName, filterValue));
                 if (position == text.Length)
                 {
                     break;
@@ -224,6 +206,45 @@ namespace AnointedAutomation.GrantKit.Mapping
             return true;
         }
 
+        private static bool TryReadFilter(string text, ref int position, out SelectorKind selector, out string? filterName, out string? filterValue, out string? error)
+        {
+            selector = SelectorKind.NoSelector;
+            filterName = null;
+            filterValue = null;
+            string? name;
+            if (!TryReadName(text, ref position, out name) || name == null)
+            {
+                error = "The selector at index "
+                    + position.ToString(CultureInfo.InvariantCulture)
+                    + " is not a number, '*' or a name with '=' after it.";
+                return false;
+            }
+            if (position == text.Length || text[position] != '=')
+            {
+                error = "The filter name '" + name + AtIndex
+                    + position.ToString(CultureInfo.InvariantCulture) + " needs '=' after it.";
+                return false;
+            }
+
+            position++;
+            int valueStart = position;
+            while (position < text.Length && text[position] != ']')
+            {
+                position++;
+            }
+
+            string value = text.Substring(valueStart, position - valueStart);
+            if (!TryReadClose(text, ref position, out error))
+            {
+                return false;
+            }
+
+            selector = SelectorKind.Filter;
+            filterName = name;
+            filterValue = value;
+            return true;
+        }
+
         private static bool TryReadName(string text, ref int position, out string? name)
         {
             name = null;
@@ -240,6 +261,34 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
 
             name = text.Substring(start, position - start);
+            return true;
+        }
+
+        private static bool TryReadSegment(string text, ref int position, List<DataPathSegment> segments, out string? error)
+        {
+            error = null;
+            string? name;
+            if (!TryReadName(text, ref position, out name) || name == null)
+            {
+                error = "The path has the character '"
+                    + CharAt(text, position)
+                    + AtIndex
+                    + position.ToString(CultureInfo.InvariantCulture)
+                    + " where a segment name starts with a letter or an underscore.";
+                return false;
+            }
+
+            SelectorKind selector = SelectorKind.NoSelector;
+            int index = 0;
+            string? filterName = null;
+            string? filterValue = null;
+            if (position < text.Length && text[position] == '[' &&
+                !TryReadSelector(text, ref position, out selector, out index, out filterName, out filterValue, out error))
+            {
+                return false;
+            }
+
+            segments.Add(new DataPathSegment(name, selector, index, filterName, filterValue));
             return true;
         }
 
@@ -304,38 +353,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return true;
             }
 
-            string? name;
-            if (!TryReadName(text, ref position, out name) || name == null)
-            {
-                error = "The selector at index "
-                    + position.ToString(CultureInfo.InvariantCulture)
-                    + " is not a number, '*' or a name with '=' after it.";
-                return false;
-            }
-            if (position == text.Length || text[position] != '=')
-            {
-                error = "The filter name '" + name + AtIndex
-                    + position.ToString(CultureInfo.InvariantCulture) + " needs '=' after it.";
-                return false;
-            }
-
-            position++;
-            int valueStart = position;
-            while (position < text.Length && text[position] != ']')
-            {
-                position++;
-            }
-
-            string value = text.Substring(valueStart, position - valueStart);
-            if (!TryReadClose(text, ref position, out error))
-            {
-                return false;
-            }
-
-            selector = SelectorKind.Filter;
-            filterName = name;
-            filterValue = value;
-            return true;
+            return TryReadFilter(text, ref position, out selector, out filterName, out filterValue, out error);
         }
     }
 }

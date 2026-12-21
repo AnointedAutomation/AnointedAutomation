@@ -14,6 +14,25 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public static class IdentityVerification
     {
+        private const string Base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+        /// <summary>
+        /// The number of characters in a contact code.
+        /// </summary>
+        public const int ContactCodeLength = 40;
+
+        private const int IdentityKeyLength = 32;
+
+        /// <summary>
+        /// The largest number of device identity keys a contact code covers.
+        /// </summary>
+        public const int MaxContactCodeKeys = 16;
+
+        /// <summary>
+        /// The smallest number of device identity keys a contact code covers.
+        /// </summary>
+        public const int MinContactCodeKeys = 1;
+
         /// <summary>
         /// The number of five digit groups in a safety number.
         /// </summary>
@@ -24,25 +43,8 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         public const int SafetyNumberIterations = 2000;
 
-        /// <summary>
-        /// The number of characters in a contact code.
-        /// </summary>
-        public const int ContactCodeLength = 40;
-
-        /// <summary>
-        /// The smallest number of device identity keys a contact code covers.
-        /// </summary>
-        public const int MinContactCodeKeys = 1;
-
-        /// <summary>
-        /// The largest number of device identity keys a contact code covers.
-        /// </summary>
-        public const int MaxContactCodeKeys = 16;
-
-        private const int IdentityKeyLength = 32;
-        private const string Base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-        private static readonly byte[] SafetyNumberLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.SafetyNumber");
         private static readonly byte[] ContactCodeLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.ContactCode");
+        private static readonly byte[] SafetyNumberLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.SafetyNumber");
 
         /// <summary>
         /// Checks a contact code a user typed: spaces, dashes and lower case letters are accepted; one changed

@@ -34,7 +34,7 @@ namespace AnointedAutomation.Optimization
 
             const string romanChars = "IVXLCDM";
 
-            IEnumerable<string> words = Regex.Split(input.ToUpperInvariant(), @"[^A-Z]+", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2))
+            IEnumerable<string> words = RegexExecution.Run(() => Regex.Split(input.ToUpperInvariant(), @"[^A-Z]+", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2)))
                 .Where(w => !string.IsNullOrEmpty(w));
 
             return words.Any(word => word.All(c => romanChars.Contains(c)) && RomanToInteger(word) > 0);

@@ -10,67 +10,24 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     internal struct EdwardsPoint
     {
+        internal FieldElement T;
         internal FieldElement X;
         internal FieldElement Y;
         internal FieldElement Z;
-        internal FieldElement T;
     }
 
     /// <summary>
     /// Point arithmetic on edwards25519 with the complete formulas for a = -1 from RFC 8032 section 5.1.4. Addition,
     /// doubling and selection are branch free; decoding and the small order test run only on public values.
     /// </summary>
-    internal static unsafe class Edwards25519
+    internal static class Edwards25519
     {
-        private static readonly EdwardsPoint BasePoint;
-
-        private static readonly byte[] BasePointEncoding =
-        {
-            0x58, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66,
-            0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66,
-        };
-
-        private static readonly FieldElement D;
-
-        private static readonly FieldElement D2;
-
-        private static readonly byte[] D2Encoding =
-        {
-            0x59, 0xf1, 0xb2, 0x26, 0x94, 0x9b, 0xd6, 0xeb, 0x56, 0xb1, 0x83, 0x82, 0x9a, 0x14, 0xe0, 0x00,
-            0x30, 0xd1, 0xf3, 0xee, 0xf2, 0x80, 0x8e, 0x19, 0xe7, 0xfc, 0xdf, 0x56, 0xdc, 0xd9, 0x06, 0x24,
-        };
-        private static readonly byte[] DEncoding =
-        {
-            0xa3, 0x78, 0x59, 0x13, 0xca, 0x4d, 0xeb, 0x75, 0xab, 0xd8, 0x41, 0x41, 0x4d, 0x0a, 0x70, 0x00,
-            0x98, 0xe8, 0x79, 0x77, 0x79, 0x40, 0xc7, 0x8c, 0x73, 0xfe, 0x6f, 0x2b, 0xee, 0x6c, 0x03, 0x52,
-        };
-        private static readonly EdwardsPoint IdentityPoint;
-        private static readonly FieldElement SqrtMinusOne;
-        private static readonly byte[] SqrtMinusOneEncoding =
-        {
-            0xb0, 0xa0, 0x0e, 0x4a, 0x27, 0x1b, 0xee, 0xc4, 0x78, 0xe4, 0x2f, 0xad, 0x06, 0x18, 0x43, 0x2f,
-            0xa7, 0xd7, 0xfb, 0x3d, 0x99, 0x00, 0x4d, 0x2b, 0x0b, 0xdf, 0xc1, 0x4f, 0x80, 0x24, 0x83, 0x2b,
-        };
-
-        static Edwards25519()
-        {
-            Field25519.FromBytes(out D, DEncoding);
-            Field25519.FromBytes(out D2, D2Encoding);
-            Field25519.FromBytes(out SqrtMinusOne, SqrtMinusOneEncoding);
-            Field25519.Zero(out FieldElement zero);
-            Field25519.One(out FieldElement one);
-            IdentityPoint = default;
-            IdentityPoint.X = zero;
-            IdentityPoint.Y = one;
-            IdentityPoint.Z = one;
-            IdentityPoint.T = zero;
-            if (!TryDecode(BasePointEncoding, out EdwardsPoint decoded))
-            {
-                throw new InvalidOperationException("The edwards25519 base point encoding did not decode.");
-            }
-
-            BasePoint = decoded;
-        }
+        private static readonly FieldElement D = DecodeField(Encodings.DEncoding);
+        private static readonly FieldElement D2 = DecodeField(Encodings.D2Encoding);
+        private static readonly EdwardsPoint IdentityPoint = CreateIdentity();
+        private static readonly FieldElement SqrtMinusOne = DecodeField(Encodings.SqrtMinusOneEncoding);
+        // Decoding depends on the initialized field constants above.
+        private static readonly EdwardsPoint ValidatedBasePoint = DecodeBasePoint();
 
         /// <summary>
         /// Adds two curve points with the complete twisted Edwards addition formulas.
@@ -83,18 +40,18 @@ namespace AnointedAutomation.Cryptography
         {
             Field25519.Sub(out FieldElement y1MinusX1, p.Y, p.X);
             Field25519.Sub(out FieldElement y2MinusX2, q.Y, q.X);
-            Field25519.Mul(out FieldElement a, y1MinusX1, y2MinusX2);
+            Field25519.Mul(out FieldElement differenceProduct, y1MinusX1, y2MinusX2);
             Field25519.Add(out FieldElement y1PlusX1, p.Y, p.X);
             Field25519.Add(out FieldElement y2PlusX2, q.Y, q.X);
-            Field25519.Mul(out FieldElement b, y1PlusX1, y2PlusX2);
+            Field25519.Mul(out FieldElement sumProduct, y1PlusX1, y2PlusX2);
             Field25519.Mul(out FieldElement t, p.T, q.T);
             Field25519.Mul(out FieldElement c, t, D2);
             Field25519.Mul(out FieldElement d, p.Z, q.Z);
             Field25519.Add(out FieldElement dd, d, d);
-            Field25519.Sub(out FieldElement e, b, a);
+            Field25519.Sub(out FieldElement e, sumProduct, differenceProduct);
             Field25519.Sub(out FieldElement f, dd, c);
             Field25519.Add(out FieldElement g, dd, c);
-            Field25519.Add(out FieldElement h, b, a);
+            Field25519.Add(out FieldElement h, sumProduct, differenceProduct);
 
             r = default;
             Field25519.Mul(out r.X, e, f);
@@ -202,7 +159,7 @@ namespace AnointedAutomation.Cryptography
         [SecretDependent]
         internal static void MultiplyBase(ReadOnlySpan<byte> scalar, out EdwardsPoint r)
         {
-            Multiply(scalar, BasePoint, out r);
+            Multiply(scalar, ValidatedBasePoint, out r);
         }
 
         /// <summary>
@@ -281,6 +238,59 @@ namespace AnointedAutomation.Cryptography
             Field25519.One(out point.Z);
             Field25519.Mul(out point.T, x, y);
             return true;
+        }
+
+        private static EdwardsPoint CreateIdentity()
+        {
+            Field25519.Zero(out FieldElement zero);
+            Field25519.One(out FieldElement one);
+            EdwardsPoint identity = default;
+            identity.X = zero;
+            identity.Y = one;
+            identity.Z = one;
+            identity.T = zero;
+            return identity;
+        }
+
+        private static EdwardsPoint DecodeBasePoint()
+        {
+            if (!TryDecode(Encodings.BasePointEncoding, out EdwardsPoint decoded))
+            {
+                throw new InvalidOperationException("The edwards25519 base point encoding did not decode.");
+            }
+
+            return decoded;
+        }
+
+        private static FieldElement DecodeField(byte[] encoding)
+        {
+            Field25519.FromBytes(out FieldElement value, encoding);
+            return value;
+        }
+
+        private static class Encodings
+        {
+            internal static readonly byte[] BasePointEncoding =
+            {
+                0x58, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66,
+                0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66,
+            };
+
+            internal static readonly byte[] D2Encoding =
+            {
+                0x59, 0xf1, 0xb2, 0x26, 0x94, 0x9b, 0xd6, 0xeb, 0x56, 0xb1, 0x83, 0x82, 0x9a, 0x14, 0xe0, 0x00,
+                0x30, 0xd1, 0xf3, 0xee, 0xf2, 0x80, 0x8e, 0x19, 0xe7, 0xfc, 0xdf, 0x56, 0xdc, 0xd9, 0x06, 0x24,
+            };
+            internal static readonly byte[] DEncoding =
+            {
+                0xa3, 0x78, 0x59, 0x13, 0xca, 0x4d, 0xeb, 0x75, 0xab, 0xd8, 0x41, 0x41, 0x4d, 0x0a, 0x70, 0x00,
+                0x98, 0xe8, 0x79, 0x77, 0x79, 0x40, 0xc7, 0x8c, 0x73, 0xfe, 0x6f, 0x2b, 0xee, 0x6c, 0x03, 0x52,
+            };
+            internal static readonly byte[] SqrtMinusOneEncoding =
+            {
+                0xb0, 0xa0, 0x0e, 0x4a, 0x27, 0x1b, 0xee, 0xc4, 0x78, 0xe4, 0x2f, 0xad, 0x06, 0x18, 0x43, 0x2f,
+                0xa7, 0xd7, 0xfb, 0x3d, 0x99, 0x00, 0x4d, 0x2b, 0x0b, 0xdf, 0xc1, 0x4f, 0x80, 0x24, 0x83, 0x2b,
+            };
         }
     }
 }

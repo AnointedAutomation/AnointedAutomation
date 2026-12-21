@@ -59,27 +59,7 @@ namespace AnointedAutomation.DonationReceipts.Statements
                 donorList.Add(donor);
             }
 
-            Dictionary<string, List<Gift>> giftsByDonor = new Dictionary<string, List<Gift>>(StringComparer.Ordinal);
-            foreach (Gift gift in gifts)
-            {
-                if (gift == null)
-                {
-                    throw new ArgumentException("A gift must not be null.", nameof(gifts));
-                }
-                if (!donorById.ContainsKey(gift.DonorId))
-                {
-                    throw new ArgumentException("Gift " + gift.Id + " references unknown donor " + gift.DonorId + ".");
-                }
-
-                List<Gift>? donorGifts;
-                if (!giftsByDonor.TryGetValue(gift.DonorId, out donorGifts))
-                {
-                    donorGifts = new List<Gift>();
-                    giftsByDonor.Add(gift.DonorId, donorGifts);
-                }
-
-                donorGifts.Add(gift);
-            }
+            Dictionary<string, List<Gift>> giftsByDonor = GroupGifts(gifts, donorById);
 
             HouseholdResult households = HouseholdResolver.Resolve(donorList, options.Households);
             DateOnly issuedOn = options.Clock.Today();
@@ -94,6 +74,37 @@ namespace AnointedAutomation.DonationReceipts.Statements
             return statements.AsReadOnly();
         }
 
+        private static void AddStatementFindings(List<ReceiptFinding> findings, List<StatementLine> lines, Household household, int year, DateOnly issuedOn, StatementOptions options)
+        {
+            if (lines.Count == 0)
+            {
+                findings.Add(new ReceiptFinding(
+                    "statement.no-gifts",
+                    ReceiptSeverity.Info,
+                    "Household " + household.Id + " has no gifts in " + YearText(year) + "; the statement is still issued.",
+                    household.Id));
+            }
+
+            DateOnly? donorFilingDeadline = options.DonorFilingDeadline;
+            if (donorFilingDeadline.HasValue && issuedOn > donorFilingDeadline.Value)
+            {
+                // IRS Publication 1771: the acknowledgment serves only the gifts the donor receives in time. When the
+                // caller knows the filing date, every required line issued after it is a warning.
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    StatementLine line = lines[i];
+                    if (line.Acknowledgment == AcknowledgmentLevel.Required)
+                    {
+                        findings.Add(new ReceiptFinding(
+                            "statement.over-250-without-acknowledgment",
+                            ReceiptSeverity.Warning,
+                            "Statement for household " + household.Id + " was issued on " + DateText(issuedOn) + ", after the donor's likely filing deadline of " + DateText(donorFilingDeadline.Value) + ", so gift " + line.GiftId + " may not have a timely acknowledgment.",
+                            line.GiftId));
+                    }
+                }
+            }
+        }
+
         /// <summary>Builds the statement of one household.</summary>
         private static YearEndStatement BuildOne(
             Organization organization,
@@ -106,39 +117,7 @@ namespace AnointedAutomation.DonationReceipts.Statements
             List<MemberTotals> members = new List<MemberTotals>(household.Members.Count);
             List<StatementLine> lines = new List<StatementLine>();
             List<ReceiptFinding> findings = new List<ReceiptFinding>();
-            int excludedGiftCount = 0;
-
-            // The year and the currency belong to the household, not to one member: a couple that gave in two currencies
-            // must hear that, so every member's included gifts are gathered before any total is added up.
-            List<List<Gift>> includedByMember = new List<List<Gift>>(household.Members.Count);
-            List<Gift> householdGifts = new List<Gift>();
-            for (int m = 0; m < household.Members.Count; m++)
-            {
-                Donor member = household.Members[m].Donor;
-                List<Gift> donorGifts = GiftsOf(giftsByDonor, member.Id);
-
-                List<Gift> included = new List<Gift>();
-                for (int i = 0; i < donorGifts.Count; i++)
-                {
-                    Gift gift = donorGifts[i];
-                    if (gift.Date.Year == year)
-                    {
-                        included.Add(gift);
-                    }
-                    else
-                    {
-                        // The year is chosen by the gift's own calendar date, so a gift given on 31 December stays in
-                        // the year it was given. It is left out and counted, never moved and never an error.
-                        excludedGiftCount++;
-                    }
-                }
-
-                included.Sort(CompareGifts);
-                includedByMember.Add(included);
-                householdGifts.AddRange(included);
-            }
-
-            RequireOneCurrency(household.Id, householdGifts);
+            List<List<Gift>> includedByMember = IncludeGifts(household, giftsByDonor, year, out int excludedGiftCount);
 
             for (int m = 0; m < household.Members.Count; m++)
             {
@@ -175,15 +154,7 @@ namespace AnointedAutomation.DonationReceipts.Statements
                     }
 
                     lines.Add(new StatementLine(
-                        member.Id,
-                        gift.Id,
-                        gift.Date,
-                        gift.Kind,
-                        gift.AmountMinor,
-                        rules.NonCashDescription,
-                        deductibleMinor,
-                        rules.Acknowledgment,
-                        rules.Statement));
+                        member.Id, gift, rules, deductibleMinor));
 
                     if (string.IsNullOrWhiteSpace(rules.Statement))
                     {
@@ -200,33 +171,7 @@ namespace AnointedAutomation.DonationReceipts.Statements
                 members.Add(new MemberTotals(member.Id, cashTotalMinor, deductibleTotalMinor, nonCashCount));
             }
 
-            if (lines.Count == 0)
-            {
-                findings.Add(new ReceiptFinding(
-                    "statement.no-gifts",
-                    ReceiptSeverity.Info,
-                    "Household " + household.Id + " has no gifts in " + YearText(year) + "; the statement is still issued.",
-                    household.Id));
-            }
-
-            DateOnly? donorFilingDeadline = options.DonorFilingDeadline;
-            if (donorFilingDeadline.HasValue && issuedOn > donorFilingDeadline.Value)
-            {
-                // IRS Publication 1771: the acknowledgment serves only the gifts the donor receives in time. When the
-                // caller knows the filing date, every required line issued after it is a warning.
-                for (int i = 0; i < lines.Count; i++)
-                {
-                    StatementLine line = lines[i];
-                    if (line.Acknowledgment == AcknowledgmentLevel.Required)
-                    {
-                        findings.Add(new ReceiptFinding(
-                            "statement.over-250-without-acknowledgment",
-                            ReceiptSeverity.Warning,
-                            "Statement for household " + household.Id + " was issued on " + DateText(issuedOn) + ", after the donor's likely filing deadline of " + DateText(donorFilingDeadline.Value) + ", so gift " + line.GiftId + " may not have a timely acknowledgment.",
-                            line.GiftId));
-                    }
-                }
-            }
+            AddStatementFindings(findings, lines, household, year, issuedOn, options);
 
             findings.Sort(CompareFindings);
 
@@ -243,17 +188,10 @@ namespace AnointedAutomation.DonationReceipts.Statements
             return new YearEndStatement(
                 household.Id,
                 year,
-                issuedOn,
-                organization.LegalName,
-                organization.Ein,
-                organization.SignerName,
-                organization.SignerTitle,
+                (issuedOn, organization),
                 members,
                 lines,
-                householdCashTotalMinor,
-                householdDeductibleTotalMinor,
-                householdNonCashCount,
-                excludedGiftCount,
+                (householdCashTotalMinor, householdDeductibleTotalMinor, householdNonCashCount, excludedGiftCount),
                 findings);
         }
 
@@ -311,6 +249,70 @@ namespace AnointedAutomation.DonationReceipts.Statements
             }
 
             return new List<Gift>();
+        }
+
+        private static Dictionary<string, List<Gift>> GroupGifts(IEnumerable<Gift> gifts, Dictionary<string, Donor> donorById)
+        {
+            Dictionary<string, List<Gift>> giftsByDonor = new Dictionary<string, List<Gift>>(StringComparer.Ordinal);
+            foreach (Gift gift in gifts)
+            {
+                if (gift == null)
+                {
+                    throw new ArgumentException("A gift must not be null.", nameof(gifts));
+                }
+                if (!donorById.ContainsKey(gift.DonorId))
+                {
+                    throw new ArgumentException("Gift " + gift.Id + " references unknown donor " + gift.DonorId + ".");
+                }
+
+                List<Gift>? donorGifts;
+                if (!giftsByDonor.TryGetValue(gift.DonorId, out donorGifts))
+                {
+                    donorGifts = new List<Gift>();
+                    giftsByDonor.Add(gift.DonorId, donorGifts);
+                }
+
+                donorGifts.Add(gift);
+            }
+            return giftsByDonor;
+        }
+
+        private static List<List<Gift>> IncludeGifts(Household household, Dictionary<string, List<Gift>> giftsByDonor, int year, out int excludedGiftCount)
+        {
+            excludedGiftCount = 0;
+
+            // The year and the currency belong to the household, not to one member: a couple that gave in two currencies
+            // must hear that, so every member's included gifts are gathered before any total is added up.
+            List<List<Gift>> includedByMember = new List<List<Gift>>(household.Members.Count);
+            List<Gift> householdGifts = new List<Gift>();
+            for (int m = 0; m < household.Members.Count; m++)
+            {
+                Donor member = household.Members[m].Donor;
+                List<Gift> donorGifts = GiftsOf(giftsByDonor, member.Id);
+
+                List<Gift> included = new List<Gift>();
+                for (int i = 0; i < donorGifts.Count; i++)
+                {
+                    Gift gift = donorGifts[i];
+                    if (gift.Date.Year == year)
+                    {
+                        included.Add(gift);
+                    }
+                    else
+                    {
+                        // The year is chosen by the gift's own calendar date, so a gift given on 31 December stays in
+                        // the year it was given. It is left out and counted, never moved and never an error.
+                        excludedGiftCount++;
+                    }
+                }
+
+                included.Sort(CompareGifts);
+                includedByMember.Add(included);
+                householdGifts.AddRange(included);
+            }
+
+            RequireOneCurrency(household.Id, householdGifts);
+            return includedByMember;
         }
 
         /// <summary>

@@ -409,27 +409,7 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
-            PersonalDataEntry? consentEntry = null;
-            foreach (PersonalDataEntry entry in Scan.Inventory)
-            {
-                if (string.IsNullOrWhiteSpace(entry.LawfulBasis))
-                {
-                    result.Findings.Add(InFile(
-                        entry.FilePath,
-                        entry.line,
-                        FindingSeverity.High,
-                        "The inventory entry for '"
-                            + (string.IsNullOrWhiteSpace(entry.Field) ? "an unnamed field" : entry.Field)
-                            + "' declares no lawful basis."));
-                    continue;
-                }
-
-                if (entry.LawfulBasis.IndexOf("consent", StringComparison.OrdinalIgnoreCase) >= 0
-                    && consentEntry == null)
-                {
-                    consentEntry = entry;
-                }
-            }
+            PersonalDataEntry? consentEntry = CheckLawfulBases(result);
 
             if (consentEntry != null && !HasConsentCapture())
             {
@@ -451,6 +431,32 @@ namespace AnointedAutomation.Compliance
             Pass(
                 result,
                 "All " + Scan.Inventory.Count + " inventory entr(y/ies) declare a lawful basis; consent-based processing has a capture record.");
+        }
+
+        private PersonalDataEntry? CheckLawfulBases(ControlResult result)
+        {
+            PersonalDataEntry? consentEntry = null;
+            foreach (PersonalDataEntry entry in Scan.Inventory)
+            {
+                if (string.IsNullOrWhiteSpace(entry.LawfulBasis))
+                {
+                    result.Findings.Add(InFile(
+                        entry.FilePath,
+                        entry.line,
+                        FindingSeverity.High,
+                        "The inventory entry for '"
+                            + (string.IsNullOrWhiteSpace(entry.Field) ? "an unnamed field" : entry.Field)
+                            + "' declares no lawful basis."));
+                    continue;
+                }
+
+                if (entry.LawfulBasis.IndexOf("consent", StringComparison.OrdinalIgnoreCase) >= 0
+                    && consentEntry == null)
+                {
+                    consentEntry = entry;
+                }
+            }
+            return consentEntry;
         }
 
         /// <summary>
@@ -703,13 +709,13 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the class name or class route names the user or the account.</returns>
         private static bool ScopeProvesUser(ScannedFile file)
         {
-            Match classMatch = ClassPattern.Match(file.Text);
+            Match classMatch = ClassPattern.CheckedMatch(file.Text);
             if (classMatch.Success && HasAnyWord(WordsOf(classMatch.Groups["name"].Value), UserScopeWords))
             {
                 return true;
             }
 
-            Match routeMatch = ClassRoutePattern.Match(file.Text);
+            Match routeMatch = ClassRoutePattern.CheckedMatch(file.Text);
             return routeMatch.Success && HasAnyWord(WordsOf(routeMatch.Groups["route"].Value), UserScopeWords);
         }
 
@@ -728,7 +734,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (ScannedFile file in Scan.ProductionCodeFiles())
             {
-                Match match = ExportHandlerClassPattern.Match(file.Text);
+                Match match = ExportHandlerClassPattern.CheckedMatch(file.Text);
                 if (!match.Success)
                 {
                     continue;
@@ -760,7 +766,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                foreach (Match match in RoutePattern.Matches(file.Text))
+                foreach (Match match in RoutePattern.ReadMatches(file.Text))
                 {
                     if (!RouteProvesRight(match.Groups["verb"].Value, match.Groups["route"].Value))
                     {
@@ -1011,14 +1017,14 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line logs a personal data value without hiding it first.</returns>
         internal static bool LogsPersonalData(string line)
         {
-            Match call = LogCallPattern.Match(line);
-            if (!call.Success || PseudonymisationPattern.IsMatch(line))
+            Match call = LogCallPattern.CheckedMatch(line);
+            if (!call.Success || PseudonymisationPattern.CheckedIsMatch(line))
             {
                 return false;
             }
 
             string values = LoggedValues(line.Substring(call.Index));
-            foreach (Match chain in IdentifierChainPattern.Matches(values))
+            foreach (Match chain in IdentifierChainPattern.ReadMatches(values))
             {
                 int next = chain.Index + chain.Length;
                 bool endsInCall = next < values.Length && values[next] == '(';
@@ -1029,6 +1035,18 @@ namespace AnointedAutomation.Compliance
             }
 
             return false;
+        }
+
+        private static int CopyHole(string line, int index, StringBuilder values)
+        {
+            if (index + 1 < line.Length && line[index + 1] == '{')
+            {
+                return index + 2;
+            }
+            int close = line.IndexOf('}', index);
+            int end = close < 0 ? line.Length : close;
+            values.Append(' ').Append(line, index + 1, end - index - 1).Append(' ');
+            return close < 0 ? line.Length : close + 1;
         }
 
         /// <summary>
@@ -1054,7 +1072,7 @@ namespace AnointedAutomation.Compliance
 
                 if (current == quote)
                 {
-                    if (verbatim && index + 1 < line.Length && line[index + 1] == quote)
+                    if (verbatim && Doubled(line, index, quote))
                     {
                         index += 2;
                         continue;
@@ -1065,20 +1083,11 @@ namespace AnointedAutomation.Compliance
 
                 if (current == '{')
                 {
-                    if (index + 1 < line.Length && line[index + 1] == '{')
-                    {
-                        index += 2;
-                        continue;
-                    }
-
-                    int close = line.IndexOf('}', index);
-                    int end = close < 0 ? line.Length : close;
-                    values.Append(' ').Append(line, index + 1, end - index - 1).Append(' ');
-                    index = close < 0 ? line.Length : close + 1;
+                    index = CopyHole(line, index, values);
                     continue;
                 }
 
-                if (current == '}' && index + 1 < line.Length && line[index + 1] == '}')
+                if (current == '}' && Doubled(line, index, '}'))
                 {
                     index += 2;
                     continue;
@@ -1103,6 +1112,11 @@ namespace AnointedAutomation.Compliance
             }
 
             return count;
+        }
+
+        private static bool Doubled(string line, int index, char value)
+        {
+            return index + 1 < line.Length && line[index + 1] == value;
         }
 
         /// <summary>
@@ -1138,10 +1152,11 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            string suffix = string.Empty;
+            StringBuilder suffixBuilder = new StringBuilder();
             for (int i = words.Count - 1; i >= 0; i--)
             {
-                suffix = words[i] + suffix;
+                suffixBuilder.Insert(0, words[i]);
+                string suffix = suffixBuilder.ToString();
                 if (PiiNames.Any(name => string.Equals(suffix, name, StringComparison.Ordinal)))
                 {
                     return true;
@@ -1208,7 +1223,7 @@ namespace AnointedAutomation.Compliance
         private static List<string> MemberWords(string member)
         {
             List<string> words = new List<string>();
-            foreach (Match word in NameWordPattern.Matches(member))
+            foreach (Match word in NameWordPattern.ReadMatches(member))
             {
                 words.Add(word.Value.ToLowerInvariant());
             }
@@ -1752,14 +1767,14 @@ namespace AnointedAutomation.Compliance
             }
 
             bool colonIsNamedArgument = IsNamedArgumentLanguage(path);
-            foreach (int index in AssignedTruePattern.Matches(line).Select(match => match.Index))
+            foreach (int index in AssignedTruePattern.ReadMatches(line).Select(match => match.Index))
             {
                 if (colonIsNamedArgument && line[index] == ':')
                 {
                     continue;
                 }
 
-                if (RuntimeAssignmentTargetPattern.IsMatch(line.Substring(0, index)))
+                if (RuntimeAssignmentTargetPattern.CheckedIsMatch(line.Substring(0, index)))
                 {
                     continue;
                 }
@@ -1783,33 +1798,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The assigned name, or null when the line holds none.</returns>
         private static string? NameBeforeAssignment(string line, int index)
         {
-            int end = index - 1;
-            while (end >= 0 && char.IsWhiteSpace(line[end]))
-            {
-                end--;
-            }
-
-            if (end < 0)
-            {
-                return null;
-            }
-
-            // A property declaration puts its accessors between the name and the default.
-            while (end >= 0 && line[end] == '}')
-            {
-                int brace = line.LastIndexOf('{', end);
-                if (brace < 0)
-                {
-                    return null;
-                }
-
-                end = brace - 1;
-                while (end >= 0 && char.IsWhiteSpace(line[end]))
-                {
-                    end--;
-                }
-            }
-
+            int end = PreviousNameEnd(line, index);
             if (end < 0)
             {
                 return null;
@@ -1835,6 +1824,23 @@ namespace AnointedAutomation.Compliance
             }
 
             return start == end ? null : line.Substring(start + 1, end - start);
+        }
+
+        private static int PreviousNameEnd(string line, int index)
+        {
+            int end = SkipSpaces(line, index - 1);
+            // A property declaration puts its accessors between the name and the default.
+            while (end >= 0 && line[end] == '}')
+            {
+                int brace = line.LastIndexOf('{', end);
+                if (brace < 0)
+                {
+                    return -1;
+                }
+
+                end = SkipSpaces(line, brace - 1);
+            }
+            return end;
         }
 
         /// <summary>
@@ -1874,6 +1880,15 @@ namespace AnointedAutomation.Compliance
 
             Flush(segments, current);
             return segments;
+        }
+
+        private static int SkipSpaces(string line, int end)
+        {
+            while (end >= 0 && char.IsWhiteSpace(line[end]))
+            {
+                end--;
+            }
+            return end;
         }
     }
 
@@ -1932,7 +1947,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (ScannedFile file in Scan.Files)
             {
-                Match match = PrivacyUrlPattern.Match(file.Text);
+                Match match = PrivacyUrlPattern.CheckedMatch(file.Text);
                 if (!match.Success)
                 {
                     continue;

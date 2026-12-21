@@ -155,6 +155,25 @@ namespace AnointedAutomation.A11yAudit.Html
             }
         }
 
+        private void CloseImplicitly(string tagName)
+        {
+            if (string.Equals(tagName, "body", StringComparison.Ordinal))
+            {
+                CloseOpenElement("head");
+            }
+
+            if (BlockTags.Contains(tagName))
+            {
+                CloseOpenParagraph();
+            }
+
+            string? group;
+            if (SiblingGroups.TryGetValue(tagName, out group))
+            {
+                CloseOpenSibling(group);
+            }
+        }
+
         /// <summary>Closes the nearest open element with a tag, when one is open.</summary>
         /// <param name="tagName">The lower-case tag name.</param>
         private void CloseOpenElement(string tagName)
@@ -301,21 +320,7 @@ namespace AnointedAutomation.A11yAudit.Html
                 return;
             }
 
-            if (string.Equals(token.Name, "body", StringComparison.Ordinal))
-            {
-                CloseOpenElement("head");
-            }
-
-            if (BlockTags.Contains(token.Name))
-            {
-                CloseOpenParagraph();
-            }
-
-            string? group;
-            if (SiblingGroups.TryGetValue(token.Name, out group))
-            {
-                CloseOpenSibling(group);
-            }
+            CloseImplicitly(token.Name);
 
             bool foreign = string.Equals(token.Name, "svg", StringComparison.Ordinal)
                 || string.Equals(token.Name, "math", StringComparison.Ordinal)

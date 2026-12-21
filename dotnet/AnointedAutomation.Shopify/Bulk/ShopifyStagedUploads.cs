@@ -96,6 +96,17 @@ namespace AnointedAutomation.Shopify.Bulk
             {
                 throw new InvalidOperationException("stagedUploadsCreate returned a target without a url.");
             }
+            List<KeyValuePair<string, string>> parameters = ReadParameters(t, url);
+            return new ShopifyStagedTarget(url, Str(t, "resourceUrl"), parameters);
+        }
+
+        internal static string? Str(JsonElement obj, string name) =>
+            obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String
+                ? v.GetString()
+                : null;
+
+        private static List<KeyValuePair<string, string>> ReadParameters(JsonElement t, string url)
+        {
             List<KeyValuePair<string, string>> parameters = new List<KeyValuePair<string, string>>();
             if (t.TryGetProperty("parameters", out JsonElement ps) && ps.ValueKind == JsonValueKind.Array)
             {
@@ -115,13 +126,8 @@ namespace AnointedAutomation.Shopify.Bulk
                     parameters.Add(new KeyValuePair<string, string>(name, value));
                 }
             }
-            return new ShopifyStagedTarget(url, Str(t, "resourceUrl"), parameters);
+            return parameters;
         }
-
-        internal static string? Str(JsonElement obj, string name) =>
-            obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String
-                ? v.GetString()
-                : null;
 
         private static void Require(string value, string name)
         {

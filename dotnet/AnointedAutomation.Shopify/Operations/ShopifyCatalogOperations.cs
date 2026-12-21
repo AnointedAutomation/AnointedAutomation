@@ -49,6 +49,15 @@ namespace AnointedAutomation.Shopify.Operations
         [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         [Newtonsoft.Json.JsonProperty(Order = 0)]
         public ShopifyGraphQlRequest Request { get; }
+
+        internal T? Read(ShopifyGraphQlResponse response)
+        {
+            if (!response.TryGetData(out JsonElement data) || !data.TryGetProperty(Field, out JsonElement value))
+            {
+                throw new InvalidOperationException("The answer has no data." + Field + ".");
+            }
+            return ShopifyGraphQlJson.Read<T>(value);
+        }
     }
 
     /// <summary>One metafieldsSet entry.</summary>
@@ -283,11 +292,7 @@ namespace AnointedAutomation.Shopify.Operations
                 return ShopifyGraphQlJson.Read<T>(payload);
             }
             ShopifyGraphQlResponse response = await client.QueryAsync(operation.Request, cancellationToken).ConfigureAwait(false);
-            if (!response.TryGetData(out JsonElement data) || !data.TryGetProperty(operation.Field, out JsonElement value))
-            {
-                throw new InvalidOperationException("The answer has no data." + operation.Field + ".");
-            }
-            return ShopifyGraphQlJson.Read<T>(value);
+            return operation.Read(response);
         }
 
         /// <summary>Stock an inventory item at a location. Use a key from <see cref="ShopifyIdempotency"/> (the same key

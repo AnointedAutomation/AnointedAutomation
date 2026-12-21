@@ -67,35 +67,40 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                     continue;
                 }
 
-                for (int j = 0; j < campaign.AdGroups.Count; j++)
-                {
-                    AdGroupData adGroup = campaign.AdGroups[j];
-                    if (!adGroup.isEnabled)
-                    {
-                        continue;
-                    }
-
-                    int enabled = adGroup.EnabledAdCount();
-                    if (enabled >= 2)
-                    {
-                        continue;
-                    }
-                    if (_treatRsaAsSatisfying && adGroup.HasEnabledResponsiveSearchAd)
-                    {
-                        continue;
-                    }
-
-                    string subject = campaign.Name + " / " + adGroup.Name;
-                    string message = "Ad group '" + subject + "' has "
-                        + enabled.ToString(CultureInfo.InvariantCulture)
-                        + " enabled ad(s). Older program guidance asked for at least 2; the compliance guide text verified "
-                        + verifiedOn + " does not list it, so treat this as a risk, not a confirmed violation. Add a second"
-                        + " ad, or a responsive search ad.";
-                    findings.Add(Finding(AdGrantSeverity.Warning, message, subject));
-                }
+                CheckAdGroups(campaign, verifiedOn, findings);
             }
 
             return findings.AsReadOnly();
+        }
+
+        private void CheckAdGroups(CampaignData campaign, string verifiedOn, List<AdGrantsFinding> findings)
+        {
+            for (int j = 0; j < campaign.AdGroups.Count; j++)
+            {
+                AdGroupData adGroup = campaign.AdGroups[j];
+                if (!adGroup.isEnabled)
+                {
+                    continue;
+                }
+
+                int enabled = adGroup.EnabledAdCount();
+                if (enabled >= 2)
+                {
+                    continue;
+                }
+                if (_treatRsaAsSatisfying && adGroup.HasEnabledResponsiveSearchAd)
+                {
+                    continue;
+                }
+
+                string subject = campaign.Name + " / " + adGroup.Name;
+                string message = "Ad group '" + subject + "' has "
+                    + enabled.ToString(CultureInfo.InvariantCulture)
+                    + " enabled ad(s). Older program guidance asked for at least 2; the compliance guide text verified "
+                    + verifiedOn + " does not list it, so treat this as a risk, not a confirmed violation. Add a second"
+                    + " ad, or a responsive search ad.";
+                findings.Add(Finding(AdGrantSeverity.Warning, message, subject));
+            }
         }
     }
 }

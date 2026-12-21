@@ -11,7 +11,7 @@ namespace AnointedAutomation.GrantKit.Templates
     /// Turns a <see cref="TemplateNode"/> tree into a <see cref="ReportTemplate"/>. Every rule is checked here, before a
     /// model constructor runs, so the error names the cause and carries the file position.
     /// </summary>
-    internal sealed class TemplateBuilder
+    internal static class TemplateBuilder
     {
         private const string FieldPrefix = "Field '";
 
@@ -33,17 +33,12 @@ namespace AnointedAutomation.GrantKit.Templates
 
         private static readonly string[] TemplateKeys = { "schemaVersion", "id", "name", "sections" };
 
-        /// <summary>Creates a builder.</summary>
-        internal TemplateBuilder()
-        {
-        }
-
         /// <summary>Validates a template tree and builds the model.</summary>
         /// <param name="root">The root node of one template file. Not null.</param>
         /// <returns>The validated template.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="root"/> is null.</exception>
         /// <exception cref="GrantKitFormatException">The tree breaks a template rule.</exception>
-        internal ReportTemplate Build(TemplateNode root)
+        internal static ReportTemplate Build(TemplateNode root)
         {
             if (root == null)
             {
@@ -101,7 +96,7 @@ namespace AnointedAutomation.GrantKit.Templates
             throw Fail(node, what + " must be true or false, not '" + value + "'.");
         }
 
-        private TemplateField BuildField(TemplateNode node, HashSet<string> fieldIds)
+        private static TemplateField BuildField(TemplateNode node, HashSet<string> fieldIds)
         {
             RequireKind(node, TemplateNodeKind.Mapping, "A template field");
             RequireKnownKeys(node, FieldKeys, "field key");
@@ -126,6 +121,69 @@ namespace AnointedAutomation.GrantKit.Templates
             TemplateNode requiredNode = Require(node, "required", FieldPrefix + id + "' needs required; write true or false.");
             bool required = Boolean(requiredNode, FieldPrefix + id + "' required");
 
+            (string? sourcePath, string? bankTag) = BuildSource(node, id);
+            string? transform = BuildTransform(node, id, bankTag);
+
+            Limit? limit = null;
+            TemplateNode? limitNode = Present(node, "limit");
+            if (limitNode != null)
+            {
+                limit = BuildLimit(limitNode, id);
+            }
+            return new TemplateField(id, label, type, required, (sourcePath, bankTag, transform), limit);
+        }
+
+        private static Limit BuildLimit(TemplateNode node, string fieldId)
+        {
+            RequireKind(node, TemplateNodeKind.Mapping, "The limit of field '" + fieldId + "'");
+            RequireKnownKeys(node, LimitKeys, "limit key");
+
+            TemplateNode maxNode = Require(node, "max", FieldPrefix + fieldId + "' limit needs max.");
+            int max = Integer(maxNode, "The limit max");
+            if (max < 1)
+            {
+                throw Fail(
+                    maxNode,
+                    "The limit max must be 1 or more, not " + max.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+
+            TemplateNode unitNode = Require(node, "unit", FieldPrefix + fieldId + "' limit needs unit.");
+            LimitUnit unit = UnitOf(unitNode, fieldId);
+            return new Limit(max, unit);
+        }
+
+        private static TemplateSection BuildSection(TemplateNode node, HashSet<string> fieldIds)
+        {
+            RequireKind(node, TemplateNodeKind.Mapping, "A template section");
+            RequireKnownKeys(node, SectionKeys, "section key");
+
+            TemplateNode idNode = Require(node, "id", "A template section needs an id.");
+            string id = Text(idNode, "The section id");
+            if (!IdRules.IsValid(id))
+            {
+                throw Fail(idNode, "Template section id '" + id + "' must match " + IdRules.DisplayPattern + ".");
+            }
+
+            TemplateNode titleNode = Require(node, "title", "Section '" + id + "' needs a title.");
+            string title = Text(titleNode, "The title of section '" + id + "'");
+
+            TemplateNode fieldsNode = Require(node, "fields", "Section '" + id + "' needs fields.");
+            RequireKind(fieldsNode, TemplateNodeKind.Sequence, "The fields of section '" + id + "'");
+            if (fieldsNode.Items.Count == 0)
+            {
+                throw Fail(fieldsNode, "Section '" + id + "' needs at least one field.");
+            }
+
+            List<TemplateField> fields = new List<TemplateField>(fieldsNode.Items.Count);
+            for (int i = 0; i < fieldsNode.Items.Count; i++)
+            {
+                fields.Add(BuildField(fieldsNode.Items[i], fieldIds));
+            }
+            return new TemplateSection(id, title, fields);
+        }
+
+        private static (string? Source, string? Tag) BuildSource(TemplateNode node, string id)
+        {
             string? sourcePath = null;
             TemplateNode? sourceNode = Present(node, "source");
             if (sourceNode != null)
@@ -159,13 +217,17 @@ namespace AnointedAutomation.GrantKit.Templates
             {
                 throw Fail(node, FieldPrefix + id + "' has neither source nor bankTag; keep exactly one.");
             }
+            return (sourcePath, bankTag);
+        }
 
+        private static string? BuildTransform(TemplateNode node, string id, string? bankTag)
+        {
             string? transform = null;
             TemplateNode? transformNode = Present(node, "transform");
             if (transformNode != null)
             {
                 transform = Text(transformNode, FieldPrefix + id + "' transform");
-                if (hasTag)
+                if (bankTag != null)
                 {
                     throw Fail(
                         transformNode,
@@ -180,63 +242,7 @@ namespace AnointedAutomation.GrantKit.Templates
                         FieldPrefix + id + "' has transform '" + transform + "': " + transformError);
                 }
             }
-
-            Limit? limit = null;
-            TemplateNode? limitNode = Present(node, "limit");
-            if (limitNode != null)
-            {
-                limit = BuildLimit(limitNode, id);
-            }
-            return new TemplateField(id, label, type, required, sourcePath, bankTag, transform, limit);
-        }
-
-        private static Limit BuildLimit(TemplateNode node, string fieldId)
-        {
-            RequireKind(node, TemplateNodeKind.Mapping, "The limit of field '" + fieldId + "'");
-            RequireKnownKeys(node, LimitKeys, "limit key");
-
-            TemplateNode maxNode = Require(node, "max", FieldPrefix + fieldId + "' limit needs max.");
-            int max = Integer(maxNode, "The limit max");
-            if (max < 1)
-            {
-                throw Fail(
-                    maxNode,
-                    "The limit max must be 1 or more, not " + max.ToString(CultureInfo.InvariantCulture) + ".");
-            }
-
-            TemplateNode unitNode = Require(node, "unit", FieldPrefix + fieldId + "' limit needs unit.");
-            LimitUnit unit = UnitOf(unitNode, fieldId);
-            return new Limit(max, unit);
-        }
-
-        private TemplateSection BuildSection(TemplateNode node, HashSet<string> fieldIds)
-        {
-            RequireKind(node, TemplateNodeKind.Mapping, "A template section");
-            RequireKnownKeys(node, SectionKeys, "section key");
-
-            TemplateNode idNode = Require(node, "id", "A template section needs an id.");
-            string id = Text(idNode, "The section id");
-            if (!IdRules.IsValid(id))
-            {
-                throw Fail(idNode, "Template section id '" + id + "' must match " + IdRules.DisplayPattern + ".");
-            }
-
-            TemplateNode titleNode = Require(node, "title", "Section '" + id + "' needs a title.");
-            string title = Text(titleNode, "The title of section '" + id + "'");
-
-            TemplateNode fieldsNode = Require(node, "fields", "Section '" + id + "' needs fields.");
-            RequireKind(fieldsNode, TemplateNodeKind.Sequence, "The fields of section '" + id + "'");
-            if (fieldsNode.Items.Count == 0)
-            {
-                throw Fail(fieldsNode, "Section '" + id + "' needs at least one field.");
-            }
-
-            List<TemplateField> fields = new List<TemplateField>(fieldsNode.Items.Count);
-            for (int i = 0; i < fieldsNode.Items.Count; i++)
-            {
-                fields.Add(BuildField(fieldsNode.Items[i], fieldIds));
-            }
-            return new TemplateSection(id, title, fields);
+            return transform;
         }
 
         private static GrantKitFormatException Fail(TemplateNode node, string message)

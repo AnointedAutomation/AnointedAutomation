@@ -100,20 +100,10 @@ namespace AnointedAutomation.DonationReceipts.Receipts
             return new Receipt(
                 receiptNumber,
                 issuedOn,
-                organization.LegalName,
-                organization.Ein,
-                organization.SignerName,
-                organization.SignerTitle,
-                donor.Id,
-                donor.DisplayName,
-                gift.Id,
-                gift.Date,
-                gift.AmountMinor,
-                rules.NonCashDescription,
-                rules.Acknowledgment,
-                path,
-                statement,
-                quidProQuoResult,
+                organization,
+                donor,
+                gift,
+                (rules, path, statement, quidProQuoResult),
                 findings);
         }
 

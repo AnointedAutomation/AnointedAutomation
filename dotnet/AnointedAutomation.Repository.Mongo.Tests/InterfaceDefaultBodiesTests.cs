@@ -133,8 +133,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task EveryDefault_HonoursACancelledToken()
         {
             string coll = await SeedAsync(Doc("x", 1));
-            CancellationTokenSource source = new CancellationTokenSource();
-            source.Cancel();
+            using CancellationTokenSource source = new CancellationTokenSource();
+            await source.CancelAsync();
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _helper.CountAsync(coll, ByName("x"), source.Token));
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _helper.GetSingleAsync(coll, ByName("x"), source.Token));
@@ -177,7 +177,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             TestDoc? claimed = await _helper.FindOneAndUpdateAsync(coll, ByName("x"), Builders<TestDoc>.Update.Set(d => d.Name, "claimed"), options, CancellationToken.None);
 
             Assert.NotNull(claimed);
-            Assert.Equal(1, claimed!.Value);
+            Assert.Equal(1, claimed.Value);
             Assert.Equal("claimed", claimed.Name);
         }
 

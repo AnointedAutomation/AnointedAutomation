@@ -318,11 +318,8 @@ namespace AnointedAutomation.Compliance
                 using StringReader reader = new StringReader(text);
                 using XmlReader xml = XmlReader.Create(reader, settings);
                 XDocument document = XDocument.Load(xml);
-                XElement? dictionary = document.Root == null
-                    ? null
-                    : string.Equals(document.Root.Name.LocalName, "dict", StringComparison.Ordinal)
-                        ? document.Root
-                        : document.Descendants().FirstOrDefault(element => string.Equals(element.Name.LocalName, "dict", StringComparison.Ordinal));
+                XElement? dictionary = document.Descendants().FirstOrDefault(
+                    element => string.Equals(element.Name.LocalName, "dict", StringComparison.Ordinal));
 
                 if (dictionary != null)
                 {
@@ -931,12 +928,12 @@ namespace AnointedAutomation.Compliance
             Regex spaced = new Regex(@"targetSdk(?:Version)?\s+(\d+)", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
             foreach (string content in DependencyFiles().Select(file => file.Text))
             {
-                foreach (Match match in equals.Matches(content))
+                foreach (Match match in equals.ReadMatches(content))
                 {
                     target = Higher(target, match);
                 }
 
-                foreach (Match match in spaced.Matches(content))
+                foreach (Match match in spaced.ReadMatches(content))
                 {
                     target = Higher(target, match);
                 }

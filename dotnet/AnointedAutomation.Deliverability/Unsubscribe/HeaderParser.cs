@@ -55,17 +55,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     value.Clear();
                 }
 
-                int colon = line.IndexOf(':');
-                if (colon <= 0)
-                {
-                    throw new ArgumentException("The header block has a line that is not a header: " + line, nameof(raw));
-                }
-                name = line.Substring(0, colon).Trim();
-                if (name.Length == 0)
-                {
-                    throw new ArgumentException("The header block has a header with no name.", nameof(raw));
-                }
-                value.Append(line.Substring(colon + 1).Trim());
+                name = ReadHeader(line, value, nameof(raw));
             }
 
             if (name != null)
@@ -73,6 +63,22 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                 headers.Add(new KeyValuePair<string, string>(name, value.ToString().Trim()));
             }
             return headers;
+        }
+
+        private static string ReadHeader(string line, StringBuilder value, string parameterName)
+        {
+            int colon = line.IndexOf(':');
+            if (colon <= 0)
+            {
+                throw new ArgumentException("The header block has a line that is not a header: " + line, parameterName);
+            }
+            string name = line.Substring(0, colon).Trim();
+            if (name.Length == 0)
+            {
+                throw new ArgumentException("The header block has a header with no name.", parameterName);
+            }
+            value.Append(line.Substring(colon + 1).Trim());
+            return name;
         }
     }
 }

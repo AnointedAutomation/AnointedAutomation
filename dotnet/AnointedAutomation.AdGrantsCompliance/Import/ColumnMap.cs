@@ -20,61 +20,16 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
         private const string ImpressionsColumn = "Impr.";
         private const string StatusColumn = "Status";
 
-        private static readonly IReadOnlyDictionary<string, string> CampaignColumns = Map(
-            CampaignColumn,
-            "Campaign status",
-            "Campaign type");
-
-        private static readonly IReadOnlyDictionary<string, string> AdGroupColumns = Map(
-            CampaignColumn,
-            AdGroupColumn,
-            "Ad group status");
-
         private static readonly IReadOnlyDictionary<string, string> AdColumns = Map(
             CampaignColumn,
             AdGroupColumn,
             "Ad type",
             "Ad status");
 
-        private static readonly IReadOnlyDictionary<string, string> KeywordColumns = Map(
+        private static readonly IReadOnlyDictionary<string, string> AdGroupColumns = Map(
             CampaignColumn,
             AdGroupColumn,
-            "Keyword",
-            "Match type",
-            "Keyword status",
-            "Quality Score",
-            ImpressionsColumn,
-            ClicksColumn);
-
-        private static readonly IReadOnlyDictionary<string, string> SitelinkAssetColumns = Map(
-            "Sitelink text",
-            "Final URL",
-            StatusColumn,
-            CampaignColumn);
-
-        private static readonly IReadOnlyDictionary<string, string> ConversionColumns = Map(
-            "Conversion action",
-            "Category",
-            "Type",
-            StatusColumn,
-            "Include in \"Conversions\"");
-
-        private static readonly IReadOnlyDictionary<string, string> MonthlyAccountStatsColumns = Map(
-            "Month",
-            ImpressionsColumn,
-            ClicksColumn,
-            "Conversions",
-            CampaignColumn);
-
-        private static readonly IReadOnlyDictionary<string, string> LocationColumns = Map(
-            CampaignColumn,
-            "Location",
-            "Targeting");
-
-        private static readonly IReadOnlyList<string> CampaignRequired = RequiredList(
-            CampaignColumn,
-            "Campaign status",
-            "Campaign type");
+            "Ad group status");
 
         private static readonly IReadOnlyList<string> AdGroupRequired = RequiredList(
             CampaignColumn,
@@ -87,6 +42,40 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             "Ad type",
             "Ad status");
 
+        private static readonly IReadOnlyDictionary<string, string> CampaignColumns = Map(
+            CampaignColumn,
+            "Campaign status",
+            "Campaign type");
+
+        private static readonly IReadOnlyList<string> CampaignRequired = RequiredList(
+            CampaignColumn,
+            "Campaign status",
+            "Campaign type");
+
+        private static readonly IReadOnlyDictionary<string, string> ConversionColumns = Map(
+            "Conversion action",
+            "Category",
+            "Type",
+            StatusColumn,
+            "Include in \"Conversions\"");
+
+        private static readonly IReadOnlyList<string> ConversionRequired = RequiredList(
+            "Conversion action",
+            "Category",
+            "Type",
+            StatusColumn,
+            "Include in \"Conversions\"");
+
+        private static readonly IReadOnlyDictionary<string, string> KeywordColumns = Map(
+            CampaignColumn,
+            AdGroupColumn,
+            "Keyword",
+            "Match type",
+            "Keyword status",
+            "Quality Score",
+            ImpressionsColumn,
+            ClicksColumn);
+
         private static readonly IReadOnlyList<string> KeywordRequired = RequiredList(
             CampaignColumn,
             AdGroupColumn,
@@ -97,17 +86,21 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             ImpressionsColumn,
             ClicksColumn);
 
-        private static readonly IReadOnlyList<string> SitelinkAssetRequired = RequiredList(
-            "Sitelink text",
-            "Final URL",
-            StatusColumn);
+        private static readonly IReadOnlyDictionary<string, string> LocationColumns = Map(
+            CampaignColumn,
+            "Location",
+            "Targeting");
 
-        private static readonly IReadOnlyList<string> ConversionRequired = RequiredList(
-            "Conversion action",
-            "Category",
-            "Type",
-            StatusColumn,
-            "Include in \"Conversions\"");
+        private static readonly IReadOnlyList<string> LocationRequired = RequiredList(
+            CampaignColumn,
+            "Location");
+
+        private static readonly IReadOnlyDictionary<string, string> MonthlyAccountStatsColumns = Map(
+            "Month",
+            ImpressionsColumn,
+            ClicksColumn,
+            "Conversions",
+            CampaignColumn);
 
         private static readonly IReadOnlyList<string> MonthlyAccountStatsRequired = RequiredList(
             "Month",
@@ -115,9 +108,16 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             ClicksColumn,
             "Conversions");
 
-        private static readonly IReadOnlyList<string> LocationRequired = RequiredList(
-            CampaignColumn,
-            "Location");
+        private static readonly IReadOnlyDictionary<string, string> SitelinkAssetColumns = Map(
+            "Sitelink text",
+            "Final URL",
+            StatusColumn,
+            CampaignColumn);
+
+        private static readonly IReadOnlyList<string> SitelinkAssetRequired = RequiredList(
+            "Sitelink text",
+            "Final URL",
+            StatusColumn);
 
         /// <summary>The canonical column names of a report and the English header text of each.</summary>
         /// <param name="report">The report. <see cref="ReportType.None"/> is rejected.</param>

@@ -13,7 +13,7 @@ namespace AnointedAutomation.Concepts
     /// This puts the moral nature of an act on the concept itself, once, instead of scattering it
     /// across string lists inside each facet.
     /// </summary>
-    public abstract class MoralConcept : Concept
+    public abstract class MoralConcept : IConcept
     {
         /// <summary>
         /// How heinous this concept is, and so how much disorder it unleashes into reality when it is
@@ -28,6 +28,9 @@ namespace AnointedAutomation.Concepts
                 return Gravity.None;
             }
         }
+
+        /// <inheritdoc/>
+        public abstract string Name { get; }
 
         /// <summary>
         /// How much this concept restores the order that sin has broken, from 0.0 (none) to 1.0 (full).

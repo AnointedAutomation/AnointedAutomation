@@ -246,14 +246,14 @@ namespace AnointedAutomation.Compliance
             }
 
             string code = StripStringLiterals(line);
-            MatchCollection arguments = SecretArgument.Matches(code);
+            IReadOnlyList<Match> arguments = new List<Match>(SecretArgument.ReadMatches(code));
             if (arguments.Count == 0)
             {
                 return false;
             }
 
             int parametersEnd = -1;
-            Match declaration = DeclarationPattern.Match(code);
+            Match declaration = DeclarationPattern.CheckedMatch(code);
             if (declaration.Success)
             {
                 Group parameters = declaration.Groups["parameters"];
@@ -341,6 +341,12 @@ namespace AnointedAutomation.Compliance
             return line.Length - 1;
         }
 
+        private static bool HasPrefix(string line, int i, char marker, char other)
+        {
+            return (i > 0 && line[i - 1] == marker)
+                || (i > 1 && line[i - 1] == other && line[i - 2] == marker);
+        }
+
         /// <summary>
         /// Walks the calls that enclose an argument from the innermost outwards and stops at the first call whose name
         /// decides the answer: a log call writes the value and a safe call removes it. A call whose name is neither is
@@ -394,6 +400,54 @@ namespace AnointedAutomation.Compliance
             return false;
         }
 
+        private static int ReadHole(string line, int i, StringBuilder kept)
+        {
+            if (i + 1 < line.Length && line[i + 1] == '{')
+            {
+                return i + 2;
+            }
+
+            int holeEnd = ClosingBrace(line, i);
+            kept.Append('(');
+            int holeLength = holeEnd - i - 1;
+            if (holeLength > 0)
+            {
+                kept.Append(line, i + 1, holeLength);
+            }
+
+            kept.Append(')');
+            return holeEnd + 1;
+        }
+
+        private static int ReadLiteral(string line, int i, StringBuilder kept)
+        {
+            bool verbatim = HasPrefix(line, i, '@', '$');
+            bool interpolated = HasPrefix(line, i, '$', '@');
+
+            kept.Append('"');
+            i++;
+            while (i < line.Length)
+            {
+                char c = line[i];
+                if (!verbatim && c == '\\')
+                {
+                    i += 2;
+                    continue;
+                }
+                if (c == '"')
+                {
+                    if (verbatim && i + 1 < line.Length && line[i + 1] == '"')
+                    {
+                        i += 2;
+                        continue;
+                    }
+                    return i + 1;
+                }
+                i = interpolated && c == '{' ? ReadHole(line, i, kept) : i + 1;
+            }
+            return i;
+        }
+
         /// <summary>
         /// Replaces the content of every string literal with nothing, keeping the interpolation holes as a parenthesised
         /// expression. The word <c>password</c> in a message is then gone, while <c>{password}</c> still reads as an
@@ -423,66 +477,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                bool verbatim = (i > 0 && line[i - 1] == '@') || (i > 1 && line[i - 1] == '$' && line[i - 2] == '@');
-                bool interpolated = (i > 0 && line[i - 1] == '$') || (i > 1 && line[i - 1] == '@' && line[i - 2] == '$');
-
-                kept.Append('"');
-                i++;
-                while (i < line.Length)
-                {
-                    char c = line[i];
-                    if (verbatim)
-                    {
-                        if (c == '"')
-                        {
-                            if (i + 1 < line.Length && line[i + 1] == '"')
-                            {
-                                i += 2;
-                                continue;
-                            }
-
-                            i++;
-                            break;
-                        }
-                    }
-                    else
-                    {
-                        if (c == '\\')
-                        {
-                            i += 2;
-                            continue;
-                        }
-
-                        if (c == '"')
-                        {
-                            i++;
-                            break;
-                        }
-                    }
-
-                    if (!interpolated || c != '{')
-                    {
-                        i++;
-                        continue;
-                    }
-
-                    if (i + 1 < line.Length && line[i + 1] == '{')
-                    {
-                        i += 2;
-                        continue;
-                    }
-
-                    int holeEnd = ClosingBrace(line, i);
-                    kept.Append('(');
-                    int holeLength = holeEnd - i - 1;
-                    if (holeLength > 0)
-                    {
-                        kept.Append(line, i + 1, holeLength);
-                    }
-
-                    kept.Append(')');
-                    i = holeEnd + 1;
-                }
+                i = ReadLiteral(line, i, kept);
             }
 
             return kept.ToString();
@@ -775,39 +770,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            int reported = 0;
-            foreach (ScannedFile file in Scan.CodeFiles())
-            {
-                if (IsTestSource(file.Path))
-                {
-                    continue;
-                }
-
-                string[] lines = file.Text.Split('\n');
-                for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
-                {
-                    string trimmed = lines[i].Trim();
-                    if (trimmed.StartsWith("//", StringComparison.Ordinal)
-                        || trimmed.StartsWith("*", StringComparison.Ordinal)
-                        || trimmed.StartsWith("#", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    if (!IsoPracticeMarkers.PlaintextCredentialComparison.IsMatch(lines[i]))
-                    {
-                        continue;
-                    }
-
-                    result.status = ControlStatus.Fail;
-                    result.Findings.Add(InFile(
-                        file.Path,
-                        i + 1,
-                        FindingSeverity.Critical,
-                        "A credential is compared as plain text, so the stored value is readable and the comparison leaks its length; store and verify a key derivation function instead."));
-                    reported++;
-                }
-            }
+            CheckComparisons(result);
 
             if (result.Findings.Count > 0)
             {
@@ -833,6 +796,40 @@ namespace AnointedAutomation.Compliance
                 authentication.LineOf(authenticationToken),
                 FindingSeverity.Medium,
                 "Authentication is configured but no strong-authentication marker (PKCE, MFA, TOTP, WebAuthn or a key derivation function) was found."));
+        }
+
+        private void CheckComparisons(ControlResult result)
+        {
+            int reported = 0;
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
+                string[] lines = file.Text.Split('\n');
+                for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
+                {
+                    if (IsCodeComment(lines[i]))
+                    {
+                        continue;
+                    }
+
+                    if (!IsoPracticeMarkers.PlaintextCredentialComparison.CheckedIsMatch(lines[i]))
+                    {
+                        continue;
+                    }
+
+                    result.status = ControlStatus.Fail;
+                    result.Findings.Add(InFile(
+                        file.Path,
+                        i + 1,
+                        FindingSeverity.Critical,
+                        "A credential is compared as plain text, so the stored value is readable and the comparison leaks its length; store and verify a key derivation function instead."));
+                    reported++;
+                }
+            }
         }
 
         /// <summary>
@@ -890,6 +887,25 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
+            CheckDefaults(result);
+
+            if (result.Findings.Count > 0)
+            {
+                return;
+            }
+
+            ScannedFile? configuration = FindConfiguration();
+            if (configuration != null)
+            {
+                Pass(result, "A configuration baseline is committed and carries no insecure default.", configuration.Path, 1);
+                return;
+            }
+
+            NotApplicable(result, "The checkout declares no configuration file, so configuration management does not apply to its code.");
+        }
+
+        private void CheckDefaults(ControlResult result)
+        {
             int reported = 0;
             foreach (ScannedFile file in Scan.CodeOrConfigFiles())
             {
@@ -907,16 +923,12 @@ namespace AnointedAutomation.Compliance
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
-                    string trimmed = lines[i].Trim();
-                    if (trimmed.StartsWith("//", StringComparison.Ordinal)
-                        || trimmed.StartsWith("#", StringComparison.Ordinal)
-                        || trimmed.StartsWith("*", StringComparison.Ordinal)
-                        || trimmed.StartsWith("<!--", StringComparison.Ordinal))
+                    if (IsComment(lines[i]))
                     {
                         continue;
                     }
 
-                    if (!insecureDefault.IsMatch(lines[i]))
+                    if (!insecureDefault.CheckedIsMatch(lines[i]))
                     {
                         continue;
                     }
@@ -930,20 +942,6 @@ namespace AnointedAutomation.Compliance
                     reported++;
                 }
             }
-
-            if (result.Findings.Count > 0)
-            {
-                return;
-            }
-
-            ScannedFile? configuration = FindConfiguration();
-            if (configuration != null)
-            {
-                Pass(result, "A configuration baseline is committed and carries no insecure default.", configuration.Path, 1);
-                return;
-            }
-
-            NotApplicable(result, "The checkout declares no configuration file, so configuration management does not apply to its code.");
         }
 
         /// <summary>
@@ -1011,10 +1009,7 @@ namespace AnointedAutomation.Compliance
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
-                    string trimmed = lines[i].Trim();
-                    if (trimmed.StartsWith("//", StringComparison.Ordinal)
-                        || trimmed.StartsWith("*", StringComparison.Ordinal)
-                        || trimmed.StartsWith("#", StringComparison.Ordinal))
+                    if (IsCodeComment(lines[i]))
                     {
                         continue;
                     }
@@ -1286,7 +1281,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line uses one of them.</returns>
         private static bool MatchesDangerousPattern(string line)
         {
-            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.IsMatch(line));
+            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.CheckedIsMatch(line));
         }
     }
 
@@ -1379,6 +1374,16 @@ namespace AnointedAutomation.Compliance
                 }
             }
 
+            if (HasDangerousCode(result))
+            {
+                return;
+            }
+
+            Pass(result, "The secure development life cycle runs security testing, states its security requirements and enforces secure coding.", scanner.Path, Math.Max(1, scanner.LineOf(scannerToken)));
+        }
+
+        private bool HasDangerousCode(ControlResult result)
+        {
             foreach (ScannedFile file in Scan.CodeFiles())
             {
                 if (IsTestSource(file.Path))
@@ -1401,12 +1406,11 @@ namespace AnointedAutomation.Compliance
                             i + 1,
                             FindingSeverity.High,
                             "The secure development life cycle does not enforce secure coding: a dangerous pattern is used in the source."));
-                        return;
+                        return true;
                     }
                 }
             }
-
-            Pass(result, "The secure development life cycle runs security testing, states its security requirements and enforces secure coding.", scanner.Path, Math.Max(1, scanner.LineOf(scannerToken)));
+            return false;
         }
 
         /// <summary>
@@ -1416,7 +1420,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line uses one of them.</returns>
         private static bool MatchesDangerous(string line)
         {
-            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.IsMatch(line));
+            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.CheckedIsMatch(line));
         }
     }
 }

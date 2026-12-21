@@ -19,13 +19,6 @@ namespace AnointedAutomation.Optimization.Logging
         [ThreadStatic]
         private static bool _reporting;
 
-        internal static bool CanRecover(Exception error)
-        {
-            return !typeof(OutOfMemoryException).IsAssignableFrom(error.GetType())
-                && !typeof(StackOverflowException).IsAssignableFrom(error.GetType())
-                && !typeof(AccessViolationException).IsAssignableFrom(error.GetType());
-        }
-
         /// <summary>
         /// Writes a pipeline failure to the log at Warning with the full exception, or to <see cref="Console.Error"/> when
         /// this thread is already reporting one. Never throws.

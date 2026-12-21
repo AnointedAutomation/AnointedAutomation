@@ -241,20 +241,7 @@ namespace AnointedAutomation.Compliance
                 Add(Signal(PreciseLocation, Functionality, true, false));
             }
 
-            if (scan.CodeContainsAny("AVCaptureSession", "AVCaptureDevice", "UIImagePickerController", "CameraX", "CameraManager"))
-            {
-                Add(Signal(PhotosOrVideos, Functionality, true, false));
-            }
-
-            if (scan.CodeContainsAny("AVAudioRecorder", "AVAudioEngine", "AudioRecord", "MediaRecorder", "getUserMedia"))
-            {
-                Add(Signal(AudioData, Functionality, true, false));
-            }
-
-            if (scan.CodeContainsAny("PHPhotoLibrary", "PHPickerViewController", "MediaStore.Images", "PickVisualMedia"))
-            {
-                Add(Signal(PhotosOrVideos, Functionality, true, false));
-            }
+            AddMediaData(scan);
 
             if (scan.CodeContainsAny("CNContactStore", "ContactsContract"))
             {
@@ -284,6 +271,24 @@ namespace AnointedAutomation.Compliance
             if (scan.CodeContainsAny("identifierForVendor", "Settings.Secure.ANDROID_ID", "getAndroidId"))
             {
                 Add(Signal(DeviceId, AnalyticsPurpose, true, false));
+            }
+        }
+
+        private void AddMediaData(MobileProjectScan scan)
+        {
+            if (scan.CodeContainsAny("AVCaptureSession", "AVCaptureDevice", "UIImagePickerController", "CameraX", "CameraManager"))
+            {
+                Add(Signal(PhotosOrVideos, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("AVAudioRecorder", "AVAudioEngine", "AudioRecord", "MediaRecorder", "getUserMedia"))
+            {
+                Add(Signal(AudioData, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("PHPhotoLibrary", "PHPickerViewController", "MediaStore.Images", "PickVisualMedia"))
+            {
+                Add(Signal(PhotosOrVideos, Functionality, true, false));
             }
         }
 

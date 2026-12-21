@@ -12,6 +12,10 @@ dotnet_diagnostic.AA0016.severity = error
 dotnet_diagnostic.AA0017.severity = error
 dotnet_diagnostic.AA0018.severity = error
 
+# Parameter count (AA0019 replaces Sonar S107). The package default is error; this repository adopts it as a warning
+# while the existing hits are worked off (listed in WarningsNotAsErrors in dotnet/Directory.Build.props, see ADOPTION.md).
+dotnet_diagnostic.AA0019.severity = warning
+
 # Naming (IDE1006), owner rule 2026-11-30: our own types follow the Anointed hybrid casing; only a type that
 # mirrors a third-party API keeps that API's names, and it does so through [JsonProperty] / [BsonElement] on a
 # PascalCase C# member, so the wire name never depends on the C# name.

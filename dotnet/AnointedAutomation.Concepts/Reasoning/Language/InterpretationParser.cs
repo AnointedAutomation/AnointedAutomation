@@ -14,14 +14,14 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
     /// from <see cref="PromptComposer.ReplySchema"/> (malformed JSON, a missing, extra or duplicate
     /// field, a truth outside true/false/unknown, a confidence outside 0..1, a scripture reference
     /// that does not parse or is out of chapter bounds, or a SinId not in <see cref="SinCatalog"/>)
-    /// rejects the whole reply with <see cref="InterpretationRejected"/>, logged in full. A reply is
+    /// rejects the whole reply with <see cref="InterpretationRejectedException"/>, logged in full. A reply is
     /// never patched.
     /// </summary>
-    public sealed class InterpretationParser
+    public static class InterpretationParser
     {
-        private static readonly string[] RootFields = { "classification", "truth", "confidence", "explanation", "scripture", "sinIds", "assertions" };
-        private static readonly string[] ConceptFields = { "kind", "id" };
         private static readonly string[] AssertionFields = { "subject", "relation", "object" };
+
+        private static readonly string[] ConceptFields = { "kind", "id" };
 
         /// <summary>
         /// The concept kinds a reply may use; any other kind (including a different casing) is rejected.
@@ -37,13 +37,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             CanonFacts.CharacterKind,
         });
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="InterpretationParser"/> class. Every rejection is logged through
-        /// <see cref="LogMessage"/> at Error with the full reply.
-        /// </summary>
-        public InterpretationParser()
-        {
-        }
+        private static readonly string[] RootFields = { "classification", "truth", "confidence", "explanation", "scripture", "sinIds", "assertions" };
 
         /// <summary>
         /// Parses a reply.
@@ -52,14 +46,14 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         /// <param name="promptId">The prompt id the reply answers, for the log.</param>
         /// <param name="model">The model name, for the log.</param>
         /// <returns>The validated interpretation.</returns>
-        /// <exception cref="InterpretationRejected">The reply is not a valid interpretation.</exception>
-        public Interpretation Parse(string reply, string promptId, string model)
+        /// <exception cref="InterpretationRejectedException">The reply is not a valid interpretation.</exception>
+        public static Interpretation Parse(string reply, string promptId, string model)
         {
             try
             {
                 return ParseStrict(reply);
             }
-            catch (InterpretationRejected ex)
+            catch (InterpretationRejectedException ex)
             {
                 LogMessage.Error($"Language reply rejected for prompt {promptId} from model {model}: {ex.Reason}. Reply: {reply}", ex);
                 throw;
@@ -95,15 +89,98 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
                 return TruthValue.Unknown;
             }
 
-            throw new InterpretationRejected("truth must be \"true\", \"false\" or \"unknown\", got \"" + text + "\".", reply, null);
+            throw new InterpretationRejectedException("truth must be \"true\", \"false\" or \"unknown\", got \"" + text + "\".", reply, null);
+        }
+
+        internal static JsonElement RequireArray(JsonElement element, string field, string reply)
+        {
+            JsonElement value = element.GetProperty(field);
+            if (value.ValueKind != JsonValueKind.Array)
+            {
+                throw new InterpretationRejectedException(field + " must be an array.", reply, null);
+            }
+
+            return value;
+        }
+
+        /// <summary>
+        /// Requires an object with exactly the given fields, each once.
+        /// </summary>
+        internal static void RequireExactFields(JsonElement element, string where, string[] fields, string reply)
+        {
+            if (element.ValueKind != JsonValueKind.Object)
+            {
+                throw new InterpretationRejectedException(where + " must be a JSON object.", reply, null);
+            }
+
+            HashSet<string> allowed = new HashSet<string>(fields, StringComparer.Ordinal);
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string propertyName in element.EnumerateObject().Select(property => property.Name))
+            {
+                if (!allowed.Contains(propertyName))
+                {
+                    throw new InterpretationRejectedException(where + " has unknown field '" + propertyName + "'.", reply, null);
+                }
+
+                if (!seen.Add(propertyName))
+                {
+                    throw new InterpretationRejectedException(where + " repeats field '" + propertyName + "'.", reply, null);
+                }
+            }
+
+            string? field = fields.FirstOrDefault(field => !seen.Contains(field));
+            if (!ReferenceEquals(field, null))
+            {
+                throw new InterpretationRejectedException(where + " is missing field '" + field + "'.", reply, null);
+            }
+        }
+
+        internal static string RequireString(JsonElement element, string field, string reply)
+        {
+            return RequireStringValue(element.GetProperty(field), field, reply);
+        }
+
+        internal static string RequireStringValue(JsonElement value, string where, string reply)
+        {
+            string? text = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+            if (text == null)
+            {
+                throw new InterpretationRejectedException(where + " must be a string.", reply, null);
+            }
+
+            return text;
+        }
+
+        /// <summary>
+        /// Resolves a SinId name that is catalogued and not omitted. Numeric or combined names are refused.
+        /// </summary>
+        /// <param name="name">The exact enum member name.</param>
+        /// <param name="sin">The sin when found.</param>
+        /// <returns>True when the name is a catalogued sin.</returns>
+        internal static bool TryCataloguedSin(string name, out SinId sin)
+        {
+            sin = default(SinId);
+            if (string.IsNullOrEmpty(name) || !char.IsLetter(name[0]) || !Enum.TryParse(name, false, out SinId parsed)
+                || !parsed.ToString().Equals(name, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (!SinCatalog.TryGet(parsed, out SinEntry? entry) || entry.IsOmitted)
+            {
+                return false;
+            }
+
+            sin = parsed;
+            return true;
         }
 
         /// <summary>
         /// Builds, logs and returns a rejection that wraps a lower-level parse error.
         /// </summary>
-        private static InterpretationRejected LogRejection(string reason, string reply, Exception inner, string promptId, string model)
+        private static InterpretationRejectedException LogRejection(string reason, string reply, Exception inner, string promptId, string model)
         {
-            InterpretationRejected rejected = new InterpretationRejected(reason, reply, inner);
+            InterpretationRejectedException rejected = new InterpretationRejectedException(reason, reply, inner);
             LogMessage.Error($"Language reply rejected for prompt {promptId} from model {model}: {reason}. Reply: {reply}", rejected);
             return rejected;
         }
@@ -112,7 +189,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         {
             if (string.IsNullOrWhiteSpace(reply))
             {
-                throw new InterpretationRejected("the reply is empty.", reply, null);
+                throw new InterpretationRejectedException("the reply is empty.", reply, null);
             }
 
             using (JsonDocument document = JsonDocument.Parse(reply))
@@ -128,17 +205,12 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
 
                 TruthValue truth = ReadTruth(RequireString(root, "truth", reply), reply);
 
-                JsonElement confidenceElement = root.GetProperty("confidence");
-                if (confidenceElement.ValueKind != JsonValueKind.Number || !confidenceElement.TryGetDouble(out double confidence)
-                    || !double.IsFinite(confidence) || confidence < 0.0 || confidence > 1.0)
-                {
-                    throw new InterpretationRejected("confidence must be a number from 0 to 1, got " + confidenceElement.GetRawText() + ".", reply, null);
-                }
+                double confidence = ReadConfidence(root, reply);
 
                 string explanation = RequireString(root, "explanation", reply);
                 if (string.IsNullOrWhiteSpace(explanation))
                 {
-                    throw new InterpretationRejected("explanation is blank.", reply, null);
+                    throw new InterpretationRejectedException("explanation is blank.", reply, null);
                 }
 
                 List<ScriptureReference> scripture = new List<ScriptureReference>();
@@ -167,65 +239,6 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             }
         }
 
-        internal static JsonElement RequireArray(JsonElement element, string field, string reply)
-        {
-            JsonElement value = element.GetProperty(field);
-            if (value.ValueKind != JsonValueKind.Array)
-            {
-                throw new InterpretationRejected(field + " must be an array.", reply, null);
-            }
-
-            return value;
-        }
-
-        /// <summary>
-        /// Requires an object with exactly the given fields, each once.
-        /// </summary>
-        internal static void RequireExactFields(JsonElement element, string where, string[] fields, string reply)
-        {
-            if (element.ValueKind != JsonValueKind.Object)
-            {
-                throw new InterpretationRejected(where + " must be a JSON object.", reply, null);
-            }
-
-            HashSet<string> allowed = new HashSet<string>(fields, StringComparer.Ordinal);
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string propertyName in element.EnumerateObject().Select(property => property.Name))
-            {
-                if (!allowed.Contains(propertyName))
-                {
-                    throw new InterpretationRejected(where + " has unknown field '" + propertyName + "'.", reply, null);
-                }
-
-                if (!seen.Add(propertyName))
-                {
-                    throw new InterpretationRejected(where + " repeats field '" + propertyName + "'.", reply, null);
-                }
-            }
-
-            string? field = fields.FirstOrDefault(field => !seen.Contains(field));
-            if (!ReferenceEquals(field, null))
-            {
-                throw new InterpretationRejected(where + " is missing field '" + field + "'.", reply, null);
-            }
-        }
-
-        internal static string RequireString(JsonElement element, string field, string reply)
-        {
-            return RequireStringValue(element.GetProperty(field), field, reply);
-        }
-
-        internal static string RequireStringValue(JsonElement value, string where, string reply)
-        {
-            string? text = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-            if (text == null)
-            {
-                throw new InterpretationRejected(where + " must be a string.", reply, null);
-            }
-
-            return text;
-        }
-
         private static ConceptRef ReadConcept(JsonElement element, string where, string reply)
         {
             RequireExactFields(element, where, ConceptFields, reply);
@@ -233,12 +246,12 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             string id = RequireString(element, "id", reply);
             if (string.IsNullOrWhiteSpace(kind) || string.IsNullOrWhiteSpace(id))
             {
-                throw new InterpretationRejected(where + " needs a kind and an id.", reply, null);
+                throw new InterpretationRejectedException(where + " needs a kind and an id.", reply, null);
             }
 
             if (!KnownKinds.Contains(kind))
             {
-                throw new InterpretationRejected(where + " has unknown kind '" + kind + "'.", reply, null);
+                throw new InterpretationRejectedException(where + " has unknown kind '" + kind + "'.", reply, null);
             }
 
             if (kind.Equals(ConceptRef.SinKind, StringComparison.Ordinal))
@@ -249,28 +262,15 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             return new ConceptRef(kind, id);
         }
 
-        /// <summary>
-        /// Resolves a SinId name that is catalogued and not omitted. Numeric or combined names are refused.
-        /// </summary>
-        /// <param name="name">The exact enum member name.</param>
-        /// <param name="sin">The sin when found.</param>
-        /// <returns>True when the name is a catalogued sin.</returns>
-        internal static bool TryCataloguedSin(string name, out SinId sin)
+        private static double ReadConfidence(JsonElement root, string reply)
         {
-            sin = default(SinId);
-            if (string.IsNullOrEmpty(name) || !char.IsLetter(name[0]) || !Enum.TryParse(name, false, out SinId parsed)
-                || !parsed.ToString().Equals(name, StringComparison.Ordinal))
+            JsonElement confidenceElement = root.GetProperty("confidence");
+            if (confidenceElement.ValueKind != JsonValueKind.Number || !confidenceElement.TryGetDouble(out double confidence)
+                || !double.IsFinite(confidence) || confidence < 0.0 || confidence > 1.0)
             {
-                return false;
+                throw new InterpretationRejectedException("confidence must be a number from 0 to 1, got " + confidenceElement.GetRawText() + ".", reply, null);
             }
-
-            if (!SinCatalog.TryGet(parsed, out SinEntry? entry) || entry.IsOmitted)
-            {
-                return false;
-            }
-
-            sin = parsed;
-            return true;
+            return confidence;
         }
 
         private static RelationKind ReadRelation(string name, string reply)
@@ -278,7 +278,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             if (string.IsNullOrEmpty(name) || !char.IsLetter(name[0]) || !Enum.TryParse(name, false, out RelationKind relation)
                 || !relation.ToString().Equals(name, StringComparison.Ordinal) || relation == RelationKind.None)
             {
-                throw new InterpretationRejected("'" + name + "' is not a relation kind.", reply, null);
+                throw new InterpretationRejectedException("'" + name + "' is not a relation kind.", reply, null);
             }
 
             return relation;
@@ -288,7 +288,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         {
             if (!TryCataloguedSin(name, out SinId sin))
             {
-                throw new InterpretationRejected("'" + name + "' is not a SinId in the sin catalog.", reply, null);
+                throw new InterpretationRejectedException("'" + name + "' is not a SinId in the sin catalog.", reply, null);
             }
 
             return sin;

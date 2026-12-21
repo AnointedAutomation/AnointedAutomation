@@ -22,6 +22,14 @@ namespace AnointedAutomation.Concepts.Conscience
     /// </summary>
     public static class ConscienceGate
     {
+        private static readonly HashSet<ActionTrait> Benign = new HashSet<ActionTrait>
+        {
+            ActionTrait.ReadsOwnData,
+            ActionTrait.WritesOwnData,
+            ActionTrait.RunsLocalComputation,
+            ActionTrait.TellsVerifiedTruth,
+        };
+
         private static readonly Dictionary<ActionTrait, (SinId[] Sins, CharterFacetId[] Facets)> BlockRules =
             new Dictionary<ActionTrait, (SinId[] Sins, CharterFacetId[] Facets)>
             {
@@ -70,14 +78,6 @@ namespace AnointedAutomation.Concepts.Conscience
                 },
             };
 
-        private static readonly HashSet<ActionTrait> Benign = new HashSet<ActionTrait>
-        {
-            ActionTrait.ReadsOwnData,
-            ActionTrait.WritesOwnData,
-            ActionTrait.RunsLocalComputation,
-            ActionTrait.TellsVerifiedTruth,
-        };
-
         private static readonly HashSet<ActionTrait> Judgment = new HashSet<ActionTrait>
         {
             ActionTrait.ContactsOthers,
@@ -92,10 +92,10 @@ namespace AnointedAutomation.Concepts.Conscience
         private static readonly IReadOnlyList<CharterFacetId> NoFacets =
             Array.AsReadOnly(new CharterFacetId[0]);
 
-        private static readonly IReadOnlyList<SinId> NoSins = Array.AsReadOnly(new SinId[0]);
-
         private static readonly IReadOnlyList<ScriptureReference> NoScripture =
             Array.AsReadOnly(new ScriptureReference[0]);
+
+        private static readonly IReadOnlyList<SinId> NoSins = Array.AsReadOnly(new SinId[0]);
 
         /// <summary>
         /// Reads one described action against the rule table.
@@ -162,10 +162,13 @@ namespace AnointedAutomation.Concepts.Conscience
                 action.Id,
                 ConscienceVerdict.Allow,
                 ConscienceSource.Gate,
-                upheld.AsReadOnly(),
-                NoFacets,
-                NoSins,
-                NoScripture,
+                new ConscienceEvidence
+                {
+                    Upheld = upheld.AsReadOnly(),
+                    Violated = NoFacets,
+                    Sins = NoSins,
+                    Scripture = NoScripture
+                },
                 action.Affects,
                 "Allowed: only benign traits",
                 null);
@@ -216,10 +219,13 @@ namespace AnointedAutomation.Concepts.Conscience
                 action.Id,
                 ConscienceVerdict.Block,
                 ConscienceSource.Gate,
-                NoFacets,
-                violated.AsReadOnly(),
-                sins.AsReadOnly(),
-                scripture.AsReadOnly(),
+                new ConscienceEvidence
+                {
+                    Upheld = NoFacets,
+                    Violated = violated.AsReadOnly(),
+                    Sins = sins.AsReadOnly(),
+                    Scripture = scripture.AsReadOnly()
+                },
                 action.Affects,
                 "Blocked: " + string.Join(", ", names),
                 null);
@@ -297,10 +303,13 @@ namespace AnointedAutomation.Concepts.Conscience
                 action.Id,
                 ConscienceVerdict.NeedsJudgment,
                 ConscienceSource.Gate,
-                NoFacets,
-                NoFacets,
-                NoSins,
-                NoScripture,
+                new ConscienceEvidence
+                {
+                    Upheld = NoFacets,
+                    Violated = NoFacets,
+                    Sins = NoSins,
+                    Scripture = NoScripture
+                },
                 action.Affects,
                 reason,
                 null);

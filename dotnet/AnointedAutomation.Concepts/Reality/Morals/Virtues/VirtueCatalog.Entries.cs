@@ -107,7 +107,7 @@ namespace AnointedAutomation.Concepts
         /// <param name="references">The Scripture references.</param>
         /// <returns>The entry.</returns>
         private static VirtueEntry Entry(VirtueId id, string name, VirtueCategory category, string note, double restoration, Type[] upholds, params ScriptureReference[] references) =>
-            new VirtueEntry(id, name, category, string.Empty, string.Empty, note, restoration, upholds, references);
+            new VirtueEntry(id, name, category, new VirtueTerms { Greek = string.Empty, Hebrew = string.Empty, Note = note }, restoration, upholds, references);
 
         /// <summary>
         /// Creates a fruit of the Spirit with its Greek and Hebrew terms.
@@ -121,7 +121,7 @@ namespace AnointedAutomation.Concepts
         /// <param name="references">The Scripture references.</param>
         /// <returns>The entry.</returns>
         private static VirtueEntry Fruit(VirtueId id, string name, string greekTerm, string hebrewTerm, string note, Type[] upholds, params ScriptureReference[] references) =>
-            new VirtueEntry(id, name, VirtueCategory.FruitOfTheSpirit, greekTerm, hebrewTerm, note, 0.0, upholds, references);
+            new VirtueEntry(id, name, VirtueCategory.FruitOfTheSpirit, new VirtueTerms { Greek = greekTerm, Hebrew = hebrewTerm, Note = note }, 0.0, upholds, references);
 
         /// <summary>
         /// Parses a display reference into its validated parts.

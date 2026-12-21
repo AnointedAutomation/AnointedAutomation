@@ -30,8 +30,8 @@ namespace AnointedAutomation.Reconciliation.Tests
         }
 
         /// <summary>
-        /// The key dictionary is copied at construction, so a later change by the caller leaves the record's keys
-        /// exactly as they were.
+        /// The key dictionary is copied at construction, so a later change by the caller, adding a key or removing
+        /// one, leaves the record's keys exactly as they were.
         /// </summary>
         [Fact]
         public void Ctor_CopiesKeys()
@@ -43,6 +43,8 @@ namespace AnointedAutomation.Reconciliation.Tests
             keys.Add("line", "1");
             Assert.Equal("INV-1", keys["invoice"]);
             keys["invoice"] = "INV-2";
+            Assert.Equal("INV-1", record.Keys["invoice"]);
+            keys.Remove("invoice");
 
             Assert.Single(record.Keys);
             Assert.Equal("INV-1", record.Keys["invoice"]);

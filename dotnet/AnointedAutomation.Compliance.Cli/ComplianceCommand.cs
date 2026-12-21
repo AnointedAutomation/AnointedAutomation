@@ -34,55 +34,65 @@ namespace AnointedAutomation.Compliance.Cli
     internal sealed class ComplianceCommand
     {
         /// <summary>
-        /// The framework to audit.
-        /// </summary>
-        public ComplianceFramework Framework { get; private set; }
-
-        /// <summary>
-        /// The checkout to audit.
-        /// </summary>
-        public string Path { get; private set; } = ".";
-
-        /// <summary>
-        /// Where to write the run JSON, or null.
-        /// </summary>
-        public string? JsonPath { get; private set; }
-
-        /// <summary>
-        /// Where to write the SARIF log, or null.
-        /// </summary>
-        public string? SarifPath { get; private set; }
-
-        /// <summary>
-        /// Where to write the Statement of Applicability draft, or null. Only an ISO/IEC 27001 run has one.
-        /// </summary>
-        public string? SoaPath { get; private set; }
-
-        /// <summary>
         /// The baseline to compare against, or null.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string? BaselinePath { get; private set; }
-
-        /// <summary>
-        /// Whether to rewrite the baseline with the current run.
-        /// </summary>
-        public bool UpdateBaseline { get; private set; }
-
-        /// <summary>
-        /// When to exit non-zero.
-        /// </summary>
-        public FailOn FailOn { get; private set; } = FailOn.New;
 
         /// <summary>
         /// The globs given with <c>--exclude</c>, in order, applied on top of
         /// <see cref="ScanOptions.DefaultExcludePatterns"/>.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public List<string> ExcludePatterns { get; } = new List<string>();
+
+        /// <summary>
+        /// When to exit non-zero.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public FailOn FailOn { get; private set; } = FailOn.New;
+
+        /// <summary>
+        /// The framework to audit.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public ComplianceFramework Framework { get; private set; }
+
+        /// <summary>
+        /// Where to write the run JSON, or null.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string? JsonPath { get; private set; }
 
         /// <summary>
         /// The file limit given with <c>--max-files</c>, or <see cref="ScanOptions.DefaultMaxScannedFiles"/>.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public int MaxFiles { get; private set; } = ScanOptions.DefaultMaxScannedFiles;
+
+        /// <summary>
+        /// The checkout to audit.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string Path { get; private set; } = ".";
+
+        /// <summary>
+        /// Where to write the SARIF log, or null.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string? SarifPath { get; private set; }
+
+        /// <summary>
+        /// Where to write the Statement of Applicability draft, or null. Only an ISO/IEC 27001 run has one.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string? SoaPath { get; private set; }
+
+        /// <summary>
+        /// Whether to rewrite the baseline with the current run.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public bool UpdateBaseline { get; private set; }
 
         /// <summary>
         /// Parses the arguments after the program name.
@@ -108,123 +118,164 @@ namespace AnointedAutomation.Compliance.Cli
             }
 
             ComplianceCommand parsed = new ComplianceCommand();
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 1; i < args.Length; i++)
+            if (!parsed.ParseOptions(args, out error) || !parsed.Validate(out error))
             {
-                string argument = args[i];
-                if (string.Equals(argument, "--update-baseline", StringComparison.Ordinal))
-                {
-                    parsed.UpdateBaseline = true;
-                    continue;
-                }
-
-                if (i + 1 >= args.Length)
-                {
-                    error = "The option '" + argument + "' needs a value.";
-                    return false;
-                }
-
-                string value = args[++i];
-                if (string.Equals(argument, "--exclude", StringComparison.Ordinal))
-                {
-                    try
-                    {
-                        // Compiled here only to reject a bad glob as a usage error before any file is read.
-                        _ = new ScanOptions(new[] { value }, ScanOptions.DefaultMaxScannedFiles, ScanOptions.DefaultTextCacheBytes);
-                    }
-                    catch (ArgumentException ex)
-                    {
-                        LogMessage.Warning("ComplianceCommand.TryParse: the --exclude glob '" + value + "' was rejected as a usage error.", ex);
-                        error = "The --exclude glob is not valid: " + ex.Message;
-                        return false;
-                    }
-
-                    parsed.ExcludePatterns.Add(value);
-                    continue;
-                }
-
-                if (!seen.Add(argument))
-                {
-                    error = "The option '" + argument + "' was given twice.";
-                    return false;
-                }
-
-                switch (argument)
-                {
-                    case "--framework":
-                        if (!TryParseFramework(value, out ComplianceFramework framework))
-                        {
-                            error = "The framework '" + value + "' is not soc2, iso27001, hipaa or gdpr.";
-                            return false;
-                        }
-
-                        parsed.Framework = framework;
-                        break;
-                    case "--path":
-                        parsed.Path = value;
-                        break;
-                    case "--json":
-                        parsed.JsonPath = value;
-                        break;
-                    case "--sarif":
-                        parsed.SarifPath = value;
-                        break;
-                    case "--soa":
-                        parsed.SoaPath = value;
-                        break;
-                    case "--baseline":
-                        parsed.BaselinePath = value;
-                        break;
-                    case "--max-files":
-                        if (!int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int maxFiles) || maxFiles < 1)
-                        {
-                            error = "The value '" + value + "' for --max-files is not a whole number of at least 1.";
-                            return false;
-                        }
-
-                        parsed.MaxFiles = maxFiles;
-                        break;
-                    case "--fail-on":
-                        if (!TryParseFailOn(value, out FailOn failOn))
-                        {
-                            error = "The value '" + value + "' for --fail-on is not new, any or none.";
-                            return false;
-                        }
-
-                        parsed.FailOn = failOn;
-                        break;
-                    default:
-                        error = "Unknown option '" + argument + "'.";
-                        return false;
-                }
-            }
-
-            if (parsed.Framework == ComplianceFramework.Unknown)
-            {
-                error = "The --framework option is required (soc2, iso27001, hipaa or gdpr).";
-                return false;
-            }
-
-            if (string.IsNullOrWhiteSpace(parsed.Path))
-            {
-                error = "The --path option needs a directory.";
-                return false;
-            }
-
-            if (parsed.UpdateBaseline && parsed.BaselinePath == null)
-            {
-                error = "--update-baseline needs --baseline, so the file to write is known.";
-                return false;
-            }
-
-            if (parsed.SoaPath != null && parsed.Framework != ComplianceFramework.Iso27001)
-            {
-                error = "--soa needs --framework iso27001, because a Statement of Applicability is an ISO/IEC 27001 document.";
                 return false;
             }
 
             command = parsed;
             return true;
+        }
+
+        private bool ApplyOption(string argument, string value, out string? error)
+        {
+            error = null;
+            switch (argument)
+            {
+                case "--framework":
+                    if (!TryParseFramework(value, out ComplianceFramework framework))
+                    {
+                        error = "The framework '" + value + "' is not soc2, iso27001, hipaa or gdpr.";
+                        return false;
+                    }
+
+                    Framework = framework;
+                    break;
+                case "--path":
+                    Path = value;
+                    break;
+                case "--json":
+                    JsonPath = value;
+                    break;
+                case "--sarif":
+                    SarifPath = value;
+                    break;
+                case "--soa":
+                    SoaPath = value;
+                    break;
+                case "--baseline":
+                    BaselinePath = value;
+                    break;
+                default:
+                    return ApplyPolicy(argument, value, out error);
+            }
+            return true;
+        }
+
+        private bool ApplyPolicy(string argument, string value, out string? error)
+        {
+            error = null;
+            switch (argument)
+            {
+                case "--max-files":
+                    if (!int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int maxFiles) || maxFiles < 1)
+                    {
+                        error = "The value '" + value + "' for --max-files is not a whole number of at least 1.";
+                        return false;
+                    }
+
+                    MaxFiles = maxFiles;
+                    break;
+                case "--fail-on":
+                    if (!TryParseFailOn(value, out FailOn failOn))
+                    {
+                        error = "The value '" + value + "' for --fail-on is not new, any or none.";
+                        return false;
+                    }
+
+                    FailOn = failOn;
+                    break;
+                default:
+                    error = "Unknown option '" + argument + "'.";
+                    return false;
+            }
+            return true;
+        }
+
+        private bool ParseOptions(string[] args, out string? error)
+        {
+            error = null;
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            int i = 1;
+            while (i < args.Length)
+            {
+                string argument = args[i++];
+                if (string.Equals(argument, "--update-baseline", StringComparison.Ordinal))
+                {
+                    UpdateBaseline = true;
+                    continue;
+                }
+
+                if (i >= args.Length)
+                {
+                    error = "The option '" + argument + "' needs a value.";
+                    return false;
+                }
+
+                string value = args[i++];
+                if (string.Equals(argument, "--exclude", StringComparison.Ordinal))
+                {
+                    if (!TryAddExclusion(value, out error))
+                    {
+                        return false;
+                    }
+                    continue;
+                }
+                if (!seen.Add(argument))
+                {
+                    error = "The option '" + argument + "' was given twice.";
+                    return false;
+                }
+                if (!ApplyOption(argument, value, out error))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private bool TryAddExclusion(string value, out string? error)
+        {
+            error = null;
+            try
+            {
+                // Compiled here only to reject a bad glob as a usage error before any file is read.
+                _ = new ScanOptions(new[] { value }, ScanOptions.DefaultMaxScannedFiles, ScanOptions.DefaultTextCacheBytes);
+            }
+            catch (ArgumentException ex)
+            {
+                LogMessage.Warning("ComplianceCommand.TryParse: the --exclude glob '" + value + "' was rejected as a usage error.", ex);
+                error = "The --exclude glob is not valid: " + ex.Message;
+                return false;
+            }
+
+            ExcludePatterns.Add(value);
+            return true;
+        }
+
+        /// <summary>
+        /// Parses a fail-on value.
+        /// </summary>
+        /// <param name="value">The value.</param>
+        /// <param name="failOn">The mode.</param>
+        /// <returns>True when the value is known.</returns>
+        private static bool TryParseFailOn(string value, out FailOn failOn)
+        {
+            switch (value.ToLowerInvariant())
+            {
+                case "none":
+                    failOn = FailOn.None;
+                    return true;
+                case "any":
+                    failOn = FailOn.Any;
+                    return true;
+                case "new":
+                    failOn = FailOn.New;
+                    return true;
+                default:
+                    failOn = FailOn.New;
+                    return false;
+            }
         }
 
         /// <summary>
@@ -257,29 +308,33 @@ namespace AnointedAutomation.Compliance.Cli
             }
         }
 
-        /// <summary>
-        /// Parses a fail-on value.
-        /// </summary>
-        /// <param name="value">The value.</param>
-        /// <param name="failOn">The mode.</param>
-        /// <returns>True when the value is known.</returns>
-        private static bool TryParseFailOn(string value, out FailOn failOn)
+        private bool Validate(out string? error)
         {
-            switch (value.ToLowerInvariant())
+            error = null;
+            if (Framework == ComplianceFramework.Unknown)
             {
-                case "none":
-                    failOn = FailOn.None;
-                    return true;
-                case "any":
-                    failOn = FailOn.Any;
-                    return true;
-                case "new":
-                    failOn = FailOn.New;
-                    return true;
-                default:
-                    failOn = FailOn.New;
-                    return false;
+                error = "The --framework option is required (soc2, iso27001, hipaa or gdpr).";
+                return false;
             }
+
+            if (string.IsNullOrWhiteSpace(Path))
+            {
+                error = "The --path option needs a directory.";
+                return false;
+            }
+
+            if (UpdateBaseline && BaselinePath == null)
+            {
+                error = "--update-baseline needs --baseline, so the file to write is known.";
+                return false;
+            }
+
+            if (SoaPath != null && Framework != ComplianceFramework.Iso27001)
+            {
+                error = "--soa needs --framework iso27001, because a Statement of Applicability is an ISO/IEC 27001 document.";
+                return false;
+            }
+            return true;
         }
     }
 }

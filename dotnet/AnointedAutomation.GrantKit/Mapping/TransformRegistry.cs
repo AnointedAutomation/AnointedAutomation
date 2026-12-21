@@ -184,83 +184,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return true;
             }
 
-            if (string.Equals(name, "join", StringComparison.Ordinal))
-            {
-                if (argument == null)
-                {
-                    error = "The transform 'join' needs a separator after a colon.";
-                    return false;
-                }
-
-                spec = new TransformSpec(name, argument, null);
-                return true;
-            }
-
-            if (string.Equals(name, DateFormatTransform, StringComparison.Ordinal))
-            {
-                if (argument == null || argument.Length == 0)
-                {
-                    error = "The transform 'date-format' needs a .NET date format after a colon.";
-                    return false;
-                }
-
-                spec = new TransformSpec(name, argument, null);
-                return true;
-            }
-
-            if (string.Equals(name, RoundTransform, StringComparison.Ordinal))
-            {
-                if (!IsDigitText(argument))
-                {
-                    error = "The transform 'round' needs 0 to 6 digits after a colon, not '"
-                        + Shown(argument) + "'.";
-                    return false;
-                }
-
-                int digits;
-                if (!int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out digits)
-                    || digits > 6)
-                {
-                    error = "The transform 'round' needs 0 to 6 digits after a colon, not '"
-                        + argument + "'.";
-                    return false;
-                }
-
-                spec = new TransformSpec(name, argument, null);
-                return true;
-            }
-
-            if (string.Equals(name, CurrencyTransform, StringComparison.Ordinal))
-            {
-                if (!IsCurrencyCode(argument))
-                {
-                    error = "The transform 'currency' needs a three-letter upper-case ISO 4217 code after a colon, not '"
-                        + Shown(argument) + "'.";
-                    return false;
-                }
-
-                spec = new TransformSpec(name, argument, null);
-                return true;
-            }
-
-            DataPath? path;
-            string? pathError = null;
-            if (argument == null
-                || argument.Length == 0
-                || !DataPath.TryParse(argument, out path, out pathError)
-                || path == null)
-            {
-                error = "The transform 'percent' needs a path after a colon.";
-                if (pathError != null)
-                {
-                    error = error + " " + pathError;
-                }
-
-                return false;
-            }
-
-            spec = new TransformSpec(name, argument, path);
-            return true;
+            return TryParseFormat(name, argument, out spec, out error);
         }
 
         private static TransformOutcome Average(IReadOnlyList<JsonElement> values)
@@ -591,6 +515,101 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
 
             return element.TryGetDecimal(out number);
+        }
+
+        private static bool TryParseFormat(string name, string? argument, out TransformSpec? spec, out string? error)
+        {
+            error = null;
+            spec = null;
+            if (string.Equals(name, "join", StringComparison.Ordinal))
+            {
+                if (argument == null)
+                {
+                    error = "The transform 'join' needs a separator after a colon.";
+                    return false;
+                }
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
+            }
+
+            if (string.Equals(name, DateFormatTransform, StringComparison.Ordinal))
+            {
+                if (argument == null || argument.Length == 0)
+                {
+                    error = "The transform 'date-format' needs a .NET date format after a colon.";
+                    return false;
+                }
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
+            }
+            return TryParseNumeric(name, argument, out spec, out error);
+        }
+
+        private static bool TryParseNumeric(string name, string? argument, out TransformSpec? spec, out string? error)
+        {
+            error = null;
+            spec = null;
+            if (string.Equals(name, RoundTransform, StringComparison.Ordinal))
+            {
+                if (!IsDigitText(argument))
+                {
+                    error = "The transform 'round' needs 0 to 6 digits after a colon, not '"
+                        + Shown(argument) + "'.";
+                    return false;
+                }
+
+                int digits;
+                if (!int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out digits)
+                    || digits > 6)
+                {
+                    error = "The transform 'round' needs 0 to 6 digits after a colon, not '"
+                        + argument + "'.";
+                    return false;
+                }
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
+            }
+
+            if (string.Equals(name, CurrencyTransform, StringComparison.Ordinal))
+            {
+                if (!IsCurrencyCode(argument))
+                {
+                    error = "The transform 'currency' needs a three-letter upper-case ISO 4217 code after a colon, not '"
+                        + Shown(argument) + "'.";
+                    return false;
+                }
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
+            }
+            return TryParsePercent(name, argument, out spec, out error);
+        }
+
+        private static bool TryParsePercent(string name, string? argument, out TransformSpec? spec, out string? error)
+        {
+            error = null;
+            spec = null;
+            DataPath? path;
+            string? pathError = null;
+            if (argument == null
+                || argument.Length == 0
+                || !DataPath.TryParse(argument, out path, out pathError)
+                || path == null)
+            {
+                error = "The transform 'percent' needs a path after a colon.";
+                if (pathError != null)
+                {
+                    error = error + " " + pathError;
+                }
+
+                return false;
+            }
+
+            spec = new TransformSpec(name, argument, path);
+            return true;
         }
 
         private static bool TrySumOf(IReadOnlyList<JsonElement> values, out decimal total, out string message)

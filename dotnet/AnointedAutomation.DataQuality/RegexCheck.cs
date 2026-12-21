@@ -82,8 +82,8 @@ namespace AnointedAutomation.DataQuality
                 LogMessage.Warning(
                     "RegexCheck: the format check timed out.",
                     ex,
-                    LogProps.Of(("ruleId", RuleId),
-                        ("field", Field)));
+                    ("ruleId", RuleId),
+                    ("field", Field));
                 return "check-timeout";
             }
         }

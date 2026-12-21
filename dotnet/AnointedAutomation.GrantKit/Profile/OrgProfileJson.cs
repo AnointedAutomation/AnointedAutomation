@@ -188,87 +188,7 @@ namespace AnointedAutomation.GrantKit.Profile
             List<MappingFinding> findings = new List<MappingFinding>();
             foreach (JsonProperty property in root.EnumerateObject())
             {
-                string name = property.Name;
-                JsonElement value = property.Value;
-                if (string.Equals(name, "ein", StringComparison.Ordinal))
-                {
-                    fields.Ein = ReadText(name, value, findings);
-                }
-                else if (string.Equals(name, "organization_name", StringComparison.Ordinal))
-                {
-                    fields.OrganizationName = ReadText(name, value, findings);
-                }
-                else if (string.Equals(name, "address_line_1", StringComparison.Ordinal))
-                {
-                    fields.AddressLine1 = ReadText(name, value, findings);
-                }
-                else if (string.Equals(name, "city", StringComparison.Ordinal))
-                {
-                    fields.City = ReadText(name, value, findings);
-                }
-                else if (string.Equals(name, "state", StringComparison.Ordinal))
-                {
-                    fields.State = ReadText(name, value, findings);
-                }
-                else if (string.Equals(name, "zip", StringComparison.Ordinal))
-                {
-                    fields.Zip = ReadText(name, value, findings);
-                }
-                else if (string.Equals(name, "website_url", StringComparison.Ordinal))
-                {
-                    fields.WebsiteUrl = ReadText(name, value, findings);
-                }
-                else if (string.Equals(name, "year_founded", StringComparison.Ordinal))
-                {
-                    fields.yearFounded = ReadYear(name, value, findings);
-                }
-                else if (string.Equals(name, "mission", StringComparison.Ordinal))
-                {
-                    fields.Mission = ReadText(name, value, findings);
-                }
-                else if (string.Equals(name, "ntee_code", StringComparison.Ordinal))
-                {
-                    fields.NteeCode = ReadText(name, value, findings);
-                }
-                else if (string.Equals(name, "subsection_code", StringComparison.Ordinal))
-                {
-                    fields.SubsectionCode = ReadText(name, value, findings);
-                }
-                else if (string.Equals(name, "Programs", StringComparison.Ordinal))
-                {
-                    fields.Programs = ReadPrograms(value, findings, fields.Extra);
-                }
-                else if (string.Equals(name, "total_revenue", StringComparison.Ordinal))
-                {
-                    fields.totalRevenue = ReadDecimal(name, value, findings);
-                }
-                else if (string.Equals(name, "expenses_total", StringComparison.Ordinal))
-                {
-                    fields.expensesTotal = ReadDecimal(name, value, findings);
-                }
-                else if (string.Equals(name, "board_chair_name", StringComparison.Ordinal))
-                {
-                    fields.BoardChairName = ReadText(name, value, findings);
-                }
-                else if (string.Equals(name, "board_of_directors", StringComparison.Ordinal))
-                {
-                    fields.BoardOfDirectors = ReadNames(name, value, findings);
-                }
-                else if (OrgSensitiveNames.IsName(name))
-                {
-                    fields.Sensitive.Add(new KeyValuePair<string, JsonElement>(name, value.Clone()));
-                }
-                else
-                {
-                    fields.Extra.Add(new KeyValuePair<string, JsonElement>(name, value.Clone()));
-                    findings.Add(new MappingFinding(
-                        FindingCodes.ProfileUnknownField,
-                        FindingSeverity.Info,
-                        "Organization profile name '" + name + "' is not one Candid documents; it is kept aside and "
-                            + "never used in a report.",
-                        null,
-                        name));
-                }
+                ReadAddress(fields, property.Name, property.Value, findings);
             }
 
             if (fields.Ein != null && !IsValidEin(fields.Ein))
@@ -284,26 +204,43 @@ namespace AnointedAutomation.GrantKit.Profile
 
             JsonElement mappingRoot = BuildMappingRoot(fields);
             return new OrgProfile(
-                fields.Ein,
-                fields.OrganizationName,
-                fields.AddressLine1,
-                fields.City,
-                fields.State,
-                fields.Zip,
-                fields.WebsiteUrl,
-                fields.yearFounded,
-                fields.Mission,
-                fields.NteeCode,
-                fields.SubsectionCode,
-                fields.Programs,
-                fields.totalRevenue,
-                fields.expensesTotal,
-                fields.BoardChairName,
-                fields.BoardOfDirectors,
+                fields,
                 BuildObject(fields.Extra),
                 BuildObject(fields.Sensitive),
                 mappingRoot,
                 findings);
+        }
+
+        private static void ReadAddress(Fields fields, string name, JsonElement value, List<MappingFinding> findings)
+        {
+            if (string.Equals(name, "ein", StringComparison.Ordinal))
+            {
+                fields.Ein = ReadText(name, value, findings);
+            }
+            else if (string.Equals(name, "organization_name", StringComparison.Ordinal))
+            {
+                fields.OrganizationName = ReadText(name, value, findings);
+            }
+            else if (string.Equals(name, "address_line_1", StringComparison.Ordinal))
+            {
+                fields.AddressLine1 = ReadText(name, value, findings);
+            }
+            else if (string.Equals(name, "city", StringComparison.Ordinal))
+            {
+                fields.City = ReadText(name, value, findings);
+            }
+            else if (string.Equals(name, "state", StringComparison.Ordinal))
+            {
+                fields.State = ReadText(name, value, findings);
+            }
+            else if (string.Equals(name, "zip", StringComparison.Ordinal))
+            {
+                fields.Zip = ReadText(name, value, findings);
+            }
+            else
+            {
+                ReadDetails(fields, name, value, findings);
+            }
         }
 
         private static decimal? ReadDecimal(string name, JsonElement value, List<MappingFinding> findings)
@@ -322,6 +259,73 @@ namespace AnointedAutomation.GrantKit.Profile
             }
 
             return number;
+        }
+
+        private static void ReadDetails(Fields fields, string name, JsonElement value, List<MappingFinding> findings)
+        {
+            if (string.Equals(name, "website_url", StringComparison.Ordinal))
+            {
+                fields.WebsiteUrl = ReadText(name, value, findings);
+            }
+            else if (string.Equals(name, "year_founded", StringComparison.Ordinal))
+            {
+                fields.yearFounded = ReadYear(name, value, findings);
+            }
+            else if (string.Equals(name, "mission", StringComparison.Ordinal))
+            {
+                fields.Mission = ReadText(name, value, findings);
+            }
+            else if (string.Equals(name, "ntee_code", StringComparison.Ordinal))
+            {
+                fields.NteeCode = ReadText(name, value, findings);
+            }
+            else if (string.Equals(name, "subsection_code", StringComparison.Ordinal))
+            {
+                fields.SubsectionCode = ReadText(name, value, findings);
+            }
+            else if (string.Equals(name, "Programs", StringComparison.Ordinal))
+            {
+                fields.Programs = ReadPrograms(value, findings, fields.Extra);
+            }
+            else
+            {
+                ReadLeadership(fields, name, value, findings);
+            }
+        }
+
+        private static void ReadLeadership(Fields fields, string name, JsonElement value, List<MappingFinding> findings)
+        {
+            if (string.Equals(name, "total_revenue", StringComparison.Ordinal))
+            {
+                fields.totalRevenue = ReadDecimal(name, value, findings);
+            }
+            else if (string.Equals(name, "expenses_total", StringComparison.Ordinal))
+            {
+                fields.expensesTotal = ReadDecimal(name, value, findings);
+            }
+            else if (string.Equals(name, "board_chair_name", StringComparison.Ordinal))
+            {
+                fields.BoardChairName = ReadText(name, value, findings);
+            }
+            else if (string.Equals(name, "board_of_directors", StringComparison.Ordinal))
+            {
+                fields.BoardOfDirectors = ReadNames(name, value, findings);
+            }
+            else if (OrgSensitiveNames.IsName(name))
+            {
+                fields.Sensitive.Add(new KeyValuePair<string, JsonElement>(name, value.Clone()));
+            }
+            else
+            {
+                fields.Extra.Add(new KeyValuePair<string, JsonElement>(name, value.Clone()));
+                findings.Add(new MappingFinding(
+                    FindingCodes.ProfileUnknownField,
+                    FindingSeverity.Info,
+                    "Organization profile name '" + name + "' is not one Candid documents; it is kept aside and "
+                        + "never used in a report.",
+                    null,
+                    name));
+            }
         }
 
         private static List<string> ReadNames(string name, JsonElement value, List<MappingFinding> findings)
@@ -499,7 +503,7 @@ namespace AnointedAutomation.GrantKit.Profile
             }
         }
 
-        private sealed class Fields
+        internal sealed class Fields
         {
             internal string? AddressLine1 { get; set; }
 

@@ -39,7 +39,7 @@ namespace AnointedAutomation.Optimization.Tests
             List<Person> people = new List<Person>();
             for (int i = 0; i < 50; i++)
             {
-                people.Add(new Person { Id = i, Name = "n" + i, When = new DateTime(2026, 1, 1) });
+                people.Add(new Person { Id = i, Name = "n" + i, When = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified) });
             }
             DataTable table = Utility.ConvertListToDataTable(people);
 
@@ -65,8 +65,8 @@ namespace AnointedAutomation.Optimization.Tests
         {
             List<Person> people = new List<Person>
             {
-                new Person { Id = 1, Name = "Ann", When = new DateTime(2026, 1, 1) },
-                new Person { Id = 2, Name = "Bob", When = new DateTime(2026, 2, 2) },
+                new Person { Id = 1, Name = "Ann", When = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified) },
+                new Person { Id = 2, Name = "Bob", When = new DateTime(2026, 2, 2, 0, 0, 0, DateTimeKind.Unspecified) },
             };
 
             DataTable table = Utility.ConvertListToDataTable(people);
@@ -125,7 +125,7 @@ namespace AnointedAutomation.Optimization.Tests
         {
             List<object?[]> rows = new List<object?[]>
             {
-                new object?[] { 5, "Cy", new DateTime(2026, 3, 3) },
+                new object?[] { 5, "Cy", new DateTime(2026, 3, 3, 0, 0, 0, DateTimeKind.Unspecified) },
             };
             ChunkDataReader reader = new ChunkDataReader(
                 new[] { "id", "name", "when" },
@@ -201,9 +201,20 @@ namespace AnointedAutomation.Optimization.Tests
 
         public class ThrowingRow
         {
+            private readonly int _id;
+
+            public ThrowingRow() : this(0)
+            {
+            }
+
+            public ThrowingRow(int id)
+            {
+                _id = id;
+            }
+
             public int Id
             {
-                get => 0;
+                get => _id;
                 set => throw new InvalidOperationException("row mapping failed");
             }
         }

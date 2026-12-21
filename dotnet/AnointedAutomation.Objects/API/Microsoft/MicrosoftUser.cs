@@ -15,36 +15,44 @@ namespace AnointedAutomation.Objects.Microsoft
     /// </summary>
     public class MicrosoftUser
     {
-        /// <summary>The object id (<c>oid</c> claim), falling back to <c>sub</c> when <c>oid</c> is absent.</summary>
-        [JsonProperty("id")]
-        public string? Id { get; set; }
-
         /// <summary>Display name (<c>name</c> claim).</summary>
-        [JsonProperty("displayName")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("displayName", Order = 1)]
         public string? DisplayName { get; set; }
 
-        /// <summary>Email (<c>email</c> claim), absent when the email scope or claim was not granted.</summary>
-        [JsonProperty("mail")]
-        public string? Mail { get; set; }
-
-        /// <summary>Sign-in name (<c>preferred_username</c> claim).</summary>
-        [JsonProperty("userPrincipalName")]
-        public string? UserPrincipalName { get; set; }
-
         /// <summary>Given name (<c>given_name</c> claim).</summary>
-        [JsonProperty("givenName")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("givenName", Order = 4)]
         public string? GivenName { get; set; }
 
+        /// <summary>The object id (<c>oid</c> claim), falling back to <c>sub</c> when <c>oid</c> is absent.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("id", Order = 0)]
+        public string? Id { get; set; }
+
+        /// <summary>The identity provider that authenticated the user (<c>idp</c> claim), e.g. <c>live.com</c> for personal accounts.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [JsonProperty("identityProvider", Order = 7)]
+        public string? IdentityProvider { get; set; }
+
+        /// <summary>Email (<c>email</c> claim), absent when the email scope or claim was not granted.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("mail", Order = 2)]
+        public string? Mail { get; set; }
+
         /// <summary>Surname (<c>family_name</c> claim).</summary>
-        [JsonProperty("surname")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [JsonProperty("surname", Order = 5)]
         public string? Surname { get; set; }
 
         /// <summary>The directory tenant id (<c>tid</c> claim). Personal accounts carry 9188040d-6c67-4c5b-b112-36a304b66dad.</summary>
-        [JsonProperty("tenantId")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [JsonProperty("tenantId", Order = 6)]
         public string? TenantId { get; set; }
 
-        /// <summary>The identity provider that authenticated the user (<c>idp</c> claim), e.g. <c>live.com</c> for personal accounts.</summary>
-        [JsonProperty("identityProvider")]
-        public string? IdentityProvider { get; set; }
+        /// <summary>Sign-in name (<c>preferred_username</c> claim).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("userPrincipalName", Order = 3)]
+        public string? UserPrincipalName { get; set; }
     }
 }

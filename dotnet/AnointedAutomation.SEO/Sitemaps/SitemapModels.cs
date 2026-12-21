@@ -298,16 +298,7 @@ namespace AnointedAutomation.SEO.Sitemaps
                 urls.Add(ApiDocsUrl);
             }
 
-            List<string> unique = new List<string>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < urls.Count; i++)
-            {
-                if (seen.Add(urls[i]))
-                {
-                    unique.Add(urls[i]);
-                }
-            }
-            return unique;
+            return DistinctUrls(urls);
         }
 
         private string AbsoluteFrom(string value)
@@ -322,6 +313,20 @@ namespace AnointedAutomation.SEO.Sitemaps
                 throw new ArgumentException("An agent resource needs a path or an absolute URL.", nameof(value));
             }
             return value.StartsWith("/", StringComparison.Ordinal) ? Origin + value : Origin + "/" + value;
+        }
+
+        private static IReadOnlyList<string> DistinctUrls(List<string> urls)
+        {
+            List<string> unique = new List<string>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < urls.Count; i++)
+            {
+                if (seen.Add(urls[i]))
+                {
+                    unique.Add(urls[i]);
+                }
+            }
+            return unique;
         }
     }
 

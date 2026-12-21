@@ -40,7 +40,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         public const int MaxCompleteness = 17;
 
-        private BehaviorNode? behavior;
+        private IBehaviorNode? behavior;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="Love"/> class. Virtues default to their
@@ -358,25 +358,23 @@ namespace AnointedAutomation.Concepts
         /// <returns>The number of attributes conformed to agape (0 through 17).</returns>
         public int Completeness()
         {
-            int score = 0;
-            if (patient) score++;
-            if (kind) score++;
-            if (rejoicesWithTruth) score++;
-            if (protects) score++;
-            if (trusts) score++;
-            if (hopeful) score++;
-            if (perseveres) score++;
-            if (neverFails) score++;
-            if (sacrificial) score++;
-            if (!envious) score++;
-            if (!boastful) score++;
-            if (!proud) score++;
-            if (!rude) score++;
-            if (!selfSeeking) score++;
-            if (!easilyAngered) score++;
-            if (!keepsRecordOfWrongs) score++;
-            if (!delightsInEvil) score++;
-            return score;
+            return System.Convert.ToInt32(patient)
+                + System.Convert.ToInt32(kind)
+                + System.Convert.ToInt32(rejoicesWithTruth)
+                + System.Convert.ToInt32(protects)
+                + System.Convert.ToInt32(trusts)
+                + System.Convert.ToInt32(hopeful)
+                + System.Convert.ToInt32(perseveres)
+                + System.Convert.ToInt32(neverFails)
+                + System.Convert.ToInt32(sacrificial)
+                + System.Convert.ToInt32(!envious)
+                + System.Convert.ToInt32(!boastful)
+                + System.Convert.ToInt32(!proud)
+                + System.Convert.ToInt32(!rude)
+                + System.Convert.ToInt32(!selfSeeking)
+                + System.Convert.ToInt32(!easilyAngered)
+                + System.Convert.ToInt32(!keepsRecordOfWrongs)
+                + System.Convert.ToInt32(!delightsInEvil);
         }
 
         /// <summary>
@@ -505,23 +503,7 @@ namespace AnointedAutomation.Concepts
         /// <returns><c>true</c> if this love is perfect; otherwise <c>false</c>.</returns>
         public bool IsPerfect()
         {
-            return patient
-                && kind
-                && rejoicesWithTruth
-                && protects
-                && trusts
-                && hopeful
-                && perseveres
-                && neverFails
-                && sacrificial
-                && !envious
-                && !boastful
-                && !proud
-                && !rude
-                && !selfSeeking
-                && !easilyAngered
-                && !keepsRecordOfWrongs
-                && !delightsInEvil;
+            return Completeness() == MaxCompleteness;
         }
 
         /// <summary>
@@ -541,7 +523,7 @@ namespace AnointedAutomation.Concepts
         /// order (normally a <see cref="Selector"/> of <see cref="Sequence"/>s ending in a fallback
         /// <see cref="Deed"/>). Called once, lazily, on the first <see cref="Decide(Situation)"/>.
         /// </summary>
-        /// <returns>The root <see cref="BehaviorNode"/> of this love's decision tree.</returns>
-        protected abstract BehaviorNode BuildBehavior();
+        /// <returns>The root <see cref="IBehaviorNode"/> of this love's decision tree.</returns>
+        protected abstract IBehaviorNode BuildBehavior();
     }
 }

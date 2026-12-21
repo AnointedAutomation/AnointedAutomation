@@ -1,7 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
-using System.Diagnostics.CodeAnalysis;
 using AnointedAutomation.Concepts.Epistemics;
 
 namespace AnointedAutomation.Concepts.Reasoning
@@ -35,7 +34,7 @@ namespace AnointedAutomation.Concepts.Reasoning
             Assertion asked = ReasoningGuard.NotNull(query, nameof(query)).Assertion;
             ReasoningGuard.NotNull(facts, nameof(facts));
             facts.TryGetFact(asked, out CanonFact? fact);
-            TryContrary(asked, facts, out CanonFact? contrary);
+            FindContrary(asked, facts, out CanonFact? contrary);
             if (fact != null && contrary == null)
             {
                 steps = CanonProof.Steps(
@@ -65,20 +64,22 @@ namespace AnointedAutomation.Concepts.Reasoning
         /// <param name="asked">The assertion.</param>
         /// <param name="facts">The canon index.</param>
         /// <param name="contrary">The contrary fact, when found.</param>
-        /// <returns>True when a contrary fact is stated.</returns>
-        private static bool TryContrary(Assertion asked, CanonFacts facts, [NotNullWhen(true)] out CanonFact? contrary)
+        private static void FindContrary(Assertion asked, CanonFacts facts, out CanonFact? contrary)
         {
             switch (asked.Relation)
             {
                 case RelationKind.Upholds:
-                    return facts.TryGetFact(new Assertion(asked.Object, RelationKind.Forbids, asked.Subject), out contrary);
+                    facts.TryGetFact(new Assertion(asked.Object, RelationKind.Forbids, asked.Subject), out contrary);
+                    return;
                 case RelationKind.Commands:
-                    return facts.TryGetFact(new Assertion(asked.Subject, RelationKind.Forbids, asked.Object), out contrary);
+                    facts.TryGetFact(new Assertion(asked.Subject, RelationKind.Forbids, asked.Object), out contrary);
+                    return;
                 case RelationKind.Forbids:
-                    return facts.TryGetFact(new Assertion(asked.Subject, RelationKind.Commands, asked.Object), out contrary);
+                    facts.TryGetFact(new Assertion(asked.Subject, RelationKind.Commands, asked.Object), out contrary);
+                    return;
                 default:
                     contrary = null;
-                    return false;
+                    return;
             }
         }
     }

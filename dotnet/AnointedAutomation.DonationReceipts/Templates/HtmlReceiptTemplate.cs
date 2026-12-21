@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Text;
-using System.Text.RegularExpressions;
 using AnointedAutomation.DonationReceipts.Abstractions;
 using AnointedAutomation.DonationReceipts.Formatting;
 using AnointedAutomation.DonationReceipts.Statements;
@@ -36,9 +35,6 @@ namespace AnointedAutomation.DonationReceipts.Templates
             + "</style>\n";
         private const string TableCellEnd = "</td>";
 
-
-        private static readonly Regex LanguagePattern = new Regex("^[a-z]{2}(-[A-Z]{2})?$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-
         private readonly TemplateSections _sections;
 
         /// <summary>Creates the stock template from caller-chosen sections and a language code.</summary>
@@ -56,7 +52,7 @@ namespace AnointedAutomation.DonationReceipts.Templates
             {
                 throw new ArgumentNullException(nameof(language));
             }
-            if (!LanguagePattern.IsMatch(language))
+            if (!ReceiptFormat.IsLanguage(language))
             {
                 throw new ArgumentException("A language must be two lower-case letters, optionally followed by a hyphen and two upper-case letters.", nameof(language));
             }

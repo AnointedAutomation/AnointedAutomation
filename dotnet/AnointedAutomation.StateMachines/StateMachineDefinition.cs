@@ -100,14 +100,14 @@ namespace AnointedAutomation.StateMachines
                             null);
                     }
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
                 {
                     LogMessage.Warning(
                         "StateMachineDefinition.Fire: the guard of a transition threw.",
                         ex,
-                        LogProps.Of(("transitionId", transition.Id),
-                            ("state", current.ToString()),
-                            ("trigger", trigger.ToString())));
+                        ("transitionId", transition.Id),
+                        ("state", current.ToString()),
+                        ("trigger", trigger.ToString()));
                     return new TransitionResult<TState, TTrigger>(
                         current,
                         current,

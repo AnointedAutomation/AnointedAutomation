@@ -18,7 +18,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
         public async Task Ask_Cancelled_Throws()
         {
             using var source = new CancellationTokenSource();
-            source.Cancel();
+            await source.CancelAsync();
             await Assert.ThrowsAsync<OperationCanceledException>(
                 () => CanonKit.Reasoner().Ask(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Love), source.Token));
         }

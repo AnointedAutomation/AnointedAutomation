@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -82,7 +83,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <param name="report">The report to add findings to.</param>
         internal static void CheckJsonLd(string html, string page, SeoReport report)
         {
-            MatchCollection matches = JsonLdPattern.Matches(html);
+            IReadOnlyList<Match> matches = new List<Match>(JsonLdPattern.ReadMatches(html));
             if (matches.Count == 0)
             {
                 report.Add(new SeoFinding("jsonld.missing", SeoSeverity.Info, "The page carries no JSON-LD structured data.", page));

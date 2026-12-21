@@ -102,22 +102,7 @@ namespace AnointedAutomation.SEO.JsonLd
                 report.Add(new SeoFinding("jsonld.product.identifier.missing", SeoSeverity.Info, "Add a sku or a GTIN to help matching.", Name));
             }
             JsonLdRules.CheckUrl(report, "jsonld.product.url.invalid", Url, "url", SeoSeverity.Warning);
-            for (int i = 0; i < Offers.Count; i++)
-            {
-                SeoReport offerReport = Offers[i].Validate();
-                for (int j = 0; j < offerReport.Findings.Count; j++)
-                {
-                    report.Add(offerReport.Findings[j]);
-                }
-            }
-            if (AggregateRating != null)
-            {
-                SeoReport ratingReport = AggregateRating.Validate();
-                for (int j = 0; j < ratingReport.Findings.Count; j++)
-                {
-                    report.Add(ratingReport.Findings[j]);
-                }
-            }
+            ValidateOffers(report);
         }
 
         /// <summary>Writes the product's members, without <c>@context</c> and <c>@type</c>.</summary>
@@ -154,6 +139,26 @@ namespace AnointedAutomation.SEO.JsonLd
                 JsonObject rating = new JsonObject();
                 AggregateRating.WriteTo(rating);
                 properties["aggregateRating"] = rating;
+            }
+        }
+
+        private void ValidateOffers(SeoReport report)
+        {
+            for (int i = 0; i < Offers.Count; i++)
+            {
+                SeoReport offerReport = Offers[i].Validate();
+                for (int j = 0; j < offerReport.Findings.Count; j++)
+                {
+                    report.Add(offerReport.Findings[j]);
+                }
+            }
+            if (AggregateRating != null)
+            {
+                SeoReport ratingReport = AggregateRating.Validate();
+                for (int j = 0; j < ratingReport.Findings.Count; j++)
+                {
+                    report.Add(ratingReport.Findings[j]);
+                }
             }
         }
     }

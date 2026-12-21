@@ -177,7 +177,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (HipaaPracticeMarkers.SharedAccount.IsMatch(lines[i]))
+                    if (HipaaPracticeMarkers.SharedAccount.CheckedIsMatch(lines[i]))
                     {
                         Fail(result, InFile(
                             file.Path,
@@ -370,7 +370,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (!HipaaPracticeMarkers.PhiValueInLog.IsMatch(lines[i]))
+                    if (!HipaaPracticeMarkers.PhiValueInLog.CheckedIsMatch(lines[i]))
                     {
                         continue;
                     }
@@ -428,37 +428,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                string? fileToken = FirstTokenIn(file, HipaaPracticeMarkers.FieldProtectionTokens);
-                string[] lines = file.Text.Split('\n');
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    if (HipaaPracticeMarkers.IsComment(lines[i]) || !DeclaresPhi(lines[i]))
-                    {
-                        continue;
-                    }
-
-                    if (fileToken != null)
-                    {
-                        if (protectedFile == null)
-                        {
-                            protectedFile = file;
-                            protectedLine = i + 1;
-                            protectionToken = fileToken;
-                        }
-
-                        continue;
-                    }
-
-                    if (result.Findings.Count < MaxFindings)
-                    {
-                        result.status = ControlStatus.Fail;
-                        result.Findings.Add(InFile(
-                            file.Path,
-                            i + 1,
-                            FindingSeverity.High,
-                            "A schema or model declares a PHI field with no protection marker, so nothing shows the field is encrypted, masked or excluded from logs."));
-                    }
-                }
+                CheckFields(file, result, ref protectedFile, ref protectedLine, ref protectionToken);
             }
 
             if (result.Findings.Count > 0)
@@ -479,6 +449,41 @@ namespace AnointedAutomation.Compliance
                 protectedLine);
         }
 
+        private void CheckFields(ScannedFile file, ControlResult result, ref ScannedFile? protectedFile, ref int protectedLine, ref string? protectionToken)
+        {
+            string? fileToken = FirstTokenIn(file, HipaaPracticeMarkers.FieldProtectionTokens);
+            string[] lines = file.Text.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (HipaaPracticeMarkers.IsComment(lines[i]) || !DeclaresPhi(lines[i]))
+                {
+                    continue;
+                }
+
+                if (fileToken != null)
+                {
+                    if (protectedFile == null)
+                    {
+                        protectedFile = file;
+                        protectedLine = i + 1;
+                        protectionToken = fileToken;
+                    }
+
+                    continue;
+                }
+
+                if (result.Findings.Count < MaxFindings)
+                {
+                    result.status = ControlStatus.Fail;
+                    result.Findings.Add(InFile(
+                        file.Path,
+                        i + 1,
+                        FindingSeverity.High,
+                        "A schema or model declares a PHI field with no protection marker, so nothing shows the field is encrypted, masked or excluded from logs."));
+                }
+            }
+        }
+
         /// <summary>
         /// Tells whether a line declares a PHI field, so a comment or a method name is not a declaration.
         /// </summary>
@@ -486,7 +491,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line is a declaration shape.</returns>
         private static bool DeclaresPhi(string line)
         {
-            if (!HipaaPracticeMarkers.PhiField.IsMatch(line))
+            if (!HipaaPracticeMarkers.PhiField.CheckedIsMatch(line))
             {
                 return false;
             }
@@ -495,7 +500,7 @@ namespace AnointedAutomation.Compliance
                 || line.Contains("{get", StringComparison.OrdinalIgnoreCase)
                 || line.Contains("varchar", StringComparison.OrdinalIgnoreCase)
                 || line.Contains("column", StringComparison.OrdinalIgnoreCase)
-                || HipaaPracticeMarkers.PhiJsonProperty.IsMatch(line);
+                || HipaaPracticeMarkers.PhiJsonProperty.CheckedIsMatch(line);
         }
 
     }
@@ -529,28 +534,9 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                string[] lines = file.Text.Split('\n');
-                for (int i = 0; i < lines.Length; i++)
+                if (HasOverbroadQuery(file, result, ref phiQuery))
                 {
-                    if (HipaaPracticeMarkers.IsComment(lines[i]))
-                    {
-                        continue;
-                    }
-
-                    if (HipaaPracticeMarkers.SelectAllFromPhi.IsMatch(lines[i]))
-                    {
-                        Fail(result, InFile(
-                            file.Path,
-                            i + 1,
-                            FindingSeverity.Medium,
-                            "A query reads every column of a PHI table, which is more than the minimum necessary for the task."));
-                        return;
-                    }
-
-                    if (phiQuery == null && HipaaPracticeMarkers.QueryFromPhi.IsMatch(lines[i]))
-                    {
-                        phiQuery = file;
-                    }
+                    return;
                 }
             }
 
@@ -565,6 +551,34 @@ namespace AnointedAutomation.Compliance
             }
 
             NotApplicable(result, "The checkout runs no query against a PHI table, so minimum necessary does not apply to its code.");
+        }
+
+        private bool HasOverbroadQuery(ScannedFile file, ControlResult result, ref ScannedFile? phiQuery)
+        {
+            string[] lines = file.Text.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (HipaaPracticeMarkers.IsComment(lines[i]))
+                {
+                    continue;
+                }
+
+                if (HipaaPracticeMarkers.SelectAllFromPhi.CheckedIsMatch(lines[i]))
+                {
+                    Fail(result, InFile(
+                        file.Path,
+                        i + 1,
+                        FindingSeverity.Medium,
+                        "A query reads every column of a PHI table, which is more than the minimum necessary for the task."));
+                    return true;
+                }
+
+                if (phiQuery == null && HipaaPracticeMarkers.QueryFromPhi.CheckedIsMatch(lines[i]))
+                {
+                    phiQuery = file;
+                }
+            }
+            return false;
         }
     }
 }

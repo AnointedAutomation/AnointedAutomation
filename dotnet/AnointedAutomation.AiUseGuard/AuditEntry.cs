@@ -36,6 +36,57 @@ namespace AnointedAutomation.AiUseGuard
     {
         private readonly Dictionary<RedactionCategory, int> _categoryCounts;
 
+        /// <summary>Creates the summary entry that ends one call to the guard.</summary>
+        /// <param name="timestamp">When the call happened, the same instant as its detection entries.</param>
+        /// <param name="correlationId">The caller's id for the call. Not null or blank.</param>
+        /// <param name="categoryCounts">How many values of each category were masked. Not null; may be empty.</param>
+        /// <param name="blocked">
+        /// True when a detector refused the prompt instead of masking it. Pass null (or false) when it did not, so the
+        /// entry leaves <c>blocked</c> out and only a refusal states it.
+        /// </param>
+        /// <exception cref="ArgumentException">
+        /// The correlation id is blank, the counts are null, a count names <see cref="RedactionCategory.None"/>, or a
+        /// count is negative.
+        /// </exception>
+        public AuditEntry(
+            DateTimeOffset timestamp,
+            string correlationId,
+            IReadOnlyDictionary<RedactionCategory, int> categoryCounts,
+            bool? blocked)
+        {
+            RequireCorrelationId(correlationId);
+            if (categoryCounts == null)
+            {
+                throw new ArgumentException("An audit summary needs its category counts; use an empty one for none.", nameof(categoryCounts));
+            }
+
+            Dictionary<RedactionCategory, int> copy = new Dictionary<RedactionCategory, int>(categoryCounts.Count);
+            foreach (KeyValuePair<RedactionCategory, int> pair in categoryCounts)
+            {
+                if (pair.Key == RedactionCategory.None)
+                {
+                    throw new ArgumentException("An audit summary counts named categories only.", nameof(categoryCounts));
+                }
+                if (pair.Value < 0)
+                {
+                    throw new ArgumentException("An audit summary count is 0 or more.", nameof(categoryCounts));
+                }
+
+                copy.Add(pair.Key, pair.Value);
+            }
+
+            this.timestamp = timestamp;
+            CorrelationId = correlationId;
+            category = RedactionCategory.None;
+            DetectorId = string.Empty;
+            start = 0;
+            length = 0;
+            ValueHash = string.Empty;
+            kind = AuditEntryKind.Summary;
+            _categoryCounts = copy;
+            this.blocked = blocked.HasValue && blocked.Value ? true : (bool?)null;
+        }
+
         /// <summary>Creates a detection entry, for one value that was masked.</summary>
         /// <param name="timestamp">When the redaction happened, read once per call from the injected clock.</param>
         /// <param name="correlationId">The caller's id for the call. Not null or blank.</param>
@@ -91,89 +142,47 @@ namespace AnointedAutomation.AiUseGuard
             blocked = null;
         }
 
-        /// <summary>Creates the summary entry that ends one call to the guard.</summary>
-        /// <param name="timestamp">When the call happened, the same instant as its detection entries.</param>
-        /// <param name="correlationId">The caller's id for the call. Not null or blank.</param>
-        /// <param name="categoryCounts">How many values of each category were masked. Not null; may be empty.</param>
-        /// <param name="blocked">
-        /// True when a detector refused the prompt instead of masking it. Pass null (or false) when it did not, so the
-        /// entry leaves <c>blocked</c> out and only a refusal states it.
-        /// </param>
-        /// <exception cref="ArgumentException">
-        /// The correlation id is blank, the counts are null, a count names <see cref="RedactionCategory.None"/>, or a
-        /// count is negative.
-        /// </exception>
-        public AuditEntry(
-            DateTimeOffset timestamp,
-            string correlationId,
-            IReadOnlyDictionary<RedactionCategory, int> categoryCounts,
-            bool? blocked)
-        {
-            RequireCorrelationId(correlationId);
-            if (categoryCounts == null)
-            {
-                throw new ArgumentException("An audit summary needs its category counts; use an empty one for none.", nameof(categoryCounts));
-            }
-
-            Dictionary<RedactionCategory, int> copy = new Dictionary<RedactionCategory, int>(categoryCounts.Count);
-            foreach (KeyValuePair<RedactionCategory, int> pair in categoryCounts)
-            {
-                if (pair.Key == RedactionCategory.None)
-                {
-                    throw new ArgumentException("An audit summary counts named categories only.", nameof(categoryCounts));
-                }
-                if (pair.Value < 0)
-                {
-                    throw new ArgumentException("An audit summary count is 0 or more.", nameof(categoryCounts));
-                }
-
-                copy.Add(pair.Key, pair.Value);
-            }
-
-            this.timestamp = timestamp;
-            CorrelationId = correlationId;
-            category = RedactionCategory.None;
-            DetectorId = string.Empty;
-            start = 0;
-            length = 0;
-            ValueHash = string.Empty;
-            kind = AuditEntryKind.Summary;
-            _categoryCounts = copy;
-            this.blocked = blocked.HasValue && blocked.Value ? true : (bool?)null;
-        }
-
-        /// <summary>Which record this is: one masked value, or the summary of one call.</summary>
-        public AuditEntryKind kind { get; }
-
-        /// <summary>When the redaction happened, from the injected clock.</summary>
-        public DateTimeOffset timestamp { get; }
-
-        /// <summary>The caller's id for the call, which ties its entries together.</summary>
-        public string CorrelationId { get; }
-
-        /// <summary>The category of the masked value; <see cref="RedactionCategory.None"/> in a summary.</summary>
-        public RedactionCategory category { get; }
-
-        /// <summary>The detector that found the value; empty in a summary.</summary>
-        public string DetectorId { get; }
-
-        /// <summary>The 0-based offset of the value in the original prompt; 0 in a summary.</summary>
-        public int start { get; }
-
-        /// <summary>The length of the value; 0 in a summary.</summary>
-        public int length { get; }
-
-        /// <summary>The HMAC of the value, lower-case hex; empty in a summary.</summary>
-        public string ValueHash { get; }
-
-        /// <summary>How many values of each category were masked in the call; empty in a detection entry.</summary>
-        public IReadOnlyDictionary<RedactionCategory, int> CategoryCounts { get { return _categoryCounts; } }
-
         /// <summary>
         /// True when the call was blocked; null when it was not blocked and in a detection entry, where the question
         /// does not apply. Only a true value reaches the JSON, so a normal call carries no <c>blocked</c> key.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public bool? blocked { get; }
+
+        /// <summary>The category of the masked value; <see cref="RedactionCategory.None"/> in a summary.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public RedactionCategory category { get; }
+
+        /// <summary>How many values of each category were masked in the call; empty in a detection entry.</summary>
+        public IReadOnlyDictionary<RedactionCategory, int> CategoryCounts { get { return _categoryCounts; } }
+
+        /// <summary>The caller's id for the call, which ties its entries together.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string CorrelationId { get; }
+
+        /// <summary>The detector that found the value; empty in a summary.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string DetectorId { get; }
+
+        /// <summary>Which record this is: one masked value, or the summary of one call.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public AuditEntryKind kind { get; }
+
+        /// <summary>The length of the value; 0 in a summary.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public int length { get; }
+
+        /// <summary>The 0-based offset of the value in the original prompt; 0 in a summary.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public int start { get; }
+
+        /// <summary>When the redaction happened, from the injected clock.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public DateTimeOffset timestamp { get; }
+
+        /// <summary>The HMAC of the value, lower-case hex; empty in a summary.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public string ValueHash { get; }
 
         /// <summary>
         /// Writes the entry as one JSON object: <c>timestamp</c>, <c>correlationId</c>, <c>kind</c>, then for a

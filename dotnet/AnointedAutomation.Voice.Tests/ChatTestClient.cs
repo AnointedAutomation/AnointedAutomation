@@ -46,13 +46,13 @@ namespace AnointedAutomation.Voice.Tests
             if (frame.Type == ChatFrameType.Closing)
             {
                 VoiceCloseReason reason = (VoiceCloseReason)frame.Payload[0];
-                client.Dispose();
+                await client.DisposeAsync().ConfigureAwait(false);
                 throw new ChatRejectedException(reason);
             }
 
             if (frame.Type != ChatFrameType.HelloOk || frame.Payload.Length != 1 || frame.Payload[0] != (byte)ChatStatus.Ok)
             {
-                client.Dispose();
+                await client.DisposeAsync().ConfigureAwait(false);
                 throw new InvalidOperationException("The chat relay did not answer Hello with HelloOk.");
             }
 
@@ -83,7 +83,7 @@ namespace AnointedAutomation.Voice.Tests
             {
                 if (ssl != null)
                 {
-                    ssl.Dispose();
+                    await ssl.DisposeAsync().ConfigureAwait(false);
                 }
 
                 tcp.Dispose();

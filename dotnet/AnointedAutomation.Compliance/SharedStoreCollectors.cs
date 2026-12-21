@@ -75,7 +75,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null when no privacy URL was found.</returns>
         private ScannedFile? FindPolicyUrl()
         {
-            return Scan.Files.FirstOrDefault(file => UrlPattern.Matches(file.Text)
+            return Scan.Files.FirstOrDefault(file => UrlPattern.ReadMatches(file.Text)
                 .Any(match => match.Value.IndexOf("privacy", StringComparison.OrdinalIgnoreCase) >= 0));
         }
 
@@ -146,7 +146,7 @@ namespace AnointedAutomation.Compliance
             {
                 foreach (SecretPattern pattern in Patterns)
                 {
-                    if (!pattern.Pattern.IsMatch(file.Text))
+                    if (!pattern.Pattern.CheckedIsMatch(file.Text))
                     {
                         continue;
                     }
@@ -296,23 +296,7 @@ namespace AnointedAutomation.Compliance
             result.status = ControlStatus.NeedsHumanEvidence;
             foreach (DetectedSdk sdk in Inventory.Sdks)
             {
-                List<string> roles = new List<string>();
-                if (sdk.Analytics)
-                {
-                    roles.Add("analytics");
-                }
-
-                if (sdk.CrashReporting)
-                {
-                    roles.Add("crash reporting");
-                }
-
-                if (sdk.Advertising)
-                {
-                    roles.Add("advertising");
-                }
-
-                string role = roles.Count == 0 ? "other" : string.Join(" and ", roles);
+                string role = DescribeRole(sdk);
                 result.Evidence.Add(new EvidenceItem
                 {
                     Kind = "sdk",
@@ -328,6 +312,27 @@ namespace AnointedAutomation.Compliance
             }
 
             result.HumanEvidenceChecklist.Add("Confirm the SDK inventory against the resolved dependency lock files, not only direct dependencies.");
+        }
+
+        private static string DescribeRole(DetectedSdk sdk)
+        {
+            List<string> roles = new List<string>();
+            if (sdk.Analytics)
+            {
+                roles.Add("analytics");
+            }
+
+            if (sdk.CrashReporting)
+            {
+                roles.Add("crash reporting");
+            }
+
+            if (sdk.Advertising)
+            {
+                roles.Add("advertising");
+            }
+
+            return roles.Count == 0 ? "other" : string.Join(" and ", roles);
         }
     }
 }

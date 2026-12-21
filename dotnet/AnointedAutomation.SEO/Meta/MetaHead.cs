@@ -193,23 +193,23 @@ namespace AnointedAutomation.SEO.Meta
                 return new MetaHead(titles, null, null, null, canonicals, tags, alternates);
             }
 
-            foreach (Match titleMatch in TitlePattern.Matches(html))
+            foreach (Match titleMatch in TitlePattern.ReadMatches(html))
             {
-                string text = CollapseWhitespace(Decode(titleMatch.Groups["text"].Value));
+                string text = InlineText.Collapse(Decode(titleMatch.Groups["text"].Value));
                 if (text.Length > 0)
                 {
                     titles.Add(text);
                 }
             }
 
-            Match langMatch = HtmlLangPattern.Match(html);
+            Match langMatch = HtmlLangPattern.CheckedMatch(html);
             if (langMatch.Success)
             {
                 string value = langMatch.Groups["lang"].Value.Trim();
                 lang = value.Length == 0 ? null : value;
             }
 
-            foreach (GroupCollection groups in TagPattern.Matches(html).Select(match => match.Groups))
+            foreach (GroupCollection groups in TagPattern.ReadMatches(html).Select(match => match.Groups))
             {
                 Dictionary<string, string> attributes = ParseAttributes(groups["attrs"].Value);
                 string tagName = groups["tag"].Value;
@@ -288,17 +288,12 @@ namespace AnointedAutomation.SEO.Meta
 
             if (name != null && string.Equals(name, "description", StringComparison.OrdinalIgnoreCase) && description == null)
             {
-                description = CollapseWhitespace(decoded);
+                description = InlineText.Collapse(decoded);
             }
             else if (name != null && string.Equals(name, "robots", StringComparison.OrdinalIgnoreCase) && robots == null)
             {
                 robots = decoded.Trim();
             }
-        }
-
-        private static string CollapseWhitespace(string value)
-        {
-            return Regex.Replace(value, "\\s+", " ", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2)).Trim();
         }
 
         private static string Decode(string value)
@@ -333,7 +328,7 @@ namespace AnointedAutomation.SEO.Meta
         private static Dictionary<string, string> ParseAttributes(string text)
         {
             Dictionary<string, string> attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (GroupCollection groups in AttributePattern.Matches(text).Select(match => match.Groups))
+            foreach (GroupCollection groups in AttributePattern.ReadMatches(text).Select(match => match.Groups))
             {
                 string name = groups["name"].Value;
                 if (!attributes.ContainsKey(name))
