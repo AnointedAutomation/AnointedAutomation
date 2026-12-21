@@ -76,6 +76,16 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The date every page in this release was checked.</summary>
         public static readonly DateOnly VerifiedOn = new DateOnly(2026, 12, 9);
 
+        static PolicySources()
+        {
+            All = Array.AsReadOnly(new PolicySource[]
+            {
+                ComplianceGuide,
+                AccountManagement,
+                SingleWordKeywords,
+            });
+        }
+
         /// <summary>The account management policy: 5 percent account CTR, location settings, sitelinks and conversion tracking.</summary>
         public static PolicySource AccountManagement { get; } = new PolicySource(
             "account-management",
@@ -84,12 +94,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             VerifiedOn);
 
         /// <summary>Every policy page this kit cites, in a fixed order.</summary>
-        public static IReadOnlyList<PolicySource> All => Array.AsReadOnly(new PolicySource[]
-        {
-            ComplianceGuide,
-            AccountManagement,
-            SingleWordKeywords,
-        });
+        public static IReadOnlyList<PolicySource> All { get; }
 
         /// <summary>The Ad Grants policy compliance guide: CTR, Quality Score, keywords, ad groups, sitelinks and conversions.</summary>
         public static PolicySource ComplianceGuide { get; } = new PolicySource(
