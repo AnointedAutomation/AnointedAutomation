@@ -63,8 +63,23 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         {
             RequireSnapshot(snapshot);
             List<AdGrantsFinding> findings = new List<AdGrantsFinding>();
-            foreach ((CampaignData campaign, AdGroupData adGroup, KeywordData keyword) in CampaignKeywords.Enumerate(snapshot))
+            for (int i = 0; i < snapshot.Campaigns.Count; i++)
             {
+                CampaignData campaign = snapshot.Campaigns[i];
+                for (int j = 0; j < campaign.AdGroups.Count; j++)
+                {
+                    AddAdGroupFindings(campaign, campaign.AdGroups[j], findings);
+                }
+            }
+
+            return findings.AsReadOnly();
+        }
+
+        private void AddAdGroupFindings(CampaignData campaign, AdGroupData adGroup, List<AdGrantsFinding> findings)
+        {
+            for (int k = 0; k < adGroup.Keywords.Count; k++)
+            {
+                KeywordData keyword = adGroup.Keywords[k];
                 if (!keyword.isEnabled || keyword.IsNegativeMatchType)
                 {
                     continue;
@@ -83,8 +98,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                     + " medical condition.";
                 findings.Add(Finding(AdGrantSeverity.Error, message, keyword.Text));
             }
-
-            return findings.AsReadOnly();
         }
 
         private void AddTerms(IReadOnlyList<string> terms, string what)

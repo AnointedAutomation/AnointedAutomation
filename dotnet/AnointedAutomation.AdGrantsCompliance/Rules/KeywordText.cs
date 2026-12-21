@@ -24,35 +24,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 throw new ArgumentException("A keyword to normalize is not null or blank.", nameof(keyword));
             }
 
-            string text = Unwrap(keyword);
-
-            StringBuilder normalized = new StringBuilder(text.Length);
-            bool afterSpace = false;
-            for (int i = 0; i < text.Length; i++)
-            {
-                char current = text[i];
-                if (char.IsWhiteSpace(current))
-                {
-                    afterSpace = normalized.Length > 0;
-                    continue;
-                }
-
-                bool tokenStart = normalized.Length == 0 || afterSpace;
-                if (current == '+' && tokenStart)
-                {
-                    continue;
-                }
-
-                if (afterSpace)
-                {
-                    normalized.Append(' ');
-                    afterSpace = false;
-                }
-
-                normalized.Append(char.ToLowerInvariant(current));
-            }
-
-            return normalized.ToString();
+            return NormalizeTokens(UnwrapMatchType(keyword.Trim()));
         }
 
         /// <summary>Counts the words of an already normalized keyword.</summary>
@@ -83,20 +55,53 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             return count;
         }
 
-        private static string Unwrap(string keyword)
+        private static string NormalizeTokens(string text)
         {
-            string text = keyword.Trim();
-            if (text.Length >= 2)
+            StringBuilder normalized = new StringBuilder(text.Length);
+            bool afterSpace = false;
+            for (int i = 0; i < text.Length; i++)
             {
-                char first = text[0];
-                char last = text[text.Length - 1];
-                bool bracketed = first == '[' && last == ']';
-                bool quoted = first == '"' && last == '"';
-                if (bracketed || quoted)
+                char current = text[i];
+                if (char.IsWhiteSpace(current))
                 {
-                    text = text.Substring(1, text.Length - 2).Trim();
+                    afterSpace = normalized.Length > 0;
+                    continue;
                 }
+
+                bool tokenStart = normalized.Length == 0 || afterSpace;
+                if (current == '+' && tokenStart)
+                {
+                    continue;
+                }
+
+                if (afterSpace)
+                {
+                    normalized.Append(' ');
+                    afterSpace = false;
+                }
+
+                normalized.Append(char.ToLowerInvariant(current));
             }
+
+            return normalized.ToString();
+        }
+
+        private static string UnwrapMatchType(string text)
+        {
+            if (text.Length < 2)
+            {
+                return text;
+            }
+
+            char first = text[0];
+            char last = text[text.Length - 1];
+            bool bracketed = first == '[' && last == ']';
+            bool quoted = first == '"' && last == '"';
+            if (bracketed || quoted)
+            {
+                return text.Substring(1, text.Length - 2).Trim();
+            }
+
             return text;
         }
     }
