@@ -25,7 +25,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             MongoHelper.LogAdded += handler;
 
             // Use reflection to call the protected method
-            MongoHelper mongoHelper = new MongoHelper();
+            _ = new MongoHelper();
             System.Reflection.MethodInfo? methodInfo = typeof(MongoHelper).GetMethod("AddLog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             Assert.NotNull(methodInfo);
             object[] parameters = new object[] { LogMessage.Informational("Test log message") };

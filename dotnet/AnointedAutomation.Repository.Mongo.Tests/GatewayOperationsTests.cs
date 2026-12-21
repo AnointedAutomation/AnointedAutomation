@@ -186,9 +186,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [Fact]
         public async Task EnsureIndexesRecreating_ConflictInOne_DropsAndRecreatesOnlyTheConflictingIndex()
         {
-            ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(1), new DnsEndPoint("localhost", 27017)));
-            MongoCommandException conflict = new MongoCommandException(connection, "index conflict", new BsonDocument("createIndexes", "c"),
-                new BsonDocument { { "ok", 0 }, { "code", 85 }, { "codeName", "IndexOptionsConflict" } });
+            MongoCommandException conflict = IndexConflict();
             CreateIndexModel<TestDoc> conflicting = new CreateIndexModel<TestDoc>(
                 Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true });
             CreateIndexModel<TestDoc> untouched = new CreateIndexModel<TestDoc>(
@@ -683,6 +681,13 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         private static TestDoc Doc(string name, int value)
         {
             return new TestDoc { Id = ObjectId.GenerateNewId().ToString(), Name = name, Value = value };
+        }
+
+        private static MongoCommandException IndexConflict()
+        {
+            ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(1), new DnsEndPoint("localhost", 27017)));
+            return new MongoCommandException(connection, "index conflict", new BsonDocument("createIndexes", "c"),
+                new BsonDocument { { "ok", 0 }, { "code", 85 }, { "codeName", "IndexOptionsConflict" } });
         }
 
         private static string NewCollection() => "o_" + Guid.NewGuid().ToString("N");

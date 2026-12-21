@@ -18,8 +18,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class DelegatingMongoHelperTests
     {
-        private static readonly System.Threading.CancellationTokenSource SampleTokenSource = new System.Threading.CancellationTokenSource();
-
         [Fact]
         public async Task Current_IsResolvedOnEveryCall()
         {
@@ -61,7 +59,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             object? expectedReturn = SampleReturn(closed.ReturnType);
             recorder.ReturnValue = expectedReturn;
             TestHelper helper = new TestHelper(inner);
-            object?[] args = closed.GetParameters().Select((p, i) => SampleArg(p.ParameterType, i)).ToArray();
+            using System.Threading.CancellationTokenSource source = new System.Threading.CancellationTokenSource();
+            object?[] args = closed.GetParameters().Select((p, i) => SampleArg(p.ParameterType, i, source.Token)).ToArray();
 
             object? actual = closed.Invoke(helper, args);
 
@@ -120,12 +119,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         private static IEnumerable<MethodInfo> InterfaceMethods() =>
             typeof(IMongoHelper).GetMethods().Where(m => !m.IsSpecialName);
 
-        private static object? SampleArg(Type type, int index)
+        private static object? SampleArg(Type type, int index, System.Threading.CancellationToken token)
         {
             if (type == typeof(string)) return "arg" + index;
             if (type == typeof(int)) return 100 + index;
             if (type == typeof(bool)) return index % 2 == 0;
-            if (type == typeof(System.Threading.CancellationToken)) return SampleTokenSource.Token;
+            if (type == typeof(System.Threading.CancellationToken)) return token;
             if (type.IsValueType) return Activator.CreateInstance(type);
             return null;
         }

@@ -96,8 +96,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             Assert.Equal(3, doc.UpdateHistory.Count);
             Assert.Equal("old-2", doc.UpdateHistory[0].By);
-            Assert.Equal("user-7", doc.UpdateHistory.Last().By);
-            Assert.Equal(Now, doc.UpdateHistory.Last().At);
+            Assert.Equal("user-7", doc.UpdateHistory[^1].By);
+            Assert.Equal(Now, doc.UpdateHistory[^1].At);
             Assert.Equal(Now, doc.UpdatedAt);
         }
 
