@@ -37,25 +37,11 @@ namespace AnointedAutomation.Concepts
             State = Commitment.Unknown;
         }
 
-        /// <summary>Gets the current state of the will toward this love.</summary>
-        public Commitment State
-        {
-            get; private set;
-        }
-
-        /// <summary>Gets whether the will has chosen this love.</summary>
-        public bool IsCommitted
-        {
-            get
-            {
-                return State == Commitment.Committed;
-            }
-        }
-
         /// <summary>
         /// Gets the binary commitment gate: 1 when committed, 0 otherwise. It multiplies, it does not
         /// add: no feeling can make up for a will that has not chosen.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int Gate
         {
             get
@@ -69,22 +55,41 @@ namespace AnointedAutomation.Concepts
             }
         }
 
-        /// <summary>
-        /// Gets the third this love is shared toward (condilectio), or <c>null</c> when it has not been
-        /// shared.
-        /// </summary>
-        public string? Third
-        {
-            get; private set;
-        }
-
         /// <summary>Gets every choice of the will on this bond, in order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public System.Collections.Generic.IReadOnlyList<CommitmentEvent> History
         {
             get
             {
                 return history;
             }
+        }
+
+        /// <summary>Gets whether the will has chosen this love.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public bool IsCommitted
+        {
+            get
+            {
+                return State == Commitment.Committed;
+            }
+        }
+
+        /// <summary>Gets the current state of the will toward this love.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public Commitment State
+        {
+            get; private set;
+        }
+
+        /// <summary>
+        /// Gets the third this love is shared toward (condilectio), or <c>null</c> when it has not been
+        /// shared.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string? Third
+        {
+            get; private set;
         }
 
         /// <summary>
@@ -98,13 +103,21 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Withdraws the will from this love. The bond stays, with its history, and may be chosen again.
+        /// Whether this bond, between the given lover and beloved, is condilectio: committed, with both
+        /// parties named, and shared toward a third who is neither of them.
         /// </summary>
-        /// <param name="reason">Why the will withdraws.</param>
-        /// <returns>This bond.</returns>
-        public Bond Withdraw(string reason)
+        /// <param name="lover">The one who loves.</param>
+        /// <param name="beloved">The one who is loved.</param>
+        /// <returns><c>true</c> when this is love shared toward a third.</returns>
+        public bool IsCondilectio(string? lover, string? beloved)
         {
-            return Choose(Commitment.Withdrawn, reason);
+            if (!IsCommitted || string.IsNullOrEmpty(lover) || string.IsNullOrEmpty(beloved) || string.IsNullOrEmpty(Third))
+            {
+                return false;
+            }
+
+            return !string.Equals(Third, lover, System.StringComparison.Ordinal)
+                && !string.Equals(Third, beloved, System.StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -124,21 +137,13 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Whether this bond, between the given lover and beloved, is condilectio: committed, with both
-        /// parties named, and shared toward a third who is neither of them.
+        /// Withdraws the will from this love. The bond stays, with its history, and may be chosen again.
         /// </summary>
-        /// <param name="lover">The one who loves.</param>
-        /// <param name="beloved">The one who is loved.</param>
-        /// <returns><c>true</c> when this is love shared toward a third.</returns>
-        public bool IsCondilectio(string? lover, string? beloved)
+        /// <param name="reason">Why the will withdraws.</param>
+        /// <returns>This bond.</returns>
+        public Bond Withdraw(string reason)
         {
-            if (!IsCommitted || string.IsNullOrEmpty(lover) || string.IsNullOrEmpty(beloved) || string.IsNullOrEmpty(Third))
-            {
-                return false;
-            }
-
-            return !string.Equals(Third, lover, System.StringComparison.Ordinal)
-                && !string.Equals(Third, beloved, System.StringComparison.Ordinal);
+            return Choose(Commitment.Withdrawn, reason);
         }
 
         private Bond Choose(Commitment state, string reason)

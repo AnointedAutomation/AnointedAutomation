@@ -228,7 +228,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Detectors
             CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(BlockPack));
             RedactionPolicy policy = new RedactionPolicy(new IDetector[] { detector }, MaskingKind.Label);
 
-            RedactionResult result = new RedactionEngine().Redact("Her confession and the abuse came out.", policy);
+            RedactionResult result = RedactionEngine.Redact("Her confession and the abuse came out.", policy);
 
             Assert.True(result.IsBlocked);
             Assert.Null(result.MaskedText);

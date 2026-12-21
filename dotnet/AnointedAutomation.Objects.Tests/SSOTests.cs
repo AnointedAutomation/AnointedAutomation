@@ -462,10 +462,10 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_AmazonSlot_BsonRoundTrips()
         {
-            SSO sso = new SSO { Amazon = new AmazonLogin { Profile = JsonConvert.DeserializeObject<AmazonProfile>(AmazonProfileSample) } };
+            Sso sso = new Sso { Amazon = new AmazonLogin { Profile = JsonConvert.DeserializeObject<AmazonProfile>(AmazonProfileSample) } };
 
             BsonDocument doc = sso.ToBsonDocument();
-            SSO back = BsonSerializer.Deserialize<SSO>(doc);
+            Sso back = BsonSerializer.Deserialize<Sso>(doc);
 
             Assert.True(doc.Contains("Amazon"));
             Assert.NotNull(back.Amazon);
@@ -477,10 +477,10 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_DiscordSlot_BsonRoundTrips()
         {
-            SSO sso = new SSO { Discord = new DiscordLogin { User = new DiscordUser { Id = "d-1", Username = "u", Email = "u@x.com", Verified = false } } };
+            Sso sso = new Sso { Discord = new DiscordLogin { User = new DiscordUser { Id = "d-1", Username = "u", Email = "u@x.com", Verified = false } } };
 
             BsonDocument doc = sso.ToBsonDocument();
-            SSO back = BsonSerializer.Deserialize<SSO>(doc);
+            Sso back = BsonSerializer.Deserialize<Sso>(doc);
 
             Assert.True(doc.Contains("Discord"));
             Assert.NotNull(back.Discord);
@@ -494,7 +494,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_GitHubSlot_BsonRoundTrips()
         {
-            SSO sso = new SSO
+            Sso sso = new Sso
             {
                 GitHub = new GitHubLogin
                 {
@@ -505,7 +505,7 @@ namespace AnointedAutomation.Objects.Tests
             };
 
             BsonDocument doc = sso.ToBsonDocument();
-            SSO back = BsonSerializer.Deserialize<SSO>(doc);
+            Sso back = BsonSerializer.Deserialize<Sso>(doc);
 
             Assert.True(doc.Contains("GitHub"));
             Assert.NotNull(back.GitHub);
@@ -526,7 +526,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_HoldsEachProviderRealObjectIndependently()
         {
-            SSO sso = new SSO
+            Sso sso = new Sso
             {
                 Google = new GoogleObjects(new GoogleTokenInfo { sub = "g-tok" }, new UserProfile { id = "g-1", name = "G" }),
                 Microsoft = new MicrosoftUser { Id = "ms-oid", DisplayName = "M", TenantId = "tid-1", IdentityProvider = "live.com" },
@@ -548,10 +548,10 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_LinkedInSlot_BsonRoundTrips()
         {
-            SSO sso = new SSO { LinkedIn = new LinkedInLogin { UserInfo = JsonConvert.DeserializeObject<LinkedInUserInfo>(LinkedInUserInfoSample) } };
+            Sso sso = new Sso { LinkedIn = new LinkedInLogin { UserInfo = JsonConvert.DeserializeObject<LinkedInUserInfo>(LinkedInUserInfoSample) } };
 
             BsonDocument doc = sso.ToBsonDocument();
-            SSO back = BsonSerializer.Deserialize<SSO>(doc);
+            Sso back = BsonSerializer.Deserialize<Sso>(doc);
 
             Assert.True(doc.Contains("LinkedIn"));
             Assert.NotNull(back.LinkedIn);
@@ -565,7 +565,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_NewSlots_SerializeWithoutAnyTokenFields()
         {
-            SSO sso = new SSO
+            Sso sso = new Sso
             {
                 GitHub = new GitHubLogin { User = JsonConvert.DeserializeObject<GitHubUser>(GitHubPrivateUserSample) },
                 LinkedIn = new LinkedInLogin { UserInfo = JsonConvert.DeserializeObject<LinkedInUserInfo>(LinkedInUserInfoSample) },
@@ -589,7 +589,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_ProviderSlotsDefaultToNull()
         {
-            SSO sso = new SSO();
+            Sso sso = new Sso();
 
             Assert.Null(sso.Google);
             Assert.Null(sso.Microsoft);
@@ -609,10 +609,10 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_RedditSlot_BsonRoundTrips()
         {
-            SSO sso = new SSO { Reddit = new RedditLogin { User = JsonConvert.DeserializeObject<RedditUser>(RedditAccountSample) } };
+            Sso sso = new Sso { Reddit = new RedditLogin { User = JsonConvert.DeserializeObject<RedditUser>(RedditAccountSample) } };
 
             BsonDocument doc = sso.ToBsonDocument();
-            SSO back = BsonSerializer.Deserialize<SSO>(doc);
+            Sso back = BsonSerializer.Deserialize<Sso>(doc);
 
             Assert.True(doc.Contains("Reddit"));
             Assert.NotNull(back.Reddit);
@@ -625,14 +625,14 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_ShopifyCustomerAccountSlot_BsonRoundTrips_IndependentOfShopify()
         {
-            SSO sso = new SSO
+            Sso sso = new Sso
             {
                 ShopifyCustomerAccount = new ShopifyCustomerAccountLogin { IdToken = JsonConvert.DeserializeObject<ShopifyCustomerAccountClaims>(ShopifyCustomerAccountClaimsSample) },
                 Shopify = new AnointedAutomation.Shopify.Customer { Id = 23780308549743, Email = "customer@example.com" }
             };
 
             BsonDocument doc = sso.ToBsonDocument();
-            SSO back = BsonSerializer.Deserialize<SSO>(doc);
+            Sso back = BsonSerializer.Deserialize<Sso>(doc);
 
             Assert.True(doc.Contains("ShopifyCustomerAccount"));
             Assert.True(doc.Contains("Shopify"));
@@ -647,7 +647,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_TwitchSlot_BsonRoundTrips()
         {
-            SSO sso = new SSO
+            Sso sso = new Sso
             {
                 Twitch = new TwitchLogin
                 {
@@ -657,7 +657,7 @@ namespace AnointedAutomation.Objects.Tests
             };
 
             BsonDocument doc = sso.ToBsonDocument();
-            SSO back = BsonSerializer.Deserialize<SSO>(doc);
+            Sso back = BsonSerializer.Deserialize<Sso>(doc);
 
             Assert.True(doc.Contains("Twitch"));
             Assert.NotNull(back.Twitch);
@@ -674,14 +674,14 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_YahooSlot_BsonRoundTrips()
         {
-            SSO sso = new SSO { Yahoo = new YahooLogin { UserInfo = JsonConvert.DeserializeObject<YahooUserInfo>(YahooIdTokenSample) } };
+            Sso sso = new Sso { Yahoo = new YahooLogin { UserInfo = JsonConvert.DeserializeObject<YahooUserInfo>(YahooIdTokenSample) } };
             Assert.NotNull(sso.Yahoo);
             Assert.NotNull(sso.Yahoo.UserInfo);
             sso.Yahoo.UserInfo.Email = "jane@yahoo.com";
             sso.Yahoo.UserInfo.EmailVerified = true;
 
             BsonDocument doc = sso.ToBsonDocument();
-            SSO back = BsonSerializer.Deserialize<SSO>(doc);
+            Sso back = BsonSerializer.Deserialize<Sso>(doc);
 
             Assert.True(doc.Contains("Yahoo"));
             Assert.NotNull(back.Yahoo);
@@ -700,7 +700,7 @@ namespace AnointedAutomation.Objects.Tests
         [InlineData("yes", null)]
         public void StringOrBoolConverter_Parse(string? input, bool? expected)
         {
-            Assert.Equal(expected, StringOrBoolConverter.Parse(input));
+            Assert.Equal(expected, AnointedAutomation.Serialization.Newtonsoft.StringOrBoolConverter.Parse(input));
         }
 
         [Fact]
@@ -755,7 +755,7 @@ namespace AnointedAutomation.Objects.Tests
 
             Assert.Null(user.SSO);
 
-            user.SSO = new SSO { Google = new GoogleObjects(new GoogleTokenInfo(), new UserProfile { id = "g-9" }) };
+            user.SSO = new Sso { Google = new GoogleObjects(new GoogleTokenInfo(), new UserProfile { id = "g-9" }) };
             user.Meta = "{\"ShopifyCustomerId\":\"555\"}";
 
             Assert.NotNull(user.SSO);
@@ -771,7 +771,7 @@ namespace AnointedAutomation.Objects.Tests
             User user = new User
             {
                 Email = "octocat@github.com",
-                SSO = new SSO
+                SSO = new Sso
                 {
                     GitHub = new GitHubLogin { VerifiedPrimaryEmail = "octocat@github.com" },
                     LinkedIn = new LinkedInLogin { UserInfo = new LinkedInUserInfo { Sub = "li" } },

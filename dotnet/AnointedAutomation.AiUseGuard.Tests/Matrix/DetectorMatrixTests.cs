@@ -43,7 +43,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Matrix
             bool knownMiss = note.StartsWith("Known miss:", StringComparison.Ordinal);
             Assert.Equal(knownMiss, expectedCategories.Length == 0);
 
-            RedactionResult result = new RedactionEngine().Redact(text, MatrixPolicy());
+            RedactionResult result = RedactionEngine.Redact(text, MatrixPolicy());
             RedactionCategory[] expected = Sorted(expectedCategories);
             RedactionCategory[] actual = Sorted(ReportedCategories(result));
 

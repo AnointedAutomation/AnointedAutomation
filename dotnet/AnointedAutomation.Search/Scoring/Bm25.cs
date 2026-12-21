@@ -14,11 +14,11 @@ namespace AnointedAutomation.Search.Scoring
     /// <summary>Okapi BM25.</summary>
     public static class Bm25
     {
-        /// <summary>Lucene and tantivy default term frequency saturation.</summary>
-        public const decimal DefaultK1 = 1.2m;
-
         /// <summary>Lucene and tantivy default length normalization.</summary>
         public const decimal DefaultB = 0.75m;
+
+        /// <summary>Lucene and tantivy default term frequency saturation.</summary>
+        public const decimal DefaultK1 = 1.2m;
 
         /// <summary>ln(1 + (N - df + 0.5) / (df + 0.5)) (tantivy bm25.rs idf).</summary>
         public static decimal Idf(long docFreq, long docCount)
@@ -42,6 +42,12 @@ namespace AnointedAutomation.Search.Scoring
             return k1 * (1m - b + b * fieldLength / averageFieldLength);
         }
 
+        /// <summary>Full BM25 score of one term in one field of one document.</summary>
+        public static decimal Score(decimal idf, int termFreq, int fieldLength, decimal averageFieldLength, decimal k1, decimal b)
+        {
+            return idf * TfFactor(k1, termFreq, LengthNorm(k1, b, fieldLength, averageFieldLength));
+        }
+
         /// <summary>tf x (k1 + 1) / (tf + norm): multiply by idf and boost for the term weight.</summary>
         public static decimal TfFactor(decimal k1, int termFreq, decimal lengthNorm)
         {
@@ -50,12 +56,6 @@ namespace AnointedAutomation.Search.Scoring
                 return 0m;
             }
             return termFreq * (k1 + 1m) / (termFreq + lengthNorm);
-        }
-
-        /// <summary>Full BM25 score of one term in one field of one document.</summary>
-        public static decimal Score(decimal idf, int termFreq, int fieldLength, decimal averageFieldLength, decimal k1, decimal b)
-        {
-            return idf * TfFactor(k1, termFreq, LengthNorm(k1, b, fieldLength, averageFieldLength));
         }
     }
 }

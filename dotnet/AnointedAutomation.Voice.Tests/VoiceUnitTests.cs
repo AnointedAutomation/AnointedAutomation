@@ -31,9 +31,11 @@ namespace AnointedAutomation.Voice.Tests
         {
             _onFirstRoomIdRead = onFirstRoomIdRead;
         }
+        public VoiceCloseReason ClosedWith { get; private set; }
 
         public long ConnectionId { get; set; }
-        public string UserId { get; }
+        public List<byte[]> Frames { get; } = new List<byte[]>();
+        public List<byte[]> MediaFrames { get; } = new List<byte[]>();
 
         public string RoomId
         {
@@ -48,9 +50,15 @@ namespace AnointedAutomation.Voice.Tests
                 return _roomId;
             }
         }
-        public List<byte[]> Frames { get; } = new List<byte[]>();
-        public List<byte[]> MediaFrames { get; } = new List<byte[]>();
-        public VoiceCloseReason ClosedWith { get; private set; }
+        public string UserId { get; }
+
+        public void Close(VoiceCloseReason reason)
+        {
+            if (ClosedWith == VoiceCloseReason.None)
+            {
+                ClosedWith = reason;
+            }
+        }
 
         public int Enqueue(byte[] frame)
         {
@@ -63,20 +71,73 @@ namespace AnointedAutomation.Voice.Tests
             MediaFrames.Add(frame);
             return 0;
         }
-
-        public void Close(VoiceCloseReason reason)
-        {
-            if (ClosedWith == VoiceCloseReason.None)
-            {
-                ClosedWith = reason;
-            }
-        }
     }
 
     public class VoiceTokenTests
     {
-        private static readonly byte[] Secret = Encoding.UTF8.GetBytes("0123456789abcdef0123456789abcdef");
         private static readonly DateTimeOffset Now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        private static readonly byte[] Secret = Encoding.UTF8.GetBytes("0123456789abcdef0123456789abcdef");
+
+        [Fact]
+        public void ExpiredToken_IsRejected()
+        {
+            string token = new VoiceTokenIssuer(Secret).Issue("user-1", "room", Now, TimeSpan.FromMinutes(5));
+            VoiceToken? claims;
+            Assert.Equal(VoiceTokenError.Expired, new VoiceTokenValidator(Secret).Validate(token, Now.AddSeconds(300), out claims));
+        }
+
+        [Fact]
+        public void FutureToken_IsNotYetValid()
+        {
+            string token = new VoiceTokenIssuer(Secret).Issue("user-1", "room", Now.AddMinutes(2), TimeSpan.FromMinutes(1));
+            VoiceToken? claims;
+            Assert.Equal(VoiceTokenError.NotYetValid, new VoiceTokenValidator(Secret).Validate(token, Now, out claims));
+        }
+
+        [Fact]
+        public void Issuer_RefusesInvalidIds()
+        {
+            Assert.Throws<ArgumentException>(() => new VoiceTokenIssuer(Secret).Issue("bad|id", "r", Now, TimeSpan.FromMinutes(1)));
+        }
+
+        [Fact]
+        public void Issuer_RefusesLifetimeOverFiveMinutes()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new VoiceTokenIssuer(Secret).Issue("u", "r", Now, TimeSpan.FromSeconds(301)));
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("abc")]
+        [InlineData("a.b.c")]
+        [InlineData(".abc")]
+        [InlineData("abc.")]
+        [InlineData("!!!.???")]
+        public void MalformedToken_IsRejectedWithoutThrowing(string token)
+        {
+            VoiceToken? claims;
+            VoiceTokenError error = new VoiceTokenValidator(Secret).Validate(token, Now, out claims);
+            Assert.NotEqual(VoiceTokenError.None, error);
+            Assert.Null(claims);
+        }
+
+        [Fact]
+        public void ShortSecret_FailsFast()
+        {
+            Assert.Throws<ArgumentException>(() => new VoiceTokenValidator(new byte[16]));
+            Assert.Throws<ArgumentException>(() => new VoiceTokenIssuer(new byte[16]));
+        }
+
+        [Fact]
+        public void TamperedPayload_IsBadSignature()
+        {
+            VoiceTokenIssuer issuer = new VoiceTokenIssuer(Secret);
+            string a = issuer.Issue("user-1", "room", Now, TimeSpan.FromMinutes(1));
+            string b = issuer.Issue("user-2", "room", Now, TimeSpan.FromMinutes(1));
+            string forged = b.Substring(0, b.IndexOf('.')) + a.Substring(a.IndexOf('.'));
+            VoiceToken? claims;
+            Assert.Equal(VoiceTokenError.BadSignature, new VoiceTokenValidator(Secret).Validate(forged, Now, out claims));
+        }
 
         [Fact]
         public void ValidToken_RoundTripsClaims()
@@ -99,72 +160,10 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(VoiceTokenError.BadSignature, new VoiceTokenValidator(other).Validate(token, Now, out claims));
             Assert.Null(claims);
         }
-
-        [Fact]
-        public void TamperedPayload_IsBadSignature()
-        {
-            VoiceTokenIssuer issuer = new VoiceTokenIssuer(Secret);
-            string a = issuer.Issue("user-1", "room", Now, TimeSpan.FromMinutes(1));
-            string b = issuer.Issue("user-2", "room", Now, TimeSpan.FromMinutes(1));
-            string forged = b.Substring(0, b.IndexOf('.')) + a.Substring(a.IndexOf('.'));
-            VoiceToken? claims;
-            Assert.Equal(VoiceTokenError.BadSignature, new VoiceTokenValidator(Secret).Validate(forged, Now, out claims));
-        }
-
-        [Fact]
-        public void ExpiredToken_IsRejected()
-        {
-            string token = new VoiceTokenIssuer(Secret).Issue("user-1", "room", Now, TimeSpan.FromMinutes(5));
-            VoiceToken? claims;
-            Assert.Equal(VoiceTokenError.Expired, new VoiceTokenValidator(Secret).Validate(token, Now.AddSeconds(300), out claims));
-        }
-
-        [Fact]
-        public void FutureToken_IsNotYetValid()
-        {
-            string token = new VoiceTokenIssuer(Secret).Issue("user-1", "room", Now.AddMinutes(2), TimeSpan.FromMinutes(1));
-            VoiceToken? claims;
-            Assert.Equal(VoiceTokenError.NotYetValid, new VoiceTokenValidator(Secret).Validate(token, Now, out claims));
-        }
-
-        [Theory]
-        [InlineData("")]
-        [InlineData("abc")]
-        [InlineData("a.b.c")]
-        [InlineData(".abc")]
-        [InlineData("abc.")]
-        [InlineData("!!!.???")]
-        public void MalformedToken_IsRejectedWithoutThrowing(string token)
-        {
-            VoiceToken? claims;
-            VoiceTokenError error = new VoiceTokenValidator(Secret).Validate(token, Now, out claims);
-            Assert.NotEqual(VoiceTokenError.None, error);
-            Assert.Null(claims);
-        }
-
-        [Fact]
-        public void Issuer_RefusesLifetimeOverFiveMinutes()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new VoiceTokenIssuer(Secret).Issue("u", "r", Now, TimeSpan.FromSeconds(301)));
-        }
-
-        [Fact]
-        public void Issuer_RefusesInvalidIds()
-        {
-            Assert.Throws<ArgumentException>(() => new VoiceTokenIssuer(Secret).Issue("bad|id", "r", Now, TimeSpan.FromMinutes(1)));
-        }
-
-        [Fact]
-        public void ShortSecret_FailsFast()
-        {
-            Assert.Throws<ArgumentException>(() => new VoiceTokenValidator(new byte[16]));
-            Assert.Throws<ArgumentException>(() => new VoiceTokenIssuer(new byte[16]));
-        }
     }
 
     public class VoiceProtocolTests
     {
-
         [Fact]
         public void AudioOut_RoundTrips()
         {
@@ -233,7 +232,6 @@ namespace AnointedAutomation.Voice.Tests
 
     public class BoundedFrameQueueTests
     {
-
         [Fact]
         public void Completed_IgnoresNewFrames()
         {

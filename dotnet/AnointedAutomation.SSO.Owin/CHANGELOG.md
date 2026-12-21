@@ -1,5 +1,9 @@
 # Changelog: AnointedAutomation.SSO.Owin
 
+## 4.0.0
+
+BackchannelLogoutEvent, LogoUrl now use read-only fields backed by invariant resources. Values are unchanged. Recompile and replace constant-only uses with runtime comparisons.
+
 ## 3.0.0 (breaking)
 
 Compiled with nullable reference types enabled (nullable was disabled before). The public API is now annotated, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. Validation behavior (Logout Token rules, replay protection, verified email, session status) is unchanged.

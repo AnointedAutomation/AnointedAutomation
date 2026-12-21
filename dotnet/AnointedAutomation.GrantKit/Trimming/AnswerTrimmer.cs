@@ -67,14 +67,8 @@ namespace AnointedAutomation.GrantKit.Trimming
         /// <exception cref="ArgumentException">The text is blank.</exception>
         public static TrimResult Trim(string text, TrimOptions options)
         {
-            if (text == null)
-            {
-                throw new ArgumentNullException(nameof(text));
-            }
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(text);
+            ArgumentNullException.ThrowIfNull(options);
             if (string.IsNullOrWhiteSpace(text))
             {
                 throw new ArgumentException("Trimming needs text that is not blank.", nameof(text));
@@ -95,55 +89,13 @@ namespace AnointedAutomation.GrantKit.Trimming
             }
 
             IReadOnlyList<TextSpan> sentences = SplitSentences(text);
-            int kept = 0;
-            int keptEnd = 0;
-            int keptCount = 0;
-            int considered = 0;
-            int running = 0;
-            for (int i = 0; i < sentences.Count; i++)
-            {
-                TextSpan span = sentences[i];
-                running += Count(text.Substring(considered, span.end - considered), limit, options.wordCounting);
-                considered = span.end;
-                if (running > limit.max)
-                {
-                    break;
-                }
-                kept++;
-                keptEnd = span.end;
-                keptCount = running;
-            }
+            (int kept, int keptEnd, int keptCount) = FitSentences(text, options, sentences);
 
             int nextIndex = kept;
             int clauseCut = -1;
             if (nextIndex < sentences.Count)
             {
-                TextSpan next = sentences[nextIndex];
-                string sentenceText = text.Substring(next.start, next.length);
-                IReadOnlyList<TextSpan> clauses = SplitClauses(sentenceText);
-                int previous = keptEnd;
-                int runningClause = 0;
-                for (int i = 0; i < clauses.Count; i++)
-                {
-                    TextSpan clause = clauses[i];
-                    if (clause.length == 0)
-                    {
-                        continue;
-                    }
-                    int cut = next.start + clause.end;
-                    if (cut >= next.end)
-                    {
-                        break;
-                    }
-                    runningClause += Count(text.Substring(previous, cut - previous), limit, options.wordCounting);
-                    previous = cut;
-                    int candidate = keptCount + runningClause + DotLength(limit);
-                    if (candidate > limit.max)
-                    {
-                        break;
-                    }
-                    clauseCut = cut;
-                }
+                clauseCut = ClauseCut(text, options, sentences[nextIndex], keptEnd, keptCount);
             }
 
             if (clauseCut >= 0)
@@ -218,30 +170,13 @@ namespace AnointedAutomation.GrantKit.Trimming
         /// <exception cref="ArgumentNullException"><paramref name="sentence"/> is null.</exception>
         internal static IReadOnlyList<TextSpan> SplitClauses(string sentence)
         {
-            if (sentence == null)
-            {
-                throw new ArgumentNullException(nameof(sentence));
-            }
+            ArgumentNullException.ThrowIfNull(sentence);
             List<TextSpan> spans = new List<TextSpan>();
             bool[] inLink = MarkLinks(sentence);
             int start = 0;
             for (int i = 0; i < sentence.Length; i++)
             {
-                char current = sentence[i];
-                int cut = -1;
-                if (inLink[i])
-                {
-                    cut = -1;
-                }
-                else if (current == ';' || current == ':' || current == ',')
-                {
-                    cut = i;
-                }
-                else if (current == '-' && i > 0 && i + 1 < sentence.Length
-                    && sentence[i - 1] == ' ' && sentence[i + 1] == ' ')
-                {
-                    cut = i - 1;
-                }
+                int cut = inLink[i] ? -1 : ClauseEnd(sentence, i);
                 if (cut > start)
                 {
                     spans.Add(new TextSpan(start, cut - start));
@@ -267,49 +202,75 @@ namespace AnointedAutomation.GrantKit.Trimming
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
         internal static IReadOnlyList<TextSpan> SplitSentences(string text)
         {
-            if (text == null)
-            {
-                throw new ArgumentNullException(nameof(text));
-            }
+            ArgumentNullException.ThrowIfNull(text);
             List<TextSpan> spans = new List<TextSpan>();
             bool[] inLink = MarkLinks(text);
-            int start = 0;
-            while (start < text.Length && char.IsWhiteSpace(text[start]))
-            {
-                start++;
-            }
+            int start = SkipWhitespace(text, 0);
             int i = start;
             while (i < text.Length)
             {
-                char current = text[i];
-                bool candidate = current == '.' || current == '!' || current == '?';
-                if (candidate && !inLink[i])
+                int after = SentenceEnd(text, start, i, inLink);
+                if (after < 0)
                 {
-                    int after = i + 1;
-                    while (after < text.Length && IsClosing(text[after]))
-                    {
-                        after++;
-                    }
-                    bool endsHere = after == text.Length || char.IsWhiteSpace(text[after]);
-                    if (endsHere && !IsAbbreviation(text, start, i))
-                    {
-                        spans.Add(new TextSpan(start, after - start));
-                        start = after;
-                        while (start < text.Length && char.IsWhiteSpace(text[start]))
-                        {
-                            start++;
-                        }
-                        i = start;
-                        continue;
-                    }
+                    i++;
+                    continue;
                 }
-                i++;
+                spans.Add(new TextSpan(start, after - start));
+                start = SkipWhitespace(text, after);
+                i = start;
             }
             if (start < text.Length)
             {
                 spans.Add(new TextSpan(start, text.Length - start));
             }
             return spans.AsReadOnly();
+        }
+
+        private static int ClauseCut(string text, TrimOptions options, TextSpan next, int keptEnd, int keptCount)
+        {
+            Limit limit = options.Limit;
+            int clauseCut = -1;
+            string sentenceText = text.Substring(next.start, next.length);
+            IReadOnlyList<TextSpan> clauses = SplitClauses(sentenceText);
+            int previous = keptEnd;
+            int runningClause = 0;
+            for (int i = 0; i < clauses.Count; i++)
+            {
+                TextSpan clause = clauses[i];
+                if (clause.length == 0)
+                {
+                    continue;
+                }
+                int cut = next.start + clause.end;
+                if (cut >= next.end)
+                {
+                    break;
+                }
+                runningClause += Count(text.Substring(previous, cut - previous), limit, options.wordCounting);
+                previous = cut;
+                int candidate = keptCount + runningClause + DotLength(limit);
+                if (candidate > limit.max)
+                {
+                    break;
+                }
+                clauseCut = cut;
+            }
+            return clauseCut;
+        }
+
+        private static int ClauseEnd(string sentence, int i)
+        {
+            char current = sentence[i];
+            if (current == ';' || current == ':' || current == ',')
+            {
+                return i;
+            }
+            if (current == '-' && i > 0 && i + 1 < sentence.Length
+                && sentence[i - 1] == ' ' && sentence[i + 1] == ' ')
+            {
+                return i - 1;
+            }
+            return -1;
         }
 
         private static int Count(string text, Limit limit, WordCounting mode)
@@ -328,6 +289,30 @@ namespace AnointedAutomation.GrantKit.Trimming
                 return 1;
             }
             return 0;
+        }
+
+        private static (int kept, int end, int count) FitSentences(string text, TrimOptions options, IReadOnlyList<TextSpan> sentences)
+        {
+            Limit limit = options.Limit;
+            int kept = 0;
+            int keptEnd = 0;
+            int keptCount = 0;
+            int considered = 0;
+            int running = 0;
+            for (int i = 0; i < sentences.Count; i++)
+            {
+                TextSpan span = sentences[i];
+                running += Count(text.Substring(considered, span.end - considered), limit, options.wordCounting);
+                considered = span.end;
+                if (running > limit.max)
+                {
+                    break;
+                }
+                kept++;
+                keptEnd = span.end;
+                keptCount = running;
+            }
+            return (kept, keptEnd, keptCount);
         }
 
         private static bool IsAbbreviation(string text, int sentenceStart, int periodIndex)
@@ -370,33 +355,55 @@ namespace AnointedAutomation.GrantKit.Trimming
             return value == '"' || value == '\'' || value == ')';
         }
 
+        private static int LinkEnd(string text, int i)
+        {
+            int close = text.IndexOf(']', i + 1);
+            bool hasTarget = close > 0 && close + 1 < text.Length && text[close + 1] == '(';
+            return hasTarget ? text.IndexOf(')', close + 2) : -1;
+        }
+
         private static bool[] MarkLinks(string text)
         {
             bool[] mask = new bool[text.Length];
             int i = 0;
             while (i < text.Length)
             {
-                if (text[i] == '[')
+                int target = text[i] == '[' ? LinkEnd(text, i) : -1;
+                if (target < 0)
                 {
-                    int close = text.IndexOf(']', i + 1);
-                    bool hasTarget = close > 0 && close + 1 < text.Length && text[close + 1] == '(';
-                    if (hasTarget)
-                    {
-                        int target = text.IndexOf(')', close + 2);
-                        if (target > 0)
-                        {
-                            for (int m = i; m <= target; m++)
-                            {
-                                mask[m] = true;
-                            }
-                            i = target + 1;
-                            continue;
-                        }
-                    }
+                    i++;
+                    continue;
                 }
-                i++;
+                Array.Fill(mask, true, i, target - i + 1);
+                i = target + 1;
             }
             return mask;
+        }
+
+        private static int SentenceEnd(string text, int start, int i, bool[] inLink)
+        {
+            char current = text[i];
+            bool candidate = current == '.' || current == '!' || current == '?';
+            if (!candidate || inLink[i])
+            {
+                return -1;
+            }
+            int after = i + 1;
+            while (after < text.Length && IsClosing(text[after]))
+            {
+                after++;
+            }
+            bool endsHere = after == text.Length || char.IsWhiteSpace(text[after]);
+            return endsHere && !IsAbbreviation(text, start, i) ? after : -1;
+        }
+
+        private static int SkipWhitespace(string text, int start)
+        {
+            while (start < text.Length && char.IsWhiteSpace(text[start]))
+            {
+                start++;
+            }
+            return start;
         }
     }
 }

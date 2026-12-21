@@ -34,19 +34,22 @@ namespace AnointedAutomation.Objects.API
         }
 
         /// <summary>
+        /// Raw JSON text of the error's extensions object, or null when the error carried no extensions.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string? Extensions { get; }
+
+        /// <summary>
         /// Human-readable error message.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Message { get; }
 
         /// <summary>
         /// Raw JSON text of the error's path array, or null when the error carried no path.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Path { get; }
-
-        /// <summary>
-        /// Raw JSON text of the error's extensions object, or null when the error carried no extensions.
-        /// </summary>
-        public string? Extensions { get; }
     }
 
     /// <summary>
@@ -67,95 +70,27 @@ namespace AnointedAutomation.Objects.API
         /// <summary>
         /// The response's top-level "data" element (a clone, safe to hold), or default when absent.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public JsonElement Data { get; }
+
+        /// <summary>
+        /// Structured top-level errors[] entries (message plus raw path/extensions), when present.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public IReadOnlyList<GraphQlError> Errors { get; }
 
         /// <summary>
         /// True when the response contained a non-null top-level "data" object.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool HasData { get; }
 
         /// <summary>
         /// Messages from the top-level errors[] array. Also carries a single parse-failure entry when the
         /// body was empty, null, or not valid JSON.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<string> TransportErrors { get; }
-
-        /// <summary>
-        /// Structured top-level errors[] entries (message plus raw path/extensions), when present.
-        /// </summary>
-        public IReadOnlyList<GraphQlError> Errors { get; }
-
-        /// <summary>
-        /// Extracts data.{mutationField}.userErrors[].message. Any missing link in that chain yields an
-        /// empty list; never throws.
-        /// </summary>
-        /// <param name="mutationField">Name of the mutation field under "data" (e.g. "productUpdate")</param>
-        /// <returns>User error messages, or an empty list when none exist</returns>
-        public IReadOnlyList<string> UserErrors(string? mutationField)
-        {
-            JsonElement? payload = Payload(mutationField);
-            if (!payload.HasValue || payload.Value.ValueKind != JsonValueKind.Object)
-            {
-                return EmptyMessages;
-            }
-
-            if (!payload.Value.TryGetProperty("userErrors", out JsonElement userErrors)
-                || userErrors.ValueKind != JsonValueKind.Array)
-            {
-                return EmptyMessages;
-            }
-
-            List<string> messages = new List<string>();
-            foreach (JsonElement error in userErrors.EnumerateArray())
-            {
-                if (error.ValueKind == JsonValueKind.Object
-                    && error.TryGetProperty("message", out JsonElement message)
-                    && message.ValueKind == JsonValueKind.String)
-                {
-                    messages.Add(message.ToString());
-                }
-            }
-            return messages;
-        }
-
-        /// <summary>
-        /// Like <see cref="UserErrors(string)"/>, but each entry also names the userError's <c>field</c> and
-        /// <c>code</c> when present: <c>"Title cannot be blank [field=title] [code=BLANK]"</c>.
-        /// </summary>
-        /// <param name="mutationField">Name of the mutation field under "data"</param>
-        /// <returns>Described user errors, or an empty list when none exist</returns>
-        public IReadOnlyList<string> UserErrorDetails(string? mutationField)
-        {
-            JsonElement? payload = Payload(mutationField);
-            if (!payload.HasValue || payload.Value.ValueKind != JsonValueKind.Object
-                || !payload.Value.TryGetProperty("userErrors", out JsonElement userErrors)
-                || userErrors.ValueKind != JsonValueKind.Array)
-            {
-                return EmptyMessages;
-            }
-
-            List<string> described = new List<string>();
-            foreach (JsonElement error in userErrors.EnumerateArray())
-            {
-                if (error.ValueKind != JsonValueKind.Object
-                    || !error.TryGetProperty("message", out JsonElement message)
-                    || message.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-                string text = message.ToString();
-                if (error.TryGetProperty("field", out JsonElement field) && field.ValueKind != JsonValueKind.Null && field.ValueKind != JsonValueKind.Undefined)
-                {
-                    text += " [field=" + DescribeField(field) + "]";
-                }
-                if (error.TryGetProperty("code", out JsonElement code) && code.ValueKind == JsonValueKind.String)
-                {
-                    text += " [code=" + code.ToString() + "]";
-                }
-                described.Add(text);
-            }
-            return described;
-        }
 
         /// <summary>
         /// The first error for the mutation, transport errors first, then user errors. The message carries what a
@@ -194,21 +129,56 @@ namespace AnointedAutomation.Objects.API
             return userErrors.Count > 1 ? userErrors[0] + " (+" + (userErrors.Count - 1) + " more)" : userErrors[0];
         }
 
-        /// <summary>A userError field: a JSON array of path segments joined with dots, or the raw text.</summary>
-        /// <param name="field">The field element.</param>
-        /// <returns>The description.</returns>
-        private static string DescribeField(JsonElement field)
+        /// <summary>
+        /// The data.{mutationField} element when present and non-null, otherwise null.
+        /// </summary>
+        /// <param name="mutationField">Name of the mutation field under "data"</param>
+        /// <returns>The mutation payload element, or null</returns>
+        public JsonElement? Payload(string? mutationField)
         {
-            if (field.ValueKind != JsonValueKind.Array)
+            if (!HasData || string.IsNullOrEmpty(mutationField))
             {
-                return field.ValueKind == JsonValueKind.String ? field.ToString() : field.GetRawText();
+                return null;
             }
-            List<string> parts = new List<string>();
-            foreach (JsonElement part in field.EnumerateArray())
+
+            if (Data.ValueKind == JsonValueKind.Object
+                && Data.TryGetProperty(mutationField, out JsonElement payload)
+                && payload.ValueKind != JsonValueKind.Null
+                && payload.ValueKind != JsonValueKind.Undefined)
             {
-                parts.Add(part.ValueKind == JsonValueKind.String ? part.ToString() : part.GetRawText());
+                return payload;
             }
-            return string.Join(".", parts);
+            return null;
+        }
+
+        /// <summary>
+        /// True when the response has no transport errors and the mutation reported no userErrors.
+        /// </summary>
+        /// <param name="mutationField">Name of the mutation field under "data"</param>
+        /// <returns>True on success</returns>
+        public bool Succeeded(string? mutationField) =>
+            TransportErrors.Count == 0 && UserErrors(mutationField).Count == 0;
+
+        /// <summary>
+        /// Like <see cref="UserErrors(string)"/>, but each entry also names the userError's <c>field</c> and
+        /// <c>code</c> when present: <c>"Title cannot be blank [field=title] [code=BLANK]"</c>.
+        /// </summary>
+        /// <param name="mutationField">Name of the mutation field under "data"</param>
+        /// <returns>Described user errors, or an empty list when none exist</returns>
+        public IReadOnlyList<string> UserErrorDetails(string? mutationField)
+        {
+            return ReadUserErrors(mutationField, DescribeUserError);
+        }
+
+        /// <summary>
+        /// Extracts data.{mutationField}.userErrors[].message. Any missing link in that chain yields an
+        /// empty list; never throws.
+        /// </summary>
+        /// <param name="mutationField">Name of the mutation field under "data" (e.g. "productUpdate")</param>
+        /// <returns>User error messages, or an empty list when none exist</returns>
+        public IReadOnlyList<string> UserErrors(string? mutationField)
+        {
+            return ReadUserErrors(mutationField, static (_, text) => text);
         }
 
         /// <summary>extensions.code from a raw extensions object, or null.</summary>
@@ -239,34 +209,58 @@ namespace AnointedAutomation.Objects.API
             }
         }
 
-        /// <summary>
-        /// True when the response has no transport errors and the mutation reported no userErrors.
-        /// </summary>
-        /// <param name="mutationField">Name of the mutation field under "data"</param>
-        /// <returns>True on success</returns>
-        public bool Succeeded(string? mutationField) =>
-            TransportErrors.Count == 0 && UserErrors(mutationField).Count == 0;
-
-        /// <summary>
-        /// The data.{mutationField} element when present and non-null, otherwise null.
-        /// </summary>
-        /// <param name="mutationField">Name of the mutation field under "data"</param>
-        /// <returns>The mutation payload element, or null</returns>
-        public JsonElement? Payload(string? mutationField)
+        /// <summary>A userError field: a JSON array of path segments joined with dots, or the raw text.</summary>
+        /// <param name="field">The field element.</param>
+        /// <returns>The description.</returns>
+        private static string DescribeField(JsonElement field)
         {
-            if (!HasData || string.IsNullOrEmpty(mutationField))
+            if (field.ValueKind != JsonValueKind.Array)
             {
-                return null;
+                return field.ValueKind == JsonValueKind.String ? field.ToString() : field.GetRawText();
+            }
+            List<string> parts = new List<string>();
+            foreach (JsonElement part in field.EnumerateArray())
+            {
+                parts.Add(part.ValueKind == JsonValueKind.String ? part.ToString() : part.GetRawText());
+            }
+            return string.Join(".", parts);
+        }
+
+        private static string DescribeUserError(JsonElement error, string text)
+        {
+            if (error.TryGetProperty("field", out JsonElement field) && field.ValueKind != JsonValueKind.Null && field.ValueKind != JsonValueKind.Undefined)
+            {
+                text += " [field=" + DescribeField(field) + "]";
+            }
+            if (error.TryGetProperty("code", out JsonElement code) && code.ValueKind == JsonValueKind.String)
+            {
+                text += " [code=" + code.ToString() + "]";
+            }
+            return text;
+        }
+
+        private IReadOnlyList<string> ReadUserErrors(string? mutationField, Func<JsonElement, string, string> describe)
+        {
+            JsonElement? payload = Payload(mutationField);
+            if (!payload.HasValue || payload.Value.ValueKind != JsonValueKind.Object
+                || !payload.Value.TryGetProperty("userErrors", out JsonElement userErrors)
+                || userErrors.ValueKind != JsonValueKind.Array)
+            {
+                return EmptyMessages;
             }
 
-            if (Data.ValueKind == JsonValueKind.Object
-                && Data.TryGetProperty(mutationField, out JsonElement payload)
-                && payload.ValueKind != JsonValueKind.Null
-                && payload.ValueKind != JsonValueKind.Undefined)
+            List<string> described = new List<string>();
+            foreach (JsonElement error in userErrors.EnumerateArray())
             {
-                return payload;
+                if (error.ValueKind != JsonValueKind.Object
+                    || !error.TryGetProperty("message", out JsonElement message)
+                    || message.ValueKind != JsonValueKind.String)
+                {
+                    continue;
+                }
+                described.Add(describe(error, message.ToString()));
             }
-            return null;
+            return described;
         }
     }
 
@@ -345,35 +339,46 @@ namespace AnointedAutomation.Objects.API
 
                 List<string> transportErrors = new List<string>();
                 List<GraphQlError> errors = new List<GraphQlError>();
-                if (root.TryGetProperty("errors", out JsonElement errorsElement)
-                    && errorsElement.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (JsonElement error in errorsElement.EnumerateArray())
-                    {
-                        if (error.ValueKind != JsonValueKind.Object)
-                        {
-                            continue;
-                        }
-
-                        string message = error.TryGetProperty("message", out JsonElement messageElement)
-                            && messageElement.ValueKind == JsonValueKind.String
-                                ? messageElement.ToString()
-                                : "GraphQL error without a message";
-                        string? path = error.TryGetProperty("path", out JsonElement pathElement)
-                            && pathElement.ValueKind != JsonValueKind.Null
-                                ? pathElement.GetRawText()
-                                : null;
-                        string? extensions = error.TryGetProperty("extensions", out JsonElement extensionsElement)
-                            && extensionsElement.ValueKind != JsonValueKind.Null
-                                ? extensionsElement.GetRawText()
-                                : null;
-
-                        transportErrors.Add(message);
-                        errors.Add(new GraphQlError(message, path, extensions));
-                    }
-                }
+                ReadErrors(root, transportErrors, errors);
 
                 return new GraphQlResult(data, hasData, transportErrors, errors);
+            }
+        }
+
+        private static GraphQlError ReadError(JsonElement error)
+        {
+            string message = error.TryGetProperty("message", out JsonElement messageElement)
+                && messageElement.ValueKind == JsonValueKind.String
+                    ? messageElement.ToString()
+                    : "GraphQL error without a message";
+            string? path = error.TryGetProperty("path", out JsonElement pathElement)
+                && pathElement.ValueKind != JsonValueKind.Null
+                    ? pathElement.GetRawText()
+                    : null;
+            string? extensions = error.TryGetProperty("extensions", out JsonElement extensionsElement)
+                && extensionsElement.ValueKind != JsonValueKind.Null
+                    ? extensionsElement.GetRawText()
+                    : null;
+
+            return new GraphQlError(message, path, extensions);
+        }
+
+        private static void ReadErrors(JsonElement root, List<string> transportErrors, List<GraphQlError> errors)
+        {
+            if (root.TryGetProperty("errors", out JsonElement errorsElement)
+                && errorsElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement error in errorsElement.EnumerateArray())
+                {
+                    if (error.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
+                    GraphQlError parsed = ReadError(error);
+                    transportErrors.Add(parsed.Message);
+                    errors.Add(parsed);
+                }
             }
         }
     }

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -14,28 +15,38 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// The stable id of the control, which is also the rule id of its findings.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
         public string Id { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The human readable title of the control.
-        /// </summary>
-        public string Title { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The framework criterion or clause the control maps to.
-        /// </summary>
-        public string Requirement { get; set; } = string.Empty;
-
-        /// <summary>
-        /// What the owner must change when the control fails.
-        /// </summary>
-        public string Remediation { get; set; } = string.Empty;
 
         /// <summary>
         /// True when the control always reports <see cref="ControlStatus.NeedsHumanEvidence"/>, because no code can
         /// prove a policy, a training record, a contract or physical security.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [Newtonsoft.Json.JsonProperty(Order = 4)]
         public bool NeedsHumanEvidence { get; set; }
+
+        /// <summary>
+        /// What the owner must change when the control fails.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
+        public string Remediation { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The framework criterion or clause the control maps to.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
+        public string Requirement { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The human readable title of the control.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
+        public string Title { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -44,6 +55,8 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     public static class Soc2ControlCatalog
     {
+        private const string ChangeManagementControl = "TSC CC8.1 change management";
+
         /// <summary>
         /// Every SOC 2 control in catalog order: the automated checks first, then the human evidence documents.
         /// </summary>
@@ -77,10 +90,10 @@ namespace AnointedAutomation.Compliance
                 Control("SOC2-CC7-ERROR-LOGGING", "Caught exceptions are written to the log", "TSC CC7.2 monitoring of system events", "Log every caught exception with its stack trace and the operation that failed before handling, returning or rethrowing it."),
                 Control("SOC2-CC7-ALERTING", "Security events raise an alert to a monitored route", "TSC CC7.2 and CC7.3 monitoring and detection of security events", "Route security and error alerts to a monitored channel with a named on-call owner."),
                 Control("SOC2-CC7-INCIDENT-RESPONSE", "Security incidents are detected, triaged and responded to under a documented program", "TSC CC7.3 to CC7.5 incident response", "Document the incident response plan, the escalation path and the post-incident review, and attach them as evidence.", true),
-                Control("SOC2-CC8-CI", "Automated tests and builds run on every change", "TSC CC8.1 change management", "Add a CI pipeline that builds and tests every pull request, and block the merge when it fails."),
-                Control("SOC2-CC8-CODE-REVIEW", "A second person reviews every change before it lands", "TSC CC8.1 change management", "Require an approving review through CODEOWNERS or the repository host's review setting."),
-                Control("SOC2-CC8-PROTECTED-BRANCHES", "The release branch is protected against unreviewed pushes", "TSC CC8.1 change management", "Protect the release branch, require the CI check and a review, and restrict who may push."),
-                Control("SOC2-CC8-CHANGE-MANAGEMENT", "Changes are authorized, tested and reviewed before release", "TSC CC8.1 change management", "Record the change approval, the automated test evidence and the reviewer for each release.", true),
+                Control("SOC2-CC8-CI", "Automated tests and builds run on every change", ChangeManagementControl, "Add a CI pipeline that builds and tests every pull request, and block the merge when it fails."),
+                Control("SOC2-CC8-CODE-REVIEW", "A second person reviews every change before it lands", ChangeManagementControl, "Require an approving review through CODEOWNERS or the repository host's review setting."),
+                Control("SOC2-CC8-PROTECTED-BRANCHES", "The release branch is protected against unreviewed pushes", ChangeManagementControl, "Protect the release branch, require the CI check and a review, and restrict who may push."),
+                Control("SOC2-CC8-CHANGE-MANAGEMENT", "Changes are authorized, tested and reviewed before release", ChangeManagementControl, "Record the change approval, the automated test evidence and the reviewer for each release.", true),
                 Control("SOC2-CC9-VENDOR-INVENTORY", "Third-party dependencies and services are inventoried", "TSC CC9.1 vendor and business partner risk", "Keep a dependency manifest and lock file, and record every hosted service the product relies on."),
                 Control("SOC2-CC9-VENDOR-CONTRACTS", "Vendor contracts and security assessments are current", "TSC CC9.1 and CC9.2 vendor risk management", "Attach the contract, the security assessment and the review date for each vendor that handles data.", true),
                 Control("SOC2-A1-BACKUPS", "Data is backed up and restores are tested", "TSC A1.2 and A1.3 availability", "Configure scheduled backups and record a successful restore test."),
@@ -299,15 +312,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The definition, or null when no control carries that id.</returns>
         public static FrameworkControlDefinition? Find(IReadOnlyList<FrameworkControlDefinition> catalog, string controlId)
         {
-            foreach (FrameworkControlDefinition definition in catalog)
-            {
-                if (string.Equals(definition.Id, controlId, StringComparison.Ordinal))
-                {
-                    return definition;
-                }
-            }
-
-            return null;
+            return catalog.FirstOrDefault(definition => string.Equals(definition.Id, controlId, StringComparison.Ordinal));
         }
     }
 }

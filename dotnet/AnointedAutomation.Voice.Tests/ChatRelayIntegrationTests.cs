@@ -19,14 +19,14 @@ namespace AnointedAutomation.Voice.Tests
     /// <summary>End-to-end over loopback TLS: authentication, bundles, fan-out, offline queues, limits, franking and reports.</summary>
     public sealed class ChatRelayIntegrationTests : IAsyncLifetime
     {
-        private static readonly byte[] TokenSecret = Encoding.UTF8.GetBytes("chat-test-token-secret-0123456789ab");
         private static readonly X509Certificate2 Certificate = ChatTestSupport.CreateCertificate();
         private static readonly RemoteCertificateValidationCallback Pin = ChatTestSupport.Pin(Certificate);
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
-        private readonly ChatRelayOptions _options;
-        private readonly InMemoryChatStore _store;
-        private readonly ChatRelayServer _server;
+        private static readonly byte[] TokenSecret = Encoding.UTF8.GetBytes("chat-test-token-secret-0123456789ab");
         private readonly VoiceTokenIssuer _issuer = new VoiceTokenIssuer(TokenSecret);
+        private readonly ChatRelayOptions _options;
+        private readonly ChatRelayServer _server;
+        private readonly InMemoryChatStore _store;
         private byte _seed;
 
         public ChatRelayIntegrationTests()
@@ -43,9 +43,20 @@ namespace AnointedAutomation.Voice.Tests
             _server.Start();
         }
 
-        public Task InitializeAsync()
+        /// <summary>Proves a second socket for the same user and device closes the first with Replaced.</summary>
+        [Fact]
+        public async Task Connect_SameUserAndDeviceTwice_ClosesFirstWithReplaced()
         {
-            return Task.CompletedTask;
+            // Arrange
+            using ChatTestClient first = await ConnectAsync("alice", "device-a");
+
+            // Act
+            using ChatTestClient second = await ConnectAsync("alice", "device-a");
+            ChatFrame frame = await first.ReceiveAsync(Timeout);
+
+            // Assert
+            Assert.Equal(ChatFrameType.Closing, frame.Type);
+            Assert.Equal(VoiceCloseReason.Replaced, (VoiceCloseReason)frame.Payload[0]);
         }
 
         public async Task DisposeAsync()
@@ -54,73 +65,32 @@ namespace AnointedAutomation.Voice.Tests
             _server.Dispose();
         }
 
-        private string Token(string user, string device)
+        /// <summary>Proves three fetches claim three different one-time prekeys and the fourth has none.</summary>
+        [Fact]
+        public async Task FetchBundle_ThreePrekeys_ReturnsEachOnceThenNone()
         {
-            return _issuer.Issue(user, device, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
-        }
+            // Arrange
+            using ChatTestClient publisher = await ConnectAsync("alice", "device-a");
+            await PublishAsync(publisher, 3);
+            using ChatTestClient fetcher = await ConnectAsync("bob", "device-b");
+            List<uint> claimed = new List<uint>();
 
-        private Task<ChatTestClient> ConnectAsync(string user, string device)
-        {
-            return ChatTestClient.ConnectAsync(_server.LocalPort, Token(user, device), Pin, Timeout);
-        }
+            // Act
+            for (int fetch = 0; fetch < 3; fetch++)
+            {
+                IReadOnlyList<ChatDeviceBundle> devices = await FetchAsync(fetcher, "alice");
+                uint? otp = devices[0].OneTimePrekeyId;
+                if (otp.HasValue)
+                {
+                    claimed.Add(otp.Value);
+                }
+            }
 
-        private async Task<ChatStatus> PublishAsync(ChatTestClient client, int prekeys)
-        {
-            _seed++;
-            return await PublishAsync(client, _seed, prekeys);
-        }
+            IReadOnlyList<ChatDeviceBundle> empty = await FetchAsync(fetcher, "alice");
 
-        private static async Task<ChatStatus> PublishAsync(ChatTestClient client, byte seed, int prekeys)
-        {
-            await client.SendAsync(ChatFrameType.PublishBundle, ChatTestSupport.BundlePayload(seed, prekeys), Timeout);
-            ChatFrame frame = await client.ReceiveAsync(Timeout);
-            Assert.Equal(ChatFrameType.BundleResult, frame.Type);
-            return (ChatStatus)frame.Payload[0];
-        }
-
-        private static byte[] Id(byte fill)
-        {
-            return ChatTestSupport.Fill(fill, 16);
-        }
-
-        private static byte[] Commitment(byte fill)
-        {
-            return ChatTestSupport.Fill(fill, 32);
-        }
-
-        private static async Task<ChatStatus> SendAsync(ChatTestClient client, byte[] messageId, string[] recipients, byte[] envelope)
-        {
-            await client.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, Commitment(0x55), recipients, envelope), Timeout);
-            ChatFrame frame = await client.ReceiveAsync(Timeout);
-            Assert.Equal(ChatFrameType.SendResult, frame.Type);
-            return (ChatStatus)frame.Payload[16];
-        }
-
-        private static async Task<ChatStatus> SendReportAsync(ChatTestClient client, ChatReport report)
-        {
-            await client.SendAsync(ChatFrameType.Report, ChatTestSupport.ReportPayload(report), Timeout);
-            ChatFrame frame = await client.ReceiveAsync(Timeout);
-            Assert.Equal(ChatFrameType.ReportResult, frame.Type);
-            return (ChatStatus)frame.Payload[16];
-        }
-
-        private static async Task<ChatQueuedMessage> ReceiveDeliverAsync(ChatTestClient client)
-        {
-            ChatFrame frame = await client.ReceiveAsync(Timeout);
-            Assert.Equal(ChatFrameType.Deliver, frame.Type);
-            return ChatTestSupport.ParseDeliver(frame.Payload);
-        }
-
-        private static async Task<IReadOnlyList<ChatDeviceBundle>> FetchAsync(ChatTestClient client, string user)
-        {
-            List<byte> payload = new List<byte>();
-            ChatCodec.WriteString(payload, user);
-            await client.SendAsync(ChatFrameType.FetchBundle, payload.ToArray(), Timeout);
-            ChatFrame frame = await client.ReceiveAsync(Timeout);
-            Assert.Equal(ChatFrameType.BundleResult, frame.Type);
-            (ChatStatus status, IReadOnlyList<ChatDeviceBundle> devices) = ChatTestSupport.ParseBundleResult(frame.Payload);
-            Assert.Equal(ChatStatus.Ok, status);
-            return devices;
+            // Assert
+            Assert.Equal(3, claimed.Distinct().Count());
+            Assert.Null(empty[0].OneTimePrekeyId);
         }
 
         /// <summary>Proves a malformed token closes with AuthFailed and counts exactly one auth failure.</summary>
@@ -174,18 +144,24 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(1L, _server.Metrics.AuthFailures);
         }
 
-        /// <summary>Proves a correctly signed bundle is published with Ok.</summary>
+        public Task InitializeAsync()
+        {
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Proves a second publish with another identity key for the same device returns IdentityMismatch.</summary>
         [Fact]
-        public async Task PublishBundle_ValidSignature_ReturnsOk()
+        public async Task PublishBundle_DifferentIdentitySameDevice_ReturnsIdentityMismatch()
         {
             // Arrange
             using ChatTestClient client = await ConnectAsync("alice", "device-a");
+            await PublishAsync(client, 4, 0);
 
             // Act
-            ChatStatus status = await PublishAsync(client, 0);
+            ChatStatus status = await PublishAsync(client, 5, 0);
 
             // Assert
-            Assert.Equal(ChatStatus.Ok, status);
+            Assert.Equal(ChatStatus.IdentityMismatch, status);
         }
 
         /// <summary>Proves a bundle whose signed prekey signature has one flipped bit returns BadSignature.</summary>
@@ -203,21 +179,6 @@ namespace AnointedAutomation.Voice.Tests
 
             // Assert
             Assert.Equal(ChatStatus.BadSignature, (ChatStatus)frame.Payload[0]);
-        }
-
-        /// <summary>Proves a second publish with another identity key for the same device returns IdentityMismatch.</summary>
-        [Fact]
-        public async Task PublishBundle_DifferentIdentitySameDevice_ReturnsIdentityMismatch()
-        {
-            // Arrange
-            using ChatTestClient client = await ConnectAsync("alice", "device-a");
-            await PublishAsync(client, 4, 0);
-
-            // Act
-            ChatStatus status = await PublishAsync(client, 5, 0);
-
-            // Assert
-            Assert.Equal(ChatStatus.IdentityMismatch, status);
         }
 
         /// <summary>Proves a bundle with 101 one-time prekeys returns TooLarge at the default cap of 100.</summary>
@@ -262,64 +223,147 @@ namespace AnointedAutomation.Voice.Tests
             {
                 foreach (ChatTestClient client in clients)
                 {
-                    client.Dispose();
+                    await client.DisposeAsync();
                 }
             }
         }
 
-        /// <summary>Proves three fetches claim three different one-time prekeys and the fourth has none.</summary>
+        /// <summary>Proves a correctly signed bundle is published with Ok.</summary>
         [Fact]
-        public async Task FetchBundle_ThreePrekeys_ReturnsEachOnceThenNone()
+        public async Task PublishBundle_ValidSignature_ReturnsOk()
         {
             // Arrange
-            using ChatTestClient publisher = await ConnectAsync("alice", "device-a");
-            await PublishAsync(publisher, 3);
-            using ChatTestClient fetcher = await ConnectAsync("bob", "device-b");
-            List<uint> claimed = new List<uint>();
+            using ChatTestClient client = await ConnectAsync("alice", "device-a");
 
             // Act
-            for (int fetch = 0; fetch < 3; fetch++)
-            {
-                IReadOnlyList<ChatDeviceBundle> devices = await FetchAsync(fetcher, "alice");
-                uint? otp = devices[0].OneTimePrekeyId;
-                if (otp.HasValue)
-                {
-                    claimed.Add(otp.Value);
-                }
-            }
-
-            IReadOnlyList<ChatDeviceBundle> empty = await FetchAsync(fetcher, "alice");
-
-            // Assert
-            Assert.Equal(3, claimed.Distinct().Count());
-            Assert.Null(empty[0].OneTimePrekeyId);
-        }
-
-        /// <summary>Proves a send reaches two online devices with the exact envelope and the authenticated sender ids.</summary>
-        [Fact]
-        public async Task Send_TwoOnlineDevices_DeliversExactEnvelopeAndAuthenticatedSender()
-        {
-            // Arrange
-            using ChatTestClient first = await ConnectAsync("bob", "device-b1");
-            using ChatTestClient second = await ConnectAsync("bob", "device-b2");
-            await PublishAsync(first, 0);
-            await PublishAsync(second, 0);
-            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
-            byte[] envelope = ChatTestSupport.Fill(0xAB, 1000);
-            byte[] messageId = Id(1);
-
-            // Act
-            ChatStatus status = await SendAsync(sender, messageId, new[] { "device-b1", "device-b2" }, envelope);
-            ChatQueuedMessage toFirst = await ReceiveDeliverAsync(first);
-            ChatQueuedMessage toSecond = await ReceiveDeliverAsync(second);
+            ChatStatus status = await PublishAsync(client, 0);
 
             // Assert
             Assert.Equal(ChatStatus.Ok, status);
-            Assert.Equal(envelope, toFirst.Envelope.ToArray());
-            Assert.Equal(envelope, toSecond.Envelope.ToArray());
-            Assert.Equal("alice", toFirst.SenderUserId);
-            Assert.Equal("device-a", toFirst.SenderDeviceId);
-            Assert.True(toFirst.MessageId.Span.SequenceEqual(messageId));
+        }
+
+        /// <summary>Proves altering any report field returns InvalidReport and stores nothing.</summary>
+        [Fact]
+        public async Task Report_AlteredField_ReturnsInvalidReportAndStoresNothing()
+        {
+            // Arrange
+            using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
+            await PublishAsync(receiver, 0);
+            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
+            byte[] message = Encoding.ASCII.GetBytes("tamper target");
+            byte[] commitment = ChatTestSupport.Frank(message, out byte[] frankingKey);
+            byte[] messageId = Id(8);
+            await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, commitment, new[] { "device-b" }, message), Timeout);
+            await sender.ReceiveAsync(Timeout);
+            ChatQueuedMessage delivered = await ReceiveDeliverAsync(receiver);
+            ChatReport baseline = ChatTestSupport.ReportFrom(delivered, "bob", frankingKey, message);
+            List<ChatStatus> statuses = new List<ChatStatus>();
+
+            // Act
+            string[] fields = new[] { "id", "user", "device", "time", "commitment", "stamp", "key", "message" };
+            foreach (string field in fields)
+            {
+                statuses.Add(await SendReportAsync(receiver, Altered(baseline, field)));
+            }
+
+            IReadOnlyList<ChatReportSummary> open = await _store.ListReportsAsync(ChatReportState.Open, null, 10, CancellationToken.None);
+
+            // Assert
+            Assert.All(statuses, status => Assert.Equal(ChatStatus.InvalidReport, status));
+            Assert.Empty(open);
+        }
+
+        /// <summary>Proves submitting the same report twice leaves one report.</summary>
+        [Fact]
+        public async Task Report_SameReportTwice_LeavesOneReport()
+        {
+            // Arrange
+            using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
+            await PublishAsync(receiver, 0);
+            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
+            byte[] message = Encoding.ASCII.GetBytes("duplicate");
+            byte[] commitment = ChatTestSupport.Frank(message, out byte[] frankingKey);
+            byte[] messageId = Id(9);
+            await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, commitment, new[] { "device-b" }, message), Timeout);
+            await sender.ReceiveAsync(Timeout);
+            ChatQueuedMessage delivered = await ReceiveDeliverAsync(receiver);
+            ChatReport report = ChatTestSupport.ReportFrom(delivered, "bob", frankingKey, message);
+
+            // Act
+            ChatStatus first = await SendReportAsync(receiver, report);
+            ChatStatus second = await SendReportAsync(receiver, report);
+            IReadOnlyList<ChatReportSummary> open = await _store.ListReportsAsync(ChatReportState.Open, null, 10, CancellationToken.None);
+
+            // Assert
+            Assert.Equal(ChatStatus.Ok, first);
+            Assert.Equal(ChatStatus.Ok, second);
+            Assert.Single(open);
+        }
+
+        /// <summary>Proves a report releasing a 60001 byte message returns TooLarge.</summary>
+        [Fact]
+        public async Task Report_SixtyThousandAndOneByteMessage_ReturnsTooLarge()
+        {
+            // Arrange
+            using ChatTestClient reporter = await ConnectAsync("carol", "device-c");
+            byte[] message = new byte[60001];
+            ChatReport report = new ChatReport("carol", new ChatMessageOrigin("sender", "sender-device", Id(10), 1), Commitment(1), Commitment(2), Commitment(3), message);
+
+            // Act
+            ChatStatus status = await SendReportAsync(reporter, report);
+
+            // Assert
+            Assert.Equal(ChatStatus.TooLarge, status);
+        }
+
+        /// <summary>Proves the twenty-first report from one user in one hour returns RateLimited.</summary>
+        [Fact]
+        public async Task Report_TwentyOneInOneHour_ReturnsRateLimitedOnLast()
+        {
+            // Arrange
+            using ChatTestClient reporter = await ConnectAsync("carol", "device-c");
+            ChatStatus last = ChatStatus.Unknown;
+
+            // Act
+            for (int index = 0; index < 21; index++)
+            {
+                byte[] messageId = new byte[16];
+                messageId[0] = (byte)index;
+                byte[] message = Encoding.ASCII.GetBytes("report " + index.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                byte[] commitment = ChatTestSupport.Frank(message, out byte[] key);
+                long serverTimeMs = 1700000000000 + index;
+                byte[] stamp = MessageFranking.ServerStamp(_options.FrankingServerKey, commitment, "sender", "sender-device", messageId, serverTimeMs);
+                ChatReport report = new ChatReport("carol", new ChatMessageOrigin("sender", "sender-device", messageId, serverTimeMs), commitment, stamp, key, message);
+                last = await SendReportAsync(reporter, report);
+            }
+
+            // Assert
+            Assert.Equal(ChatStatus.RateLimited, last);
+        }
+
+        /// <summary>Proves a verified report is stored once as Open with the authenticated reporter.</summary>
+        [Fact]
+        public async Task Report_ValidReport_StoresOneOpenReportForAuthenticatedReporter()
+        {
+            // Arrange
+            using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
+            await PublishAsync(receiver, 0);
+            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
+            byte[] message = Encoding.ASCII.GetBytes("report me");
+            byte[] commitment = ChatTestSupport.Frank(message, out byte[] frankingKey);
+            byte[] messageId = Id(7);
+            await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, commitment, new[] { "device-b" }, message), Timeout);
+            await sender.ReceiveAsync(Timeout);
+            ChatQueuedMessage delivered = await ReceiveDeliverAsync(receiver);
+
+            // Act
+            ChatStatus status = await SendReportAsync(receiver, ChatTestSupport.ReportFrom(delivered, "bob", frankingKey, message));
+            IReadOnlyList<ChatReportSummary> open = await _store.ListReportsAsync(ChatReportState.Open, null, 10, CancellationToken.None);
+
+            // Assert
+            Assert.Equal(ChatStatus.Ok, status);
+            Assert.Single(open);
+            Assert.Equal("bob", open[0].ReporterUserId);
         }
 
         /// <summary>Proves an offline recipient receives the queued message after connecting, again after a reconnect, and never after an Ack.</summary>
@@ -336,7 +380,7 @@ namespace AnointedAutomation.Voice.Tests
             // Act
             using ChatTestClient firstConnect = await ConnectAsync("bob", "device-b");
             ChatQueuedMessage first = await ReceiveDeliverAsync(firstConnect);
-            firstConnect.Dispose();
+            await firstConnect.DisposeAsync();
             using ChatTestClient secondConnect = await ConnectAsync("bob", "device-b");
             ChatQueuedMessage second = await ReceiveDeliverAsync(secondConnect);
             await secondConnect.SendAsync(ChatFrameType.Ack, messageId, Timeout);
@@ -345,7 +389,7 @@ namespace AnointedAutomation.Voice.Tests
                 await Task.Delay(20);
             }
 
-            secondConnect.Dispose();
+            await secondConnect.DisposeAsync();
             using ChatTestClient thirdConnect = await ConnectAsync("bob", "device-b");
 
             // Assert
@@ -429,22 +473,6 @@ namespace AnointedAutomation.Voice.Tests
             }
         }
 
-        /// <summary>Proves a second socket for the same user and device closes the first with Replaced.</summary>
-        [Fact]
-        public async Task Connect_SameUserAndDeviceTwice_ClosesFirstWithReplaced()
-        {
-            // Arrange
-            using ChatTestClient first = await ConnectAsync("alice", "device-a");
-
-            // Act
-            using ChatTestClient second = await ConnectAsync("alice", "device-a");
-            ChatFrame frame = await first.ReceiveAsync(Timeout);
-
-            // Assert
-            Assert.Equal(ChatFrameType.Closing, frame.Type);
-            Assert.Equal(VoiceCloseReason.Replaced, (VoiceCloseReason)frame.Payload[0]);
-        }
-
         /// <summary>Proves a send to seventeen recipients returns TooManyRecipients.</summary>
         [Fact]
         public async Task Send_SeventeenRecipients_ReturnsTooManyRecipients()
@@ -478,23 +506,6 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(ChatStatus.TooLarge, status);
         }
 
-        /// <summary>Proves an unknown device id returns UnknownRecipient and the other recipient gets nothing.</summary>
-        [Fact]
-        public async Task Send_UnknownDeviceAmongRecipients_ReturnsUnknownRecipientAndDeliversNothing()
-        {
-            // Arrange
-            using ChatTestClient known = await ConnectAsync("bob", "device-b");
-            await PublishAsync(known, 0);
-            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
-
-            // Act
-            ChatStatus status = await SendAsync(sender, Id(5), new[] { "device-b", "device-missing" }, new byte[] { 7 });
-
-            // Assert
-            Assert.Equal(ChatStatus.UnknownRecipient, status);
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => known.ReceiveAsync(TimeSpan.FromMilliseconds(700)));
-        }
-
         /// <summary>Proves the twenty-first send in under a second returns RateLimited with a burst of twenty.</summary>
         [Fact]
         public async Task Send_TwentyOneInUnderOneSecond_ReturnsRateLimited()
@@ -517,6 +528,50 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(ChatStatus.RateLimited, last);
         }
 
+        /// <summary>Proves a send reaches two online devices with the exact envelope and the authenticated sender ids.</summary>
+        [Fact]
+        public async Task Send_TwoOnlineDevices_DeliversExactEnvelopeAndAuthenticatedSender()
+        {
+            // Arrange
+            using ChatTestClient first = await ConnectAsync("bob", "device-b1");
+            using ChatTestClient second = await ConnectAsync("bob", "device-b2");
+            await PublishAsync(first, 0);
+            await PublishAsync(second, 0);
+            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
+            byte[] envelope = ChatTestSupport.Fill(0xAB, 1000);
+            byte[] messageId = Id(1);
+
+            // Act
+            ChatStatus status = await SendAsync(sender, messageId, new[] { "device-b1", "device-b2" }, envelope);
+            ChatQueuedMessage toFirst = await ReceiveDeliverAsync(first);
+            ChatQueuedMessage toSecond = await ReceiveDeliverAsync(second);
+
+            // Assert
+            Assert.Equal(ChatStatus.Ok, status);
+            Assert.Equal(envelope, toFirst.Envelope.ToArray());
+            Assert.Equal(envelope, toSecond.Envelope.ToArray());
+            Assert.Equal("alice", toFirst.SenderUserId);
+            Assert.Equal("device-a", toFirst.SenderDeviceId);
+            Assert.True(toFirst.MessageId.Span.SequenceEqual(messageId));
+        }
+
+        /// <summary>Proves an unknown device id returns UnknownRecipient and the other recipient gets nothing.</summary>
+        [Fact]
+        public async Task Send_UnknownDeviceAmongRecipients_ReturnsUnknownRecipientAndDeliversNothing()
+        {
+            // Arrange
+            using ChatTestClient known = await ConnectAsync("bob", "device-b");
+            await PublishAsync(known, 0);
+            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
+
+            // Act
+            ChatStatus status = await SendAsync(sender, Id(5), new[] { "device-b", "device-missing" }, new byte[] { 7 });
+
+            // Assert
+            Assert.Equal(ChatStatus.UnknownRecipient, status);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => known.ReceiveAsync(TimeSpan.FromMilliseconds(700)));
+        }
+
         /// <summary>Proves a send stamps the delivered commitment with the relay stamp recomputed from the nine franking fields.</summary>
         [Fact]
         public async Task Send_ValidCommitment_DeliversMatchingStamp()
@@ -526,7 +581,7 @@ namespace AnointedAutomation.Voice.Tests
             await PublishAsync(receiver, 0);
             using ChatTestClient sender = await ConnectAsync("alice", "device-a");
             byte[] message = Encoding.ASCII.GetBytes("a reported message");
-            byte[] commitment = ChatTestSupport.Frank(message, out byte[] frankingKey);
+            byte[] commitment = ChatTestSupport.Frank(message, out _);
             byte[] messageId = Id(6);
             await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, commitment, new[] { "device-b" }, message), Timeout);
             ChatFrame result = await sender.ReceiveAsync(Timeout);
@@ -539,62 +594,6 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(ChatStatus.Ok, (ChatStatus)result.Payload[16]);
             Assert.Equal(commitment, delivered.Commitment.ToArray());
             Assert.Equal(expectedStamp, delivered.Stamp.ToArray());
-        }
-
-        /// <summary>Proves a verified report is stored once as Open with the authenticated reporter.</summary>
-        [Fact]
-        public async Task Report_ValidReport_StoresOneOpenReportForAuthenticatedReporter()
-        {
-            // Arrange
-            using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
-            await PublishAsync(receiver, 0);
-            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
-            byte[] message = Encoding.ASCII.GetBytes("report me");
-            byte[] commitment = ChatTestSupport.Frank(message, out byte[] frankingKey);
-            byte[] messageId = Id(7);
-            await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, commitment, new[] { "device-b" }, message), Timeout);
-            await sender.ReceiveAsync(Timeout);
-            ChatQueuedMessage delivered = await ReceiveDeliverAsync(receiver);
-
-            // Act
-            ChatStatus status = await SendReportAsync(receiver, ChatTestSupport.ReportFrom(delivered, "bob", frankingKey, message));
-            IReadOnlyList<ChatReportSummary> open = await _store.ListReportsAsync(ChatReportState.Open, null, 10, CancellationToken.None);
-
-            // Assert
-            Assert.Equal(ChatStatus.Ok, status);
-            Assert.Single(open);
-            Assert.Equal("bob", open[0].ReporterUserId);
-        }
-
-        /// <summary>Proves altering any report field returns InvalidReport and stores nothing.</summary>
-        [Fact]
-        public async Task Report_AlteredField_ReturnsInvalidReportAndStoresNothing()
-        {
-            // Arrange
-            using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
-            await PublishAsync(receiver, 0);
-            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
-            byte[] message = Encoding.ASCII.GetBytes("tamper target");
-            byte[] commitment = ChatTestSupport.Frank(message, out byte[] frankingKey);
-            byte[] messageId = Id(8);
-            await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, commitment, new[] { "device-b" }, message), Timeout);
-            await sender.ReceiveAsync(Timeout);
-            ChatQueuedMessage delivered = await ReceiveDeliverAsync(receiver);
-            ChatReport baseline = ChatTestSupport.ReportFrom(delivered, "bob", frankingKey, message);
-            List<ChatStatus> statuses = new List<ChatStatus>();
-
-            // Act
-            string[] fields = new[] { "id", "user", "device", "time", "commitment", "stamp", "key", "message" };
-            foreach (string field in fields)
-            {
-                statuses.Add(await SendReportAsync(receiver, Altered(baseline, field)));
-            }
-
-            IReadOnlyList<ChatReportSummary> open = await _store.ListReportsAsync(ChatReportState.Open, null, 10, CancellationToken.None);
-
-            // Assert
-            Assert.All(statuses, status => Assert.Equal(ChatStatus.InvalidReport, status));
-            Assert.Empty(open);
         }
 
         private static ChatReport Altered(ChatReport report, string field)
@@ -635,75 +634,76 @@ namespace AnointedAutomation.Voice.Tests
                     break;
             }
 
-            return new ChatReport(report.ReporterUserId, senderUserId, senderDeviceId, messageId, serverTimeMs, commitment, stamp, key, message);
+            return new ChatReport(report.ReporterUserId, new ChatMessageOrigin(senderUserId, senderDeviceId, messageId, serverTimeMs), commitment, stamp, key, message);
         }
 
-        /// <summary>Proves submitting the same report twice leaves one report.</summary>
-        [Fact]
-        public async Task Report_SameReportTwice_LeavesOneReport()
+        private static byte[] Commitment(byte fill)
         {
-            // Arrange
-            using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
-            await PublishAsync(receiver, 0);
-            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
-            byte[] message = Encoding.ASCII.GetBytes("duplicate");
-            byte[] commitment = ChatTestSupport.Frank(message, out byte[] frankingKey);
-            byte[] messageId = Id(9);
-            await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, commitment, new[] { "device-b" }, message), Timeout);
-            await sender.ReceiveAsync(Timeout);
-            ChatQueuedMessage delivered = await ReceiveDeliverAsync(receiver);
-            ChatReport report = ChatTestSupport.ReportFrom(delivered, "bob", frankingKey, message);
-
-            // Act
-            ChatStatus first = await SendReportAsync(receiver, report);
-            ChatStatus second = await SendReportAsync(receiver, report);
-            IReadOnlyList<ChatReportSummary> open = await _store.ListReportsAsync(ChatReportState.Open, null, 10, CancellationToken.None);
-
-            // Assert
-            Assert.Equal(ChatStatus.Ok, first);
-            Assert.Equal(ChatStatus.Ok, second);
-            Assert.Single(open);
+            return ChatTestSupport.Fill(fill, 32);
         }
 
-        /// <summary>Proves the twenty-first report from one user in one hour returns RateLimited.</summary>
-        [Fact]
-        public async Task Report_TwentyOneInOneHour_ReturnsRateLimitedOnLast()
+        private Task<ChatTestClient> ConnectAsync(string user, string device)
         {
-            // Arrange
-            using ChatTestClient reporter = await ConnectAsync("carol", "device-c");
-            ChatStatus last = ChatStatus.Unknown;
-
-            // Act
-            for (int index = 0; index < 21; index++)
-            {
-                byte[] messageId = new byte[16];
-                messageId[0] = (byte)index;
-                byte[] message = Encoding.ASCII.GetBytes("report " + index.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                byte[] commitment = ChatTestSupport.Frank(message, out byte[] key);
-                long serverTimeMs = 1700000000000 + index;
-                byte[] stamp = MessageFranking.ServerStamp(_options.FrankingServerKey, commitment, "sender", "sender-device", messageId, serverTimeMs);
-                ChatReport report = new ChatReport("carol", "sender", "sender-device", messageId, serverTimeMs, commitment, stamp, key, message);
-                last = await SendReportAsync(reporter, report);
-            }
-
-            // Assert
-            Assert.Equal(ChatStatus.RateLimited, last);
+            return ChatTestClient.ConnectAsync(_server.LocalPort, Token(user, device), Pin, Timeout);
         }
 
-        /// <summary>Proves a report releasing a 60001 byte message returns TooLarge.</summary>
-        [Fact]
-        public async Task Report_SixtyThousandAndOneByteMessage_ReturnsTooLarge()
+        private static async Task<IReadOnlyList<ChatDeviceBundle>> FetchAsync(ChatTestClient client, string user)
         {
-            // Arrange
-            using ChatTestClient reporter = await ConnectAsync("carol", "device-c");
-            byte[] message = new byte[60001];
-            ChatReport report = new ChatReport("carol", "sender", "sender-device", Id(10), 1, Commitment(1), Commitment(2), Commitment(3), message);
+            List<byte> payload = new List<byte>();
+            ChatCodec.WriteString(payload, user);
+            await client.SendAsync(ChatFrameType.FetchBundle, payload.ToArray(), Timeout);
+            ChatFrame frame = await client.ReceiveAsync(Timeout);
+            Assert.Equal(ChatFrameType.BundleResult, frame.Type);
+            (ChatStatus status, IReadOnlyList<ChatDeviceBundle> devices) = ChatTestSupport.ParseBundleResult(frame.Payload);
+            Assert.Equal(ChatStatus.Ok, status);
+            return devices;
+        }
 
-            // Act
-            ChatStatus status = await SendReportAsync(reporter, report);
+        private static byte[] Id(byte fill)
+        {
+            return ChatTestSupport.Fill(fill, 16);
+        }
 
-            // Assert
-            Assert.Equal(ChatStatus.TooLarge, status);
+        private async Task<ChatStatus> PublishAsync(ChatTestClient client, int prekeys)
+        {
+            _seed++;
+            return await PublishAsync(client, _seed, prekeys);
+        }
+
+        private static async Task<ChatStatus> PublishAsync(ChatTestClient client, byte seed, int prekeys)
+        {
+            await client.SendAsync(ChatFrameType.PublishBundle, ChatTestSupport.BundlePayload(seed, prekeys), Timeout);
+            ChatFrame frame = await client.ReceiveAsync(Timeout);
+            Assert.Equal(ChatFrameType.BundleResult, frame.Type);
+            return (ChatStatus)frame.Payload[0];
+        }
+
+        private static async Task<ChatQueuedMessage> ReceiveDeliverAsync(ChatTestClient client)
+        {
+            ChatFrame frame = await client.ReceiveAsync(Timeout);
+            Assert.Equal(ChatFrameType.Deliver, frame.Type);
+            return ChatTestSupport.ParseDeliver(frame.Payload);
+        }
+
+        private static async Task<ChatStatus> SendAsync(ChatTestClient client, byte[] messageId, string[] recipients, byte[] envelope)
+        {
+            await client.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, Commitment(0x55), recipients, envelope), Timeout);
+            ChatFrame frame = await client.ReceiveAsync(Timeout);
+            Assert.Equal(ChatFrameType.SendResult, frame.Type);
+            return (ChatStatus)frame.Payload[16];
+        }
+
+        private static async Task<ChatStatus> SendReportAsync(ChatTestClient client, ChatReport report)
+        {
+            await client.SendAsync(ChatFrameType.Report, ChatTestSupport.ReportPayload(report), Timeout);
+            ChatFrame frame = await client.ReceiveAsync(Timeout);
+            Assert.Equal(ChatFrameType.ReportResult, frame.Type);
+            return (ChatStatus)frame.Payload[16];
+        }
+
+        private string Token(string user, string device)
+        {
+            return _issuer.Issue(user, device, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
         }
     }
 }

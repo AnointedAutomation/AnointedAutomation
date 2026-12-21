@@ -13,15 +13,11 @@ namespace AnointedAutomation.A11yAudit
     internal static class NativeRules
     {
         /// <summary>The page rules, sorted by id.</summary>
-        internal static readonly IReadOnlyList<IA11yRule> PageRuleList = new IA11yRule[]
-        {
+        internal static readonly IReadOnlyList<IA11yRule> PageRuleList = (IA11yRule[])
+        [
             new AccessibleAuthenticationRule(),
             new AreaAltRule(),
-            new AriaAllowedRoleRule(),
-            new AriaHiddenFocusableRule(),
-            new AriaRequiredAttrRule(),
-            new AriaValidAttrRule(),
-            new AriaValidAttrValueRule(),
+            .. CreateAriaRules(),
             new AutocompleteValidRule(),
             new BlinkRule(),
             new ButtonNameRule(),
@@ -33,14 +29,7 @@ namespace AnointedAutomation.A11yAudit
             new FocusNotObscuredRule(),
             new FormControlLabelRule(),
             new FrameTitleRule(),
-            new HeadingOrderRule(),
-            new HtmlLangRule(),
-            new HtmlLangValidRule(),
-            new ImgAltRule(),
-            new InputImageAltRule(),
-            new LabelContentNameMismatchRule(),
-            new LandmarkOneMainRule(),
-            new LandmarkUniqueRule(),
+            .. CreateDocumentRules(),
             new LinkInTextBlockRule(),
             new LinkNameRule(),
             new ListRule(),
@@ -61,12 +50,39 @@ namespace AnointedAutomation.A11yAudit
             new TargetSizeRule(),
             new TdHeadersAttrRule(),
             new ThHasDataCellsRule()
-        };
+        ];
 
         /// <summary>The site rules, sorted by id.</summary>
         internal static readonly IReadOnlyList<ISiteRule> SiteRuleList = new ISiteRule[]
         {
             new ConsistentHelpSiteRule()
         };
+
+        private static IA11yRule[] CreateAriaRules()
+        {
+            return new IA11yRule[]
+            {
+                new AriaAllowedRoleRule(),
+                new AriaHiddenFocusableRule(),
+                new AriaRequiredAttrRule(),
+                new AriaValidAttrRule(),
+                new AriaValidAttrValueRule(),
+            };
+        }
+
+        private static IA11yRule[] CreateDocumentRules()
+        {
+            return new IA11yRule[]
+            {
+                new HeadingOrderRule(),
+                new HtmlLangRule(),
+                new HtmlLangValidRule(),
+                new ImgAltRule(),
+                new InputImageAltRule(),
+                new LabelContentNameMismatchRule(),
+                new LandmarkOneMainRule(),
+                new LandmarkUniqueRule(),
+            };
+        }
     }
 }

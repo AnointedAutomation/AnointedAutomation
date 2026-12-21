@@ -61,13 +61,13 @@ namespace AnointedAutomation.Cryptography
                     return ChannelOpenResult.Failure(ChannelError.Malformed);
                 }
 
-                if (parsed.Format != Format)
+                if (parsed.WireFormat != Format)
                 {
                     return ChannelOpenResult.Failure(ChannelError.UnsupportedFormat);
                 }
 
                 byte[] key = SecretBuffer.Allocate(KeyLength);
-                if (keyring.TryGetKey(parsed.Epoch, key) == false)
+                if (!keyring.TryGetKey(parsed.Epoch, key))
                 {
                     CryptographicOperations.ZeroMemory(key);
                     return ChannelOpenResult.Failure(ChannelError.UnknownEpoch);
@@ -86,7 +86,7 @@ namespace AnointedAutomation.Cryptography
                         CryptographicOperations.ZeroMemory(signatureMessage);
                     }
 
-                    if (signatureValid == false)
+                    if (!signatureValid)
                     {
                         return ChannelOpenResult.Failure(ChannelError.SignatureInvalid);
                     }
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Cryptography
                         byte[] aad = BuildAad(channelBytes, parsed.PrefixBeforeCiphertext);
                         try
                         {
-                            if (AesGcm256.TryOpen(key, parsed.Nonce, parsed.CiphertextAndTag, aad, content) == false)
+                            if (!AesGcm256.TryOpen(key, parsed.Nonce, parsed.CiphertextAndTag, aad, content))
                             {
                                 return ChannelOpenResult.Failure(ChannelError.ContentAuthFailed);
                             }
@@ -109,7 +109,7 @@ namespace AnointedAutomation.Cryptography
                         }
 
                         opened = ledger.Claim(channelId, parsed.SenderUserId, parsed.SenderDeviceId, parsed.MessageId, nowUnixSeconds);
-                        if (opened == false)
+                        if (!opened)
                         {
                             return ChannelOpenResult.Failure(ChannelError.Replay);
                         }
@@ -120,7 +120,7 @@ namespace AnointedAutomation.Cryptography
                     }
                     finally
                     {
-                        if (content.Length > 0 && opened == false)
+                        if (content.Length > 0 && !opened)
                         {
                             CryptographicOperations.ZeroMemory(content);
                         }
@@ -199,7 +199,7 @@ namespace AnointedAutomation.Cryptography
             }
 
             string? senderDeviceId = sender.DeviceId;
-            if (senderDeviceId == null || IdentityText.IsValidDeviceId(senderDeviceId) == false)
+            if (senderDeviceId == null || !IdentityText.IsValidDeviceId(senderDeviceId))
             {
                 throw new ArgumentException("A channel sender needs a device id of 1 to 128 printable ASCII bytes.", nameof(sender));
             }
@@ -214,7 +214,7 @@ namespace AnointedAutomation.Cryptography
             }
 
             byte[] key = SecretBuffer.Allocate(KeyLength);
-            if (keyring.TryGetKey(epoch, key) == false)
+            if (!keyring.TryGetKey(epoch, key))
             {
                 CryptographicOperations.ZeroMemory(key);
                 throw new InvalidOperationException("The channel keyring has no key for its newest epoch.");
@@ -268,7 +268,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (sealedOk == false)
+                if (!sealedOk)
                 {
                     CryptographicOperations.ZeroMemory(wire);
                 }
@@ -328,17 +328,12 @@ namespace AnointedAutomation.Cryptography
 
         private static ParsedMessage? Parse(ReadOnlySpan<byte> wire)
         {
-            if (wire.Length < 1)
-            {
-                return null;
-            }
-
-            byte format = wire[0];
             if (wire.Length < 1 + 4 + NonceLength)
             {
                 return null;
             }
 
+            byte format = wire[0];
             uint epoch = BinaryPrimitives.ReadUInt32BigEndian(wire.Slice(1, 4));
             if (epoch < 1 || epoch > ChannelKeyring.MaxEpoch)
             {
@@ -347,27 +342,55 @@ namespace AnointedAutomation.Cryptography
 
             ReadOnlySpan<byte> nonce = wire.Slice(5, NonceLength);
             int offset = 5 + NonceLength;
-            if (wire.Length - offset < 1)
+            string? senderUserId = ReadUserId(wire, ref offset);
+            if (senderUserId == null)
+            {
+                return null;
+            }
+            string? senderDeviceId = ReadDeviceId(wire, ref offset);
+            if (senderDeviceId == null)
+            {
+                return null;
+            }
+            if (wire.Length - offset < MessageIdLength + 4)
             {
                 return null;
             }
 
-            int userIdLength = wire[offset];
-            offset++;
-            if (userIdLength < 1 || userIdLength > 255 || wire.Length - offset < userIdLength)
+            byte[] messageId = wire.Slice(offset, MessageIdLength).ToArray();
+            offset += MessageIdLength;
+            uint ciphertextLength = BinaryPrimitives.ReadUInt32BigEndian(wire.Slice(offset, 4));
+            offset += 4;
+            int ciphertextOffset = offset;
+            if (ciphertextLength > int.MaxValue - TagLength || wire.Length - offset < (long)ciphertextLength + TagLength + SignatureLength)
             {
                 return null;
             }
 
-            ReadOnlySpan<byte> senderUserIdBytes = wire.Slice(offset, userIdLength);
-            if (Utf8.IsValid(senderUserIdBytes) == false)
+            int signatureOffset = offset + (int)ciphertextLength + TagLength;
+            if (wire.Length != signatureOffset + SignatureLength)
             {
                 return null;
             }
 
-            string senderUserId = Encoding.UTF8.GetString(senderUserIdBytes);
+            return new ParsedMessage
+            {
+                WireFormat = format,
+                Epoch = epoch,
+                Nonce = nonce.ToArray(),
+                SenderUserId = senderUserId,
+                SenderDeviceId = senderDeviceId,
+                MessageId = messageId,
+                PrefixBeforeCiphertext = wire.Slice(0, ciphertextOffset).ToArray(),
+                CiphertextLength = (int)ciphertextLength,
+                CiphertextAndTag = wire.Slice(ciphertextOffset, (int)ciphertextLength + TagLength).ToArray(),
+                PrefixBeforeSignature = wire.Slice(0, signatureOffset).ToArray(),
+                Signature = wire.Slice(signatureOffset, SignatureLength).ToArray()
+            };
+        }
 
-            offset += userIdLength;
+        private static string? ReadDeviceId(ReadOnlySpan<byte> wire, ref int offset)
+        {
             if (wire.Length - offset < 1)
             {
                 return null;
@@ -391,79 +414,58 @@ namespace AnointedAutomation.Cryptography
 
             string senderDeviceId = Encoding.ASCII.GetString(wire.Slice(offset, deviceIdLength));
             offset += deviceIdLength;
-            if (wire.Length - offset < MessageIdLength + 4)
+            return senderDeviceId;
+        }
+
+        private static string? ReadUserId(ReadOnlySpan<byte> wire, ref int offset)
+        {
+            if (wire.Length - offset < 1)
             {
                 return null;
             }
 
-            byte[] messageId = wire.Slice(offset, MessageIdLength).ToArray();
-            offset += MessageIdLength;
-            uint ciphertextLength = BinaryPrimitives.ReadUInt32BigEndian(wire.Slice(offset, 4));
-            offset += 4;
-            int ciphertextOffset = offset;
-            if (ciphertextLength > int.MaxValue - TagLength || wire.Length - offset < (long)ciphertextLength + TagLength + SignatureLength)
+            int userIdLength = wire[offset];
+            offset++;
+            if (userIdLength < 1 || userIdLength > 255 || wire.Length - offset < userIdLength)
             {
                 return null;
             }
 
-            int signatureOffset = offset + (int)ciphertextLength + TagLength;
-            if (wire.Length != signatureOffset + SignatureLength)
+            ReadOnlySpan<byte> senderUserIdBytes = wire.Slice(offset, userIdLength);
+            if (!Utf8.IsValid(senderUserIdBytes))
             {
                 return null;
             }
 
-            return new ParsedMessage(
-                format,
-                epoch,
-                nonce.ToArray(),
-                senderUserId,
-                senderDeviceId,
-                messageId,
-                wire.Slice(0, ciphertextOffset).ToArray(),
-                (int)ciphertextLength,
-                wire.Slice(ciphertextOffset, (int)ciphertextLength + TagLength).ToArray(),
-                wire.Slice(0, signatureOffset).ToArray(),
-                wire.Slice(signatureOffset, SignatureLength).ToArray());
+            string senderUserId = Encoding.UTF8.GetString(senderUserIdBytes);
+
+            offset += userIdLength;
+            return senderUserId;
         }
 
         private sealed class ParsedMessage
         {
-            internal ParsedMessage(byte format, uint epoch, byte[] nonce, string senderUserId, string senderDeviceId, byte[] messageId, byte[] prefixBeforeCiphertext, int ciphertextLength, byte[] ciphertextAndTag, byte[] prefixBeforeSignature, byte[] signature)
-            {
-                Format = format;
-                Epoch = epoch;
-                Nonce = nonce;
-                SenderUserId = senderUserId;
-                SenderDeviceId = senderDeviceId;
-                MessageId = messageId;
-                PrefixBeforeCiphertext = prefixBeforeCiphertext;
-                CiphertextLength = ciphertextLength;
-                CiphertextAndTag = ciphertextAndTag;
-                PrefixBeforeSignature = prefixBeforeSignature;
-                Signature = signature;
-            }
+            internal required byte[] CiphertextAndTag { get; init; }
 
-            internal byte[] CiphertextAndTag { get; }
+            internal required int CiphertextLength { get; init; }
 
-            internal int CiphertextLength { get; }
+            internal required uint Epoch { get; init; }
 
-            internal uint Epoch { get; }
+            internal required byte[] MessageId { get; init; }
 
-            internal byte Format { get; }
+            internal required byte[] Nonce { get; init; }
 
-            internal byte[] MessageId { get; }
+            internal required byte[] PrefixBeforeCiphertext { get; init; }
 
-            internal byte[] Nonce { get; }
+            internal required byte[] PrefixBeforeSignature { get; init; }
 
-            internal byte[] PrefixBeforeCiphertext { get; }
+            internal required string SenderDeviceId { get; init; }
 
-            internal byte[] PrefixBeforeSignature { get; }
+            internal required string SenderUserId { get; init; }
 
-            internal string SenderDeviceId { get; }
+            internal required byte[] Signature { get; init; }
 
-            internal string SenderUserId { get; }
-
-            internal byte[] Signature { get; }
+            internal required byte WireFormat { get; init; }
         }
     }
 }

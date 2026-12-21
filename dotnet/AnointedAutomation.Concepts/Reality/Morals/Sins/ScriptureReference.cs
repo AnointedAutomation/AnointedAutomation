@@ -61,19 +61,24 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>The book.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public BibleBook Book { get; }
 
         /// <summary>The chapter.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int Chapter { get; }
 
-        /// <summary>The first verse.</summary>
-        public int Verse { get; }
-
         /// <summary>The last verse of a range, or 0 for a single verse.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public int EndVerse { get; }
 
         /// <summary>Whether this reference spans a verse range.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool IsRange => EndVerse != 0;
+
+        /// <summary>The first verse.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public int Verse { get; }
 
         /// <summary>
         /// Returns the number of chapters in a book.
@@ -92,16 +97,6 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Formats as "1 Corinthians 6:18" or "Exodus 21:22-25", the engine's Scripture style.
-        /// </summary>
-        /// <returns>The formatted reference.</returns>
-        public override string ToString()
-        {
-            string head = DisplayNames[(int)Book] + " " + Chapter + ":" + Verse;
-            return IsRange ? head + "-" + EndVerse : head;
-        }
-
-        /// <summary>
         /// Value equality.
         /// </summary>
         /// <param name="other">The other reference.</param>
@@ -114,7 +109,11 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="obj">The other object.</param>
         /// <returns>True when it is an equal reference.</returns>
-        public override bool Equals(object? obj) => obj != null && obj.GetType() == typeof(ScriptureReference) && Equals((ScriptureReference)obj);
+        public override bool Equals(object? obj)
+        {
+            ScriptureReference? other = obj as ScriptureReference?;
+            return other.HasValue && Equals(other.Value);
+        }
 
         /// <summary>
         /// Hash code over every part.
@@ -162,6 +161,16 @@ namespace AnointedAutomation.Concepts
             int verse = ParseNumber(dash < 0 ? verses : verses.Substring(0, dash), text);
             int endVerse = dash < 0 ? 0 : ParseNumber(verses.Substring(dash + 1), text);
             return new ScriptureReference((BibleBook)bookIndex, chapter, verse, endVerse);
+        }
+
+        /// <summary>
+        /// Formats as "1 Corinthians 6:18" or "Exodus 21:22-25", the engine's Scripture style.
+        /// </summary>
+        /// <returns>The formatted reference.</returns>
+        public override string ToString()
+        {
+            string head = DisplayNames[(int)Book] + " " + Chapter + ":" + Verse;
+            return IsRange ? head + "-" + EndVerse : head;
         }
 
         /// <summary>
