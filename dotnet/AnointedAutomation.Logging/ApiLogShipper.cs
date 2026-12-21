@@ -46,6 +46,8 @@ namespace AnointedAutomation.Logging
 
         private const string ReportPrefix = "[AnointedAutomation.Logging.ApiLogShipper] ";
 
+        private const int MaxRejectedBatchPreviewLength = 500;
+
         // True on the async flow that sends batches, so logs raised there (the shipper's HTTP calls) never loop back in.
         private static readonly AsyncLocal<bool> ShippingFlow = new AsyncLocal<bool>();
 
@@ -144,13 +146,20 @@ namespace AnointedAutomation.Logging
                 throw new ArgumentOutOfRangeException(nameof(finalFlushTimeout), finalFlushTimeout, "The final flush timeout must be positive.");
             }
             LogMessage.LogAdded -= OnLogAdded;
-            if (_loopCancel != null && _loop != null)
-            {
-                _loopCancel.Cancel();
-                await _loop.ConfigureAwait(false);
-            }
             using (CancellationTokenSource budget = new CancellationTokenSource(finalFlushTimeout))
             {
+                if (_loopCancel != null && _loop != null)
+                {
+                    _loopCancel.Cancel();
+                    Task stopped = await Task.WhenAny(_loop, Task.Delay(Timeout.Infinite, budget.Token)).ConfigureAwait(false);
+                    if (!ReferenceEquals(stopped, _loop))
+                    {
+                        int left = queuedCount;
+                        _report(ReportPrefix + "Warning: the send loop did not stop within " + finalFlushTimeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s; stopped with " + left + " log entries not sent.");
+                        return;
+                    }
+                    await _loop.ConfigureAwait(false);
+                }
                 await FinalFlushAsync(budget.Token).ConfigureAwait(false);
             }
         }
@@ -227,7 +236,7 @@ namespace AnointedAutomation.Logging
             catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
             {
                 ReturnToFront(batch);
-                ReportFault("Warning: stopping during a POST of " + batch.Count + " log entries; they stay queued", exception);
+                LogFault("Warning: stopping during a POST of " + batch.Count + " log entries; they stay queued", exception);
                 throw;
             }
             catch (Exception exception) when (exception is HttpRequestException || exception is OperationCanceledException)
@@ -236,7 +245,7 @@ namespace AnointedAutomation.Logging
                     ? "timed out after " + _options.postTimeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s"
                     : exception.GetType().Name;
                 FlushOutcome outcome = RequeueForRetry(batch);
-                ReportFault("Warning: POST of " + batch.Count + " log entries to " + _endpoint + " failed (" + reason + "); the entries stay queued and the next try is in " + NextRetryDelay().TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s", exception);
+                LogFault("Warning: POST of " + batch.Count + " log entries to " + _endpoint + " failed (" + reason + "); the entries stay queued and the next try is in " + NextRetryDelay().TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s", exception);
                 return outcome;
             }
 
@@ -268,7 +277,10 @@ namespace AnointedAutomation.Logging
                 return Retry(batch, "Warning: " + _endpoint + " answered " + code + " for " + batch.Count + " log entries");
             }
             Interlocked.Exchange(ref _consecutiveFailures, 0);
-            _report(ReportPrefix + "Error: " + _endpoint + " answered " + code + " and rejected a batch of " + batch.Count + " log entries; the batch is dropped. Batch: " + body);
+            string preview = body.Length <= MaxRejectedBatchPreviewLength
+                ? body
+                : body.Substring(0, MaxRejectedBatchPreviewLength) + "... (" + body.Length.ToString(CultureInfo.InvariantCulture) + " chars total)";
+            _report(ReportPrefix + "Error: " + _endpoint + " answered " + code + " and rejected a batch of " + batch.Count + " log entries; the batch is dropped. Batch preview: " + preview);
             return FlushOutcome.Discarded;
         }
 
@@ -314,13 +326,13 @@ namespace AnointedAutomation.Logging
                 }
                 catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
                 {
-                    ReportFault("Warning: send loop stopped with " + queuedCount + " log entries queued", exception);
+                    LogFault("Warning: send loop stopped with " + queuedCount + " log entries queued", exception);
                     return;
                 }
                 catch (Exception exception)
                 {
                     // Unexpected fault (for example a redactor bug): report it and keep shipping after a backoff wait.
-                    ReportFault("Error: the send loop failed and continues after " + _options.backoffMax.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s", exception);
+                    LogFault("Error: the send loop failed and continues after " + _options.backoffMax.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s", exception);
                     faulted = true;
                 }
             }
@@ -346,7 +358,7 @@ namespace AnointedAutomation.Logging
             }
             catch (OperationCanceledException exception) when (budget.IsCancellationRequested)
             {
-                ReportFault("Warning: the final flush ran out of time", exception);
+                LogFault("Warning: the final flush ran out of time", exception);
             }
             int left = queuedCount;
             if (left > 0)
@@ -359,7 +371,7 @@ namespace AnointedAutomation.Logging
         /// Writes a fault of the shipper itself to the local report (standard error), never into <see cref="LogMessage"/>,
         /// which would feed the shipper its own failures. Listed in aa0005.logger_methods.
         /// </summary>
-        internal void ReportFault(string text, Exception exception)
+        internal void LogFault(string text, Exception exception)
         {
             _report(ReportPrefix + text + ": " + exception);
         }
@@ -420,7 +432,7 @@ namespace AnointedAutomation.Logging
             catch (Exception exception)
             {
                 // Never send text the redactor could not clean: replace it and report the fault locally.
-                ReportFault("Error: the Redact function threw; the message was replaced", exception);
+                LogFault("Error: the Redact function threw; the message was replaced", exception);
                 return "[message withheld: redaction failed with " + exception.GetType().Name + "]";
             }
         }
