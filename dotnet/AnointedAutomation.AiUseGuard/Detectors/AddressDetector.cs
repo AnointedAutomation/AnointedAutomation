@@ -21,14 +21,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </summary>
     public sealed partial class AddressDetector : IDetector
     {
-        /// <summary>The confidence of a street address.</summary>
-        private const double StreetConfidence = 0.85;
 
         /// <summary>The confidence of a PO box.</summary>
         private const double PoBoxConfidence = 0.90;
-
-        /// <summary>The unit labels an address can carry, the longest first so a prefix never wins.</summary>
-        private static readonly string[] UnitLabels = { "Apartment", "Apt", "Suite", "Ste", "Unit" };
+        /// <summary>The confidence of a street address.</summary>
+        private const double StreetConfidence = 0.85;
 
         /// <summary>The fifty states and the District of Columbia, as a two-letter code after a city.</summary>
         private static readonly HashSet<string> States = new HashSet<string>(StringComparer.Ordinal)
@@ -38,37 +35,22 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"
         };
 
-        /// <summary>
-        /// The street part of an address: a house number, an optional direction, one to four capitalised street name
-        /// words and a suffix with an optional full stop. The longer suffix comes first in every pair so a prefix never
-        /// wins.
-        /// </summary>
-        /// <returns>The compiled pattern.</returns>
-        [GeneratedRegex(
-            @"[0-9]{1,6}\s+(?:(?:NE|NW|SE|SW|N|S|E|W)\s+)?(?:[A-Z][A-Za-z'\-]*\s+){1,4}(?:Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Lane|Ln|Drive|Dr|Court|Ct|Terrace|Ter|Circle|Cir|Parkway|Pkwy|Highway|Hwy|Place|Pl|Way)\.?",
-            RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
-        private static partial Regex StreetPattern();
-
-        /// <summary>The pattern of a PO box, such as <c>PO Box 12</c> or <c>P.O. Box 99</c>, in any case.</summary>
-        /// <returns>The compiled pattern.</returns>
-        [GeneratedRegex(
-            @"\bP\.?\s?O\.?\s?Box\s[0-9]{1,8}\b",
-            RegexOptions.NonBacktracking | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-        private static partial Regex PoBoxPattern();
+        /// <summary>The unit labels an address can carry, the longest first so a prefix never wins.</summary>
+        private static readonly string[] UnitLabels = { "Apartment", "Apt", "Suite", "Ste", "Unit" };
 
         /// <summary>Creates the detector.</summary>
         public AddressDetector()
         {
         }
 
-        /// <summary>The stable detector id.</summary>
-        public string Id { get { return DetectorIds.Address; } }
+        /// <summary>Masks what it finds; it never blocks the prompt.</summary>
+        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
 
         /// <summary>The category of every match.</summary>
         public RedactionCategory category { get { return RedactionCategory.StreetAddress; } }
 
-        /// <summary>Masks what it finds; it never blocks the prompt.</summary>
-        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
+        /// <summary>The stable detector id.</summary>
+        public string Id { get { return DetectorIds.Address; } }
 
         /// <summary>
         /// Finds every street address and PO box in the prompt.
@@ -123,133 +105,19 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return matches.AsReadOnly();
         }
 
-        /// <summary>Tells whether the character before a house number starts the word.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="start">The offset of the house number.</param>
-        /// <returns>False when a letter or a digit comes before it, as in <c>A12 Main St</c>.</returns>
-        private static bool IsStartBoundary(string text, int start)
+        /// <summary>Orders the matches by their start, and by length descending at the same start.</summary>
+        /// <param name="left">The first match.</param>
+        /// <param name="right">The second match.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareMatches(Detection left, Detection right)
         {
-            return start == 0 || !char.IsLetterOrDigit(text[start - 1]);
-        }
-
-        /// <summary>Tells whether the character after a street suffix ends the word.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="end">The exclusive end of the street match.</param>
-        /// <returns>False when a letter or a digit follows, as in <c>123 Main Stand</c>.</returns>
-        private static bool IsBoundary(string text, int end)
-        {
-            return end >= text.Length || !char.IsLetterOrDigit(text[end]);
-        }
-
-        /// <summary>Extends an address over an optional unit, such as <c>Apt 4</c>, <c>Ste. 200</c> or <c>#4</c>.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="end">The exclusive end of the street match.</param>
-        /// <returns>The new exclusive end, or <paramref name="end"/> when no full unit follows.</returns>
-        private static int ExtendUnit(string text, int end)
-        {
-            if (end >= text.Length)
+            int result = left.start.CompareTo(right.start);
+            if (result != 0)
             {
-                return end;
+                return result;
             }
 
-            int index = SkipSpaces(text, end);
-            if (index < text.Length && text[index] == '#')
-            {
-                int hashValue = MatchUnitValue(text, SkipSpaces(text, index + 1));
-                if (hashValue < 0)
-                {
-                    return end;
-                }
-
-                return hashValue;
-            }
-
-            if (index == end)
-            {
-                return end;
-            }
-
-            int labelEnd = MatchUnitLabel(text, index);
-            if (labelEnd < 0)
-            {
-                return end;
-            }
-
-            index = labelEnd;
-            if (index < text.Length && text[index] == '.')
-            {
-                index++;
-            }
-
-            int valueEnd = MatchUnitValue(text, SkipSpaces(text, index));
-            if (valueEnd < 0)
-            {
-                return end;
-            }
-
-            return valueEnd;
-        }
-
-        /// <summary>Matches a unit label at an offset.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="start">The offset to match at.</param>
-        /// <returns>The offset after the label, or -1 for no label.</returns>
-        private static int MatchUnitLabel(string text, int start)
-        {
-            for (int index = 0; index < UnitLabels.Length; index++)
-            {
-                string label = UnitLabels[index];
-                if (start + label.Length > text.Length)
-                {
-                    continue;
-                }
-
-                if (string.Compare(text, start, label, 0, label.Length, StringComparison.OrdinalIgnoreCase) != 0)
-                {
-                    continue;
-                }
-
-                int after = start + label.Length;
-                if (after >= text.Length || !char.IsLetterOrDigit(text[after]))
-                {
-                    return after;
-                }
-            }
-
-            return -1;
-        }
-
-        /// <summary>Matches the value of a unit, such as <c>4</c> or <c>12B</c>, of at most six characters.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="start">The offset to match at.</param>
-        /// <returns>The offset after the value, or -1 for none.</returns>
-        private static int MatchUnitValue(string text, int start)
-        {
-            int index = start;
-            while (index < text.Length && index - start < 6 && IsUnitValueChar(text[index]))
-            {
-                index++;
-            }
-
-            if (index == start)
-            {
-                return -1;
-            }
-
-            if (index < text.Length && IsUnitValueChar(text[index]))
-            {
-                return -1;
-            }
-
-            return index;
-        }
-
-        /// <summary>Tells whether a character is part of a unit value.</summary>
-        /// <param name="value">The character.</param>
-        /// <returns>True for a letter, a digit or a hyphen.</returns>
-        private static bool IsUnitValueChar(char value)
-        {
-            return char.IsLetterOrDigit(value) || value == '-';
+            return right.length.CompareTo(left.length);
         }
 
         /// <summary>Extends an address over an optional <c>, City</c>, <c>, ST</c> and ZIP, with or without ZIP+4.</summary>
@@ -308,6 +176,89 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return stateEnd;
         }
 
+        /// <summary>Extends an address over an optional unit, such as <c>Apt 4</c>, <c>Ste. 200</c> or <c>#4</c>.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="end">The exclusive end of the street match.</param>
+        /// <returns>The new exclusive end, or <paramref name="end"/> when no full unit follows.</returns>
+        private static int ExtendUnit(string text, int end)
+        {
+            if (end >= text.Length)
+            {
+                return end;
+            }
+
+            int index = SkipSpaces(text, end);
+            if (index < text.Length && text[index] == '#')
+            {
+                int hashValue = MatchUnitValue(text, SkipSpaces(text, index + 1));
+                if (hashValue < 0)
+                {
+                    return end;
+                }
+
+                return hashValue;
+            }
+
+            if (index == end)
+            {
+                return end;
+            }
+
+            int labelEnd = MatchUnitLabel(text, index);
+            if (labelEnd < 0)
+            {
+                return end;
+            }
+
+            index = labelEnd;
+            if (index < text.Length && text[index] == '.')
+            {
+                index++;
+            }
+
+            int valueEnd = MatchUnitValue(text, SkipSpaces(text, index));
+            if (valueEnd < 0)
+            {
+                return end;
+            }
+
+            return valueEnd;
+        }
+
+        /// <summary>Tells whether the character after a street suffix ends the word.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="end">The exclusive end of the street match.</param>
+        /// <returns>False when a letter or a digit follows, as in <c>123 Main Stand</c>.</returns>
+        private static bool IsBoundary(string text, int end)
+        {
+            return end >= text.Length || !char.IsLetterOrDigit(text[end]);
+        }
+
+        /// <summary>Tells whether a character continues a city word.</summary>
+        /// <param name="value">The character.</param>
+        /// <returns>True for a letter, an apostrophe or a hyphen.</returns>
+        private static bool IsCityChar(char value)
+        {
+            return char.IsLetter(value) || value == '\'' || value == '-';
+        }
+
+        /// <summary>Tells whether the character before a house number starts the word.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="start">The offset of the house number.</param>
+        /// <returns>False when a letter or a digit comes before it, as in <c>A12 Main St</c>.</returns>
+        private static bool IsStartBoundary(string text, int start)
+        {
+            return start == 0 || !char.IsLetterOrDigit(text[start - 1]);
+        }
+
+        /// <summary>Tells whether a character is part of a unit value.</summary>
+        /// <param name="value">The character.</param>
+        /// <returns>True for a letter, a digit or a hyphen.</returns>
+        private static bool IsUnitValueChar(char value)
+        {
+            return char.IsLetterOrDigit(value) || value == '-';
+        }
+
         /// <summary>Matches a city name of one to three capitalised words at an offset.</summary>
         /// <param name="text">The prompt.</param>
         /// <param name="start">The offset to match at.</param>
@@ -349,12 +300,58 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return end;
         }
 
-        /// <summary>Tells whether a character continues a city word.</summary>
-        /// <param name="value">The character.</param>
-        /// <returns>True for a letter, an apostrophe or a hyphen.</returns>
-        private static bool IsCityChar(char value)
+        /// <summary>Matches a unit label at an offset.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="start">The offset to match at.</param>
+        /// <returns>The offset after the label, or -1 for no label.</returns>
+        private static int MatchUnitLabel(string text, int start)
         {
-            return char.IsLetter(value) || value == '\'' || value == '-';
+            for (int index = 0; index < UnitLabels.Length; index++)
+            {
+                string label = UnitLabels[index];
+                if (start + label.Length > text.Length)
+                {
+                    continue;
+                }
+
+                if (string.Compare(text, start, label, 0, label.Length, StringComparison.OrdinalIgnoreCase) != 0)
+                {
+                    continue;
+                }
+
+                int after = start + label.Length;
+                if (after >= text.Length || !char.IsLetterOrDigit(text[after]))
+                {
+                    return after;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>Matches the value of a unit, such as <c>4</c> or <c>12B</c>, of at most six characters.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="start">The offset to match at.</param>
+        /// <returns>The offset after the value, or -1 for none.</returns>
+        private static int MatchUnitValue(string text, int start)
+        {
+            int index = start;
+            while (index < text.Length && index - start < 6 && IsUnitValueChar(text[index]))
+            {
+                index++;
+            }
+
+            if (index == start)
+            {
+                return -1;
+            }
+
+            if (index < text.Length && IsUnitValueChar(text[index]))
+            {
+                return -1;
+            }
+
+            return index;
         }
 
         /// <summary>Matches a five-digit ZIP with an optional four-digit extension at an offset.</summary>
@@ -399,6 +396,13 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return end;
         }
 
+        /// <summary>The pattern of a PO box, such as <c>PO Box 12</c> or <c>P.O. Box 99</c>, in any case.</summary>
+        /// <returns>The compiled pattern.</returns>
+        [GeneratedRegex(
+            @"\bP\.?\s?O\.?\s?Box\s[0-9]{1,8}\b",
+            RegexOptions.NonBacktracking | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+        private static partial Regex PoBoxPattern();
+
         /// <summary>Skips the whitespace at an offset.</summary>
         /// <param name="text">The prompt.</param>
         /// <param name="index">The offset.</param>
@@ -414,19 +418,15 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return cursor;
         }
 
-        /// <summary>Orders the matches by their start, and by length descending at the same start.</summary>
-        /// <param name="left">The first match.</param>
-        /// <param name="right">The second match.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(Detection left, Detection right)
-        {
-            int result = left.start.CompareTo(right.start);
-            if (result != 0)
-            {
-                return result;
-            }
-
-            return right.length.CompareTo(left.length);
-        }
+        /// <summary>
+        /// The street part of an address: a house number, an optional direction, one to four capitalised street name
+        /// words and a suffix with an optional full stop. The longer suffix comes first in every pair so a prefix never
+        /// wins.
+        /// </summary>
+        /// <returns>The compiled pattern.</returns>
+        [GeneratedRegex(
+            @"[0-9]{1,6}\s+(?:(?:NE|NW|SE|SW|N|S|E|W)\s+)?(?:[A-Z][A-Za-z'\-]*\s+){1,4}(?:Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Lane|Ln|Drive|Dr|Court|Ct|Terrace|Ter|Circle|Cir|Parkway|Pkwy|Highway|Hwy|Place|Pl|Way)\.?",
+            RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
+        private static partial Regex StreetPattern();
     }
 }

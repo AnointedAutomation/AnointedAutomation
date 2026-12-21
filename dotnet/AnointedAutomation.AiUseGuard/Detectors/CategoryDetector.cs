@@ -29,14 +29,8 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             _pack = pack;
         }
 
-        /// <summary>The id <c>category.&lt;category&gt;</c>, so an audit entry names the pack that matched.</summary>
-        public string Id { get { return "category." + _pack.Category; } }
-
-        /// <summary>
-        /// The category the pack reports: a pastoral note for <c>pastoral-care</c>, a counseling note for
-        /// <c>counseling</c> and an application-defined category for every other pack.
-        /// </summary>
-        public RedactionCategory category { get { return _pack.mappedCategory; } }
+        /// <summary>The pack's action: mask the sentence, mask the paragraph or block.</summary>
+        public CategoryAction Action { get { return _pack.action; } }
 
         /// <summary>
         /// <see cref="SensitiveContentAction.Block"/> when the pack's action is <see cref="CategoryAction.Block"/>,
@@ -55,8 +49,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
         }
 
-        /// <summary>The pack's action: mask the sentence, mask the paragraph or block.</summary>
-        public CategoryAction Action { get { return _pack.action; } }
+        /// <summary>
+        /// The category the pack reports: a pastoral note for <c>pastoral-care</c>, a counseling note for
+        /// <c>counseling</c> and an application-defined category for every other pack.
+        /// </summary>
+        public RedactionCategory category { get { return _pack.mappedCategory; } }
+
+        /// <summary>The id <c>category.&lt;category&gt;</c>, so an audit entry names the pack that matched.</summary>
+        public string Id { get { return "category." + _pack.Category; } }
 
         /// <summary>
         /// The pack's weight on the one strictness scale of the guard: 100 for <see cref="CategoryAction.Block"/>, 40
@@ -117,6 +117,20 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return matches.AsReadOnly();
+        }
+
+        /// <summary>The confidence of a unit, so a caller can drop the weaker guesses: 0.5 plus 0.1 for each hit, at most 1.0.</summary>
+        /// <param name="hits">The number of hits in the unit.</param>
+        /// <returns>The confidence from 0 to 1.</returns>
+        private static double Confidence(int hits)
+        {
+            double confidence = 0.5 + (0.1 * hits);
+            if (confidence > 1.0)
+            {
+                return 1.0;
+            }
+
+            return confidence;
         }
 
         /// <summary>Counts every phrase occurrence and every pattern match inside one unit.</summary>
@@ -183,70 +197,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         private static bool IsWordChar(char value)
         {
             return char.IsLetterOrDigit(value) || value == '_';
-        }
-
-        /// <summary>The confidence of a unit, so a caller can drop the weaker guesses: 0.5 plus 0.1 for each hit, at most 1.0.</summary>
-        /// <param name="hits">The number of hits in the unit.</param>
-        /// <returns>The confidence from 0 to 1.</returns>
-        private static double Confidence(int hits)
-        {
-            double confidence = 0.5 + (0.1 * hits);
-            if (confidence > 1.0)
-            {
-                return 1.0;
-            }
-
-            return confidence;
-        }
-
-        /// <summary>
-        /// Splits the text into sentences: a sentence ends after <c>.</c>, <c>!</c> or <c>?</c> that white space or the
-        /// end of the text follows. A stop that any other character follows is part of a word, so the stop inside
-        /// <c>mary@example.org</c> or <c>3.5</c>, and two stops in a row as in <c>Really?!</c>, never cut a sentence in
-        /// two.
-        /// </summary>
-        /// <param name="text">The prompt.</param>
-        /// <returns>The sentence spans, without their surrounding white space.</returns>
-        private static List<UnitSpan> SentenceSpans(string text)
-        {
-            List<UnitSpan> units = new List<UnitSpan>();
-            int index = 0;
-            while (index < text.Length)
-            {
-                while (index < text.Length && char.IsWhiteSpace(text[index]))
-                {
-                    index++;
-                }
-                if (index >= text.Length)
-                {
-                    break;
-                }
-
-                int start = index;
-                while (index < text.Length)
-                {
-                    char current = text[index];
-                    index++;
-                    if ((current == '.' || current == '!' || current == '?')
-                        && (index >= text.Length || char.IsWhiteSpace(text[index])))
-                    {
-                        break;
-                    }
-                }
-
-                int end = index;
-                while (end > start && char.IsWhiteSpace(text[end - 1]))
-                {
-                    end--;
-                }
-
-                if (end > start)
-                {
-                    units.Add(new UnitSpan(start, end - start));
-                }
-            }
-
-            return units;
         }
 
         /// <summary>
@@ -316,6 +266,56 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             if (paragraphStart >= 0)
             {
                 units.Add(new UnitSpan(paragraphStart, paragraphEnd - paragraphStart));
+            }
+
+            return units;
+        }
+
+        /// <summary>
+        /// Splits the text into sentences: a sentence ends after <c>.</c>, <c>!</c> or <c>?</c> that white space or the
+        /// end of the text follows. A stop that any other character follows is part of a word, so the stop inside
+        /// <c>mary@example.org</c> or <c>3.5</c>, and two stops in a row as in <c>Really?!</c>, never cut a sentence in
+        /// two.
+        /// </summary>
+        /// <param name="text">The prompt.</param>
+        /// <returns>The sentence spans, without their surrounding white space.</returns>
+        private static List<UnitSpan> SentenceSpans(string text)
+        {
+            List<UnitSpan> units = new List<UnitSpan>();
+            int index = 0;
+            while (index < text.Length)
+            {
+                while (index < text.Length && char.IsWhiteSpace(text[index]))
+                {
+                    index++;
+                }
+                if (index >= text.Length)
+                {
+                    break;
+                }
+
+                int start = index;
+                while (index < text.Length)
+                {
+                    char current = text[index];
+                    index++;
+                    if ((current == '.' || current == '!' || current == '?')
+                        && (index >= text.Length || char.IsWhiteSpace(text[index])))
+                    {
+                        break;
+                    }
+                }
+
+                int end = index;
+                while (end > start && char.IsWhiteSpace(text[end - 1]))
+                {
+                    end--;
+                }
+
+                if (end > start)
+                {
+                    units.Add(new UnitSpan(start, end - start));
+                }
             }
 
             return units;

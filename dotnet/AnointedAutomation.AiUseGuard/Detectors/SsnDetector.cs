@@ -19,23 +19,23 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </remarks>
     public sealed partial class SsnDetector : IDetector
     {
-        /// <summary>The confidence of a dashed number.</summary>
-        private const double DashedConfidence = 0.90;
-
-        /// <summary>The confidence of a spaced number.</summary>
-        private const double SpacedConfidence = 0.85;
-
-        /// <summary>The confidence of a bare nine-digit number.</summary>
-        private const double UndashedConfidence = 0.60;
 
         /// <summary>How much a nearby cue adds to a number's confidence.</summary>
         private const double ContextKeywordBonus = 0.09;
 
         /// <summary>How far before a number a cue must end.</summary>
         private const int ContextWindow = 32;
+        /// <summary>The confidence of a dashed number.</summary>
+        private const double DashedConfidence = 0.90;
 
         /// <summary>The length of the longest cue, so the search window can hold all of it.</summary>
         private const int LongestKeyword = 15;
+
+        /// <summary>The confidence of a spaced number.</summary>
+        private const double SpacedConfidence = 0.85;
+
+        /// <summary>The confidence of a bare nine-digit number.</summary>
+        private const double UndashedConfidence = 0.60;
 
         private readonly bool _allowUndashed;
         private readonly bool _useContextKeywords;
@@ -54,14 +54,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             _useContextKeywords = options.UseContextKeywords;
         }
 
-        /// <summary>The stable detector id, <see cref="DetectorIds.Ssn"/>.</summary>
-        public string Id { get { return DetectorIds.Ssn; } }
+        /// <summary>Masks what it finds; it never blocks the prompt.</summary>
+        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
 
         /// <summary>The category of every match.</summary>
         public RedactionCategory category { get { return RedactionCategory.SocialSecurityNumber; } }
 
-        /// <summary>Masks what it finds; it never blocks the prompt.</summary>
-        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
+        /// <summary>The stable detector id, <see cref="DetectorIds.Ssn"/>.</summary>
+        public string Id { get { return DetectorIds.Ssn; } }
 
         /// <summary>Finds every issued Social Security number in the text.</summary>
         /// <param name="text">The text to scan. Not null; an empty text gives an empty list.</param>
@@ -93,16 +93,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return matches.AsReadOnly();
         }
 
-        /// <summary>The pattern of a dashed or spaced number: <c>AAA-GG-SSSS</c> or <c>AAA GG SSSS</c>.</summary>
-        [GeneratedRegex(
-            @"(?:[0-9]{3}-[0-9]{2}-[0-9]{4}|[0-9]{3} [0-9]{2} [0-9]{4})",
-            RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
-        private static partial Regex SeparatedPattern();
-
-        /// <summary>The pattern of nine bare digits, used only when the options allow it.</summary>
-        [GeneratedRegex(@"[0-9]{9}", RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
-        private static partial Regex UndashedPattern();
-
         /// <summary>Adds one match when its groups are issued and its boundary is clean.</summary>
         /// <param name="matches">The list to add to.</param>
         /// <param name="text">The text that was scanned.</param>
@@ -116,7 +106,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         {
             string value = match.Value;
             if (!IsIssued(value)
-                || !HasCleanBoundary(text, match.Index, match.Length))
+                || !NumericBoundary.IsClean(text, match.Index, match.Length))
             {
                 return;
             }
@@ -135,79 +125,22 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 confidence));
         }
 
-        /// <summary>Tells whether the three groups can be an issued number.</summary>
-        /// <param name="value">The matched number, dashed, spaced or bare.</param>
-        /// <returns>False for an unissued area, group or serial.</returns>
-        private static bool IsIssued(string value)
+        /// <summary>Orders two matches by start, then by length from longest to shortest.</summary>
+        /// <param name="left">The first match.</param>
+        /// <param name="right">The second match.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareMatches(Detection left, Detection right)
         {
-            string area;
-            string group;
-            string serial;
-            if (value.Length == 11)
+            if (left.start != right.start)
             {
-                area = value.Substring(0, 3);
-                group = value.Substring(4, 2);
-                serial = value.Substring(7, 4);
+                return left.start.CompareTo(right.start);
             }
-            else
+            if (left.length != right.length)
             {
-                area = value.Substring(0, 3);
-                group = value.Substring(3, 2);
-                serial = value.Substring(5, 4);
+                return right.length.CompareTo(left.length);
             }
 
-            if (string.Equals(area, "000", StringComparison.Ordinal)
-                || string.Equals(area, "666", StringComparison.Ordinal)
-                || area[0] == '9')
-            {
-                return false;
-            }
-            if (string.Equals(group, "00", StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            return !string.Equals(serial, "0000", StringComparison.Ordinal);
-        }
-
-        /// <summary>
-        /// Tells whether the text around a match is a boundary. A digit, letter or underscore on either side, or a
-        /// hyphen that joins another digit, means the match is part of a longer number.
-        /// </summary>
-        /// <param name="text">The text that was scanned.</param>
-        /// <param name="start">The 0-based start of the match.</param>
-        /// <param name="length">The length of the match.</param>
-        /// <returns>True when neither side continues the number.</returns>
-        private static bool HasCleanBoundary(string text, int start, int length)
-        {
-            if (start > 0)
-            {
-                char before = text[start - 1];
-                if (char.IsLetterOrDigit(before) || before == '_')
-                {
-                    return false;
-                }
-                if (before == '-' && start > 1 && char.IsDigit(text[start - 2]))
-                {
-                    return false;
-                }
-            }
-
-            int end = start + length;
-            if (end < text.Length)
-            {
-                char after = text[end];
-                if (char.IsLetterOrDigit(after) || after == '_')
-                {
-                    return false;
-                }
-                if (after == '-' && end + 1 < text.Length && char.IsDigit(text[end + 1]))
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            return string.CompareOrdinal(left.DetectorId, right.DetectorId);
         }
 
         /// <summary>Tells whether a cue ends within 32 characters before a match.</summary>
@@ -272,22 +205,49 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return false;
         }
 
-        /// <summary>Orders two matches by start, then by length from longest to shortest.</summary>
-        /// <param name="left">The first match.</param>
-        /// <param name="right">The second match.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(Detection left, Detection right)
+        /// <summary>Tells whether the three groups can be an issued number.</summary>
+        /// <param name="value">The matched number, dashed, spaced or bare.</param>
+        /// <returns>False for an unissued area, group or serial.</returns>
+        private static bool IsIssued(string value)
         {
-            if (left.start != right.start)
+            string area;
+            string group;
+            string serial;
+            if (value.Length == 11)
             {
-                return left.start.CompareTo(right.start);
+                area = value.Substring(0, 3);
+                group = value.Substring(4, 2);
+                serial = value.Substring(7, 4);
             }
-            if (left.length != right.length)
+            else
             {
-                return right.length.CompareTo(left.length);
+                area = value.Substring(0, 3);
+                group = value.Substring(3, 2);
+                serial = value.Substring(5, 4);
             }
 
-            return string.CompareOrdinal(left.DetectorId, right.DetectorId);
+            if (string.Equals(area, "000", StringComparison.Ordinal)
+                || string.Equals(area, "666", StringComparison.Ordinal)
+                || area[0] == '9')
+            {
+                return false;
+            }
+            if (string.Equals(group, "00", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return !string.Equals(serial, "0000", StringComparison.Ordinal);
         }
+
+        /// <summary>The pattern of a dashed or spaced number: <c>AAA-GG-SSSS</c> or <c>AAA GG SSSS</c>.</summary>
+        [GeneratedRegex(
+            @"(?:[0-9]{3}-[0-9]{2}-[0-9]{4}|[0-9]{3} [0-9]{2} [0-9]{4})",
+            RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
+        private static partial Regex SeparatedPattern();
+
+        /// <summary>The pattern of nine bare digits, used only when the options allow it.</summary>
+        [GeneratedRegex(@"[0-9]{9}", RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
+        private static partial Regex UndashedPattern();
     }
 }
