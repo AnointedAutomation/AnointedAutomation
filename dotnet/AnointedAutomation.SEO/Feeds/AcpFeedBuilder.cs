@@ -139,21 +139,21 @@ namespace AnointedAutomation.SEO.Feeds
                 ["description"] = product.Description,
                 ["url"] = product.Link,
                 ["image_url"] = product.ImageLink,
-                ["brand"] = Blank(product.Brand) ? null : product.Brand,
-                ["seller_name"] = Blank(product.SellerName) ? null : product.SellerName,
+                ["brand"] = Optional(product.Brand),
+                ["seller_name"] = Optional(product.SellerName),
                 ["availability"] = AvailabilityText(product.availability),
                 ["price"] = PriceText(product.priceAmount, product.Currency),
                 ["target_countries"] = product.TargetCountries == null || product.TargetCountries.Count == 0 ? null : product.TargetCountries,
-                ["store_country"] = Blank(product.StoreCountry) ? null : product.StoreCountry,
+                ["store_country"] = Optional(product.StoreCountry),
                 ["condition"] = ConditionText(product.condition),
                 ["sale_price"] = PriceText(product.salePriceAmount, product.Currency),
-                ["group_id"] = Blank(product.ItemGroupId) ? null : product.ItemGroupId,
+                ["group_id"] = Optional(product.ItemGroupId),
                 ["listing_has_variations"] = hasVariants ? true : null,
                 ["variant_dict"] = hasVariants ? product.VariantAttributes : null,
-                ["offer_id"] = Blank(product.OfferId) ? null : product.OfferId,
-                ["gtin"] = Blank(product.Gtin) ? null : product.Gtin,
-                ["mpn"] = Blank(product.Mpn) ? null : product.Mpn,
-                ["seller_url"] = Blank(product.SellerUrl) ? null : product.SellerUrl,
+                ["offer_id"] = Optional(product.OfferId),
+                ["gtin"] = Optional(product.Gtin),
+                ["mpn"] = Optional(product.Mpn),
+                ["seller_url"] = Optional(product.SellerUrl),
                 ["is_eligible_search"] = product.IsEligibleSearch
             };
             return row;
@@ -216,6 +216,11 @@ namespace AnointedAutomation.SEO.Feeds
             }
         }
 
+        private static string? Optional(string? value)
+        {
+            return Blank(value) ? null : value;
+        }
+
         private static string? PriceText(decimal? amount, string? currency)
         {
             if (!amount.HasValue)
@@ -236,9 +241,10 @@ namespace AnointedAutomation.SEO.Feeds
             string? scalar = value as string;
             IEnumerable<string>? list = value as IEnumerable<string>;
             IReadOnlyDictionary<string, string>? attributes = value as IReadOnlyDictionary<string, string>;
-            if (value.GetType() == typeof(bool))
+            bool? flag = value as bool?;
+            if (flag.HasValue)
             {
-                text = (bool)value ? "true" : "false";
+                text = flag.Value ? "true" : "false";
             }
             else if (scalar != null)
             {

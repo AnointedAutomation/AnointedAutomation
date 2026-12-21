@@ -17,7 +17,7 @@ namespace AnointedAutomation.SEO.IndexNow
     /// Yandex). The key file and the submission share one key. A non-2xx answer, an unreachable endpoint or a timeout
     /// becomes a typed <see cref="IndexNowResult"/>: <see cref="SubmitAsync"/> never throws for those.
     /// </summary>
-    public sealed class IndexNowClient
+    public sealed class IndexNowClient : IDisposable
     {
         private readonly bool _ownsClient;
         private readonly HttpClient _client;
@@ -30,7 +30,7 @@ namespace AnointedAutomation.SEO.IndexNow
         /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
         /// <exception cref="ArgumentException">The options are not valid (see <see cref="IndexNowOptions.Validate"/>).</exception>
         public IndexNowClient(IndexNowOptions options, HttpMessageHandler? handler = null)
-            : this(options, handler == null ? new HttpClient() : new HttpClient(handler), handler == null)
+            : this(options, handler == null ? new HttpClient() : new HttpClient(handler, disposeHandler: false), true)
         {
         }
 
@@ -110,6 +110,15 @@ namespace AnointedAutomation.SEO.IndexNow
             return builder.ToString();
         }
 
+        /// <summary>Releases the HTTP client only when this instance owns it.</summary>
+        public void Dispose()
+        {
+            if (_ownsClient)
+            {
+                _client.Dispose();
+            }
+        }
+
         /// <summary>True when a string is a usable IndexNow key: 8 to 128 letters, digits or dashes.</summary>
         /// <param name="key">The candidate key.</param>
         /// <returns>True when the key can be published and submitted.</returns>
@@ -126,10 +135,7 @@ namespace AnointedAutomation.SEO.IndexNow
             for (int i = 0; i < key.Length; i++)
             {
                 char character = key[i];
-                bool allowed = (character >= 'a' && character <= 'z')
-                    || (character >= 'A' && character <= 'Z')
-                    || (character >= '0' && character <= '9')
-                    || character == '-';
+                bool allowed = char.IsAsciiLetterOrDigit(character) || character == '-';
                 if (!allowed)
                 {
                     return false;

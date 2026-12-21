@@ -51,21 +51,26 @@ namespace AnointedAutomation.SEO.Crawling
                 {
                     continue;
                 }
-                foreach (XElement child in entry.Elements())
-                {
-                    if (!string.Equals(child.Name.LocalName, "loc", StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-                    string value = child.Value.Trim();
-                    if (value.Length > 0 && seen.Add(value))
-                    {
-                        urls.Add(value);
-                    }
-                    break;
-                }
+                AddLocation(entry, urls, seen);
             }
             return urls;
+        }
+
+        private static void AddLocation(XElement entry, List<string> urls, HashSet<string> seen)
+        {
+            foreach (XElement child in entry.Elements())
+            {
+                if (!string.Equals(child.Name.LocalName, "loc", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                string value = child.Value.Trim();
+                if (value.Length > 0 && seen.Add(value))
+                {
+                    urls.Add(value);
+                }
+                break;
+            }
         }
 
         /// <summary>Parses the document, naming the line and position when it is not well formed.</summary>

@@ -16,22 +16,7 @@ namespace AnointedAutomation.SEO.Audit
         {
             if (root.ValueKind == JsonValueKind.Array)
             {
-                bool any = false;
-                bool context = false;
-                foreach (JsonElement item in root.EnumerateArray())
-                {
-                    any = true;
-                    if (item.ValueKind != JsonValueKind.Object
-                        || (!item.TryGetProperty("@type", out _) && !item.TryGetProperty(GraphKey, out _)))
-                    {
-                        return false;
-                    }
-                    if (item.TryGetProperty("@context", out _) || item.TryGetProperty(GraphKey, out _))
-                    {
-                        context = true;
-                    }
-                }
-                return any && context;
+                return IsValidArray(root);
             }
             if (root.ValueKind != JsonValueKind.Object)
             {
@@ -40,6 +25,26 @@ namespace AnointedAutomation.SEO.Audit
             bool hasContext = root.TryGetProperty("@context", out _) || root.TryGetProperty(GraphKey, out _);
             bool hasType = root.TryGetProperty("@type", out _) || root.TryGetProperty(GraphKey, out _);
             return hasContext && hasType;
+        }
+
+        private static bool IsValidArray(JsonElement root)
+        {
+            bool any = false;
+            bool context = false;
+            foreach (JsonElement item in root.EnumerateArray())
+            {
+                any = true;
+                if (item.ValueKind != JsonValueKind.Object
+                    || (!item.TryGetProperty("@type", out _) && !item.TryGetProperty(GraphKey, out _)))
+                {
+                    return false;
+                }
+                if (item.TryGetProperty("@context", out _) || item.TryGetProperty(GraphKey, out _))
+                {
+                    context = true;
+                }
+            }
+            return any && context;
         }
     }
 }

@@ -494,7 +494,7 @@ namespace AnointedAutomation.SEO.Audit
             List<SeoFinding> crossFindings = BuildCrossPageFindings(pages, bodies);
 
             return new PageAuditSummary(
-                pages.Count, skipped, failed, errors, warnings, info, top, worst, average, minimum, crossFindings);
+                (pages.Count, skipped, failed), (errors, warnings, info), top, worst, (average, minimum), crossFindings);
         }
 
         private static List<PageFindingCount> BuildTopFindings(Dictionary<string, int> codes)
