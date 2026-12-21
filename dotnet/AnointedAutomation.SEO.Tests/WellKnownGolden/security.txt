@@ -1,0 +1,10 @@
+# Security policy for anointed.example
+Contact: mailto:security@anointed.example
+Contact: https://anointed.example/report
+Expires: 2027-01-01T00:00:00.000Z
+Encryption: https://anointed.example/pgp-key.txt
+Acknowledgments: https://anointed.example/hall-of-fame
+Preferred-Languages: en, fr-CA
+Canonical: https://anointed.example/.well-known/security.txt
+Policy: https://anointed.example/security-policy
+Hiring: https://anointed.example/jobs
