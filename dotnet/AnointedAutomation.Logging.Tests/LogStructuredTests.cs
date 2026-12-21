@@ -47,7 +47,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             LogSource log = LogMessage.For<OrderService>();
 
-            LogMessage message = log.Warning("late", new TimeoutException("t"), ("orderId", 5));
+            LogMessage message = log.Warning("late", new TimeoutException("t"), new (string Key, object? Value)[] { ("orderId", 5) });
 
             Assert.Equal(typeof(OrderService).FullName, message.Category);
             Assert.Equal(MessageType.Warning, message.messageType);
@@ -179,7 +179,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             DateTime when = new DateTime(2026, 11, 12, 1, 2, 3, DateTimeKind.Utc);
 
-            LogMessage log = LogMessage.Error("kinds", ("nan", double.NaN), ("when", when), ("level", MessageType.Debug), ("none", null));
+            LogMessage log = LogMessage.Error("kinds", new (string Key, object? Value)[] { ("nan", double.NaN), ("when", when), ("level", MessageType.Debug), ("none", null) });
 
             Assert.Equal("{\"nan\":\"NaN\",\"when\":\"2026-11-12T01:02:03.0000000Z\",\"level\":\"Debug\",\"none\":null}", log.Properties);
         }
@@ -187,7 +187,7 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public void Property_WhoseToStringThrows_DoesNotBreakLogging()
         {
-            LogMessage log = LogMessage.Warning("still logged", ("bad", new ThrowingToString()));
+            LogMessage log = LogMessage.Warning("still logged", new (string Key, object? Value)[] { ("bad", new ThrowingToString()) });
 
             Assert.Contains("ToString threw InvalidOperationException", log.Properties);
         }
@@ -197,7 +197,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             using LogStoreCapture capture = LogStoreCapture.Start();
 
-            LogMessage.Warning("still logged", ("bad", new ThrowingToString()));
+            LogMessage.Warning("still logged", new (string Key, object? Value)[] { ("bad", new ThrowingToString()) });
 
             Assert.True(capture.Contains(MessageType.Warning, "ToString of a"));
             LogMessage failure = capture.OfLevel(MessageType.Warning)[0];
@@ -208,19 +208,19 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public async Task Scope_FlowsIntoTasksAndIsIsolatedBetweenFlows()
         {
-            Task<LogMessage> a = Task.Run(() =>
+            Task<LogMessage> a = Task.Run(async () =>
             {
                 using (LogMessage.Scope(("flow", "a")))
                 {
-                    Thread.Sleep(20);
+                    await Task.Delay(20);
                     return LogMessage.Info("a");
                 }
             });
-            Task<LogMessage> b = Task.Run(() =>
+            Task<LogMessage> b = Task.Run(async () =>
             {
                 using (LogMessage.Scope(("flow", "b")))
                 {
-                    Thread.Sleep(20);
+                    await Task.Delay(20);
                     return LogMessage.Info("b");
                 }
             });
@@ -241,7 +241,7 @@ namespace AnointedAutomation.Logging.Tests
             using (LogMessage.Scope(("orderId", 1), ("store", "outer")))
             using (LogMessage.Scope(("store", "inner")))
             {
-                LogMessage log = LogMessage.Info("scoped", ("orderId", 2));
+                LogMessage log = LogMessage.Info("scoped", new (string Key, object? Value)[] { ("orderId", 2) });
 
                 Assert.Equal(2, Props(log)["orderId"]);
                 Assert.Equal("inner", Props(log)["store"]);
@@ -255,7 +255,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             InvalidOperationException ex = new InvalidOperationException("boom");
 
-            LogMessage log = LogMessage.Warning("Refund failed", ex, ("orderId", 42L), ("store", "aaa"));
+            LogMessage log = LogMessage.Warning("Refund failed", ex, new (string Key, object? Value)[] { ("orderId", 42L), ("store", "aaa") });
 
             Assert.Equal(MessageType.Warning, log.messageType);
             Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
@@ -281,11 +281,23 @@ namespace AnointedAutomation.Logging.Tests
 
         private sealed class OrderService
         {
+            public override string ToString()
+            {
+                return nameof(OrderService);
+            }
         }
 
         private sealed class ThrowingToString
         {
-            public override string ToString() => throw new InvalidOperationException("bad ToString");
+            public override string ToString()
+            {
+                return Fail();
+            }
+
+            private static string Fail()
+            {
+                throw new InvalidOperationException("bad ToString");
+            }
         }
     }
 }

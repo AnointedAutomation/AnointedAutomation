@@ -1,5 +1,9 @@
 # Changelog: AnointedAutomation.Logging
 
+## 4.0.0 (breaking)
+
+The structured-property factory overloads now take one `(string Key, object? Value)[]` array instead of up to four inline tuple parameters, so every factory and `LogSource` method stays within the seven-parameter limit enforced by the compiler quality rules. The call shape is `LogMessage.Warning("msg", ex, new (string Key, object? Value)[] { ("orderId", orderId) })`. Caller information still comes from `[CallerMemberName]`, `[CallerFilePath]` and `[CallerLineNumber]`; no stack walk was added. Binary breaking: code compiled against 3.x calls the old overload signatures, so every package that logs through `LogMessage` must be rebuilt against 4.0.0.
+
 ## 3.0.0 (breaking)
 
 Reference-type members of `LogMessage` are PascalCase, following the Anointed hybrid casing rule (value types camelCase, reference types PascalCase). The serialized names follow the members and are NOT pinned (owner decision 2026-11-30): the wire and storage names change too, so every consumer that reads raw logs must switch to the new field names.

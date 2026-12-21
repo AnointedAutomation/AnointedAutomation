@@ -73,7 +73,6 @@ namespace AnointedAutomation.Shared
     /// </summary>
     internal static class CrawlerCatalog
     {
-        private static readonly string[] None = Array.Empty<string>();
 
         private static readonly CrawlerEntry[] Entries =
         {
@@ -100,21 +99,8 @@ namespace AnointedAutomation.Shared
         /// <summary>Every catalogued crawler, search engines first, in catalog order.</summary>
         internal static IReadOnlyList<CrawlerEntry> All { get { return Entries; } }
 
-        /// <summary>The entries of one kind, in catalog order.</summary>
-        /// <param name="kind">The kind to keep.</param>
-        /// <returns>A new array.</returns>
-        internal static CrawlerEntry[] OfKind(CrawlerKind kind)
-        {
-            List<CrawlerEntry> entries = new List<CrawlerEntry>();
-            for (int i = 0; i < Entries.Length; i++)
-            {
-                if (Entries[i].Kind == kind)
-                {
-                    entries.Add(Entries[i]);
-                }
-            }
-            return entries.ToArray();
-        }
+        /// <summary>The empty suffix list shared by catalog entries without host suffixes.</summary>
+        internal static string[] None { get { return Array.Empty<string>(); } }
 
         /// <summary>Every AI crawler and fetcher, in catalog order.</summary>
         /// <returns>A new array.</returns>
@@ -124,6 +110,22 @@ namespace AnointedAutomation.Shared
             for (int i = 0; i < Entries.Length; i++)
             {
                 if (Entries[i].IsAi)
+                {
+                    entries.Add(Entries[i]);
+                }
+            }
+            return entries.ToArray();
+        }
+
+        /// <summary>The entries of one kind, in catalog order.</summary>
+        /// <param name="kind">The kind to keep.</param>
+        /// <returns>A new array.</returns>
+        internal static CrawlerEntry[] OfKind(CrawlerKind kind)
+        {
+            List<CrawlerEntry> entries = new List<CrawlerEntry>();
+            for (int i = 0; i < Entries.Length; i++)
+            {
+                if (Entries[i].Kind == kind)
                 {
                     entries.Add(Entries[i]);
                 }

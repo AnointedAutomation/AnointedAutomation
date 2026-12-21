@@ -102,7 +102,7 @@ namespace AnointedAutomation.SEO.Tests
 
             Assert.False(response.handled);
             Assert.Equal(string.Empty, response.Body);
-            Assert.Equal("Accept", response.Vary);
+            Assert.Equal("Accept", MarkdownResponse.Vary);
         }
 
         /// <summary>Only GET and HEAD are served.</summary>
@@ -147,7 +147,7 @@ namespace AnointedAutomation.SEO.Tests
             Assert.True(response.handled);
             Assert.Equal(200, response.statusCode);
             Assert.Equal(MarkdownNegotiation.MarkdownContentType, response.ContentType);
-            Assert.Equal("Accept", response.Vary);
+            Assert.Equal("Accept", MarkdownResponse.Vary);
             Assert.Contains("# Simple pricing", response.Body, StringComparison.Ordinal);
         }
     }
