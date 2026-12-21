@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.APIMiddleware.Utility;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -95,7 +96,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth verification failed for a request claiming " + claimed.Name + " from " + address + ".", ex));
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth verification failed for a request claiming " + claimed.Name + " from " + AddressLog.ForLog(address.ToString()) + ". " + ex.GetType().Name + " " + ex.StackTrace));
                 return false;
             }
             if (!result.verified)

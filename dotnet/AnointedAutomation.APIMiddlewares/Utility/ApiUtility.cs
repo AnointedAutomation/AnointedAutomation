@@ -77,7 +77,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
                     // Loopback, private, link-local or unspecified = a real but local connection (dev / same-host
                     // health checks) or a proxy header; never a public client.
                     IPBlacklistMiddleware.AddLog(
-                        LogMessage.Info($"Non-public client IP {ipAddress} for {DescribeRequest(context)}; using {UnknownClientIp}")
+                        LogMessage.Info($"Non-public client IP {AddressLog.ForLog(ipAddress)} for {DescribeRequest(context)}; using {UnknownClientIp}")
                     );
                     return UnknownClientIp;
                 }
@@ -87,7 +87,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
             catch (System.Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 IPBlacklistMiddleware.AddLog(
-                    LogMessage.Error($"APIUtility.GetClientPublicIPAddress: reading the client IP for {DescribeRequest(context)} failed; using {UnknownClientIp}", ex)
+                    LogMessage.Error($"Client address lookup failed ({ex.GetType().Name}); using the unknown client sentinel. {ex.StackTrace}")
                 );
                 return UnknownClientIp;
             }
@@ -136,7 +136,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
             if (IPAddress.TryParse(ipAddress, out parsedAddress) && ClientIpResolver.IsNonPublic(parsedAddress))
             {
                 IPBlacklistMiddleware.AddLog(
-                    LogMessage.Info($"Non-public client IP {ipAddress} for {DescribeRequest(context.HttpContext)}; using {UnknownClientIp}")
+                    LogMessage.Info($"Non-public client IP {AddressLog.ForLog(ipAddress)} for {DescribeRequest(context.HttpContext)}; using {UnknownClientIp}")
                 );
                 return UnknownClientIp;
             }
@@ -227,7 +227,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
                     IPBlacklistMiddleware.AddLog(
                         LogMessage.Warning(
                             "APIUtility: X-Forwarded-For claims a loopback or private address for " + DescribeRequest(context)
-                            + " (raw X-Forwarded-For: '" + raw + "'); ignored, using " + (resolved == null ? "(none)" : resolved.ToString())
+                            + " (forwarding chain " + AddressLog.ForLog(raw) + "); ignored, using " + (resolved == null ? "(none)" : AddressLog.ForLog(resolved.ToString()))
                             + ". Possible spoofing probe. " + suppressed + " more in the previous 5 min were not logged."
                         )
                     );

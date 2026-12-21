@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
+using AnointedAutomation.APIMiddleware.Utility;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -81,7 +82,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
             Assert.Contains("partner-42", log.Message);
-            Assert.Contains(Ip, log.Message);
+            Assert.DoesNotContain(Ip, log.Message);
+            Assert.Contains(AddressLog.ForLog(Ip), log.Message);
             Assert.Contains("NOT enforced", log.Message);
         }
 
@@ -98,7 +100,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
             Assert.Contains("partner-42", log.Message);
-            Assert.Contains(Ip, log.Message);
+            Assert.DoesNotContain(Ip, log.Message);
+            Assert.Contains(AddressLog.ForLog(Ip), log.Message);
         }
 
         [Fact]

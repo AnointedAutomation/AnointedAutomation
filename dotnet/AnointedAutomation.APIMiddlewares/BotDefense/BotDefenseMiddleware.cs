@@ -160,7 +160,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             if (string.Equals(ip, ApiUtility.UnknownClientIp, StringComparison.Ordinal)
                 || (IPAddress.TryParse(ip, out parsed) && ClientIpResolver.IsNonPublic(parsed)))
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense: refused to ban non-public or unknown address " + ip + " for " + record.Reason));
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense: refused to ban non-public or unknown address " + AddressLog.ForLog(ip) + " for " + record.Reason));
                 return false;
             }
             try
@@ -170,7 +170,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
             catch (Exception ex) when (!IsFatal(ex))
             {
-                return HandleBanWriteFailure(ip, record, ex);
+                IPBlacklistMiddleware.AddLog(LogMessage.Error(
+                    $"BotDefense ban store write failed for {AddressLog.ForLog(ip)} ({record.Category}); the IP is not banned. {ex.GetType().Name} {ex.StackTrace}"));
+                return false;
             }
         }
 
@@ -178,7 +180,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         {
             context.Response.StatusCode = status;
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "BotDefense blocked " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context) + ": " + rule + "."));
+                "BotDefense blocked " + AddressLog.ForLog(ip) + " " + ApiUtility.DescribeRequest(context) + ": " + rule + "."));
         }
 
         private bool BlockBadUserAgent(HttpContext context, string? ip, string userAgent)
@@ -270,25 +272,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return best;
         }
 
-        private bool HandleBanReadFailure(HttpContext context, string ip, Exception ex)
-        {
-            IPBlacklistMiddleware.AddLog(LogMessage.Error(
-                "BotDefense ban store read failed for " + ip + " " + ApiUtility.DescribeRequest(context) + "; "
-                + (_options.BlockWhenBanStoreFails ? "blocking (BlockWhenBanStoreFails)." : "letting the request through (BlockWhenBanStoreFails is off)."), ex));
-            if (_options.BlockWhenBanStoreFails)
-            {
-                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                return true;
-            }
-            return false;
-        }
-
-        private static bool HandleBanWriteFailure(string ip, BanRecord record, Exception ex)
-        {
-            IPBlacklistMiddleware.AddLog(LogMessage.Error("BotDefense ban store write failed for " + ip + " (" + record.Reason + "); the IP is not banned.", ex));
-            return false;
-        }
-
         private async Task<bool> HandleHoneypotAsync(HttpContext context, IPAddress? client, string? ip, string userAgent, HoneypotCategory category)
         {
             string? trustedCaller = await TrustedCallerResolver.ResolveAsync(_options.TrustedCaller, context, ip, "BotDefense");
@@ -297,7 +280,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 // Owner ruling: a request that authenticated successfully is never banned, whatever path it asked for.
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                    "BotDefense: trusted caller " + trustedCaller + " from " + (ip == null ? "(no client address)" : ip) + " hit a honeypot path "
+                    "BotDefense: trusted caller " + trustedCaller + " from " + AddressLog.ForLog(ip) + " hit a honeypot path "
                     + ApiUtility.DescribeRequest(context) + "; answered 404, IP NOT banned."));
                 return true;
             }
@@ -345,7 +328,14 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
             catch (Exception ex) when (!IsFatal(ex))
             {
-                return HandleBanReadFailure(context, ip, ex);
+                IPBlacklistMiddleware.AddLog(LogMessage.Error(
+                    $"BotDefense ban store read failed for {AddressLog.ForLog(ip)}. BlockWhenBanStoreFails={_options.BlockWhenBanStoreFails}. {ex.GetType().Name} {ex.StackTrace}"));
+                if (_options.BlockWhenBanStoreFails)
+                {
+                    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                    return true;
+                }
+                return false;
             }
             if (ban == null)
             {
@@ -355,7 +345,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             if (trustedCaller != null)
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                    "BotDefense: ban on " + ip + " (" + ban.Reason + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
+                    "BotDefense: ban on " + AddressLog.ForLog(ip) + " (" + ban.Reason + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
                 return false;
             }
             if (ban.Category == BanCategory.SecretsHoneypot && _options.HoneypotPaths.ZipBombOneIn > 0
@@ -443,7 +433,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             context.Response.ContentLength = bomb.Length;
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                 "BotDefense: Secrets-honeypot-banned IP returned (path " + context.Request.Path.Value + "), served zip bomb (" + bomb.Length + " bytes, expands to "
-                + _options.HoneypotPaths.ZipBombExpandedBytes + ") to " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context)));
+                + _options.HoneypotPaths.ZipBombExpandedBytes + ") to " + AddressLog.ForLog(ip) + " " + ApiUtility.DescribeRequest(context)));
             await context.Response.Body.WriteAsync(bomb, 0, bomb.Length, context.RequestAborted);
         }
 
