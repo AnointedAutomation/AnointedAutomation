@@ -28,10 +28,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         [JsonProperty("disclaimer", Order = 8)]
         [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        public string Disclaimer
-        {
-            get { return DisclaimerText; }
-        }
+        public string Disclaimer { get; } = DisclaimerText;
 
         /// <summary>
         /// When the run finished.
@@ -147,6 +144,11 @@ namespace AnointedAutomation.Compliance
                 Scope.Validate();
             }
 
+            ValidateControls();
+        }
+
+        private void ValidateControls()
+        {
             if (Controls == null)
             {
                 throw new InvalidOperationException("The run has no control list.");

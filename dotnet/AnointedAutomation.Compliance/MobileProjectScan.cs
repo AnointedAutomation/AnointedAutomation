@@ -318,11 +318,8 @@ namespace AnointedAutomation.Compliance
                 using StringReader reader = new StringReader(text);
                 using XmlReader xml = XmlReader.Create(reader, settings);
                 XDocument document = XDocument.Load(xml);
-                XElement? dictionary = document.Root == null
-                    ? null
-                    : string.Equals(document.Root.Name.LocalName, "dict", StringComparison.Ordinal)
-                        ? document.Root
-                        : document.Descendants().FirstOrDefault(element => string.Equals(element.Name.LocalName, "dict", StringComparison.Ordinal));
+                XElement? dictionary = document.Descendants().FirstOrDefault(
+                    element => string.Equals(element.Name.LocalName, "dict", StringComparison.Ordinal));
 
                 if (dictionary != null)
                 {

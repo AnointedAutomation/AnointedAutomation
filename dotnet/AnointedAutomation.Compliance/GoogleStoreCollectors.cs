@@ -219,51 +219,7 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
-            HashSet<string> flagged = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string permission in permissions)
-            {
-                if (Array.IndexOf(RestrictedPermissions, permission) >= 0)
-                {
-                    flagged.Add(permission);
-                    result.Findings.Add(At(
-                        FindingSeverity.Critical,
-                        "The manifest requests " + permission + ", which Google Play restricts to a narrow, justified use.",
-                        permission));
-                }
-                else if (Array.IndexOf(AllFilesPermissions, permission) >= 0)
-                {
-                    flagged.Add(permission);
-                    result.Findings.Add(At(
-                        FindingSeverity.High,
-                        "The manifest requests MANAGE_EXTERNAL_STORAGE, which needs Play's all-files access declaration.",
-                        permission));
-                }
-            }
-
-            List<string> used = new List<string>();
-            foreach (string permission in permissions)
-            {
-                string[]? tokens;
-                if (!SensitivePermissions.TryGetValue(permission, out tokens) || tokens == null)
-                {
-                    continue;
-                }
-
-                if (Scan.CodeContainsAny(tokens))
-                {
-                    used.Add(permission);
-                    continue;
-                }
-
-                if (!flagged.Contains(permission))
-                {
-                    flagged.Add(permission);
-                    result.Findings.Add(At(
-                        FindingSeverity.High,
-                        "The manifest requests " + permission + " but the code shows no use of it.",
-                        permission));
-                }
-            }
+            List<string> used = CheckPermissions(result, permissions);
 
             if (result.Findings.Count > 0)
             {
@@ -315,6 +271,56 @@ namespace AnointedAutomation.Compliance
             }
 
             return permissions;
+        }
+
+        private List<string> CheckPermissions(ControlResult result, List<string> permissions)
+        {
+            HashSet<string> flagged = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string permission in permissions)
+            {
+                if (Array.IndexOf(RestrictedPermissions, permission) >= 0)
+                {
+                    flagged.Add(permission);
+                    result.Findings.Add(At(
+                        FindingSeverity.Critical,
+                        "The manifest requests " + permission + ", which Google Play restricts to a narrow, justified use.",
+                        permission));
+                }
+                else if (Array.IndexOf(AllFilesPermissions, permission) >= 0)
+                {
+                    flagged.Add(permission);
+                    result.Findings.Add(At(
+                        FindingSeverity.High,
+                        "The manifest requests MANAGE_EXTERNAL_STORAGE, which needs Play's all-files access declaration.",
+                        permission));
+                }
+            }
+
+            List<string> used = new List<string>();
+            foreach (string permission in permissions)
+            {
+                string[]? tokens;
+                if (!SensitivePermissions.TryGetValue(permission, out tokens) || tokens == null)
+                {
+                    continue;
+                }
+
+                if (Scan.CodeContainsAny(tokens))
+                {
+                    used.Add(permission);
+                    continue;
+                }
+
+                if (!flagged.Contains(permission))
+                {
+                    flagged.Add(permission);
+                    result.Findings.Add(At(
+                        FindingSeverity.High,
+                        "The manifest requests " + permission + " but the code shows no use of it.",
+                        permission));
+                }
+            }
+            return used;
         }
     }
 
@@ -476,18 +482,7 @@ namespace AnointedAutomation.Compliance
 
             List<KeyValuePair<AndroidService, string>> services = new List<KeyValuePair<AndroidService, string>>();
             List<string> permissions = new List<string>();
-            foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
-            {
-                foreach (AndroidService service in manifest.Services)
-                {
-                    services.Add(new KeyValuePair<AndroidService, string>(service, manifest.Path));
-                }
-
-                foreach (string permission in manifest.Permissions.Where(permission => !permissions.Contains(permission)))
-                {
-                    permissions.Add(permission);
-                }
-            }
+            CollectServices(services, permissions);
 
             bool declaresForegroundPermission = permissions.Contains("FOREGROUND_SERVICE");
             if (services.Count == 0 && !declaresForegroundPermission)
@@ -496,6 +491,37 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
+            CheckServiceDeclarations(result, services, permissions);
+
+            if (declaresForegroundPermission && services.Count == 0 && Scan.CodeContains("startForeground"))
+            {
+                result.Findings.Add(At(
+                    FindingSeverity.Medium,
+                    "The code starts a foreground service but the manifest declares no service.",
+                    "startForeground"));
+            }
+
+            CheckServiceTypes(result, services, permissions);
+
+            if (result.Findings.Count > 0)
+            {
+                result.status = ControlStatus.Fail;
+                return;
+            }
+
+            result.status = ControlStatus.Pass;
+            result.Evidence.Add(new EvidenceItem
+            {
+                Kind = "manifest",
+                Description = "Every declared service carries a foreground service type with its matching permission.",
+                FilePath = Scan.AndroidManifests[0].Path,
+                line = 0
+            });
+        }
+
+        private void CheckServiceDeclarations(ControlResult result, List<KeyValuePair<AndroidService, string>> services, List<string> permissions)
+        {
+            bool declaresForegroundPermission = permissions.Contains("FOREGROUND_SERVICE");
             foreach (KeyValuePair<AndroidService, string> entry in services)
             {
                 AndroidService service = entry.Key;
@@ -514,15 +540,10 @@ namespace AnointedAutomation.Compliance
                         "The service " + service.Name + " uses a foreground service type but the manifest does not request FOREGROUND_SERVICE."));
                 }
             }
+        }
 
-            if (declaresForegroundPermission && services.Count == 0 && Scan.CodeContains("startForeground"))
-            {
-                result.Findings.Add(At(
-                    FindingSeverity.Medium,
-                    "The code starts a foreground service but the manifest declares no service.",
-                    "startForeground"));
-            }
-
+        private void CheckServiceTypes(ControlResult result, List<KeyValuePair<AndroidService, string>> services, List<string> permissions)
+        {
             const string TypePrefix = "FOREGROUND_SERVICE_";
             foreach (string permission in permissions)
             {
@@ -542,21 +563,22 @@ namespace AnointedAutomation.Compliance
                         permission));
                 }
             }
+        }
 
-            if (result.Findings.Count > 0)
+        private void CollectServices(List<KeyValuePair<AndroidService, string>> services, List<string> permissions)
+        {
+            foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
             {
-                result.status = ControlStatus.Fail;
-                return;
+                foreach (AndroidService service in manifest.Services)
+                {
+                    services.Add(new KeyValuePair<AndroidService, string>(service, manifest.Path));
+                }
+
+                foreach (string permission in manifest.Permissions.Where(permission => !permissions.Contains(permission)))
+                {
+                    permissions.Add(permission);
+                }
             }
-
-            result.status = ControlStatus.Pass;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "manifest",
-                Description = "Every declared service carries a foreground service type with its matching permission.",
-                FilePath = Scan.AndroidManifests[0].Path,
-                line = 0
-            });
         }
 
         /// <summary>

@@ -409,27 +409,7 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
-            PersonalDataEntry? consentEntry = null;
-            foreach (PersonalDataEntry entry in Scan.Inventory)
-            {
-                if (string.IsNullOrWhiteSpace(entry.LawfulBasis))
-                {
-                    result.Findings.Add(InFile(
-                        entry.FilePath,
-                        entry.line,
-                        FindingSeverity.High,
-                        "The inventory entry for '"
-                            + (string.IsNullOrWhiteSpace(entry.Field) ? "an unnamed field" : entry.Field)
-                            + "' declares no lawful basis."));
-                    continue;
-                }
-
-                if (entry.LawfulBasis.IndexOf("consent", StringComparison.OrdinalIgnoreCase) >= 0
-                    && consentEntry == null)
-                {
-                    consentEntry = entry;
-                }
-            }
+            PersonalDataEntry? consentEntry = CheckLawfulBases(result);
 
             if (consentEntry != null && !HasConsentCapture())
             {
@@ -451,6 +431,32 @@ namespace AnointedAutomation.Compliance
             Pass(
                 result,
                 "All " + Scan.Inventory.Count + " inventory entr(y/ies) declare a lawful basis; consent-based processing has a capture record.");
+        }
+
+        private PersonalDataEntry? CheckLawfulBases(ControlResult result)
+        {
+            PersonalDataEntry? consentEntry = null;
+            foreach (PersonalDataEntry entry in Scan.Inventory)
+            {
+                if (string.IsNullOrWhiteSpace(entry.LawfulBasis))
+                {
+                    result.Findings.Add(InFile(
+                        entry.FilePath,
+                        entry.line,
+                        FindingSeverity.High,
+                        "The inventory entry for '"
+                            + (string.IsNullOrWhiteSpace(entry.Field) ? "an unnamed field" : entry.Field)
+                            + "' declares no lawful basis."));
+                    continue;
+                }
+
+                if (entry.LawfulBasis.IndexOf("consent", StringComparison.OrdinalIgnoreCase) >= 0
+                    && consentEntry == null)
+                {
+                    consentEntry = entry;
+                }
+            }
+            return consentEntry;
         }
 
         /// <summary>
@@ -1031,6 +1037,18 @@ namespace AnointedAutomation.Compliance
             return false;
         }
 
+        private static int CopyHole(string line, int index, StringBuilder values)
+        {
+            if (index + 1 < line.Length && line[index + 1] == '{')
+            {
+                return index + 2;
+            }
+            int close = line.IndexOf('}', index);
+            int end = close < 0 ? line.Length : close;
+            values.Append(' ').Append(line, index + 1, end - index - 1).Append(' ');
+            return close < 0 ? line.Length : close + 1;
+        }
+
         /// <summary>
         /// Copies the interpolation holes of one literal into the logged values and skips its prose.
         /// </summary>
@@ -1054,7 +1072,7 @@ namespace AnointedAutomation.Compliance
 
                 if (current == quote)
                 {
-                    if (verbatim && index + 1 < line.Length && line[index + 1] == quote)
+                    if (verbatim && Doubled(line, index, quote))
                     {
                         index += 2;
                         continue;
@@ -1065,20 +1083,11 @@ namespace AnointedAutomation.Compliance
 
                 if (current == '{')
                 {
-                    if (index + 1 < line.Length && line[index + 1] == '{')
-                    {
-                        index += 2;
-                        continue;
-                    }
-
-                    int close = line.IndexOf('}', index);
-                    int end = close < 0 ? line.Length : close;
-                    values.Append(' ').Append(line, index + 1, end - index - 1).Append(' ');
-                    index = close < 0 ? line.Length : close + 1;
+                    index = CopyHole(line, index, values);
                     continue;
                 }
 
-                if (current == '}' && index + 1 < line.Length && line[index + 1] == '}')
+                if (current == '}' && Doubled(line, index, '}'))
                 {
                     index += 2;
                     continue;
@@ -1103,6 +1112,11 @@ namespace AnointedAutomation.Compliance
             }
 
             return count;
+        }
+
+        private static bool Doubled(string line, int index, char value)
+        {
+            return index + 1 < line.Length && line[index + 1] == value;
         }
 
         /// <summary>
@@ -1138,10 +1152,11 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            string suffix = string.Empty;
+            StringBuilder suffixBuilder = new StringBuilder();
             for (int i = words.Count - 1; i >= 0; i--)
             {
-                suffix = words[i] + suffix;
+                suffixBuilder.Insert(0, words[i]);
+                string suffix = suffixBuilder.ToString();
                 if (PiiNames.Any(name => string.Equals(suffix, name, StringComparison.Ordinal)))
                 {
                     return true;
@@ -1783,33 +1798,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The assigned name, or null when the line holds none.</returns>
         private static string? NameBeforeAssignment(string line, int index)
         {
-            int end = index - 1;
-            while (end >= 0 && char.IsWhiteSpace(line[end]))
-            {
-                end--;
-            }
-
-            if (end < 0)
-            {
-                return null;
-            }
-
-            // A property declaration puts its accessors between the name and the default.
-            while (end >= 0 && line[end] == '}')
-            {
-                int brace = line.LastIndexOf('{', end);
-                if (brace < 0)
-                {
-                    return null;
-                }
-
-                end = brace - 1;
-                while (end >= 0 && char.IsWhiteSpace(line[end]))
-                {
-                    end--;
-                }
-            }
-
+            int end = PreviousNameEnd(line, index);
             if (end < 0)
             {
                 return null;
@@ -1835,6 +1824,23 @@ namespace AnointedAutomation.Compliance
             }
 
             return start == end ? null : line.Substring(start + 1, end - start);
+        }
+
+        private static int PreviousNameEnd(string line, int index)
+        {
+            int end = SkipSpaces(line, index - 1);
+            // A property declaration puts its accessors between the name and the default.
+            while (end >= 0 && line[end] == '}')
+            {
+                int brace = line.LastIndexOf('{', end);
+                if (brace < 0)
+                {
+                    return -1;
+                }
+
+                end = SkipSpaces(line, brace - 1);
+            }
+            return end;
         }
 
         /// <summary>
@@ -1874,6 +1880,15 @@ namespace AnointedAutomation.Compliance
 
             Flush(segments, current);
             return segments;
+        }
+
+        private static int SkipSpaces(string line, int end)
+        {
+            while (end >= 0 && char.IsWhiteSpace(line[end]))
+            {
+                end--;
+            }
+            return end;
         }
     }
 

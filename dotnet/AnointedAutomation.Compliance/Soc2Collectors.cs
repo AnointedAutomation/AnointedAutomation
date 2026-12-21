@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -242,12 +243,119 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            int catches = 0;
             int emptyCatches = 0;
             int unrecordedCatches = 0;
             ScannedFile? firstCatch = null;
             int firstCatchLine = 0;
 
+            foreach ((ScannedFile file, int line, string? clause, string body) in CatchBlocks())
+            {
+                if (firstCatch == null)
+                {
+                    firstCatch = file;
+                    firstCatchLine = line;
+                }
+
+                // The control asks for a log line in the catch itself: rethrowing the exception or handing it to a
+                // handler is better than losing it, but nothing records the failure where it happened, so it is Partial.
+                if (LoggingMarkers.LogCallPattern.CheckedIsMatch(body) || LogsCaughtException(body, CaughtVariable(clause)))
+                {
+                    continue;
+                }
+
+                bool empty = IsEmpty(body);
+                if (empty)
+                {
+                    emptyCatches++;
+                }
+                else
+                {
+                    unrecordedCatches++;
+                }
+
+                AddUnloggedFinding(result, file, line, empty);
+            }
+
+            // An empty catch loses the failure outright. A catch that rethrows, hands the exception on or returns a fallback
+            // still decided something, so it is reported as Partial: handled, but never written to the log.
+            if (emptyCatches > 0)
+            {
+                result.status = ControlStatus.Fail;
+                return;
+            }
+
+            if (unrecordedCatches > 0)
+            {
+                result.status = ControlStatus.Partial;
+                return;
+            }
+
+            if (firstCatch == null)
+            {
+                NotApplicable(result, "The product source catches no exception, so there is no unlogged failure to find.");
+                return;
+            }
+
+            Pass(
+                result,
+                "Every catch block writes the caught exception to the log.",
+                firstCatch.Path,
+                firstCatchLine);
+        }
+
+        /// <summary>
+        /// Reads the name a catch clause gives the caught exception: <c>ex</c> in <c>(Exception ex)</c>, <c>e</c> in
+        /// <c>(e: Exception)</c> and <c>err</c> in <c>.catch(err =&gt; ...)</c>. A clause that names only a type has no name,
+        /// because nothing holds the exception to pass on.
+        /// </summary>
+        /// <param name="clause">The catch clause without its parentheses, or null.</param>
+        /// <returns>The variable name, or null when the clause declares none.</returns>
+        internal static string? CaughtVariable(string? clause)
+        {
+            if (clause == null)
+            {
+                return null;
+            }
+
+            string declared = CatchDeclaration(clause);
+
+            string[] parts = declared.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0)
+            {
+                return null;
+            }
+
+            string name = parts[parts.Length - 1].TrimEnd('?');
+            if (name.Length == 0 || !char.IsLetter(name[0]))
+            {
+                return null;
+            }
+
+            // A clause that names only a type, as catch (Exception) does, holds no variable to pass on.
+            if (parts.Length == 1 && !char.IsLower(name[0]))
+            {
+                return null;
+            }
+
+            return name;
+        }
+
+        private void AddUnloggedFinding(ControlResult result, ScannedFile file, int line, bool empty)
+        {
+            if (result.Findings.Count < MaxFindings)
+            {
+                result.Findings.Add(InFile(
+                    file.Path,
+                    line,
+                    FindingSeverity.Medium,
+                    empty
+                        ? "An empty catch block does not log the caught exception, so the failure is lost."
+                        : "A catch block does not write the caught exception to the log before it handles, returns or rethrows it, so no log line records the failure."));
+            }
+        }
+
+        private IEnumerable<(ScannedFile File, int Line, string? Clause, string Body)> CatchBlocks()
+        {
             foreach (ScannedFile file in Scan.CodeFiles())
             {
                 if (IsTestSource(file.Path))
@@ -279,124 +387,9 @@ namespace AnointedAutomation.Compliance
                     {
                         continue;
                     }
-
-                    catches++;
-                    if (firstCatch == null)
-                    {
-                        firstCatch = file;
-                        firstCatchLine = i + 1;
-                    }
-
-                    // The control asks for a log line in the catch itself: rethrowing the exception or handing it to a
-                    // handler is better than losing it, but nothing records the failure where it happened, so it is Partial.
-                    if (LoggingMarkers.LogCallPattern.CheckedIsMatch(body) || LogsCaughtException(body, CaughtVariable(clause)))
-                    {
-                        continue;
-                    }
-
-                    bool empty = IsEmpty(body);
-                    if (empty)
-                    {
-                        emptyCatches++;
-                    }
-                    else
-                    {
-                        unrecordedCatches++;
-                    }
-
-                    if (result.Findings.Count < MaxFindings)
-                    {
-                        result.Findings.Add(InFile(
-                            file.Path,
-                            i + 1,
-                            FindingSeverity.Medium,
-                            empty
-                                ? "An empty catch block does not log the caught exception, so the failure is lost."
-                                : "A catch block does not write the caught exception to the log before it handles, returns or rethrows it, so no log line records the failure."));
-                    }
+                    yield return (file, i + 1, clause, body);
                 }
             }
-
-            // An empty catch loses the failure outright. A catch that rethrows, hands the exception on or returns a fallback
-            // still decided something, so it is reported as Partial: handled, but never written to the log.
-            if (emptyCatches > 0)
-            {
-                result.status = ControlStatus.Fail;
-                return;
-            }
-
-            if (unrecordedCatches > 0)
-            {
-                result.status = ControlStatus.Partial;
-                return;
-            }
-
-            if (catches == 0 || firstCatch == null)
-            {
-                NotApplicable(result, "The product source catches no exception, so there is no unlogged failure to find.");
-                return;
-            }
-
-            Pass(
-                result,
-                "Every catch block writes the caught exception to the log.",
-                firstCatch.Path,
-                firstCatchLine);
-        }
-
-        /// <summary>
-        /// Reads the name a catch clause gives the caught exception: <c>ex</c> in <c>(Exception ex)</c>, <c>e</c> in
-        /// <c>(e: Exception)</c> and <c>err</c> in <c>.catch(err =&gt; ...)</c>. A clause that names only a type has no name,
-        /// because nothing holds the exception to pass on.
-        /// </summary>
-        /// <param name="clause">The catch clause without its parentheses, or null.</param>
-        /// <returns>The variable name, or null when the clause declares none.</returns>
-        internal static string? CaughtVariable(string? clause)
-        {
-            if (clause == null)
-            {
-                return null;
-            }
-
-            string declared = clause;
-            int arrow = declared.IndexOf("=>", StringComparison.Ordinal);
-            if (arrow >= 0)
-            {
-                declared = declared.Substring(0, arrow);
-            }
-
-            declared = declared.Trim();
-            if (declared.StartsWith("(", StringComparison.Ordinal))
-            {
-                int close = MatchingClose(declared, 0, '(', ')');
-                declared = close > 0 ? declared.Substring(1, close - 1) : declared.Substring(1);
-            }
-
-            int colon = declared.IndexOf(':', StringComparison.Ordinal);
-            if (colon >= 0)
-            {
-                declared = declared.Substring(0, colon);
-            }
-
-            string[] parts = declared.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0)
-            {
-                return null;
-            }
-
-            string name = parts[parts.Length - 1].TrimEnd('?');
-            if (name.Length == 0 || !char.IsLetter(name[0]))
-            {
-                return null;
-            }
-
-            // A clause that names only a type, as catch (Exception) does, holds no variable to pass on.
-            if (parts.Length == 1 && !char.IsLower(name[0]))
-            {
-                return null;
-            }
-
-            return name;
         }
 
         /// <summary>
@@ -474,6 +467,30 @@ namespace AnointedAutomation.Compliance
             }
 
             return text.Substring(cursor + 1, close - cursor - 1);
+        }
+
+        private static string CatchDeclaration(string clause)
+        {
+            string declared = clause;
+            int arrow = declared.IndexOf("=>", StringComparison.Ordinal);
+            if (arrow >= 0)
+            {
+                declared = declared.Substring(0, arrow);
+            }
+
+            declared = declared.Trim();
+            if (declared.StartsWith("(", StringComparison.Ordinal))
+            {
+                int close = MatchingClose(declared, 0, '(', ')');
+                declared = close > 0 ? declared.Substring(1, close - 1) : declared.Substring(1);
+            }
+
+            int colon = declared.IndexOf(':', StringComparison.Ordinal);
+            if (colon >= 0)
+            {
+                declared = declared.Substring(0, colon);
+            }
+            return declared;
         }
 
         /// <summary>

@@ -102,7 +102,7 @@ namespace AnointedAutomation.Compliance
             {
                 lock (scopeGate)
                 {
-                    return new List<string>(excludedPaths);
+                    return CopyExcludedPaths();
                 }
             }
         }
@@ -168,7 +168,7 @@ namespace AnointedAutomation.Compliance
                 return new ScanScope
                 {
                     ExcludePatterns = new List<string>(Options.ExcludePatterns),
-                    ExcludedPaths = new List<string>(excludedPaths),
+                    ExcludedPaths = CopyExcludedPaths(),
                     OversizedFiles = new List<string>(oversizedFiles),
                     UnreadableFiles = new List<string>(unreadableFiles),
                     maxScannedFiles = Options.MaxScannedFiles
@@ -436,6 +436,11 @@ namespace AnointedAutomation.Compliance
             }
         }
 
+        private List<string> CopyExcludedPaths()
+        {
+            return new List<string>(excludedPaths);
+        }
+
         /// <summary>
         /// Finds files at or under the root by exact name, by extension, or both.
         /// </summary>
@@ -459,20 +464,7 @@ namespace AnointedAutomation.Compliance
                 }
             }
 
-            List<string> wantedExtensions = new List<string>();
-            if (extensions != null)
-            {
-                foreach (string extension in extensions)
-                {
-                    if (string.IsNullOrWhiteSpace(extension))
-                    {
-                        continue;
-                    }
-
-                    string normalized = extension.StartsWith(".", StringComparison.Ordinal) ? extension : "." + extension;
-                    wantedExtensions.Add(normalized);
-                }
-            }
+            List<string> wantedExtensions = NormalizeExtensions(extensions);
 
             if (wanted.Count == 0 && wantedExtensions.Count == 0)
             {
@@ -502,42 +494,7 @@ namespace AnointedAutomation.Compliance
 
                     return true;
                 },
-                ShouldIncludePredicate = (ref FileSystemEntry entry) =>
-                {
-                    if (entry.IsDirectory)
-                    {
-                        return false;
-                    }
-
-                    string relative = RelativeTo(entry.ToFullPath());
-                    if (Options.IsExcluded(relative, false))
-                    {
-                        RecordExcluded(relative, false);
-                        return false;
-                    }
-
-                    foreach (string candidate in wanted)
-                    {
-                        if (entry.FileName.Equals(candidate, StringComparison.OrdinalIgnoreCase))
-                        {
-                            return true;
-                        }
-                    }
-
-                    if (wantedExtensions.Count > 0)
-                    {
-                        ReadOnlySpan<char> extension = Path.GetExtension(entry.FileName);
-                        foreach (string candidate in wantedExtensions)
-                        {
-                            if (extension.Equals(candidate.AsSpan(), StringComparison.OrdinalIgnoreCase))
-                            {
-                                return true;
-                            }
-                        }
-                    }
-
-                    return false;
-                }
+                ShouldIncludePredicate = (ref FileSystemEntry entry) => MatchesFile(ref entry, wanted, wantedExtensions)
             };
 
             try
@@ -587,6 +544,43 @@ namespace AnointedAutomation.Compliance
                 && fullPath.StartsWith(rootPrefix, StringComparison.Ordinal);
         }
 
+        private bool MatchesFile(ref FileSystemEntry entry, List<string> wanted, List<string> wantedExtensions)
+        {
+            if (entry.IsDirectory)
+            {
+                return false;
+            }
+
+            string relative = RelativeTo(entry.ToFullPath());
+            if (Options.IsExcluded(relative, false))
+            {
+                RecordExcluded(relative, false);
+                return false;
+            }
+
+            foreach (string candidate in wanted)
+            {
+                if (entry.FileName.Equals(candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            if (wantedExtensions.Count > 0)
+            {
+                ReadOnlySpan<char> extension = Path.GetExtension(entry.FileName);
+                foreach (string candidate in wantedExtensions)
+                {
+                    if (extension.Equals(candidate.AsSpan(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>
         /// Converts backslashes to forward slashes and drops a trailing slash.
         /// </summary>
@@ -601,6 +595,25 @@ namespace AnointedAutomation.Compliance
             }
 
             return normalized;
+        }
+
+        private static List<string> NormalizeExtensions(string[]? extensions)
+        {
+            List<string> wantedExtensions = new List<string>();
+            if (extensions != null)
+            {
+                foreach (string extension in extensions)
+                {
+                    if (string.IsNullOrWhiteSpace(extension))
+                    {
+                        continue;
+                    }
+
+                    string normalized = extension.StartsWith(".", StringComparison.Ordinal) ? extension : "." + extension;
+                    wantedExtensions.Add(normalized);
+                }
+            }
+            return wantedExtensions;
         }
 
         /// <summary>

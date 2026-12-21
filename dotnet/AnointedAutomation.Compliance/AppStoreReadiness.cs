@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 
 namespace AnointedAutomation.Compliance
 {
@@ -91,38 +92,9 @@ namespace AnointedAutomation.Compliance
             Apple.Validate();
             Google.Validate();
 
-            for (int i = 0; i < ApplePrivacyLabel.DataCollected.Count; i++)
-            {
-                DataCategoryDraft item = ApplePrivacyLabel.DataCollected[i];
-                if (item == null)
-                {
-                    throw new InvalidOperationException($"The Apple privacy label holds a null data type at index {i}.");
-                }
-
-                ValidateDraftItem(item, "Apple privacy label");
-            }
-
-            for (int i = 0; i < GoogleDataSafety.DataCollected.Count; i++)
-            {
-                DataCategoryDraft item = GoogleDataSafety.DataCollected[i];
-                if (item == null)
-                {
-                    throw new InvalidOperationException($"The Google Data safety draft holds a null collected type at index {i}.");
-                }
-
-                ValidateDraftItem(item, "Google Data safety draft");
-            }
-
-            for (int i = 0; i < GoogleDataSafety.DataShared.Count; i++)
-            {
-                DataCategoryDraft item = GoogleDataSafety.DataShared[i];
-                if (item == null)
-                {
-                    throw new InvalidOperationException($"The Google Data safety draft holds a null shared type at index {i}.");
-                }
-
-                ValidateDraftItem(item, "Google Data safety draft");
-            }
+            ValidateDraftItems(ApplePrivacyLabel.DataCollected, "Apple privacy label", "data type");
+            ValidateDraftItems(GoogleDataSafety.DataCollected, "Google Data safety draft", "collected type");
+            ValidateDraftItems(GoogleDataSafety.DataShared, "Google Data safety draft", "shared type");
         }
 
         /// <summary>
@@ -146,6 +118,20 @@ namespace AnointedAutomation.Compliance
             if (item.Purposes == null || item.Purposes.Count == 0)
             {
                 throw new InvalidOperationException($"The {source} data type {item.Category} > {item.Detail} has no purposes.");
+            }
+        }
+
+        private static void ValidateDraftItems(IReadOnlyList<DataCategoryDraft> items, string source, string kind)
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                DataCategoryDraft item = items[i];
+                if (item == null)
+                {
+                    throw new InvalidOperationException($"The {source} holds a null {kind} at index {i}.");
+                }
+
+                ValidateDraftItem(item, source);
             }
         }
     }

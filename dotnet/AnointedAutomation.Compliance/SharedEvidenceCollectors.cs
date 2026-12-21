@@ -219,6 +219,19 @@ namespace AnointedAutomation.Compliance
             };
         }
 
+        protected static bool IsCodeComment(string line)
+        {
+            string trimmed = line.Trim();
+            return trimmed.StartsWith("//", StringComparison.Ordinal)
+                || trimmed.StartsWith("#", StringComparison.Ordinal)
+                || trimmed.StartsWith("*", StringComparison.Ordinal);
+        }
+
+        protected static bool IsComment(string line)
+        {
+            return IsCodeComment(line) || line.Trim().StartsWith("<!--", StringComparison.Ordinal);
+        }
+
         /// <summary>
         /// Tells whether a path holds test code, which is a harness rather than product behaviour: a test that asserts a
         /// throw should never have to write the product log, and a test fixture may write the very pattern the check
@@ -383,11 +396,7 @@ namespace AnointedAutomation.Compliance
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
-                    string trimmed = lines[i].Trim();
-                    if (trimmed.StartsWith("//", StringComparison.Ordinal)
-                        || trimmed.StartsWith("#", StringComparison.Ordinal)
-                        || trimmed.StartsWith("*", StringComparison.Ordinal)
-                        || trimmed.StartsWith("<!--", StringComparison.Ordinal))
+                    if (IsComment(lines[i]))
                     {
                         continue;
                     }
@@ -550,32 +559,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            int reported = 0;
-            foreach (ScannedFile file in Scan.CodeOrConfigFiles())
-            {
-                if (IsTestSource(file.Path))
-                {
-                    continue;
-                }
-
-                string[] lines = file.Text.Split('\n');
-                for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
-                {
-                    int index = lines[i].IndexOf("http://", StringComparison.OrdinalIgnoreCase);
-                    if (index < 0 || IsExempt(lines[i]))
-                    {
-                        continue;
-                    }
-
-                    result.status = ControlStatus.Fail;
-                    result.Findings.Add(InFile(
-                        file.Path,
-                        i + 1,
-                        FindingSeverity.High,
-                        "A plaintext http endpoint is configured; data in transit can be read or changed on the path."));
-                    reported++;
-                }
-            }
+            CheckPlaintextEndpoints(result);
 
             if (result.Findings.Count > 0)
             {
@@ -607,6 +591,36 @@ namespace AnointedAutomation.Compliance
             }
 
             NotApplicable(result, "The checkout makes no network call, so encryption in transit does not apply to its code.");
+        }
+
+        private void CheckPlaintextEndpoints(ControlResult result)
+        {
+            int reported = 0;
+            foreach (ScannedFile file in Scan.CodeOrConfigFiles())
+            {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
+                string[] lines = file.Text.Split('\n');
+                for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
+                {
+                    int index = lines[i].IndexOf("http://", StringComparison.OrdinalIgnoreCase);
+                    if (index < 0 || IsExempt(lines[i]))
+                    {
+                        continue;
+                    }
+
+                    result.status = ControlStatus.Fail;
+                    result.Findings.Add(InFile(
+                        file.Path,
+                        i + 1,
+                        FindingSeverity.High,
+                        "A plaintext http endpoint is configured; data in transit can be read or changed on the path."));
+                    reported++;
+                }
+            }
         }
 
         /// <summary>
@@ -982,27 +996,7 @@ namespace AnointedAutomation.Compliance
             {
                 foreach (DependencyUse use in ReadDependencies(manifest))
                 {
-                    foreach (DependencyAdvisory advisory in DependencyAdvisories.All)
-                    {
-                        if (result.Findings.Count >= MaxFindings)
-                        {
-                            break;
-                        }
-
-                        if (!string.Equals(advisory.Package, use.Package, StringComparison.OrdinalIgnoreCase)
-                            || !IsBelow(use.Version, advisory.Below))
-                        {
-                            continue;
-                        }
-
-                        result.status = ControlStatus.Fail;
-                        result.Findings.Add(InFile(
-                            manifest.Path,
-                            use.line,
-                            ParseSeverity(advisory.Severity),
-                            "The dependency '" + use.Package + "' " + use.Version + " is below the fixed version "
-                                + advisory.Below + " (" + advisory.Id + ": " + advisory.Summary + ")"));
-                    }
+                    CheckAdvisories(manifest, use, result);
                 }
             }
 
@@ -1027,6 +1021,31 @@ namespace AnointedAutomation.Compliance
                 "No dependency is below a locally known fixed version, and a dependency scanner is configured.",
                 scanner.Path,
                 scanner.LineOfAny(ScannerTokens));
+        }
+
+        private void CheckAdvisories(ScannedFile manifest, DependencyUse use, ControlResult result)
+        {
+            foreach (DependencyAdvisory advisory in DependencyAdvisories.All)
+            {
+                if (result.Findings.Count >= MaxFindings)
+                {
+                    break;
+                }
+
+                if (!string.Equals(advisory.Package, use.Package, StringComparison.OrdinalIgnoreCase)
+                    || !IsBelow(use.Version, advisory.Below))
+                {
+                    continue;
+                }
+
+                result.status = ControlStatus.Fail;
+                result.Findings.Add(InFile(
+                    manifest.Path,
+                    use.line,
+                    ParseSeverity(advisory.Severity),
+                    "The dependency '" + use.Package + "' " + use.Version + " is below the fixed version "
+                        + advisory.Below + " (" + advisory.Id + ": " + advisory.Summary + ")"));
+            }
         }
 
         /// <summary>

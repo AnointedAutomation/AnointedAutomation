@@ -76,29 +76,39 @@ namespace AnointedAutomation.Compliance
             List<KeyValuePair<string, string>> used = UsedCategories();
             if (Scan.PrivacyManifests.Count == 0)
             {
-                result.status = ControlStatus.Fail;
-                result.Findings.Add(At(
-                    FindingSeverity.High,
-                    "No PrivacyInfo.xcprivacy privacy manifest was found.",
-                    used.Count > 0 ? used[0].Value : null));
-                if (used.Count > 0)
-                {
-                    List<string> categories = new List<string>();
-                    foreach (KeyValuePair<string, string> category in used)
-                    {
-                        categories.Add(category.Key);
-                    }
-
-                    result.Findings.Add(At(
-                        FindingSeverity.High,
-                        "The code uses required-reason APIs but there is no manifest to declare: " + string.Join(", ", categories) + ".",
-                        used[0].Value));
-                }
-
+                FlagMissingManifest(result, used);
                 return;
             }
 
             Dictionary<string, List<string>> declared = DeclaredCategories();
+            CheckReasons(result, used, declared);
+
+            foreach (KeyValuePair<string, List<string>> declaration in declared.Where(declaration => AllowedReasons.ContainsKey(declaration.Key) && !Used(used, declaration.Key)))
+            {
+                result.Findings.Add(At(
+                    FindingSeverity.Low,
+                    "The privacy manifest declares " + declaration.Key + " but the code uses no API in that category.",
+                    null));
+            }
+
+            if (result.Findings.Count == 0)
+            {
+                result.status = ControlStatus.Pass;
+                result.Evidence.Add(new EvidenceItem
+                {
+                    Kind = "privacy-manifest",
+                    Description = "The privacy manifest is present and declares every required-reason API category in use.",
+                    FilePath = Scan.PrivacyManifests[0].Path,
+                    line = 0
+                });
+                return;
+            }
+
+            result.status = HasSeriousFinding(result) ? ControlStatus.Fail : ControlStatus.Partial;
+        }
+
+        private void CheckReasons(ControlResult result, List<KeyValuePair<string, string>> used, Dictionary<string, List<string>> declared)
+        {
             foreach (KeyValuePair<string, string> category in used)
             {
                 if (!declared.ContainsKey(category.Key))
@@ -130,29 +140,6 @@ namespace AnointedAutomation.Compliance
                         category.Value));
                 }
             }
-
-            foreach (KeyValuePair<string, List<string>> declaration in declared.Where(declaration => AllowedReasons.ContainsKey(declaration.Key) && !Used(used, declaration.Key)))
-            {
-                result.Findings.Add(At(
-                    FindingSeverity.Low,
-                    "The privacy manifest declares " + declaration.Key + " but the code uses no API in that category.",
-                    null));
-            }
-
-            if (result.Findings.Count == 0)
-            {
-                result.status = ControlStatus.Pass;
-                result.Evidence.Add(new EvidenceItem
-                {
-                    Kind = "privacy-manifest",
-                    Description = "The privacy manifest is present and declares every required-reason API category in use.",
-                    FilePath = Scan.PrivacyManifests[0].Path,
-                    line = 0
-                });
-                return;
-            }
-
-            result.status = HasSeriousFinding(result) ? ControlStatus.Fail : ControlStatus.Partial;
         }
 
         /// <summary>
@@ -185,6 +172,28 @@ namespace AnointedAutomation.Compliance
             }
 
             return declared;
+        }
+
+        private void FlagMissingManifest(ControlResult result, List<KeyValuePair<string, string>> used)
+        {
+            result.status = ControlStatus.Fail;
+            result.Findings.Add(At(
+                FindingSeverity.High,
+                "No PrivacyInfo.xcprivacy privacy manifest was found.",
+                used.Count > 0 ? used[0].Value : null));
+            if (used.Count > 0)
+            {
+                List<string> categories = new List<string>();
+                foreach (KeyValuePair<string, string> category in used)
+                {
+                    categories.Add(category.Key);
+                }
+
+                result.Findings.Add(At(
+                    FindingSeverity.High,
+                    "The code uses required-reason APIs but there is no manifest to declare: " + string.Join(", ", categories) + ".",
+                    used[0].Value));
+            }
         }
 
         /// <summary>

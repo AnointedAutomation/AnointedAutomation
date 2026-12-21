@@ -96,21 +96,13 @@ namespace AnointedAutomation.Compliance
                 throw new InvalidOperationException($"Control {ControlId} has no human evidence checklist.");
             }
 
-            if (status == ControlStatus.Pass && Findings.Count > 0)
-            {
-                throw new InvalidOperationException($"Control {ControlId} is Pass but has findings.");
-            }
+            ValidateStatus();
 
-            if (status == ControlStatus.Pass && HumanEvidenceChecklist.Count > 0)
-            {
-                throw new InvalidOperationException($"Control {ControlId} is Pass but needs human evidence.");
-            }
+            ValidateItems();
+        }
 
-            if (status == ControlStatus.NeedsHumanEvidence && HumanEvidenceChecklist.Count == 0)
-            {
-                throw new InvalidOperationException($"Control {ControlId} needs human evidence but has no checklist.");
-            }
-
+        private void ValidateItems()
+        {
             for (int i = 0; i < Findings.Count; i++)
             {
                 Finding? finding = Findings[i];
@@ -139,6 +131,24 @@ namespace AnointedAutomation.Compliance
                 {
                     throw new InvalidOperationException($"Control {ControlId} holds a null human evidence item at index {i}.");
                 }
+            }
+        }
+
+        private void ValidateStatus()
+        {
+            if (status == ControlStatus.Pass && Findings.Count > 0)
+            {
+                throw new InvalidOperationException($"Control {ControlId} is Pass but has findings.");
+            }
+
+            if (status == ControlStatus.Pass && HumanEvidenceChecklist.Count > 0)
+            {
+                throw new InvalidOperationException($"Control {ControlId} is Pass but needs human evidence.");
+            }
+
+            if (status == ControlStatus.NeedsHumanEvidence && HumanEvidenceChecklist.Count == 0)
+            {
+                throw new InvalidOperationException($"Control {ControlId} needs human evidence but has no checklist.");
             }
         }
     }

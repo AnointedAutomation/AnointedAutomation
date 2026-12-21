@@ -122,10 +122,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         [JsonProperty("disclaimer", Order = 3)]
         [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public string Disclaimer
-        {
-            get { return ComplianceRun.DisclaimerText; }
-        }
+        public string Disclaimer { get; } = ComplianceRun.DisclaimerText;
 
         /// <summary>
         /// One entry per control of the ISO/IEC 27001 catalog, in catalog order.
