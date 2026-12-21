@@ -87,7 +87,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
             catch (System.Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 IPBlacklistMiddleware.AddLog(
-                    LogMessage.Error($"Client address lookup failed ({ex.GetType().Name}); using the unknown client sentinel. {ex.StackTrace}")
+                    LogMessage.Error($"Client address lookup failed for {DescribeRequest(context)}; using the unknown client sentinel. {AddressLog.DescribeFailure(ex)}")
                 );
                 return UnknownClientIp;
             }

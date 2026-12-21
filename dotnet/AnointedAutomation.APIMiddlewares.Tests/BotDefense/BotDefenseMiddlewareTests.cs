@@ -33,6 +33,22 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
         }
 
+        [Fact]
+        public void AddressLog_PreservesAllCausesWithoutProviderMessages()
+        {
+            const string sensitive = "198.51.100.77";
+            Exception cause = System.Runtime.ExceptionServices.ExceptionDispatchInfo.SetCurrentStackTrace(new TimeoutException(sensitive));
+            Exception other = new ArgumentException(sensitive);
+            Exception failure = new InvalidOperationException(sensitive, new AggregateException(cause, other));
+            string description = AddressLog.DescribeFailure(failure);
+            Assert.Contains(nameof(InvalidOperationException), description);
+            Assert.Contains(nameof(AggregateException), description);
+            Assert.Contains(nameof(TimeoutException), description);
+            Assert.Contains(nameof(ArgumentException), description);
+            Assert.Contains(nameof(AddressLog_PreservesAllCausesWithoutProviderMessages), description);
+            Assert.DoesNotContain(sensitive, description);
+        }
+
         /// <summary>
         /// Asking the middleware to ban a private, carrier-grade NAT, loopback, or unknown address returns false, never
         /// touches the ban store, and writes one warning that the ban was refused and which address was named. This
@@ -94,6 +110,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Error, log.messageType);
             Assert.Contains("StoreDownException", log.Message);
+            Assert.Contains("/ok", log.Message);
 
             options.BlockWhenBanStoreFails = true;
             DefaultHttpContext blocked = Request("198.51.100.1", "/ok");

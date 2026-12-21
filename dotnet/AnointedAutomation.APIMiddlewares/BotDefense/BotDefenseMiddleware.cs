@@ -171,7 +171,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             catch (Exception ex) when (!IsFatal(ex))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Error(
-                    $"BotDefense ban store write failed for {AddressLog.ForLog(ip)} ({record.Category}); the IP is not banned. {ex.GetType().Name} {ex.StackTrace}"));
+                    $"BotDefense ban store write failed for {AddressLog.ForLog(ip)} ({record.Category}); the IP is not banned. {AddressLog.DescribeFailure(ex)}"));
                 return false;
             }
         }
@@ -329,7 +329,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             catch (Exception ex) when (!IsFatal(ex))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Error(
-                    $"BotDefense ban store read failed for {AddressLog.ForLog(ip)}. BlockWhenBanStoreFails={_options.BlockWhenBanStoreFails}. {ex.GetType().Name} {ex.StackTrace}"));
+                    $"BotDefense ban store read failed for {AddressLog.ForLog(ip)} {ApiUtility.DescribeRequest(context)}. BlockWhenBanStoreFails={_options.BlockWhenBanStoreFails}. {AddressLog.DescribeFailure(ex)}"));
                 if (_options.BlockWhenBanStoreFails)
                 {
                     context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
