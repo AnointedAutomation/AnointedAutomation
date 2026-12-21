@@ -1562,7 +1562,7 @@
         "RouteResolution",
         "RouteOutcome"
       ],
-      "notes": "NotificationMessage holds an id, recipient id, template id, string-to-string values and metadata. NotificationValidator.Validate returns one required finding per blank required field and never throws for bad data. PlaceholderFormatter replaces {{name}} with values[name] exactly and fails, listing every missing name with null text, when a value is absent. RouteResolver.Resolve picks one channel: preferred channels in recipient order then the fallback order, skipping excluded and unavailable channels and deduplicating while keeping the first; none eligible yields RouteOutcome.NoEligibleChannel with a null channel."
+      "notes": "NotificationMessage holds an id, recipient id, template id, string-to-string values and metadata. NotificationValidator.Validate returns one required finding per blank required field and never throws for bad data. PlaceholderFormatter replaces {{name}} with values[name] exactly and fails, listing every missing name with null text, when a value is absent. RouteOutcome.Unknown is value 0 (not determined, never returned by the resolver); the resolver returns Preferred, Fallback or NoEligibleChannel. RouteResolver.Resolve picks one channel: preferred channels in recipient order then the fallback order, skipping excluded and unavailable channels and deduplicating while keeping the first; none eligible yields RouteOutcome.NoEligibleChannel with a null channel."
     },
     {
       "id": "AnointedAutomation.Objects",

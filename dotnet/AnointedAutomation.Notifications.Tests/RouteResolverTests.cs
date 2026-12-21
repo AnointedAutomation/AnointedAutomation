@@ -10,7 +10,6 @@ namespace AnointedAutomation.Notifications.Tests
 {
     public class RouteResolverTests
     {
-
         /// <summary>
         /// Proves duplicate routes are considered once.
         /// </summary>
@@ -35,6 +34,7 @@ namespace AnointedAutomation.Notifications.Tests
             Assert.Equal(RouteOutcome.NoEligibleChannel, route.Outcome);
             Assert.Empty(route.Considered);
         }
+
         /// <summary>
         /// Proves an available preferred channel is chosen with outcome Preferred.
         /// </summary>
@@ -71,6 +71,23 @@ namespace AnointedAutomation.Notifications.Tests
             Assert.Equal(first.Channel, second.Channel);
             Assert.Equal(first.Outcome, second.Outcome);
             Assert.Equal(first.Considered.Count, second.Considered.Count);
+        }
+
+        /// <summary>
+        /// Proves Unknown is value 0 and the resolver never returns it.
+        /// </summary>
+        [Fact]
+        public void RouteOutcome_DefaultIsUnknown_AndResolverNeverReturnsIt()
+        {
+            Assert.Equal(0, (int)RouteOutcome.Unknown);
+            Assert.Equal(RouteOutcome.Unknown, default(RouteOutcome));
+            RecipientPreferences preferred = new RecipientPreferences("recipient-1", new List<string> { "sms" }, new HashSet<string>());
+            RecipientPreferences none = new RecipientPreferences("recipient-1", new List<string>(), new HashSet<string>());
+            Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(preferred, new List<string>()).Outcome);
+            Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(preferred, new List<string> { "email", "sms" }).Outcome);
+            Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(preferred, new List<string> { "email" }).Outcome);
+            Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(none, new List<string> { "email" }).Outcome);
+            Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(none, new List<string>()).Outcome);
         }
     }
 }
