@@ -547,32 +547,12 @@ namespace AnointedAutomation.Optimization.Logging
                 string declaringTypeName = DescribeDeclaringType(method);
                 string methodName = method.Name;
 
-                // Skip LogMessage constructors
-                if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal)) continue;
+                if (IsLogMessageConstructor(method)) continue;
 
-                // Check if this is an async state machine generated method
-                if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
-                {
-                    // Extract the actual method name from the compiler-generated type name
-                    // Format: Namespace.Class+<MethodName>d__XX
-                    int startIndex = declaringTypeName.IndexOf("+<") + 2;
-                    int endIndex = declaringTypeName.IndexOf(">d", startIndex);
-                    
-                    if (startIndex > 1 && endIndex > startIndex)
-                    {
-                        string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
-                        // Get the actual class name (before the +)
-                        string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
-                        return $"{actualClassName}.{actualMethodName}";
-                    }
-                }
+                string? asyncMethodName = TryGetAsyncMethodName(methodName, declaringTypeName);
+                if (asyncMethodName != null) return asyncMethodName;
 
-                // Check if this is a lambda or anonymous method  
-                if (methodName.Contains("<") && methodName.Contains(">"))
-                {
-                    // This is a lambda/anonymous method, keep looking up the stack
-                    continue;
-                }
+                if (IsLambdaOrAnonymous(methodName)) continue;
 
                 // For regular methods, return the full name
                 return $"{declaringTypeName}.{methodName}";
@@ -593,6 +573,17 @@ namespace AnointedAutomation.Optimization.Logging
             return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
         }
 
+        private static bool IsLambdaOrAnonymous(string methodName)
+        {
+            return methodName.Contains("<") && methodName.Contains(">");
+        }
+
+        private static bool IsLogMessageConstructor(System.Reflection.MethodBase? method)
+        {
+            if (method == null) return false;
+            return method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal);
+        }
+
         /// <summary>
         /// Records the message in every active <see cref="LogStoreCapture"/> of this async flow, then hands it to the
         /// <see cref="LogAdded"/> subscribers (or to the pre-subscription buffer when none has subscribed yet).
@@ -602,6 +593,24 @@ namespace AnointedAutomation.Optimization.Logging
         {
             LogStoreCapture.Record(log);
             Dispatcher.Raise(log);
+        }
+
+        private static string? TryGetAsyncMethodName(string methodName, string declaringTypeName)
+        {
+            if (!string.Equals(methodName, "MoveNext", StringComparison.Ordinal) || !declaringTypeName.Contains("+<") || !declaringTypeName.Contains(">d"))
+            {
+                return null;
+            }
+            // Format: Namespace.Class+<MethodName>d__XX
+            int startIndex = declaringTypeName.IndexOf("+<") + 2;
+            int endIndex = declaringTypeName.IndexOf(">d", startIndex);
+            if (startIndex <= 1 || endIndex <= startIndex)
+            {
+                return null;
+            }
+            string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
+            string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
+            return $"{actualClassName}.{actualMethodName}";
         }
 
         // Define the delegate and event
