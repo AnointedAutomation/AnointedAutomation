@@ -156,7 +156,7 @@
     },
     {
       "id": "AnointedAutomation.DonationReceipts",
-      "version": "1.1.0",
+      "version": "2.0.0",
       "targetFramework": "net10.0",
       "description": "Per-gift donation receipt rules and household de-duplication for .NET with no runtime dependencies: the 250 dollar written-acknowledgment rule, the IRS Publication 1771 no-goods-or-services, intangible-religious-benefits and goods-and-services statements, non-cash receipts that describe property without valuing it, a deterministic household resolver, typed receipt findings, integer minor-unit money, calendar dates and pluggable clock, numbering, template and renderer interfaces.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.DonationReceipts",
@@ -1778,7 +1778,7 @@
     },
     {
       "id": "AnointedAutomation.Shopify",
-      "version": "3.1.2",
+      "version": "4.0.0",
       "targetFramework": "net10.0",
       "description": "Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Shopify",
@@ -1991,7 +1991,7 @@
     },
     {
       "id": "AnointedAutomation.GrantKit",
-      "version": "1.0.1",
+      "version": "2.0.0",
       "targetFramework": "net10.0",
       "description": "Offline grant writing kit: a versioned answer bank with topic tags, tag rename and merge, rollback, retire and a lossless schema-versioned JSON import and export, word and character limit trimming, JSON and YAML funder report templates, a program-data mapper with findings, a Candid-aligned organization profile and Markdown, text and JSON renderers. No network calls.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.GrantKit",
