@@ -28,12 +28,12 @@ namespace AnointedAutomation.Voice.Chat
         private const int ConnectionQueueCapacity = 256;
         private readonly X509Certificate2 _certificate;
         private readonly ConcurrentDictionary<string, ChatConnection> _connections = new ConcurrentDictionary<string, ChatConnection>(StringComparer.Ordinal);
+        private readonly RelayLifetime _lifetime = new RelayLifetime();
 
         private readonly ChatRelayOptions _options;
         private readonly ConcurrentDictionary<IPAddress, int> _perAddress = new ConcurrentDictionary<IPAddress, int>();
         private readonly object _reportGate = new object();
         private readonly Dictionary<string, Queue<long>> _reportWindows = new Dictionary<string, Queue<long>>(StringComparer.Ordinal);
-        private readonly CancellationTokenSource _stopCts = new CancellationTokenSource();
         private readonly IChatStore _store;
         private readonly VoiceTokenValidator _validator;
         private long _nextConnectionId;
@@ -86,7 +86,7 @@ namespace AnointedAutomation.Voice.Chat
         /// <inheritdoc/>
         public void Dispose()
         {
-            _stopCts.Cancel();
+            _lifetime.Dispose();
             if (_listener != null)
             {
                 _listener.Stop();
@@ -119,7 +119,7 @@ namespace AnointedAutomation.Voice.Chat
         /// <summary>Stops accepting and closes every connection.</summary>
         public async Task StopAsync()
         {
-            await _stopCts.CancelAsync().ConfigureAwait(false);
+            await _lifetime.StopAsync().ConfigureAwait(false);
             Listener.Stop();
             foreach (KeyValuePair<string, ChatConnection> entry in _connections)
             {
@@ -181,9 +181,9 @@ namespace AnointedAutomation.Voice.Chat
         {
             try
             {
-                while (!_stopCts.IsCancellationRequested)
+                while (!_lifetime.Token.IsCancellationRequested)
                 {
-                    Socket socket = await Listener.AcceptSocketAsync(_stopCts.Token).ConfigureAwait(false);
+                    Socket socket = await Listener.AcceptSocketAsync(_lifetime.Token).ConfigureAwait(false);
                     _ = HandleSocketAsync(socket);
                 }
             }
@@ -213,7 +213,7 @@ namespace AnointedAutomation.Voice.Chat
         {
             for (int index = 0; index < recipients.Count; index++)
             {
-                string? owner = await _store.FindUserOfDeviceAsync(recipients[index], _stopCts.Token).ConfigureAwait(false);
+                string? owner = await _store.FindUserOfDeviceAsync(recipients[index], _lifetime.Token).ConfigureAwait(false);
                 if (owner == null)
                 {
                     return ChatStatus.UnknownRecipient;
@@ -232,7 +232,7 @@ namespace AnointedAutomation.Voice.Chat
 
             foreach (KeyValuePair<string, int> recipient in fanOut)
             {
-                if (!await _store.CanEnqueueAsync(recipient.Key, recipient.Value, _stopCts.Token).ConfigureAwait(false))
+                if (!await _store.CanEnqueueAsync(recipient.Key, recipient.Value, _lifetime.Token).ConfigureAwait(false))
                 {
                     return ChatStatus.QueueFull;
                 }
@@ -308,7 +308,7 @@ namespace AnointedAutomation.Voice.Chat
                 return;
             }
 
-            await _store.AcknowledgeAsync(connection.DeviceId, messageId, _stopCts.Token).ConfigureAwait(false);
+            await _store.AcknowledgeAsync(connection.DeviceId, messageId, _lifetime.Token).ConfigureAwait(false);
         }
 
         private async Task HandleAuthenticatedAsync(long connectionId, Socket socket)
@@ -318,7 +318,7 @@ namespace AnointedAutomation.Voice.Chat
             VoiceToken? token = null;
             try
             {
-                using (CancellationTokenSource preAuth = CancellationTokenSource.CreateLinkedTokenSource(_stopCts.Token))
+                using (CancellationTokenSource preAuth = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token))
                 {
                     preAuth.CancelAfter(_options.PreAuthTimeout);
                     SslServerAuthenticationOptions tls = new SslServerAuthenticationOptions();
@@ -376,7 +376,7 @@ namespace AnointedAutomation.Voice.Chat
                 connection.StartWriter();
                 connection.Enqueue(BuildFrame(ChatFrameType.HelloOk, new byte[] { (byte)ChatStatus.Ok }));
 
-                IReadOnlyList<ChatQueuedMessage> backlog = await _store.PeekQueueAsync(token.RoomId, _options.MaxQueuedPerDevice, _stopCts.Token).ConfigureAwait(false);
+                IReadOnlyList<ChatQueuedMessage> backlog = await _store.PeekQueueAsync(token.RoomId, _options.MaxQueuedPerDevice, _lifetime.Token).ConfigureAwait(false);
                 connection.EnqueueBacklog(backlog);
                 LogMessage.Info("Chat device connected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.UserId, token.UserId), (RelayLogFields.DeviceId, token.RoomId), ("queued", backlog.Count));
 
@@ -435,7 +435,7 @@ namespace AnointedAutomation.Voice.Chat
                 return;
             }
 
-            IReadOnlyList<ChatDeviceBundle> bundles = await _store.ClaimBundlesAsync(userId, _stopCts.Token).ConfigureAwait(false);
+            IReadOnlyList<ChatDeviceBundle> bundles = await _store.ClaimBundlesAsync(userId, _lifetime.Token).ConfigureAwait(false);
             if (bundles.Count == 0)
             {
                 connection.Enqueue(BuildFrame(ChatFrameType.BundleResult, ChatCodec.WriteBundleResult(ChatStatus.UnknownRecipient, null)));
@@ -468,7 +468,7 @@ namespace AnointedAutomation.Voice.Chat
                 return;
             }
 
-            ChatStatus status = await _store.PublishBundleAsync(connection.UserId, connection.DeviceId, bundle, _stopCts.Token).ConfigureAwait(false);
+            ChatStatus status = await _store.PublishBundleAsync(connection.UserId, connection.DeviceId, bundle, _lifetime.Token).ConfigureAwait(false);
             if (status == ChatStatus.Ok)
             {
                 Metrics.CountBundlePublished();
@@ -508,7 +508,7 @@ namespace AnointedAutomation.Voice.Chat
                 return;
             }
 
-            await _store.SubmitReportAsync(report, _stopCts.Token).ConfigureAwait(false);
+            await _store.SubmitReportAsync(report, _lifetime.Token).ConfigureAwait(false);
             connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteMessageResult(report.MessageId.Span, ChatStatus.Ok)));
         }
 
@@ -558,7 +558,7 @@ namespace AnointedAutomation.Voice.Chat
             for (int index = 0; index < known.Count; index++)
             {
                 ChatQueuedMessage message = new ChatQueuedMessage(messageId, connection.UserId, connection.DeviceId, serverTimeMs, commitment, stamp, envelope);
-                ChatStatus enqueue = await _store.EnqueueAsync(known[index], message, _stopCts.Token).ConfigureAwait(false);
+                ChatStatus enqueue = await _store.EnqueueAsync(known[index], message, _lifetime.Token).ConfigureAwait(false);
                 if (enqueue != ChatStatus.Ok)
                 {
                     result = enqueue;
@@ -702,9 +702,9 @@ namespace AnointedAutomation.Voice.Chat
         private sealed class ChatConnection
         {
             private readonly long _id;
-            private readonly CancellationTokenSource _closeCts;
             private readonly string _deviceId;
             private readonly object _enqueueGate = new object();
+            private readonly RelayLifetime _lifetime;
             private readonly BoundedFrameQueue _queue = new BoundedFrameQueue(ConnectionQueueCapacity);
             private readonly TokenBucket _sends;
             private readonly ChatRelayServer _server;
@@ -719,7 +719,7 @@ namespace AnointedAutomation.Voice.Chat
                 _deviceId = deviceId;
                 _ssl = ssl;
                 _server = server;
-                _closeCts = CancellationTokenSource.CreateLinkedTokenSource(server._stopCts.Token);
+                _lifetime = new RelayLifetime(server._lifetime.Token);
                 _sends = new TokenBucket(server._options.SendsPerSecond, server._options.SendBurst, Stopwatch.GetTimestamp());
             }
 
@@ -760,13 +760,13 @@ namespace AnointedAutomation.Voice.Chat
                 }
                 finally
                 {
-                    _closeCts.Cancel();
+                    _lifetime.Dispose();
                 }
             }
 
             internal CancellationTokenSource CreateReadToken(TimeSpan idleTimeout)
             {
-                CancellationTokenSource idle = CancellationTokenSource.CreateLinkedTokenSource(_closeCts.Token);
+                CancellationTokenSource idle = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
                 idle.CancelAfter(idleTimeout);
                 return idle;
             }
@@ -836,7 +836,7 @@ namespace AnointedAutomation.Voice.Chat
                             return;
                         }
 
-                        await _queue.WaitAsync(_closeCts.Token).ConfigureAwait(false);
+                        await _queue.WaitAsync(_lifetime.Token).ConfigureAwait(false);
                     }
                 }
                 catch (OperationCanceledException ex)
@@ -853,7 +853,10 @@ namespace AnointedAutomation.Voice.Chat
                 }
                 finally
                 {
-                    Interlocked.Exchange(ref _closed, 1);
+                    if (Interlocked.Exchange(ref _closed, 1) == 0)
+                    {
+                        _lifetime.Dispose();
+                    }
                     _queue.Complete();
                     await _ssl.DisposeAsync().ConfigureAwait(false);
                 }

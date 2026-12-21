@@ -17,10 +17,10 @@ namespace AnointedAutomation.Voice
     /// One authenticated client on the server: a read loop (audio in, rate and size limits, forward to the room) and a write
     /// loop (drain the bounded queue, coalesce frames into one TLS write). Audio bytes are forwarded and never stored or logged.
     /// </summary>
-    internal sealed class VoiceClientConnection : IVoiceConnection
+    internal sealed class VoiceClientConnection : IVoiceConnection, IDisposable
     {
         private const int CoalesceBufferSize = 16384;
-        private readonly CancellationTokenSource _closeCts = new CancellationTokenSource();
+        private readonly RelayLifetime _lifetime = new RelayLifetime();
         private readonly BoundedFrameQueue _mediaQueue;
         private readonly VoiceMetrics _metrics;
         private readonly VoiceServerOptions _options;
@@ -67,7 +67,12 @@ namespace AnointedAutomation.Voice
             _queue.Complete();
             _mediaQueue.Complete();
             SignalWriter();
-            _closeCts.Cancel();
+            _lifetime.Dispose();
+        }
+
+        public void Dispose()
+        {
+            _lifetime.Dispose();
         }
 
         public int Enqueue(byte[] frame)
@@ -211,7 +216,7 @@ namespace AnointedAutomation.Voice
             TokenBucket byteBucket = new TokenBucket(_options.MaxBytesPerSecond, _options.MaxBytesPerSecond, Stopwatch.GetTimestamp());
             TokenBucket mediaBucket = new TokenBucket(_options.MediaBytesPerSecond, _options.MediaBurstBytes, Stopwatch.GetTimestamp());
             int violations = 0;
-            using (CancellationTokenSource idle = CancellationTokenSource.CreateLinkedTokenSource(_closeCts.Token))
+            using (CancellationTokenSource idle = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token))
             {
                 try
                 {
@@ -251,10 +256,10 @@ namespace AnointedAutomation.Voice
                 }
                 catch (OperationCanceledException)
                 {
-                    // Expected: Close() cancels _closeCts to unblock this read (kick, replace, invalidate, room close, server
+                    // Expected: Close() cancels _lifetime to unblock this read (kick, replace, invalidate, room close, server
                     // shutdown, write failure), and the idle timer cancels it when the client sends nothing. Not a fault, so
                     // one Warning with the ids and the reason and no exception text or stack.
-                    if (!_closeCts.IsCancellationRequested)
+                    if (!_lifetime.Token.IsCancellationRequested)
                     {
                         Close(VoiceCloseReason.IdleTimeout);
                     }
@@ -337,7 +342,7 @@ namespace AnointedAutomation.Voice
                 }
                 finally
                 {
-                    await _closeCts.CancelAsync().ConfigureAwait(false);
+                    await _lifetime.StopAsync().ConfigureAwait(false);
                     await _stream.DisposeAsync().ConfigureAwait(false);
                 }
             }

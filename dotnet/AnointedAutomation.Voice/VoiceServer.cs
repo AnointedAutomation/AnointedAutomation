@@ -26,9 +26,9 @@ namespace AnointedAutomation.Voice
     {
         private readonly X509Certificate2 _certificate;
         private readonly byte[] _controlSecretHash;
+        private readonly RelayLifetime _lifetime = new RelayLifetime();
         private readonly VoiceServerOptions _options;
         private readonly ConcurrentDictionary<IPAddress, int> _perAddress = new ConcurrentDictionary<IPAddress, int>();
-        private readonly CancellationTokenSource _stopCts = new CancellationTokenSource();
         private readonly VoiceTokenValidator _validator;
         private long _nextConnectionId;
         private int _open;
@@ -82,7 +82,7 @@ namespace AnointedAutomation.Voice
         /// <inheritdoc/>
         public void Dispose()
         {
-            _stopCts.Cancel();
+            _lifetime.Dispose();
             if (_listener != null)
             {
                 _listener.Stop();
@@ -110,7 +110,7 @@ namespace AnointedAutomation.Voice
         /// <summary>Stops accepting and closes every connection.</summary>
         public async Task StopAsync()
         {
-            await _stopCts.CancelAsync().ConfigureAwait(false);
+            await _lifetime.StopAsync().ConfigureAwait(false);
             Listener.Stop();
             Registry.CloseAll(VoiceCloseReason.ServerShutdown);
             if (_acceptTask == null || _sweepTask == null)
@@ -166,9 +166,9 @@ namespace AnointedAutomation.Voice
         {
             try
             {
-                while (!_stopCts.IsCancellationRequested)
+                while (!_lifetime.Token.IsCancellationRequested)
                 {
-                    Socket socket = await Listener.AcceptSocketAsync(_stopCts.Token).ConfigureAwait(false);
+                    Socket socket = await Listener.AcceptSocketAsync(_lifetime.Token).ConfigureAwait(false);
                     _ = HandleSocketAsync(socket);
                 }
             }
@@ -192,7 +192,7 @@ namespace AnointedAutomation.Voice
             bool handedOff = false;
             try
             {
-                using (CancellationTokenSource preAuth = CancellationTokenSource.CreateLinkedTokenSource(_stopCts.Token))
+                using (CancellationTokenSource preAuth = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token))
                 {
                     preAuth.CancelAfter(_options.PreAuthTimeout);
                     SslServerAuthenticationOptions tls = new SslServerAuthenticationOptions();
@@ -247,7 +247,7 @@ namespace AnointedAutomation.Voice
                         await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, preAuth.Token).ConfigureAwait(false);
                         return;
                     }
-                    VoiceClientConnection connection = new VoiceClientConnection(connectionId, token, ssl, _options, Metrics);
+                    using VoiceClientConnection connection = new VoiceClientConnection(connectionId, token, ssl, _options, Metrics);
                     connection.Enqueue(VoiceProtocol.BuildFrame(VoiceFrameType.HelloOk, ReadOnlySpan<byte>.Empty));
                     VoiceCloseReason rejectReason;
                     VoiceRoom? room = Registry.Admit(connection, token.IssuedAtUnixSeconds, out rejectReason);
@@ -300,7 +300,7 @@ namespace AnointedAutomation.Voice
             {
                 while (true)
                 {
-                    if (!await VoiceProtocol.ReadExactAsync(ssl, header, 0, VoiceProtocol.HeaderSize, _stopCts.Token).ConfigureAwait(false))
+                    if (!await VoiceProtocol.ReadExactAsync(ssl, header, 0, VoiceProtocol.HeaderSize, _lifetime.Token).ConfigureAwait(false))
                     {
                         return;
                     }
@@ -310,7 +310,7 @@ namespace AnointedAutomation.Voice
                         LogMessage.Warning("Voice control frame type rejected", (RelayLogFields.ConnectionId, connectionId), (RelayLogFields.FrameType, (int)header[0]));
                         return;
                     }
-                    if (!await VoiceProtocol.ReadExactAsync(ssl, payload, 0, length, _stopCts.Token).ConfigureAwait(false))
+                    if (!await VoiceProtocol.ReadExactAsync(ssl, payload, 0, length, _lifetime.Token).ConfigureAwait(false))
                     {
                         return;
                     }
@@ -326,7 +326,7 @@ namespace AnointedAutomation.Voice
                         LogMessage.Warning("Voice control command malformed", (RelayLogFields.ConnectionId, connectionId), ("length", length));
                     }
                     ack[VoiceProtocol.HeaderSize] = (byte)status;
-                    await ssl.WriteAsync(ack, _stopCts.Token).ConfigureAwait(false);
+                    await ssl.WriteAsync(ack, _lifetime.Token).ConfigureAwait(false);
                     Metrics.CountBytesOut(ack.Length);
                 }
             }
@@ -360,7 +360,7 @@ namespace AnointedAutomation.Voice
             {
                 using (PeriodicTimer timer = new PeriodicTimer(TimeSpan.FromSeconds(30)))
                 {
-                    while (await timer.WaitForNextTickAsync(_stopCts.Token).ConfigureAwait(false))
+                    while (await timer.WaitForNextTickAsync(_lifetime.Token).ConfigureAwait(false))
                     {
                         int evicted = Registry.SweepEmptyRooms();
                         if (evicted > 0)
