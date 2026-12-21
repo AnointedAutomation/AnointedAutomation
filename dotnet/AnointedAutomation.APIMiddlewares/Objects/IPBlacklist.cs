@@ -8,6 +8,7 @@ using AnointedAutomation.Optimization.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Threading;
@@ -155,15 +156,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         {
             DateTimeOffset now = Time.GetUtcNow();
             ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
-            int removed = 0;
-            foreach (KeyValuePair<string, BanEntry> pair in map)
-            {
-                if (!pair.Value.IsActive(now) && map.TryRemove(pair))
-                {
-                    removed++;
-                }
-            }
-            return removed;
+            return map.Count(pair => !pair.Value.IsActive(now) && map.TryRemove(pair));
         }
 
         /// <summary>

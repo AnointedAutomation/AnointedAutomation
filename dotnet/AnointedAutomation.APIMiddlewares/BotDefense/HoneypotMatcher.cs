@@ -86,14 +86,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 return HoneypotCategory.None;
             }
             string[] segments = path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            foreach (Rule rule in _rules)
-            {
-                if (rule.Matches(path, segments))
-                {
-                    return rule.Category;
-                }
-            }
-            return HoneypotCategory.None;
+            Rule? matched = _rules.Find(rule => rule.Matches(path, segments));
+            return matched == null ? HoneypotCategory.None : matched.Category;
         }
 
         private sealed class Rule
@@ -136,12 +130,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     {
                         return true;
                     }
-                    foreach (string prefix in _namePrefixes)
+                    if (_namePrefixes.Exists(prefix => segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
                     {
-                        if (segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                        {
-                            return true;
-                        }
+                        return true;
                     }
                 }
                 return false;

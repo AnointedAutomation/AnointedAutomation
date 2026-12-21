@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
@@ -161,37 +162,15 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return peer;
             }
-            if (honorCfConnectingIp && cloudflareRanges != null && cloudflareRanges.Contains(peer))
+            if (honorCfConnectingIp)
             {
-                string cf = context.Request.Headers["CF-Connecting-IP"].ToString();
-                IPAddress? cfAddress;
-                if (TryParseEntry(cf, out cfAddress))
+                IPAddress? cf = ResolveCloudflare(context, peer, cloudflareRanges);
+                if (cf != null)
                 {
-                    return cfAddress;
+                    return cf;
                 }
             }
-            string forwarded = context.Request.Headers["X-Forwarded-For"].ToString();
-            if (string.IsNullOrWhiteSpace(forwarded))
-            {
-                return peer;
-            }
-            string[] entries = forwarded.Split(',');
-            IPAddress? leftMost = null;
-            for (int i = entries.Length - 1; i >= 0; i--)
-            {
-                IPAddress? parsed;
-                if (!TryParseEntry(entries[i], out parsed))
-                {
-                    // A garbled hop cannot be trusted past; stop at the last good address we know of.
-                    return leftMost != null ? leftMost : peer;
-                }
-                if (!trusted.Contains(parsed))
-                {
-                    return parsed;
-                }
-                leftMost = parsed;
-            }
-            return leftMost != null ? leftMost : peer;
+            return ResolveForwarded(context, peer, trusted);
         }
 
         // A value the ASP.NET options system accepted but this parser cannot (a scope id, for example) is skipped:
@@ -316,19 +295,13 @@ namespace AnointedAutomation.APIMiddleware.Security
         private static TrustedProxiesCache BuildTrustedProxies(ForwardedHeadersOptions options)
         {
             List<IpNetwork> networks = new List<IpNetwork>();
-            foreach (IPAddress proxy in options.KnownProxies)
+            foreach (IPAddress proxy in options.KnownProxies.Where(proxy => !IsFrameworkLoopbackDefault(proxy)))
             {
-                if (!IsFrameworkLoopbackDefault(proxy))
-                {
-                    AddIfValid(networks, proxy.ToString());
-                }
+                AddIfValid(networks, proxy.ToString());
             }
-            foreach (System.Net.IPNetwork network in options.KnownIPNetworks)
+            foreach (System.Net.IPNetwork network in options.KnownIPNetworks.Where(network => !IsFrameworkLoopbackDefault(network.BaseAddress)))
             {
-                if (!IsFrameworkLoopbackDefault(network.BaseAddress))
-                {
-                    AddIfValid(networks, network.BaseAddress.ToString() + "/" + network.PrefixLength);
-                }
+                AddIfValid(networks, network.BaseAddress.ToString() + "/" + network.PrefixLength);
             }
             return new TrustedProxiesCache(networks.Count == 0 ? null : new IpNetworkList(networks));
         }
@@ -338,6 +311,46 @@ namespace AnointedAutomation.APIMiddleware.Security
         {
             IPAddress normalized = Normalize(address);
             return normalized.Equals(IPAddress.Loopback) || normalized.Equals(IPAddress.IPv6Loopback);
+        }
+
+        private static IPAddress? ResolveCloudflare(HttpContext context, IPAddress peer, IpNetworkList? cloudflareRanges)
+        {
+            if (cloudflareRanges != null && cloudflareRanges.Contains(peer))
+            {
+                string cf = context.Request.Headers["CF-Connecting-IP"].ToString();
+                IPAddress? cfAddress;
+                if (TryParseEntry(cf, out cfAddress))
+                {
+                    return cfAddress;
+                }
+            }
+            return null;
+        }
+
+        private static IPAddress? ResolveForwarded(HttpContext context, IPAddress peer, IpNetworkList trusted)
+        {
+            string forwarded = context.Request.Headers["X-Forwarded-For"].ToString();
+            if (string.IsNullOrWhiteSpace(forwarded))
+            {
+                return peer;
+            }
+            string[] entries = forwarded.Split(',');
+            IPAddress? leftMost = null;
+            for (int i = entries.Length - 1; i >= 0; i--)
+            {
+                IPAddress? parsed;
+                if (!TryParseEntry(entries[i], out parsed))
+                {
+                    // A garbled hop cannot be trusted past; stop at the last good address we know of.
+                    return leftMost != null ? leftMost : peer;
+                }
+                if (!trusted.Contains(parsed))
+                {
+                    return parsed;
+                }
+                leftMost = parsed;
+            }
+            return leftMost != null ? leftMost : peer;
         }
 
         /// <summary>
