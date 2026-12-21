@@ -16,67 +16,82 @@ namespace AnointedAutomation.Objects.Apple
     /// </summary>
     public class AppleIdTokenClaims
     {
-        /// <summary>Issuer, always <c>https://appleid.apple.com</c>.</summary>
-        [JsonProperty("iss")]
-        public string? Iss { get; set; }
-
-        /// <summary>Audience: our client (services) id.</summary>
-        [JsonProperty("aud")]
-        public string? Aud { get; set; }
-
-        /// <summary>Expiry, epoch seconds.</summary>
-        [JsonProperty("exp")]
-        public long? Exp { get; set; }
-
-        /// <summary>Issued-at, epoch seconds.</summary>
-        [JsonProperty("iat")]
-        public long? Iat { get; set; }
-
-        /// <summary>Apple's stable, team-scoped user id (the durable link key).</summary>
-        [JsonProperty("sub")]
-        public string? Sub { get; set; }
-
-        /// <summary>The nonce passed in the authorization request, when one was sent.</summary>
-        [JsonProperty("nonce")]
-        public string? Nonce { get; set; }
-
-        /// <summary>Whether the platform supports nonces.</summary>
-        [JsonProperty("nonce_supported")]
-        [JsonConverter(typeof(StringOrBoolConverter))]
-        public bool? NonceSupported { get; set; }
-
-        /// <summary>Hash of the authorization code, when issued alongside one.</summary>
-        [JsonProperty("c_hash")]
-        public string? CHash { get; set; }
-
         /// <summary>Hash of the access token, when issued alongside one.</summary>
-        [JsonProperty("at_hash")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        [JsonProperty("at_hash", Order = 8)]
         public string? AtHash { get; set; }
 
+        /// <summary>Audience: our client (services) id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("aud", Order = 1)]
+        public string? Aud { get; set; }
+
         /// <summary>Time the user authenticated, epoch seconds.</summary>
-        [JsonProperty("auth_time")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        [JsonProperty("auth_time", Order = 9)]
         public long? AuthTime { get; set; }
 
+        /// <summary>Hash of the authorization code, when issued alongside one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [JsonProperty("c_hash", Order = 7)]
+        public string? CHash { get; set; }
+
         /// <summary>The user's email (may be a private relay address).</summary>
-        [JsonProperty("email")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        [JsonProperty("email", Order = 10)]
         public string? Email { get; set; }
 
         /// <summary>Whether Apple verified the email.</summary>
-        [JsonProperty("email_verified")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
+        [JsonProperty("email_verified", Order = 11)]
         [JsonConverter(typeof(StringOrBoolConverter))]
         public bool? EmailVerified { get; set; }
 
+        /// <summary>Expiry, epoch seconds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("exp", Order = 2)]
+        public long? Exp { get; set; }
+
+        /// <summary>Issued-at, epoch seconds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("iat", Order = 3)]
+        public long? Iat { get; set; }
+
         /// <summary>Whether the email is an Apple private-relay address.</summary>
-        [JsonProperty("is_private_email")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
+        [JsonProperty("is_private_email", Order = 12)]
         [JsonConverter(typeof(StringOrBoolConverter))]
         public bool? IsPrivateEmail { get; set; }
 
+        /// <summary>Issuer, always <c>https://appleid.apple.com</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("iss", Order = 0)]
+        public string? Iss { get; set; }
+
+        /// <summary>The nonce passed in the authorization request, when one was sent.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [JsonProperty("nonce", Order = 5)]
+        public string? Nonce { get; set; }
+
+        /// <summary>Whether the platform supports nonces.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [JsonProperty("nonce_supported", Order = 6)]
+        [JsonConverter(typeof(StringOrBoolConverter))]
+        public bool? NonceSupported { get; set; }
+
         /// <summary>Apple's real-user indicator (0 Unsupported, 1 Unknown, 2 LikelyReal).</summary>
-        [JsonProperty("real_user_status")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(13)]
+        [JsonProperty("real_user_status", Order = 13)]
         public AppleRealUserStatus? RealUserStatus { get; set; }
 
+        /// <summary>Apple's stable, team-scoped user id (the durable link key).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("sub", Order = 4)]
+        public string? Sub { get; set; }
+
         /// <summary>The user's id under the previous team, present only during an app transfer.</summary>
-        [JsonProperty("transfer_sub")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(14)]
+        [JsonProperty("transfer_sub", Order = 14)]
         public string? TransferSub { get; set; }
     }
 

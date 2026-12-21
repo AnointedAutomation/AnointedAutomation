@@ -18,25 +18,30 @@ namespace AnointedAutomation.Objects.Apple
     /// </summary>
     public class AppleNotificationPayload
     {
-        /// <summary>Issuer, always <c>https://appleid.apple.com</c>.</summary>
-        [JsonProperty("iss")]
-        public string? Iss { get; set; }
-
         /// <summary>Audience: our App ID or Services ID.</summary>
-        [JsonProperty("aud")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("aud", Order = 1)]
         public string? Aud { get; set; }
 
+        /// <summary>The event, as the raw JSON string Apple sends.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("events", Order = 4)]
+        public string? Events { get; set; }
+
         /// <summary>Issued-at, epoch seconds.</summary>
-        [JsonProperty("iat")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("iat", Order = 2)]
         public long? Iat { get; set; }
 
-        /// <summary>Unique token id, the dedup key for redeliveries.</summary>
-        [JsonProperty("jti")]
-        public string? Jti { get; set; }
+        /// <summary>Issuer, always <c>https://appleid.apple.com</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("iss", Order = 0)]
+        public string? Iss { get; set; }
 
-        /// <summary>The event, as the raw JSON string Apple sends.</summary>
-        [JsonProperty("events")]
-        public string? Events { get; set; }
+        /// <summary>Unique token id, the dedup key for redeliveries.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("jti", Order = 3)]
+        public string? Jti { get; set; }
 
         /// <summary>Parses <see cref="Events"/> into an <see cref="AppleNotificationEvent"/>; null when empty.</summary>
         public AppleNotificationEvent? ParseEvent()
@@ -53,27 +58,32 @@ namespace AnointedAutomation.Objects.Apple
     /// <summary>One Sign in with Apple notification event (the parsed <c>events</c> member).</summary>
     public class AppleNotificationEvent
     {
-        /// <summary>What happened.</summary>
-        [JsonProperty("type")]
-        [JsonConverter(typeof(TolerantEnumConverter))]
-        public AppleNotificationEventType Type { get; set; }
-
-        /// <summary>Apple's team-scoped user id, the same <c>sub</c> as the identity token.</summary>
-        [JsonProperty("sub")]
-        public string? Sub { get; set; }
-
-        /// <summary>When the event happened, epoch MILLISECONDS as Apple sends it.</summary>
-        [JsonProperty("event_time")]
-        public long EventTime { get; set; }
-
         /// <summary>The relay email, present on the email events.</summary>
-        [JsonProperty("email")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("email", Order = 3)]
         public string? Email { get; set; }
 
+        /// <summary>When the event happened, epoch MILLISECONDS as Apple sends it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("event_time", Order = 2)]
+        public long EventTime { get; set; }
+
         /// <summary>Whether the email is a private relay address, sent as a bool or a "true"/"false" string.</summary>
-        [JsonProperty("is_private_email")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("is_private_email", Order = 4)]
         [JsonConverter(typeof(StringOrBoolConverter))]
         public bool? IsPrivateEmail { get; set; }
+
+        /// <summary>Apple's team-scoped user id, the same <c>sub</c> as the identity token.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("sub", Order = 1)]
+        public string? Sub { get; set; }
+
+        /// <summary>What happened.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("type", Order = 0)]
+        [JsonConverter(typeof(TolerantEnumConverter))]
+        public AppleNotificationEventType Type { get; set; }
     }
 
     /// <summary>

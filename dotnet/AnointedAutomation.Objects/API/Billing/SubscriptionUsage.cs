@@ -38,10 +38,48 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
-        /// Gets or sets the name of the metric being tracked (e.g., "api_calls", "storage_gb", "users").
+        /// Gets a value indicating whether usage is at or above 80% of the limit.
+        /// Always returns false if unlimited.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        [Newtonsoft.Json.JsonProperty(Order = 10)]
+        public bool IsNearLimit
+        {
+            get
+            {
+                if (Limit < 0)
+                {
+                    return false; // Unlimited
+                }
+                return UsagePercentage >= 80;
+            }
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether the limit has been exceeded.
+        /// Always returns false if unlimited.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        [Newtonsoft.Json.JsonProperty(Order = 9)]
+        public bool IsOverLimit
+        {
+            get
+            {
+                if (Limit < 0)
+                {
+                    return false; // Unlimited
+                }
+                return Used > Limit;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets the timestamp when usage was last updated.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [Newtonsoft.Json.JsonProperty(Order = 4)]
         [DataMember]
-        public string? MetricName
+        public System.DateTime LastUpdated
         {
             get; set;
         }
@@ -50,6 +88,8 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the maximum allowed value for this metric.
         /// A value of -1 indicates unlimited.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         [DataMember]
         public long Limit
         {
@@ -57,37 +97,12 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
-        /// Gets or sets the current amount used.
+        /// Gets or sets the name of the metric being tracked (e.g., "api_calls", "storage_gb", "users").
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
         [DataMember]
-        public long Used
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the unit of measurement (e.g., "calls", "GB", "users").
-        /// </summary>
-        [DataMember]
-        public string? Unit
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the timestamp when usage was last updated.
-        /// </summary>
-        [DataMember]
-        public System.DateTime LastUpdated
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the start of the current usage period.
-        /// </summary>
-        [DataMember]
-        public System.DateTime PeriodStart
+        public string? MetricName
         {
             get; set;
         }
@@ -95,8 +110,21 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the end of the current usage period.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [Newtonsoft.Json.JsonProperty(Order = 6)]
         [DataMember]
         public System.DateTime PeriodEnd
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the start of the current usage period.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [Newtonsoft.Json.JsonProperty(Order = 5)]
+        [DataMember]
+        public System.DateTime PeriodStart
         {
             get; set;
         }
@@ -105,6 +133,8 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets the remaining amount available (Limit - Used).
         /// Returns -1 if unlimited.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [Newtonsoft.Json.JsonProperty(Order = 7)]
         public long Remaining
         {
             get
@@ -119,9 +149,22 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
+        /// Gets or sets the unit of measurement (e.g., "calls", "GB", "users").
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
+        [DataMember]
+        public string? Unit
+        {
+            get; set;
+        }
+
+        /// <summary>
         /// Gets the usage percentage (0-100).
         /// Returns 0 if unlimited.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        [Newtonsoft.Json.JsonProperty(Order = 8)]
         public decimal UsagePercentage
         {
             get
@@ -136,49 +179,14 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
-        /// Gets a value indicating whether the limit has been exceeded.
-        /// Always returns false if unlimited.
+        /// Gets or sets the current amount used.
         /// </summary>
-        public bool IsOverLimit
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
+        [DataMember]
+        public long Used
         {
-            get
-            {
-                if (Limit < 0)
-                {
-                    return false; // Unlimited
-                }
-                return Used > Limit;
-            }
-        }
-
-        /// <summary>
-        /// Gets a value indicating whether usage is at or above 80% of the limit.
-        /// Always returns false if unlimited.
-        /// </summary>
-        public bool IsNearLimit
-        {
-            get
-            {
-                if (Limit < 0)
-                {
-                    return false; // Unlimited
-                }
-                return UsagePercentage >= 80;
-            }
-        }
-
-        /// <summary>
-        /// Increments the usage by the specified amount.
-        /// </summary>
-        /// <param name="amount">The amount to add to usage.</param>
-        public void IncrementUsage(long amount)
-        {
-            if (amount < 0)
-            {
-                throw new System.ArgumentOutOfRangeException(nameof(amount), "Amount cannot be negative. Use DecrementUsage instead.");
-            }
-            Used += amount;
-            LastUpdated = System.DateTime.UtcNow;
+            get; set;
         }
 
         /// <summary>
@@ -196,6 +204,20 @@ namespace AnointedAutomation.Objects.Billing
             {
                 Used = 0;
             }
+            LastUpdated = System.DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Increments the usage by the specified amount.
+        /// </summary>
+        /// <param name="amount">The amount to add to usage.</param>
+        public void IncrementUsage(long amount)
+        {
+            if (amount < 0)
+            {
+                throw new System.ArgumentOutOfRangeException(nameof(amount), "Amount cannot be negative. Use DecrementUsage instead.");
+            }
+            Used += amount;
             LastUpdated = System.DateTime.UtcNow;
         }
 

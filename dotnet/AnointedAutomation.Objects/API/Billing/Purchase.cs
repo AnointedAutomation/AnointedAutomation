@@ -76,6 +76,8 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>The billing address of the purchase, when one was given.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
         [DataMember]
         public Address? AddressBilling
         {
@@ -85,6 +87,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// For all intents and purposes this is the recipient
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         [DataMember]
         public Address? AddressShipping
         {
@@ -94,6 +98,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the company from which the purchase was made.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
         [DataMember]
         public string? Company
         {
@@ -103,6 +109,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Flat discount rate
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
         [DataMember]
         public decimal discount
         {
@@ -112,6 +120,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Percentage of a discount
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [Newtonsoft.Json.JsonProperty(Order = 4)]
         [DataMember]
         public decimal discountPerc
         {
@@ -119,6 +129,8 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>The donation amount added to the purchase total.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [Newtonsoft.Json.JsonProperty(Order = 5)]
         [DataMember]
         public decimal donation
         {
@@ -128,6 +140,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets a value indicating whether this purchase is a gift.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [Newtonsoft.Json.JsonProperty(Order = 6)]
         [DataMember]
         public bool isGift
         {
@@ -137,6 +151,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets a value indicating whether this purchase is a refund.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [Newtonsoft.Json.JsonProperty(Order = 7)]
         [DataMember]
         public bool isRefund
         {
@@ -146,6 +162,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// This is the name of the object(s) or service(s) they just purchased
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        [Newtonsoft.Json.JsonProperty(Order = 8)]
         [DataMember]
         public Product? Item
         {
@@ -153,8 +171,21 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
+        /// Gets or sets the current order status.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(18)]
+        [Newtonsoft.Json.JsonProperty(Order = 18)]
+        [DataMember]
+        public TransactionStatus OrderStatus
+        {
+            get; set;
+        }
+
+        /// <summary>
         /// Gets or sets the type of payment used for the purchase.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        [Newtonsoft.Json.JsonProperty(Order = 9)]
         [DataMember]
         public PaymentType paymentType
         {
@@ -164,6 +195,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the contact information of the purchaser.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        [Newtonsoft.Json.JsonProperty(Order = 10)]
         [DataMember]
         public Contact? Purchaser
         {
@@ -171,8 +204,21 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
+        /// Gets or sets the status change history for audit purposes.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(19)]
+        [Newtonsoft.Json.JsonProperty(Order = 19)]
+        [DataMember]
+        public List<StatusHistoryEntry>? StatusHistory
+        {
+            get; set;
+        }
+
+        /// <summary>
         /// Amount of money that went to taxes
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
+        [Newtonsoft.Json.JsonProperty(Order = 11)]
         [DataMember]
         public decimal taxAmount
         {
@@ -182,6 +228,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// State/Province for tax purposes
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
+        [Newtonsoft.Json.JsonProperty(Order = 12)]
         [DataMember]
         public string? TaxLocation
         {
@@ -191,6 +239,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Sale's tax percentage
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(13)]
+        [Newtonsoft.Json.JsonProperty(Order = 13)]
         [DataMember]
         public decimal taxPercentage
         {
@@ -200,6 +250,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Time of purchase
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(14)]
+        [Newtonsoft.Json.JsonProperty(Order = 14)]
         [DataMember]
         public System.DateTime time
         {
@@ -207,6 +259,8 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>The tip amount added to the purchase total.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(15)]
+        [Newtonsoft.Json.JsonProperty(Order = 15)]
         [DataMember]
         public decimal tip
         {
@@ -216,6 +270,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Total amount after cost, taxes and possibly tip?, donation?
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(16)]
+        [Newtonsoft.Json.JsonProperty(Order = 16)]
         [DataMember]
         public decimal total
         {
@@ -225,26 +281,10 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the unique identifier for this transaction.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(17)]
+        [Newtonsoft.Json.JsonProperty(Order = 17)]
         [DataMember]
         public string TransactionId
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the current order status.
-        /// </summary>
-        [DataMember]
-        public TransactionStatus OrderStatus
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the status change history for audit purposes.
-        /// </summary>
-        [DataMember]
-        public List<StatusHistoryEntry>? StatusHistory
         {
             get; set;
         }

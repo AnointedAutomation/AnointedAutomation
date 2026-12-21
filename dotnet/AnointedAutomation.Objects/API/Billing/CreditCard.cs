@@ -19,6 +19,13 @@ namespace AnointedAutomation.Objects.Billing
         private string? _cardNumber;
 
         /// <summary>
+        /// Initializes a new instance of the <see cref="CreditCard"/> class.
+        /// </summary>
+        public CreditCard()
+        {
+        }
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="CreditCard"/> class with specified properties.
         /// </summary>
         /// <param name="cardNumber">The credit card number.</param>
@@ -35,15 +42,10 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="CreditCard"/> class.
-        /// </summary>
-        public CreditCard()
-        {
-        }
-
-        /// <summary>
         /// Gets or sets the name of the card holder.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
         [DataMember]
         public string? CardHolderName
         {
@@ -53,6 +55,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the credit card number.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         [DataMember]
         public string? CardNumber
         {
@@ -70,28 +74,23 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
-        /// Gets or sets the last four digits of the card number.
-        /// </summary>
-        [DataMember]
-        public string? LastFourDigits
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the masked card number (e.g., "****-****-****-1234").
-        /// </summary>
-        [DataMember]
-        public string? MaskedNumber
-        {
-            get; set;
-        }
-
-        /// <summary>
         /// Gets or sets the detected card type.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [Newtonsoft.Json.JsonProperty(Order = 4)]
         [DataMember]
         public CardType CardType
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the card's country of issue (ISO 2-letter code).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
+        [Newtonsoft.Json.JsonProperty(Order = 11)]
+        [DataMember]
+        public string? Country
         {
             get; set;
         }
@@ -100,6 +99,8 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the card's security code (CVV).
         /// Note: CVV should never be stored permanently. Use only for immediate processing.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [Newtonsoft.Json.JsonProperty(Order = 5)]
         public int cvv
         {
             get; set;
@@ -108,6 +109,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the card's expiration date.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [Newtonsoft.Json.JsonProperty(Order = 6)]
         [DataMember]
         public System.DateTime expirationDate
         {
@@ -117,6 +120,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the expiration month (1-12).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [Newtonsoft.Json.JsonProperty(Order = 7)]
         [DataMember]
         public int ExpirationMonth
         {
@@ -126,6 +131,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the expiration year (4-digit).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        [Newtonsoft.Json.JsonProperty(Order = 8)]
         [DataMember]
         public int ExpirationYear
         {
@@ -135,6 +142,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the card funding type (credit, debit, prepaid).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        [Newtonsoft.Json.JsonProperty(Order = 9)]
         [DataMember]
         public string? Funding
         {
@@ -144,6 +153,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the issuing bank name.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        [Newtonsoft.Json.JsonProperty(Order = 10)]
         [DataMember]
         public string? IssuingBank
         {
@@ -151,85 +162,25 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
-        /// Gets or sets the card's country of issue (ISO 2-letter code).
+        /// Gets or sets the last four digits of the card number.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
         [DataMember]
-        public string? Country
+        public string? LastFourDigits
         {
             get; set;
         }
 
         /// <summary>
-        /// Checks if the credit card is still valid based on its expiration date.
+        /// Gets or sets the masked card number (e.g., "****-****-****-1234").
         /// </summary>
-        /// <returns>True if the card has not expired, false otherwise.</returns>
-        public bool IsValid()
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
+        [DataMember]
+        public string? MaskedNumber
         {
-            return System.DateTime.Now < expirationDate;
-        }
-
-        /// <summary>
-        /// Checks if the credit card has expired.
-        /// </summary>
-        /// <returns>True if the card has expired, false otherwise.</returns>
-        public bool IsExpired()
-        {
-            if (ExpirationYear > 0 && ExpirationMonth > 0)
-            {
-                System.DateTime expiry = new System.DateTime(ExpirationYear, ExpirationMonth, 1).AddMonths(1).AddDays(-1);
-                return System.DateTime.Now > expiry;
-            }
-            return System.DateTime.Now >= expirationDate;
-        }
-
-        /// <summary>
-        /// Validates the card number using the Luhn algorithm (Mod 10 check).
-        /// </summary>
-        /// <returns>True if the card number passes the Luhn check, false otherwise.</returns>
-        public bool ValidateLuhn()
-        {
-            return ValidateLuhn(CardNumber);
-        }
-
-        /// <summary>
-        /// Validates a card number using the Luhn algorithm (Mod 10 check).
-        /// </summary>
-        /// <param name="cardNumber">The card number to validate.</param>
-        /// <returns>True if the card number passes the Luhn check, false otherwise.</returns>
-        public static bool ValidateLuhn(string? cardNumber)
-        {
-            if (string.IsNullOrWhiteSpace(cardNumber))
-            {
-                return false;
-            }
-
-            string digits = GetDigitsOnly(cardNumber);
-            if (digits.Length < 13 || digits.Length > 19)
-            {
-                return false;
-            }
-
-            int sum = 0;
-            bool alternate = false;
-
-            for (int i = digits.Length - 1; i >= 0; i--)
-            {
-                int digit = digits[i] - '0';
-
-                if (alternate)
-                {
-                    digit *= 2;
-                    if (digit > 9)
-                    {
-                        digit -= 9;
-                    }
-                }
-
-                sum += digit;
-                alternate = !alternate;
-            }
-
-            return sum % 10 == 0;
+            get; set;
         }
 
         /// <summary>
@@ -335,6 +286,56 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
+        /// Gets a display-friendly string for the card.
+        /// </summary>
+        /// <returns>A string like "Visa ending in 1234".</returns>
+        public string GetDisplayString()
+        {
+            string cardTypeName = CardType.ToString();
+            if (CardType == CardType.AmericanExpress)
+            {
+                cardTypeName = "American Express";
+            }
+            return string.Format("{0} ending in {1}", cardTypeName, LastFourDigits);
+        }
+
+        /// <summary>
+        /// Gets the formatted expiration date as MM/YY.
+        /// </summary>
+        /// <returns>The formatted expiration date.</returns>
+        public string GetFormattedExpiration()
+        {
+            if (ExpirationMonth > 0 && ExpirationYear > 0)
+            {
+                return string.Format("{0:D2}/{1}", ExpirationMonth, ExpirationYear % 100);
+            }
+            return expirationDate.ToString("MM/yy");
+        }
+
+        /// <summary>
+        /// Checks if the credit card has expired.
+        /// </summary>
+        /// <returns>True if the card has expired, false otherwise.</returns>
+        public bool IsExpired()
+        {
+            if (ExpirationYear > 0 && ExpirationMonth > 0)
+            {
+                System.DateTime expiry = new System.DateTime(ExpirationYear, ExpirationMonth, 1).AddMonths(1).AddDays(-1);
+                return System.DateTime.Now > expiry;
+            }
+            return System.DateTime.Now >= expirationDate;
+        }
+
+        /// <summary>
+        /// Checks if the credit card is still valid based on its expiration date.
+        /// </summary>
+        /// <returns>True if the card has not expired, false otherwise.</returns>
+        public bool IsValid()
+        {
+            return System.DateTime.Now < expirationDate;
+        }
+
+        /// <summary>
         /// Masks the card number, showing only the last 4 digits.
         /// </summary>
         /// <param name="cardNumber">The card number to mask.</param>
@@ -371,33 +372,6 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
-        /// Gets the formatted expiration date as MM/YY.
-        /// </summary>
-        /// <returns>The formatted expiration date.</returns>
-        public string GetFormattedExpiration()
-        {
-            if (ExpirationMonth > 0 && ExpirationYear > 0)
-            {
-                return string.Format("{0:D2}/{1}", ExpirationMonth, ExpirationYear % 100);
-            }
-            return expirationDate.ToString("MM/yy");
-        }
-
-        /// <summary>
-        /// Gets a display-friendly string for the card.
-        /// </summary>
-        /// <returns>A string like "Visa ending in 1234".</returns>
-        public string GetDisplayString()
-        {
-            string cardTypeName = CardType.ToString();
-            if (CardType == CardType.AmericanExpress)
-            {
-                cardTypeName = "American Express";
-            }
-            return string.Format("{0} ending in {1}", cardTypeName, LastFourDigits);
-        }
-
-        /// <summary>
         /// Returns a secure object representation without sensitive data.
         /// </summary>
         /// <returns>A new CreditCard object with masked data.</returns>
@@ -417,6 +391,56 @@ namespace AnointedAutomation.Objects.Billing
                 Country = this.Country
                 // CardNumber and cvv are intentionally excluded
             };
+        }
+
+        /// <summary>
+        /// Validates the card number using the Luhn algorithm (Mod 10 check).
+        /// </summary>
+        /// <returns>True if the card number passes the Luhn check, false otherwise.</returns>
+        public bool ValidateLuhn()
+        {
+            return ValidateLuhn(CardNumber);
+        }
+
+        /// <summary>
+        /// Validates a card number using the Luhn algorithm (Mod 10 check).
+        /// </summary>
+        /// <param name="cardNumber">The card number to validate.</param>
+        /// <returns>True if the card number passes the Luhn check, false otherwise.</returns>
+        public static bool ValidateLuhn(string? cardNumber)
+        {
+            if (string.IsNullOrWhiteSpace(cardNumber))
+            {
+                return false;
+            }
+
+            string digits = GetDigitsOnly(cardNumber);
+            if (digits.Length < 13 || digits.Length > 19)
+            {
+                return false;
+            }
+
+            int sum = 0;
+            bool alternate = false;
+
+            for (int i = digits.Length - 1; i >= 0; i--)
+            {
+                int digit = digits[i] - '0';
+
+                if (alternate)
+                {
+                    digit *= 2;
+                    if (digit > 9)
+                    {
+                        digit -= 9;
+                    }
+                }
+
+                sum += digit;
+                alternate = !alternate;
+            }
+
+            return sum % 10 == 0;
         }
 
         /// <summary>
