@@ -26,12 +26,14 @@ namespace AnointedAutomation.Search.Fuzzy
         public bool InTranspose { get; }
         public int Offset { get; }
 
-        public static bool operator ==(NfaState left, NfaState right) => left.Equals(right);
-        public static bool operator !=(NfaState left, NfaState right) => !left.Equals(right);
-        public static bool operator <(NfaState left, NfaState right) => left.CompareTo(right) < 0;
-        public static bool operator <=(NfaState left, NfaState right) => left.CompareTo(right) <= 0;
-        public static bool operator >(NfaState left, NfaState right) => left.CompareTo(right) > 0;
-        public static bool operator >=(NfaState left, NfaState right) => left.CompareTo(right) >= 0;
+        public int CompareTo(NfaState other)
+        {
+            int c = Distance.CompareTo(other.Distance);
+            if (c != 0) { return c; }
+            c = InTranspose.CompareTo(other.InTranspose);
+            if (c != 0) { return c; }
+            return Offset.CompareTo(other.Offset);
+        }
 
         public override bool Equals(object? obj) => obj is NfaState other && CompareTo(other) == 0;
         public override int GetHashCode() => HashCode.Combine(Offset, Distance, InTranspose);
@@ -48,14 +50,12 @@ namespace AnointedAutomation.Search.Fuzzy
             return other.Distance > Distance + deltaOffset;
         }
 
-        public int CompareTo(NfaState other)
-        {
-            int c = Distance.CompareTo(other.Distance);
-            if (c != 0) { return c; }
-            c = InTranspose.CompareTo(other.InTranspose);
-            if (c != 0) { return c; }
-            return Offset.CompareTo(other.Offset);
-        }
+        public static bool operator ==(NfaState left, NfaState right) => left.Equals(right);
+        public static bool operator !=(NfaState left, NfaState right) => !left.Equals(right);
+        public static bool operator <(NfaState left, NfaState right) => left.CompareTo(right) < 0;
+        public static bool operator <=(NfaState left, NfaState right) => left.CompareTo(right) <= 0;
+        public static bool operator >(NfaState left, NfaState right) => left.CompareTo(right) > 0;
+        public static bool operator >=(NfaState left, NfaState right) => left.CompareTo(right) >= 0;
     }
 
     /// <summary>A set of NFA states with redundant states pruned.</summary>

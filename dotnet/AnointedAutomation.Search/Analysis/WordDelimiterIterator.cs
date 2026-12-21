@@ -98,8 +98,13 @@ namespace AnointedAutomation.Search.Analysis
                 _skipPossessive = false;
             }
             int lastType = 0;
-            while (Current < _endBounds && IsSubwordDelim(lastType = CharType(_text[Current])))
+            while (Current < _endBounds)
             {
+                lastType = CharType(_text[Current]);
+                if (!IsSubwordDelim(lastType))
+                {
+                    break;
+                }
                 Current++;
             }
             if (Current >= _endBounds)

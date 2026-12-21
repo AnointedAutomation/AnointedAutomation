@@ -29,24 +29,26 @@ namespace AnointedAutomation.Search.Analysis
             {
                 return word;
             }
-            switch (word[len - 2])
+            return word[len - 2] switch
             {
-                case 'u':
-                case 's':
-                    return word;
-                case 'e':
-                    if (len > 3 && word[len - 3] == 'i' && word[len - 4] != 'a' && word[len - 4] != 'e')
-                    {
-                        return string.Concat(word.AsSpan(0, len - 3), "y");
-                    }
-                    if (word[len - 3] == 'i' || word[len - 3] == 'a' || word[len - 3] == 'o' || word[len - 3] == 'e')
-                    {
-                        return word;
-                    }
-                    return word.Substring(0, len - 1);
-                default:
-                    return word.Substring(0, len - 1);
+                'u' => word,
+                's' => word,
+                'e' => StemEndingWithEs(word, len),
+                _ => word.Substring(0, len - 1),
+            };
+        }
+
+        private static string StemEndingWithEs(string word, int len)
+        {
+            if (len > 3 && word[len - 3] == 'i' && word[len - 4] != 'a' && word[len - 4] != 'e')
+            {
+                return string.Concat(word.AsSpan(0, len - 3), "y");
             }
+            if (word[len - 3] == 'i' || word[len - 3] == 'a' || word[len - 3] == 'o' || word[len - 3] == 'e')
+            {
+                return word;
+            }
+            return word.Substring(0, len - 1);
         }
     }
 
