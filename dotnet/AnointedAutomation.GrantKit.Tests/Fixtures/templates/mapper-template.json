@@ -29,7 +29,7 @@
           "type": "number",
           "required": true,
           "source": "finance.youthBudget",
-          "transform": "currency"
+          "transform": "currency:USD"
         },
         {
           "id": "mission",

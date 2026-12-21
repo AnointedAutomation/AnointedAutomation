@@ -18,7 +18,7 @@ using AnointedAutomation.Deliverability.Readiness;
 using AnointedAutomation.Deliverability.Spf;
 using AnointedAutomation.Deliverability.TenDlc;
 using AnointedAutomation.Deliverability.Unsubscribe;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Deliverability.Cli
 {
@@ -45,33 +45,33 @@ namespace AnointedAutomation.Deliverability.Cli
     /// </summary>
     internal sealed class DeliverabilityCliOptions
     {
+        internal bool Bulk { get; set; }
+
         internal CliCommand Command { get; set; }
-
-        internal string? Target { get; set; }
-
-        internal List<string> Selectors { get; } = new List<string>();
 
         internal bool DiscoverSelectors { get; set; }
 
-        internal List<string> SenderIps { get; } = new List<string>();
+        internal int? FailUnder { get; set; }
+
+        internal bool Help { get; set; }
+
+        internal bool Json { get; set; }
+
+        internal List<string> Nameservers { get; } = new List<string>();
 
         internal MessageKind Profile { get; set; }
 
         internal bool ProfileGiven { get; set; }
 
-        internal bool Bulk { get; set; }
+        internal List<string> Selectors { get; } = new List<string>();
+
+        internal List<string> SenderIps { get; } = new List<string>();
 
         internal decimal? SpamRatePercent { get; set; }
 
-        internal List<string> Nameservers { get; } = new List<string>();
+        internal string? Target { get; set; }
 
         internal int? TimeoutMs { get; set; }
-
-        internal bool Json { get; set; }
-
-        internal int? FailUnder { get; set; }
-
-        internal bool Help { get; set; }
 
         internal bool Version { get; set; }
     }
@@ -91,11 +91,11 @@ namespace AnointedAutomation.Deliverability.Cli
             Cause = cause;
         }
 
-        /// <summary>The process exit code: 0 passed, 1 failed, 2 invalid arguments.</summary>
-        internal int ExitCode { get; }
-
         /// <summary>The cause of the error that ended the run, or null when the run ended normally.</summary>
         internal string? Cause { get; }
+
+        /// <summary>The process exit code: 0 passed, 1 failed, 2 invalid arguments.</summary>
+        internal int ExitCode { get; }
     }
 
     /// <summary>
@@ -105,14 +105,17 @@ namespace AnointedAutomation.Deliverability.Cli
     /// </summary>
     internal static class DeliverabilityCli
     {
-        /// <summary>The exit code of a check that passed.</summary>
-        internal const int Passed = 0;
+
+        private const string CommandRequired = "A command is required.";
+        private const string DefaultFix = "Follow the linked document and run the check again.";
+        private const int ErrorPenalty = 20;
 
         /// <summary>The exit code of a check that failed.</summary>
         internal const int Failed = 1;
+        /// <summary>The exit code of a check that passed.</summary>
+        internal const int Passed = 0;
 
-        /// <summary>The exit code of an invalid command line.</summary>
-        internal const int UsageError = 2;
+        private const int StartScore = 100;
 
         /// <summary>The help text.</summary>
         internal const string Usage =
@@ -150,6 +153,10 @@ namespace AnointedAutomation.Deliverability.Cli
               2  the arguments were invalid
 
             """;
+
+        /// <summary>The exit code of an invalid command line.</summary>
+        internal const int UsageError = 2;
+        private const int WarningPenalty = 5;
 
         private static readonly Dictionary<string, string> Fixes = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -234,11 +241,166 @@ namespace AnointedAutomation.Deliverability.Cli
             { "unsub.syntax", "Write the header as comma separated <URI> entries." }
         };
 
-        private const string DefaultFix = "Follow the linked document and run the check again.";
+        /// <summary>Gives the one sentence fix for a finding code.</summary>
+        /// <param name="code">The finding code.</param>
+        /// <returns>The fix sentence.</returns>
+        internal static string Fix(string code)
+        {
+            string? fix;
+            if (Fixes.TryGetValue(code, out fix) && fix != null)
+            {
+                return fix;
+            }
+            return DefaultFix;
+        }
 
-        private const int StartScore = 100;
-        private const int ErrorPenalty = 20;
-        private const int WarningPenalty = 5;
+        /// <summary>Parses the command line.</summary>
+        /// <param name="args">The command line, without the executable name.</param>
+        /// <returns>The parsed options. An invalid argument throws.</returns>
+        /// <exception cref="ArgumentException">A command or value is missing, unknown, repeated where it cannot be, or out of range.</exception>
+        internal static DeliverabilityCliOptions Parse(string[] args)
+        {
+            DeliverabilityCliOptions options = new DeliverabilityCliOptions();
+            for (int i = 0; i < args.Length; i++)
+            {
+                ParseCommand(options, args, ref i);
+            }
+
+            if (options.Help || options.Version)
+            {
+                return options;
+            }
+            ValidateCommand(options);
+            ValidateMode(options);
+            ValidateCheckOptions(options);
+            if (string.Equals(options.Target, "-", StringComparison.Ordinal) && options.Command != CliCommand.Headers)
+            {
+                throw new ArgumentException("- reads standard input for headers only.");
+            }
+            if (options.Command == CliCommand.Headers && options.Profile == MessageKind.None)
+            {
+                options.Profile = MessageKind.Marketing;
+            }
+            return options;
+        }
+
+        /// <summary>Writes the JSON report.</summary>
+        /// <param name="options">The parsed command line.</param>
+        /// <param name="score">The score for a <c>check</c> run, or null for the headers and sms commands.</param>
+        /// <param name="findings">The findings, already sorted.</param>
+        /// <param name="errorCount">Number of error findings.</param>
+        /// <param name="warningCount">Number of warning findings.</param>
+        /// <param name="infoCount">Number of info findings.</param>
+        /// <returns>The JSON text, without a final newline.</returns>
+        internal static string RenderJson(
+            DeliverabilityCliOptions options,
+            int? score,
+            IReadOnlyList<DeliverabilityFinding> findings,
+            int errorCount,
+            int warningCount,
+            int infoCount)
+        {
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            if (findings == null)
+            {
+                throw new ArgumentNullException(nameof(findings));
+            }
+
+            using (MemoryStream stream = new MemoryStream())
+            {
+                using (Utf8JsonWriter writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("command", CommandText(options.Command));
+                    writer.WriteString("target", options.Target);
+                    if (score != null)
+                    {
+                        writer.WriteNumber("score", score.Value);
+                    }
+                    writer.WriteBoolean("passed", errorCount == 0);
+                    writer.WriteNumber("errorCount", errorCount);
+                    writer.WriteNumber("warningCount", warningCount);
+                    writer.WriteNumber("infoCount", infoCount);
+                    writer.WriteStartArray("findings");
+                    for (int i = 0; i < findings.Count; i++)
+                    {
+                        DeliverabilityFinding finding = findings[i];
+                        writer.WriteStartObject();
+                        writer.WriteString("code", finding.Code);
+                        writer.WriteString("severity", SeverityName(finding.Severity));
+                        writer.WriteString("message", finding.Message);
+                        writer.WriteString("evidence", finding.Evidence);
+                        writer.WriteString("docUrl", finding.DocUrl);
+                        writer.WriteEndObject();
+                    }
+                    writer.WriteEndArray();
+                    writer.WriteEndObject();
+                }
+                return Encoding.UTF8.GetString(stream.ToArray());
+            }
+        }
+
+        /// <summary>Writes the readable report.</summary>
+        /// <param name="options">The parsed command line.</param>
+        /// <param name="score">The score for a <c>check</c> run, or null for the headers and sms commands.</param>
+        /// <param name="findings">The findings, already sorted.</param>
+        /// <returns>The text, ending in one newline.</returns>
+        internal static string RenderText(
+            DeliverabilityCliOptions options,
+            int? score,
+            IReadOnlyList<DeliverabilityFinding> findings)
+        {
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            if (findings == null)
+            {
+                throw new ArgumentNullException(nameof(findings));
+            }
+
+            StringBuilder text = new StringBuilder();
+            if (score != null)
+            {
+                text.Append("Sender profile: bulk=");
+                text.Append(options.Bulk ? "true" : "false");
+                text.Append(", ");
+                text.Append(options.Profile == MessageKind.Transactional ? "transactional" : "marketing");
+                text.Append('\n');
+                text.Append("Score: ");
+                text.Append(score.Value.ToString(CultureInfo.InvariantCulture));
+                text.Append("/100\n");
+            }
+
+            if (findings.Count > 0 && score != null)
+            {
+                text.Append('\n');
+            }
+            for (int i = 0; i < findings.Count; i++)
+            {
+                DeliverabilityFinding finding = findings[i];
+                text.Append(SeverityText(finding.Severity));
+                text.Append(' ');
+                text.Append(finding.Code);
+                text.Append(": ");
+                text.Append(finding.Message);
+                text.Append('\n');
+                text.Append(" Fix: ");
+                text.Append(Fix(finding.Code));
+                text.Append('\n');
+                text.Append(" See: ");
+                text.Append(finding.DocUrl);
+                text.Append('\n');
+                if (i + 1 < findings.Count)
+                {
+                    text.Append('\n');
+                }
+            }
+            return text.ToString();
+        }
 
         /// <summary>Runs the tool.</summary>
         /// <param name="args">The command line, without the executable name.</param>
@@ -257,26 +419,11 @@ namespace AnointedAutomation.Deliverability.Cli
             Func<DeliverabilityCliOptions, IDnsResolver> createResolver,
             CancellationToken cancellationToken)
         {
-            if (args == null)
-            {
-                throw new ArgumentNullException(nameof(args));
-            }
-            if (input == null)
-            {
-                throw new ArgumentNullException(nameof(input));
-            }
-            if (output == null)
-            {
-                throw new ArgumentNullException(nameof(output));
-            }
-            if (error == null)
-            {
-                throw new ArgumentNullException(nameof(error));
-            }
-            if (createResolver == null)
-            {
-                throw new ArgumentNullException(nameof(createResolver));
-            }
+            ArgumentNullException.ThrowIfNull(args);
+            ArgumentNullException.ThrowIfNull(input);
+            ArgumentNullException.ThrowIfNull(output);
+            ArgumentNullException.ThrowIfNull(error);
+            ArgumentNullException.ThrowIfNull(createResolver);
 
             DeliverabilityCliOptions options;
             try
@@ -285,140 +432,242 @@ namespace AnointedAutomation.Deliverability.Cli
             }
             catch (ArgumentException exception)
             {
-                Log(error, exception.Message, exception);
-                error.WriteLine(exception.Message);
-                error.WriteLine();
-                error.Write(Usage);
+                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                await error.WriteLineAsync().ConfigureAwait(false);
+                await error.WriteAsync(Usage).ConfigureAwait(false);
                 return new CliRunResult(UsageError, exception.Message);
             }
 
             if (options.Help)
             {
-                output.Write(Usage);
+                await output.WriteAsync(Usage).ConfigureAwait(false);
                 return new CliRunResult(Passed, null);
             }
             if (options.Version)
             {
-                string version;
-                try
-                {
-                    version = Version();
-                }
-                catch (InvalidOperationException exception)
-                {
-                    Log(error, exception.Message, exception);
-                    error.WriteLine(exception.Message);
-                    return new CliRunResult(Failed, exception.Message);
-                }
-                output.WriteLine(version);
-                return new CliRunResult(Passed, null);
+                return await WriteVersionAsync(output, error).ConfigureAwait(false);
             }
 
-            DeliverabilityReport report;
             switch (options.Command)
             {
                 case CliCommand.Check:
-                    try
-                    {
-                        report = await RunCheckAsync(options, createResolver, cancellationToken).ConfigureAwait(false);
-                    }
-                    catch (ArgumentException exception)
-                    {
-                        Log(error, exception.Message, exception);
-                        error.WriteLine(exception.Message);
-                        error.WriteLine();
-                        error.Write(Usage);
-                        return new CliRunResult(UsageError, exception.Message);
-                    }
-                    catch (InvalidOperationException exception)
-                    {
-                        // A machine with no system DNS server lands here; the caller can pass --nameserver instead.
-                        Log(error, exception.Message, exception);
-                        error.WriteLine(exception.Message);
-                        return new CliRunResult(UsageError, exception.Message);
-                    }
-                    catch (IOException exception)
-                    {
-                        Log(error, exception.Message, exception);
-                        error.WriteLine(exception.Message);
-                        return new CliRunResult(UsageError, exception.Message);
-                    }
-                    break;
+                    return await RunCheckCommandAsync(options, output, error, createResolver, cancellationToken).ConfigureAwait(false);
 
                 case CliCommand.Headers:
-                    try
-                    {
-                        report = await RunHeadersAsync(options, input).ConfigureAwait(false);
-                    }
-                    catch (IOException exception)
-                    {
-                        return UsageFailure(error, options.Target, exception);
-                    }
-                    catch (UnauthorizedAccessException exception)
-                    {
-                        return UsageFailure(error, options.Target, exception);
-                    }
-                    break;
+                    return await RunHeadersCommandAsync(options, output, error, input).ConfigureAwait(false);
 
                 case CliCommand.Sms:
-                    try
-                    {
-                        report = RunSms(options);
-                    }
-                    catch (IOException exception)
-                    {
-                        return UsageFailure(error, options.Target, exception);
-                    }
-                    catch (UnauthorizedAccessException exception)
-                    {
-                        return UsageFailure(error, options.Target, exception);
-                    }
-                    catch (ArgumentException exception)
-                    {
-                        Log(error, exception.Message, exception);
-                        error.WriteLine(exception.Message);
-                        return new CliRunResult(UsageError, exception.Message);
-                    }
-                    catch (JsonException exception)
-                    {
-                        string cause = "Cannot read " + options.Target + ": " + exception.Message;
-                        Log(error, cause, exception);
-                        error.WriteLine(cause);
-                        return new CliRunResult(UsageError, cause);
-                    }
-                    break;
+                    return await RunSmsCommandAsync(options, output, error).ConfigureAwait(false);
 
                 default:
-                    Log(error, "A command is required.");
-                    error.WriteLine("A command is required.");
-                    error.WriteLine();
-                    error.Write(Usage);
-                    return new CliRunResult(UsageError, "A command is required.");
+                    await LogAsync(error, CommandRequired).ConfigureAwait(false);
+                    await error.WriteLineAsync(CommandRequired).ConfigureAwait(false);
+                    await error.WriteLineAsync().ConfigureAwait(false);
+                    await error.WriteAsync(Usage).ConfigureAwait(false);
+                    return new CliRunResult(UsageError, CommandRequired);
             }
+        }
 
-            IReadOnlyList<DeliverabilityFinding> findings = report.Findings;
-            int errorCount = report.ErrorCount;
-            int warningCount = report.WarningCount;
-            int infoCount = report.InfoCount;
-            int score = Score(errorCount, warningCount);
+        /// <summary>
+        /// Turns the counts into the 0 to 100 score the tool prints: 100 points, less 20 per error and 5 per warning,
+        /// never below zero. An info finding changes nothing, because it is worth knowing and not a problem.
+        /// </summary>
+        /// <param name="errorCount">Number of error findings.</param>
+        /// <param name="warningCount">Number of warning findings.</param>
+        /// <returns>The score from 0 to 100.</returns>
+        internal static int Score(int errorCount, int warningCount)
+        {
+            int score = StartScore - (errorCount * ErrorPenalty) - (warningCount * WarningPenalty);
+            return score < 0 ? 0 : score;
+        }
 
-            if (options.Json)
+        /// <summary>Gives the JSON command name.</summary>
+        /// <param name="command">The command.</param>
+        /// <returns>check, headers or sms.</returns>
+        private static string CommandText(CliCommand command)
+        {
+            if (command == CliCommand.Check)
             {
-                // One final line feed on every platform, so the report reads the same way everywhere.
-                output.Write(RenderJson(options, options.Command == CliCommand.Check ? score : (int?)null, findings, errorCount, warningCount, infoCount));
-                output.Write('\n');
+                return "check";
             }
-            else
+            if (command == CliCommand.Headers)
             {
-                output.Write(RenderText(options, options.Command == CliCommand.Check ? score : (int?)null, findings));
+                return "headers";
             }
+            return "sms";
+        }
 
-            bool passed = errorCount == 0;
-            if (options.Command == CliCommand.Check && options.FailUnder != null && score < options.FailUnder.Value)
+        /// <summary>Logs the handled error at Warning through AnointedAutomation.Logging, then writes the same line for the user.</summary>
+        /// <param name="error">Standard error.</param>
+        /// <param name="message">The message.</param>
+        private static async Task LogAsync(TextWriter error, string message)
+        {
+            LogMessage.Warning(message);
+            await error.WriteLineAsync("warning: " + message).ConfigureAwait(false);
+        }
+
+        /// <summary>Logs the handled error and the exception behind it at Warning, then writes the line for the user.</summary>
+        /// <param name="error">Standard error.</param>
+        /// <param name="message">The message.</param>
+        /// <param name="exception">The cause the log keeps.</param>
+        private static async Task LogAsync(TextWriter error, string message, Exception exception)
+        {
+            LogMessage.Warning(message, exception);
+            await error.WriteLineAsync("warning: " + message).ConfigureAwait(false);
+        }
+
+        /// <summary>Logs at Warning, through LogAsync, a file that could not be read with the cause, writes it for the user and returns a usage error.</summary>
+        /// <param name="error">Standard error.</param>
+        /// <param name="target">The path or <c>-</c> the run tried to read.</param>
+        /// <param name="exception">The failure.</param>
+        /// <returns>The outcome.</returns>
+        private static async Task<CliRunResult> LogUsageFailureAsync(TextWriter error, string? target, Exception exception)
+        {
+            string cause = "Cannot read " + target + ": " + exception.Message;
+            await LogAsync(error, cause, exception).ConfigureAwait(false);
+            await error.WriteLineAsync(cause).ConfigureAwait(false);
+            return new CliRunResult(UsageError, cause);
+        }
+
+        /// <summary>Reads the value of an option.</summary>
+        /// <param name="args">The command line.</param>
+        /// <param name="index">The option's index; advanced past the value.</param>
+        /// <param name="option">The option name, for the message.</param>
+        /// <returns>The value.</returns>
+        /// <exception cref="ArgumentException">The option has no value.</exception>
+        private static string Next(string[] args, ref int index, string option)
+        {
+            if (index + 1 >= args.Length)
             {
-                passed = false;
+                throw new ArgumentException(option + " needs a value.");
             }
-            return new CliRunResult(passed ? Passed : Failed, null);
+            index++;
+            return args[index];
+        }
+
+        private static void ParseCommand(DeliverabilityCliOptions options, string[] args, ref int i)
+        {
+            string argument = args[i];
+            switch (argument)
+            {
+                case "-h":
+                case "--help":
+                    options.Help = true;
+                    break;
+                case "--version":
+                    options.Version = true;
+                    break;
+                case "check":
+                    SetCommand(options, CliCommand.Check, argument);
+                    break;
+                case "headers":
+                    SetCommand(options, CliCommand.Headers, argument);
+                    break;
+                case "sms":
+                    SetCommand(options, CliCommand.Sms, argument);
+                    break;
+                default:
+                    ParseDnsOption(options, args, ref i);
+                    break;
+            }
+        }
+
+        private static void ParseDnsOption(DeliverabilityCliOptions options, string[] args, ref int i)
+        {
+            string argument = args[i];
+            switch (argument)
+            {
+                case "--selector":
+                    options.Selectors.Add(Next(args, ref i, argument));
+                    break;
+                case "--discover-selectors":
+                    options.DiscoverSelectors = true;
+                    break;
+                case "--sender-ip":
+                    options.SenderIps.Add(Next(args, ref i, argument));
+                    break;
+                case "--nameserver":
+                    options.Nameservers.Add(Next(args, ref i, argument));
+                    break;
+                case "--timeout":
+                    options.TimeoutMs = ParseTimeout(Next(args, ref i, argument));
+                    break;
+                default:
+                    ParseProfile(options, args, ref i);
+                    break;
+            }
+        }
+
+        private static void ParseProfile(DeliverabilityCliOptions options, string[] args, ref int i)
+        {
+            string argument = args[i];
+            switch (argument)
+            {
+                case "--marketing":
+                    SetProfile(options, MessageKind.Marketing);
+                    break;
+                case "--transactional":
+                    SetProfile(options, MessageKind.Transactional);
+                    break;
+                case "--bulk":
+                    options.Bulk = true;
+                    break;
+                case "--spam-rate":
+                    options.SpamRatePercent = ParseSpamRate(Next(args, ref i, argument));
+                    break;
+                case "--json":
+                    options.Json = true;
+                    break;
+                case "--fail-under":
+                    options.FailUnder = ParseScore(Next(args, ref i, argument));
+                    break;
+                default:
+                    SetTarget(options, argument);
+                    break;
+            }
+        }
+
+        /// <summary>Reads <c>--fail-under</c>.</summary>
+        /// <param name="value">The value.</param>
+        /// <returns>The score.</returns>
+        /// <exception cref="ArgumentException">The value is not a whole number from 0 to 100.</exception>
+        private static int ParseScore(string value)
+        {
+            int score;
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out score) || score < 0 || score > 100)
+            {
+                throw new ArgumentException("--fail-under needs a score from 0 to 100.");
+            }
+            return score;
+        }
+
+        /// <summary>Reads <c>--spam-rate</c>.</summary>
+        /// <param name="value">The value.</param>
+        /// <returns>The rate in percent.</returns>
+        /// <exception cref="ArgumentException">The value is not a number from 0 to 100.</exception>
+        private static decimal ParseSpamRate(string value)
+        {
+            decimal rate;
+            if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out rate) || rate < 0 || rate > 100)
+            {
+                throw new ArgumentException("--spam-rate needs a number from 0 to 100.");
+            }
+            return rate;
+        }
+
+        /// <summary>Reads <c>--timeout</c>.</summary>
+        /// <param name="value">The value.</param>
+        /// <returns>The timeout in milliseconds.</returns>
+        /// <exception cref="ArgumentException">The value is not a whole number above zero.</exception>
+        private static int ParseTimeout(string value)
+        {
+            int timeout;
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out timeout) || timeout <= 0)
+            {
+                throw new ArgumentException("--timeout needs a whole number of milliseconds above 0.");
+            }
+            return timeout;
         }
 
         /// <summary>Runs every check the <c>check</c> command needs and merges the findings into one report.</summary>
@@ -483,6 +732,37 @@ namespace AnointedAutomation.Deliverability.Cli
             return report;
         }
 
+        private static async Task<CliRunResult> RunCheckCommandAsync(DeliverabilityCliOptions options, TextWriter output, TextWriter error, Func<DeliverabilityCliOptions, IDnsResolver> createResolver, CancellationToken cancellationToken)
+        {
+            DeliverabilityReport report;
+            try
+            {
+                report = await RunCheckAsync(options, createResolver, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ArgumentException exception)
+            {
+                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                await error.WriteLineAsync().ConfigureAwait(false);
+                await error.WriteAsync(Usage).ConfigureAwait(false);
+                return new CliRunResult(UsageError, exception.Message);
+            }
+            catch (InvalidOperationException exception)
+            {
+                // A machine with no system DNS server lands here; the caller can pass --nameserver instead.
+                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                return new CliRunResult(UsageError, exception.Message);
+            }
+            catch (IOException exception)
+            {
+                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                return new CliRunResult(UsageError, exception.Message);
+            }
+            return await WriteReportAsync(options, output, report).ConfigureAwait(false);
+        }
+
         /// <summary>Reads the header block and checks it.</summary>
         /// <param name="options">The parsed command line.</param>
         /// <param name="input">Standard input, read when the target is <c>-</c>.</param>
@@ -498,7 +778,7 @@ namespace AnointedAutomation.Deliverability.Cli
             }
             else
             {
-                block = File.ReadAllText(options.Target!, Encoding.UTF8);
+                block = await File.ReadAllTextAsync(options.Target!, Encoding.UTF8).ConfigureAwait(false);
             }
 
             MessageKind kind = options.ProfileGiven ? options.Profile : MessageKind.Marketing;
@@ -508,6 +788,24 @@ namespace AnointedAutomation.Deliverability.Cli
             return report;
         }
 
+        private static async Task<CliRunResult> RunHeadersCommandAsync(DeliverabilityCliOptions options, TextWriter output, TextWriter error, TextReader input)
+        {
+            DeliverabilityReport report;
+            try
+            {
+                report = await RunHeadersAsync(options, input).ConfigureAwait(false);
+            }
+            catch (IOException exception)
+            {
+                return await LogUsageFailureAsync(error, options.Target, exception).ConfigureAwait(false);
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                return await LogUsageFailureAsync(error, options.Target, exception).ConfigureAwait(false);
+            }
+            return await WriteReportAsync(options, output, report).ConfigureAwait(false);
+        }
+
         /// <summary>Reads a campaign registration and checks it.</summary>
         /// <param name="options">The parsed command line.</param>
         /// <returns>The report of the preflight.</returns>
@@ -515,9 +813,9 @@ namespace AnointedAutomation.Deliverability.Cli
         /// <exception cref="UnauthorizedAccessException">The file cannot be read.</exception>
         /// <exception cref="ArgumentException">The file is empty.</exception>
         /// <exception cref="JsonException">The file is not a campaign registration.</exception>
-        private static DeliverabilityReport RunSms(DeliverabilityCliOptions options)
+        private static async Task<DeliverabilityReport> RunSmsAsync(DeliverabilityCliOptions options)
         {
-            string json = File.ReadAllText(options.Target!, Encoding.UTF8);
+            string json = await File.ReadAllTextAsync(options.Target!, Encoding.UTF8).ConfigureAwait(false);
             CampaignRegistration registration = CampaignRegistrationJson.Load(json);
             TenDlcResult result = TenDlcPreflight.LoadDefault().Check(registration);
             DeliverabilityReport report = new DeliverabilityReport();
@@ -525,156 +823,35 @@ namespace AnointedAutomation.Deliverability.Cli
             return report;
         }
 
-        /// <summary>Reports a file that could not be read, logs the cause and returns a usage error.</summary>
-        /// <param name="error">Standard error.</param>
-        /// <param name="target">The path or <c>-</c> the run tried to read.</param>
-        /// <param name="exception">The failure.</param>
-        /// <returns>The outcome.</returns>
-        private static CliRunResult UsageFailure(TextWriter error, string? target, Exception exception)
+        private static async Task<CliRunResult> RunSmsCommandAsync(DeliverabilityCliOptions options, TextWriter output, TextWriter error)
         {
-            string cause = "Cannot read " + target + ": " + exception.Message;
-            Log(error, cause, exception);
-            error.WriteLine(cause);
-            return new CliRunResult(UsageError, cause);
-        }
-
-        /// <summary>Parses the command line.</summary>
-        /// <param name="args">The command line, without the executable name.</param>
-        /// <returns>The parsed options. An invalid argument throws.</returns>
-        /// <exception cref="ArgumentException">A command or value is missing, unknown, repeated where it cannot be, or out of range.</exception>
-        internal static DeliverabilityCliOptions Parse(string[] args)
-        {
-            DeliverabilityCliOptions options = new DeliverabilityCliOptions();
-            for (int i = 0; i < args.Length; i++)
+            DeliverabilityReport report;
+            try
             {
-                string argument = args[i];
-                switch (argument)
-                {
-                    case "-h":
-                    case "--help":
-                        options.Help = true;
-                        break;
-                    case "--version":
-                        options.Version = true;
-                        break;
-                    case "check":
-                        SetCommand(options, CliCommand.Check, argument);
-                        break;
-                    case "headers":
-                        SetCommand(options, CliCommand.Headers, argument);
-                        break;
-                    case "sms":
-                        SetCommand(options, CliCommand.Sms, argument);
-                        break;
-                    case "--selector":
-                        options.Selectors.Add(Next(args, ref i, argument));
-                        break;
-                    case "--discover-selectors":
-                        options.DiscoverSelectors = true;
-                        break;
-                    case "--sender-ip":
-                        options.SenderIps.Add(Next(args, ref i, argument));
-                        break;
-                    case "--marketing":
-                        SetProfile(options, MessageKind.Marketing, argument);
-                        break;
-                    case "--transactional":
-                        SetProfile(options, MessageKind.Transactional, argument);
-                        break;
-                    case "--bulk":
-                        options.Bulk = true;
-                        break;
-                    case "--spam-rate":
-                        options.SpamRatePercent = ParseSpamRate(Next(args, ref i, argument));
-                        break;
-                    case "--nameserver":
-                        options.Nameservers.Add(Next(args, ref i, argument));
-                        break;
-                    case "--timeout":
-                        options.TimeoutMs = ParseTimeout(Next(args, ref i, argument));
-                        break;
-                    case "--json":
-                        options.Json = true;
-                        break;
-                    case "--fail-under":
-                        options.FailUnder = ParseScore(Next(args, ref i, argument));
-                        break;
-                    case "-":
-                        if (options.Target != null)
-                        {
-                            throw new ArgumentException("Only one target can be given at a time.");
-                        }
-                        options.Target = argument;
-                        break;
-                    default:
-                        if (argument.StartsWith("-", StringComparison.Ordinal))
-                        {
-                            throw new ArgumentException("Unknown option: " + argument + ".");
-                        }
-                        if (options.Target != null)
-                        {
-                            throw new ArgumentException("Only one target can be given at a time.");
-                        }
-                        options.Target = argument;
-                        break;
-                }
+                report = await RunSmsAsync(options).ConfigureAwait(false);
             }
-
-            if (options.Help || options.Version)
+            catch (IOException exception)
             {
-                return options;
+                return await LogUsageFailureAsync(error, options.Target, exception).ConfigureAwait(false);
             }
-            if (options.Command == CliCommand.None)
+            catch (UnauthorizedAccessException exception)
             {
-                throw new ArgumentException("A command is required.");
+                return await LogUsageFailureAsync(error, options.Target, exception).ConfigureAwait(false);
             }
-            if (options.Target == null)
+            catch (ArgumentException exception)
             {
-                if (options.Command == CliCommand.Check)
-                {
-                    throw new ArgumentException("A domain is required.");
-                }
-                if (options.Command == CliCommand.Headers)
-                {
-                    throw new ArgumentException("A header file or - is required.");
-                }
-                throw new ArgumentException("A registration file is required.");
+                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                return new CliRunResult(UsageError, exception.Message);
             }
-
-            bool checkOnly = options.Selectors.Count > 0
-                || options.DiscoverSelectors
-                || options.SenderIps.Count > 0
-                || options.Bulk
-                || options.SpamRatePercent != null
-                || options.FailUnder != null;
-            if (options.Command != CliCommand.Check && checkOnly)
+            catch (JsonException exception)
             {
-                throw new ArgumentException("The DKIM, sender, bulk, --spam-rate and --fail-under options apply only to check.");
+                string cause = "Cannot read " + options.Target + ": " + exception.Message;
+                await LogAsync(error, cause, exception).ConfigureAwait(false);
+                await error.WriteLineAsync(cause).ConfigureAwait(false);
+                return new CliRunResult(UsageError, cause);
             }
-            if (options.Command == CliCommand.Sms && options.ProfileGiven)
-            {
-                throw new ArgumentException("--marketing and --transactional apply only to check and headers.");
-            }
-            if (options.Command == CliCommand.Check)
-            {
-                if (!options.ProfileGiven)
-                {
-                    throw new ArgumentException("check needs --marketing or --transactional.");
-                }
-                if (options.Selectors.Count == 0 && !options.DiscoverSelectors)
-                {
-                    throw new ArgumentException("check needs --selector or --discover-selectors.");
-                }
-            }
-            if (string.Equals(options.Target, "-", StringComparison.Ordinal) && options.Command != CliCommand.Headers)
-            {
-                throw new ArgumentException("- reads standard input for headers only.");
-            }
-            if (options.Command == CliCommand.Headers && options.Profile == MessageKind.None)
-            {
-                options.Profile = MessageKind.Marketing;
-            }
-            return options;
+            return await WriteReportAsync(options, output, report).ConfigureAwait(false);
         }
 
         /// <summary>Sets the command, rejecting a second one.</summary>
@@ -694,9 +871,8 @@ namespace AnointedAutomation.Deliverability.Cli
         /// <summary>Sets the sender profile, rejecting the other one.</summary>
         /// <param name="options">The parsed options.</param>
         /// <param name="profile">Marketing or transactional.</param>
-        /// <param name="argument">The option that named it.</param>
         /// <exception cref="ArgumentException">A profile was already given.</exception>
-        private static void SetProfile(DeliverabilityCliOptions options, MessageKind profile, string argument)
+        private static void SetProfile(DeliverabilityCliOptions options, MessageKind profile)
         {
             if (options.ProfileGiven && options.Profile != profile)
             {
@@ -706,222 +882,17 @@ namespace AnointedAutomation.Deliverability.Cli
             options.ProfileGiven = true;
         }
 
-        /// <summary>Reads the value of an option.</summary>
-        /// <param name="args">The command line.</param>
-        /// <param name="index">The option's index; advanced past the value.</param>
-        /// <param name="option">The option name, for the message.</param>
-        /// <returns>The value.</returns>
-        /// <exception cref="ArgumentException">The option has no value.</exception>
-        private static string Next(string[] args, ref int index, string option)
+        private static void SetTarget(DeliverabilityCliOptions options, string argument)
         {
-            if (index + 1 >= args.Length)
+            if (!string.Equals(argument, "-", StringComparison.Ordinal) && argument.StartsWith("-", StringComparison.Ordinal))
             {
-                throw new ArgumentException(option + " needs a value.");
+                throw new ArgumentException("Unknown option: " + argument + ".");
             }
-            index++;
-            return args[index];
-        }
-
-        /// <summary>Reads <c>--fail-under</c>.</summary>
-        /// <param name="value">The value.</param>
-        /// <returns>The score.</returns>
-        /// <exception cref="ArgumentException">The value is not a whole number from 0 to 100.</exception>
-        private static int ParseScore(string value)
-        {
-            int score;
-            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out score) || score < 0 || score > 100)
+            if (options.Target != null)
             {
-                throw new ArgumentException("--fail-under needs a score from 0 to 100.");
+                throw new ArgumentException("Only one target can be given at a time.");
             }
-            return score;
-        }
-
-        /// <summary>Reads <c>--spam-rate</c>.</summary>
-        /// <param name="value">The value.</param>
-        /// <returns>The rate in percent.</returns>
-        /// <exception cref="ArgumentException">The value is not a number from 0 to 100.</exception>
-        private static decimal ParseSpamRate(string value)
-        {
-            decimal rate;
-            if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out rate) || rate < 0 || rate > 100)
-            {
-                throw new ArgumentException("--spam-rate needs a number from 0 to 100.");
-            }
-            return rate;
-        }
-
-        /// <summary>Reads <c>--timeout</c>.</summary>
-        /// <param name="value">The value.</param>
-        /// <returns>The timeout in milliseconds.</returns>
-        /// <exception cref="ArgumentException">The value is not a whole number above zero.</exception>
-        private static int ParseTimeout(string value)
-        {
-            int timeout;
-            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out timeout) || timeout <= 0)
-            {
-                throw new ArgumentException("--timeout needs a whole number of milliseconds above 0.");
-            }
-            return timeout;
-        }
-
-        /// <summary>Writes the readable report.</summary>
-        /// <param name="options">The parsed command line.</param>
-        /// <param name="score">The score for a <c>check</c> run, or null for the headers and sms commands.</param>
-        /// <param name="findings">The findings, already sorted.</param>
-        /// <returns>The text, ending in one newline.</returns>
-        internal static string RenderText(
-            DeliverabilityCliOptions options,
-            int? score,
-            IReadOnlyList<DeliverabilityFinding> findings)
-        {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
-            if (findings == null)
-            {
-                throw new ArgumentNullException(nameof(findings));
-            }
-
-            StringBuilder text = new StringBuilder();
-            if (score != null)
-            {
-                text.Append("Sender profile: bulk=");
-                text.Append(options.Bulk ? "true" : "false");
-                text.Append(", ");
-                text.Append(options.Profile == MessageKind.Transactional ? "transactional" : "marketing");
-                text.Append('\n');
-                text.Append("Score: ");
-                text.Append(score.Value.ToString(CultureInfo.InvariantCulture));
-                text.Append("/100\n");
-            }
-
-            if (findings.Count > 0 && score != null)
-            {
-                text.Append('\n');
-            }
-            for (int i = 0; i < findings.Count; i++)
-            {
-                DeliverabilityFinding finding = findings[i];
-                text.Append(SeverityText(finding.Severity));
-                text.Append(' ');
-                text.Append(finding.Code);
-                text.Append(": ");
-                text.Append(finding.Message);
-                text.Append('\n');
-                text.Append(" Fix: ");
-                text.Append(Fix(finding.Code));
-                text.Append('\n');
-                text.Append(" See: ");
-                text.Append(finding.DocUrl);
-                text.Append('\n');
-                if (i + 1 < findings.Count)
-                {
-                    text.Append('\n');
-                }
-            }
-            return text.ToString();
-        }
-
-        /// <summary>Writes the JSON report.</summary>
-        /// <param name="options">The parsed command line.</param>
-        /// <param name="score">The score for a <c>check</c> run, or null for the headers and sms commands.</param>
-        /// <param name="findings">The findings, already sorted.</param>
-        /// <param name="errorCount">Number of error findings.</param>
-        /// <param name="warningCount">Number of warning findings.</param>
-        /// <param name="infoCount">Number of info findings.</param>
-        /// <returns>The JSON text, without a final newline.</returns>
-        internal static string RenderJson(
-            DeliverabilityCliOptions options,
-            int? score,
-            IReadOnlyList<DeliverabilityFinding> findings,
-            int errorCount,
-            int warningCount,
-            int infoCount)
-        {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
-            if (findings == null)
-            {
-                throw new ArgumentNullException(nameof(findings));
-            }
-
-            using (MemoryStream stream = new MemoryStream())
-            {
-                using (Utf8JsonWriter writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
-                {
-                    writer.WriteStartObject();
-                    writer.WriteString("command", CommandText(options.Command));
-                    writer.WriteString("target", options.Target);
-                    if (score != null)
-                    {
-                        writer.WriteNumber("score", score.Value);
-                    }
-                    writer.WriteBoolean("passed", errorCount == 0);
-                    writer.WriteNumber("errorCount", errorCount);
-                    writer.WriteNumber("warningCount", warningCount);
-                    writer.WriteNumber("infoCount", infoCount);
-                    writer.WriteStartArray("findings");
-                    for (int i = 0; i < findings.Count; i++)
-                    {
-                        DeliverabilityFinding finding = findings[i];
-                        writer.WriteStartObject();
-                        writer.WriteString("code", finding.Code);
-                        writer.WriteString("severity", SeverityName(finding.Severity));
-                        writer.WriteString("message", finding.Message);
-                        writer.WriteString("evidence", finding.Evidence);
-                        writer.WriteString("docUrl", finding.DocUrl);
-                        writer.WriteEndObject();
-                    }
-                    writer.WriteEndArray();
-                    writer.WriteEndObject();
-                }
-                return Encoding.UTF8.GetString(stream.ToArray());
-            }
-        }
-
-        /// <summary>
-        /// Turns the counts into the 0 to 100 score the tool prints: 100 points, less 20 per error and 5 per warning,
-        /// never below zero. An info finding changes nothing, because it is worth knowing and not a problem.
-        /// </summary>
-        /// <param name="errorCount">Number of error findings.</param>
-        /// <param name="warningCount">Number of warning findings.</param>
-        /// <returns>The score from 0 to 100.</returns>
-        internal static int Score(int errorCount, int warningCount)
-        {
-            int score = StartScore - (errorCount * ErrorPenalty) - (warningCount * WarningPenalty);
-            return score < 0 ? 0 : score;
-        }
-
-        /// <summary>Gives the one sentence fix for a finding code.</summary>
-        /// <param name="code">The finding code.</param>
-        /// <returns>The fix sentence.</returns>
-        internal static string Fix(string code)
-        {
-            string? fix;
-            if (Fixes.TryGetValue(code, out fix) && fix != null)
-            {
-                return fix;
-            }
-            return DefaultFix;
-        }
-
-        /// <summary>Gives the upper-case severity of the text output.</summary>
-        /// <param name="severity">The severity.</param>
-        /// <returns>ERROR, WARNING or INFO.</returns>
-        private static string SeverityText(DeliverabilitySeverity severity)
-        {
-            if (severity == DeliverabilitySeverity.Error)
-            {
-                return "ERROR";
-            }
-            if (severity == DeliverabilitySeverity.Warning)
-            {
-                return "WARNING";
-            }
-            return "INFO";
+            options.Target = argument;
         }
 
         /// <summary>Gives the lower-case severity of the JSON output.</summary>
@@ -940,39 +911,73 @@ namespace AnointedAutomation.Deliverability.Cli
             return "info";
         }
 
-        /// <summary>Gives the JSON command name.</summary>
-        /// <param name="command">The command.</param>
-        /// <returns>check, headers or sms.</returns>
-        private static string CommandText(CliCommand command)
+        /// <summary>Gives the upper-case severity of the text output.</summary>
+        /// <param name="severity">The severity.</param>
+        /// <returns>ERROR, WARNING or INFO.</returns>
+        private static string SeverityText(DeliverabilitySeverity severity)
         {
-            if (command == CliCommand.Check)
+            if (severity == DeliverabilitySeverity.Error)
             {
-                return "check";
+                return "ERROR";
             }
-            if (command == CliCommand.Headers)
+            if (severity == DeliverabilitySeverity.Warning)
             {
-                return "headers";
+                return "WARNING";
             }
-            return "sms";
+            return "INFO";
         }
 
-        /// <summary>Logs the handled error at Warning through AnointedAutomation.Logging, then writes the same line for the user.</summary>
-        /// <param name="error">Standard error.</param>
-        /// <param name="message">The message.</param>
-        private static void Log(TextWriter error, string message)
+        private static void ValidateCheckOptions(DeliverabilityCliOptions options)
         {
-            LogMessage.Warning(message);
-            error.WriteLine("warning: " + message);
+            if (options.Command == CliCommand.Sms && options.ProfileGiven)
+            {
+                throw new ArgumentException("--marketing and --transactional apply only to check and headers.");
+            }
+            if (options.Command == CliCommand.Check)
+            {
+                if (!options.ProfileGiven)
+                {
+                    throw new ArgumentException("check needs --marketing or --transactional.");
+                }
+                if (options.Selectors.Count == 0 && !options.DiscoverSelectors)
+                {
+                    throw new ArgumentException("check needs --selector or --discover-selectors.");
+                }
+            }
         }
 
-        /// <summary>Logs the handled error and the exception behind it at Warning, then writes the line for the user.</summary>
-        /// <param name="error">Standard error.</param>
-        /// <param name="message">The message.</param>
-        /// <param name="exception">The cause the log keeps.</param>
-        private static void Log(TextWriter error, string message, Exception exception)
+        private static void ValidateCommand(DeliverabilityCliOptions options)
         {
-            LogMessage.Warning(message, exception);
-            error.WriteLine("warning: " + message);
+            if (options.Command == CliCommand.None)
+            {
+                throw new ArgumentException(CommandRequired);
+            }
+            if (options.Target == null)
+            {
+                if (options.Command == CliCommand.Check)
+                {
+                    throw new ArgumentException("A domain is required.");
+                }
+                if (options.Command == CliCommand.Headers)
+                {
+                    throw new ArgumentException("A header file or - is required.");
+                }
+                throw new ArgumentException("A registration file is required.");
+            }
+        }
+
+        private static void ValidateMode(DeliverabilityCliOptions options)
+        {
+            bool checkOnly = options.Selectors.Count > 0
+                || options.DiscoverSelectors
+                || options.SenderIps.Count > 0
+                || options.Bulk
+                || options.SpamRatePercent != null
+                || options.FailUnder != null;
+            if (options.Command != CliCommand.Check && checkOnly)
+            {
+                throw new ArgumentException("The DKIM, sender, bulk, --spam-rate and --fail-under options apply only to check.");
+            }
         }
 
         /// <summary>Gives the tool version.</summary>
@@ -988,6 +993,50 @@ namespace AnointedAutomation.Deliverability.Cli
             string version = attribute.InformationalVersion;
             int plus = version.IndexOf('+');
             return plus < 0 ? version : version.Substring(0, plus);
+        }
+
+        private static async Task<CliRunResult> WriteReportAsync(DeliverabilityCliOptions options, TextWriter output, DeliverabilityReport report)
+        {
+            IReadOnlyList<DeliverabilityFinding> findings = report.Findings;
+            int errorCount = report.ErrorCount;
+            int warningCount = report.WarningCount;
+            int infoCount = report.InfoCount;
+            int score = Score(errorCount, warningCount);
+
+            if (options.Json)
+            {
+                // One final line feed on every platform, so the report reads the same way everywhere.
+                await output.WriteAsync(RenderJson(options, options.Command == CliCommand.Check ? score : (int?)null, findings, errorCount, warningCount, infoCount)).ConfigureAwait(false);
+                await output.WriteAsync('\n').ConfigureAwait(false);
+            }
+            else
+            {
+                await output.WriteAsync(RenderText(options, options.Command == CliCommand.Check ? score : (int?)null, findings)).ConfigureAwait(false);
+            }
+
+            bool passed = errorCount == 0;
+            if (options.Command == CliCommand.Check && options.FailUnder != null && score < options.FailUnder.Value)
+            {
+                passed = false;
+            }
+            return new CliRunResult(passed ? Passed : Failed, null);
+        }
+
+        private static async Task<CliRunResult> WriteVersionAsync(TextWriter output, TextWriter error)
+        {
+            string version;
+            try
+            {
+                version = Version();
+            }
+            catch (InvalidOperationException exception)
+            {
+                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                return new CliRunResult(Failed, exception.Message);
+            }
+            await output.WriteLineAsync(version).ConfigureAwait(false);
+            return new CliRunResult(Passed, null);
         }
     }
 }

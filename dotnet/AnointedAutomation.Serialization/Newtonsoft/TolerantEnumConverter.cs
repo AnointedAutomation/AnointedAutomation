@@ -40,40 +40,6 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             return underlying.IsEnum;
         }
 
-        /// <inheritdoc />
-        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
-        {
-            // A non-nullable enum is its own underlying type; only Nullable<T> unwraps, and that is also what decides
-            // the "unknown" answer below (null for T?, default(T) for T).
-            Type? nullableUnderlying = Nullable.GetUnderlyingType(objectType);
-            bool isNullable = nullableUnderlying != null;
-            Type enumType = objectType;
-            if (nullableUnderlying != null)
-            {
-                enumType = nullableUnderlying;
-            }
-
-            object? parsed = TryRead(reader, enumType);
-            if (parsed != null)
-            {
-                return parsed;
-            }
-
-            return isNullable ? null : Activator.CreateInstance(enumType);
-        }
-
-        /// <inheritdoc />
-        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
-        {
-            if (value == null)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteValue(ToWire((Enum)value));
-        }
-
         /// <summary>The value parsed from <paramref name="text"/> per the read rules, or null when unknown.</summary>
         public static object? Parse(Type enumType, string? text)
         {
@@ -108,6 +74,28 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             return parsed == null ? (T?)null : (T)parsed;
         }
 
+        /// <inheritdoc />
+        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
+        {
+            // A non-nullable enum is its own underlying type; only Nullable<T> unwraps, and that is also what decides
+            // the "unknown" answer below (null for T?, default(T) for T).
+            Type? nullableUnderlying = Nullable.GetUnderlyingType(objectType);
+            bool isNullable = nullableUnderlying != null;
+            Type enumType = objectType;
+            if (nullableUnderlying != null)
+            {
+                enumType = nullableUnderlying;
+            }
+
+            object? parsed = TryRead(reader, enumType);
+            if (parsed != null)
+            {
+                return parsed;
+            }
+
+            return isNullable ? null : Activator.CreateInstance(enumType);
+        }
+
         /// <summary>The wire string for <paramref name="value"/>: its [EnumMember] value when present, otherwise its name.</summary>
         public static string ToWire(Enum value)
         {
@@ -117,12 +105,43 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             }
 
             EnumMap map = Maps.GetOrAdd(value.GetType(), BuildMap);
-            if (map.ToWire.TryGetValue(value, out string? wire))
+            if (map.WireNames.TryGetValue(value, out string? wire))
             {
                 return wire;
             }
 
             return value.ToString();
+        }
+
+        /// <inheritdoc />
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
+        {
+            if (value == null)
+            {
+                writer.WriteNull();
+                return;
+            }
+
+            writer.WriteValue(ToWire((Enum)value));
+        }
+
+        private static EnumMap BuildMap(Type enumType)
+        {
+            EnumMap map = new EnumMap();
+            foreach (FieldInfo field in enumType.GetFields(BindingFlags.Public | BindingFlags.Static))
+            {
+                object value = field.GetValue(null) ?? throw new InvalidOperationException($"Enum field {enumType.FullName}.{field.Name} has no value.");
+                EnumMemberAttribute? member = field.GetCustomAttribute<EnumMemberAttribute>();
+                if (member != null && member.Value != null)
+                {
+                    map.ByMember.TryAdd(member.Value, value);
+                    map.WireNames.TryAdd(value, member.Value);
+                }
+
+                map.ByName.TryAdd(field.Name, value);
+            }
+
+            return map;
         }
 
         private static object? TryRead(JsonReader reader, Type enumType)
@@ -139,32 +158,13 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             }
         }
 
-        private static EnumMap BuildMap(Type enumType)
-        {
-            EnumMap map = new EnumMap();
-            foreach (FieldInfo field in enumType.GetFields(BindingFlags.Public | BindingFlags.Static))
-            {
-                object value = field.GetValue(null) ?? throw new InvalidOperationException($"Enum field {enumType.FullName}.{field.Name} has no value.");
-                EnumMemberAttribute? member = field.GetCustomAttribute<EnumMemberAttribute>();
-                if (member != null && member.Value != null)
-                {
-                    map.ByMember.TryAdd(member.Value, value);
-                    map.ToWire.TryAdd(value, member.Value);
-                }
-
-                map.ByName.TryAdd(field.Name, value);
-            }
-
-            return map;
-        }
-
         private sealed class EnumMap
         {
             public Dictionary<string, object> ByMember { get; } = new Dictionary<string, object>(StringComparer.Ordinal);
 
             public Dictionary<string, object> ByName { get; } = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
 
-            public Dictionary<object, string> ToWire { get; } = new Dictionary<object, string>();
+            public Dictionary<object, string> WireNames { get; } = new Dictionary<object, string>();
         }
     }
 }

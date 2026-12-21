@@ -13,6 +13,15 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
 {
     public class CanonReasonerTests
     {
+
+        [Fact]
+        public async Task Ask_Cancelled_Throws()
+        {
+            using var source = new CancellationTokenSource();
+            await source.CancelAsync();
+            await Assert.ThrowsAsync<OperationCanceledException>(
+                () => CanonKit.Reasoner().Ask(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Love), source.Token));
+        }
         [Fact]
         public async Task Ask_EstablishedAnswer_HasFullConfidenceScriptureAndCanonProvenance()
         {
@@ -39,6 +48,17 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
         }
 
         [Fact]
+        public void Constructor_RejectsNullsAndDuplicateRuleIds()
+        {
+            var clock = new CanonKit.FixedClock(CanonKit.Now);
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(NullArgument.Of<TimeProvider>()); });
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(NullArgument.Of<CanonFacts>(), CanonRules.Default, clock); });
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(CanonFacts.Canon, NullArgument.Of<IReadOnlyList<ICanonRule>>(), clock); });
+            Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { new WitnessRule(), new WitnessRule() }, clock));
+            Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { NullArgument.Of<ICanonRule>() }, clock));
+        }
+
+        [Fact]
         public void Decide_ClassifiesASinByCategoryCoarseSinAndGroundingVice()
         {
             var answer = CanonKit.Reasoner().Decide(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Mercy));
@@ -46,6 +66,67 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
             Assert.Equal(
                 new[] { CanonFacts.Category(SinCategory.AngerAndViolence), CanonFacts.CoarseSin(AnointedAutomation.Enums.Sin.Murder), CanonKit.Murder },
                 answer.Classification);
+        }
+
+        [Fact]
+        public void Decide_EstablishedWithoutCanonFacts_Throws()
+        {
+            var reasoner = new CanonReasoner(
+                CanonFacts.Canon,
+                new ICanonRule[] { new StubRule("stub.ungrounded", TruthValue.False, false) },
+                new CanonKit.FixedClock(CanonKit.Now));
+            Assert.Throws<InvalidOperationException>(() => reasoner.Decide(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Love)));
+        }
+
+        [Fact]
+        public void Decide_NullQuery_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => { CanonKit.Reasoner().Decide(NullArgument.Of<Query>()); });
+        }
+
+        [Fact]
+        public void Decide_RelationWithNoRule_IsUnknown()
+        {
+            Assert.Equal(TruthValue.Unknown, CanonKit.Reasoner().Decide(CanonKit.Ask(CanonKit.Abortion, RelationKind.HasGravity, CanonKit.Love)).Truth);
+        }
+
+        [Fact]
+        public void Decide_RulesThatAgree_TakeTheFirst()
+        {
+            var reasoner = new CanonReasoner(
+                CanonFacts.Canon,
+                new ICanonRule[] { new StubRule("stub.first", TruthValue.True, true), new StubRule("stub.second", TruthValue.True, true) },
+                new CanonKit.FixedClock(CanonKit.Now));
+            Assert.Equal("stub.first", reasoner.Decide(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Love)).Provenance.RuleOrPromptId);
+        }
+
+        [Fact]
+        public void Decide_RulesThatDisagree_IsACanonContradiction()
+        {
+            var reasoner = new CanonReasoner(
+                CanonFacts.Canon,
+                new ICanonRule[] { new StubRule("stub.true", TruthValue.True, true), new StubRule("stub.false", TruthValue.False, true) },
+                new CanonKit.FixedClock(CanonKit.Now));
+            Assert.Throws<InvalidOperationException>(() => reasoner.Decide(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Love)));
+        }
+
+        [Fact]
+        public void Decide_SubjectOutsideTheCanon_IsUnknown()
+        {
+            var answer = CanonKit.Reasoner().Decide(CanonKit.Ask(new ConceptRef("Nowhere", "Nothing"), RelationKind.Violates, CanonKit.Love));
+            Assert.Equal(TruthValue.Unknown, answer.Truth);
+            Assert.Equal(VerificationStatus.Unverified, answer.Provenance.Status);
+            Assert.Empty(answer.Classification);
+        }
+
+        [Fact]
+        public void Decide_UndefinedTruthValue_Throws()
+        {
+            var reasoner = new CanonReasoner(
+                CanonFacts.Canon,
+                new ICanonRule[] { new StubRule("stub.undefined", (TruthValue)9, true) },
+                new CanonKit.FixedClock(CanonKit.Now));
+            Assert.Throws<InvalidOperationException>(() => reasoner.Decide(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Love)));
         }
 
         [Fact]
@@ -63,91 +144,10 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
             Assert.Equal("I don't know. No scripture fact or rule in the catalog settles this question.", answer.Why.Explanation);
         }
 
-        [Fact]
-        public void Decide_SubjectOutsideTheCanon_IsUnknown()
-        {
-            var answer = CanonKit.Reasoner().Decide(CanonKit.Ask(new ConceptRef("Nowhere", "Nothing"), RelationKind.Violates, CanonKit.Love));
-            Assert.Equal(TruthValue.Unknown, answer.Truth);
-            Assert.Equal(VerificationStatus.Unverified, answer.Provenance.Status);
-            Assert.Empty(answer.Classification);
-        }
-
-        [Fact]
-        public void Decide_RelationWithNoRule_IsUnknown()
-        {
-            Assert.Equal(TruthValue.Unknown, CanonKit.Reasoner().Decide(CanonKit.Ask(CanonKit.Abortion, RelationKind.HasGravity, CanonKit.Love)).Truth);
-        }
-
-        [Fact]
-        public async Task Ask_Cancelled_Throws()
-        {
-            using var source = new CancellationTokenSource();
-            source.Cancel();
-            await Assert.ThrowsAsync<OperationCanceledException>(
-                () => CanonKit.Reasoner().Ask(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Love), source.Token));
-        }
-
-        [Fact]
-        public void Constructor_RejectsNullsAndDuplicateRuleIds()
-        {
-            var clock = new CanonKit.FixedClock(CanonKit.Now);
-            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(NullArgument.Of<TimeProvider>()); });
-            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(NullArgument.Of<CanonFacts>(), CanonRules.Default, clock); });
-            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(CanonFacts.Canon, NullArgument.Of<IReadOnlyList<ICanonRule>>(), clock); });
-            Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { new WitnessRule(), new WitnessRule() }, clock));
-            Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { NullArgument.Of<ICanonRule>() }, clock));
-        }
-
-        [Fact]
-        public void Decide_NullQuery_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => { CanonKit.Reasoner().Decide(NullArgument.Of<Query>()); });
-        }
-
-        [Fact]
-        public void Decide_RulesThatDisagree_IsACanonContradiction()
-        {
-            var reasoner = new CanonReasoner(
-                CanonFacts.Canon,
-                new ICanonRule[] { new StubRule("stub.true", TruthValue.True, true), new StubRule("stub.false", TruthValue.False, true) },
-                new CanonKit.FixedClock(CanonKit.Now));
-            Assert.Throws<InvalidOperationException>(() => reasoner.Decide(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Love)));
-        }
-
-        [Fact]
-        public void Decide_RulesThatAgree_TakeTheFirst()
-        {
-            var reasoner = new CanonReasoner(
-                CanonFacts.Canon,
-                new ICanonRule[] { new StubRule("stub.first", TruthValue.True, true), new StubRule("stub.second", TruthValue.True, true) },
-                new CanonKit.FixedClock(CanonKit.Now));
-            Assert.Equal("stub.first", reasoner.Decide(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Love)).Provenance.RuleOrPromptId);
-        }
-
-        [Fact]
-        public void Decide_EstablishedWithoutCanonFacts_Throws()
-        {
-            var reasoner = new CanonReasoner(
-                CanonFacts.Canon,
-                new ICanonRule[] { new StubRule("stub.ungrounded", TruthValue.False, false) },
-                new CanonKit.FixedClock(CanonKit.Now));
-            Assert.Throws<InvalidOperationException>(() => reasoner.Decide(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Love)));
-        }
-
-        [Fact]
-        public void Decide_UndefinedTruthValue_Throws()
-        {
-            var reasoner = new CanonReasoner(
-                CanonFacts.Canon,
-                new ICanonRule[] { new StubRule("stub.undefined", (TruthValue)9, true) },
-                new CanonKit.FixedClock(CanonKit.Now));
-            Assert.Throws<InvalidOperationException>(() => reasoner.Decide(CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Love)));
-        }
-
         private sealed class StubRule : ICanonRule
         {
-            private readonly TruthValue result;
             private readonly bool grounded;
+            private readonly TruthValue result;
 
             public StubRule(string id, TruthValue result, bool grounded)
             {

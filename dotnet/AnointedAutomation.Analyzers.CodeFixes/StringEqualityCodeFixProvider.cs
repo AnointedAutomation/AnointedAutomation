@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Immutable;
 using System.Composition;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
@@ -72,6 +73,30 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 diagnostic);
         }
 
+        private static ExpressionSyntax CreateEquals(ExpressionSyntax left, ExpressionSyntax right, StringComparison comparison)
+        {
+            ExpressionSyntax comparisonValue = SyntaxFactory.ParseExpression(
+                    "System.StringComparison." + comparison.ToString())
+                .WithAdditionalAnnotations(Simplifier.Annotation);
+
+            SeparatedSyntaxList<ArgumentSyntax> arguments = SyntaxFactory.SeparatedList(
+                new[]
+                {
+                    SyntaxFactory.Argument(left.WithoutTrivia()),
+                    SyntaxFactory.Argument(right.WithoutTrivia()),
+                    SyntaxFactory.Argument(comparisonValue)
+                });
+
+            InvocationExpressionSyntax invocation = SyntaxFactory.InvocationExpression(
+                SyntaxFactory.MemberAccessExpression(
+                    SyntaxKind.SimpleMemberAccessExpression,
+                    SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.StringKeyword)),
+                    SyntaxFactory.IdentifierName("Equals")),
+                SyntaxFactory.ArgumentList(arguments));
+
+            return invocation;
+        }
+
         private static async Task<Document> RewriteAsync(Document document, BinaryExpressionSyntax binary, StringComparison comparison, CancellationToken cancellationToken)
         {
             SyntaxNode? root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
@@ -101,30 +126,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             return document.WithSyntaxRoot(root.ReplaceNode(binary, replacement));
         }
 
-        private static ExpressionSyntax CreateEquals(ExpressionSyntax left, ExpressionSyntax right, StringComparison comparison)
-        {
-            ExpressionSyntax comparisonValue = SyntaxFactory.ParseExpression(
-                    "System.StringComparison." + comparison.ToString())
-                .WithAdditionalAnnotations(Simplifier.Annotation);
-
-            SeparatedSyntaxList<ArgumentSyntax> arguments = SyntaxFactory.SeparatedList(
-                new[]
-                {
-                    SyntaxFactory.Argument(left.WithoutTrivia()),
-                    SyntaxFactory.Argument(right.WithoutTrivia()),
-                    SyntaxFactory.Argument(comparisonValue)
-                });
-
-            InvocationExpressionSyntax invocation = SyntaxFactory.InvocationExpression(
-                SyntaxFactory.MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.StringKeyword)),
-                    SyntaxFactory.IdentifierName("Equals")),
-                SyntaxFactory.ArgumentList(arguments));
-
-            return invocation;
-        }
-
         private static bool TryReadComparison(Document document, SyntaxTree tree, out StringComparison comparison)
         {
             comparison = StringComparison.Ordinal;
@@ -136,16 +137,15 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             }
 
             string trimmed = configured.Trim();
-            foreach (string name in Enum.GetNames(typeof(StringComparison)))
+            string? match = Enum.GetNames(typeof(StringComparison))
+                .FirstOrDefault(name => string.Equals(name, trimmed, StringComparison.OrdinalIgnoreCase));
+            if (string.Equals(match, null, StringComparison.Ordinal))
             {
-                if (string.Equals(name, trimmed, StringComparison.OrdinalIgnoreCase))
-                {
-                    comparison = (StringComparison)Enum.Parse(typeof(StringComparison), name);
-                    return true;
-                }
+                return false;
             }
 
-            return false;
+            comparison = (StringComparison)Enum.Parse(typeof(StringComparison), match);
+            return true;
         }
     }
 }

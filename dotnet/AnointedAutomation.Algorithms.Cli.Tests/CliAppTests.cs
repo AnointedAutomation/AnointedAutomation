@@ -13,28 +13,29 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
     /// </summary>
     public class CliAppTests
     {
+
         /// <summary>
-        /// Proves that <c>list</c> writes one line per algorithm as name, a tab, then the pattern, in catalog order, so a
-        /// script can read the names and a person can see what each one solves.
+        /// Proves that <c>describe topological-sort</c> names the three input parameters with their types and leaves out
+        /// the two out parameters, so the card lists what the caller must pass.
         /// </summary>
         [Fact]
-        public void List_PrintsEveryAlgorithmInNameOrder()
+        public void Describe_TopologicalSort_PrintsInputParameters()
         {
-            CliResult result = Run("list");
+            CliResult result = Run("describe", "topological-sort");
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
-            string[] lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            Assert.Equal(28, lines.Length);
-            Assert.StartsWith("align-down\t", lines[0], StringComparison.Ordinal);
-            for (int i = 0; i < lines.Length; i++)
-            {
-                Assert.Contains("\t", lines[i]);
-            }
-
-            Assert.Contains(
-                "wrap-add\tAnything that wraps around: clocks, compass headings, weekdays, months, ring buffers, rotating schedules.",
-                lines);
+            using JsonDocument card = JsonDocument.Parse(result.Output);
+            JsonElement root = card.RootElement;
+            Assert.Equal("topological-sort", root.GetProperty("name").GetString());
+            JsonElement parameters = root.GetProperty("parameters");
+            Assert.Equal(3, parameters.GetArrayLength());
+            Assert.Equal("nodeCount", parameters[0].GetProperty("name").GetString());
+            Assert.Equal("int", parameters[0].GetProperty("type").GetString());
+            Assert.Equal("edgeFrom", parameters[1].GetProperty("name").GetString());
+            Assert.Equal("int[]", parameters[1].GetProperty("type").GetString());
+            Assert.Equal("edgeTo", parameters[2].GetProperty("name").GetString());
+            Assert.Equal("int[]", parameters[2].GetProperty("type").GetString());
         }
 
         /// <summary>
@@ -67,6 +68,144 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         }
 
         /// <summary>
+        /// Proves that help writes the usage text on stdout and exits 0 for each of its three spellings, so asking how to
+        /// call the tool is never an error.
+        /// </summary>
+        [Fact]
+        public void Help_Exit0_UsageOnStdout()
+        {
+            string[] spellings = new string[] { "help", "--help", "-h" };
+            for (int i = 0; i < spellings.Length; i++)
+            {
+                CliResult result = Run(spellings[i]);
+
+                Assert.Equal(0, result.ExitCode);
+                Assert.Equal(string.Empty, result.Error);
+                Assert.Contains("Usage: anointed-algo list", result.Output);
+                Assert.Contains("Exit codes:", result.Output);
+            }
+        }
+        /// <summary>
+        /// Proves that <c>list</c> writes one line per algorithm as name, a tab, then the pattern, in catalog order, so a
+        /// script can read the names and a person can see what each one solves.
+        /// </summary>
+        [Fact]
+        public void List_PrintsEveryAlgorithmInNameOrder()
+        {
+            CliResult result = Run("list");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(string.Empty, result.Error);
+            string[] lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal(31, lines.Length);
+            Assert.StartsWith("align-down\t", lines[0], StringComparison.Ordinal);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                Assert.Contains("\t", lines[i]);
+            }
+
+            Assert.Contains(
+                "wrap-add\tAnything that wraps around: clocks, compass headings, weekdays, months, ring buffers, rotating schedules.",
+                lines);
+        }
+
+        /// <summary>
+        /// Proves that a call with no command writes the usage text on stderr and exits 2, so the tool never answers a bare
+        /// call with a result or a pass.
+        /// </summary>
+        [Fact]
+        public void NoArgs_Exit2_Usage()
+        {
+            CliResult result = Run();
+
+            Assert.Equal(2, result.ExitCode);
+            Assert.Equal(string.Empty, result.Output);
+            Assert.Contains("Usage: anointed-algo list", result.Error);
+            Assert.Contains("anointed-algo describe <name>", result.Error);
+            Assert.Contains("anointed-algo <name> <args...>", result.Error);
+        }
+
+        /// <summary>
+        /// Proves that a circle of size zero makes the algorithm throw, which the tool reports as one error line and exit 1,
+        /// so a failure inside the algorithm is told apart from a bad call.
+        /// </summary>
+        [Fact]
+        public void Run_AlgorithmThrows_Exit1()
+        {
+            CliResult result = Run("wrap-add", "11", "3", "0");
+
+            Assert.Equal(1, result.ExitCode);
+            Assert.Equal(string.Empty, result.Output);
+            Assert.StartsWith("error: The circle size must be greater than zero", result.Error, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Proves that a word where a number belongs names the parameter that refused it, and exits 2, so the caller knows
+        /// which argument to fix.
+        /// </summary>
+        [Fact]
+        public void Run_NotANumber_Exit2_NamesParameter()
+        {
+            CliResult result = Run("wrap-add", "11", "three", "12");
+
+            Assert.Equal(2, result.ExitCode);
+            Assert.Equal(string.Empty, result.Output);
+            Assert.Equal("argument 'step' must be long: got 'three'\n", result.Error);
+        }
+
+        /// <summary>
+        /// Proves that the documented topological-sort example runs: the arrays cross as inputs, the return value is the
+        /// result, and the out arrays appear under outputs. A cyclic call reports its cycle the same way.
+        /// </summary>
+        [Fact]
+        public void Run_TopologicalSort_PrintsResultAndOutputs()
+        {
+            CliResult acyclic = Run("topological-sort", "3", "[0,0]", "[1,2]");
+
+            Assert.Equal(0, acyclic.ExitCode);
+            Assert.Equal(string.Empty, acyclic.Error);
+            using JsonDocument acyclicPayload = JsonDocument.Parse(acyclic.Output);
+            JsonElement acyclicRoot = acyclicPayload.RootElement;
+            Assert.Equal("topological-sort", acyclicRoot.GetProperty("algorithm").GetString());
+            Assert.Equal(3, acyclicRoot.GetProperty("inputs").GetArrayLength());
+            Assert.Equal(3, acyclicRoot.GetProperty("inputs")[0].GetInt32());
+            Assert.True(acyclicRoot.GetProperty("result").GetBoolean());
+            JsonElement order = acyclicRoot.GetProperty("outputs").GetProperty("order");
+            Assert.Equal(3, order.GetArrayLength());
+            Assert.Equal(0, order[0].GetInt32());
+            Assert.Equal(1, order[1].GetInt32());
+            Assert.Equal(2, order[2].GetInt32());
+            Assert.Equal(0, acyclicRoot.GetProperty("outputs").GetProperty("cycle").GetArrayLength());
+
+            CliResult cyclic = Run("topological-sort", "2", "[0,1]", "[1,0]");
+
+            Assert.Equal(0, cyclic.ExitCode);
+            Assert.Equal(string.Empty, cyclic.Error);
+            using JsonDocument cyclicPayload = JsonDocument.Parse(cyclic.Output);
+            JsonElement cyclicRoot = cyclicPayload.RootElement;
+            Assert.False(cyclicRoot.GetProperty("result").GetBoolean());
+            Assert.Equal(0, cyclicRoot.GetProperty("outputs").GetProperty("order").GetArrayLength());
+            JsonElement cycle = cyclicRoot.GetProperty("outputs").GetProperty("cycle");
+            Assert.Equal(2, cycle.GetArrayLength());
+            Assert.Equal(0, cycle[0].GetInt32());
+            Assert.Equal(1, cycle[1].GetInt32());
+        }
+
+        /// <summary>
+        /// Proves that an unknown name writes the one line that says how to see the names, on stderr only, and exits 2, so a
+        /// script cannot read a typo as a result.
+        /// </summary>
+        [Fact]
+        public void Run_UnknownName_Exit2_Stderr()
+        {
+            CliResult result = Run("nope");
+
+            Assert.Equal(2, result.ExitCode);
+            Assert.Equal(string.Empty, result.Output);
+            Assert.Equal("unknown algorithm 'nope'; run 'anointed-algo list'\n", result.Error);
+        }
+
+        /// <summary>
         /// Proves that the documented clock example prints one line of JSON with the algorithm, the typed inputs and the
         /// result, so a script computes with the library instead of by hand.
         /// </summary>
@@ -96,20 +235,6 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         }
 
         /// <summary>
-        /// Proves that an unknown name writes the one line that says how to see the names, on stderr only, and exits 2, so a
-        /// script cannot read a typo as a result.
-        /// </summary>
-        [Fact]
-        public void Run_UnknownName_Exit2_Stderr()
-        {
-            CliResult result = Run("nope");
-
-            Assert.Equal(2, result.ExitCode);
-            Assert.Equal(string.Empty, result.Output);
-            Assert.Equal("unknown algorithm 'nope'; run 'anointed-algo list'\n", result.Error);
-        }
-
-        /// <summary>
         /// Proves that too few arguments write how many the algorithm expects and what they are, and exit 2, so the caller
         /// reads the shape of the call instead of guessing.
         /// </summary>
@@ -123,69 +248,6 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Equal(
                 "wrap-add expects 3 args: value (long), step (long, may be negative), size (long > 0)\n",
                 result.Error);
-        }
-
-        /// <summary>
-        /// Proves that a word where a number belongs names the parameter that refused it, and exits 2, so the caller knows
-        /// which argument to fix.
-        /// </summary>
-        [Fact]
-        public void Run_NotANumber_Exit2_NamesParameter()
-        {
-            CliResult result = Run("wrap-add", "11", "three", "12");
-
-            Assert.Equal(2, result.ExitCode);
-            Assert.Equal(string.Empty, result.Output);
-            Assert.Equal("argument 'step' must be long: got 'three'\n", result.Error);
-        }
-
-        /// <summary>
-        /// Proves that a circle of size zero makes the algorithm throw, which the tool reports as one error line and exit 1,
-        /// so a failure inside the algorithm is told apart from a bad call.
-        /// </summary>
-        [Fact]
-        public void Run_AlgorithmThrows_Exit1()
-        {
-            CliResult result = Run("wrap-add", "11", "3", "0");
-
-            Assert.Equal(1, result.ExitCode);
-            Assert.Equal(string.Empty, result.Output);
-            Assert.StartsWith("error: The circle size must be greater than zero", result.Error, StringComparison.Ordinal);
-        }
-
-        /// <summary>
-        /// Proves that a call with no command writes the usage text on stderr and exits 2, so the tool never answers a bare
-        /// call with a result or a pass.
-        /// </summary>
-        [Fact]
-        public void NoArgs_Exit2_Usage()
-        {
-            CliResult result = Run();
-
-            Assert.Equal(2, result.ExitCode);
-            Assert.Equal(string.Empty, result.Output);
-            Assert.Contains("Usage: anointed-algo list", result.Error);
-            Assert.Contains("anointed-algo describe <name>", result.Error);
-            Assert.Contains("anointed-algo <name> <args...>", result.Error);
-        }
-
-        /// <summary>
-        /// Proves that help writes the usage text on stdout and exits 0 for each of its three spellings, so asking how to
-        /// call the tool is never an error.
-        /// </summary>
-        [Fact]
-        public void Help_Exit0_UsageOnStdout()
-        {
-            string[] spellings = new string[] { "help", "--help", "-h" };
-            for (int i = 0; i < spellings.Length; i++)
-            {
-                CliResult result = Run(spellings[i]);
-
-                Assert.Equal(0, result.ExitCode);
-                Assert.Equal(string.Empty, result.Error);
-                Assert.Contains("Usage: anointed-algo list", result.Output);
-                Assert.Contains("Exit codes:", result.Output);
-            }
         }
 
         /// <summary>
@@ -220,14 +282,14 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
                 Error = error;
             }
 
+            /// <summary>Gets what stderr received.</summary>
+            internal string Error { get; }
+
             /// <summary>Gets the exit code.</summary>
             internal int ExitCode { get; }
 
             /// <summary>Gets what stdout received.</summary>
             internal string Output { get; }
-
-            /// <summary>Gets what stderr received.</summary>
-            internal string Error { get; }
         }
     }
 }

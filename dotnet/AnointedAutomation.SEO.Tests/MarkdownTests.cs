@@ -20,6 +20,28 @@ namespace AnointedAutomation.SEO.Tests
             "<p>Read the <a href=\"https://example.com/docs\">docs</a>.</p></main>" +
             "<footer>Built by us</footer><script>alert('x')</script></body></html>";
 
+        /// <summary>An explicit Markdown preference wins; a bare wildcard does not.</summary>
+        [Fact]
+        public void AcceptsMarkdownRespectsQValues()
+        {
+            Assert.True(MarkdownNegotiation.AcceptsMarkdown("text/markdown"));
+            Assert.True(MarkdownNegotiation.AcceptsMarkdown("text/markdown, text/html;q=0.5"));
+            Assert.True(MarkdownNegotiation.AcceptsMarkdown("text/html;q=0.2, text/markdown;q=0.9"));
+            Assert.False(MarkdownNegotiation.AcceptsMarkdown("text/html, text/markdown;q=0.9"));
+            Assert.False(MarkdownNegotiation.AcceptsMarkdown("text/html"));
+            Assert.False(MarkdownNegotiation.AcceptsMarkdown("*/*"));
+            Assert.False(MarkdownNegotiation.AcceptsMarkdown(null));
+            Assert.False(MarkdownNegotiation.AcceptsMarkdown(string.Empty));
+        }
+
+        /// <summary>Null or blank HTML converts to an empty document.</summary>
+        [Fact]
+        public void BlankHtmlConvertsToEmpty()
+        {
+            Assert.Equal(string.Empty, HtmlMarkdownConverter.ToMarkdown(null));
+            Assert.Equal(string.Empty, HtmlMarkdownConverter.ToMarkdown("   "));
+        }
+
         /// <summary>Chrome is dropped while headings, lists, links and tables survive.</summary>
         [Fact]
         public void ConvertsContentAndDropsChrome()
@@ -49,41 +71,25 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Contains("\"@type\":\"Product\"", markdown, StringComparison.Ordinal);
         }
 
-        /// <summary>Null or blank HTML converts to an empty document.</summary>
+        /// <summary>A missing .md page answers 404 instead of falling back to HTML.</summary>
         [Fact]
-        public void BlankHtmlConvertsToEmpty()
+        public void MissingMarkdownPageIsNotFound()
         {
-            Assert.Equal(string.Empty, HtmlMarkdownConverter.ToMarkdown(null));
-            Assert.Equal(string.Empty, HtmlMarkdownConverter.ToMarkdown("   "));
-        }
-
-        /// <summary>An explicit Markdown preference wins; a bare wildcard does not.</summary>
-        [Fact]
-        public void AcceptsMarkdownRespectsQValues()
-        {
-            Assert.True(MarkdownNegotiation.AcceptsMarkdown("text/markdown"));
-            Assert.True(MarkdownNegotiation.AcceptsMarkdown("text/markdown, text/html;q=0.5"));
-            Assert.True(MarkdownNegotiation.AcceptsMarkdown("text/html;q=0.2, text/markdown;q=0.9"));
-            Assert.False(MarkdownNegotiation.AcceptsMarkdown("text/html, text/markdown;q=0.9"));
-            Assert.False(MarkdownNegotiation.AcceptsMarkdown("text/html"));
-            Assert.False(MarkdownNegotiation.AcceptsMarkdown("*/*"));
-            Assert.False(MarkdownNegotiation.AcceptsMarkdown(null));
-            Assert.False(MarkdownNegotiation.AcceptsMarkdown(string.Empty));
-        }
-
-        /// <summary>An Accept: text/markdown request is served as Markdown with Vary: Accept.</summary>
-        [Fact]
-        public void ServesMarkdownForAccept()
-        {
-            MarkdownRequest request = new MarkdownRequest("GET", "/pricing", "text/markdown", path => string.Equals(path, "/pricing", StringComparison.Ordinal) ? Page : null);
+            MarkdownRequest request = new MarkdownRequest("GET", "/missing.md", null, path => null);
 
             MarkdownResponse response = MarkdownNegotiation.Handle(request);
 
             Assert.True(response.handled);
-            Assert.Equal(200, response.statusCode);
-            Assert.Equal(MarkdownNegotiation.MarkdownContentType, response.ContentType);
-            Assert.Equal("Accept", response.Vary);
-            Assert.Contains("# Simple pricing", response.Body, StringComparison.Ordinal);
+            Assert.Equal(404, response.statusCode);
+        }
+
+        /// <summary>Paths are normalized before the provider sees them.</summary>
+        [Fact]
+        public void NormalizesPaths()
+        {
+            Assert.Equal("/", MarkdownNegotiation.NormalizePath(""));
+            Assert.Equal("/pricing", MarkdownNegotiation.NormalizePath("pricing?x=1"));
+            Assert.Equal("/pricing.md", MarkdownNegotiation.NormalizePath("/pricing.md#top"));
         }
 
         /// <summary>Without a Markdown preference the HTML pipeline continues.</summary>
@@ -97,6 +103,18 @@ namespace AnointedAutomation.SEO.Tests
             Assert.False(response.handled);
             Assert.Equal(string.Empty, response.Body);
             Assert.Equal("Accept", response.Vary);
+        }
+
+        /// <summary>Only GET and HEAD are served.</summary>
+        [Fact]
+        public void RejectsOtherMethods()
+        {
+            MarkdownRequest request = new MarkdownRequest("POST", "/pricing", "text/markdown", path => Page);
+
+            MarkdownResponse response = MarkdownNegotiation.Handle(request);
+
+            Assert.True(response.handled);
+            Assert.Equal(405, response.statusCode);
         }
 
         /// <summary>The .md URL serves Markdown for the page without the suffix, ignoring the query string.</summary>
@@ -118,37 +136,19 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Contains("# Simple pricing", response.Body, StringComparison.Ordinal);
         }
 
-        /// <summary>A missing .md page answers 404 instead of falling back to HTML.</summary>
+        /// <summary>An Accept: text/markdown request is served as Markdown with Vary: Accept.</summary>
         [Fact]
-        public void MissingMarkdownPageIsNotFound()
+        public void ServesMarkdownForAccept()
         {
-            MarkdownRequest request = new MarkdownRequest("GET", "/missing.md", null, path => null);
+            MarkdownRequest request = new MarkdownRequest("GET", "/pricing", "text/markdown", path => string.Equals(path, "/pricing", StringComparison.Ordinal) ? Page : null);
 
             MarkdownResponse response = MarkdownNegotiation.Handle(request);
 
             Assert.True(response.handled);
-            Assert.Equal(404, response.statusCode);
-        }
-
-        /// <summary>Only GET and HEAD are served.</summary>
-        [Fact]
-        public void RejectsOtherMethods()
-        {
-            MarkdownRequest request = new MarkdownRequest("POST", "/pricing", "text/markdown", path => Page);
-
-            MarkdownResponse response = MarkdownNegotiation.Handle(request);
-
-            Assert.True(response.handled);
-            Assert.Equal(405, response.statusCode);
-        }
-
-        /// <summary>Paths are normalized before the provider sees them.</summary>
-        [Fact]
-        public void NormalizesPaths()
-        {
-            Assert.Equal("/", MarkdownNegotiation.NormalizePath(""));
-            Assert.Equal("/pricing", MarkdownNegotiation.NormalizePath("pricing?x=1"));
-            Assert.Equal("/pricing.md", MarkdownNegotiation.NormalizePath("/pricing.md#top"));
+            Assert.Equal(200, response.statusCode);
+            Assert.Equal(MarkdownNegotiation.MarkdownContentType, response.ContentType);
+            Assert.Equal("Accept", response.Vary);
+            Assert.Contains("# Simple pricing", response.Body, StringComparison.Ordinal);
         }
     }
 }

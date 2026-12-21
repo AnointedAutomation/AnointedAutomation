@@ -16,6 +16,80 @@ namespace AnointedAutomation.Algorithms.Binary
         private const int LargestPowerOfTwo = 1 << 30;
 
         /// <summary>
+        /// Rounds a value down to the previous multiple of an alignment, as the fork's
+        /// <c>MathUtil.AlignDown(int, int)</c> does, except that a non-power-of-two alignment is refused.
+        /// </summary>
+        /// <param name="value">The value to align; a multiple of the alignment stays as it is.</param>
+        /// <param name="alignment">The alignment: a power of two greater than zero.</param>
+        /// <returns>The largest multiple of <paramref name="alignment"/> that is at most <paramref name="value"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">The alignment is not a power of two greater than zero.</exception>
+        /// <example>A page of thirteen bytes rounded down to eight: <c>AlignDown(13, 8)</c> returns 8.</example>
+        [Algorithm(
+            "align-down",
+            "Round down to a multiple of an alignment: memory alignment, page sizes, batch sizes.",
+            "value (int), alignment (int > 0, a power of two)",
+            "int, a multiple of alignment at most value",
+            "align-down 13 8 => 8")]
+        public static int AlignDown(int value, int alignment)
+        {
+            int mask = InputGuard.AlignmentMask(alignment);
+            return (int)((long)value & ~(long)mask);
+        }
+
+        /// <summary>
+        /// Rounds a value up to the next multiple of an alignment, as the fork's
+        /// <c>MathUtil.AlignUp(int, int)</c> does, except that a non-power-of-two alignment and a result that does not
+        /// fit an int are refused.
+        /// </summary>
+        /// <param name="value">The value to align; a multiple of the alignment stays as it is.</param>
+        /// <param name="alignment">The alignment: a power of two greater than zero.</param>
+        /// <returns>The smallest multiple of <paramref name="alignment"/> that is at least <paramref name="value"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// The alignment is not a power of two greater than zero, or the aligned value does not fit an int.
+        /// </exception>
+        /// <example>A page of thirteen bytes rounded to eight: <c>AlignUp(13, 8)</c> returns 16.</example>
+        [Algorithm(
+            "align-up",
+            "Round up to a multiple of an alignment: memory alignment, page sizes, batch sizes.",
+            "value (int), alignment (int > 0, a power of two)",
+            "int, a multiple of alignment at least value",
+            "align-up 13 8 => 16")]
+        public static int AlignUp(int value, int alignment)
+        {
+            int mask = InputGuard.AlignmentMask(alignment);
+            long aligned = ((long)value + mask) & ~(long)mask;
+            if (aligned > int.MaxValue || aligned < int.MinValue)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    "The value cannot be aligned by " + alignment + " within an int.");
+            }
+
+            return (int)aligned;
+        }
+
+        /// <summary>
+        /// Tells whether a value is a multiple of an alignment, as the fork's <c>MathUtil.IsAligned(int, int)</c> does,
+        /// except that a non-power-of-two alignment is refused.
+        /// </summary>
+        /// <param name="value">The value to check.</param>
+        /// <param name="alignment">The alignment: a power of two greater than zero.</param>
+        /// <returns>True when <paramref name="value"/> is a multiple of <paramref name="alignment"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">The alignment is not a power of two greater than zero.</exception>
+        /// <example>A page of sixteen bytes against eight: <c>IsAligned(16, 8)</c> returns true.</example>
+        [Algorithm(
+            "is-aligned",
+            "Check whether a value is a multiple of an alignment: memory alignment, page sizes, batch sizes.",
+            "value (int), alignment (int > 0, a power of two)",
+            "bool",
+            "is-aligned 16 8 => true")]
+        public static bool IsAligned(int value, int alignment)
+        {
+            int mask = InputGuard.AlignmentMask(alignment);
+            return (value & mask) == 0;
+        }
+
+        /// <summary>
         /// Rounds a value up to the next power of two, as the fork's <c>MathUtil.NextPowerOfTwo(int)</c> does, except
         /// that a negative value or one too large to round is refused instead of answered with a wrapped number.
         /// </summary>
@@ -86,80 +160,6 @@ namespace AnointedAutomation.Algorithms.Binary
             }
 
             return result;
-        }
-
-        /// <summary>
-        /// Rounds a value up to the next multiple of an alignment, as the fork's
-        /// <c>MathUtil.AlignUp(int, int)</c> does, except that a non-power-of-two alignment and a result that does not
-        /// fit an int are refused.
-        /// </summary>
-        /// <param name="value">The value to align; a multiple of the alignment stays as it is.</param>
-        /// <param name="alignment">The alignment: a power of two greater than zero.</param>
-        /// <returns>The smallest multiple of <paramref name="alignment"/> that is at least <paramref name="value"/>.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">
-        /// The alignment is not a power of two greater than zero, or the aligned value does not fit an int.
-        /// </exception>
-        /// <example>A page of thirteen bytes rounded to eight: <c>AlignUp(13, 8)</c> returns 16.</example>
-        [Algorithm(
-            "align-up",
-            "Round up to a multiple of an alignment: memory alignment, page sizes, batch sizes.",
-            "value (int), alignment (int > 0, a power of two)",
-            "int, a multiple of alignment at least value",
-            "align-up 13 8 => 16")]
-        public static int AlignUp(int value, int alignment)
-        {
-            int mask = InputGuard.AlignmentMask(alignment);
-            long aligned = ((long)value + mask) & ~(long)mask;
-            if (aligned > int.MaxValue || aligned < int.MinValue)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(value),
-                    "The value cannot be aligned by " + alignment + " within an int.");
-            }
-
-            return (int)aligned;
-        }
-
-        /// <summary>
-        /// Rounds a value down to the previous multiple of an alignment, as the fork's
-        /// <c>MathUtil.AlignDown(int, int)</c> does, except that a non-power-of-two alignment is refused.
-        /// </summary>
-        /// <param name="value">The value to align; a multiple of the alignment stays as it is.</param>
-        /// <param name="alignment">The alignment: a power of two greater than zero.</param>
-        /// <returns>The largest multiple of <paramref name="alignment"/> that is at most <paramref name="value"/>.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">The alignment is not a power of two greater than zero.</exception>
-        /// <example>A page of thirteen bytes rounded down to eight: <c>AlignDown(13, 8)</c> returns 8.</example>
-        [Algorithm(
-            "align-down",
-            "Round down to a multiple of an alignment: memory alignment, page sizes, batch sizes.",
-            "value (int), alignment (int > 0, a power of two)",
-            "int, a multiple of alignment at most value",
-            "align-down 13 8 => 8")]
-        public static int AlignDown(int value, int alignment)
-        {
-            int mask = InputGuard.AlignmentMask(alignment);
-            return (int)((long)value & ~(long)mask);
-        }
-
-        /// <summary>
-        /// Tells whether a value is a multiple of an alignment, as the fork's <c>MathUtil.IsAligned(int, int)</c> does,
-        /// except that a non-power-of-two alignment is refused.
-        /// </summary>
-        /// <param name="value">The value to check.</param>
-        /// <param name="alignment">The alignment: a power of two greater than zero.</param>
-        /// <returns>True when <paramref name="value"/> is a multiple of <paramref name="alignment"/>.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">The alignment is not a power of two greater than zero.</exception>
-        /// <example>A page of sixteen bytes against eight: <c>IsAligned(16, 8)</c> returns true.</example>
-        [Algorithm(
-            "is-aligned",
-            "Check whether a value is a multiple of an alignment: memory alignment, page sizes, batch sizes.",
-            "value (int), alignment (int > 0, a power of two)",
-            "bool",
-            "is-aligned 16 8 => true")]
-        public static bool IsAligned(int value, int alignment)
-        {
-            int mask = InputGuard.AlignmentMask(alignment);
-            return (value & mask) == 0;
         }
     }
 }

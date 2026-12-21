@@ -16,22 +16,44 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
     {
         private const string PageQuery = "query Orders($first: Int!, $after: String) { orders(first: $first, after: $after) { nodes { id } pageInfo { hasNextPage endCursor } } }";
 
-        private static JsonElement Parse(string json)
+        [Fact]
+        public async Task EmptyPage_EndsWalk()
         {
-            using JsonDocument d = JsonDocument.Parse(json);
-            return d.RootElement.Clone();
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"orders\":{\"nodes\":[],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}");
+            Assert.Empty(await Collect(h.Client(), 250));
+            Assert.Single(h.Handler.Requests);
+        }
+        [Fact]
+        public void EnumerateNodes_ValidatesBeforeEnumeration()
+        {
+            Harness harness = new Harness();
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                ShopifyPager.EnumerateNodesAsync(harness.Client(), PageQuery, null, data => data, 0, CancellationToken.None));
+            Assert.Empty(harness.Handler.Requests);
         }
 
-        private static async Task<List<string>> Collect(ShopifyGraphQlClient c, int pageSize, IReadOnlyDictionary<string, object?>? vars = null)
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        [InlineData(251)]
+        public async Task InvalidPageSize_Throws(int size)
         {
-            List<string> ids = new List<string>();
-            await foreach (JsonElement n in ShopifyPager.EnumerateNodesAsync(c, PageQuery, vars, d => d.GetProperty("orders"), pageSize, CancellationToken.None))
-            {
-                string? id = n.GetProperty("id").GetString();
-                Assert.NotNull(id);
-                ids.Add(id);
-            }
-            return ids;
+            Harness h = new Harness();
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Collect(h.Client(), size));
+            Assert.Empty(h.Handler.Requests);
+        }
+
+        [Fact]
+        public async Task MissingData_OrPageInfo_Throws()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"orders\":{\"nodes\":[{\"id\":\"1\"}]}}}");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Collect(h.Client(), 10));
+            Harness h2 = new Harness();
+            h2.Handler.Json(HttpStatusCode.OK, "{\"data\":null}");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Collect(h2.Client(), 10));
         }
 
         [Fact]
@@ -51,37 +73,6 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         }
 
         [Fact]
-        public async Task EmptyPage_EndsWalk()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"orders\":{\"nodes\":[],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}");
-            Assert.Empty(await Collect(h.Client(), 250));
-            Assert.Single(h.Handler.Requests);
-        }
-
-        [Fact]
-        public async Task MissingData_OrPageInfo_Throws()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"orders\":{\"nodes\":[{\"id\":\"1\"}]}}}");
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Collect(h.Client(), 10));
-            Harness h2 = new Harness();
-            h2.Handler.Json(HttpStatusCode.OK, "{\"data\":null}");
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Collect(h2.Client(), 10));
-        }
-
-        [Theory]
-        [InlineData(0)]
-        [InlineData(-1)]
-        [InlineData(251)]
-        public async Task InvalidPageSize_Throws(int size)
-        {
-            Harness h = new Harness();
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Collect(h.Client(), size));
-            Assert.Empty(h.Handler.Requests);
-        }
-
-        [Fact]
         public async Task NullArguments_Throw()
         {
             Harness h = new Harness();
@@ -91,12 +82,12 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             await Assert.ThrowsAsync<ArgumentNullException>(async () =>
             {
                 IAsyncEnumerable<JsonElement> nodes = ShopifyPager.EnumerateNodesAsync(nullArg, PageQuery, null, (Func<JsonElement, JsonElement>)(d => d), 1, CancellationToken.None);
-                await foreach (JsonElement _ in nodes) { }
+                await foreach (JsonElement _ in nodes) { Assert.Fail("A null argument cannot produce a page."); }
             });
             await Assert.ThrowsAsync<ArgumentNullException>(async () =>
             {
                 IAsyncEnumerable<JsonElement> nodes = ShopifyPager.EnumerateNodesAsync(h.Client(), PageQuery, null, nullArg, 1, CancellationToken.None);
-                await foreach (JsonElement _ in nodes) { }
+                await foreach (JsonElement _ in nodes) { Assert.Fail("A null argument cannot produce a page."); }
             });
         }
 
@@ -128,6 +119,24 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.Equal(1, await ShopifyPager.WalkAsync(_ => Task.FromResult(ShopifyPageInfo.Last), 5));
             await Assert.ThrowsAsync<ArgumentNullException>(() => ShopifyPager.WalkAsync(nullArg, 1));
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => ShopifyPager.WalkAsync(_ => Task.FromResult(ShopifyPageInfo.Last), 0));
+        }
+
+        private static async Task<List<string>> Collect(ShopifyGraphQlClient c, int pageSize, IReadOnlyDictionary<string, object?>? vars = null)
+        {
+            List<string> ids = new List<string>();
+            await foreach (JsonElement n in ShopifyPager.EnumerateNodesAsync(c, PageQuery, vars, d => d.GetProperty("orders"), pageSize, CancellationToken.None))
+            {
+                string? id = n.GetProperty("id").GetString();
+                Assert.NotNull(id);
+                ids.Add(id);
+            }
+            return ids;
+        }
+
+        private static JsonElement Parse(string json)
+        {
+            using JsonDocument d = JsonDocument.Parse(json);
+            return d.RootElement.Clone();
         }
     }
 }

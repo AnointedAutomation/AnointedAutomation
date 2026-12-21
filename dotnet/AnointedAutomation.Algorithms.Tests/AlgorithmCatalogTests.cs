@@ -11,30 +11,31 @@ namespace AnointedAutomation.Algorithms.Tests
     /// </summary>
     public class AlgorithmCatalogTests
     {
+
         /// <summary>
-        /// Proves that the catalog reads every algorithm from the attribute on its method, in name order, so a caller
-        /// finds them by the names the README shows.
+        /// Proves that an attribute with a blank text is refused, so a catalog entry never reaches a caller with an empty
+        /// pattern, inputs, output or example.
         /// </summary>
         [Fact]
-        public void Catalog_All_IsSortedByNameAndHoldsTheCircleAlgorithms()
+        public void Attribute_BlankText_Throws()
         {
-            Assert.Equal(28, AlgorithmCatalog.All.Count);
-            for (int i = 1; i < AlgorithmCatalog.All.Count; i++)
-            {
-                Assert.True(
-                    string.CompareOrdinal(AlgorithmCatalog.All[i - 1].Name, AlgorithmCatalog.All[i].Name) < 0,
-                    "the catalog is not in name order at " + AlgorithmCatalog.All[i].Name);
-            }
+            Assert.Throws<ArgumentException>(
+                () => new AlgorithmAttribute("wrap-add", " ", "value (long)", "long", "wrap-add 1 => 1"));
+            Assert.Throws<ArgumentException>(
+                () => new AlgorithmAttribute(string.Empty, "Wraps.", "value (long)", "long", "wrap-add 1 => 1"));
+        }
 
-            AlgorithmInfo? add;
-            Assert.True(AlgorithmCatalog.TryFind("wrap-add", out add));
-            Assert.NotNull(add);
-            Assert.Equal(3, add.Parameters.Count);
-            Assert.Equal("wrap-add 11 3 12 => 2", add.Example);
+        /// <summary>
+        /// Proves that a name that is not kebab-case is refused where the attribute is written, so every name in the
+        /// catalog can be typed on a command line as it is.
+        /// </summary>
+        [Fact]
+        public void Attribute_InvalidName_Throws()
+        {
+            ArgumentException error = Assert.Throws<ArgumentException>(
+                () => new AlgorithmAttribute("Wrap_Add", "Adds.", "left (long)", "long", "Wrap_Add 1 => 1"));
 
-            AlgorithmInfo? distance;
-            Assert.True(AlgorithmCatalog.TryFind("wrap-distance", out distance));
-            Assert.NotNull(distance);
+            Assert.Contains("must be kebab-case", error.Message);
         }
 
         /// <summary>
@@ -83,32 +84,30 @@ namespace AnointedAutomation.Algorithms.Tests
                 Assert.True(info.Method.IsStatic);
             }
         }
-
         /// <summary>
-        /// Proves that an unknown name returns false with no algorithm, so a caller is told the name is missing instead
-        /// of silently running a different algorithm.
+        /// Proves that the catalog reads every algorithm from the attribute on its method, in name order, so a caller
+        /// finds them by the names the README shows.
         /// </summary>
         [Fact]
-        public void Catalog_TryFind_Unknown_ReturnsFalse()
+        public void Catalog_All_IsSortedByNameAndHoldsTheCircleAlgorithms()
         {
-            AlgorithmInfo? missing;
-            Assert.False(AlgorithmCatalog.TryFind("wrap-subtract", out missing));
-            Assert.Null(missing);
-        }
+            Assert.Equal(31, AlgorithmCatalog.All.Count);
+            for (int i = 1; i < AlgorithmCatalog.All.Count; i++)
+            {
+                Assert.True(
+                    string.CompareOrdinal(AlgorithmCatalog.All[i - 1].Name, AlgorithmCatalog.All[i].Name) < 0,
+                    "the catalog is not in name order at " + AlgorithmCatalog.All[i].Name);
+            }
 
-        /// <summary>
-        /// Proves that a name is looked up exactly, so a caller that types the wrong case is told the name is unknown.
-        /// </summary>
-        [Fact]
-        public void Catalog_TryFind_IsCaseSensitive()
-        {
-            AlgorithmInfo? found;
-            Assert.True(AlgorithmCatalog.TryFind("wrap-add", out found));
-            Assert.NotNull(found);
+            AlgorithmInfo? add;
+            Assert.True(AlgorithmCatalog.TryFind("wrap-add", out add));
+            Assert.NotNull(add);
+            Assert.Equal(3, add.Parameters.Count);
+            Assert.Equal("wrap-add 11 3 12 => 2", add.Example);
 
-            AlgorithmInfo? missing;
-            Assert.False(AlgorithmCatalog.TryFind("Wrap-Add", out missing));
-            Assert.Null(missing);
+            AlgorithmInfo? distance;
+            Assert.True(AlgorithmCatalog.TryFind("wrap-distance", out distance));
+            Assert.NotNull(distance);
         }
 
         /// <summary>
@@ -164,29 +163,56 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that a name that is not kebab-case is refused where the attribute is written, so every name in the
-        /// catalog can be typed on a command line as it is.
+        /// Proves that a name is looked up exactly, so a caller that types the wrong case is told the name is unknown.
         /// </summary>
         [Fact]
-        public void Attribute_InvalidName_Throws()
+        public void Catalog_TryFind_IsCaseSensitive()
         {
-            ArgumentException error = Assert.Throws<ArgumentException>(
-                () => new AlgorithmAttribute("Wrap_Add", "Adds.", "left (long)", "long", "Wrap_Add 1 => 1"));
+            AlgorithmInfo? found;
+            Assert.True(AlgorithmCatalog.TryFind("wrap-add", out found));
+            Assert.NotNull(found);
 
-            Assert.Contains("must be kebab-case", error.Message);
+            AlgorithmInfo? missing;
+            Assert.False(AlgorithmCatalog.TryFind("Wrap-Add", out missing));
+            Assert.Null(missing);
         }
 
         /// <summary>
-        /// Proves that an attribute with a blank text is refused, so a catalog entry never reaches a caller with an empty
-        /// pattern, inputs, output or example.
+        /// Proves that an unknown name returns false with no algorithm, so a caller is told the name is missing instead
+        /// of silently running a different algorithm.
         /// </summary>
         [Fact]
-        public void Attribute_BlankText_Throws()
+        public void Catalog_TryFind_Unknown_ReturnsFalse()
         {
-            Assert.Throws<ArgumentException>(
-                () => new AlgorithmAttribute("wrap-add", " ", "value (long)", "long", "wrap-add 1 => 1"));
-            Assert.Throws<ArgumentException>(
-                () => new AlgorithmAttribute(string.Empty, "Wraps.", "value (long)", "long", "wrap-add 1 => 1"));
+            AlgorithmInfo? missing;
+            Assert.False(AlgorithmCatalog.TryFind("wrap-subtract", out missing));
+            Assert.Null(missing);
+        }
+
+        /// <summary>
+        /// An algorithm with a parameter that cannot cross a command line.
+        /// </summary>
+        private static class DateParameter
+        {
+            /// <summary>Takes a date, which the tool cannot read.</summary>
+            [Algorithm("sample-date", "Takes a date.", "moment (DateTime)", "long", "sample-date 2026-12-12 => 0")]
+            public static long Days(DateTime moment)
+            {
+                return moment.Day;
+            }
+        }
+
+        /// <summary>
+        /// An algorithm with a result that cannot cross a command line.
+        /// </summary>
+        private static class DateResult
+        {
+            /// <summary>Returns a date, which the tool cannot print.</summary>
+            [Algorithm("sample-today", "Returns a date.", "none", "DateTime", "sample-today => 2026-12-12")]
+            public static DateTime Today()
+            {
+                return DateTime.UtcNow;
+            }
         }
 
         /// <summary>
@@ -225,32 +251,6 @@ namespace AnointedAutomation.Algorithms.Tests
             internal static long Hidden(long value)
             {
                 return value;
-            }
-        }
-
-        /// <summary>
-        /// An algorithm with a parameter that cannot cross a command line.
-        /// </summary>
-        private static class DateParameter
-        {
-            /// <summary>Takes a date, which the tool cannot read.</summary>
-            [Algorithm("sample-date", "Takes a date.", "moment (DateTime)", "long", "sample-date 2026-12-12 => 0")]
-            public static long Days(DateTime moment)
-            {
-                return moment.Day;
-            }
-        }
-
-        /// <summary>
-        /// An algorithm with a result that cannot cross a command line.
-        /// </summary>
-        private static class DateResult
-        {
-            /// <summary>Returns a date, which the tool cannot print.</summary>
-            [Algorithm("sample-today", "Returns a date.", "none", "DateTime", "sample-today => 2026-12-12")]
-            public static DateTime Today()
-            {
-                return DateTime.UtcNow;
             }
         }
     }

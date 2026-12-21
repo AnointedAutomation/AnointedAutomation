@@ -18,13 +18,74 @@ namespace AnointedAutomation.GrantKit.Tests
     /// </summary>
     public sealed class ReadmeExampleTests
     {
-        private const string PackageId = "AnointedAutomation.GrantKit";
-
-        private const string PackageFolder = "dotnet/AnointedAutomation.GrantKit";
 
         private const string FaithLine = "Jesus is King ✝️";
 
         private const string MarkdownFence = "```markdown\n";
+
+        private const string PackageFolder = "dotnet/AnointedAutomation.GrantKit";
+        private const string PackageId = "AnointedAutomation.GrantKit";
+
+        /// <summary>
+        /// Proves the package is listed in llms.txt, llms.md and llms.json at the version its project file declares,
+        /// with a README link that resolves, so an agent reads the same facts a person does.
+        /// </summary>
+        [Fact]
+        public void GrantKitLlms_ListsPackageInAllThreeFiles()
+        {
+            string root = RepositoryRoot();
+            string project = File.ReadAllText(
+                Path.Combine(root, PackageFolder, "AnointedAutomation.GrantKit.csproj"));
+            const string versionOpen = "<Version>";
+            int versionStart = project.IndexOf(versionOpen, StringComparison.Ordinal);
+            Assert.True(versionStart >= 0, "AnointedAutomation.GrantKit.csproj declares no <Version>.");
+            versionStart += versionOpen.Length;
+            int versionEnd = project.IndexOf("</Version>", versionStart, StringComparison.Ordinal);
+            Assert.True(versionEnd > versionStart, "AnointedAutomation.GrantKit.csproj has an empty <Version>.");
+            string version = project.Substring(versionStart, versionEnd - versionStart);
+            Assert.False(string.IsNullOrWhiteSpace(version), "AnointedAutomation.GrantKit.csproj has an empty <Version>.");
+
+            string text = File.ReadAllText(Path.Combine(root, "llms.txt"));
+            string? grantKitLine = null;
+            foreach (string line in text.Split('\n'))
+            {
+                if (line.StartsWith("- [" + PackageId + "](", StringComparison.Ordinal))
+                {
+                    grantKitLine = line;
+                    break;
+                }
+            }
+
+            Assert.NotNull(grantKitLine);
+            Assert.Contains("Version " + version, grantKitLine);
+
+            string markdown = File.ReadAllText(Path.Combine(root, "llms.md"));
+            Assert.Contains("### " + PackageId + " " + version, markdown);
+
+            string json = File.ReadAllText(Path.Combine(root, "llms.json"));
+            using (JsonDocument document = JsonDocument.Parse(json))
+            {
+                JsonElement packages = document.RootElement.GetProperty("packages");
+                bool found = false;
+                foreach (JsonElement item in packages.EnumerateArray())
+                {
+                    string? id = item.GetProperty("id").GetString();
+                    if (!string.Equals(id, PackageId, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    found = true;
+                    Assert.Equal(version, item.GetProperty("version").GetString());
+                    string? readmeItem = item.GetProperty("readme").GetString();
+                    Assert.NotNull(readmeItem);
+                    Assert.EndsWith("/" + PackageFolder + "/README.md", readmeItem);
+                    Assert.True(File.Exists(Path.Combine(root, PackageFolder, "README.md")));
+                }
+
+                Assert.True(found, "llms.json has no " + PackageId + " package entry.");
+            }
+        }
 
         /// <summary>
         /// Proves the README quick start compiles and writes a report: Markdown with a heading, the program-data value,
@@ -39,6 +100,21 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Contains("We feed hungry neighbors.", markdown);
             Assert.Contains("Grace Table", markdown);
             Assert.Empty(report.Findings);
+        }
+
+        /// <summary>
+        /// Proves the README states that Candid has no national common grant application and cites both Candid pages,
+        /// so a reader can check the claim the kit is built on.
+        /// </summary>
+        [Fact]
+        public void Readme_HasCandidStatementAndBothLinks()
+        {
+            string readme = File.ReadAllText(Path.Combine(RepositoryRoot(), PackageFolder, "README.md"));
+
+            Assert.Contains("no national common grant application", readme);
+            Assert.Contains("https://learning.candid.org/?p=145718", readme);
+            Assert.Contains("https://developer.candid.org/docs/prepopulate-the-grant-application", readme);
+            Assert.Contains("GrantKit never calls Candid and is not a Candid standard.", readme);
         }
 
         /// <summary>
@@ -64,21 +140,6 @@ namespace AnointedAutomation.GrantKit.Tests
         }
 
         /// <summary>
-        /// Proves the README states that Candid has no national common grant application and cites both Candid pages,
-        /// so a reader can check the claim the kit is built on.
-        /// </summary>
-        [Fact]
-        public void Readme_HasCandidStatementAndBothLinks()
-        {
-            string readme = File.ReadAllText(Path.Combine(RepositoryRoot(), PackageFolder, "README.md"));
-
-            Assert.Contains("no national common grant application", readme);
-            Assert.Contains("https://learning.candid.org/?p=145718", readme);
-            Assert.Contains("https://developer.candid.org/docs/prepopulate-the-grant-application", readme);
-            Assert.Contains("GrantKit never calls Candid and is not a Candid standard.", readme);
-        }
-
-        /// <summary>
         /// Proves the README carries the faith line as its second line, as every README in the repository does.
         /// </summary>
         [Fact]
@@ -92,48 +153,22 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal(FaithLine, lines[1].TrimEnd('\r'));
         }
 
-        /// <summary>
-        /// Proves the package is listed in llms.txt, llms.md and llms.json at the version its project file declares,
-        /// with a README link that resolves, so an agent reads the same facts a person does.
-        /// </summary>
-        [Fact]
-        public void GrantKitLlms_ListsPackageInAllThreeFiles()
+        private static string RepositoryRoot()
         {
-            string root = RepositoryRoot();
-            string project = File.ReadAllText(
-                Path.Combine(root, PackageFolder, "AnointedAutomation.GrantKit.csproj"));
-            Assert.Contains("<Version>1.0.0</Version>", project);
-
-            string text = File.ReadAllText(Path.Combine(root, "llms.txt"));
-            Assert.Contains("- [" + PackageId + "](", text);
-            Assert.Contains("Version 1.0.0", text);
-
-            string markdown = File.ReadAllText(Path.Combine(root, "llms.md"));
-            Assert.Contains("### " + PackageId + " 1.0.0", markdown);
-
-            string json = File.ReadAllText(Path.Combine(root, "llms.json"));
-            using (JsonDocument document = JsonDocument.Parse(json))
+            string path = AppContext.BaseDirectory;
+            while (!File.Exists(Path.Combine(path, "llms.json")))
             {
-                JsonElement packages = document.RootElement.GetProperty("packages");
-                bool found = false;
-                foreach (JsonElement item in packages.EnumerateArray())
+                DirectoryInfo? parent = Directory.GetParent(path);
+                if (parent == null)
                 {
-                    string? id = item.GetProperty("id").GetString();
-                    if (!string.Equals(id, PackageId, StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    found = true;
-                    Assert.Equal("1.0.0", item.GetProperty("version").GetString());
-                    string? readmeItem = item.GetProperty("readme").GetString();
-                    Assert.NotNull(readmeItem);
-                    Assert.EndsWith("/" + PackageFolder + "/README.md", readmeItem);
-                    Assert.True(File.Exists(Path.Combine(root, PackageFolder, "README.md")));
+                    throw new InvalidOperationException(
+                        "No llms.json above " + AppContext.BaseDirectory + ", so the repository root was not found.");
                 }
 
-                Assert.True(found, "llms.json has no " + PackageId + " package entry.");
+                path = parent.FullName;
             }
+
+            return path;
         }
 
         /// <summary>
@@ -193,24 +228,6 @@ sections:
             string markdown = new MarkdownRenderer().Render(template, report);
 
             return (markdown, report);
-        }
-
-        private static string RepositoryRoot()
-        {
-            string path = AppContext.BaseDirectory;
-            while (!File.Exists(Path.Combine(path, "llms.json")))
-            {
-                DirectoryInfo? parent = Directory.GetParent(path);
-                if (parent == null)
-                {
-                    throw new InvalidOperationException(
-                        "No llms.json above " + AppContext.BaseDirectory + ", so the repository root was not found.");
-                }
-
-                path = parent.FullName;
-            }
-
-            return path;
         }
     }
 }

@@ -2,6 +2,7 @@
 
 import { MetaHead } from "./meta.js";
 import { SeoFinding, SeoSeverity } from "./severity.js";
+import { isAbsoluteHttpUrl } from "./url.js";
 
 /** How many child sitemaps of a sitemap index are read, at most. */
 const MAX_CHILD_SITEMAPS = 5;
@@ -245,7 +246,7 @@ export async function collectPageUrls(origin, sitemapXml, settings, report) {
       if (read >= MAX_CHILD_SITEMAPS) {
         break;
       }
-      if (!isHttpUrl(child)) {
+      if (!isAbsoluteHttpUrl(child)) {
         continue;
       }
       read += 1;
@@ -288,7 +289,7 @@ export async function collectPageUrls(origin, sitemapXml, settings, report) {
 /** Checks one sitemap URL: its status, its redirect and its canonical target. */
 async function checkUrl(url, origin, settings, fetchOnce) {
   const findings = [];
-  if (!isHttpUrl(url)) {
+  if (!isAbsoluteHttpUrl(url)) {
     return findings;
   }
   // The guard runs before the host comparison, so a private or unresolvable target is a blocked refusal even when it
@@ -538,55 +539,37 @@ function resolveUrl(value, base) {
   if (typeof value !== "string" || value.trim() === "") {
     return null;
   }
-  try {
-    const resolved = new URL(value, base);
-    return resolved.protocol === "http:" || resolved.protocol === "https:" ? resolved.href : null;
-  } catch {
-    // A value that is not a URL cannot be a canonical target, so nothing is fetched.
+  // A value that is not a URL cannot be a canonical target, so nothing is fetched.
+  if (!URL.canParse(value, base)) {
     return null;
   }
+  const resolved = new URL(value, base);
+  return resolved.protocol === "http:" || resolved.protocol === "https:" ? resolved.href : null;
 }
 
 /** A normalized URL key, or null when the value is not an absolute URL. */
 function safeNormalize(value) {
-  try {
-    return normalizeUrl(value);
-  } catch {
-    // A value that is not a URL has no key to compare.
-    return null;
-  }
+  // A value that is not a URL has no key to compare.
+  return URL.canParse(value) ? normalizeUrl(value) : null;
 }
 
 /** True when a URL names a host other than the audited origin's. */
 function isForeignHost(url, origin) {
-  try {
-    return new URL(url).hostname.toLowerCase() !== new URL(origin).hostname.toLowerCase();
-  } catch {
-    // An unparsable value is not a URL this step can request.
+  // An unparsable value is not a URL this step can request.
+  if (!URL.canParse(url) || !URL.canParse(origin)) {
     return true;
   }
+  return new URL(url).hostname.toLowerCase() !== new URL(origin).hostname.toLowerCase();
 }
 
 function isRedirect(statusCode) {
   return REDIRECT_STATUSES.has(statusCode);
 }
 
-function isHttpUrl(value) {
-  if (typeof value !== "string") {
-    return false;
-  }
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    // A relative or malformed loc is not a page URL to fetch.
-    return false;
-  }
-}
-
 function addUnique(source, target, seen) {
   for (const url of source) {
-    if (!isHttpUrl(url)) {
+    // A relative or malformed loc is not a page URL to fetch.
+    if (!isAbsoluteHttpUrl(url)) {
       continue;
     }
     if (!seen.has(url)) {

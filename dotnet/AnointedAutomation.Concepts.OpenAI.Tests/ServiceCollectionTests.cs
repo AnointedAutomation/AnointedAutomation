@@ -10,22 +10,42 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
 {
     public class ServiceCollectionTests
     {
-        private static IConfigurationSection Section(Dictionary<string, string?> values)
+
+        /// <summary>
+        /// Proves that registration fails fast and names ApiKey when the key is missing.
+        /// </summary>
+        [Fact]
+        public void AddOpenAILanguageModel_FailsFast_WhenTheKeyIsMissing()
         {
-            return new ConfigurationBuilder().AddInMemoryCollection(values).Build().GetSection("OpenAI");
+            // Arrange
+            Dictionary<string, string?> values = Complete();
+            values.Remove("OpenAI:ApiKey");
+            ServiceCollection services = new ServiceCollection();
+
+            // Act
+            OpenAIConfigurationException failed = Assert.Throws<OpenAIConfigurationException>(
+                () => services.AddOpenAILanguageModel(Section(values)));
+
+            // Assert
+            Assert.Contains("ApiKey", failed.Message, System.StringComparison.Ordinal);
         }
 
-        private static Dictionary<string, string?> Complete()
+        /// <summary>
+        /// Proves that registration fails fast with a configuration exception when the section is missing.
+        /// </summary>
+        [Fact]
+        public void AddOpenAILanguageModel_FailsFast_WhenTheSectionIsMissing()
         {
-            return new Dictionary<string, string?>
-            {
-                ["OpenAI:ApiKey"] = TestKit.ApiKey,
-                ["OpenAI:Model"] = TestKit.ModelId,
-                ["OpenAI:MaxTokens"] = "4096",
-                ["OpenAI:TimeoutSeconds"] = "60",
-                ["OpenAI:MaxAttempts"] = "3",
-                ["OpenAI:RetryBaseDelayMilliseconds"] = "500",
-            };
+            // Arrange
+            ServiceCollection services = new ServiceCollection();
+            IConfigurationSection empty = Section(new Dictionary<string, string?>());
+
+            // Act
+            OpenAIConfigurationException failed = Assert.Throws<OpenAIConfigurationException>(
+                () => services.AddOpenAILanguageModel(empty));
+
+            // Assert
+            Assert.Contains("OpenAI", failed.Message, System.StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -49,41 +69,21 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             }
         }
 
-        /// <summary>
-        /// Proves that registration fails fast with a configuration exception when the section is missing.
-        /// </summary>
-        [Fact]
-        public void AddOpenAILanguageModel_FailsFast_WhenTheSectionIsMissing()
+        private static Dictionary<string, string?> Complete()
         {
-            // Arrange
-            ServiceCollection services = new ServiceCollection();
-            IConfigurationSection empty = Section(new Dictionary<string, string?>());
-
-            // Act
-            OpenAIConfigurationException failed = Assert.Throws<OpenAIConfigurationException>(
-                () => services.AddOpenAILanguageModel(empty));
-
-            // Assert
-            Assert.Contains("OpenAI", failed.Message, System.StringComparison.Ordinal);
+            return new Dictionary<string, string?>
+            {
+                ["OpenAI:ApiKey"] = TestKit.ApiKey,
+                ["OpenAI:Model"] = TestKit.ModelId,
+                ["OpenAI:MaxTokens"] = "4096",
+                ["OpenAI:TimeoutSeconds"] = "60",
+                ["OpenAI:MaxAttempts"] = "3",
+                ["OpenAI:RetryBaseDelayMilliseconds"] = "500",
+            };
         }
-
-        /// <summary>
-        /// Proves that registration fails fast and names ApiKey when the key is missing.
-        /// </summary>
-        [Fact]
-        public void AddOpenAILanguageModel_FailsFast_WhenTheKeyIsMissing()
+        private static IConfigurationSection Section(Dictionary<string, string?> values)
         {
-            // Arrange
-            Dictionary<string, string?> values = Complete();
-            values.Remove("OpenAI:ApiKey");
-            ServiceCollection services = new ServiceCollection();
-
-            // Act
-            OpenAIConfigurationException failed = Assert.Throws<OpenAIConfigurationException>(
-                () => services.AddOpenAILanguageModel(Section(values)));
-
-            // Assert
-            Assert.Contains("ApiKey", failed.Message, System.StringComparison.Ordinal);
+            return new ConfigurationBuilder().AddInMemoryCollection(values).Build().GetSection("OpenAI");
         }
     }
 }

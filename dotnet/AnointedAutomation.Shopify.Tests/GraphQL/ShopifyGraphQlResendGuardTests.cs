@@ -17,73 +17,6 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
     {
         private const string Applied = "{\"data\":{\"refundCreate\":{\"userErrors\":[]}}}";
 
-        private static ShopifyGraphQlRequest Keyed() => new ShopifyGraphQlRequest(Bodies.KeyedMutation,
-            new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k1" });
-
-        private static ShopifyGraphQlRequest Query() => new ShopifyGraphQlRequest(Bodies.Query, null);
-
-        [Fact]
-        public async Task KeyedMutation_ServerError_VetoedIsIndeterminateAndNotResent()
-        {
-            Harness h = new Harness();
-            RecordingResendGuard guard = new RecordingResendGuard((request, reason) => false);
-            h.ResendGuard = guard;
-            h.Handler.Json(HttpStatusCode.InternalServerError, "{\"oops\":1}").Json(HttpStatusCode.OK, Applied);
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Keyed(), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Indeterminate, r.Outcome);
-            Assert.Equal(500, r.StatusCode);
-            Assert.Equal("{\"oops\":1}", r.Body);
-            Assert.Contains("vetoed", r.Reason);
-            Assert.Single(h.Handler.Requests);
-            Assert.Equal(ShopifyResendReason.UnknownOutcome, Assert.Single(guard.Asked).Reason);
-        }
-
-        [Fact]
-        public async Task KeyedMutation_NetworkFailure_VetoedIsIndeterminate()
-        {
-            Harness h = new Harness();
-            h.ResendGuard = new RecordingResendGuard((request, reason) => false);
-            h.Handler.Throw(new HttpRequestException("drop")).Json(HttpStatusCode.OK, Applied);
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Keyed(), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Indeterminate, r.Outcome);
-            Assert.IsType<HttpRequestException>(r.Error);
-            Assert.Single(h.Handler.Requests);
-        }
-
-        [Fact]
-        public async Task KeyedMutation_SendAsync_VetoedThrowsIndeterminate()
-        {
-            Harness h = new Harness();
-            h.ResendGuard = new RecordingResendGuard((request, reason) => false);
-            h.Handler.Json(HttpStatusCode.BadGateway, "{}");
-            ShopifyGraphQlException ex = await Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().SendAsync(Keyed(), CancellationToken.None));
-            Assert.Equal(ShopifyCallOutcome.Indeterminate, ex.Outcome);
-            Assert.Equal(502, ex.StatusCode);
-        }
-
-        [Fact]
-        public async Task KeyedMutation_AllowedGuard_ResendsAsBefore()
-        {
-            Harness h = new Harness();
-            RecordingResendGuard guard = new RecordingResendGuard((request, reason) => true);
-            h.ResendGuard = guard;
-            h.Handler.Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.OK, Applied);
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Keyed(), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Answered, r.Outcome);
-            Assert.Equal(2, h.Handler.Requests.Count);
-            Assert.Single(guard.Asked);
-        }
-
-        [Fact]
-        public async Task NoGuard_KeyedMutationResentAsBefore()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.OK, Applied);
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Keyed(), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Answered, r.Outcome);
-            Assert.Equal(2, h.Handler.Requests.Count);
-        }
-
         [Fact]
         public async Task GuardIsNotAskedForAnUnkeyedMutation_PolicyAlreadyStops()
         {
@@ -112,16 +45,14 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         }
 
         [Fact]
-        public async Task Query_ServerError_VetoedFailsNotIndeterminate()
+        public async Task Guard_IsNotAskedWhenTheAnswerIsAccepted()
         {
             Harness h = new Harness();
-            h.ResendGuard = new RecordingResendGuard((request, reason) => false);
-            h.Handler.Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.OK, Bodies.Ok);
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
-            Assert.Equal(500, r.StatusCode);
-            Assert.Contains("vetoed", r.Reason);
-            Assert.Single(h.Handler.Requests);
+            RecordingResendGuard guard = new RecordingResendGuard((request, reason) => false);
+            h.ResendGuard = guard;
+            h.Handler.Json(HttpStatusCode.OK, Bodies.Ok);
+            Assert.Equal(ShopifyCallOutcome.Answered, (await h.Client().SendFinalAsync(Query(), CancellationToken.None)).Outcome);
+            Assert.Empty(guard.Asked);
         }
 
         [Fact]
@@ -139,6 +70,81 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         }
 
         [Fact]
+        public async Task KeyedMutation_AllowedGuard_ResendsAsBefore()
+        {
+            Harness h = new Harness();
+            RecordingResendGuard guard = new RecordingResendGuard((request, reason) => true);
+            h.ResendGuard = guard;
+            h.Handler.Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.OK, Applied);
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Keyed(), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Answered, r.Outcome);
+            Assert.Equal(2, h.Handler.Requests.Count);
+            Assert.Single(guard.Asked);
+        }
+
+        [Fact]
+        public async Task KeyedMutation_NetworkFailure_VetoedIsIndeterminate()
+        {
+            Harness h = new Harness();
+            h.ResendGuard = new RecordingResendGuard((request, reason) => false);
+            h.Handler.Throw(new HttpRequestException("drop")).Json(HttpStatusCode.OK, Applied);
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Keyed(), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Indeterminate, r.Outcome);
+            Assert.IsType<HttpRequestException>(r.Error);
+            Assert.Single(h.Handler.Requests);
+        }
+
+        [Fact]
+        public async Task KeyedMutation_SendAsync_VetoedThrowsIndeterminate()
+        {
+            Harness h = new Harness();
+            h.ResendGuard = new RecordingResendGuard((request, reason) => false);
+            h.Handler.Json(HttpStatusCode.BadGateway, "{}");
+            ShopifyGraphQlException ex = await Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().SendAsync(Keyed(), CancellationToken.None));
+            Assert.Equal(ShopifyCallOutcome.Indeterminate, ex.Outcome);
+            Assert.Equal(502, ex.StatusCode);
+        }
+
+        [Fact]
+        public async Task KeyedMutation_ServerError_VetoedIsIndeterminateAndNotResent()
+        {
+            Harness h = new Harness();
+            RecordingResendGuard guard = new RecordingResendGuard((request, reason) => false);
+            h.ResendGuard = guard;
+            h.Handler.Json(HttpStatusCode.InternalServerError, "{\"oops\":1}").Json(HttpStatusCode.OK, Applied);
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Keyed(), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Indeterminate, r.Outcome);
+            Assert.Equal(500, r.StatusCode);
+            Assert.Equal("{\"oops\":1}", r.Body);
+            Assert.Contains("vetoed", r.Reason);
+            Assert.Single(h.Handler.Requests);
+            Assert.Equal(ShopifyResendReason.UnknownOutcome, Assert.Single(guard.Asked).Reason);
+        }
+
+        [Fact]
+        public async Task NoGuard_KeyedMutationResentAsBefore()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.OK, Applied);
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Keyed(), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Answered, r.Outcome);
+            Assert.Equal(2, h.Handler.Requests.Count);
+        }
+
+        [Fact]
+        public async Task Query_ServerError_VetoedFailsNotIndeterminate()
+        {
+            Harness h = new Harness();
+            h.ResendGuard = new RecordingResendGuard((request, reason) => false);
+            h.Handler.Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.OK, Bodies.Ok);
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
+            Assert.Equal(500, r.StatusCode);
+            Assert.Contains("vetoed", r.Reason);
+            Assert.Single(h.Handler.Requests);
+        }
+
+        [Fact]
         public async Task Throttled_VetoedFailsAndReasonIsThrottled()
         {
             Harness h = new Harness();
@@ -152,15 +158,9 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.Single(h.Handler.Requests);
         }
 
-        [Fact]
-        public async Task Guard_IsNotAskedWhenTheAnswerIsAccepted()
-        {
-            Harness h = new Harness();
-            RecordingResendGuard guard = new RecordingResendGuard((request, reason) => false);
-            h.ResendGuard = guard;
-            h.Handler.Json(HttpStatusCode.OK, Bodies.Ok);
-            Assert.Equal(ShopifyCallOutcome.Answered, (await h.Client().SendFinalAsync(Query(), CancellationToken.None)).Outcome);
-            Assert.Empty(guard.Asked);
-        }
+        private static ShopifyGraphQlRequest Keyed() => new ShopifyGraphQlRequest(Bodies.KeyedMutation,
+            new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k1" });
+
+        private static ShopifyGraphQlRequest Query() => new ShopifyGraphQlRequest(Bodies.Query, null);
     }
 }

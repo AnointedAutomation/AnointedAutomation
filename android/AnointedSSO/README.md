@@ -62,13 +62,20 @@ Manifest: an intent-filter on the activity that receives the callback.
 ```
 
 Code (keep the `AnointedSignIn` instance in a singleton or application scope so the pending state survives
-the activity being recreated; pass `AnointedPreferencesStore(context)` as a third argument to also survive the
+the activity being recreated; pass `AnointedPreferencesStore(context, logger)` as the fourth argument to also survive the
 process being killed):
 
 ```kotlin
+// The kit writes no console line: it hands each failure it catches to this logger, so forward it to your backend
+// log. It never passes a secret or a URL (a callback URL carries aa_state and the authorization code).
+val logger = AnointedSignInLogger { code, message, error ->
+    yourApi.logWarning(code = code, message = message, error = error)
+}
+
 val signIn = AnointedSignIn(
     startUrl = Uri.parse("https://api.yourapp.com/auth/anointed/start"),
     callback = AnointedCallback.Https(host = "app.yourapp.com", path = "/anointed/done"),
+    logger = logger,
 )
 
 // Compose
@@ -143,6 +150,14 @@ secret) takes it once with `client.takeNewUserPassword(user.sub)` from
 [`@anointedautomation/sso`](../../js/anointed-sso#new-accounts-get-a-password) right after the callback, and
 stores its own hash. Never create the account with a null password. Nothing changes in the app.
 
+## Logging
+
+The kit runs on the person's device, so it never prints to logcat or any other device log. It reports each failure it
+handles (no browser for the Custom Tab, an unparsable callback or configuration URL) to the `AnointedSignInLogger` you
+pass to `AnointedSignIn`, `AnointedSignInRequest` and `AnointedPreferencesStore`. A line is the error code, a fixed
+description and the exception. It never holds the callback URL, because it carries the sign-in `state` and `code`. The
+exception itself still reaches your code as an `AnointedSignInException`.
+
 ## Tests
 
 ```
@@ -151,9 +166,13 @@ gradle :anointedsso:testDebugUnitTest
 ```
 
 The request and callback logic (`AnointedSignInRequest`) is plain JVM Kotlin, so its JUnit tests need no
-emulator.
+emulator. Pass a recording `AnointedSignInLogger` to the constructors in your tests.
 
 ## Changelog
+
+### 0.3.0
+
+- `AnointedSignIn`, `AnointedSignInRequest` and `AnointedPreferencesStore` take a required `AnointedSignInLogger` (third argument for the first two, second for the store). Every catch now records the failure through it before it clears, returns or throws; the kit writes nothing to Logcat. Pass a logger that forwards to your backend log. No secret or URL is passed to it.
 
 ### 0.2.0
 

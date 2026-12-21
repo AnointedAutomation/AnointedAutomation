@@ -15,7 +15,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Shopify.GraphQL
 {
@@ -29,8 +29,8 @@ namespace AnointedAutomation.Shopify.GraphQL
         public const int LogSnippetLength = 200;
 
         private readonly HttpClient _http;
-        private readonly IShopifyStoreContext _store;
         private readonly ShopifyGraphQlClientOptions _options;
+        private readonly IShopifyStoreContext _store;
 
         /// <summary>Create a client with <see cref="ShopifyGraphQlClientOptions.Standard"/> and a private cost bucket.</summary>
         public ShopifyGraphQlClient(HttpClient http, IShopifyStoreContext store)
@@ -53,6 +53,55 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 throw new ArgumentOutOfRangeException(nameof(options), "MaxPreThrottleWait must not be negative.");
             }
+        }
+
+        /// <summary>
+        /// Run a mutation and return data.&lt;<paramref name="mutationField"/>&gt;. Throws
+        /// <see cref="ShopifyGraphQlException"/> (Failed) on top-level errors, userErrors, or a missing payload.
+        /// </summary>
+        public async Task<JsonElement> MutateAsync(ShopifyGraphQlRequest request, string mutationField, CancellationToken cancellationToken)
+        {
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+            if (string.IsNullOrWhiteSpace(mutationField))
+            {
+                throw new ArgumentException("A mutation field is required.", nameof(mutationField));
+            }
+            ShopifyGraphQlResponse response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+            string? error = ShopifyGraphQlErrors.FirstMutationError(response.Root, mutationField);
+            if (error != null)
+            {
+                LogEvent(ShopifyGraphQlLogKind.MutationNotApplied, MessageType.Error, request.OperationName, response.StatusCode,
+                    $"Shopify GraphQL mutation {request.OperationName} ({mutationField}) did not apply (HTTP {response.StatusCode}): {error}", null, null);
+                throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed, error, null);
+            }
+            ShopifyGraphQlErrors.TryGetPayload(response.Root, mutationField, out JsonElement payload);
+            return payload;
+        }
+
+        /// <summary>
+        /// <see cref="SendAsync"/>, then throw <see cref="ShopifyGraphQlException"/> when the answer carries top-level
+        /// errors and no data. A partial answer (errors plus data) is logged at Warning and returned.
+        /// </summary>
+        public async Task<ShopifyGraphQlResponse> QueryAsync(ShopifyGraphQlRequest request, CancellationToken cancellationToken)
+        {
+            ShopifyGraphQlResponse response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+            string? errors = response.ErrorSummary;
+            if (errors == null)
+            {
+                return response;
+            }
+            if (response.HasData)
+            {
+                LogEvent(ShopifyGraphQlLogKind.PartialData, MessageType.Warning, request.OperationName, response.StatusCode,
+                    $"Shopify GraphQL {request.OperationName} returned partial data with errors: {errors}", null, null);
+                return response;
+            }
+            LogEvent(ShopifyGraphQlLogKind.QueryFailed, MessageType.Error, request.OperationName, response.StatusCode,
+                $"Shopify GraphQL {request.OperationName} failed (HTTP {response.StatusCode}): {errors}", null, null);
+            throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed, errors, null);
         }
 
         /// <summary>
@@ -97,10 +146,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// </summary>
         public async Task<ShopifyGraphQlFinalResult> SendFinalAsync(ShopifyGraphQlRequest request, CancellationToken cancellationToken)
         {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
+            ArgumentNullException.ThrowIfNull(request);
             string url = ShopifyEndpoints.Graphql(_store.ShopDomain, _store.ApiVersion);
             int attempt = 0;
             int sends = 0;
@@ -113,55 +159,14 @@ namespace AnointedAutomation.Shopify.GraphQL
             while (true)
             {
                 attempt++;
-                double reserved = _options.CostBucket.EstimateCost(request.Query);
-                DateTimeOffset reservedAt = _options.Clock.GetUtcNow();
-                TimeSpan preWait;
-                if (request.MaxPreSendWait.HasValue)
+                (double reserved, TimeSpan preWait, ShopifyGraphQlFinalResult? stopped) = Reserve(
+                    request, (lastStatus, lastBody, lastResponse, lastThrottled), sends, unknownOutcome);
+                if (stopped != null)
                 {
-                    DateTimeOffset notBefore;
-                    if (!_options.CostBucket.TryReserve(reserved, reservedAt, request.Priority, request.MaxPreSendWait.Value, out notBefore))
-                    {
-                        string notSentReason = "the cost bucket needs until " + notBefore.ToString("O") + ", over the "
-                            + (long)request.MaxPreSendWait.Value.TotalMilliseconds + " ms wait budget; nothing was sent this round";
-                        // After an unknown outcome the earlier send may have applied: a mutation stays Indeterminate.
-                        bool indeterminate = unknownOutcome && request.IsMutation;
-                        ShopifyCallOutcome stopped = indeterminate ? ShopifyCallOutcome.Indeterminate : ShopifyCallOutcome.NotSent;
-                        if (indeterminate)
-                        {
-                            string stoppedSnippet = Snippet(lastBody);
-                            Emit(ShopifyGraphQlLogKind.IndeterminateOutcome, MessageType.Critical, request.OperationName, lastStatus,
-                                $"Shopify GraphQL {request.OperationName} outcome UNKNOWN: an earlier send met HTTP {lastStatus} and the resend was stopped ({notSentReason}); not resent, reconcile before acting again. Body: {stoppedSnippet}",
-                                stoppedSnippet, null);
-                        }
-                        else
-                        {
-                            Emit(ShopifyGraphQlLogKind.NotSent, MessageType.Warning, request.OperationName, lastStatus,
-                                $"Shopify GraphQL {request.OperationName} not sent: {notSentReason}", null, null);
-                        }
-                        return new ShopifyGraphQlFinalResult(stopped, lastStatus, lastBody, lastResponse, notSentReason, lastThrottled,
-                            null, sends, notBefore);
-                    }
-                    preWait = notBefore - reservedAt;
+                    return stopped;
                 }
-                else
-                {
-                    preWait = _options.CostBucket.Reserve(reserved, reservedAt, request.Priority, _options.MaxPreThrottleWait);
-                }
-                Attempt result;
-                try
-                {
-                    if (preWait > TimeSpan.Zero)
-                    {
-                        await _options.Delay(preWait, cancellationToken).ConfigureAwait(false);
-                    }
-                    sends++;
-                    result = await _options.Scheduler.ScheduleAsync(request.OperationName,
-                        token => SendOnceAsync(url, request, token), cancellationToken).ConfigureAwait(false);
-                }
-                finally
-                {
-                    _options.CostBucket.Release(reserved, request.Priority);
-                }
+                Attempt result = await ScheduleAsync(url, request, reserved, preWait, cancellationToken).ConfigureAwait(false);
+                sends++;
 
                 ShopifyRetryDecision decision;
                 ShopifyResendReason resendReason;
@@ -179,148 +184,101 @@ namespace AnointedAutomation.Shopify.GraphQL
                     lastStatus = result.Status;
                     lastBody = result.Body;
                     lastResponse = result.Response;
-                    ShopifyQueryCost? cost = result.Response == null ? null : result.Response.Cost;
-                    bool bodyThrottled = result.Response != null && ShopifyGraphQlErrors.IsThrottled(result.Response.Root);
-                    _options.CostBucket.Observe(request.Query, cost, bodyThrottled, _options.Clock.GetUtcNow());
-                    // Only a 2xx THROTTLED answer uses the throttled-round budget; any other status (a 429 or 5xx whose
-                    // body also says THROTTLED) counts against the attempt budget, so the loop always terminates.
-                    throttled = bodyThrottled && result.Status >= 200 && result.Status < 300;
-                    if (result.Status >= 200 && result.Status < 300 && result.Response == null)
+                    (ShopifyQueryCost? cost, bool isThrottled) = ObserveAnswer(request, result);
+                    throttled = isThrottled;
+                    if (IsSuccess(result.Status) && result.Response == null)
                     {
                         Exception? notJson = result.ParseError;
                         string snippet = Snippet(result.Body);
-                        Emit(ShopifyGraphQlLogKind.NonJsonAnswer, MessageType.Error, request.OperationName, result.Status,
+                        LogEvent(ShopifyGraphQlLogKind.NonJsonAnswer, MessageType.Error, request.OperationName, result.Status,
                             $"Shopify GraphQL {request.OperationName} returned HTTP {result.Status} with a non-JSON body: {snippet}", snippet, notJson);
-                        return new ShopifyGraphQlFinalResult(ShopifyCallOutcome.Failed, result.Status, result.Body, null,
+                        return new ShopifyGraphQlFinalResult(ShopifyCallOutcome.Failed, (result.Status, result.Body, null),
                             "non-JSON body", false, notJson, sends, null);
                     }
                     decision = _options.RetryPolicy.OnResponse(request, result.Status, throttled, cost, result.RetryAfter,
-                        attempt, throttledRounds, _options.Clock.GetUtcNow());
-                    if (result.Status == 429)
-                    {
-                        resendReason = ShopifyResendReason.RateLimited;
-                    }
-                    else if (throttled)
-                    {
-                        resendReason = ShopifyResendReason.Throttled;
-                    }
-                    else
-                    {
-                        resendReason = ShopifyResendReason.UnknownOutcome;
-                    }
+                        (attempt, throttledRounds), _options.Clock.GetUtcNow());
+                    resendReason = ReasonForRetry(result.Status, throttled);
                 }
                 lastThrottled = throttled;
 
-                if (decision.Action == ShopifyRetryAction.Retry && _options.ResendGuard != null
-                    && !_options.ResendGuard.MayResend(request, resendReason))
-                {
-                    decision = resendReason == ShopifyResendReason.UnknownOutcome && request.IsMutation
-                        ? new ShopifyRetryDecision(ShopifyRetryAction.StopIndeterminate, TimeSpan.Zero,
-                            decision.Reason + " on a mutation whose resend the caller vetoed; outcome unknown, not resent")
-                        : new ShopifyRetryDecision(ShopifyRetryAction.GiveUp, TimeSpan.Zero,
-                            decision.Reason + " and the caller vetoed the resend");
-                }
+                decision = ApplyGuard(request, decision, resendReason);
                 if (throttled)
                 {
                     throttledRounds++;
                     attempt--; // THROTTLED rounds are counted on their own budget.
                 }
 
-                switch (decision.Action)
+                if (decision.Action != ShopifyRetryAction.Retry)
                 {
-                    case ShopifyRetryAction.Accept:
-                        if (result.Response == null)
-                        {
-                            throw new ShopifyGraphQlException(request.OperationName, result.Status,
-                                ShopifyCallOutcome.Failed, "accepted answer without a parsed body", null);
-                        }
-                        return new ShopifyGraphQlFinalResult(ShopifyCallOutcome.Answered, result.Status, result.Body, result.Response,
-                            null, false, null, sends, null);
-                    case ShopifyRetryAction.Retry:
-                        if (resendReason == ShopifyResendReason.UnknownOutcome)
-                        {
-                            unknownOutcome = true;
-                        }
-                        Emit(ShopifyGraphQlLogKind.Retry, MessageType.Warning, request.OperationName, lastStatus,
-                            $"Shopify GraphQL {request.OperationName} retrying after {decision.Reason} (HTTP {lastStatus}) in {(long)decision.Delay.TotalMilliseconds} ms",
-                            null, result.NetworkError);
-                        if (decision.Delay > TimeSpan.Zero)
-                        {
-                            await _options.Delay(decision.Delay, cancellationToken).ConfigureAwait(false);
-                        }
-                        continue;
-                    case ShopifyRetryAction.StopIndeterminate:
-                        string indeterminateSnippet = Snippet(result.Body);
-                        Emit(ShopifyGraphQlLogKind.IndeterminateOutcome, MessageType.Critical, request.OperationName, lastStatus,
-                            $"Shopify GraphQL {request.OperationName} outcome UNKNOWN: {decision.Reason} (HTTP {lastStatus}); not resent, reconcile before acting again. Body: {indeterminateSnippet}",
-                            indeterminateSnippet, result.NetworkError);
-                        return new ShopifyGraphQlFinalResult(ShopifyCallOutcome.Indeterminate, lastStatus, result.Body, result.Response,
-                            decision.Reason, throttled, result.NetworkError, sends, null);
-                    default:
-                        string? reason = result.Response != null && result.Response.ErrorSummary != null
-                            ? decision.Reason + ": " + result.Response.ErrorSummary
-                            : decision.Reason;
-                        string gaveUpSnippet = Snippet(result.Body);
-                        Emit(ShopifyGraphQlLogKind.GaveUp, MessageType.Error, request.OperationName, lastStatus,
-                            $"Shopify GraphQL {request.OperationName} gave up: {reason} (HTTP {lastStatus}). Body: {gaveUpSnippet}",
-                            gaveUpSnippet, result.NetworkError);
-                        return new ShopifyGraphQlFinalResult(ShopifyCallOutcome.Failed, lastStatus, result.Body, result.Response,
-                            reason, throttled, result.NetworkError, sends, null);
+                    return Finish(request, result, decision, lastStatus, throttled, sends);
                 }
+                unknownOutcome |= resendReason == ShopifyResendReason.UnknownOutcome;
+                await WaitForRetryAsync(request, result, decision, lastStatus, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        /// <summary>
-        /// <see cref="SendAsync"/>, then throw <see cref="ShopifyGraphQlException"/> when the answer carries top-level
-        /// errors and no data. A partial answer (errors plus data) is logged at Warning and returned.
-        /// </summary>
-        public async Task<ShopifyGraphQlResponse> QueryAsync(ShopifyGraphQlRequest request, CancellationToken cancellationToken)
+        internal static string Snippet(string? body)
         {
-            ShopifyGraphQlResponse response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
-            string? errors = response.ErrorSummary;
-            if (errors == null)
+            if (string.IsNullOrEmpty(body))
             {
-                return response;
+                return string.Empty;
             }
-            if (response.HasData)
-            {
-                Emit(ShopifyGraphQlLogKind.PartialData, MessageType.Warning, request.OperationName, response.StatusCode,
-                    $"Shopify GraphQL {request.OperationName} returned partial data with errors: {errors}", null, null);
-                return response;
-            }
-            Emit(ShopifyGraphQlLogKind.QueryFailed, MessageType.Error, request.OperationName, response.StatusCode,
-                $"Shopify GraphQL {request.OperationName} failed (HTTP {response.StatusCode}): {errors}", null, null);
-            throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed, errors, null);
+            return body.Length <= LogSnippetLength ? body : body.Substring(0, LogSnippetLength) + "...";
         }
 
-        /// <summary>
-        /// Run a mutation and return data.&lt;<paramref name="mutationField"/>&gt;. Throws
-        /// <see cref="ShopifyGraphQlException"/> (Failed) on top-level errors, userErrors, or a missing payload.
-        /// </summary>
-        public async Task<JsonElement> MutateAsync(ShopifyGraphQlRequest request, string mutationField, CancellationToken cancellationToken)
+        private ShopifyRetryDecision ApplyGuard(ShopifyGraphQlRequest request, ShopifyRetryDecision decision, ShopifyResendReason resendReason)
         {
-            if (request == null)
+            if (decision.Action == ShopifyRetryAction.Retry && _options.ResendGuard != null
+                && !_options.ResendGuard.MayResend(request, resendReason))
             {
-                throw new ArgumentNullException(nameof(request));
+                decision = resendReason == ShopifyResendReason.UnknownOutcome && request.IsMutation
+                    ? new ShopifyRetryDecision(ShopifyRetryAction.StopIndeterminate, TimeSpan.Zero,
+                        decision.Reason + " on a mutation whose resend the caller vetoed; outcome unknown, not resent")
+                    : new ShopifyRetryDecision(ShopifyRetryAction.GiveUp, TimeSpan.Zero,
+                        decision.Reason + " and the caller vetoed the resend");
             }
-            if (string.IsNullOrWhiteSpace(mutationField))
+            return decision;
+        }
+
+        private ShopifyGraphQlFinalResult Finish(ShopifyGraphQlRequest request, Attempt result, ShopifyRetryDecision decision, int lastStatus, bool throttled, int sends)
+        {
+            switch (decision.Action)
             {
-                throw new ArgumentException("A mutation field is required.", nameof(mutationField));
+                case ShopifyRetryAction.Accept:
+                    if (result.Response == null)
+                    {
+                        throw new ShopifyGraphQlException(request.OperationName, result.Status,
+                            ShopifyCallOutcome.Failed, "accepted answer without a parsed body", null);
+                    }
+                    return new ShopifyGraphQlFinalResult(ShopifyCallOutcome.Answered, (result.Status, result.Body, result.Response),
+                        null, false, null, sends, null);
+                case ShopifyRetryAction.StopIndeterminate:
+                    string indeterminateSnippet = Snippet(result.Body);
+                    LogEvent(ShopifyGraphQlLogKind.IndeterminateOutcome, MessageType.Critical, request.OperationName, lastStatus,
+                        $"Shopify GraphQL {request.OperationName} outcome UNKNOWN: {decision.Reason} (HTTP {lastStatus}); not resent, reconcile before acting again. Body: {indeterminateSnippet}",
+                        indeterminateSnippet, result.NetworkError);
+                    return new ShopifyGraphQlFinalResult(ShopifyCallOutcome.Indeterminate, (lastStatus, result.Body, result.Response),
+                        decision.Reason, throttled, result.NetworkError, sends, null);
+                default:
+                    string? reason = result.Response != null && result.Response.ErrorSummary != null
+                        ? decision.Reason + ": " + result.Response.ErrorSummary
+                        : decision.Reason;
+                    string gaveUpSnippet = Snippet(result.Body);
+                    LogEvent(ShopifyGraphQlLogKind.GaveUp, MessageType.Error, request.OperationName, lastStatus,
+                        $"Shopify GraphQL {request.OperationName} gave up: {reason} (HTTP {lastStatus}). Body: {gaveUpSnippet}",
+                        gaveUpSnippet, result.NetworkError);
+                    return new ShopifyGraphQlFinalResult(ShopifyCallOutcome.Failed, (lastStatus, result.Body, result.Response),
+                        reason, throttled, result.NetworkError, sends, null);
             }
-            ShopifyGraphQlResponse response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
-            string? error = ShopifyGraphQlErrors.FirstMutationError(response.Root, mutationField);
-            if (error != null)
-            {
-                Emit(ShopifyGraphQlLogKind.MutationNotApplied, MessageType.Error, request.OperationName, response.StatusCode,
-                    $"Shopify GraphQL mutation {request.OperationName} ({mutationField}) did not apply (HTTP {response.StatusCode}): {error}", null, null);
-                throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed, error, null);
-            }
-            ShopifyGraphQlErrors.TryGetPayload(response.Root, mutationField, out JsonElement payload);
-            return payload;
+        }
+
+        private static bool IsSuccess(int status)
+        {
+            return status >= 200 && status < 300;
         }
 
         /// <summary>Hand one row to the consumer's sink, or log it through AnointedAutomation.Logging when none is set.</summary>
-        private void Emit(ShopifyGraphQlLogKind kind, MessageType level, string operation, int status, string message,
+        private void LogEvent(ShopifyGraphQlLogKind kind, MessageType level, string operation, int status, string message,
             string? bodySnippet, Exception? exception)
         {
             if (_options.LogSink != null)
@@ -341,6 +299,102 @@ namespace AnointedAutomation.Shopify.GraphQL
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(level), level, "The client logs at Warning, Error or Critical.");
+            }
+        }
+
+        private void LogNonJsonBody(string operation, int status, string snippet, JsonException ex)
+        {
+            string message = $"Shopify GraphQL {operation} HTTP {status} body is not JSON: {snippet}";
+            if (_options.LogSink != null)
+            {
+                _options.LogSink.Write(new ShopifyGraphQlLogEvent(ShopifyGraphQlLogKind.NonJsonBody, MessageType.Warning, operation, status, message, snippet, ex));
+                return;
+            }
+            LogMessage.Warning(message, ex, ("operation", operation), ("httpStatus", status));
+        }
+
+        private (ShopifyQueryCost? Cost, bool Throttled) ObserveAnswer(ShopifyGraphQlRequest request, Attempt result)
+        {
+            ShopifyQueryCost? cost = result.Response == null ? null : result.Response.Cost;
+            bool bodyThrottled = result.Response != null && ShopifyGraphQlErrors.IsThrottled(result.Response.Root);
+            _options.CostBucket.Observe(request.Query, cost, bodyThrottled, _options.Clock.GetUtcNow());
+            // Only a 2xx THROTTLED answer uses the throttled-round budget; any other status (a 429 or 5xx whose
+            // body also says THROTTLED) counts against the attempt budget, so the loop always terminates.
+            bool throttled = bodyThrottled && IsSuccess(result.Status);
+            return (cost, throttled);
+        }
+
+        private static ShopifyResendReason ReasonForRetry(int status, bool throttled)
+        {
+            if (status == 429)
+            {
+                return ShopifyResendReason.RateLimited;
+            }
+            else if (throttled)
+            {
+                return ShopifyResendReason.Throttled;
+            }
+            else
+            {
+                return ShopifyResendReason.UnknownOutcome;
+            }
+        }
+
+        private (double Cost, TimeSpan Wait, ShopifyGraphQlFinalResult? Stopped) Reserve(
+            ShopifyGraphQlRequest request, (int Status, string? Body, ShopifyGraphQlResponse? Response, bool Throttled) last,
+            int sends, bool unknownOutcome)
+        {
+            double reserved = _options.CostBucket.EstimateCost(request.Query);
+            DateTimeOffset reservedAt = _options.Clock.GetUtcNow();
+            TimeSpan preWait;
+            if (request.MaxPreSendWait.HasValue)
+            {
+                DateTimeOffset notBefore;
+                if (!_options.CostBucket.TryReserve(reserved, reservedAt, request.Priority, request.MaxPreSendWait.Value, out notBefore))
+                {
+                    string notSentReason = "the cost bucket needs until " + notBefore.ToString("O") + ", over the "
+                        + (long)request.MaxPreSendWait.Value.TotalMilliseconds + " ms wait budget; nothing was sent this round";
+                    // After an unknown outcome the earlier send may have applied: a mutation stays Indeterminate.
+                    bool indeterminate = unknownOutcome && request.IsMutation;
+                    ShopifyCallOutcome stopped = indeterminate ? ShopifyCallOutcome.Indeterminate : ShopifyCallOutcome.NotSent;
+                    if (indeterminate)
+                    {
+                        string stoppedSnippet = Snippet(last.Body);
+                        LogEvent(ShopifyGraphQlLogKind.IndeterminateOutcome, MessageType.Critical, request.OperationName, last.Status,
+                            $"Shopify GraphQL {request.OperationName} outcome UNKNOWN: an earlier send met HTTP {last.Status} and the resend was stopped ({notSentReason}); not resent, reconcile before acting again. Body: {stoppedSnippet}",
+                            stoppedSnippet, null);
+                    }
+                    else
+                    {
+                        LogEvent(ShopifyGraphQlLogKind.NotSent, MessageType.Warning, request.OperationName, last.Status,
+                            $"Shopify GraphQL {request.OperationName} not sent: {notSentReason}", null, null);
+                    }
+                    return (reserved, TimeSpan.Zero, new ShopifyGraphQlFinalResult(stopped, (last.Status, last.Body, last.Response), notSentReason, last.Throttled,
+                        null, sends, notBefore));
+                }
+                preWait = notBefore - reservedAt;
+            }
+            else
+            {
+                preWait = _options.CostBucket.Reserve(reserved, reservedAt, request.Priority, _options.MaxPreThrottleWait);
+            }
+            return (reserved, preWait, null);
+        }
+
+        private async Task<Attempt> ScheduleAsync(string url, ShopifyGraphQlRequest request, double reserved, TimeSpan preWait, CancellationToken cancellationToken)
+        {
+            try
+            {
+                if (preWait > TimeSpan.Zero)
+                {
+                    await _options.Delay(preWait, cancellationToken).ConfigureAwait(false);
+                }
+                return await _options.Scheduler.ScheduleAsync(request.OperationName,
+                    token => SendOnceAsync(url, request, token), cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _options.CostBucket.Release(reserved, request.Priority);
             }
         }
 
@@ -367,13 +421,13 @@ namespace AnointedAutomation.Shopify.GraphQL
                 }
                 catch (HttpRequestException ex)
                 {
-                    Emit(ShopifyGraphQlLogKind.NetworkFailure, MessageType.Warning, request.OperationName, 0,
+                    LogEvent(ShopifyGraphQlLogKind.NetworkFailure, MessageType.Warning, request.OperationName, 0,
                         $"Shopify GraphQL {request.OperationName} network failure", null, ex);
                     return Attempt.Network(ex);
                 }
                 catch (TaskCanceledException ex)
                 {
-                    Emit(ShopifyGraphQlLogKind.Timeout, MessageType.Warning, request.OperationName, 0,
+                    LogEvent(ShopifyGraphQlLogKind.Timeout, MessageType.Warning, request.OperationName, 0,
                         $"Shopify GraphQL {request.OperationName} timed out", null, ex);
                     return Attempt.Network(ex);
                 }
@@ -392,8 +446,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                         catch (JsonException ex)
                         {
                             string snippet = Snippet(body);
-                            Emit(ShopifyGraphQlLogKind.NonJsonBody, MessageType.Warning, request.OperationName, status,
-                                $"Shopify GraphQL {request.OperationName} HTTP {status} body is not JSON: {snippet}", snippet, ex);
+                            LogNonJsonBody(request.OperationName, status, snippet, ex);
                             parseError = ex;
                         }
                     }
@@ -402,13 +455,15 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
         }
 
-        internal static string Snippet(string? body)
+        private async Task WaitForRetryAsync(ShopifyGraphQlRequest request, Attempt result, ShopifyRetryDecision decision, int lastStatus, CancellationToken cancellationToken)
         {
-            if (string.IsNullOrEmpty(body))
+            LogEvent(ShopifyGraphQlLogKind.Retry, MessageType.Warning, request.OperationName, lastStatus,
+                $"Shopify GraphQL {request.OperationName} retrying after {decision.Reason} (HTTP {lastStatus}) in {(long)decision.Delay.TotalMilliseconds} ms",
+                null, result.NetworkError);
+            if (decision.Delay > TimeSpan.Zero)
             {
-                return string.Empty;
+                await _options.Delay(decision.Delay, cancellationToken).ConfigureAwait(false);
             }
-            return body.Length <= LogSnippetLength ? body : body.Substring(0, LogSnippetLength) + "...";
         }
 
         private sealed class Attempt
@@ -424,14 +479,20 @@ namespace AnointedAutomation.Shopify.GraphQL
                 ParseError = parseError;
             }
 
-            public static Attempt Network(Exception ex) => new Attempt(0, null, null, null, ex, null);
-
-            public int Status { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string? Body { get; }
-            public ShopifyGraphQlResponse? Response { get; }
-            public RetryConditionHeaderValue? RetryAfter { get; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
             public Exception? NetworkError { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(5)]
             public Exception? ParseError { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public ShopifyGraphQlResponse? Response { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+            public RetryConditionHeaderValue? RetryAfter { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public int Status { get; }
+            public static Attempt Network(Exception ex) => new Attempt(0, null, null, null, ex, null);
         }
     }
 }

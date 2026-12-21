@@ -16,6 +16,33 @@ namespace AnointedAutomation.Concepts
         private readonly Dictionary<SinId, List<ISinConsequence<TTarget>>> bySin = new Dictionary<SinId, List<ISinConsequence<TTarget>>>();
 
         /// <summary>
+        /// Applies every consequence registered for a sin, in registration order.
+        /// </summary>
+        /// <param name="id">The sin committed.</param>
+        /// <param name="target">What the consequences act on.</param>
+        /// <returns>How many consequences ran.</returns>
+        /// <exception cref="KeyNotFoundException">Thrown when the id is not catalogued.</exception>
+        public int Apply(SinId id, TTarget target)
+        {
+            SinEntry sin = SinCatalog.Get(id);
+            IReadOnlyList<ISinConsequence<TTarget>> list = For(id);
+            foreach (ISinConsequence<TTarget> consequence in list)
+            {
+                consequence.Apply(sin, target);
+            }
+
+            return list.Count;
+        }
+
+        /// <summary>
+        /// Gets the consequences registered for a sin.
+        /// </summary>
+        /// <param name="id">The sin id.</param>
+        /// <returns>The consequences in registration order; empty when none.</returns>
+        public IReadOnlyList<ISinConsequence<TTarget>> For(SinId id) =>
+            bySin.TryGetValue(id, out List<ISinConsequence<TTarget>>? list) ? list.AsReadOnly() : Array.AsReadOnly(new ISinConsequence<TTarget>[0]);
+
+        /// <summary>
         /// Registers a consequence for a catalogued sin.
         /// </summary>
         /// <param name="id">A catalogued, non-omitted sin id.</param>
@@ -42,33 +69,6 @@ namespace AnointedAutomation.Concepts
             }
 
             list.Add(consequence);
-        }
-
-        /// <summary>
-        /// Gets the consequences registered for a sin.
-        /// </summary>
-        /// <param name="id">The sin id.</param>
-        /// <returns>The consequences in registration order; empty when none.</returns>
-        public IReadOnlyList<ISinConsequence<TTarget>> For(SinId id) =>
-            bySin.TryGetValue(id, out List<ISinConsequence<TTarget>>? list) ? list.AsReadOnly() : Array.AsReadOnly(new ISinConsequence<TTarget>[0]);
-
-        /// <summary>
-        /// Applies every consequence registered for a sin, in registration order.
-        /// </summary>
-        /// <param name="id">The sin committed.</param>
-        /// <param name="target">What the consequences act on.</param>
-        /// <returns>How many consequences ran.</returns>
-        /// <exception cref="KeyNotFoundException">Thrown when the id is not catalogued.</exception>
-        public int Apply(SinId id, TTarget target)
-        {
-            SinEntry sin = SinCatalog.Get(id);
-            IReadOnlyList<ISinConsequence<TTarget>> list = For(id);
-            foreach (ISinConsequence<TTarget> consequence in list)
-            {
-                consequence.Apply(sin, target);
-            }
-
-            return list.Count;
         }
     }
 }

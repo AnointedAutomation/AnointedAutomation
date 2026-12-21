@@ -9,7 +9,7 @@ namespace AnointedAutomation.Enums
     /// <summary>
     /// Defines the types of credit/debit cards.
     /// </summary>
-    public enum CardType : int
+    public enum CardType
     {
         /// <summary>
         /// Unknown or unrecognized card type.

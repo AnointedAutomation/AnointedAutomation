@@ -24,10 +24,7 @@ namespace AnointedAutomation.SEO.Crawling
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPages"/> is outside 1 to <see cref="HardPageCeiling"/>.</exception>
         public static CrawlPlan Plan(string siteUrl, IReadOnlyList<string> candidateUrls, int maxPages)
         {
-            if (candidateUrls == null)
-            {
-                throw new ArgumentNullException(nameof(candidateUrls));
-            }
+            ArgumentNullException.ThrowIfNull(candidateUrls);
             if (!IsAbsoluteHttpUrl(siteUrl))
             {
                 throw new ArgumentException("The site URL must be an absolute http or https URL.", nameof(siteUrl));
@@ -66,6 +63,17 @@ namespace AnointedAutomation.SEO.Crawling
             return new CrawlPlan(urls, foreign, sameOrigin.Count - take);
         }
 
+        private static bool IsAbsoluteHttpUrl(string? url)
+        {
+            Uri? parsed;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out parsed))
+            {
+                return false;
+            }
+            return string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
+                || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
+        }
+
         /// <summary>True when a URL has the scheme, host and port of the site, so it is the same origin.</summary>
         private static bool IsSameOrigin(string url, Uri site)
         {
@@ -77,17 +85,6 @@ namespace AnointedAutomation.SEO.Crawling
             return string.Equals(target.Scheme, site.Scheme, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(target.DnsSafeHost, site.DnsSafeHost, StringComparison.OrdinalIgnoreCase)
                 && target.Port == site.Port;
-        }
-
-        private static bool IsAbsoluteHttpUrl(string? url)
-        {
-            Uri? parsed;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out parsed))
-            {
-                return false;
-            }
-            return string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
         }
     }
 }

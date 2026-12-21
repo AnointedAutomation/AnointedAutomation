@@ -24,17 +24,6 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that pi radians become 180 degrees, the result the fork's RadiansToDegrees gives.
-        /// </summary>
-        [Fact]
-        public void RadiansToDegrees_HalfTurn_Returns180()
-        {
-            Assert.Equal(180.0, AngleConversion.RadiansToDegrees(Math.PI), 12);
-            Assert.Equal(0.0, AngleConversion.RadiansToDegrees(0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.RadiansToDegrees(double.NaN));
-        }
-
-        /// <summary>
         /// Proves that a half turn in degrees becomes half a revolution, the result the fork's DegreesToRevolutions
         /// gives.
         /// </summary>
@@ -44,39 +33,6 @@ namespace AnointedAutomation.Algorithms.Tests
             Assert.Equal(0.5, AngleConversion.DegreesToRevolutions(180), 12);
             Assert.Equal(0.0, AngleConversion.DegreesToRevolutions(0));
             Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.DegreesToRevolutions(double.NaN));
-        }
-
-        /// <summary>
-        /// Proves that half a revolution becomes 180 degrees, the result the fork's RevolutionsToDegrees gives.
-        /// </summary>
-        [Fact]
-        public void RevolutionsToDegrees_HalfTurn_Returns180()
-        {
-            Assert.Equal(180.0, AngleConversion.RevolutionsToDegrees(0.5), 12);
-            Assert.Equal(0.0, AngleConversion.RevolutionsToDegrees(0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.RevolutionsToDegrees(double.NaN));
-        }
-
-        /// <summary>
-        /// Proves that pi radians become half a revolution, the result the fork's RadiansToRevolutions gives.
-        /// </summary>
-        [Fact]
-        public void RadiansToRevolutions_HalfTurn_ReturnsHalf()
-        {
-            Assert.Equal(0.5, AngleConversion.RadiansToRevolutions(Math.PI), 12);
-            Assert.Equal(0.0, AngleConversion.RadiansToRevolutions(0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.RadiansToRevolutions(double.NaN));
-        }
-
-        /// <summary>
-        /// Proves that half a revolution becomes pi radians, the result the fork's RevolutionsToRadians gives.
-        /// </summary>
-        [Fact]
-        public void RevolutionsToRadians_HalfTurn_ReturnsPi()
-        {
-            Assert.Equal(Math.PI, AngleConversion.RevolutionsToRadians(0.5), 12);
-            Assert.Equal(0.0, AngleConversion.RevolutionsToRadians(0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.RevolutionsToRadians(double.NaN));
         }
 
         /// <summary>
@@ -102,6 +58,28 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
+        /// Proves that 200 gradians become half a revolution, the result the fork's GradiansToRevolutions gives.
+        /// </summary>
+        [Fact]
+        public void GradiansToRevolutions_HalfTurn_ReturnsHalf()
+        {
+            Assert.Equal(0.5, AngleConversion.GradiansToRevolutions(200), 12);
+            Assert.Equal(0.0, AngleConversion.GradiansToRevolutions(0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.GradiansToRevolutions(double.NaN));
+        }
+
+        /// <summary>
+        /// Proves that pi radians become 180 degrees, the result the fork's RadiansToDegrees gives.
+        /// </summary>
+        [Fact]
+        public void RadiansToDegrees_HalfTurn_Returns180()
+        {
+            Assert.Equal(180.0, AngleConversion.RadiansToDegrees(Math.PI), 12);
+            Assert.Equal(0.0, AngleConversion.RadiansToDegrees(0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.RadiansToDegrees(double.NaN));
+        }
+
+        /// <summary>
         /// Proves that pi radians become 200 gradians, the result the fork's RadiansToGradians gives.
         /// </summary>
         [Fact]
@@ -110,6 +88,28 @@ namespace AnointedAutomation.Algorithms.Tests
             Assert.Equal(200.0, AngleConversion.RadiansToGradians(Math.PI), 12);
             Assert.Equal(0.0, AngleConversion.RadiansToGradians(0));
             Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.RadiansToGradians(double.NaN));
+        }
+
+        /// <summary>
+        /// Proves that pi radians become half a revolution, the result the fork's RadiansToRevolutions gives.
+        /// </summary>
+        [Fact]
+        public void RadiansToRevolutions_HalfTurn_ReturnsHalf()
+        {
+            Assert.Equal(0.5, AngleConversion.RadiansToRevolutions(Math.PI), 12);
+            Assert.Equal(0.0, AngleConversion.RadiansToRevolutions(0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.RadiansToRevolutions(double.NaN));
+        }
+
+        /// <summary>
+        /// Proves that half a revolution becomes 180 degrees, the result the fork's RevolutionsToDegrees gives.
+        /// </summary>
+        [Fact]
+        public void RevolutionsToDegrees_HalfTurn_Returns180()
+        {
+            Assert.Equal(180.0, AngleConversion.RevolutionsToDegrees(0.5), 12);
+            Assert.Equal(0.0, AngleConversion.RevolutionsToDegrees(0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.RevolutionsToDegrees(double.NaN));
         }
 
         /// <summary>
@@ -124,14 +124,14 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that 200 gradians become half a revolution, the result the fork's GradiansToRevolutions gives.
+        /// Proves that half a revolution becomes pi radians, the result the fork's RevolutionsToRadians gives.
         /// </summary>
         [Fact]
-        public void GradiansToRevolutions_HalfTurn_ReturnsHalf()
+        public void RevolutionsToRadians_HalfTurn_ReturnsPi()
         {
-            Assert.Equal(0.5, AngleConversion.GradiansToRevolutions(200), 12);
-            Assert.Equal(0.0, AngleConversion.GradiansToRevolutions(0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.GradiansToRevolutions(double.NaN));
+            Assert.Equal(Math.PI, AngleConversion.RevolutionsToRadians(0.5), 12);
+            Assert.Equal(0.0, AngleConversion.RevolutionsToRadians(0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => AngleConversion.RevolutionsToRadians(double.NaN));
         }
     }
 }

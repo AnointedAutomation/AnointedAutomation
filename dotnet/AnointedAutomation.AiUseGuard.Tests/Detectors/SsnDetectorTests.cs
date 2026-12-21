@@ -11,6 +11,40 @@ namespace AnointedAutomation.AiUseGuard.Tests
     /// <summary>Tests the Social Security detector: the fixtures, the SSA rules, the undashed option and the cue.</summary>
     public sealed class SsnDetectorTests
     {
+
+        /// <summary>Proves a nearby <c>SSN</c> cue raises a dashed number from 0.90 to 0.99.</summary>
+        [Fact]
+        public void Detect_ContextKeyword_RaisesConfidenceTo099()
+        {
+            SsnDetector withCue = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true));
+            SsnDetector withoutCue = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: false));
+
+            Detection raised = Assert.Single(withCue.Detect("SSN: 123-45-6789"));
+            Detection plain = Assert.Single(withoutCue.Detect("SSN: 123-45-6789"));
+
+            Assert.Equal(0.99, raised.confidence, 2);
+            Assert.Equal(0.90, plain.confidence, 2);
+        }
+
+        /// <summary>Proves an empty text gives no match instead of throwing.</summary>
+        [Fact]
+        public void Detect_EmptyText_ReturnsNoMatch()
+        {
+            SsnDetector detector = new SsnDetector(new SsnDetectorOptions(allowUndashed: true, useContextKeywords: true));
+
+            Assert.Empty(detector.Detect(string.Empty));
+        }
+
+        /// <summary>Proves every unissued or malformed fixture gives no match.</summary>
+        /// <param name="text">The text that looks like a Social Security number.</param>
+        [Theory]
+        [MemberData(nameof(PiiFixtures.SsnInvalid), MemberType = typeof(PiiFixtures))]
+        public void Detect_InvalidNumbers_FindsNothing(string text)
+        {
+            SsnDetector detector = new SsnDetector(new SsnDetectorOptions(allowUndashed: true, useContextKeywords: true));
+
+            Assert.Empty(detector.Detect(text));
+        }
         /// <summary>Proves every positive fixture is found once, with the expected number at its exact span.</summary>
         /// <param name="text">The text that holds a number.</param>
         /// <param name="expected">The exact number the text holds.</param>
@@ -26,17 +60,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Equal(expected, text.Substring(match.start, match.length));
             Assert.Equal(DetectorIds.Ssn, match.DetectorId);
             Assert.Equal(RedactionCategory.SocialSecurityNumber, match.category);
-        }
-
-        /// <summary>Proves every unissued or malformed fixture gives no match.</summary>
-        /// <param name="text">The text that looks like a Social Security number.</param>
-        [Theory]
-        [MemberData(nameof(PiiFixtures.SsnInvalid), MemberType = typeof(PiiFixtures))]
-        public void Detect_InvalidNumbers_FindsNothing(string text)
-        {
-            SsnDetector detector = new SsnDetector(new SsnDetectorOptions(allowUndashed: true, useContextKeywords: true));
-
-            Assert.Empty(detector.Detect(text));
         }
 
         /// <summary>Proves the undashed form is left alone when the option is off.</summary>
@@ -59,34 +82,11 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Equal(0.60, match.confidence, 2);
         }
 
-        /// <summary>Proves a nearby <c>SSN</c> cue raises a dashed number from 0.90 to 0.99.</summary>
-        [Fact]
-        public void Detect_ContextKeyword_RaisesConfidenceTo099()
-        {
-            SsnDetector withCue = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true));
-            SsnDetector withoutCue = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: false));
-
-            Detection raised = Assert.Single(withCue.Detect("SSN: 123-45-6789"));
-            Detection plain = Assert.Single(withoutCue.Detect("SSN: 123-45-6789"));
-
-            Assert.Equal(0.99, raised.confidence, 2);
-            Assert.Equal(0.90, plain.confidence, 2);
-        }
-
         /// <summary>Proves a null option set is refused with the parameter name.</summary>
         [Fact]
         public void SsnDetector_NullOptions_ThrowsArgumentNullException()
         {
             Assert.Throws<ArgumentNullException>(() => new SsnDetector(null!));
-        }
-
-        /// <summary>Proves an empty text gives no match instead of throwing.</summary>
-        [Fact]
-        public void Detect_EmptyText_ReturnsNoMatch()
-        {
-            SsnDetector detector = new SsnDetector(new SsnDetectorOptions(allowUndashed: true, useContextKeywords: true));
-
-            Assert.Empty(detector.Detect(string.Empty));
         }
     }
 }

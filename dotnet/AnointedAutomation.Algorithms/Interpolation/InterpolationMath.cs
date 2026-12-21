@@ -12,28 +12,33 @@ namespace AnointedAutomation.Algorithms.Interpolation
     /// </summary>
     public static class InterpolationMath
     {
+
         /// <summary>
-        /// Blends between two values by a fraction, as the fork's <c>MathUtil.Lerp(double, double, double)</c> does.
+        /// Moves from one value toward another by exponential decay, as the fork's
+        /// <c>MathUtil.ExpDecay(double, double, double, double)</c> does. The same steps always cover the same fraction of
+        /// the remaining distance, so the result does not depend on how large a step is taken.
         /// </summary>
-        /// <param name="from">The value at a fraction of zero.</param>
-        /// <param name="to">The value at a fraction of one.</param>
-        /// <param name="amount">The fraction; a value outside [0, 1] extrapolates.</param>
-        /// <returns>The blended value.</returns>
+        /// <param name="from">The value at the start of the step.</param>
+        /// <param name="to">The value the result moves toward.</param>
+        /// <param name="rate">How fast the value closes in; zero keeps the value where it is.</param>
+        /// <param name="step">The length of the step.</param>
+        /// <returns>The value after one step, between <paramref name="from"/> and <paramref name="to"/>.</returns>
         /// <exception cref="ArgumentOutOfRangeException">An argument is NaN.</exception>
-        /// <example>A quarter of the way from 0 to 10: <c>Lerp(0, 10, 0.25)</c> returns 2.5.</example>
+        /// <example>One unit of decay from 0 toward 10 at a rate of 1: <c>ExpDecay(0, 10, 1, 1)</c> returns 6.321205588285577.</example>
         [Algorithm(
-            "lerp",
-            "Blend between two values by a fraction: progress bars, animation, price between two tiers.",
-            "from (double), to (double), amount (double)",
-            "double",
-            "lerp 0 10 0.25 => 2.5")]
-        public static double Lerp(double from, double to, double amount)
+            "exp-decay",
+            "Move toward a target at a steady rate that is independent of frame or step size: smoothing, cooling, catching up.",
+            "from (double), to (double), rate (double), step (double)",
+            "double between from and to",
+            "exp-decay 0 10 1 1 => 6.321205588285577")]
+        public static double ExpDecay(double from, double to, double rate, double step)
         {
             InputGuard.NotNaN(from, nameof(from));
             InputGuard.NotNaN(to, nameof(to));
-            InputGuard.NotNaN(amount, nameof(amount));
+            InputGuard.NotNaN(rate, nameof(rate));
+            InputGuard.NotNaN(step, nameof(step));
 
-            return ((1 - amount) * from) + (amount * to);
+            return to + ((from - to) * Math.Exp(-rate * step));
         }
 
         /// <summary>
@@ -63,34 +68,28 @@ namespace AnointedAutomation.Algorithms.Interpolation
 
             return (value - min) / (max - min);
         }
-
         /// <summary>
-        /// Eases in and out between 0 and 1 with a cubic curve, as the fork's <c>MathUtil.SmoothStep(float)</c> does.
+        /// Blends between two values by a fraction, as the fork's <c>MathUtil.Lerp(double, double, double)</c> does.
         /// </summary>
-        /// <param name="amount">The fraction of the transition; values at or beyond the ends give exactly 0 or 1.</param>
-        /// <returns>The eased value, in [0, 1].</returns>
-        /// <exception cref="ArgumentOutOfRangeException">The amount is NaN.</exception>
-        /// <example>Halfway through the transition: <c>SmoothStep(0.5)</c> returns 0.5.</example>
+        /// <param name="from">The value at a fraction of zero.</param>
+        /// <param name="to">The value at a fraction of one.</param>
+        /// <param name="amount">The fraction; a value outside [0, 1] extrapolates.</param>
+        /// <returns>The blended value.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An argument is NaN.</exception>
+        /// <example>A quarter of the way from 0 to 10: <c>Lerp(0, 10, 0.25)</c> returns 2.5.</example>
         [Algorithm(
-            "smooth-step",
-            "Ease in and out between 0 and 1: smooth transitions, fades.",
-            "amount (double)",
-            "double in [0, 1]",
-            "smooth-step 0.5 => 0.5")]
-        public static double SmoothStep(double amount)
+            "lerp",
+            "Blend between two values by a fraction: progress bars, animation, price between two tiers.",
+            "from (double), to (double), amount (double)",
+            "double",
+            "lerp 0 10 0.25 => 2.5")]
+        public static double Lerp(double from, double to, double amount)
         {
+            InputGuard.NotNaN(from, nameof(from));
+            InputGuard.NotNaN(to, nameof(to));
             InputGuard.NotNaN(amount, nameof(amount));
-            if (amount <= 0)
-            {
-                return 0;
-            }
 
-            if (amount >= 1)
-            {
-                return 1;
-            }
-
-            return amount * amount * (3 - (2 * amount));
+            return ((1 - amount) * from) + (amount * to);
         }
 
         /// <summary>
@@ -124,31 +123,32 @@ namespace AnointedAutomation.Algorithms.Interpolation
         }
 
         /// <summary>
-        /// Moves from one value toward another by exponential decay, as the fork's
-        /// <c>MathUtil.ExpDecay(double, double, double, double)</c> does. The same steps always cover the same fraction of
-        /// the remaining distance, so the result does not depend on how large a step is taken.
+        /// Eases in and out between 0 and 1 with a cubic curve, as the fork's <c>MathUtil.SmoothStep(float)</c> does.
         /// </summary>
-        /// <param name="from">The value at the start of the step.</param>
-        /// <param name="to">The value the result moves toward.</param>
-        /// <param name="rate">How fast the value closes in; zero keeps the value where it is.</param>
-        /// <param name="step">The length of the step.</param>
-        /// <returns>The value after one step, between <paramref name="from"/> and <paramref name="to"/>.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">An argument is NaN.</exception>
-        /// <example>One unit of decay from 0 toward 10 at a rate of 1: <c>ExpDecay(0, 10, 1, 1)</c> returns 6.321205588285577.</example>
+        /// <param name="amount">The fraction of the transition; values at or beyond the ends give exactly 0 or 1.</param>
+        /// <returns>The eased value, in [0, 1].</returns>
+        /// <exception cref="ArgumentOutOfRangeException">The amount is NaN.</exception>
+        /// <example>Halfway through the transition: <c>SmoothStep(0.5)</c> returns 0.5.</example>
         [Algorithm(
-            "exp-decay",
-            "Move toward a target at a steady rate that is independent of frame or step size: smoothing, cooling, catching up.",
-            "from (double), to (double), rate (double), step (double)",
-            "double between from and to",
-            "exp-decay 0 10 1 1 => 6.321205588285577")]
-        public static double ExpDecay(double from, double to, double rate, double step)
+            "smooth-step",
+            "Ease in and out between 0 and 1: smooth transitions, fades.",
+            "amount (double)",
+            "double in [0, 1]",
+            "smooth-step 0.5 => 0.5")]
+        public static double SmoothStep(double amount)
         {
-            InputGuard.NotNaN(from, nameof(from));
-            InputGuard.NotNaN(to, nameof(to));
-            InputGuard.NotNaN(rate, nameof(rate));
-            InputGuard.NotNaN(step, nameof(step));
+            InputGuard.NotNaN(amount, nameof(amount));
+            if (amount <= 0)
+            {
+                return 0;
+            }
 
-            return to + ((from - to) * Math.Exp(-rate * step));
+            if (amount >= 1)
+            {
+                return 1;
+            }
+
+            return amount * amount * (3 - (2 * amount));
         }
     }
 }

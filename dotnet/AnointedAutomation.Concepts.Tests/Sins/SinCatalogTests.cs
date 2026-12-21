@@ -16,6 +16,14 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         private static readonly Regex ReferenceFormat = new Regex(@"^([1-3] )?[A-Z][a-z]+( of [A-Z][a-z]+)? \d+:\d+(-\d+)?$");
 
         [Fact]
+        public void BibleBook_Has66BooksAndUnknownZero()
+        {
+            Assert.Equal(67, Enum.GetValues<BibleBook>().Length);
+            Assert.Equal(0u, (uint)BibleBook.Unknown);
+            Assert.Equal(22, ScriptureReference.ChapterCount(BibleBook.Revelation));
+        }
+
+        [Fact]
         public void Catalog_Has667NumbersPlusTheDuplicate566()
         {
             var numbers = SinCatalog.All.Select(e => e.DocumentNumber).ToList();
@@ -25,31 +33,26 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         }
 
         [Fact]
-        public void OnlyNumber367_IsOmitted()
+        public void ConsequenceRegistry_AppliesRegisteredConsequencesInOrder()
         {
-            var omitted = SinCatalog.All.Where(e => e.IsOmitted).ToList();
-            Assert.Single(omitted);
-            Assert.Equal(367, omitted[0].DocumentNumber);
-            Assert.Equal(SinId.Omitted367, omitted[0].Id);
-            Assert.Empty(omitted[0].References);
-            Assert.NotEqual(string.Empty, omitted[0].Note);
+            var registry = new SinConsequenceRegistry<List<SinId>>();
+            registry.Register(SinId.Adultery, new Recorder());
+            registry.Register(SinId.Adultery, new Recorder());
+            var log = new List<SinId>();
+            Assert.Equal(2, registry.Apply(SinId.Adultery, log));
+            Assert.Equal(new[] { SinId.Adultery, SinId.Adultery }, log);
+            Assert.Equal(0, registry.Apply(SinId.Abortion, log));
+            Assert.Empty(registry.For(SinId.Abortion));
         }
 
         [Fact]
-        public void SecondEntry566_HasDisambiguatedId668AndANote()
+        public void ConsequenceRegistry_RejectsNullOmittedAndZero()
         {
-            var twins = SinCatalog.All.Where(e => e.DocumentNumber == 566).ToList();
-            Assert.Equal(566u, (uint)twins[0].Id);
-            Assert.Equal(668u, (uint)twins[1].Id);
-            Assert.NotEqual(string.Empty, twins[1].Note);
-        }
-
-        [Fact]
-        public void Number63_IsANormalEntry()
-        {
-            SinEntry e = SinCatalog.Get((SinId)63u);
-            Assert.False(e.IsOmitted);
-            Assert.NotEmpty(e.References);
+            var registry = new SinConsequenceRegistry<List<SinId>>();
+            Assert.Throws<ArgumentNullException>(() => { registry.Register(SinId.Adultery, NullArgument.Of<ISinConsequence<List<SinId>>>()); });
+            Assert.Throws<ArgumentException>(() => registry.Register(SinId.Omitted367, new Recorder()));
+            Assert.Throws<KeyNotFoundException>(() => registry.Register(default, new Recorder()));
+            Assert.Throws<KeyNotFoundException>(() => registry.Apply(default, new List<SinId>()));
         }
 
         [Fact]
@@ -60,17 +63,6 @@ namespace AnointedAutomation.Concepts.Tests.Sins
             {
                 Assert.Equal((uint)e.DocumentNumber, (uint)e.Id);
             }
-        }
-
-        [Fact]
-        public void EverySinIdValue_IsCatalogued()
-        {
-            foreach (SinId id in Enum.GetValues<SinId>())
-            {
-                Assert.True(SinCatalog.TryGet(id, out _), id + " is not catalogued");
-            }
-
-            Assert.Equal(SinCatalog.All.Count, Enum.GetValues<SinId>().Length);
         }
 
         [Fact]
@@ -103,30 +95,22 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         }
 
         [Fact]
-        public void BibleBook_Has66BooksAndUnknownZero()
+        public void EverySinIdValue_IsCatalogued()
         {
-            Assert.Equal(67, Enum.GetValues<BibleBook>().Length);
-            Assert.Equal(0u, (uint)BibleBook.Unknown);
-            Assert.Equal(22, ScriptureReference.ChapterCount(BibleBook.Revelation));
+            foreach (SinId id in Enum.GetValues<SinId>())
+            {
+                Assert.True(SinCatalog.TryGet(id, out _), id + " is not catalogued");
+            }
+
+            Assert.Equal(SinCatalog.All.Count, Enum.GetValues<SinId>().Length);
         }
 
         [Fact]
-        public void Lookups_ByCategoryAndCoarseSin_AreConsistent()
+        public void Get_ZeroOrMissingId_Throws()
         {
-            foreach (SinCategory c in Enum.GetValues<SinCategory>())
-            {
-                Assert.All(SinCatalog.InCategory(c), e => Assert.Equal(c, e.Category));
-            }
-
-            Assert.Empty(SinCatalog.InCategory((SinCategory)0u));
-            int categorized = Enum.GetValues<SinCategory>().Sum(c => SinCatalog.InCategory(c).Count);
-            Assert.Equal(SinCatalog.All.Count(e => !e.IsOmitted), categorized);
-            foreach (Sin s in Enum.GetValues<Sin>())
-            {
-                Assert.All(SinCatalog.UnderCoarseSin(s), e => Assert.Equal<Sin?>(s, e.CoarseSin));
-            }
-
-            Assert.Contains(SinCatalog.Get(SinId.Adultery), SinCatalog.UnderCoarseSin(Sin.SexualImmorality));
+            Assert.Throws<KeyNotFoundException>(() => SinCatalog.Get(default));
+            Assert.Throws<KeyNotFoundException>(() => SinCatalog.Get((SinId)9999u));
+            Assert.False(SinCatalog.TryGet((SinId)9999u, out _));
         }
 
         [Theory]
@@ -152,24 +136,47 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         }
 
         [Fact]
+        public void Lookups_ByCategoryAndCoarseSin_AreConsistent()
+        {
+            foreach (SinCategory c in Enum.GetValues<SinCategory>())
+            {
+                Assert.All(SinCatalog.InCategory(c), e => Assert.Equal(c, e.Category));
+            }
+
+            Assert.Empty(SinCatalog.InCategory((SinCategory)0u));
+            int categorized = Enum.GetValues<SinCategory>().Sum(c => SinCatalog.InCategory(c).Count);
+            Assert.Equal(SinCatalog.All.Count(e => !e.IsOmitted), categorized);
+            foreach (Sin s in Enum.GetValues<Sin>())
+            {
+                Assert.All(SinCatalog.UnderCoarseSin(s), e => Assert.Equal<Sin?>(s, e.CoarseSin));
+            }
+
+            Assert.Contains(SinCatalog.Get(SinId.Adultery), SinCatalog.UnderCoarseSin(Sin.SexualImmorality));
+        }
+
+        [Fact]
+        public void Number63_IsANormalEntry()
+        {
+            SinEntry e = SinCatalog.Get((SinId)63u);
+            Assert.False(e.IsOmitted);
+            Assert.NotEmpty(e.References);
+        }
+
+        [Fact]
         public void OnlyKillingPeople_IsUnderMurder()
         {
             Assert.DoesNotContain(SinCatalog.UnderCoarseSin(Sin.Murder), e => e.DocumentNumber == 363 || e.DocumentNumber == 364);
         }
 
         [Fact]
-        public void ScriptureReference_UsesTheEnginesBookNames()
+        public void OnlyNumber367_IsOmitted()
         {
-            Assert.Equal("1 Corinthians 6:18", new ScriptureReference(BibleBook.FirstCorinthians, 6, 18, 0).ToString());
-            Assert.Equal("Song of Solomon 2:15", new ScriptureReference(BibleBook.SongOfSolomon, 2, 15, 0).ToString());
-        }
-
-        [Fact]
-        public void Get_ZeroOrMissingId_Throws()
-        {
-            Assert.Throws<KeyNotFoundException>(() => SinCatalog.Get(default));
-            Assert.Throws<KeyNotFoundException>(() => SinCatalog.Get((SinId)9999u));
-            Assert.False(SinCatalog.TryGet((SinId)9999u, out _));
+            var omitted = SinCatalog.All.Where(e => e.IsOmitted).ToList();
+            Assert.Single(omitted);
+            Assert.Equal(367, omitted[0].DocumentNumber);
+            Assert.Equal(SinId.Omitted367, omitted[0].Id);
+            Assert.Empty(omitted[0].References);
+            Assert.NotEqual(string.Empty, omitted[0].Note);
         }
 
         [Fact]
@@ -183,6 +190,22 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         }
 
         [Fact]
+        public void ScriptureReference_UsesTheEnginesBookNames()
+        {
+            Assert.Equal("1 Corinthians 6:18", new ScriptureReference(BibleBook.FirstCorinthians, 6, 18, 0).ToString());
+            Assert.Equal("Song of Solomon 2:15", new ScriptureReference(BibleBook.SongOfSolomon, 2, 15, 0).ToString());
+        }
+
+        [Fact]
+        public void SecondEntry566_HasDisambiguatedId668AndANote()
+        {
+            var twins = SinCatalog.All.Where(e => e.DocumentNumber == 566).ToList();
+            Assert.Equal(566u, (uint)twins[0].Id);
+            Assert.Equal(668u, (uint)twins[1].Id);
+            Assert.NotEqual(string.Empty, twins[1].Note);
+        }
+
+        [Fact]
         public void SinEntry_RejectsMissingScriptureCategoryOrId()
         {
             Assert.Throws<ArgumentException>(() => new SinEntry(SinId.Abortion, 1, "x", SinCategory.Sexual, null, ""));
@@ -193,29 +216,6 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         private sealed class Recorder : ISinConsequence<List<SinId>>
         {
             public void Apply(SinEntry sin, List<SinId> target) => target.Add(sin.Id);
-        }
-
-        [Fact]
-        public void ConsequenceRegistry_AppliesRegisteredConsequencesInOrder()
-        {
-            var registry = new SinConsequenceRegistry<List<SinId>>();
-            registry.Register(SinId.Adultery, new Recorder());
-            registry.Register(SinId.Adultery, new Recorder());
-            var log = new List<SinId>();
-            Assert.Equal(2, registry.Apply(SinId.Adultery, log));
-            Assert.Equal(new[] { SinId.Adultery, SinId.Adultery }, log);
-            Assert.Equal(0, registry.Apply(SinId.Abortion, log));
-            Assert.Empty(registry.For(SinId.Abortion));
-        }
-
-        [Fact]
-        public void ConsequenceRegistry_RejectsNullOmittedAndZero()
-        {
-            var registry = new SinConsequenceRegistry<List<SinId>>();
-            Assert.Throws<ArgumentNullException>(() => { registry.Register(SinId.Adultery, NullArgument.Of<ISinConsequence<List<SinId>>>()); });
-            Assert.Throws<ArgumentException>(() => registry.Register(SinId.Omitted367, new Recorder()));
-            Assert.Throws<KeyNotFoundException>(() => registry.Register(default, new Recorder()));
-            Assert.Throws<KeyNotFoundException>(() => registry.Apply(default, new List<SinId>()));
         }
     }
 }

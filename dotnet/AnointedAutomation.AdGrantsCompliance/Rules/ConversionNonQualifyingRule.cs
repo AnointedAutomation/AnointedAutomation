@@ -15,8 +15,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// </summary>
     public sealed class ConversionNonQualifyingRule : AdGrantsRule
     {
-        private readonly List<string> _terms;
         private readonly decimal _clickConversionRatioWarning;
+        private readonly List<string> _terms;
 
         /// <summary>Creates the rule.</summary>
         /// <param name="nonQualifyingTerms">The words that mark an action as non-qualifying, compared in lowercase. Not null.</param>
@@ -77,38 +77,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 for (int i = 0; i < snapshot.ConversionActions.Count; i++)
                 {
                     ConversionAction action = snapshot.ConversionActions[i];
-                    if (!action.isEnabled)
-                    {
-                        continue;
-                    }
-
-                    string name = action.Name.ToLowerInvariant();
-                    string type = action.Type == null ? string.Empty : action.Type.ToLowerInvariant();
-                    if (!ContainsTerm(name) && !ContainsTerm(type))
-                    {
-                        continue;
-                    }
-
-                    bool otherCategory = action.IsInOtherCategory;
-                    bool counted = action.includeInConversions;
-                    if (otherCategory && !counted)
-                    {
-                        continue;
-                    }
-
-                    string clause = "counted in Conversions";
-                    if (!otherCategory && counted)
-                    {
-                        clause = "in category '" + action.Category + "' and counted in Conversions";
-                    }
-                    else if (!otherCategory)
-                    {
-                        clause = "in category '" + action.Category + "'";
-                    }
-
-                    string message = "Conversion action '" + action.Name + "' looks like a non-qualifying metric and is "
-                        + clause + ". Set its category to Other and turn off Include in Conversions.";
-                    findings.Add(Finding(AdGrantSeverity.Warning, message, action.Name));
+                    CheckAction(action, findings);
                 }
             }
 
@@ -143,6 +112,42 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             }
 
             return findings.AsReadOnly();
+        }
+
+        private void CheckAction(ConversionAction action, List<AdGrantsFinding> findings)
+        {
+            if (!action.isEnabled)
+            {
+                return;
+            }
+
+            string name = action.Name.ToLowerInvariant();
+            string type = action.Type == null ? string.Empty : action.Type.ToLowerInvariant();
+            if (!ContainsTerm(name) && !ContainsTerm(type))
+            {
+                return;
+            }
+
+            bool otherCategory = action.IsInOtherCategory;
+            bool counted = action.includeInConversions;
+            if (otherCategory && !counted)
+            {
+                return;
+            }
+
+            string clause = "counted in Conversions";
+            if (!otherCategory && counted)
+            {
+                clause = "in category '" + action.Category + "' and counted in Conversions";
+            }
+            else if (!otherCategory)
+            {
+                clause = "in category '" + action.Category + "'";
+            }
+
+            string message = "Conversion action '" + action.Name + "' looks like a non-qualifying metric and is "
+                + clause + ". Set its category to Other and turn off Include in Conversions.";
+            findings.Add(Finding(AdGrantSeverity.Warning, message, action.Name));
         }
 
         private bool ContainsTerm(string text)

@@ -10,6 +10,21 @@ namespace AnointedAutomation.Optimization.Tests
 {
     public class RomanTests
     {
+
+        [Fact]
+        public void ContainsRomanNumeralWord_DetectsWholeWords()
+        {
+            Assert.True(Roman.ContainsRomanNumeralWord("Chapter IV begins"));
+            Assert.False(Roman.ContainsRomanNumeralWord("no numerals here"));
+            Assert.False(Roman.ContainsRomanNumeralWord("   "));
+        }
+
+        [Fact]
+        public void IntegerToRoman_LargeNumbersUseOverlineGroups()
+        {
+            // The library encodes thousands as an overlined group, not as repeated M.
+            Assert.Equal("II̅XXVI", Roman.IntegerToRoman(2026));
+        }
         // Values below 1000 use the standard additive/subtractive form.
         [Theory]
         [InlineData(1, "I")]
@@ -20,13 +35,6 @@ namespace AnointedAutomation.Optimization.Tests
         public void IntegerToRoman_StandardBelowThousand(int number, string expected)
         {
             Assert.Equal(expected, Roman.IntegerToRoman(number));
-        }
-
-        [Fact]
-        public void IntegerToRoman_LargeNumbersUseOverlineGroups()
-        {
-            // The library encodes thousands as an overlined group, not as repeated M.
-            Assert.Equal("II̅XXVI", Roman.IntegerToRoman(2026));
         }
 
         [Fact]
@@ -43,14 +51,6 @@ namespace AnointedAutomation.Optimization.Tests
         public void RomanToInteger_KnownValues(string roman, int expected)
         {
             Assert.Equal(expected, Roman.RomanToInteger(roman));
-        }
-
-        [Fact]
-        public void ContainsRomanNumeralWord_DetectsWholeWords()
-        {
-            Assert.True(Roman.ContainsRomanNumeralWord("Chapter IV begins"));
-            Assert.False(Roman.ContainsRomanNumeralWord("no numerals here"));
-            Assert.False(Roman.ContainsRomanNumeralWord("   "));
         }
     }
 }

@@ -16,9 +16,9 @@ namespace AnointedAutomation.Optimization
     /// </summary>
     public class ChunkDataReader : IDataReader
     {
-        private readonly List<object?[]> _rows;
         private readonly string[] _columnNames;
         private readonly Type[] _columnTypes;
+        private readonly List<object?[]> _rows;
 
         private int _currentRowIndex = -1;
 
@@ -30,82 +30,27 @@ namespace AnointedAutomation.Optimization
             _rows = rows;
         }
 
-        /// <summary>Advances to the next row; returns false when there are no more rows.</summary>
-        public bool Read()
-        {
-            _currentRowIndex++;
-            return _currentRowIndex < _rows.Count;
-        }
+        /// <inheritdoc />
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public int Depth => 0;
 
         /// <inheritdoc />
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int FieldCount => _columnNames.Length;
 
         /// <inheritdoc />
-        public bool IsDBNull(int i)
-        {
-            object? value = _rows[_currentRowIndex][i];
-            return value == null || value == DBNull.Value;
-        }
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public bool IsClosed => false;
+
+        /// <inheritdoc />
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public int RecordsAffected => -1;
 
         /// <inheritdoc />
         public object this[int i] => GetValue(i);
 
         /// <inheritdoc />
         public object this[string name] => GetValue(GetOrdinal(name));
-
-        /// <summary>Returns the cell value; a null cell is reported as <see cref="DBNull.Value"/> per the <see cref="IDataRecord"/> contract.</summary>
-        public object GetValue(int i)
-        {
-            object? value = _rows[_currentRowIndex][i];
-            if (value == null)
-            {
-                return DBNull.Value;
-            }
-            return value;
-        }
-
-        /// <inheritdoc />
-        public int GetValues(object[] values)
-        {
-            for (int index = 0; index < FieldCount; index++)
-            {
-                values[index] = GetValue(index);
-            }
-            return FieldCount;
-        }
-
-        /// <summary>
-        /// Returns the cell as <typeparamref name="T"/>. A null or <see cref="DBNull"/> cell throws
-        /// <see cref="InvalidCastException"/> like every ADO.NET typed getter; check <see cref="IsDBNull"/> first.
-        /// </summary>
-        private T GetTyped<T>(int i)
-        {
-            object value = GetValue(i);
-            if (value == DBNull.Value)
-            {
-                throw new InvalidCastException($"Column {i} ({_columnNames[i]}) is null and cannot be read as {typeof(T).Name}.");
-            }
-            return (T)value;
-        }
-
-        /// <inheritdoc />
-        public string GetName(int i) => _columnNames[i];
-
-        /// <inheritdoc />
-        public int GetOrdinal(string name)
-        {
-            for (int index = 0; index < _columnNames.Length; index++)
-            {
-                if (_columnNames[index].Equals(name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return index;
-                }
-            }
-            return -1;
-        }
-
-        /// <inheritdoc />
-        public Type GetFieldType(int i) => _columnTypes[i];
 
         /// <inheritdoc />
         public void Close()
@@ -114,61 +59,17 @@ namespace AnointedAutomation.Optimization
         }
 
         /// <inheritdoc />
-        public bool NextResult() => false;
-
-        /// <inheritdoc />
-        public DataTable? GetSchemaTable() => null;
-
-        /// <inheritdoc />
-        public int Depth => 0;
-
-        /// <inheritdoc />
-        public bool IsClosed => false;
-
-        /// <inheritdoc />
-        public int RecordsAffected => -1;
-
-        /// <inheritdoc />
-        public void Dispose() => Close();
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
 
         /// <inheritdoc />
         public bool GetBoolean(int i) => GetTyped<bool>(i);
 
         /// <inheritdoc />
         public byte GetByte(int i) => GetTyped<byte>(i);
-
-        /// <inheritdoc />
-        public char GetChar(int i) => GetTyped<char>(i);
-
-        /// <inheritdoc />
-        public Guid GetGuid(int i) => GetTyped<Guid>(i);
-
-        /// <inheritdoc />
-        public short GetInt16(int i) => GetTyped<short>(i);
-
-        /// <inheritdoc />
-        public int GetInt32(int i) => GetTyped<int>(i);
-
-        /// <inheritdoc />
-        public long GetInt64(int i) => GetTyped<long>(i);
-
-        /// <inheritdoc />
-        public float GetFloat(int i) => GetTyped<float>(i);
-
-        /// <inheritdoc />
-        public double GetDouble(int i) => GetTyped<double>(i);
-
-        /// <inheritdoc />
-        public string GetString(int i) => GetTyped<string>(i);
-
-        /// <inheritdoc />
-        public decimal GetDecimal(int i) => GetTyped<decimal>(i);
-
-        /// <inheritdoc />
-        public DateTime GetDateTime(int i) => GetTyped<DateTime>(i);
-
-        /// <inheritdoc />
-        public string GetDataTypeName(int i) => _columnTypes[i].Name;
 
         /// <summary>
         /// Reads a stream of bytes from the specified column offset into the buffer. When
@@ -207,11 +108,14 @@ namespace AnointedAutomation.Optimization
             return length;
         }
 
+        /// <inheritdoc />
+        public char GetChar(int i) => GetTyped<char>(i);
+
         /// <summary>
         /// Reads a stream of characters from the specified column offset into the buffer. When
         /// <paramref name="buffer"/> is null the total length of the field in chars is returned.
         /// </summary>
-        public long GetChars(int i, long fieldOffset, char[]? buffer, int bufferoffset, int length)
+        public long GetChars(int i, long fieldoffset, char[]? buffer, int bufferoffset, int length)
         {
             object? columnValue = _rows[_currentRowIndex][i];
             if (columnValue == null || columnValue == DBNull.Value)
@@ -229,22 +133,136 @@ namespace AnointedAutomation.Optimization
                 return data.Length;
             }
 
-            if (fieldOffset >= data.Length)
+            if (fieldoffset >= data.Length)
             {
                 return 0;
             }
 
-            int available = data.Length - (int)fieldOffset;
+            int available = data.Length - (int)fieldoffset;
             if (length > available)
             {
                 length = available;
             }
 
-            data.CopyTo((int)fieldOffset, buffer, bufferoffset, length);
+            data.CopyTo((int)fieldoffset, buffer, bufferoffset, length);
             return length;
         }
 
         /// <inheritdoc />
         public IDataReader GetData(int i) => throw new NotImplementedException();
+
+        /// <inheritdoc />
+        public string GetDataTypeName(int i) => _columnTypes[i].Name;
+
+        /// <inheritdoc />
+        public DateTime GetDateTime(int i) => GetTyped<DateTime>(i);
+
+        /// <inheritdoc />
+        public decimal GetDecimal(int i) => GetTyped<decimal>(i);
+
+        /// <inheritdoc />
+        public double GetDouble(int i) => GetTyped<double>(i);
+
+        /// <inheritdoc />
+        public Type GetFieldType(int i) => _columnTypes[i];
+
+        /// <inheritdoc />
+        public float GetFloat(int i) => GetTyped<float>(i);
+
+        /// <inheritdoc />
+        public Guid GetGuid(int i) => GetTyped<Guid>(i);
+
+        /// <inheritdoc />
+        public short GetInt16(int i) => GetTyped<short>(i);
+
+        /// <inheritdoc />
+        public int GetInt32(int i) => GetTyped<int>(i);
+
+        /// <inheritdoc />
+        public long GetInt64(int i) => GetTyped<long>(i);
+
+        /// <inheritdoc />
+        public string GetName(int i) => _columnNames[i];
+
+        /// <inheritdoc />
+        public int GetOrdinal(string name)
+        {
+            for (int index = 0; index < _columnNames.Length; index++)
+            {
+                if (_columnNames[index].Equals(name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return index;
+                }
+            }
+            return -1;
+        }
+
+        /// <inheritdoc />
+        public DataTable? GetSchemaTable() => null;
+
+        /// <inheritdoc />
+        public string GetString(int i) => GetTyped<string>(i);
+
+        /// <summary>Returns the cell value; a null cell is reported as <see cref="DBNull.Value"/> per the <see cref="IDataRecord"/> contract.</summary>
+        public object GetValue(int i)
+        {
+            object? value = _rows[_currentRowIndex][i];
+            if (value == null)
+            {
+                return DBNull.Value;
+            }
+            return value;
+        }
+
+        /// <inheritdoc />
+        public int GetValues(object[] values)
+        {
+            for (int index = 0; index < FieldCount; index++)
+            {
+                values[index] = GetValue(index);
+            }
+            return FieldCount;
+        }
+
+        /// <inheritdoc />
+        public bool IsDBNull(int i)
+        {
+            object? value = _rows[_currentRowIndex][i];
+            return value == null || value == DBNull.Value;
+        }
+
+        /// <inheritdoc />
+        public bool NextResult() => false;
+
+        /// <summary>Advances to the next row; returns false when there are no more rows.</summary>
+        public bool Read()
+        {
+            _currentRowIndex++;
+            return _currentRowIndex < _rows.Count;
+        }
+
+        /// <summary>Closes managed resources when explicitly disposed.</summary>
+        /// <param name="disposing">True for explicit disposal.</param>
+        protected virtual void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                Close();
+            }
+        }
+
+        /// <summary>
+        /// Returns the cell as <typeparamref name="T"/>. A null or <see cref="DBNull"/> cell throws
+        /// <see cref="InvalidCastException"/> like every ADO.NET typed getter; check <see cref="IsDBNull"/> first.
+        /// </summary>
+        private T GetTyped<T>(int i)
+        {
+            object value = GetValue(i);
+            if (value == DBNull.Value)
+            {
+                throw new InvalidCastException($"Column {i} ({_columnNames[i]}) is null and cannot be read as {typeof(T).Name}.");
+            }
+            return (T)value;
+        }
     }
 }

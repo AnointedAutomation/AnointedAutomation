@@ -4,11 +4,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
 import { createServer } from "node:net";
+import { resetLogger, setLogger } from "../src/log.js";
 import {
   WebBotAuthNonceGuard,
   WebBotAuthRequest,
   WebBotAuthStatus,
+  WebBotAuthSignatureCheck,
   WebBotAuthVerifier,
+  WebCryptoWebBotAuthSignatureVerifier,
   HttpWebBotAuthKeyDirectoryClient,
   buildSignatureBase,
   parseSignatureInput,
@@ -257,6 +260,71 @@ test("the directory client treats a resolver failure as blocked", async () => {
   assert.equal(keys, null);
   assert.equal(calls, 0);
   assert.match(client.lastFailure, /could not be resolved/);
+});
+
+test("an unreachable key directory logs a warning", async () => {
+  const lines = [];
+  setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
+  try {
+    const failure = new Error("connect ECONNREFUSED");
+    const client = new HttpWebBotAuthKeyDirectoryClient({
+      fetchImpl: async () => {
+        throw failure;
+      },
+      resolveHost: async () => ["93.184.216.34"],
+    });
+
+    const keys = await client.get(AGENT);
+
+    assert.equal(keys, null);
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0].level, "warning");
+    assert.match(lines[0].message, /agent\.example/);
+    assert.equal(lines[0].cause, failure);
+  } finally {
+    resetLogger();
+  }
+});
+
+test("a Signature-Agent that is not a URI is logged once, by verify", async () => {
+  const lines = [];
+  setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
+  try {
+    const { privateKey, jwk } = ecKey();
+    const signed = signRequest({ privateKey });
+    const headers = { ...signed.headers, "Signature-Agent": "not a uri" };
+    const verifier = new WebBotAuthVerifier({ directoryClient: directory(jwk) });
+
+    const result = await verifier.verify(new WebBotAuthRequest("GET", TARGET, headers));
+
+    assert.equal(result.status, WebBotAuthStatus.Malformed);
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0].level, "warning");
+    assert.equal(lines[0].id, "webbotauth.WebBotAuthVerifier.verify");
+  } finally {
+    resetLogger();
+  }
+});
+
+test("a key that cannot be imported is logged with its kid only when it has one", async () => {
+  const lines = [];
+  setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
+  try {
+    const verifier = new WebCryptoWebBotAuthSignatureVerifier();
+    const broken = { kty: "EC", crv: "P-256", x: "AA", y: "AA" };
+
+    const withKid = await verifier.verify("ecdsa-p256-sha256", { ...broken, kid: "k-7" }, new Uint8Array([1]), new Uint8Array([2]));
+    const withoutKid = await verifier.verify("ecdsa-p256-sha256", broken, new Uint8Array([1]), new Uint8Array([2]));
+
+    assert.equal(withKid, WebBotAuthSignatureCheck.Invalid);
+    assert.equal(withoutKid, WebBotAuthSignatureCheck.Invalid);
+    assert.equal(lines.length, 2);
+    assert.match(lines[0].message, /The key k-7 could not be imported/);
+    assert.match(lines[1].message, /The key could not be imported/);
+    assert.doesNotMatch(lines[1].message, /no kid|undefined/);
+  } finally {
+    resetLogger();
+  }
 });
 
 test("the directory client refuses a redirect", async () => {

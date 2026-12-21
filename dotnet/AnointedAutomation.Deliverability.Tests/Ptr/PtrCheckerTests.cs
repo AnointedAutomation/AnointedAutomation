@@ -15,6 +15,16 @@ namespace AnointedAutomation.Deliverability.Tests
     /// </summary>
     public class PtrCheckerTests
     {
+
+        /// <summary>Proves an empty address list fails fast, because an unchecked list is not a pass.</summary>
+        [Fact]
+        public async Task EmptyList_Throws()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+
+            await Assert.ThrowsAsync<ArgumentException>(
+                () => PtrChecker.CheckAsync(Array.Empty<IPAddress>(), resolver));
+        }
         /// <summary>Proves an address whose PTR name resolves back to it passes with no finding.</summary>
         [Fact]
         public async Task ForwardConfirmed_NoFindings()
@@ -29,6 +39,24 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Single(result.Ips);
             Assert.Equal("mail.example.com", result.Ips[0].PtrName);
             Assert.True(result.Ips[0].ForwardConfirmed);
+        }
+
+        /// <summary>Proves the finding names every PTR name when none of them resolves back to the address.</summary>
+        [Fact]
+        public async Task NoPtrNameConfirms_NamesEveryName()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+            resolver.Set("PTR", "192.0.2.10", Ok("one.example.com.", "two.example.com."));
+            resolver.Set("A", "one.example.com", Ok("192.0.2.98"));
+            resolver.Set("A", "two.example.com", Ok("192.0.2.99"));
+
+            PtrResult result = await PtrChecker.CheckAsync(Addresses("192.0.2.10"), resolver);
+
+            DeliverabilityFinding finding = Assert.Single(result.Findings);
+            Assert.Equal("ptr.not-forward-confirmed", finding.Code);
+            Assert.Contains("one.example.com", finding.Message, StringComparison.Ordinal);
+            Assert.Contains("two.example.com", finding.Message, StringComparison.Ordinal);
+            Assert.False(result.Ips[0].ForwardConfirmed);
         }
 
         /// <summary>Proves an address with no PTR record is a ptr.missing error and names no PTR name.</summary>
@@ -77,34 +105,6 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Empty(result.Findings);
             Assert.Equal("old.example.com", result.Ips[0].PtrName);
             Assert.True(result.Ips[0].ForwardConfirmed);
-        }
-
-        /// <summary>Proves the finding names every PTR name when none of them resolves back to the address.</summary>
-        [Fact]
-        public async Task NoPtrNameConfirms_NamesEveryName()
-        {
-            FakeDnsResolver resolver = new FakeDnsResolver();
-            resolver.Set("PTR", "192.0.2.10", Ok("one.example.com.", "two.example.com."));
-            resolver.Set("A", "one.example.com", Ok("192.0.2.98"));
-            resolver.Set("A", "two.example.com", Ok("192.0.2.99"));
-
-            PtrResult result = await PtrChecker.CheckAsync(Addresses("192.0.2.10"), resolver);
-
-            DeliverabilityFinding finding = Assert.Single(result.Findings);
-            Assert.Equal("ptr.not-forward-confirmed", finding.Code);
-            Assert.Contains("one.example.com", finding.Message, StringComparison.Ordinal);
-            Assert.Contains("two.example.com", finding.Message, StringComparison.Ordinal);
-            Assert.False(result.Ips[0].ForwardConfirmed);
-        }
-
-        /// <summary>Proves an empty address list fails fast, because an unchecked list is not a pass.</summary>
-        [Fact]
-        public async Task EmptyList_Throws()
-        {
-            FakeDnsResolver resolver = new FakeDnsResolver();
-
-            await Assert.ThrowsAsync<ArgumentException>(
-                () => PtrChecker.CheckAsync(Array.Empty<IPAddress>(), resolver));
         }
 
         private static IPAddress[] Addresses(string ip)

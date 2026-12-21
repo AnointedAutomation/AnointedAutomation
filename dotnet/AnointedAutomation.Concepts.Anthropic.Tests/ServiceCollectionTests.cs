@@ -11,22 +11,26 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 {
     public class ServiceCollectionTests
     {
-        private static IConfigurationSection Section(Dictionary<string, string?> values)
+
+        [Fact]
+        public void AddAnthropicLanguageModel_FailsFast_WhenTheKeyIsMissing()
         {
-            return new ConfigurationBuilder().AddInMemoryCollection(values).Build().GetSection("Anthropic");
+            Dictionary<string, string?> values = Complete();
+            values.Remove("Anthropic:ApiKey");
+
+            AnthropicConfigurationException failed = Assert.Throws<AnthropicConfigurationException>(
+                () => new ServiceCollection().AddAnthropicLanguageModel(Section(values)));
+
+            Assert.Contains("ApiKey", failed.Message, System.StringComparison.Ordinal);
         }
 
-        private static Dictionary<string, string?> Complete()
+        [Fact]
+        public void AddAnthropicLanguageModel_FailsFast_WhenTheSectionIsMissing()
         {
-            return new Dictionary<string, string?>
-            {
-                ["Anthropic:ApiKey"] = TestKit.ApiKey,
-                ["Anthropic:Model"] = TestKit.ModelId,
-                ["Anthropic:MaxTokens"] = "4096",
-                ["Anthropic:TimeoutSeconds"] = "60",
-                ["Anthropic:MaxAttempts"] = "3",
-                ["Anthropic:RetryBaseDelayMilliseconds"] = "500",
-            };
+            AnthropicConfigurationException failed = Assert.Throws<AnthropicConfigurationException>(
+                () => new ServiceCollection().AddAnthropicLanguageModel(Section(new Dictionary<string, string?>())));
+
+            Assert.Contains("Anthropic", failed.Message, System.StringComparison.Ordinal);
         }
 
         [Fact]
@@ -43,25 +47,21 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             }
         }
 
-        [Fact]
-        public void AddAnthropicLanguageModel_FailsFast_WhenTheSectionIsMissing()
+        private static Dictionary<string, string?> Complete()
         {
-            AnthropicConfigurationException failed = Assert.Throws<AnthropicConfigurationException>(
-                () => new ServiceCollection().AddAnthropicLanguageModel(Section(new Dictionary<string, string?>())));
-
-            Assert.Contains("Anthropic", failed.Message, System.StringComparison.Ordinal);
+            return new Dictionary<string, string?>
+            {
+                ["Anthropic:ApiKey"] = TestKit.ApiKey,
+                ["Anthropic:Model"] = TestKit.ModelId,
+                ["Anthropic:MaxTokens"] = "4096",
+                ["Anthropic:TimeoutSeconds"] = "60",
+                ["Anthropic:MaxAttempts"] = "3",
+                ["Anthropic:RetryBaseDelayMilliseconds"] = "500",
+            };
         }
-
-        [Fact]
-        public void AddAnthropicLanguageModel_FailsFast_WhenTheKeyIsMissing()
+        private static IConfigurationSection Section(Dictionary<string, string?> values)
         {
-            Dictionary<string, string?> values = Complete();
-            values.Remove("Anthropic:ApiKey");
-
-            AnthropicConfigurationException failed = Assert.Throws<AnthropicConfigurationException>(
-                () => new ServiceCollection().AddAnthropicLanguageModel(Section(values)));
-
-            Assert.Contains("ApiKey", failed.Message, System.StringComparison.Ordinal);
+            return new ConfigurationBuilder().AddInMemoryCollection(values).Build().GetSection("Anthropic");
         }
     }
 }

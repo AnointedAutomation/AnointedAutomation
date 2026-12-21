@@ -14,30 +14,35 @@ public class InventoryLevel
     /// <summary>
     /// The GraphQL Admin API Id
     /// </summary>
-    [JsonProperty("admin_graphql_api_id")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("admin_graphql_api_id", Order = 0)]
     public string? AdminGraphQLAPIId { get; set; }
+
+    /// <summary>
+    /// The quantity of inventory items available for sale. Returns null if the inventory item is not tracked.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+    [JsonProperty("available", Order = 3)]
+    public long? Available { get; set; }
 
     /// <summary>
     /// The unique identifier of the inventory item that the inventory level belongs to.
     /// </summary>
-    [JsonProperty("inventory_item_id")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("inventory_item_id", Order = 1)]
     public long? InventoryItemId { get; set; }
 
     /// <summary>
     /// The unique identifier of the location that the inventory level belongs to.
     /// </summary>
-    [JsonProperty("location_id")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("location_id", Order = 2)]
     public long? LocationId { get; set; }
-
-    /// <summary>
-    /// The quantity of inventory items available for sale. Returns null if the inventory item is not tracked.
-    /// </summary>
-    [JsonProperty("available")]
-    public long? Available { get; set; }
 
     /// <summary>
     /// The date and time when the inventory level was last modified.
     /// </summary>
-    [JsonProperty("updated_at")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+    [JsonProperty("updated_at", Order = 4)]
     public DateTimeOffset? UpdatedAt { get; set; }
 }

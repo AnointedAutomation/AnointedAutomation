@@ -15,72 +15,6 @@ namespace AnointedAutomation.Search.Analysis
     /// ASCII equivalents ("café" to "cafe", "Æ" to "AE", "ß" to "ss").</summary>
     public sealed class AsciiFoldingFilter : ITokenFilter
     {
-        private readonly bool _preserveOriginal;
-
-        /// <param name="preserveOriginal">Also emit the unfolded term at the same position (after the folded one).</param>
-        public AsciiFoldingFilter(bool preserveOriginal)
-        {
-            _preserveOriginal = preserveOriginal;
-        }
-
-        /// <inheritdoc/>
-        public List<Token> Apply(List<Token> tokens)
-        {
-            if (tokens == null)
-            {
-                throw new ArgumentNullException(nameof(tokens));
-            }
-            List<Token> output = new List<Token>(tokens.Count);
-            foreach (Token token in tokens)
-            {
-                string folded = Fold(token.Term);
-                if (string.Equals(folded, token.Term, StringComparison.Ordinal))
-                {
-                    output.Add(token);
-                    continue;
-                }
-                output.Add(token.WithTerm(folded));
-                if (_preserveOriginal)
-                {
-                    output.Add(token);
-                }
-            }
-            return output;
-        }
-
-        /// <summary>The ASCII folded form of <paramref name="text"/> (Lucene foldToASCII).</summary>
-        public static string Fold(string text)
-        {
-            if (text == null)
-            {
-                throw new ArgumentNullException(nameof(text));
-            }
-            int i = 0;
-            while (i < text.Length && text[i] < '\u0080')
-            {
-                i++;
-            }
-            if (i == text.Length)
-            {
-                return text;
-            }
-            StringBuilder sb = new StringBuilder(text.Length + 4);
-            sb.Append(text, 0, i);
-            for (; i < text.Length; i++)
-            {
-                char c = text[i];
-                string? mapped;
-                if (c >= '\u0080' && Table.TryGetValue(c, out mapped))
-                {
-                    sb.Append(mapped);
-                }
-                else
-                {
-                    sb.Append(c);
-                }
-            }
-            return sb.ToString();
-        }
 
         private static readonly Dictionary<char, string> Table = new Dictionary<char, string>
         {
@@ -1327,5 +1261,71 @@ namespace AnointedAutomation.Search.Analysis
             { '\u2053', "~" },
             { '\uFF5E', "~" },
         };
+        private readonly bool _preserveOriginal;
+
+        /// <param name="preserveOriginal">Also emit the unfolded term at the same position (after the folded one).</param>
+        public AsciiFoldingFilter(bool preserveOriginal)
+        {
+            _preserveOriginal = preserveOriginal;
+        }
+
+        /// <inheritdoc/>
+        public List<Token> Apply(List<Token> tokens)
+        {
+            if (tokens == null)
+            {
+                throw new ArgumentNullException(nameof(tokens));
+            }
+            List<Token> output = new List<Token>(tokens.Count);
+            foreach (Token token in tokens)
+            {
+                string folded = Fold(token.Term);
+                if (string.Equals(folded, token.Term, StringComparison.Ordinal))
+                {
+                    output.Add(token);
+                    continue;
+                }
+                output.Add(token.WithTerm(folded));
+                if (_preserveOriginal)
+                {
+                    output.Add(token);
+                }
+            }
+            return output;
+        }
+
+        /// <summary>The ASCII folded form of <paramref name="text"/> (Lucene foldToASCII).</summary>
+        public static string Fold(string text)
+        {
+            if (text == null)
+            {
+                throw new ArgumentNullException(nameof(text));
+            }
+            int i = 0;
+            while (i < text.Length && text[i] < '\u0080')
+            {
+                i++;
+            }
+            if (i == text.Length)
+            {
+                return text;
+            }
+            StringBuilder sb = new StringBuilder(text.Length + 4);
+            sb.Append(text, 0, i);
+            for (; i < text.Length; i++)
+            {
+                char c = text[i];
+                string? mapped;
+                if (c >= '\u0080' && Table.TryGetValue(c, out mapped))
+                {
+                    sb.Append(mapped);
+                }
+                else
+                {
+                    sb.Append(c);
+                }
+            }
+            return sb.ToString();
+        }
     }
 }

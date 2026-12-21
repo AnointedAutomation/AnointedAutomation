@@ -19,30 +19,6 @@ namespace AnointedAutomation.Shopify.Tests.Operations
 {
     public class ShopifyCatalogOperationsTests
     {
-        // The exact literals consumers already ship today; a builder must not drift from them.
-        [Theory]
-        [InlineData(ShopifyCatalogOperations.TagsAddMutation,
-            "mutation($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { field message } } }")]
-        [InlineData(ShopifyCatalogOperations.TagsRemoveMutation,
-            "mutation($id: ID!, $tags: [String!]!) { tagsRemove(id: $id, tags: $tags) { userErrors { field message } } }")]
-        [InlineData(ShopifyCatalogOperations.MetafieldsSetMutation,
-            "mutation bulkMetafieldsSet($metafields: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $metafields) { metafields { id } userErrors { field message } } }")]
-        [InlineData(ShopifyCatalogOperations.ProductUpdateMutation,
-            "mutation($input: ProductUpdateInput!){ productUpdate(product:$input){ product{ id title } userErrors{ message } } }")]
-        [InlineData(ShopifyCatalogOperations.ProductSetMutation,
-            "mutation($input: ProductSetInput!, $sync: Boolean!) { productSet(synchronous: $sync, input: $input) { product { id } userErrors { field message code } } }")]
-        [InlineData(ShopifyCatalogOperations.VariantsBulkUpdateMutation,
-            "mutation($productId: ID!, $variants: [ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId: $productId, variants: $variants) { userErrors { field message } } }")]
-        [InlineData(ShopifyCatalogOperations.CustomerUpdateMutation,
-            "mutation($input: CustomerInput!) { customerUpdate(input: $input) { customer { id } userErrors { field message } } }")]
-        [InlineData(ShopifyCatalogOperations.InventoryActivateMutation,
-            "mutation($inventoryItemId: ID!, $locationId: ID!, $idempotencyKey: String!) { inventoryActivate(inventoryItemId: $inventoryItemId, locationId: $locationId) @idempotent(key: $idempotencyKey) { inventoryLevel { id } userErrors { field message } } }")]
-        [InlineData(ShopifyCatalogOperations.InventorySetQuantitiesMutation,
-            "mutation($input: InventorySetQuantitiesInput!, $idempotencyKey: String!) { inventorySetQuantities(input: $input) @idempotent(key: $idempotencyKey) { userErrors { field message } } }")]
-        public void Mutation_Text_IsPinned(string actual, string expected)
-        {
-            Assert.Equal(expected, actual);
-        }
 
         [Fact]
         public void Builders_ProduceExpectedVariablesAndFlags()
@@ -147,64 +123,6 @@ namespace AnointedAutomation.Shopify.Tests.Operations
         }
 
         [Fact]
-        public async Task Execute_Mutation_ReturnsTypedPayload()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"productUpdate\":{\"product\":{\"id\":\"gid://shopify/Product/5\",\"title\":\"New\"},\"userErrors\":[]}}}");
-            ShopifyProductPayload? p = await h.Client().ExecuteAsync(
-                ShopifyCatalogOperations.ProductUpdate(new ShopifyProductUpdateInput { Id = "gid://shopify/Product/5", Title = "New" }), CancellationToken.None);
-            Assert.NotNull(p);
-            Assert.NotNull(p.Product);
-            Assert.Equal("New", p.Product.Title);
-            Assert.Equal(5, p.Product.NumericId);
-            Assert.NotNull(p.UserErrors);
-            Assert.Empty(p.UserErrors);
-        }
-
-        [Fact]
-        public async Task Execute_MutationUserErrors_Throws()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"tagsAdd\":{\"userErrors\":[{\"field\":[\"id\"],\"message\":\"Not found\"}]}}}");
-            ShopifyGraphQlException ex = await Assert.ThrowsAsync<ShopifyGraphQlException>(() =>
-                h.Client().ExecuteAsync(ShopifyCatalogOperations.TagsAdd("gid://shopify/Product/1", new[] { "x" }), CancellationToken.None));
-            Assert.Contains("Not found", ex.Message, StringComparison.Ordinal);
-        }
-
-        [Fact]
-        public async Task Execute_Query_ReadsTypedModel_AndNullIsNotFound()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.OK, Fixture("product.json")).Json(HttpStatusCode.OK, "{\"data\":{\"product\":null}}")
-                .Json(HttpStatusCode.OK, "{\"data\":{}}");
-            ShopifyGraphQlClient client = h.Client();
-            ShopifyProduct? product = await client.ExecuteAsync(ShopifyCatalogOperations.ProductById("gid://shopify/Product/108828309"), CancellationToken.None);
-            Assert.NotNull(product);
-            Assert.Equal("Example Tee", product.Title);
-            Assert.Null(await client.ExecuteAsync(ShopifyCatalogOperations.ProductById("gid://shopify/Product/2"), CancellationToken.None));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => client.ExecuteAsync(ShopifyCatalogOperations.ProductById("gid://shopify/Product/3"), CancellationToken.None));
-        }
-
-        [Fact]
-        public async Task Enumerate_WalksPagesIntoModels()
-        {
-            Harness h = new Harness();
-            h.Handler
-                .Json(HttpStatusCode.OK, "{\"data\":{\"customers\":{\"nodes\":[{\"id\":\"gid://shopify/Customer/1\",\"numberOfOrders\":\"3\"}],\"pageInfo\":{\"hasNextPage\":true,\"endCursor\":\"c\"}}}}")
-                .Json(HttpStatusCode.OK, "{\"data\":{\"customers\":{\"nodes\":[{\"id\":\"gid://shopify/Customer/2\",\"numberOfOrders\":\"0\"}],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}");
-            List<ShopifyCustomer> all = new List<ShopifyCustomer>();
-            await foreach (ShopifyCustomer c in ShopifyCatalogOperations.EnumerateCustomersAsync(h.Client(), "tag:vip", 50, CancellationToken.None))
-            {
-                all.Add(c);
-            }
-            Assert.Equal(new long?[] { 3, 0 }, all.Select(c => c.NumberOfOrders));
-            using JsonDocument first = JsonDocument.Parse(h.Handler.BodyOf(0));
-            Assert.Equal(ShopifyCatalogOperations.CustomersPageQuery, first.RootElement.GetProperty("query").GetString());
-            Assert.Equal("tag:vip", first.RootElement.GetProperty("variables").GetProperty("query").GetString());
-            Assert.Equal(50, first.RootElement.GetProperty("variables").GetProperty("first").GetInt32());
-        }
-
-        [Fact]
         public async Task EnumerateProductsAndOrders_UseTheirConnections()
         {
             Harness h = new Harness();
@@ -238,6 +156,7 @@ namespace AnointedAutomation.Shopify.Tests.Operations
             {
                 await foreach (ShopifyProduct _ in ShopifyCatalogOperations.EnumerateProductsAsync(client, null, 10, CancellationToken.None))
                 {
+                    Assert.Fail("A null node cannot yield a product.");
                 }
             });
 
@@ -245,45 +164,104 @@ namespace AnointedAutomation.Shopify.Tests.Operations
             Assert.Contains("null node", ex.Message);
         }
 
+        [Fact]
+        public async Task Enumerate_WalksPagesIntoModels()
+        {
+            Harness h = new Harness();
+            h.Handler
+                .Json(HttpStatusCode.OK, "{\"data\":{\"customers\":{\"nodes\":[{\"id\":\"gid://shopify/Customer/1\",\"numberOfOrders\":\"3\"}],\"pageInfo\":{\"hasNextPage\":true,\"endCursor\":\"c\"}}}}")
+                .Json(HttpStatusCode.OK, "{\"data\":{\"customers\":{\"nodes\":[{\"id\":\"gid://shopify/Customer/2\",\"numberOfOrders\":\"0\"}],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}");
+            List<ShopifyCustomer> all = new List<ShopifyCustomer>();
+            await foreach (ShopifyCustomer c in ShopifyCatalogOperations.EnumerateCustomersAsync(h.Client(), "tag:vip", 50, CancellationToken.None))
+            {
+                all.Add(c);
+            }
+            Assert.Equal(new long?[] { 3, 0 }, all.Select(c => c.NumberOfOrders));
+            using JsonDocument first = JsonDocument.Parse(h.Handler.BodyOf(0));
+            Assert.Equal(ShopifyCatalogOperations.CustomersPageQuery, first.RootElement.GetProperty("query").GetString());
+            Assert.Equal("tag:vip", first.RootElement.GetProperty("variables").GetProperty("query").GetString());
+            Assert.Equal(50, first.RootElement.GetProperty("variables").GetProperty("first").GetInt32());
+        }
+
+        [Fact]
+        public async Task Execute_MutationUserErrors_Throws()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"tagsAdd\":{\"userErrors\":[{\"field\":[\"id\"],\"message\":\"Not found\"}]}}}");
+            ShopifyGraphQlException ex = await Assert.ThrowsAsync<ShopifyGraphQlException>(() =>
+                h.Client().ExecuteAsync(ShopifyCatalogOperations.TagsAdd("gid://shopify/Product/1", new[] { "x" }), CancellationToken.None));
+            Assert.Contains("Not found", ex.Message, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task Execute_Mutation_ReturnsTypedPayload()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"productUpdate\":{\"product\":{\"id\":\"gid://shopify/Product/5\",\"title\":\"New\"},\"userErrors\":[]}}}");
+            ShopifyProductPayload? p = await h.Client().ExecuteAsync(
+                ShopifyCatalogOperations.ProductUpdate(new ShopifyProductUpdateInput { Id = "gid://shopify/Product/5", Title = "New" }), CancellationToken.None);
+            Assert.NotNull(p);
+            Assert.NotNull(p.Product);
+            Assert.Equal("New", p.Product.Title);
+            Assert.Equal(5, p.Product.NumericId);
+            Assert.NotNull(p.UserErrors);
+            Assert.Empty(p.UserErrors);
+        }
+
+        [Fact]
+        public async Task Execute_Query_ReadsTypedModel_AndNullIsNotFound()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.OK, Fixture("product.json")).Json(HttpStatusCode.OK, "{\"data\":{\"product\":null}}")
+                .Json(HttpStatusCode.OK, "{\"data\":{}}");
+            ShopifyGraphQlClient client = h.Client();
+            ShopifyProduct? product = await client.ExecuteAsync(ShopifyCatalogOperations.ProductById("gid://shopify/Product/108828309"), CancellationToken.None);
+            Assert.NotNull(product);
+            Assert.Equal("Example Tee", product.Title);
+            Assert.Null(await client.ExecuteAsync(ShopifyCatalogOperations.ProductById("gid://shopify/Product/2"), CancellationToken.None));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => client.ExecuteAsync(ShopifyCatalogOperations.ProductById("gid://shopify/Product/3"), CancellationToken.None));
+        }
+        // The exact literals consumers already ship today; a builder must not drift from them.
+        [Theory]
+        [InlineData(ShopifyCatalogOperations.TagsAddMutation,
+            "mutation($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { field message } } }")]
+        [InlineData(ShopifyCatalogOperations.TagsRemoveMutation,
+            "mutation($id: ID!, $tags: [String!]!) { tagsRemove(id: $id, tags: $tags) { userErrors { field message } } }")]
+        [InlineData(ShopifyCatalogOperations.MetafieldsSetMutation,
+            "mutation bulkMetafieldsSet($metafields: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $metafields) { metafields { id } userErrors { field message } } }")]
+        [InlineData(ShopifyCatalogOperations.ProductUpdateMutation,
+            "mutation($input: ProductUpdateInput!){ productUpdate(product:$input){ product{ id title } userErrors{ message } } }")]
+        [InlineData(ShopifyCatalogOperations.ProductSetMutation,
+            "mutation($input: ProductSetInput!, $sync: Boolean!) { productSet(synchronous: $sync, input: $input) { product { id } userErrors { field message code } } }")]
+        [InlineData(ShopifyCatalogOperations.VariantsBulkUpdateMutation,
+            "mutation($productId: ID!, $variants: [ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId: $productId, variants: $variants) { userErrors { field message } } }")]
+        [InlineData(ShopifyCatalogOperations.CustomerUpdateMutation,
+            "mutation($input: CustomerInput!) { customerUpdate(input: $input) { customer { id } userErrors { field message } } }")]
+        [InlineData(ShopifyCatalogOperations.InventoryActivateMutation,
+            "mutation($inventoryItemId: ID!, $locationId: ID!, $idempotencyKey: String!) { inventoryActivate(inventoryItemId: $inventoryItemId, locationId: $locationId) @idempotent(key: $idempotencyKey) { inventoryLevel { id } userErrors { field message } } }")]
+        [InlineData(ShopifyCatalogOperations.InventorySetQuantitiesMutation,
+            "mutation($input: InventorySetQuantitiesInput!, $idempotencyKey: String!) { inventorySetQuantities(input: $input) @idempotent(key: $idempotencyKey) { userErrors { field message } } }")]
+        public void Mutation_Text_IsPinned(string actual, string expected)
+        {
+            Assert.Equal(expected, actual);
+        }
+
         internal static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "graphql", name));
     }
 
     public class ShopifyGraphQlModelTests
     {
-        private static JsonElement Data(string fixture, string field)
-        {
-            using JsonDocument doc = JsonDocument.Parse(ShopifyCatalogOperationsTests.Fixture(fixture));
-            return doc.RootElement.GetProperty("data").GetProperty(field).Clone();
-        }
 
         [Fact]
-        public void Product_Fixture_Deserializes()
+        public void Customer_Fixture_Deserializes()
         {
-            ShopifyProduct? p = ShopifyGraphQlJson.Read<ShopifyProduct>(Data("product.json", "product"));
-            Assert.NotNull(p);
-            Assert.Equal(108828309, p.NumericId);
-            Assert.Equal("ACTIVE", p.Status);
-            Assert.Equal(new[] { "cotton", "summer" }, p.Tags);
-            Assert.Equal(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), p.CreatedAt);
-            Assert.NotNull(p.Variants);
-            Assert.NotNull(p.Variants.Nodes);
-            ShopifyProductVariant v = Assert.Single(p.Variants.Nodes);
-            Assert.Equal(19.99m, v.Price);
-            Assert.Null(v.CompareAtPrice);
-            Assert.Equal(7, v.InventoryQuantity);
-            Assert.NotNull(v.InventoryItem);
-            Assert.True(v.InventoryItem.Tracked);
-            Assert.False(p.Variants.PageInfo.HasNextPage);
-            Assert.Equal("eyJsYXN0X2lkIjo0MzcyOTA3Nn0=", p.Variants.PageInfo.EndCursor);
-        }
-
-        [Fact]
-        public void Product_FixtureCost_ReadsThroughQueryCost()
-        {
-            ShopifyGraphQlResponse r = new ShopifyGraphQlResponse(200, ShopifyCatalogOperationsTests.Fixture("product.json"));
-            Assert.NotNull(r.Cost);
-            Assert.Equal(12, r.Cost.RequestedQueryCost);
-            Assert.Equal(1995, r.Cost.CurrentlyAvailable);
+            ShopifyCustomer? c = ShopifyGraphQlJson.Read<ShopifyCustomer>(Data("customer.json", "customer"));
+            Assert.NotNull(c);
+            Assert.Equal("Sam", c.FirstName);
+            Assert.Equal(12, c.NumberOfOrders);
+            Assert.NotNull(c.AmountSpent);
+            Assert.Equal(1234.56m, c.AmountSpent.Amount);
+            Assert.Equal(new[] { "wholesale" }, c.Tags);
         }
 
         [Fact]
@@ -309,18 +287,6 @@ namespace AnointedAutomation.Shopify.Tests.Operations
         }
 
         [Fact]
-        public void Customer_Fixture_Deserializes()
-        {
-            ShopifyCustomer? c = ShopifyGraphQlJson.Read<ShopifyCustomer>(Data("customer.json", "customer"));
-            Assert.NotNull(c);
-            Assert.Equal("Sam", c.FirstName);
-            Assert.Equal(12, c.NumberOfOrders);
-            Assert.NotNull(c.AmountSpent);
-            Assert.Equal(1234.56m, c.AmountSpent.Amount);
-            Assert.Equal(new[] { "wholesale" }, c.Tags);
-        }
-
-        [Fact]
         public void Payloads_And_UserErrors_Deserialize()
         {
             using JsonDocument doc = JsonDocument.Parse("{\"metafields\":[{\"id\":\"gid://shopify/Metafield/9\"}],\"userErrors\":[{\"field\":[\"metafields\",\"0\",\"value\"],\"message\":\"Bad\",\"code\":\"INVALID\"}]}");
@@ -335,6 +301,41 @@ namespace AnointedAutomation.Shopify.Tests.Operations
             using JsonDocument nul = JsonDocument.Parse("null");
             Assert.Null(ShopifyGraphQlJson.Read<ShopifyProduct>(nul.RootElement));
             Assert.Null(new ShopifyNode { Id = "not a gid" }.NumericId);
+        }
+
+        [Fact]
+        public void Product_FixtureCost_ReadsThroughQueryCost()
+        {
+            ShopifyGraphQlResponse r = new ShopifyGraphQlResponse(200, ShopifyCatalogOperationsTests.Fixture("product.json"));
+            Assert.NotNull(r.Cost);
+            Assert.Equal(12, r.Cost.RequestedQueryCost);
+            Assert.Equal(1995, r.Cost.CurrentlyAvailable);
+        }
+
+        [Fact]
+        public void Product_Fixture_Deserializes()
+        {
+            ShopifyProduct? p = ShopifyGraphQlJson.Read<ShopifyProduct>(Data("product.json", "product"));
+            Assert.NotNull(p);
+            Assert.Equal(108828309, p.NumericId);
+            Assert.Equal("ACTIVE", p.Status);
+            Assert.Equal(new[] { "cotton", "summer" }, p.Tags);
+            Assert.Equal(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), p.CreatedAt);
+            Assert.NotNull(p.Variants);
+            Assert.NotNull(p.Variants.Nodes);
+            ShopifyProductVariant v = Assert.Single(p.Variants.Nodes);
+            Assert.Equal(19.99m, v.Price);
+            Assert.Null(v.CompareAtPrice);
+            Assert.Equal(7, v.InventoryQuantity);
+            Assert.NotNull(v.InventoryItem);
+            Assert.True(v.InventoryItem.Tracked);
+            Assert.False(p.Variants.PageInfo.HasNextPage);
+            Assert.Equal("eyJsYXN0X2lkIjo0MzcyOTA3Nn0=", p.Variants.PageInfo.EndCursor);
+        }
+        private static JsonElement Data(string fixture, string field)
+        {
+            using JsonDocument doc = JsonDocument.Parse(ShopifyCatalogOperationsTests.Fixture(fixture));
+            return doc.RootElement.GetProperty("data").GetProperty(field).Clone();
         }
     }
 }

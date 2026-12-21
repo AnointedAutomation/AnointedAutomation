@@ -17,8 +17,10 @@ namespace AnointedAutomation.AiUseGuard.Redaction
     /// The overlap rule is in <see cref="OverlapResolver"/>: the longer span wins, then the higher confidence, then the
     /// stricter category, then the ordinal-smaller detector id.
     /// </remarks>
-    public sealed class RedactionEngine
+    public static class RedactionEngine
     {
+        private const string DetectorPrefix = "The detector '";
+
         /// <summary>Masks one prompt with the policy's detectors and styles.</summary>
         /// <param name="text">The prompt. Not null; an empty prompt gives no detection.</param>
         /// <param name="policy">The detectors, mask style, minimum confidence and per-category styles. Not null.</param>
@@ -28,7 +30,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// </returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="policy"/> is null.</exception>
         /// <exception cref="InvalidOperationException">A detector returned no list, a null detection or a span outside the prompt.</exception>
-        public RedactionResult Redact(string text, RedactionPolicy policy)
+        public static RedactionResult Redact(string text, RedactionPolicy policy)
         {
             if (text == null)
             {
@@ -91,7 +93,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <returns>The text with every known placeholder replaced.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="tokenMap"/> is null.</exception>
         /// <exception cref="ArgumentException">A map key is blank or a map value is null.</exception>
-        public string Restore(string text, IReadOnlyDictionary<string, string> tokenMap)
+        public static string Restore(string text, IReadOnlyDictionary<string, string> tokenMap)
         {
             if (text == null)
             {
@@ -154,23 +156,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             int index = 0;
             while (index < text.Length)
             {
-                List<string>? candidates;
-                string? token = null;
-                if (tokensByFirst.TryGetValue(text[index], out candidates))
-                {
-                    for (int i = 0; i < candidates.Count; i++)
-                    {
-                        if (text.Length - index < candidates[i].Length)
-                        {
-                            continue;
-                        }
-                        if (string.CompareOrdinal(text, index, candidates[i], 0, candidates[i].Length) == 0)
-                        {
-                            token = candidates[i];
-                            break;
-                        }
-                    }
-                }
+                string? token = FindToken(tokensByFirst, text, index);
 
                 if (token == null)
                 {
@@ -186,18 +172,24 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             return restored.ToString();
         }
 
-        /// <summary>Orders two placeholders by length, longest first, then by ordinal so the order is the same every call.</summary>
-        /// <param name="left">The first placeholder.</param>
-        /// <param name="right">The second placeholder.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareLongestThenOrdinal(string left, string right)
+        /// <summary>Drops every detection below the policy's minimum confidence.</summary>
+        /// <param name="detections">The detections to filter.</param>
+        /// <param name="minConfidence">The least confidence a detection needs.</param>
+        /// <returns>The detections that meet the minimum, in their original order.</returns>
+        private static List<Detection> AboveConfidence(List<Detection> detections, double minConfidence)
         {
-            if (left.Length != right.Length)
+            List<Detection> above = new List<Detection>(detections.Count);
+            for (int i = 0; i < detections.Count; i++)
             {
-                return right.Length.CompareTo(left.Length);
+                if (detections[i].confidence < minConfidence)
+                {
+                    continue;
+                }
+
+                above.Add(detections[i]);
             }
 
-            return string.CompareOrdinal(left, right);
+            return above;
         }
 
         /// <summary>Runs every detector and sorts each detection into the masking pile or the blocking pile.</summary>
@@ -219,27 +211,13 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                 IReadOnlyList<Detection> found = detector.Detect(text);
                 if (found == null)
                 {
-                    throw new InvalidOperationException("The detector '" + detector.Id + "' returned no detection list.");
+                    throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned no detection list.");
                 }
 
                 for (int f = 0; f < found.Count; f++)
                 {
                     Detection detection = found[f];
-                    if (detection == null)
-                    {
-                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a null detection.");
-                    }
-                    if (detection.start + detection.length > text.Length)
-                    {
-                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a span outside the prompt.");
-                    }
-                    if (!string.Equals(
-                        text.Substring(detection.start, detection.length),
-                        detection.Value,
-                        StringComparison.Ordinal))
-                    {
-                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a value that is not at its span.");
-                    }
+                    ValidateDetection(detection, detector, text);
 
                     if (detector.action == SensitiveContentAction.Block)
                     {
@@ -253,24 +231,54 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             }
         }
 
-        /// <summary>Drops every detection below the policy's minimum confidence.</summary>
-        /// <param name="detections">The detections to filter.</param>
-        /// <param name="minConfidence">The least confidence a detection needs.</param>
-        /// <returns>The detections that meet the minimum, in their original order.</returns>
-        private static List<Detection> AboveConfidence(List<Detection> detections, double minConfidence)
+        /// <summary>Orders blocking detections by start, then by detector id, so the first one decides.</summary>
+        /// <param name="left">The first detection.</param>
+        /// <param name="right">The second detection.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareByStartThenDetector(Detection left, Detection right)
         {
-            List<Detection> above = new List<Detection>(detections.Count);
-            for (int i = 0; i < detections.Count; i++)
+            if (left.start != right.start)
             {
-                if (detections[i].confidence < minConfidence)
-                {
-                    continue;
-                }
-
-                above.Add(detections[i]);
+                return left.start.CompareTo(right.start);
             }
 
-            return above;
+            return string.CompareOrdinal(left.DetectorId, right.DetectorId);
+        }
+
+        /// <summary>Orders two placeholders by length, longest first, then by ordinal so the order is the same every call.</summary>
+        /// <param name="left">The first placeholder.</param>
+        /// <param name="right">The second placeholder.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareLongestThenOrdinal(string left, string right)
+        {
+            if (left.Length != right.Length)
+            {
+                return right.Length.CompareTo(left.Length);
+            }
+
+            return string.CompareOrdinal(left, right);
+        }
+
+        private static string? FindToken(Dictionary<char, List<string>> tokensByFirst, string text, int index)
+        {
+            List<string>? candidates;
+            string? token = null;
+            if (tokensByFirst.TryGetValue(text[index], out candidates))
+            {
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    if (text.Length - index < candidates[i].Length)
+                    {
+                        continue;
+                    }
+                    if (string.CompareOrdinal(text, index, candidates[i], 0, candidates[i].Length) == 0)
+                    {
+                        token = candidates[i];
+                        break;
+                    }
+                }
+            }
+            return token;
         }
 
         /// <summary>Writes the replacement of one detection with the style its category uses.</summary>
@@ -306,18 +314,23 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             }
         }
 
-        /// <summary>Orders blocking detections by start, then by detector id, so the first one decides.</summary>
-        /// <param name="left">The first detection.</param>
-        /// <param name="right">The second detection.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareByStartThenDetector(Detection left, Detection right)
+        private static void ValidateDetection(Detection detection, IDetector detector, string text)
         {
-            if (left.start != right.start)
+            if (detection == null)
             {
-                return left.start.CompareTo(right.start);
+                throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned a null detection.");
             }
-
-            return string.CompareOrdinal(left.DetectorId, right.DetectorId);
+            if (detection.start + detection.length > text.Length)
+            {
+                throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned a span outside the prompt.");
+            }
+            if (!string.Equals(
+                text.Substring(detection.start, detection.length),
+                detection.Value,
+                StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(DetectorPrefix + detector.Id + "' returned a value that is not at its span.");
+            }
         }
     }
 }

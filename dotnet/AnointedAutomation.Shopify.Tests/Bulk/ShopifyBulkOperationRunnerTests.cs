@@ -14,40 +14,141 @@ using System.Threading.Tasks;
 using AnointedAutomation.Shopify.Bulk;
 using AnointedAutomation.Shopify.GraphQL;
 using AnointedAutomation.Shopify.Tests.GraphQL;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Shopify.Tests.Bulk
 {
     public class ShopifyBulkOperationRunnerTests
     {
-        private const string Started = "{\"data\":{\"bulkOperationRunQuery\":{\"bulkOperation\":{\"id\":\"gid://shopify/BulkOperation/1\",\"status\":\"CREATED\"},\"userErrors\":[]}}}";
-        private const string StartedMutation = "{\"data\":{\"bulkOperationRunMutation\":{\"bulkOperation\":{\"id\":\"gid://shopify/BulkOperation/2\",\"status\":\"CREATED\"},\"userErrors\":[]}}}";
         private const string Busy = "{\"data\":{\"bulkOperationRunQuery\":{\"bulkOperation\":null,\"userErrors\":[{\"field\":null,\"message\":\"A bulk query operation for this app and shop is already in progress\",\"code\":\"OPERATION_IN_PROGRESS\"}]}}}";
         private const string Refused = "{\"data\":{\"bulkOperationRunQuery\":{\"bulkOperation\":null,\"userErrors\":[{\"field\":[\"query\"],\"message\":\"Invalid bulk query\",\"code\":\"INVALID\"}]}}}";
+        private const string Started = "{\"data\":{\"bulkOperationRunQuery\":{\"bulkOperation\":{\"id\":\"gid://shopify/BulkOperation/1\",\"status\":\"CREATED\"},\"userErrors\":[]}}}";
+        private const string StartedMutation = "{\"data\":{\"bulkOperationRunMutation\":{\"bulkOperation\":{\"id\":\"gid://shopify/BulkOperation/2\",\"status\":\"CREATED\"},\"userErrors\":[]}}}";
 
-        private static string Node(string status, string? errorCode = null, string? url = null, string? partial = null) =>
-            "{\"data\":{\"node\":{\"id\":\"gid://shopify/BulkOperation/1\",\"type\":\"QUERY\",\"status\":\"" + status + "\",\"errorCode\":"
-            + Q(errorCode) + ",\"objectCount\":\"42\",\"url\":" + Q(url) + ",\"partialDataUrl\":" + Q(partial) + "}}}";
-
-        private static string Q(string? s) => s == null ? "null" : "\"" + s + "\"";
-
-        private sealed class Rig
+        [Fact]
+        public void BulkOperation_ReadAndIsAlreadyRunning()
         {
-            public Harness H { get; } = new Harness();
-            public FakeHandler Files { get; } = new FakeHandler();
-            public List<TimeSpan> Waits { get; } = new List<TimeSpan>();
-            public TimeSpan MaxWait { get; set; } = TimeSpan.FromHours(1);
+            using JsonDocument nul = JsonDocument.Parse("null");
+            Assert.Null(ShopifyBulkOperation.Read(nul.RootElement));
+            using JsonDocument bad = JsonDocument.Parse("{\"id\":\"x\"}");
+            Assert.Throws<InvalidOperationException>(() => ShopifyBulkOperation.Read(bad.RootElement));
+            using JsonDocument msgOnly = JsonDocument.Parse("{\"userErrors\":[{\"message\":\"Already in progress\"}]}");
+            Assert.True(ShopifyBulkOperationRunner.IsAlreadyRunning(msgOnly.RootElement));
+            using JsonDocument other = JsonDocument.Parse("{\"userErrors\":[{\"message\":\"nope\"}]}");
+            Assert.False(ShopifyBulkOperationRunner.IsAlreadyRunning(other.RootElement));
+        }
 
-            public ShopifyBulkOperationRunner Runner() => new ShopifyBulkOperationRunner(H.Client(), new HttpClient(Files),
-                new ShopifyBulkOperationRunnerOptions
+        [Fact]
+        public async Task CurrentAndCancel_UseTheirQueries()
+        {
+            Rig r = new Rig();
+            r.H.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"currentBulkOperation\":null}}")
+                .Json(HttpStatusCode.OK, "{\"data\":{\"bulkOperationCancel\":{\"bulkOperation\":{\"id\":\"x\",\"status\":\"CANCELING\"},\"userErrors\":[]}}}");
+            ShopifyBulkOperationRunner runner = r.Runner();
+            Assert.Null(await runner.GetCurrentAsync("MUTATION", CancellationToken.None));
+            await runner.CancelAsync("x", CancellationToken.None);
+            await Assert.ThrowsAsync<ArgumentException>(() => runner.GetCurrentAsync("OTHER", CancellationToken.None));
+            using JsonDocument cur = JsonDocument.Parse(r.H.Handler.BodyOf(0));
+            Assert.Equal("MUTATION", cur.RootElement.GetProperty("variables").GetProperty("type").GetString());
+        }
+
+        [Theory]
+        [InlineData(401, null, true)]
+        [InlineData(403, null, true)]
+        [InlineData(404, null, true)]
+        [InlineData(200, "ACCESS_DENIED: no scope", true)]
+        [InlineData(200, "UNAUTHORIZED: bad token", true)]
+        [InlineData(500, "server error", false)]
+        [InlineData(200, "INTERNAL_SERVER_ERROR: oops", false)]
+        public void IsPermanent_ClassifiesFailures(int status, string? reason, bool permanent)
+        {
+            ShopifyGraphQlException ex = new ShopifyGraphQlException("Op", status, ShopifyCallOutcome.Failed, reason, null);
+            Assert.Equal(permanent, ShopifyBulkOperationRunner.IsPermanent(ex));
+        }
+
+        [Fact]
+        public void Options_Validated()
+        {
+            Harness h = new Harness();
+            Assert.Throws<ArgumentOutOfRangeException>(() => new ShopifyBulkOperationRunner(h.Client(), new HttpClient(),
+                new ShopifyBulkOperationRunnerOptions { PollInterval = TimeSpan.Zero, MaxPollInterval = TimeSpan.FromSeconds(1), MaxWait = TimeSpan.FromSeconds(1), Delay = (d, t) => Task.CompletedTask, Clock = h.Clock }));
+            Assert.NotNull(new ShopifyBulkOperationRunner(h.Client(), new HttpClient()));
+        }
+
+        [Fact]
+        public async Task ReadResults_DownloadFails_Throws()
+        {
+            Rig r = new Rig();
+            r.Files.Answer(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+            await Assert.ThrowsAsync<HttpRequestException>(async () =>
+            {
+                await foreach (JsonElement _ in r.Runner().ReadResultsAsync(new ShopifyBulkOperation("id", "QUERY", "COMPLETED", null, 1, "https://f/r", null), CancellationToken.None))
                 {
-                    PollInterval = TimeSpan.FromSeconds(1),
-                    MaxPollInterval = TimeSpan.FromSeconds(4),
-                    MaxWait = MaxWait,
-                    Delay = (d, t) => { Waits.Add(d); H.Clock.Now += d; return Task.CompletedTask; },
-                    Clock = H.Clock,
-                });
+                    Assert.Fail("A failed download cannot yield a result.");
+                }
+            });
+        }
+
+        [Fact]
+        public async Task ReadResults_NoFile_YieldsNothing_AndMalformedLineThrows()
+        {
+            Rig r = new Rig();
+            ShopifyBulkOperationRunner runner = r.Runner();
+            int count = 0;
+            await foreach (JsonElement _ in runner.ReadResultsAsync(new ShopifyBulkOperation("id", "QUERY", "COMPLETED", null, 0, null, null), CancellationToken.None))
+            {
+                count++;
+            }
+            Assert.Equal(0, count);
+
+            r.Files.Json(HttpStatusCode.OK, "{\"ok\":1}\nnot json\n");
+            await Assert.ThrowsAnyAsync<JsonException>(async () =>
+            {
+                await foreach (JsonElement row in runner.ReadResultsAsync(new ShopifyBulkOperation("id", "QUERY", "COMPLETED", null, 2, "https://f/r", null), CancellationToken.None))
+                {
+                    Assert.Equal(1, row.GetProperty("ok").GetInt32());
+                }
+            });
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.Message).Contains("line 2", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void ReadResults_RejectsNullBeforeEnumeration()
+        {
+            ShopifyBulkOperationRunner runner = new Rig().Runner();
+            dynamic? missing = null;
+            Assert.Throws<ArgumentNullException>(() => { runner.ReadResultsAsync(missing, CancellationToken.None); });
+        }
+
+        [Fact]
+        public async Task RunMutation_UploadsOnceThenStartsWithKey()
+        {
+            Rig r = new Rig();
+            r.H.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"stagedUploadsCreate\":{\"stagedTargets\":[{\"url\":\"https://upload.example/\",\"resourceUrl\":null,"
+                + "\"parameters\":[{\"name\":\"key\",\"value\":\"tmp/1/bulk.jsonl\"},{\"name\":\"policy\",\"value\":\"p\"}]}],\"userErrors\":[]}}}")
+                .Json(HttpStatusCode.OK, StartedMutation)
+                .Json(HttpStatusCode.OK, Node("COMPLETED", url: "https://f/r"));
+            r.Files.Answer(_ => new HttpResponseMessage(HttpStatusCode.Created));
+            using MemoryStream jsonl = new MemoryStream(Encoding.UTF8.GetBytes("{\"input\":{\"id\":\"gid://shopify/Product/1\"}}\n"));
+
+            ShopifyBulkOperation op = await r.Runner().RunMutationAsync("mutation call($input: ProductInput!) { productUpdate(input: $input) { product { id } } }",
+                jsonl, "bulk.jsonl", CancellationToken.None);
+
+            Assert.True(op.IsCompleted);
+            Assert.True(jsonl.CanRead); // the caller's stream is left open
+            jsonl.Position = 0;
+            Assert.Single(r.Files.Requests);
+            string form = r.Files.BodyOf(0);
+            Assert.Contains("tmp/1/bulk.jsonl", form, StringComparison.Ordinal);
+            Assert.Contains("name=policy", form, StringComparison.Ordinal);
+            Assert.Contains("gid://shopify/Product/1", form, StringComparison.Ordinal);
+            using JsonDocument staged = JsonDocument.Parse(r.H.Handler.BodyOf(0));
+            JsonElement input = staged.RootElement.GetProperty("variables").GetProperty("input")[0];
+            Assert.Equal("BULK_MUTATION_VARIABLES", input.GetProperty("resource").GetString());
+            Assert.Equal("text/jsonl", input.GetProperty("mimeType").GetString());
+            using JsonDocument start = JsonDocument.Parse(r.H.Handler.BodyOf(1));
+            Assert.Equal("tmp/1/bulk.jsonl", start.RootElement.GetProperty("variables").GetProperty("path").GetString());
         }
 
         [Fact]
@@ -102,6 +203,29 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
         }
 
         [Fact]
+        public void StagedUploads_BuildAndRead()
+        {
+            ShopifyGraphQlRequest req = ShopifyStagedUploads.Build("IMAGE", "a.png", "image/png", "PUT", 1234);
+            Assert.True(req.IsMutation);
+            Assert.False(req.IsIdempotent);
+            using JsonDocument body = JsonDocument.Parse(req.ToJson());
+            Assert.Equal("1234", body.RootElement.GetProperty("variables").GetProperty("input")[0].GetProperty("fileSize").GetString());
+            Assert.Throws<ArgumentException>(() => ShopifyStagedUploads.Build("IMAGE", " ", "image/png", "PUT", null));
+            Assert.Throws<ArgumentOutOfRangeException>(() => ShopifyStagedUploads.Build("IMAGE", "a", "b", "PUT", -1));
+
+            using JsonDocument none = JsonDocument.Parse("{\"stagedTargets\":[]}");
+            Assert.Throws<InvalidOperationException>(() => ShopifyStagedUploads.ReadTarget(none.RootElement));
+            using JsonDocument noKey = JsonDocument.Parse("{\"stagedTargets\":[{\"url\":\"https://u\",\"parameters\":[]}]}");
+            ShopifyStagedTarget t = ShopifyStagedUploads.ReadTarget(noKey.RootElement);
+            Assert.Throws<InvalidOperationException>(() => t.Key);
+
+            using JsonDocument nullValue = JsonDocument.Parse("{\"stagedTargets\":[{\"url\":\"https://u\",\"parameters\":[{\"name\":\"policy\",\"value\":null}]}]}");
+            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => ShopifyStagedUploads.ReadTarget(nullValue.RootElement));
+            Assert.Contains("policy", ex.Message, StringComparison.Ordinal);
+            Assert.Contains("https://u", ex.Message, StringComparison.Ordinal);
+        }
+
+        [Fact]
         public async Task Start_AlreadyInProgress_WaitsAndRetriesStart()
         {
             Rig r = new Rig();
@@ -147,14 +271,26 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
         }
 
         [Fact]
-        public async Task Wait_PollFailure_IsLoggedAndRepolled()
+        public async Task Upload_Rejected_ThrowsAndLogs()
         {
             Rig r = new Rig();
-            r.H.Handler.Json(HttpStatusCode.OK, "{\"errors\":[{\"message\":\"Internal error\",\"extensions\":{\"code\":\"INTERNAL_SERVER_ERROR\"}}]}")
-                .Json(HttpStatusCode.OK, Node("COMPLETED", url: "https://f/x"));
-            ShopifyBulkOperation op = await r.Runner().WaitForCompletionAsync("gid://shopify/BulkOperation/1", CancellationToken.None);
-            Assert.True(op.IsCompleted);
-            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Warning && string.Equals(e.ExceptionType, typeof(ShopifyGraphQlException).FullName, StringComparison.Ordinal));
+            r.H.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"stagedUploadsCreate\":{\"stagedTargets\":[{\"url\":\"https://upload.example/\","
+                + "\"parameters\":[{\"name\":\"key\",\"value\":\"k\"}]}],\"userErrors\":[]}}}");
+            r.Files.Answer(_ => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("denied") });
+            await Assert.ThrowsAsync<HttpRequestException>(() => r.Runner().UploadJsonlAsync(new MemoryStream(new byte[] { 1 }), "a.jsonl", CancellationToken.None));
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, typeof(HttpRequestException).FullName, StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task Wait_NeverEnds_TimesOut()
+        {
+            Rig r = new Rig { MaxWait = TimeSpan.FromSeconds(5) };
+            for (int i = 0; i < 10; i++)
+            {
+                r.H.Handler.Json(HttpStatusCode.OK, Node("RUNNING"));
+            }
+            await Assert.ThrowsAsync<TimeoutException>(() => r.Runner().WaitForCompletionAsync("gid://shopify/BulkOperation/1", CancellationToken.None));
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, typeof(TimeoutException).FullName, StringComparison.Ordinal));
         }
 
         [Fact]
@@ -171,6 +307,17 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
         }
 
         [Fact]
+        public async Task Wait_PollFailure_IsLoggedAndRepolled()
+        {
+            Rig r = new Rig();
+            r.H.Handler.Json(HttpStatusCode.OK, "{\"errors\":[{\"message\":\"Internal error\",\"extensions\":{\"code\":\"INTERNAL_SERVER_ERROR\"}}]}")
+                .Json(HttpStatusCode.OK, Node("COMPLETED", url: "https://f/x"));
+            ShopifyBulkOperation op = await r.Runner().WaitForCompletionAsync("gid://shopify/BulkOperation/1", CancellationToken.None);
+            Assert.True(op.IsCompleted);
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Warning && string.Equals(e.ExceptionType, typeof(ShopifyGraphQlException).FullName, StringComparison.Ordinal));
+        }
+
+        [Fact]
         public async Task Wait_Unauthorized401_SurfacesAtOnce()
         {
             Rig r = new Rig();
@@ -178,32 +325,6 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
             await Assert.ThrowsAsync<ShopifyGraphQlException>(
                 () => r.Runner().WaitForCompletionAsync("gid://shopify/BulkOperation/1", CancellationToken.None));
             Assert.Single(r.H.Handler.Requests);
-        }
-
-        [Theory]
-        [InlineData(401, null, true)]
-        [InlineData(403, null, true)]
-        [InlineData(404, null, true)]
-        [InlineData(200, "ACCESS_DENIED: no scope", true)]
-        [InlineData(200, "UNAUTHORIZED: bad token", true)]
-        [InlineData(500, "server error", false)]
-        [InlineData(200, "INTERNAL_SERVER_ERROR: oops", false)]
-        public void IsPermanent_ClassifiesFailures(int status, string? reason, bool permanent)
-        {
-            ShopifyGraphQlException ex = new ShopifyGraphQlException("Op", status, ShopifyCallOutcome.Failed, reason, null);
-            Assert.Equal(permanent, ShopifyBulkOperationRunner.IsPermanent(ex));
-        }
-
-        [Fact]
-        public async Task Wait_NeverEnds_TimesOut()
-        {
-            Rig r = new Rig { MaxWait = TimeSpan.FromSeconds(5) };
-            for (int i = 0; i < 10; i++)
-            {
-                r.H.Handler.Json(HttpStatusCode.OK, Node("RUNNING"));
-            }
-            await Assert.ThrowsAsync<TimeoutException>(() => r.Runner().WaitForCompletionAsync("gid://shopify/BulkOperation/1", CancellationToken.None));
-            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, typeof(TimeoutException).FullName, StringComparison.Ordinal));
         }
 
         [Fact]
@@ -216,139 +337,28 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
             Assert.IsType<InvalidOperationException>(ex.InnerException);
         }
 
-        [Fact]
-        public async Task RunMutation_UploadsOnceThenStartsWithKey()
+        private static string Node(string status, string? errorCode = null, string? url = null, string? partial = null) =>
+            "{\"data\":{\"node\":{\"id\":\"gid://shopify/BulkOperation/1\",\"type\":\"QUERY\",\"status\":\"" + status + "\",\"errorCode\":"
+            + Q(errorCode) + ",\"objectCount\":\"42\",\"url\":" + Q(url) + ",\"partialDataUrl\":" + Q(partial) + "}}}";
+
+        private static string Q(string? s) => s == null ? "null" : "\"" + s + "\"";
+
+        private sealed class Rig
         {
-            Rig r = new Rig();
-            r.H.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"stagedUploadsCreate\":{\"stagedTargets\":[{\"url\":\"https://upload.example/\",\"resourceUrl\":null,"
-                + "\"parameters\":[{\"name\":\"key\",\"value\":\"tmp/1/bulk.jsonl\"},{\"name\":\"policy\",\"value\":\"p\"}]}],\"userErrors\":[]}}}")
-                .Json(HttpStatusCode.OK, StartedMutation)
-                .Json(HttpStatusCode.OK, Node("COMPLETED", url: "https://f/r"));
-            r.Files.Answer(_ => new HttpResponseMessage(HttpStatusCode.Created));
-            using MemoryStream jsonl = new MemoryStream(Encoding.UTF8.GetBytes("{\"input\":{\"id\":\"gid://shopify/Product/1\"}}\n"));
+            public FakeHandler Files { get; } = new FakeHandler();
+            public Harness H { get; } = new Harness();
+            public TimeSpan MaxWait { get; set; } = TimeSpan.FromHours(1);
+            public List<TimeSpan> Waits { get; } = new List<TimeSpan>();
 
-            ShopifyBulkOperation op = await r.Runner().RunMutationAsync("mutation call($input: ProductInput!) { productUpdate(input: $input) { product { id } } }",
-                jsonl, "bulk.jsonl", CancellationToken.None);
-
-            Assert.True(op.IsCompleted);
-            Assert.True(jsonl.CanRead); // the caller's stream is left open
-            jsonl.Position = 0;
-            Assert.Single(r.Files.Requests);
-            string form = r.Files.BodyOf(0);
-            Assert.Contains("tmp/1/bulk.jsonl", form, StringComparison.Ordinal);
-            Assert.Contains("name=policy", form, StringComparison.Ordinal);
-            Assert.Contains("gid://shopify/Product/1", form, StringComparison.Ordinal);
-            using JsonDocument staged = JsonDocument.Parse(r.H.Handler.BodyOf(0));
-            JsonElement input = staged.RootElement.GetProperty("variables").GetProperty("input")[0];
-            Assert.Equal("BULK_MUTATION_VARIABLES", input.GetProperty("resource").GetString());
-            Assert.Equal("text/jsonl", input.GetProperty("mimeType").GetString());
-            using JsonDocument start = JsonDocument.Parse(r.H.Handler.BodyOf(1));
-            Assert.Equal("tmp/1/bulk.jsonl", start.RootElement.GetProperty("variables").GetProperty("path").GetString());
-        }
-
-        [Fact]
-        public async Task Upload_Rejected_ThrowsAndLogs()
-        {
-            Rig r = new Rig();
-            r.H.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"stagedUploadsCreate\":{\"stagedTargets\":[{\"url\":\"https://upload.example/\","
-                + "\"parameters\":[{\"name\":\"key\",\"value\":\"k\"}]}],\"userErrors\":[]}}}");
-            r.Files.Answer(_ => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("denied") });
-            await Assert.ThrowsAsync<HttpRequestException>(() => r.Runner().UploadJsonlAsync(new MemoryStream(new byte[] { 1 }), "a.jsonl", CancellationToken.None));
-            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, typeof(HttpRequestException).FullName, StringComparison.Ordinal));
-        }
-
-        [Fact]
-        public async Task ReadResults_NoFile_YieldsNothing_AndMalformedLineThrows()
-        {
-            Rig r = new Rig();
-            ShopifyBulkOperationRunner runner = r.Runner();
-            int count = 0;
-            await foreach (JsonElement _ in runner.ReadResultsAsync(new ShopifyBulkOperation("id", "QUERY", "COMPLETED", null, 0, null, null), CancellationToken.None))
-            {
-                count++;
-            }
-            Assert.Equal(0, count);
-
-            r.Files.Json(HttpStatusCode.OK, "{\"ok\":1}\nnot json\n");
-            await Assert.ThrowsAnyAsync<JsonException>(async () =>
-            {
-                await foreach (JsonElement _ in runner.ReadResultsAsync(new ShopifyBulkOperation("id", "QUERY", "COMPLETED", null, 2, "https://f/r", null), CancellationToken.None))
+            public ShopifyBulkOperationRunner Runner() => new ShopifyBulkOperationRunner(H.Client(), new HttpClient(Files),
+                new ShopifyBulkOperationRunnerOptions
                 {
-                }
-            });
-            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.Message).Contains("line 2", StringComparison.Ordinal));
-        }
-
-        [Fact]
-        public async Task ReadResults_DownloadFails_Throws()
-        {
-            Rig r = new Rig();
-            r.Files.Answer(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
-            await Assert.ThrowsAsync<HttpRequestException>(async () =>
-            {
-                await foreach (JsonElement _ in r.Runner().ReadResultsAsync(new ShopifyBulkOperation("id", "QUERY", "COMPLETED", null, 1, "https://f/r", null), CancellationToken.None))
-                {
-                }
-            });
-        }
-
-        [Fact]
-        public async Task CurrentAndCancel_UseTheirQueries()
-        {
-            Rig r = new Rig();
-            r.H.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"currentBulkOperation\":null}}")
-                .Json(HttpStatusCode.OK, "{\"data\":{\"bulkOperationCancel\":{\"bulkOperation\":{\"id\":\"x\",\"status\":\"CANCELING\"},\"userErrors\":[]}}}");
-            ShopifyBulkOperationRunner runner = r.Runner();
-            Assert.Null(await runner.GetCurrentAsync("MUTATION", CancellationToken.None));
-            await runner.CancelAsync("x", CancellationToken.None);
-            await Assert.ThrowsAsync<ArgumentException>(() => runner.GetCurrentAsync("OTHER", CancellationToken.None));
-            using JsonDocument cur = JsonDocument.Parse(r.H.Handler.BodyOf(0));
-            Assert.Equal("MUTATION", cur.RootElement.GetProperty("variables").GetProperty("type").GetString());
-        }
-
-        [Fact]
-        public void Options_Validated()
-        {
-            Harness h = new Harness();
-            Assert.Throws<ArgumentOutOfRangeException>(() => new ShopifyBulkOperationRunner(h.Client(), new HttpClient(),
-                new ShopifyBulkOperationRunnerOptions { PollInterval = TimeSpan.Zero, MaxPollInterval = TimeSpan.FromSeconds(1), MaxWait = TimeSpan.FromSeconds(1), Delay = (d, t) => Task.CompletedTask, Clock = h.Clock }));
-            Assert.NotNull(new ShopifyBulkOperationRunner(h.Client(), new HttpClient()));
-        }
-
-        [Fact]
-        public void StagedUploads_BuildAndRead()
-        {
-            ShopifyGraphQlRequest req = ShopifyStagedUploads.Build("IMAGE", "a.png", "image/png", "PUT", 1234);
-            Assert.True(req.IsMutation);
-            Assert.False(req.IsIdempotent);
-            using JsonDocument body = JsonDocument.Parse(req.ToJson());
-            Assert.Equal("1234", body.RootElement.GetProperty("variables").GetProperty("input")[0].GetProperty("fileSize").GetString());
-            Assert.Throws<ArgumentException>(() => ShopifyStagedUploads.Build("IMAGE", " ", "image/png", "PUT", null));
-            Assert.Throws<ArgumentOutOfRangeException>(() => ShopifyStagedUploads.Build("IMAGE", "a", "b", "PUT", -1));
-
-            using JsonDocument none = JsonDocument.Parse("{\"stagedTargets\":[]}");
-            Assert.Throws<InvalidOperationException>(() => ShopifyStagedUploads.ReadTarget(none.RootElement));
-            using JsonDocument noKey = JsonDocument.Parse("{\"stagedTargets\":[{\"url\":\"https://u\",\"parameters\":[]}]}");
-            ShopifyStagedTarget t = ShopifyStagedUploads.ReadTarget(noKey.RootElement);
-            Assert.Throws<InvalidOperationException>(() => t.Key);
-
-            using JsonDocument nullValue = JsonDocument.Parse("{\"stagedTargets\":[{\"url\":\"https://u\",\"parameters\":[{\"name\":\"policy\",\"value\":null}]}]}");
-            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => ShopifyStagedUploads.ReadTarget(nullValue.RootElement));
-            Assert.Contains("policy", ex.Message, StringComparison.Ordinal);
-            Assert.Contains("https://u", ex.Message, StringComparison.Ordinal);
-        }
-
-        [Fact]
-        public void BulkOperation_ReadAndIsAlreadyRunning()
-        {
-            using JsonDocument nul = JsonDocument.Parse("null");
-            Assert.Null(ShopifyBulkOperation.Read(nul.RootElement));
-            using JsonDocument bad = JsonDocument.Parse("{\"id\":\"x\"}");
-            Assert.Throws<InvalidOperationException>(() => ShopifyBulkOperation.Read(bad.RootElement));
-            using JsonDocument msgOnly = JsonDocument.Parse("{\"userErrors\":[{\"message\":\"Already in progress\"}]}");
-            Assert.True(ShopifyBulkOperationRunner.IsAlreadyRunning(msgOnly.RootElement));
-            using JsonDocument other = JsonDocument.Parse("{\"userErrors\":[{\"message\":\"nope\"}]}");
-            Assert.False(ShopifyBulkOperationRunner.IsAlreadyRunning(other.RootElement));
+                    PollInterval = TimeSpan.FromSeconds(1),
+                    MaxPollInterval = TimeSpan.FromSeconds(4),
+                    MaxWait = MaxWait,
+                    Delay = (d, t) => { Waits.Add(d); H.Clock.Now += d; return Task.CompletedTask; },
+                    Clock = H.Clock,
+                });
         }
     }
 }

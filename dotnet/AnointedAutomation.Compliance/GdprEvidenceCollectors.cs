@@ -22,6 +22,18 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Adds the documents or attestations a person must supply.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected abstract void AddChecklist(ControlResult result);
+
+        /// <summary>
+        /// Adds the evidence the checkout already shows.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected abstract void AddEvidence(ControlResult result);
+
+        /// <summary>
         /// Reports the control as needing human evidence and fills the checklist.
         /// </summary>
         /// <param name="result">The result to fill.</param>
@@ -31,18 +43,6 @@ namespace AnointedAutomation.Compliance
             AddEvidence(result);
             AddChecklist(result);
         }
-
-        /// <summary>
-        /// Adds the evidence the checkout already shows.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected abstract void AddEvidence(ControlResult result);
-
-        /// <summary>
-        /// Adds the documents or attestations a person must supply.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected abstract void AddChecklist(ControlResult result);
     }
 
     /// <summary>
@@ -63,6 +63,19 @@ namespace AnointedAutomation.Compliance
         /// The id of the control.
         /// </summary>
         public override string ControlId => "GDPR-ROPA";
+
+        /// <summary>
+        /// Lists what the Article 30 record must contain.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void AddChecklist(ControlResult result)
+        {
+            result.HumanEvidenceChecklist.Add("Attach the Article 30 record of processing activities, or the documented exemption that applies.");
+            result.HumanEvidenceChecklist.Add("Confirm it names the controller and processor roles, the purposes and the categories of data subjects and personal data.");
+            result.HumanEvidenceChecklist.Add("Confirm it names the recipients, every third-country transfer and its mechanism, and the retention periods.");
+            result.HumanEvidenceChecklist.Add("Confirm it names the security measures and carries a version or review date.");
+            result.HumanEvidenceChecklist.Add("Confirm the record matches the data inventory in the repository.");
+        }
 
         /// <summary>
         /// Records whether a data inventory exists for a person to reconcile with the record.
@@ -91,19 +104,6 @@ namespace AnointedAutomation.Compliance
                 line = Scan.Inventory[0].line
             });
         }
-
-        /// <summary>
-        /// Lists what the Article 30 record must contain.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected override void AddChecklist(ControlResult result)
-        {
-            result.HumanEvidenceChecklist.Add("Attach the Article 30 record of processing activities, or the documented exemption that applies.");
-            result.HumanEvidenceChecklist.Add("Confirm it names the controller and processor roles, the purposes and the categories of data subjects and personal data.");
-            result.HumanEvidenceChecklist.Add("Confirm it names the recipients, every third-country transfer and its mechanism, and the retention periods.");
-            result.HumanEvidenceChecklist.Add("Confirm it names the security measures and carries a version or review date.");
-            result.HumanEvidenceChecklist.Add("Confirm the record matches the data inventory in the repository.");
-        }
     }
 
     /// <summary>
@@ -124,6 +124,22 @@ namespace AnointedAutomation.Compliance
         /// The id of the control.
         /// </summary>
         public override string ControlId => "GDPR-PROCESSOR-DPA";
+
+        /// <summary>
+        /// Lists the agreements a person must attach.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void AddChecklist(ControlResult result)
+        {
+            List<GdprTransferPoint> points = GdprTransferScan.Points(Scan);
+            foreach (GdprTransferPoint point in points)
+            {
+                result.HumanEvidenceChecklist.Add("Attach the signed data processing agreement with " + point.Host + ".");
+            }
+
+            result.HumanEvidenceChecklist.Add("Confirm every processor in the data inventory has a signed agreement that covers its instructions and sub-processors.");
+            result.HumanEvidenceChecklist.Add("Confirm the agreements record the security measures, breach notification and deletion on termination.");
+        }
 
         /// <summary>
         /// Lists the processor endpoints the code calls.
@@ -155,22 +171,6 @@ namespace AnointedAutomation.Compliance
                 });
             }
         }
-
-        /// <summary>
-        /// Lists the agreements a person must attach.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected override void AddChecklist(ControlResult result)
-        {
-            List<GdprTransferPoint> points = GdprTransferScan.Points(Scan);
-            foreach (GdprTransferPoint point in points)
-            {
-                result.HumanEvidenceChecklist.Add("Attach the signed data processing agreement with " + point.Host + ".");
-            }
-
-            result.HumanEvidenceChecklist.Add("Confirm every processor in the data inventory has a signed agreement that covers its instructions and sub-processors.");
-            result.HumanEvidenceChecklist.Add("Confirm the agreements record the security measures, breach notification and deletion on termination.");
-        }
     }
 
     /// <summary>
@@ -196,6 +196,18 @@ namespace AnointedAutomation.Compliance
         /// The id of the control.
         /// </summary>
         public override string ControlId => "GDPR-DPIA";
+
+        /// <summary>
+        /// Lists what the assessment must decide and record.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void AddChecklist(ControlResult result)
+        {
+            result.HumanEvidenceChecklist.Add("Decide whether profiling, large-scale special-category data, systematic monitoring or new technology makes the processing high risk.");
+            result.HumanEvidenceChecklist.Add("Attach a DPIA for every high-risk processing activity, or record why none is high risk.");
+            result.HumanEvidenceChecklist.Add("Confirm each DPIA describes the processing, assesses necessity and risks, and lists the mitigations.");
+            result.HumanEvidenceChecklist.Add("Confirm the DPO was consulted and, where a residual high risk remains, the supervisory authority was consulted first.");
+        }
 
         /// <summary>
         /// Lists the special-category or financial fields the code handles.
@@ -235,18 +247,6 @@ namespace AnointedAutomation.Compliance
                 });
             }
         }
-
-        /// <summary>
-        /// Lists what the assessment must decide and record.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected override void AddChecklist(ControlResult result)
-        {
-            result.HumanEvidenceChecklist.Add("Decide whether profiling, large-scale special-category data, systematic monitoring or new technology makes the processing high risk.");
-            result.HumanEvidenceChecklist.Add("Attach a DPIA for every high-risk processing activity, or record why none is high risk.");
-            result.HumanEvidenceChecklist.Add("Confirm each DPIA describes the processing, assesses necessity and risks, and lists the mitigations.");
-            result.HumanEvidenceChecklist.Add("Confirm the DPO was consulted and, where a residual high risk remains, the supervisory authority was consulted first.");
-        }
     }
 
     /// <summary>
@@ -269,6 +269,18 @@ namespace AnointedAutomation.Compliance
         public override string ControlId => "GDPR-DPO";
 
         /// <summary>
+        /// Lists what the appointment record must contain.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void AddChecklist(ControlResult result)
+        {
+            result.HumanEvidenceChecklist.Add("Record the decision whether a DPO is required (Article 37) and why.");
+            result.HumanEvidenceChecklist.Add("Attach the DPO appointment, its terms and the resources provided (Article 38).");
+            result.HumanEvidenceChecklist.Add("Publish the DPO contact details in the privacy notice and give them to the supervisory authority.");
+            result.HumanEvidenceChecklist.Add("Confirm the DPO reports to the highest management level and is not told what the outcome of a case should be.");
+        }
+
+        /// <summary>
         /// Records whether any code or document names a DPO contact.
         /// </summary>
         /// <param name="result">The result to fill.</param>
@@ -289,18 +301,6 @@ namespace AnointedAutomation.Compliance
                 FilePath = mention == null ? null : mention.Path,
                 line = mention == null ? 0 : mention.LineOfAny("data protection officer", "dpo@")
             });
-        }
-
-        /// <summary>
-        /// Lists what the appointment record must contain.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected override void AddChecklist(ControlResult result)
-        {
-            result.HumanEvidenceChecklist.Add("Record the decision whether a DPO is required (Article 37) and why.");
-            result.HumanEvidenceChecklist.Add("Attach the DPO appointment, its terms and the resources provided (Article 38).");
-            result.HumanEvidenceChecklist.Add("Publish the DPO contact details in the privacy notice and give them to the supervisory authority.");
-            result.HumanEvidenceChecklist.Add("Confirm the DPO reports to the highest management level and is not told what the outcome of a case should be.");
         }
     }
 }

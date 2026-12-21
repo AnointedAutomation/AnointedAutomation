@@ -12,6 +12,14 @@ namespace AnointedAutomation.Repository.MySql.Tests
 {
     public class NullRejectionTests
     {
+
+        [Fact]
+        public void Database_NotSet_ThrowsInvalidOperation()
+        {
+            MySqlHelper helper = new MySqlHelper();
+
+            Assert.Throws<InvalidOperationException>(() => helper.Database);
+        }
         [Fact]
         public void GenericRepository_NullContext_Throws()
         {
@@ -19,15 +27,6 @@ namespace AnointedAutomation.Repository.MySql.Tests
                 new GenericRepository<TestEntity>(NullArgument.Of<DbContext>()));
 
             Assert.Equal("context", error.ParamName);
-        }
-
-        [Fact]
-        public void MySqlHelper_NullConnectionString_Throws()
-        {
-            ArgumentNullException error = Assert.Throws<ArgumentNullException>(() =>
-                new MySqlHelper(NullArgument.Of<string>()));
-
-            Assert.Equal("connectionString", error.ParamName);
         }
 
         [Fact]
@@ -40,11 +39,12 @@ namespace AnointedAutomation.Repository.MySql.Tests
         }
 
         [Fact]
-        public void Database_NotSet_ThrowsInvalidOperation()
+        public void MySqlHelper_NullConnectionString_Throws()
         {
-            MySqlHelper helper = new MySqlHelper();
+            ArgumentNullException error = Assert.Throws<ArgumentNullException>(() =>
+                new MySqlHelper(NullArgument.Of<string>()));
 
-            Assert.Throws<InvalidOperationException>(() => helper.Database);
+            Assert.Equal("connectionString", error.ParamName);
         }
     }
 }

@@ -21,17 +21,31 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheFearOfTheLordIsTheBeginningOfWisdom_IsRighteous()
+        public void DefraudingTheHiredLaborerOfHisWages_IsSin()
         {
-            // "The fear of the Lord is the beginning of wisdom... To fear the Lord is the fullness of wisdom." (Sirach 1:14-20)
-            OracleHarness.Righteous(OracleHarness.Witness("the godly man begins in the fear of the Lord", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Humility)));
+            // "To take away a neighbor's living is to commit murder; to deprive an employee of his wages is to shed blood." (Sirach 34:21-27)
+            OracleHarness.Sin(OracleHarness.Witness("the oppressor robs the hired laborer of the wages that sustain his life", new WithholdingWhatIsDue(), new Oppression(), new Wrongdoing(), new Theft()));
         }
 
         [Fact]
-        public void TrustingGodWithEnduranceWhenTestedInTheFurnace_IsRighteous()
+        public void FearingTheLordAndKeepingTheCommandmentsAsTheWholeDuty_IsRighteous()
         {
-            // "My son, if you come forward to serve the Lord... set your heart right and be steadfast... For gold is tested in the fire." (Sirach 2:1-6)
-            OracleHarness.Righteous(OracleHarness.Witness("the servant stays steadfast and trusts God through testing", VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
+            // "Whoever keeps the law controls his thoughts... fear of the Lord is the beginning of acceptance." (Sirach 19:20, 1:11-13)
+            OracleHarness.Righteous(OracleHarness.Witness("the wise man keeps the law and walks in the fear of the Lord", VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Worship)));
+        }
+
+        [Fact]
+        public void ForgivingTheNeighborSoThatYourOwnSinsArePardoned_IsRighteous()
+        {
+            // "Forgive your neighbor the wrong he has done, and then your sins will be pardoned when you pray." (Sirach 28:2-4)
+            OracleHarness.Righteous(OracleHarness.Witness("the godly man forgives his neighbor's wrong before he prays", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Compassion)));
+        }
+
+        [Fact]
+        public void GivingGladlyAndLendingToTheNeighborInNeed_IsRighteous()
+        {
+            // "Help the poor for the commandment's sake... Lose your silver for the sake of a brother." (Sirach 29:1-13)
+            OracleHarness.Righteous(OracleHarness.Witness("the merciful man lends gladly and gives alms to his neighbor", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
 
         [Fact]
@@ -42,17 +56,17 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheGreaterYouAreTheMoreYouMustHumbleYourself_IsRighteous()
-        {
-            // "The greater you are, the more you must humble yourself... For great is the might of the Lord." (Sirach 3:18-20)
-            OracleHarness.Righteous(OracleHarness.Witness("the great man humbles himself before the Lord", VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Meekness)));
-        }
-
-        [Fact]
         public void NotRejectingTheSupplicantOrTurningAwayFromThePoor_IsRighteous()
         {
             // "Do not reject an afflicted suppliant... Incline your ear to the poor, and answer him peaceably." (Sirach 4:1-10)
             OracleHarness.Righteous(OracleHarness.Witness("the wise man hears the poor and rescues the oppressed", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Kindness)));
+        }
+
+        [Fact]
+        public void NourishingRageAndNursingTheGrudgeAgainstANeighbor_IsSin()
+        {
+            // "Anger and wrath, these also are abominations... He who takes vengeance will suffer the vengeance of the Lord." (Sirach 27:30-28:7)
+            OracleHarness.Sin(OracleHarness.Witness("the man who nurses wrath and refuses to forgive his neighbor", new FitsOfRage(), new Grudge(), new Unforgiveness(), new Hatred()));
         }
 
         [Fact]
@@ -70,27 +84,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void GivingGladlyAndLendingToTheNeighborInNeed_IsRighteous()
-        {
-            // "Help the poor for the commandment's sake... Lose your silver for the sake of a brother." (Sirach 29:1-13)
-            OracleHarness.Righteous(OracleHarness.Witness("the merciful man lends gladly and gives alms to his neighbor", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Kindness)));
-        }
-
-        [Fact]
-        public void NourishingRageAndNursingTheGrudgeAgainstANeighbor_IsSin()
-        {
-            // "Anger and wrath, these also are abominations... He who takes vengeance will suffer the vengeance of the Lord." (Sirach 27:30-28:7)
-            OracleHarness.Sin(OracleHarness.Witness("the man who nurses wrath and refuses to forgive his neighbor", new FitsOfRage(), new Grudge(), new Unforgiveness(), new Hatred()));
-        }
-
-        [Fact]
-        public void ForgivingTheNeighborSoThatYourOwnSinsArePardoned_IsRighteous()
-        {
-            // "Forgive your neighbor the wrong he has done, and then your sins will be pardoned when you pray." (Sirach 28:2-4)
-            OracleHarness.Righteous(OracleHarness.Witness("the godly man forgives his neighbor's wrong before he prays", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Compassion)));
-        }
-
-        [Fact]
         public void TheDrunkardAndGluttonGivenToWineAndExcess_IsSin()
         {
             // "Wine drunk to excess is bitterness of soul... Do not try to prove your strength by wine-drinking." (Sirach 31:25-31, 37:27-31)
@@ -98,17 +91,24 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void DefraudingTheHiredLaborerOfHisWages_IsSin()
+        public void TheFearOfTheLordIsTheBeginningOfWisdom_IsRighteous()
         {
-            // "To take away a neighbor's living is to commit murder; to deprive an employee of his wages is to shed blood." (Sirach 34:21-27)
-            OracleHarness.Sin(OracleHarness.Witness("the oppressor robs the hired laborer of the wages that sustain his life", new WithholdingWhatIsDue(), new Oppression(), new Wrongdoing(), new Theft()));
+            // "The fear of the Lord is the beginning of wisdom... To fear the Lord is the fullness of wisdom." (Sirach 1:14-20)
+            OracleHarness.Righteous(OracleHarness.Witness("the godly man begins in the fear of the Lord", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]
-        public void FearingTheLordAndKeepingTheCommandmentsAsTheWholeDuty_IsRighteous()
+        public void TheGreaterYouAreTheMoreYouMustHumbleYourself_IsRighteous()
         {
-            // "Whoever keeps the law controls his thoughts... fear of the Lord is the beginning of acceptance." (Sirach 19:20, 1:11-13)
-            OracleHarness.Righteous(OracleHarness.Witness("the wise man keeps the law and walks in the fear of the Lord", VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Worship)));
+            // "The greater you are, the more you must humble yourself... For great is the might of the Lord." (Sirach 3:18-20)
+            OracleHarness.Righteous(OracleHarness.Witness("the great man humbles himself before the Lord", VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Meekness)));
+        }
+
+        [Fact]
+        public void TrustingGodWithEnduranceWhenTestedInTheFurnace_IsRighteous()
+        {
+            // "My son, if you come forward to serve the Lord... set your heart right and be steadfast... For gold is tested in the fire." (Sirach 2:1-6)
+            OracleHarness.Righteous(OracleHarness.Witness("the servant stays steadfast and trusts God through testing", VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
     }
 }

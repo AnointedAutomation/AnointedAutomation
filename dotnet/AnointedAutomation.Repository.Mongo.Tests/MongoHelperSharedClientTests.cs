@@ -13,40 +13,17 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class MongoHelperSharedClientTests
     {
-        /// <summary>The same connection string returns the same client instance.</summary>
+
+        /// <summary>The connection-string constructor shares the client too.</summary>
         [Fact]
-        public void GetSharedClient_SameConnectionString_ReturnsSameClient()
+        public void Constructor_WithConnectionString_SharesClientWithCreateMongoDbInstance()
         {
-            string connectionString = "mongodb://shared-client-test-a:27017";
+            string connectionString = "mongodb://shared-client-test-e:27017";
 
-            MongoClient first = MongoHelper.GetSharedClient(connectionString);
-            MongoClient second = MongoHelper.GetSharedClient(connectionString);
+            MongoHelper helper = new MongoHelper("dbx", connectionString);
+            IMongoDatabase other = new MongoHelper().CreateMongoDbInstance("dby", connectionString);
 
-            Assert.Same(first, second);
-        }
-
-        /// <summary>Different connection strings get different clients.</summary>
-        [Fact]
-        public void GetSharedClient_DifferentConnectionStrings_ReturnDifferentClients()
-        {
-            MongoClient first = MongoHelper.GetSharedClient("mongodb://shared-client-test-b:27017");
-            MongoClient second = MongoHelper.GetSharedClient("mongodb://shared-client-test-c:27017");
-
-            Assert.NotSame(first, second);
-        }
-
-        /// <summary>A null or empty connection string fails fast.</summary>
-        [Fact]
-        public void GetSharedClient_NullConnectionString_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => MongoHelper.GetSharedClient(NullArgument.Of<string>()));
-        }
-
-        /// <summary>An empty connection string fails fast.</summary>
-        [Fact]
-        public void GetSharedClient_EmptyConnectionString_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => MongoHelper.GetSharedClient(string.Empty));
+            Assert.Same(helper.Database.Client, other.Client);
         }
 
         /// <summary>CreateMongoDbInstance called repeatedly shares the client behind the returned databases.</summary>
@@ -62,16 +39,39 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Same(first.Client, second.Client);
         }
 
-        /// <summary>The connection-string constructor shares the client too.</summary>
+        /// <summary>Different connection strings get different clients.</summary>
         [Fact]
-        public void Constructor_WithConnectionString_SharesClientWithCreateMongoDbInstance()
+        public void GetSharedClient_DifferentConnectionStrings_ReturnDifferentClients()
         {
-            string connectionString = "mongodb://shared-client-test-e:27017";
+            MongoClient first = MongoHelper.GetSharedClient("mongodb://shared-client-test-b:27017");
+            MongoClient second = MongoHelper.GetSharedClient("mongodb://shared-client-test-c:27017");
 
-            MongoHelper helper = new MongoHelper("dbx", connectionString);
-            IMongoDatabase other = new MongoHelper().CreateMongoDbInstance("dby", connectionString);
+            Assert.NotSame(first, second);
+        }
 
-            Assert.Same(helper.Database.Client, other.Client);
+        /// <summary>An empty connection string fails fast.</summary>
+        [Fact]
+        public void GetSharedClient_EmptyConnectionString_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => MongoHelper.GetSharedClient(string.Empty));
+        }
+
+        /// <summary>A null or empty connection string fails fast.</summary>
+        [Fact]
+        public void GetSharedClient_NullConnectionString_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => MongoHelper.GetSharedClient(NullArgument.Of<string>()));
+        }
+        /// <summary>The same connection string returns the same client instance.</summary>
+        [Fact]
+        public void GetSharedClient_SameConnectionString_ReturnsSameClient()
+        {
+            string connectionString = "mongodb://shared-client-test-a:27017";
+
+            MongoClient first = MongoHelper.GetSharedClient(connectionString);
+            MongoClient second = MongoHelper.GetSharedClient(connectionString);
+
+            Assert.Same(first, second);
         }
     }
 }

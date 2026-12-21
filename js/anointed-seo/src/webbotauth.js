@@ -10,6 +10,7 @@
  */
 
 import { createGuardedFetch, isBlockedAddress, isBlockedHostName } from "./host-guard.js";
+import { logWarning } from "./log.js";
 
 const encoder = new TextEncoder();
 
@@ -377,12 +378,11 @@ export function parseSignatureAgent(header) {
   if (value.length >= 2 && value[0] === '"' && value.at(-1) === '"') {
     value = unquote(value);
   }
-  let url;
-  try {
-    url = new URL(value);
-  } catch {
+  // No catch here: WebBotAuthVerifier.verify decides the outcome and logs the rejection once.
+  if (!URL.canParse(value)) {
     throw new Error("Signature-Agent is not an absolute http(s) URI.");
   }
+  const url = new URL(value);
   if (url.protocol !== "https:" && url.protocol !== "http:") {
     throw new Error("Signature-Agent is not an absolute http(s) URI.");
   }
@@ -391,12 +391,11 @@ export function parseSignatureAgent(header) {
 
 /** Builds the RFC 9421 signature base for one signature input. */
 export function buildSignatureBase(request, input) {
-  let target;
-  try {
-    target = new URL(request.targetUri);
-  } catch {
+  // No catch here: WebBotAuthVerifier.verifyOne decides the outcome and logs the rejection once.
+  if (!URL.canParse(request.targetUri)) {
     throw new Error("The target URI is not absolute.");
   }
+  const target = new URL(request.targetUri);
   const lines = [];
   for (const component of input.components) {
     const name = componentName(component);
@@ -556,16 +555,20 @@ export class WebCryptoWebBotAuthSignatureVerifier {
     if (!jwk.x && !jwk.n) {
       return WebBotAuthSignatureCheck.Invalid;
     }
+    // The key id comes from the published key (key.kid); the jwk built above carries no kid.
+    const kidText = typeof key.kid === "string" ? ` ${key.kid}` : "";
     let cryptoKey;
     try {
       cryptoKey = await subtle.importKey("jwk", jwk, importAlgorithm, false, ["verify"]);
-    } catch {
+    } catch (error) {
+      logWarning("webbotauth.WebCryptoWebBotAuthSignatureVerifier.verify", `The key${kidText} could not be imported, so the signature is invalid.`, error);
       return WebBotAuthSignatureCheck.Invalid;
     }
     try {
       const valid = await subtle.verify(verifyAlgorithm, cryptoKey, signature, signatureBase);
       return valid ? WebBotAuthSignatureCheck.Valid : WebBotAuthSignatureCheck.Invalid;
-    } catch {
+    } catch (error) {
+      logWarning("webbotauth.WebCryptoWebBotAuthSignatureVerifier.verify", `The signature check for the key${kidText} failed to run, so the signature is invalid.`, error);
       return WebBotAuthSignatureCheck.Invalid;
     }
   }
@@ -597,7 +600,8 @@ export function parseKeyDirectory(agent, json) {
   let document;
   try {
     document = typeof json === "string" ? JSON.parse(json) : json;
-  } catch {
+  } catch (error) {
+    logWarning("webbotauth.parseKeyDirectory", `The key directory body of ${agent} is not valid JSON, so there is no key set.`, error);
     return null;
   }
   if (!document || !Array.isArray(document.keys)) {
@@ -649,7 +653,8 @@ async function readBoundedBody(response, limit) {
   } finally {
     try {
       await reader.cancel();
-    } catch {
+    } catch (error) {
+      logWarning("webbotauth.readBoundedBody", "The key directory stream could not be cancelled, so it is left to be released.", error);
       // The stream was already released.
     }
   }
@@ -726,6 +731,7 @@ export class HttpWebBotAuthKeyDirectoryClient {
     try {
       origin = this.#validateAgent(agent);
     } catch (error) {
+      logWarning("webbotauth.HttpWebBotAuthKeyDirectoryClient.get", `The key directory agent ${agent} is not valid, so no key set is returned.`, error);
       this.#fail(error.message);
       return null;
     }
@@ -735,6 +741,7 @@ export class HttpWebBotAuthKeyDirectoryClient {
       try {
         addresses = await this.resolveHost(origin.hostname.replace(/^\[|\]$/g, ""));
       } catch (error) {
+        logWarning("webbotauth.HttpWebBotAuthKeyDirectoryClient.get", `The key directory host ${origin.hostname} could not be resolved, so no key set is returned.`, error);
         this.#fail(`The key directory host ${origin.hostname} could not be resolved: ${error.message}`);
         return null;
       }
@@ -757,6 +764,7 @@ export class HttpWebBotAuthKeyDirectoryClient {
         signal: AbortSignal.timeout(this.options.timeoutMs),
       });
     } catch (error) {
+      logWarning("webbotauth.HttpWebBotAuthKeyDirectoryClient.get", `The key directory at ${url} could not be read, so no key set is returned.`, error);
       this.#fail(`The key directory at ${url} could not be read: ${error.message}`);
       return null;
     }
@@ -777,6 +785,7 @@ export class HttpWebBotAuthKeyDirectoryClient {
     try {
       text = await readBoundedBody(response, this.options.maxKeyDirectoryBytes);
     } catch (error) {
+      logWarning("webbotauth.HttpWebBotAuthKeyDirectoryClient.get", `The key directory body from ${url} could not be read, so no key set is returned.`, error);
       this.#fail(error.message);
       return null;
     }
@@ -791,12 +800,11 @@ export class HttpWebBotAuthKeyDirectoryClient {
   }
 
   #validateAgent(agent) {
-    let parsed;
-    try {
-      parsed = new URL(agent);
-    } catch {
+    // No catch here: get() decides the outcome and logs the rejection once.
+    if (!URL.canParse(agent)) {
       throw new Error("The Signature-Agent origin is not an absolute URL.");
     }
+    const parsed = new URL(agent);
     if (parsed.protocol !== "https:" && (parsed.protocol !== "http:" || this.options.requireHttps)) {
       throw new Error("The Signature-Agent origin must be an https origin.");
     }
@@ -940,6 +948,7 @@ export class WebBotAuthVerifier {
     try {
       agent = parseSignatureAgent(request.header("Signature-Agent"));
     } catch (error) {
+      logWarning("webbotauth.WebBotAuthVerifier.verify", "The Signature-Agent header could not be read, so the request is answered as malformed.", error);
       return WebBotAuthResult.malformed(error.message);
     }
     if (agent === null) {
@@ -954,12 +963,14 @@ export class WebBotAuthVerifier {
       inputs = parseSignatureInput(signatureInput);
       signatures = parseSignatures(signatureHeader);
     } catch (error) {
+      logWarning("webbotauth.WebBotAuthVerifier.verify", `The signature headers of a request naming ${agent} could not be parsed, so it is answered as malformed.`, error);
       return WebBotAuthResult.malformed(error.message, agent);
     }
     let keySet;
     try {
       keySet = await this.directoryClient.get(agent);
     } catch (error) {
+      logWarning("webbotauth.WebBotAuthVerifier.verify", `The key directory at ${agent} could not be read, so the request is answered as directory unavailable.`, error);
       return WebBotAuthResult.directoryUnavailable(`The key directory at ${agent} could not be read: ${error.message}`, agent);
     }
     if (!keySet) {
@@ -1030,6 +1041,7 @@ export class WebBotAuthVerifier {
     try {
       signatureBase = buildSignatureBase(request, input);
     } catch (error) {
+      logWarning("webbotauth.WebBotAuthVerifier.verify", `The signature base for a request naming ${agent} could not be built, so it is answered as malformed.`, error);
       return WebBotAuthResult.malformed(error.message, agent);
     }
     let sawInvalid = false;
@@ -1039,6 +1051,7 @@ export class WebBotAuthVerifier {
       try {
         check = await verifier.verify(algorithm, key, signatureBase, signature);
       } catch (error) {
+        logWarning("webbotauth.WebBotAuthVerifier.verify", `A signature verifier failed to run for a request naming ${agent}, so the signature is treated as invalid.`, error);
         verifierError = error.message;
         check = WebBotAuthSignatureCheck.Invalid;
       }

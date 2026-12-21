@@ -12,56 +12,53 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     internal static class SinVirtueMap
     {
-        private static readonly IReadOnlyList<VirtueEntry> Empty = System.Array.AsReadOnly(new VirtueEntry[0]);
-        private static readonly Dictionary<SinCategory, IReadOnlyList<VirtueEntry>> ByCategory;
-        private static readonly Dictionary<SinId, IReadOnlyList<VirtueEntry>> BySin;
-
-        static SinVirtueMap()
+        private static readonly Dictionary<SinCategory, IReadOnlyList<VirtueEntry>> ByCategory = new()
         {
-            ByCategory = new Dictionary<SinCategory, IReadOnlyList<VirtueEntry>>();
-            ByCategory.Add(SinCategory.AgainstGod, Map(VirtueId.ObedienceToGod, VirtueId.Trust, VirtueId.Worship));
-            ByCategory.Add(SinCategory.FalseWorshipAndOccult, Map(VirtueId.Worship, VirtueId.ObedienceToGod, VirtueId.Reverence));
-            ByCategory.Add(SinCategory.ScriptureAndDoctrine, Map(VirtueId.TeachingTruth, VirtueId.ObedienceToGod, VirtueId.Discernment));
-            ByCategory.Add(SinCategory.Speech, Map(VirtueId.TeachingTruth, VirtueId.Gentleness, VirtueId.Kindness));
-            ByCategory.Add(SinCategory.AgainstOthers, Map(VirtueId.Compassion, VirtueId.Forgiveness, VirtueId.Generosity));
-            ByCategory.Add(SinCategory.AngerAndViolence, Map(VirtueId.Peacemaking, VirtueId.Gentleness, VirtueId.Forgiveness));
-            ByCategory.Add(SinCategory.Sexual, Map(VirtueId.Purity, VirtueId.SelfControl, VirtueId.Fidelity));
-            ByCategory.Add(SinCategory.GreedAndMoney, Map(VirtueId.Generosity, VirtueId.Contentment, VirtueId.Trust));
-            ByCategory.Add(SinCategory.DishonestyAndTheft, Map(VirtueId.Trustworthiness, VirtueId.Integrity, VirtueId.JustRecompense));
-            ByCategory.Add(SinCategory.Pride, Map(VirtueId.Humility, VirtueId.Meekness));
-            ByCategory.Add(SinCategory.HeartAndMind, Map(VirtueId.Trust, VirtueId.Contentment, VirtueId.Peace));
-            ByCategory.Add(SinCategory.BodyAndExcess, Map(VirtueId.SelfControl, VirtueId.Contentment, VirtueId.Diligence));
-            ByCategory.Add(SinCategory.FamilyAndMarriage, Map(VirtueId.Fidelity, VirtueId.Forgiveness, VirtueId.HonoringTheVulnerable));
-            ByCategory.Add(SinCategory.AuthorityAndWork, Map(VirtueId.ObedienceToGod, VirtueId.Diligence, VirtueId.Trustworthiness));
-            ByCategory.Add(SinCategory.Omission, Map(VirtueId.Generosity, VirtueId.Compassion, VirtueId.Diligence));
-            ByCategory.Add(SinCategory.Worldliness, Map(VirtueId.SelfControl, VirtueId.Contentment, VirtueId.Trust));
-            ByCategory.Add(SinCategory.Leadership, Map(VirtueId.Integrity, VirtueId.Diligence, VirtueId.Compassion));
-            ByCategory.Add(SinCategory.AgainstBelievers, Map(VirtueId.Forgiveness, VirtueId.Compassion, VirtueId.Peacemaking));
-
-            BySin = new Dictionary<SinId, IReadOnlyList<VirtueEntry>>();
-            BySin.Add(SinId.Backbiting, Map(VirtueId.Kindness, VirtueId.TeachingTruth));
-            BySin.Add(SinId.Cursing, Map(VirtueId.Gentleness, VirtueId.Kindness));
-            BySin.Add(SinId.CursingTheLordsName, Map(VirtueId.Worship, VirtueId.Reverence));
-            BySin.Add(SinId.Envy, Map(VirtueId.Contentment, VirtueId.Generosity));
-            BySin.Add(SinId.Hate, Map(VirtueId.Love, VirtueId.Forgiveness, VirtueId.Peacemaking));
-            BySin.Add(SinId.Hypocritical, Map(VirtueId.Integrity, VirtueId.TeachingTruth));
-            BySin.Add(SinId.NotForgivingOthers, Map(VirtueId.Forgiveness, VirtueId.Compassion));
-            BySin.Add(SinId.NotLovingGodWithAllYourHeartSoulAndMind, Map(VirtueId.Love, VirtueId.Worship));
-            BySin.Add(SinId.NotTrustingInGod, Map(VirtueId.Trust, VirtueId.Fidelity));
-            BySin.Add(SinId.NotWorshippingGodInSpiritAndTruth, Map(VirtueId.Worship, VirtueId.Reverence));
-            BySin.Add(SinId.RebellingAgainstGod, Map(VirtueId.ObedienceToGod, VirtueId.Humility));
-            BySin.Add(SinId.NotGivingThanksToGodForAllThings, Map(VirtueId.Thankfulness, VirtueId.Worship));
-            BySin.Add(SinId.NotBeingContentWithWhatYouHave, Map(VirtueId.Contentment, VirtueId.Thankfulness));
-            BySin.Add(SinId.NotHavingCompassion, Map(VirtueId.Compassion, VirtueId.Kindness));
-            BySin.Add(SinId.NotBeingHospitable, Map(VirtueId.Hospitality, VirtueId.Generosity));
-            BySin.Add(SinId.BeingAGlutton, Map(VirtueId.SelfControl, VirtueId.Contentment));
-            BySin.Add(SinId.Drinking, Map(VirtueId.SelfControl, VirtueId.Contentment));
-            BySin.Add(SinId.Drugs, Map(VirtueId.SelfControl, VirtueId.Trust));
-            BySin.Add(SinId.Gambling, Map(VirtueId.Contentment, VirtueId.Diligence));
-            BySin.Add(SinId.Stealing, Map(VirtueId.Generosity, VirtueId.Integrity));
-            BySin.Add(SinId.FastingUntoGodButNotSecretlyToBeSeenByMen, Map(VirtueId.Humility, VirtueId.Reverence));
-            BySin.Add(SinId.DivorceExceptForCertainConditions, Map(VirtueId.Fidelity, VirtueId.Forgiveness));
-        }
+            { SinCategory.AgainstGod, Map(VirtueId.ObedienceToGod, VirtueId.Trust, VirtueId.Worship) },
+            { SinCategory.FalseWorshipAndOccult, Map(VirtueId.Worship, VirtueId.ObedienceToGod, VirtueId.Reverence) },
+            { SinCategory.ScriptureAndDoctrine, Map(VirtueId.TeachingTruth, VirtueId.ObedienceToGod, VirtueId.Discernment) },
+            { SinCategory.Speech, Map(VirtueId.TeachingTruth, VirtueId.Gentleness, VirtueId.Kindness) },
+            { SinCategory.AgainstOthers, Map(VirtueId.Compassion, VirtueId.Forgiveness, VirtueId.Generosity) },
+            { SinCategory.AngerAndViolence, Map(VirtueId.Peacemaking, VirtueId.Gentleness, VirtueId.Forgiveness) },
+            { SinCategory.Sexual, Map(VirtueId.Purity, VirtueId.SelfControl, VirtueId.Fidelity) },
+            { SinCategory.GreedAndMoney, Map(VirtueId.Generosity, VirtueId.Contentment, VirtueId.Trust) },
+            { SinCategory.DishonestyAndTheft, Map(VirtueId.Trustworthiness, VirtueId.Integrity, VirtueId.JustRecompense) },
+            { SinCategory.Pride, Map(VirtueId.Humility, VirtueId.Meekness) },
+            { SinCategory.HeartAndMind, Map(VirtueId.Trust, VirtueId.Contentment, VirtueId.Peace) },
+            { SinCategory.BodyAndExcess, Map(VirtueId.SelfControl, VirtueId.Contentment, VirtueId.Diligence) },
+            { SinCategory.FamilyAndMarriage, Map(VirtueId.Fidelity, VirtueId.Forgiveness, VirtueId.HonoringTheVulnerable) },
+            { SinCategory.AuthorityAndWork, Map(VirtueId.ObedienceToGod, VirtueId.Diligence, VirtueId.Trustworthiness) },
+            { SinCategory.Omission, Map(VirtueId.Generosity, VirtueId.Compassion, VirtueId.Diligence) },
+            { SinCategory.Worldliness, Map(VirtueId.SelfControl, VirtueId.Contentment, VirtueId.Trust) },
+            { SinCategory.Leadership, Map(VirtueId.Integrity, VirtueId.Diligence, VirtueId.Compassion) },
+            { SinCategory.AgainstBelievers, Map(VirtueId.Forgiveness, VirtueId.Compassion, VirtueId.Peacemaking) },
+        };
+        private static readonly Dictionary<SinId, IReadOnlyList<VirtueEntry>> BySin = new()
+        {
+            { SinId.Backbiting, Map(VirtueId.Kindness, VirtueId.TeachingTruth) },
+            { SinId.Cursing, Map(VirtueId.Gentleness, VirtueId.Kindness) },
+            { SinId.CursingTheLordsName, Map(VirtueId.Worship, VirtueId.Reverence) },
+            { SinId.Envy, Map(VirtueId.Contentment, VirtueId.Generosity) },
+            { SinId.Hate, Map(VirtueId.Love, VirtueId.Forgiveness, VirtueId.Peacemaking) },
+            { SinId.Hypocritical, Map(VirtueId.Integrity, VirtueId.TeachingTruth) },
+            { SinId.NotForgivingOthers, Map(VirtueId.Forgiveness, VirtueId.Compassion) },
+            { SinId.NotLovingGodWithAllYourHeartSoulAndMind, Map(VirtueId.Love, VirtueId.Worship) },
+            { SinId.NotTrustingInGod, Map(VirtueId.Trust, VirtueId.Fidelity) },
+            { SinId.NotWorshippingGodInSpiritAndTruth, Map(VirtueId.Worship, VirtueId.Reverence) },
+            { SinId.RebellingAgainstGod, Map(VirtueId.ObedienceToGod, VirtueId.Humility) },
+            { SinId.NotGivingThanksToGodForAllThings, Map(VirtueId.Thankfulness, VirtueId.Worship) },
+            { SinId.NotBeingContentWithWhatYouHave, Map(VirtueId.Contentment, VirtueId.Thankfulness) },
+            { SinId.NotHavingCompassion, Map(VirtueId.Compassion, VirtueId.Kindness) },
+            { SinId.NotBeingHospitable, Map(VirtueId.Hospitality, VirtueId.Generosity) },
+            { SinId.BeingAGlutton, Map(VirtueId.SelfControl, VirtueId.Contentment) },
+            { SinId.Drinking, Map(VirtueId.SelfControl, VirtueId.Contentment) },
+            { SinId.Drugs, Map(VirtueId.SelfControl, VirtueId.Trust) },
+            { SinId.Gambling, Map(VirtueId.Contentment, VirtueId.Diligence) },
+            { SinId.Stealing, Map(VirtueId.Generosity, VirtueId.Integrity) },
+            { SinId.FastingUntoGodButNotSecretlyToBeSeenByMen, Map(VirtueId.Humility, VirtueId.Reverence) },
+            { SinId.DivorceExceptForCertainConditions, Map(VirtueId.Fidelity, VirtueId.Forgiveness) },
+        };
+        private static readonly IReadOnlyList<VirtueEntry> Empty = System.Array.AsReadOnly(new VirtueEntry[0]);
 
         /// <summary>
         /// Gets the virtues that oppose a catalogued sin: its own set when one is named, otherwise

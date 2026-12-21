@@ -13,6 +13,22 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
     /// </summary>
     public class ArchitectureTests
     {
+
+        /// <summary>
+        /// Proves that the adapter references the core it implements.
+        /// </summary>
+        [Fact]
+        public void Adapter_References_TheCore()
+        {
+            // Arrange
+            Assembly adapter = typeof(OpenAILanguageModel).Assembly;
+
+            // Act
+            string[] references = adapter.GetReferencedAssemblies().Select(a => a.Name).OfType<string>().ToArray();
+
+            // Assert
+            Assert.Contains(typeof(ILanguageModel).Assembly.GetName().Name, references);
+        }
         /// <summary>
         /// Proves that the core Concepts assembly references neither this adapter nor the OpenAI SDK.
         /// </summary>
@@ -30,22 +46,6 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             // Assert
             Assert.False(referencesAdapter);
             Assert.False(referencesSdk);
-        }
-
-        /// <summary>
-        /// Proves that the adapter references the core it implements.
-        /// </summary>
-        [Fact]
-        public void Adapter_References_TheCore()
-        {
-            // Arrange
-            Assembly adapter = typeof(OpenAILanguageModel).Assembly;
-
-            // Act
-            string[] references = adapter.GetReferencedAssemblies().Select(a => a.Name).OfType<string>().ToArray();
-
-            // Assert
-            Assert.Contains(typeof(ILanguageModel).Assembly.GetName().Name, references);
         }
     }
 }

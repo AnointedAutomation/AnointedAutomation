@@ -11,8 +11,10 @@ namespace AnointedAutomation.Concepts
     /// directly, including ones Scripture never described. Two circumstances are the same when they
     /// share a name.
     /// </summary>
-    public class Circumstance : Concept
+    public class Circumstance : IConcept
     {
+
+        private readonly string name;
         /// <summary>
         /// Initializes a new instance of the <see cref="Circumstance"/> class. Use a named subclass
         /// for a well-known circumstance, or this constructor directly for a novel one.
@@ -28,10 +30,8 @@ namespace AnointedAutomation.Concepts
             this.name = name;
         }
 
-        private readonly string name;
-
         /// <inheritdoc />
-        public override string Name
+        public virtual string Name
         {
             get
             {

@@ -21,31 +21,13 @@ namespace AnointedAutomation.Shopify.GraphQL
 
         private readonly object _gate = new object();
         private readonly ConcurrentDictionary<string, double> _requestedCost = new ConcurrentDictionary<string, double>(StringComparer.Ordinal);
-        private bool _known;
         private double _available;
+        private bool _known;
         private double _maximum;
-        private double _restoreRate;
-        private DateTimeOffset _stamp;
         private double _pending;
         private double _pendingBackground;
-
-        /// <summary>Points available <paramref name="elapsed"/> after holding <paramref name="available"/>. Pure.</summary>
-        public static double ProjectAvailable(double available, double restoreRate, double maximum, TimeSpan elapsed)
-        {
-            double refilled = available + Math.Max(0, elapsed.TotalSeconds) * Math.Max(0, restoreRate);
-            return maximum > 0 ? Math.Min(maximum, refilled) : refilled;
-        }
-
-        /// <summary>Time until <paramref name="projected"/> points can pay <paramref name="cost"/>, capped. Pure.</summary>
-        public static TimeSpan WaitFor(double projected, double cost, double restoreRate, TimeSpan maxWait)
-        {
-            if (restoreRate <= 0 || projected >= cost)
-            {
-                return TimeSpan.Zero;
-            }
-            TimeSpan wait = TimeSpan.FromMilliseconds(Math.Ceiling((cost - projected) / restoreRate * 1000.0));
-            return wait > maxWait ? maxWait : wait;
-        }
+        private double _restoreRate;
+        private DateTimeOffset _stamp;
 
         /// <summary>True once a throttleStatus has been observed.</summary>
         public bool IsKnown
@@ -71,9 +53,77 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
         }
 
+        /// <summary>Points the model holds now (diagnostics); 0 until known.</summary>
+        public double Available(DateTimeOffset now)
+        {
+            lock (_gate)
+            {
+                return _known ? ProjectAvailable(_available, _restoreRate, _maximum, now - _stamp) : 0;
+            }
+        }
+
         /// <summary>The last requestedQueryCost seen for this query text, or 0.</summary>
         public double EstimateCost(string? query) =>
             query != null && _requestedCost.TryGetValue(query, out double cost) ? cost : 0;
+
+        /// <summary>Learn from an answer: throttleStatus replaces the model (less outstanding reservations) and the
+        /// query's requestedQueryCost becomes its next estimate. A THROTTLED answer without cost marks the bucket empty.</summary>
+        public void Observe(string query, ShopifyQueryCost? cost, bool throttled, DateTimeOffset now)
+        {
+            if (cost != null && cost.RequestedQueryCost > 0 && query != null)
+            {
+                if (_requestedCost.Count >= MaxRememberedQueries)
+                {
+                    _requestedCost.Clear();
+                }
+                _requestedCost[query] = cost.RequestedQueryCost;
+            }
+            lock (_gate)
+            {
+                if (cost != null && cost.HasThrottleStatus)
+                {
+                    _known = true;
+                    _available = cost.CurrentlyAvailable - _pending;
+                    _maximum = cost.MaximumAvailable;
+                    _restoreRate = cost.RestoreRate;
+                    _stamp = now;
+                }
+                else if (throttled && _known)
+                {
+                    _available = Math.Min(_available, -_pending);
+                    _stamp = now;
+                }
+            }
+        }
+
+        /// <summary>Points available <paramref name="elapsed"/> after holding <paramref name="available"/>. Pure.</summary>
+        public static double ProjectAvailable(double available, double restoreRate, double maximum, TimeSpan elapsed)
+        {
+            double refilled = available + Math.Max(0, elapsed.TotalSeconds) * Math.Max(0, restoreRate);
+            return maximum > 0 ? Math.Min(maximum, refilled) : refilled;
+        }
+
+        /// <summary>Release a background reservation once its caller has an answer (or failed), before <see cref="Observe"/>.</summary>
+        public void Release(double cost) => Release(cost, ShopifyBucketPriority.Background);
+
+        /// <summary>Release a reservation once its caller has an answer (or failed), before <see cref="Observe"/>. Pass the
+        /// <paramref name="priority"/> it was reserved with.</summary>
+        public void Release(double cost, ShopifyBucketPriority priority)
+        {
+            RequirePriority(priority);
+            if (cost <= 0)
+            {
+                return;
+            }
+            lock (_gate)
+            {
+                _pending = Math.Max(0, _pending - cost);
+                if (priority == ShopifyBucketPriority.Background)
+                {
+                    _pendingBackground = Math.Max(0, _pendingBackground - cost);
+                }
+            }
+        }
 
         /// <summary>Reserve <paramref name="cost"/> now as a <see cref="ShopifyBucketPriority.Background"/> caller and return
         /// how long to wait before sending (zero until the bucket is known). Always pair with <see cref="Release(double)"/>.</summary>
@@ -149,26 +199,15 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
         }
 
-        /// <summary>Release a background reservation once its caller has an answer (or failed), before <see cref="Observe"/>.</summary>
-        public void Release(double cost) => Release(cost, ShopifyBucketPriority.Background);
-
-        /// <summary>Release a reservation once its caller has an answer (or failed), before <see cref="Observe"/>. Pass the
-        /// <paramref name="priority"/> it was reserved with.</summary>
-        public void Release(double cost, ShopifyBucketPriority priority)
+        /// <summary>Time until <paramref name="projected"/> points can pay <paramref name="cost"/>, capped. Pure.</summary>
+        public static TimeSpan WaitFor(double projected, double cost, double restoreRate, TimeSpan maxWait)
         {
-            RequirePriority(priority);
-            if (cost <= 0)
+            if (restoreRate <= 0 || projected >= cost)
             {
-                return;
+                return TimeSpan.Zero;
             }
-            lock (_gate)
-            {
-                _pending = Math.Max(0, _pending - cost);
-                if (priority == ShopifyBucketPriority.Background)
-                {
-                    _pendingBackground = Math.Max(0, _pendingBackground - cost);
-                }
-            }
+            TimeSpan wait = TimeSpan.FromMilliseconds(Math.Ceiling((cost - projected) / restoreRate * 1000.0));
+            return wait > maxWait ? maxWait : wait;
         }
 
         /// <summary>The points an interactive caller is paced on: the projection with the background debt added back
@@ -190,45 +229,6 @@ namespace AnointedAutomation.Shopify.GraphQL
                 throw new ArgumentOutOfRangeException(nameof(priority), priority, "A bucket priority is Interactive or Background.");
             }
         }
-
-        /// <summary>Learn from an answer: throttleStatus replaces the model (less outstanding reservations) and the
-        /// query's requestedQueryCost becomes its next estimate. A THROTTLED answer without cost marks the bucket empty.</summary>
-        public void Observe(string query, ShopifyQueryCost? cost, bool throttled, DateTimeOffset now)
-        {
-            if (cost != null && cost.RequestedQueryCost > 0 && query != null)
-            {
-                if (_requestedCost.Count >= MaxRememberedQueries)
-                {
-                    _requestedCost.Clear();
-                }
-                _requestedCost[query] = cost.RequestedQueryCost;
-            }
-            lock (_gate)
-            {
-                if (cost != null && cost.HasThrottleStatus)
-                {
-                    _known = true;
-                    _available = cost.CurrentlyAvailable - _pending;
-                    _maximum = cost.MaximumAvailable;
-                    _restoreRate = cost.RestoreRate;
-                    _stamp = now;
-                }
-                else if (throttled && _known)
-                {
-                    _available = Math.Min(_available, -_pending);
-                    _stamp = now;
-                }
-            }
-        }
-
-        /// <summary>Points the model holds now (diagnostics); 0 until known.</summary>
-        public double Available(DateTimeOffset now)
-        {
-            lock (_gate)
-            {
-                return _known ? ProjectAvailable(_available, _restoreRate, _maximum, now - _stamp) : 0;
-            }
-        }
     }
 
     /// <summary>One <see cref="ShopifyCostBucket"/> per shop domain (case-insensitive).</summary>
@@ -236,6 +236,9 @@ namespace AnointedAutomation.Shopify.GraphQL
     {
         private readonly ConcurrentDictionary<string, ShopifyCostBucket> _buckets =
             new ConcurrentDictionary<string, ShopifyCostBucket>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>How many shops have a bucket.</summary>
+        public int Count => _buckets.Count;
 
         /// <summary>The bucket of one shop, created on first use.</summary>
         public ShopifyCostBucket For(string shopDomain)
@@ -246,8 +249,5 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
             return _buckets.GetOrAdd(shopDomain.Trim(), _ => new ShopifyCostBucket());
         }
-
-        /// <summary>How many shops have a bucket.</summary>
-        public int Count => _buckets.Count;
     }
 }

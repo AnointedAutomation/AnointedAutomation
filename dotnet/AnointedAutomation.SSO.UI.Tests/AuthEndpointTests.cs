@@ -29,15 +29,6 @@ namespace AnointedAutomation.SSO.UI.Tests
         private readonly IHost _host;
         private HttpClient? _clientOrNull;
 
-        private HttpClient _client
-        {
-            get
-            {
-                Assert.NotNull(_clientOrNull);
-                return _clientOrNull;
-            }
-        }
-
         public AuthEndpointTests()
         {
             _host = new HostBuilder()
@@ -58,18 +49,7 @@ namespace AnointedAutomation.SSO.UI.Tests
                         app.UseEndpoints(endpoints =>
                         {
                             endpoints.MapAnointedAutomationAuth("/auth/anointed");
-                            endpoints.MapGet("/test/sign-in", async (HttpContext context) =>
-                            {
-                                ClaimsIdentity identity = new ClaimsIdentity(new[]
-                                {
-                                    new Claim(AnointedClaims.Subject, "user-1"),
-                                    new Claim(AnointedClaims.Email, "a@example.com"),
-                                    new Claim(AnointedClaims.Name, "Ann"),
-                                }, CookieAuthenticationDefaults.AuthenticationScheme);
-                                AuthenticationProperties properties = new AuthenticationProperties();
-                                properties.StoreTokens(new[] { new AuthenticationToken { Name = "id_token", Value = "SECRET-TOKEN" } });
-                                await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), properties);
-                            });
+                            endpoints.MapGet("/test/sign-in", SignInRequestAsync);
                             endpoints.MapGet("/test/token", (HttpContext context, IAntiforgery antiforgery) =>
                             {
                                 AntiforgeryTokenSet tokens = antiforgery.GetAndStoreTokens(context);
@@ -80,10 +60,13 @@ namespace AnointedAutomation.SSO.UI.Tests
                 .Build();
         }
 
-        public async Task InitializeAsync()
+        private HttpClient _client
         {
-            await _host.StartAsync();
-            _clientOrNull = _host.GetTestClient();
+            get
+            {
+                Assert.NotNull(_clientOrNull);
+                return _clientOrNull;
+            }
         }
 
         public async Task DisposeAsync()
@@ -93,92 +76,26 @@ namespace AnointedAutomation.SSO.UI.Tests
             _host.Dispose();
         }
 
-        private static string Cookies(HttpResponseMessage response)
+        public async Task InitializeAsync()
         {
-            return string.Join("; ", response.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]));
+            await _host.StartAsync();
+            _clientOrNull = _host.GetTestClient();
         }
 
-        private async Task<string> SignInAsync()
+        [Fact]
+        public void Map_BadPrefix_Throws()
         {
-            HttpResponseMessage response = await _client.GetAsync("/test/sign-in");
-            return Cookies(response);
+            WebApplication app = WebApplication.CreateBuilder().Build();
+            Assert.Throws<ArgumentException>(() => app.MapAnointedAutomationAuth("auth"));
+            Assert.Throws<InvalidOperationException>(() => app.MapAnointedAutomationAuth("/auth", o => o.ReturnToParam = ""));
         }
 
-        private async Task<JsonElement> UserAsync(string? cookie)
-        {
-            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/auth/anointed/user");
-            if (cookie != null)
-            {
-                request.Headers.Add("Cookie", cookie);
-            }
-            HttpResponseMessage response = await _client.SendAsync(request);
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.NotNull(response.Headers.CacheControl);
-            Assert.True(response.Headers.CacheControl.NoStore);
-            string body = await response.Content.ReadAsStringAsync();
-            Assert.DoesNotContain("SECRET-TOKEN", body);
-            return JsonDocument.Parse(body).RootElement;
-        }
+        /// <summary>Proves absolute, protocol-relative and backslash return URLs are rejected and the default path is used after form sign-out.</summary>
         [Theory]
-
-        [InlineData("/account", "%2Faccount")]
-        [InlineData("//evil.example", "%2F")]
-        [InlineData("https://evil.example", "%2F")]
-        public async Task Start_ChallengesWithSafeReturn(string returnTo, string expectedEncoded)
-        {
-            HttpResponseMessage response = await _client.GetAsync("/auth/anointed/start?returnTo=" + Uri.EscapeDataString(returnTo));
-            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-            Assert.NotNull(response.Headers.Location);
-            string location = response.Headers.Location.ToString();
-            Assert.Contains("/idp?ReturnUrl=" + expectedEncoded, location);
-            Assert.EndsWith("ReturnUrl=" + expectedEncoded, location, StringComparison.Ordinal);
-        }
-
-        [Fact]
-        public async Task User_SignedOut_ReturnsFalse()
-        {
-            JsonElement user = await UserAsync(null);
-            Assert.False(user.GetProperty("isAuthenticated").GetBoolean());
-        }
-
-        [Fact]
-        public async Task User_SignedIn_ReturnsClaimsButNoTokens()
-        {
-            string cookie = await SignInAsync();
-            JsonElement user = await UserAsync(cookie);
-            Assert.True(user.GetProperty("isAuthenticated").GetBoolean());
-            Assert.Equal("user-1", user.GetProperty("sub").GetString());
-            Assert.Equal("a@example.com", user.GetProperty("email").GetString());
-            Assert.Equal("Ann", user.GetProperty("name").GetString());
-        }
-
-        [Fact]
-        public async Task SignOut_WithoutCsrfProof_Is400()
-        {
-            string cookie = await SignInAsync();
-            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/auth/anointed/sign-out");
-            request.Headers.Add("Cookie", cookie);
-            request.Content = new FormUrlEncodedContent(new Dictionary<string, string>());
-            HttpResponseMessage response = await _client.SendAsync(request);
-            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        }
-
-        [Fact]
-        public async Task SignOut_FromScript_ClearsCookieWith204()
-        {
-            string cookie = await SignInAsync();
-            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/auth/anointed/sign-out");
-            request.Headers.Add("Cookie", cookie);
-            request.Headers.Add(AnointedAuthEndpointOptions.CsrfHeaderName, "1");
-            HttpResponseMessage response = await _client.SendAsync(request);
-            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-            Assert.Contains("expires=Thu, 01 Jan 1970", string.Join(",", response.Headers.GetValues("Set-Cookie")));
-        }
-        [Theory]
-
-        [InlineData("/bye", "/bye")]
-        [InlineData("//evil.example", "/")]
-        public async Task SignOut_FormWithAntiforgery_RedirectsToSafeTarget(string returnTo, string expected)
+        [InlineData("https://evil.example")]
+        [InlineData("//evil.example")]
+        [InlineData("/\\evil.example")]
+        public async Task SignOut_AbsoluteReturnTo_RedirectsToDefault(string returnTo)
         {
             string sessionCookie = await SignInAsync();
             HttpRequestMessage tokenRequest = new HttpRequestMessage(HttpMethod.Get, "/test/token");
@@ -197,15 +114,125 @@ namespace AnointedAutomation.SSO.UI.Tests
             HttpResponseMessage response = await _client.SendAsync(request);
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
             Assert.NotNull(response.Headers.Location);
-            Assert.Equal(expected, response.Headers.Location.ToString());
+            Assert.Equal("/", response.Headers.Location.ToString());
         }
 
         [Fact]
-        public void Map_BadPrefix_Throws()
+        public async Task SignOut_FromScript_ClearsCookieWith204()
         {
-            WebApplication app = WebApplication.CreateBuilder().Build();
-            Assert.Throws<ArgumentException>(() => app.MapAnointedAutomationAuth("auth"));
-            Assert.Throws<InvalidOperationException>(() => app.MapAnointedAutomationAuth("/auth", o => o.ReturnToParam = ""));
+            string cookie = await SignInAsync();
+            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/auth/anointed/sign-out");
+            request.Headers.Add("Cookie", cookie);
+            request.Headers.Add(AnointedAuthEndpointOptions.CsrfHeaderName, "1");
+            HttpResponseMessage response = await _client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.Contains("expires=Thu, 01 Jan 1970", string.Join(",", response.Headers.GetValues("Set-Cookie")));
+        }
+
+        /// <summary>Proves a local return path is used after form sign-out.</summary>
+        [Fact]
+        public async Task SignOut_LocalReturnTo_RedirectsThere()
+        {
+            string sessionCookie = await SignInAsync();
+            HttpRequestMessage tokenRequest = new HttpRequestMessage(HttpMethod.Get, "/test/token");
+            tokenRequest.Headers.Add("Cookie", sessionCookie);
+            HttpResponseMessage tokenResponse = await _client.SendAsync(tokenRequest);
+            string requestToken = await tokenResponse.Content.ReadAsStringAsync();
+            string cookie = sessionCookie + "; " + Cookies(tokenResponse);
+
+            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/auth/anointed/sign-out");
+            request.Headers.Add("Cookie", cookie);
+            request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                { "__RequestVerificationToken", requestToken },
+                { "returnTo", "/bye" },
+            });
+            HttpResponseMessage response = await _client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.NotNull(response.Headers.Location);
+            Assert.Equal("/bye", response.Headers.Location.ToString());
+        }
+
+        [Fact]
+        public async Task SignOut_WithoutCsrfProof_Is400()
+        {
+            string cookie = await SignInAsync();
+            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/auth/anointed/sign-out");
+            request.Headers.Add("Cookie", cookie);
+            request.Content = new FormUrlEncodedContent(new Dictionary<string, string>());
+            HttpResponseMessage response = await _client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+        [Theory]
+
+        [InlineData("/account", "%2Faccount")]
+        [InlineData("//evil.example", "%2F")]
+        [InlineData("https://evil.example", "%2F")]
+        public async Task Start_ChallengesWithSafeReturn(string returnTo, string expectedEncoded)
+        {
+            HttpResponseMessage response = await _client.GetAsync("/auth/anointed/start?returnTo=" + Uri.EscapeDataString(returnTo));
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.NotNull(response.Headers.Location);
+            string location = response.Headers.Location.ToString();
+            Assert.Contains("/idp?ReturnUrl=" + expectedEncoded, location);
+            Assert.EndsWith("ReturnUrl=" + expectedEncoded, location, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task User_SignedIn_ReturnsClaimsButNoTokens()
+        {
+            string cookie = await SignInAsync();
+            JsonElement user = await UserAsync(cookie);
+            Assert.True(user.GetProperty("isAuthenticated").GetBoolean());
+            Assert.Equal("user-1", user.GetProperty("sub").GetString());
+            Assert.Equal("a@example.com", user.GetProperty("email").GetString());
+            Assert.Equal("Ann", user.GetProperty("name").GetString());
+        }
+
+        [Fact]
+        public async Task User_SignedOut_ReturnsFalse()
+        {
+            JsonElement user = await UserAsync(null);
+            Assert.False(user.GetProperty("isAuthenticated").GetBoolean());
+        }
+
+        private static string Cookies(HttpResponseMessage response)
+        {
+            return string.Join("; ", response.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]));
+        }
+
+        private async Task<string> SignInAsync()
+        {
+            HttpResponseMessage response = await _client.GetAsync("/test/sign-in");
+            return Cookies(response);
+        }
+        private static async Task SignInRequestAsync(HttpContext context)
+        {
+            ClaimsIdentity identity = new ClaimsIdentity(new[]
+            {
+                new Claim(AnointedClaims.Subject, "user-1"),
+                new Claim(AnointedClaims.Email, "a@example.com"),
+                new Claim(AnointedClaims.Name, "Ann"),
+            }, CookieAuthenticationDefaults.AuthenticationScheme);
+            AuthenticationProperties properties = new AuthenticationProperties();
+            properties.StoreTokens(new[] { new AuthenticationToken { Name = "id_token", Value = "SECRET-TOKEN" } });
+            await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), properties);
+        }
+
+        private async Task<JsonElement> UserAsync(string? cookie)
+        {
+            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/auth/anointed/user");
+            if (cookie != null)
+            {
+                request.Headers.Add("Cookie", cookie);
+            }
+            HttpResponseMessage response = await _client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.NotNull(response.Headers.CacheControl);
+            Assert.True(response.Headers.CacheControl.NoStore);
+            string body = await response.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("SECRET-TOKEN", body);
+            return JsonDocument.Parse(body).RootElement;
         }
     }
 }

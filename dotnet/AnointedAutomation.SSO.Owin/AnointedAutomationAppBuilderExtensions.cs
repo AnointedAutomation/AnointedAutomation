@@ -22,10 +22,31 @@ namespace AnointedAutomation.SSO.Owin
     /// </summary>
     public static class AnointedAutomationAppBuilderExtensions
     {
-        private static readonly HttpClient SharedBackchannelClient = new HttpClient();
 
         /// <summary>The <c>app.Properties</c> key holding the back-channel logout handler.</summary>
         internal const string BackchannelLogoutHandlerKey = "AnointedAutomation.SSO.Owin.BackchannelLogoutHandler";
+        private static readonly HttpClient SharedBackchannelClient = new HttpClient();
+
+        /// <summary>
+        /// Builds the discovery and JWKS cache the Logout Token validator reads signing keys from.
+        /// </summary>
+        /// <param name="httpClient">The client used for discovery and JWKS requests.</param>
+        /// <param name="issuer">The issuer whose discovery document is read.</param>
+        /// <returns>A configuration manager over https discovery.</returns>
+        public static IConfigurationManager<OpenIdConnectConfiguration> CreateConfigurationManager(HttpClient httpClient, string issuer)
+        {
+            if (httpClient == null)
+            {
+                throw new ArgumentNullException(nameof(httpClient));
+            }
+            if (string.IsNullOrWhiteSpace(issuer))
+            {
+                throw new ArgumentException("An issuer is required.", nameof(issuer));
+            }
+            string metadataAddress = issuer.TrimEnd('/') + "/.well-known/openid-configuration";
+            HttpDocumentRetriever retriever = new HttpDocumentRetriever(httpClient) { RequireHttps = true };
+            return new ConfigurationManager<OpenIdConnectConfiguration>(metadataAddress, new OpenIdConnectConfigurationRetriever(), retriever);
+        }
 
         /// <summary>
         /// Adds the Anointed Automation OpenID Connect middleware (authorization code + PKCE S256). The options
@@ -66,21 +87,6 @@ namespace AnointedAutomation.SSO.Owin
             OpenIdConnectAuthenticationOptions oidc = new OpenIdConnectAuthenticationOptions(options.AuthenticationType);
             ApplyTo(options, oidc);
             return app.UseOpenIdConnectAuthentication(oidc);
-        }
-
-        /// <summary>
-        /// Picks the client for back-channel logout key discovery: the caller's own when supplied, otherwise one shared
-        /// client (never a new undisposed client per registration).
-        /// </summary>
-        /// <param name="options">The validated settings.</param>
-        /// <returns>The client to use.</returns>
-        internal static HttpClient SelectBackchannelClient(AnointedAutomationOptions options)
-        {
-            if (options.BackchannelHttpClient != null)
-            {
-                return options.BackchannelHttpClient;
-            }
-            return SharedBackchannelClient;
         }
 
         /// <summary>
@@ -128,6 +134,36 @@ namespace AnointedAutomation.SSO.Owin
         }
 
         /// <summary>
+        /// Throws <see cref="AnointedSignInRejectedException"/> when the identity's <c>email_verified</c> claim is
+        /// not true. Katana turns the exception into its AuthenticationFailed notification.
+        /// </summary>
+        /// <param name="identity">The signed-in identity.</param>
+        /// <exception cref="AnointedSignInRejectedException">The email is not verified.</exception>
+        internal static void EnforceVerifiedEmail(ClaimsIdentity? identity)
+        {
+            if (identity != null && new ClaimsPrincipal(identity).IsAnointedEmailVerified())
+            {
+                return;
+            }
+            throw new AnointedSignInRejectedException("email_not_verified: Anointed Automation did not vouch for a verified email for this user.");
+        }
+
+        /// <summary>
+        /// Picks the client for back-channel logout key discovery: the caller's own when supplied, otherwise one shared
+        /// client (never a new undisposed client per registration).
+        /// </summary>
+        /// <param name="options">The validated settings.</param>
+        /// <returns>The client to use.</returns>
+        internal static HttpClient SelectBackchannelClient(AnointedAutomationOptions options)
+        {
+            if (options.BackchannelHttpClient != null)
+            {
+                return options.BackchannelHttpClient;
+            }
+            return SharedBackchannelClient;
+        }
+
+        /// <summary>
         /// Puts the verified-email check in front of whatever SecurityTokenValidated notification is already set.
         /// </summary>
         /// <param name="notifications">The notifications to modify.</param>
@@ -148,42 +184,6 @@ namespace AnointedAutomation.SSO.Owin
                     await next(notification).ConfigureAwait(false);
                 }
             };
-        }
-
-        /// <summary>
-        /// Throws <see cref="AnointedSignInRejectedException"/> when the identity's <c>email_verified</c> claim is
-        /// not true. Katana turns the exception into its AuthenticationFailed notification.
-        /// </summary>
-        /// <param name="identity">The signed-in identity.</param>
-        /// <exception cref="AnointedSignInRejectedException">The email is not verified.</exception>
-        internal static void EnforceVerifiedEmail(ClaimsIdentity? identity)
-        {
-            if (identity != null && new ClaimsPrincipal(identity).IsAnointedEmailVerified())
-            {
-                return;
-            }
-            throw new AnointedSignInRejectedException("email_not_verified: Anointed Automation did not vouch for a verified email for this user.");
-        }
-
-        /// <summary>
-        /// Builds the discovery and JWKS cache the Logout Token validator reads signing keys from.
-        /// </summary>
-        /// <param name="httpClient">The client used for discovery and JWKS requests.</param>
-        /// <param name="issuer">The issuer whose discovery document is read.</param>
-        /// <returns>A configuration manager over https discovery.</returns>
-        public static IConfigurationManager<OpenIdConnectConfiguration> CreateConfigurationManager(HttpClient httpClient, string issuer)
-        {
-            if (httpClient == null)
-            {
-                throw new ArgumentNullException(nameof(httpClient));
-            }
-            if (string.IsNullOrWhiteSpace(issuer))
-            {
-                throw new ArgumentException("An issuer is required.", nameof(issuer));
-            }
-            string metadataAddress = issuer.TrimEnd('/') + "/.well-known/openid-configuration";
-            HttpDocumentRetriever retriever = new HttpDocumentRetriever(httpClient) { RequireHttps = true };
-            return new ConfigurationManager<OpenIdConnectConfiguration>(metadataAddress, new OpenIdConnectConfigurationRetriever(), retriever);
         }
     }
 

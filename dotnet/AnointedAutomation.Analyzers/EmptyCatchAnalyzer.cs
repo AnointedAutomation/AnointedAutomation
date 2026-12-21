@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -16,13 +17,13 @@ namespace AnointedAutomation.Analyzers
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class EmptyCatchAnalyzer : DiagnosticAnalyzer
     {
+
+        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0006.md";
         /// <summary>
         /// The exception types a catch may swallow. A <c>;</c> separated list of fully qualified type names; empty by
         /// default.
         /// </summary>
         public const string IgnoredExceptionTypesKey = "aa0006.ignored_exception_types";
-
-        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0006.md";
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticIds.Rule6,
@@ -98,22 +99,14 @@ namespace AnointedAutomation.Analyzers
             string caughtType = "System.Exception";
             if (clause.Declaration != null && clause.Declaration.Type != null)
             {
-                ITypeSymbol? type = context.SemanticModel.GetTypeInfo(clause.Declaration.Type).Type;
+                ITypeSymbol? type = context.SemanticModel.GetTypeInfo(clause.Declaration.Type, context.CancellationToken).Type;
                 if (type != null)
                 {
                     caughtType = WithoutGlobalPrefix(type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
                 }
             }
 
-            foreach (string entry in ignored)
-            {
-                if (string.Equals(entry, caughtType, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return ignored.Any(entry => string.Equals(entry, caughtType, StringComparison.Ordinal));
         }
 
         private static string WithoutGlobalPrefix(string name)

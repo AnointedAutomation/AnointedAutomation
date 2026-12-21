@@ -197,23 +197,6 @@ namespace AnointedAutomation.A11yAudit
                 "A native rule decides the whole criterion from the HTML.");
         }
 
-        /// <summary>Builds a partly checked row.</summary>
-        /// <param name="criterion">The success criterion.</param>
-        /// <param name="title">The W3C title.</param>
-        /// <param name="level">The conformance level.</param>
-        /// <param name="reason">What the rules decide and what needs a person.</param>
-        /// <param name="ruleIds">The rules that test part of the criterion.</param>
-        /// <returns>The row.</returns>
-        private static WcagCoverageRow Partly(
-            string criterion,
-            string title,
-            A11yLevel level,
-            string reason,
-            params string[] ruleIds)
-        {
-            return new WcagCoverageRow(criterion, title, level, WcagCoverageStatus.PartlyChecked, ruleIds, reason);
-        }
-
         /// <summary>Builds a manual row.</summary>
         /// <param name="criterion">The success criterion.</param>
         /// <param name="title">The W3C title.</param>
@@ -229,6 +212,23 @@ namespace AnointedAutomation.A11yAudit
                 WcagCoverageStatus.NeedsManualReview,
                 new string[0],
                 reason);
+        }
+
+        /// <summary>Builds a partly checked row.</summary>
+        /// <param name="criterion">The success criterion.</param>
+        /// <param name="title">The W3C title.</param>
+        /// <param name="level">The conformance level.</param>
+        /// <param name="reason">What the rules decide and what needs a person.</param>
+        /// <param name="ruleIds">The rules that test part of the criterion.</param>
+        /// <returns>The row.</returns>
+        private static WcagCoverageRow Partly(
+            string criterion,
+            string title,
+            A11yLevel level,
+            string reason,
+            params string[] ruleIds)
+        {
+            return new WcagCoverageRow(criterion, title, level, WcagCoverageStatus.PartlyChecked, ruleIds, reason);
         }
     }
 }

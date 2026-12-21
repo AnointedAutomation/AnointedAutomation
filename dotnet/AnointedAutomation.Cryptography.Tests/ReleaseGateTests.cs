@@ -72,38 +72,6 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves every publish file names the package exactly when the gate reads approved, and none of them names it
-        /// while the gate reads not approved, which is the rule the chat epic sets for its first public release.
-        /// </summary>
-        [Fact]
-        public void PublishLists_NameTheCryptographyPackage_ExactlyWhenTheGateIsApproved()
-        {
-            // Arrange
-            string root = RepoRoot();
-            bool approved = IsApprovedForRelease(root);
-
-            // Act
-            List<string> naming = FilesNamingThePackage(root);
-
-            // Assert
-            int expected = approved ? PublishFiles.Length : 0;
-            Assert.True(
-                naming.Count == expected,
-                "The gate reads "
-                + (approved ? "approved for release" : "not approved")
-                + ", so "
-                + expected
-                + " of the "
-                + PublishFiles.Length
-                + " publish files must name "
-                + PackageId
-                + "; these do ("
-                + naming.Count
-                + "): "
-                + (naming.Count == 0 ? "none" : string.Join(", ", naming)));
-        }
-
-        /// <summary>
         /// Proves the cryptography project is packable exactly when the gate reads approved, so an accidental
         /// <c>IsPackable</c> flip cannot produce a package before the review and the outside audit are done.
         /// </summary>
@@ -137,22 +105,79 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Finds the repository root by walking up from the test binaries to the folder holding the solution.
+        /// Proves every publish file names the package exactly when the gate reads approved, and none of them names it
+        /// while the gate reads not approved, which is the rule the chat epic sets for its first public release.
         /// </summary>
-        private static string RepoRoot()
+        [Fact]
+        public void PublishLists_NameTheCryptographyPackage_ExactlyWhenTheGateIsApproved()
         {
-            DirectoryInfo? directory = new DirectoryInfo(AppContext.BaseDirectory);
-            while (directory != null
-                && !File.Exists(Path.Combine(directory.FullName, "dotnet", "AnointedAutomation.sln")))
+            // Arrange
+            string root = RepoRoot();
+            bool approved = IsApprovedForRelease(root);
+
+            // Act
+            List<string> naming = FilesNamingThePackage(root);
+
+            // Assert
+            int expected = approved ? PublishFiles.Length : 0;
+            Assert.True(
+                naming.Count == expected,
+                "The gate reads "
+                + (approved ? "approved for release" : "not approved")
+                + ", so "
+                + expected
+                + " of the "
+                + PublishFiles.Length
+                + " publish files must name "
+                + PackageId
+                + "; these do ("
+                + naming.Count
+                + "): "
+                + (naming.Count == 0 ? "none" : string.Join(", ", naming)));
+        }
+
+        /// <summary>
+        /// Lists the publish files that register the cryptography package, using the marker each file uses for a
+        /// package entry so a dependency mention in prose does not count as a registration.
+        /// </summary>
+        private static List<string> FilesNamingThePackage(string root)
+        {
+            List<string> naming = new List<string>();
+
+            CheckRegistration("dotnet/publish-packages.sh", ProjectPath);
+            CheckRegistration(".github/workflows/nuget-publish.yml", ProjectPath);
+            CheckRegistration(".github/workflows/version-increment.yml", ProjectPath);
+            string nugetLink = "nuget.org/packages/" + PackageId;
+            CheckRegistration("dotnet/PUBLISHING.md", nugetLink);
+            CheckRegistration("README.md", nugetLink);
+            string markdownLink = "[" + PackageId + "](";
+            CheckRegistration("llms.txt", markdownLink);
+            CheckRegistration("llms.md", markdownLink);
+
+            using (JsonDocument json = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "llms.json"))))
             {
-                directory = directory.Parent;
+                foreach (JsonElement package in json.RootElement.GetProperty("packages").EnumerateArray())
+                {
+                    JsonElement id;
+                    if (package.TryGetProperty("id", out id)
+                        && string.Equals(id.GetString(), PackageId, StringComparison.Ordinal))
+                    {
+                        naming.Add("llms.json");
+                        break;
+                    }
+                }
             }
-            if (directory == null)
+
+            return naming;
+
+            void CheckRegistration(string relativePath, string marker)
             {
-                throw new InvalidOperationException(
-                    "dotnet/AnointedAutomation.sln not found above " + AppContext.BaseDirectory + ".");
+                string contents = File.ReadAllText(Path.Combine(root, relativePath));
+                if (contents.Contains(marker, StringComparison.Ordinal))
+                {
+                    naming.Add(relativePath);
+                }
             }
-            return directory.FullName;
         }
 
         /// <summary>
@@ -175,70 +200,22 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Lists the publish files that register the cryptography package, using the marker each file uses for a
-        /// package entry so a dependency mention in prose does not count as a registration.
+        /// Finds the repository root by walking up from the test binaries to the folder holding the solution.
         /// </summary>
-        private static List<string> FilesNamingThePackage(string root)
+        private static string RepoRoot()
         {
-            List<string> naming = new List<string>();
-
-            string scripts = File.ReadAllText(Path.Combine(root, "dotnet", "publish-packages.sh"));
-            if (scripts.Contains(ProjectPath, StringComparison.Ordinal))
+            DirectoryInfo? directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory != null
+                && !File.Exists(Path.Combine(directory.FullName, "dotnet", "AnointedAutomation.sln")))
             {
-                naming.Add("dotnet/publish-packages.sh");
+                directory = directory.Parent;
             }
-
-            string nugetPublish = File.ReadAllText(Path.Combine(root, ".github", "workflows", "nuget-publish.yml"));
-            if (nugetPublish.Contains(ProjectPath, StringComparison.Ordinal))
+            if (directory == null)
             {
-                naming.Add(".github/workflows/nuget-publish.yml");
+                throw new InvalidOperationException(
+                    "dotnet/AnointedAutomation.sln not found above " + AppContext.BaseDirectory + ".");
             }
-
-            string versionIncrement = File.ReadAllText(Path.Combine(root, ".github", "workflows", "version-increment.yml"));
-            if (versionIncrement.Contains(ProjectPath, StringComparison.Ordinal))
-            {
-                naming.Add(".github/workflows/version-increment.yml");
-            }
-
-            string publishing = File.ReadAllText(Path.Combine(root, "dotnet", "PUBLISHING.md"));
-            if (publishing.Contains("nuget.org/packages/" + PackageId, StringComparison.Ordinal))
-            {
-                naming.Add("dotnet/PUBLISHING.md");
-            }
-
-            string readme = File.ReadAllText(Path.Combine(root, "README.md"));
-            if (readme.Contains("nuget.org/packages/" + PackageId, StringComparison.Ordinal))
-            {
-                naming.Add("README.md");
-            }
-
-            string index = File.ReadAllText(Path.Combine(root, "llms.txt"));
-            if (index.Contains("[" + PackageId + "](", StringComparison.Ordinal))
-            {
-                naming.Add("llms.txt");
-            }
-
-            string guide = File.ReadAllText(Path.Combine(root, "llms.md"));
-            if (guide.Contains("[" + PackageId + "](", StringComparison.Ordinal))
-            {
-                naming.Add("llms.md");
-            }
-
-            using (JsonDocument json = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "llms.json"))))
-            {
-                foreach (JsonElement package in json.RootElement.GetProperty("packages").EnumerateArray())
-                {
-                    JsonElement id;
-                    if (package.TryGetProperty("id", out id)
-                        && string.Equals(id.GetString(), PackageId, StringComparison.Ordinal))
-                    {
-                        naming.Add("llms.json");
-                        break;
-                    }
-                }
-            }
-
-            return naming;
+            return directory.FullName;
         }
     }
 }

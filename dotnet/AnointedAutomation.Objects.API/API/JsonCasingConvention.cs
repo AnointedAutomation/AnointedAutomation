@@ -23,12 +23,12 @@ namespace AnointedAutomation.Objects.API
         public static JsonSerializerOptions Options =>
             AnointedAutomation.Serialization.SystemTextJson.JsonCasingConvention.Options;
 
-        /// <summary>Applies the hybrid casing convention to <paramref name="options"/>.</summary>
-        public static void Configure(JsonSerializerOptions options) =>
-            AnointedAutomation.Serialization.SystemTextJson.JsonCasingConvention.Configure(options);
-
         /// <summary>The casing modifier, exposed for callers composing their own resolver.</summary>
         public static void ApplyConvention(JsonTypeInfo typeInfo) =>
             AnointedAutomation.Serialization.SystemTextJson.JsonCasingConvention.ApplyConvention(typeInfo);
+
+        /// <summary>Applies the hybrid casing convention to <paramref name="options"/>.</summary>
+        public static void Configure(JsonSerializerOptions options) =>
+            AnointedAutomation.Serialization.SystemTextJson.JsonCasingConvention.Configure(options);
     }
 }

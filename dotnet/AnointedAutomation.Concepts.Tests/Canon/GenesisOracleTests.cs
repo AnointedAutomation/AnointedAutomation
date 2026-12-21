@@ -11,18 +11,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Oracle 01: Genesis. The engine must return the verdict Scripture gives at every step.
     public class GenesisOracleTests
     {
-        [Fact]
-        public void CreationIsVeryGood()
-        {
-            // "God saw all that he had made, and it was very good." (Genesis 1:31)
-            OracleHarness.DivineAct(OracleHarness.Witness("creation", VirtueCatalog.Concept(VirtueId.CreationOrder)));
-        }
 
         [Fact]
-        public void TheFallIsSin()
+        public void AbrahamBelievesGod_IsRighteousness()
         {
-            // Eating what God forbade; death enters (Genesis 3:6; Romans 5:12).
-            OracleHarness.Sin(OracleHarness.Witness("the fall", new Disobedience(), new Rebellion()));
+            // "Abram believed the LORD, and he credited it to him as righteousness." (Genesis 15:6)
+            OracleHarness.Righteous(OracleHarness.Witness("Abraham believes God", VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -31,12 +25,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Your brother's blood cries out to me from the ground." (Genesis 4:10)
             OracleHarness.Sin(OracleHarness.Witness("Cain kills Abel", new Murder()));
         }
-
         [Fact]
-        public void TheEarthFilledWithViolence_IsSin()
+        public void CreationIsVeryGood()
         {
-            // "The earth was filled with violence." (Genesis 6:11)
-            OracleHarness.Sin(OracleHarness.Witness("the violence before the flood", new Bloodshed(), new Wrongdoing()));
+            // "God saw all that he had made, and it was very good." (Genesis 1:31)
+            OracleHarness.DivineAct(OracleHarness.Witness("creation", VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
@@ -47,10 +40,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void AbrahamBelievesGod_IsRighteousness()
+        public void JosephForgivesHisBrothers_IsRighteous()
         {
-            // "Abram believed the LORD, and he credited it to him as righteousness." (Genesis 15:6)
-            OracleHarness.Righteous(OracleHarness.Witness("Abraham believes God", VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
+            // "You intended to harm me, but God intended it for good." (Genesis 50:20)
+            OracleHarness.Righteous(OracleHarness.Witness("Joseph forgives his brothers", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -61,17 +54,24 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void JosephForgivesHisBrothers_IsRighteous()
-        {
-            // "You intended to harm me, but God intended it for good." (Genesis 50:20)
-            OracleHarness.Righteous(OracleHarness.Witness("Joseph forgives his brothers", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Compassion)));
-        }
-
-        [Fact]
         public void TheBrothersSellJoseph_IsSin()
         {
             // Envy drives them to wrong their brother (Genesis 37).
             OracleHarness.Sin(OracleHarness.Witness("the brothers sell Joseph", new Wrongdoing(), new Envy()));
+        }
+
+        [Fact]
+        public void TheEarthFilledWithViolence_IsSin()
+        {
+            // "The earth was filled with violence." (Genesis 6:11)
+            OracleHarness.Sin(OracleHarness.Witness("the violence before the flood", new Bloodshed(), new Wrongdoing()));
+        }
+
+        [Fact]
+        public void TheFallIsSin()
+        {
+            // Eating what God forbade; death enters (Genesis 3:6; Romans 5:12).
+            OracleHarness.Sin(OracleHarness.Witness("the fall", new Disobedience(), new Rebellion()));
         }
     }
 }

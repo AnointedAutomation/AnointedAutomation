@@ -13,24 +13,28 @@ public class CurrencyExchangeAdjustment : ShopifyObject
     /// <summary>
     /// The difference between the amounts on the associated transaction and the parent transaction.
     /// </summary>
-    [JsonProperty("adjustment")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+    [JsonProperty("adjustment", Order = -1000)]
     public decimal? Adjustment { get; set; }
-
-    /// <summary>
-    /// The amount of the parent transaction in the shop currency.
-    /// </summary>
-    [JsonProperty("original_amount")]
-    public decimal? OriginalAmount { get; set; }
-
-    /// <summary>
-    /// The amount of the associated transaction in the shop currency.
-    /// </summary>
-    [JsonProperty("final_amount")]
-    public decimal? FinalAmount { get; set; }
 
     /// <summary>
     /// The shop currency.
     /// </summary>
-    [JsonProperty("currency")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+    [JsonProperty("currency", Order = -997)]
     public string? Currency { get; set; }
+
+    /// <summary>
+    /// The amount of the associated transaction in the shop currency.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+    [JsonProperty("final_amount", Order = -998)]
+    public decimal? FinalAmount { get; set; }
+
+    /// <summary>
+    /// The amount of the parent transaction in the shop currency.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+    [JsonProperty("original_amount", Order = -999)]
+    public decimal? OriginalAmount { get; set; }
 }

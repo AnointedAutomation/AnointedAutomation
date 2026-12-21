@@ -18,36 +18,6 @@ namespace AnointedAutomation.SEO.AspNetCore.Tests
             + "<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\"}</script>"
             + "</body></html>";
 
-        private static async Task<(DefaultHttpContext Context, string Body)> RunAsync(
-            string path,
-            string accept,
-            string method = "GET",
-            string contentType = "text/html; charset=utf-8",
-            string body = Page)
-        {
-            DefaultHttpContext context = new DefaultHttpContext();
-            context.Request.Method = method;
-            context.Request.Path = path;
-            context.Request.Headers.Accept = accept;
-            MemoryStream responseBody = new MemoryStream();
-            context.Response.Body = responseBody;
-
-            MarkdownNegotiationMiddleware middleware = new MarkdownNegotiationMiddleware(
-                async current =>
-                {
-                    current.Response.StatusCode = StatusCodes.Status200OK;
-                    current.Response.ContentType = contentType;
-                    byte[] bytes = Encoding.UTF8.GetBytes(body);
-                    await current.Response.Body.WriteAsync(bytes, 0, bytes.Length);
-                },
-                new MarkdownNegotiationOptions());
-
-            await middleware.InvokeAsync(context);
-            responseBody.Position = 0;
-            using StreamReader reader = new StreamReader(responseBody, Encoding.UTF8);
-            return (context, await reader.ReadToEndAsync());
-        }
-
         [Fact]
         public async Task An_accept_header_that_prefers_markdown_gets_markdown_with_vary_accept()
         {
@@ -175,6 +145,36 @@ namespace AnointedAutomation.SEO.AspNetCore.Tests
             await pipeline(context);
 
             Assert.StartsWith("text/markdown", context.Response.ContentType);
+        }
+
+        private static async Task<(DefaultHttpContext Context, string Body)> RunAsync(
+            string path,
+            string accept,
+            string method = "GET",
+            string contentType = "text/html; charset=utf-8",
+            string body = Page)
+        {
+            DefaultHttpContext context = new DefaultHttpContext();
+            context.Request.Method = method;
+            context.Request.Path = path;
+            context.Request.Headers.Accept = accept;
+            MemoryStream responseBody = new MemoryStream();
+            context.Response.Body = responseBody;
+
+            MarkdownNegotiationMiddleware middleware = new MarkdownNegotiationMiddleware(
+                async current =>
+                {
+                    current.Response.StatusCode = StatusCodes.Status200OK;
+                    current.Response.ContentType = contentType;
+                    byte[] bytes = Encoding.UTF8.GetBytes(body);
+                    await current.Response.Body.WriteAsync(bytes, 0, bytes.Length);
+                },
+                new MarkdownNegotiationOptions());
+
+            await middleware.InvokeAsync(context);
+            responseBody.Position = 0;
+            using StreamReader reader = new StreamReader(responseBody, Encoding.UTF8);
+            return (context, await reader.ReadToEndAsync());
         }
     }
 }

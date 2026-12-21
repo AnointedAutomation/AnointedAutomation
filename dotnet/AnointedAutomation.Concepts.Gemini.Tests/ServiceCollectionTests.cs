@@ -10,22 +10,32 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
 {
     public class ServiceCollectionTests
     {
-        private static IConfigurationSection Section(Dictionary<string, string?> values)
+
+        /// <summary>
+        /// Proves a missing ApiKey fails fast with GeminiConfigurationException naming the setting.
+        /// </summary>
+        [Fact]
+        public void AddGeminiLanguageModel_FailsFast_WhenTheKeyIsMissing()
         {
-            return new ConfigurationBuilder().AddInMemoryCollection(values).Build().GetSection("Gemini");
+            Dictionary<string, string?> values = Complete();
+            values.Remove("Gemini:ApiKey");
+
+            GeminiConfigurationException failed = Assert.Throws<GeminiConfigurationException>(
+                () => new ServiceCollection().AddGeminiLanguageModel(Section(values)));
+
+            Assert.Contains("ApiKey", failed.Message, System.StringComparison.Ordinal);
         }
 
-        private static Dictionary<string, string?> Complete()
+        /// <summary>
+        /// Proves a missing configuration section fails fast with GeminiConfigurationException.
+        /// </summary>
+        [Fact]
+        public void AddGeminiLanguageModel_FailsFast_WhenTheSectionIsMissing()
         {
-            return new Dictionary<string, string?>
-            {
-                ["Gemini:ApiKey"] = TestKit.ApiKey,
-                ["Gemini:Model"] = TestKit.ModelId,
-                ["Gemini:MaxTokens"] = "4096",
-                ["Gemini:TimeoutSeconds"] = "60",
-                ["Gemini:MaxAttempts"] = "3",
-                ["Gemini:RetryBaseDelayMilliseconds"] = "500",
-            };
+            GeminiConfigurationException failed = Assert.Throws<GeminiConfigurationException>(
+                () => new ServiceCollection().AddGeminiLanguageModel(Section(new Dictionary<string, string?>())));
+
+            Assert.Contains("Gemini", failed.Message, System.StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -45,31 +55,21 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
             }
         }
 
-        /// <summary>
-        /// Proves a missing configuration section fails fast with GeminiConfigurationException.
-        /// </summary>
-        [Fact]
-        public void AddGeminiLanguageModel_FailsFast_WhenTheSectionIsMissing()
+        private static Dictionary<string, string?> Complete()
         {
-            GeminiConfigurationException failed = Assert.Throws<GeminiConfigurationException>(
-                () => new ServiceCollection().AddGeminiLanguageModel(Section(new Dictionary<string, string?>())));
-
-            Assert.Contains("Gemini", failed.Message, System.StringComparison.Ordinal);
+            return new Dictionary<string, string?>
+            {
+                ["Gemini:ApiKey"] = TestKit.ApiKey,
+                ["Gemini:Model"] = TestKit.ModelId,
+                ["Gemini:MaxTokens"] = "4096",
+                ["Gemini:TimeoutSeconds"] = "60",
+                ["Gemini:MaxAttempts"] = "3",
+                ["Gemini:RetryBaseDelayMilliseconds"] = "500",
+            };
         }
-
-        /// <summary>
-        /// Proves a missing ApiKey fails fast with GeminiConfigurationException naming the setting.
-        /// </summary>
-        [Fact]
-        public void AddGeminiLanguageModel_FailsFast_WhenTheKeyIsMissing()
+        private static IConfigurationSection Section(Dictionary<string, string?> values)
         {
-            Dictionary<string, string?> values = Complete();
-            values.Remove("Gemini:ApiKey");
-
-            GeminiConfigurationException failed = Assert.Throws<GeminiConfigurationException>(
-                () => new ServiceCollection().AddGeminiLanguageModel(Section(values)));
-
-            Assert.Contains("ApiKey", failed.Message, System.StringComparison.Ordinal);
+            return new ConfigurationBuilder().AddInMemoryCollection(values).Build().GetSection("Gemini");
         }
     }
 }

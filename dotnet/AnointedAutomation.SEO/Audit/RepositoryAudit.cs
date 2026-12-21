@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -11,6 +12,7 @@ using System.Xml;
 using System.Xml.Linq;
 using AnointedAutomation.SEO.Meta;
 using AnointedAutomation.SEO.Sitemaps;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.SEO.Audit
 {
@@ -30,17 +32,21 @@ namespace AnointedAutomation.SEO.Audit
             Framework = framework;
         }
 
-        /// <summary>The URL path.</summary>
-        public string Path { get; }
-
-        /// <summary>The kind: <c>page</c> or <c>api</c>.</summary>
-        public string Kind { get; }
-
         /// <summary>The repository-relative file that defines the endpoint.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string File { get; }
 
         /// <summary>The convention that matched.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string Framework { get; }
+
+        /// <summary>The kind: <c>page</c> or <c>api</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string Kind { get; }
+
+        /// <summary>The URL path.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Path { get; }
     }
 
     /// <summary>One agent-facing file the audit looked for in the repository.</summary>
@@ -55,23 +61,34 @@ namespace AnointedAutomation.SEO.Audit
             File = file;
         }
 
-        /// <summary>The URL path.</summary>
-        public string Path { get; }
-
         /// <summary>The repository-relative file, or an empty string when it is absent.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string File { get; }
 
         /// <summary>True when the file exists.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool Found
         {
             get { return File.Length > 0; }
         }
+
+        /// <summary>The URL path.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Path { get; }
     }
 
     /// <summary>Limits for the repository audit.</summary>
+    [System.Runtime.Serialization.DataContract]
     public sealed class RepositoryAuditOptions
     {
+        /// <summary>The site origin used to resolve canonical and hreflang checks, for example <c>https://example.com</c>. When null, the page's canonical origin is used.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [System.Runtime.Serialization.DataMember(Order = 1)]
+        public string? BaseUrl { get; set; }
+
         /// <summary>Directories to skip. The default is dependency, build, VCS and tool output.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [System.Runtime.Serialization.DataMember(Order = 0)]
         public string[] ExcludeDirectories { get; set; } = new[]
         {
             ".git", ".hg", ".svn", ".next", ".nuxt", ".output", ".svelte-kit", ".astro", ".turbo", ".cache",
@@ -79,14 +96,15 @@ namespace AnointedAutomation.SEO.Audit
             "target", ".venv", "venv", "__pycache__", "Pods",
         };
 
-        /// <summary>The site origin used to resolve canonical and hreflang checks, for example <c>https://example.com</c>. When null, the page's canonical origin is used.</summary>
-        public string? BaseUrl { get; set; }
+        /// <summary>Candidate agent feed files, relative to the repository or a static root.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [System.Runtime.Serialization.DataMember(Order = 3)]
+        public string[] FeedPaths { get; set; } = new[] { "openai.json", "feed.json", "products.jsonl" };
 
         /// <summary>The most files to inspect. Reaching it adds a warning. Default 50,000.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [System.Runtime.Serialization.DataMember(Order = 2)]
         public int MaxFiles { get; set; } = 50000;
-
-        /// <summary>Candidate agent feed files, relative to the repository or a static root.</summary>
-        public string[] FeedPaths { get; set; } = new[] { "openai.json", "feed.json", "products.jsonl" };
     }
 
     /// <summary>The offline audit's answer: the routes found, the scored report and the files it looked for.</summary>
@@ -105,47 +123,21 @@ namespace AnointedAutomation.SEO.Audit
             Resources = resources;
         }
 
-        /// <summary>The audited repository root.</summary>
-        public string Root { get; }
-
         /// <summary>The public endpoints found.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<PublicEndpoint> Endpoints { get; }
 
         /// <summary>The findings, scored.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public SeoReport Report { get; }
 
         /// <summary>The agent-facing files the audit looked for.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<RepositoryResource> Resources { get; }
 
-        /// <summary>Renders the endpoints, findings and resources as readable text.</summary>
-        /// <returns>The report.</returns>
-        public string ToText()
-        {
-            StringBuilder text = new StringBuilder();
-            text.AppendLine("SEO code audit " + Root + ": " + Report.Score + "/100 (" + (Report.Passed ? "passed" : "failed") + ")");
-            text.AppendLine("Endpoints:");
-            for (int i = 0; i < Endpoints.Count; i++)
-            {
-                PublicEndpoint endpoint = Endpoints[i];
-                text.AppendLine("  " + endpoint.Kind.PadRight(5) + " " + endpoint.Path + "  " + endpoint.File + " (" + endpoint.Framework + ")");
-            }
-            if (Endpoints.Count == 0)
-            {
-                text.AppendLine("  (none found)");
-            }
-            text.AppendLine("Findings:");
-            for (int i = 0; i < Report.Findings.Count; i++)
-            {
-                text.AppendLine("  " + Report.Findings[i].ToString());
-            }
-            text.AppendLine("Resources:");
-            for (int i = 0; i < Resources.Count; i++)
-            {
-                RepositoryResource resource = Resources[i];
-                text.AppendLine("  " + resource.Path + " -> " + (resource.Found ? resource.File : "(missing)"));
-            }
-            return text.ToString();
-        }
+        /// <summary>The audited repository root.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Root { get; }
 
         /// <summary>Renders the audit as JSON: root, score, endpoints, findings and resources.</summary>
         /// <returns>The JSON document.</returns>
@@ -181,6 +173,36 @@ namespace AnointedAutomation.SEO.Audit
                 resources,
             }, new JsonSerializerOptions { WriteIndented = true });
         }
+
+        /// <summary>Renders the endpoints, findings and resources as readable text.</summary>
+        /// <returns>The report.</returns>
+        public string ToText()
+        {
+            StringBuilder text = new StringBuilder();
+            text.AppendLine("SEO code audit " + Root + ": " + Report.Score + "/100 (" + (Report.Passed ? "passed" : "failed") + ")");
+            text.AppendLine("Endpoints:");
+            for (int i = 0; i < Endpoints.Count; i++)
+            {
+                PublicEndpoint endpoint = Endpoints[i];
+                text.AppendLine("  " + endpoint.Kind.PadRight(5) + " " + endpoint.Path + "  " + endpoint.File + " (" + endpoint.Framework + ")");
+            }
+            if (Endpoints.Count == 0)
+            {
+                text.AppendLine("  (none found)");
+            }
+            text.AppendLine("Findings:");
+            for (int i = 0; i < Report.Findings.Count; i++)
+            {
+                text.AppendLine("  " + Report.Findings[i].ToString());
+            }
+            text.AppendLine("Resources:");
+            for (int i = 0; i < Resources.Count; i++)
+            {
+                RepositoryResource resource = Resources[i];
+                text.AppendLine("  " + resource.Path + " -> " + (resource.Found ? resource.File : "(missing)"));
+            }
+            return text.ToString();
+        }
     }
 
     /// <summary>
@@ -193,11 +215,11 @@ namespace AnointedAutomation.SEO.Audit
         /// <summary>The largest robots, llms or HTML file the offline audit reads.</summary>
         internal const long MaxFileBytes = 4000000;
 
-        private static readonly string[] StaticRoots = { "", "public", "static", "www", "dist", "build", "out" };
-
         private static readonly Regex CanonicalOriginPattern = new Regex(
             "<link[^>]*rel\\s*=\\s*[\"']canonical[\"'][^>]*href\\s*=\\s*[\"'](?<href>https?://[^/\"']+)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        private static readonly string[] StaticRoots = { "", "public", "static", "www", "dist", "build", "out" };
 
         /// <summary>Audits a repository directory.</summary>
         /// <param name="root">The repository root.</param>
@@ -245,329 +267,22 @@ namespace AnointedAutomation.SEO.Audit
             RepositoryResource llms = FindResource(fullRoot, "llms.txt", resources);
             RepositoryResource llmsJson = FindResource(fullRoot, "llms.json", resources);
 
-            if (robots.Found)
-            {
-                if (TryReadFile(Path.Combine(fullRoot, robots.File), robots.Path, MaxFileBytes, report, out string? robotsText))
-                {
-                    AgentFileChecks.CheckRobots(robotsText, robots.Path, report);
-                }
-            }
-            else
-            {
-                report.Add(new SeoFinding("repository.robots.missing", SeoSeverity.Warning, "No robots.txt in the repository or a static root.", robots.Path));
-            }
-
+            CheckAgentResource(fullRoot, robots, report, AgentFileChecks.CheckRobots,
+                "repository.robots.missing", SeoSeverity.Warning, "No robots.txt in the repository or a static root.");
             HashSet<string> locations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            bool sitemapRead = false;
-            if (sitemap.Found)
-            {
-                sitemapRead = ReadSitemap(Path.Combine(fullRoot, sitemap.File), fullRoot, locations, report, sitemap.Path, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-                if (sitemapRead && locations.Count == 0)
-                {
-                    report.Add(new SeoFinding("repository.sitemap.empty", SeoSeverity.Warning, "The sitemap lists no URLs.", sitemap.Path));
-                }
-            }
-            else
-            {
-                report.Add(new SeoFinding("repository.sitemap.missing", SeoSeverity.Warning, "No sitemap.xml in the repository or a static root.", sitemap.Path));
-            }
-
-            if (llms.Found)
-            {
-                if (TryReadFile(Path.Combine(fullRoot, llms.File), llms.Path, MaxFileBytes, report, out string? llmsText))
-                {
-                    AgentFileChecks.CheckLlms(llmsText, llms.Path, report);
-                }
-            }
-            else
-            {
-                report.Add(new SeoFinding("repository.llms.missing", SeoSeverity.Info, "No llms.txt in the repository or a static root.", llms.Path));
-            }
-
-            if (llmsJson.Found)
-            {
-                if (TryReadFile(Path.Combine(fullRoot, llmsJson.File), llmsJson.Path, MaxFileBytes, report, out string? llmsJsonText))
-                {
-                    AgentFileChecks.CheckLlmsJson(llmsJsonText, llmsJson.Path, report);
-                }
-            }
-            else
-            {
-                report.Add(new SeoFinding("repository.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", llmsJson.Path));
-            }
-
-            bool feedFound = false;
-            for (int i = 0; i < options.FeedPaths.Length; i++)
-            {
-                RepositoryResource feed = FindResource(fullRoot, options.FeedPaths[i], resources);
-                if (feed.Found)
-                {
-                    feedFound = true;
-                    break;
-                }
-            }
-            if (!feedFound)
-            {
-                report.Add(new SeoFinding("repository.feed.missing", SeoSeverity.Info, "No agent product feed in the repository or a static root.", null));
-            }
-
+            bool sitemapRead = CheckSitemap(fullRoot, sitemap, report, locations);
+            CheckAgentResource(fullRoot, llms, report, AgentFileChecks.CheckLlms,
+                "repository.llms.missing", SeoSeverity.Info, "No llms.txt in the repository or a static root.");
+            CheckAgentResource(fullRoot, llmsJson, report, AgentFileChecks.CheckLlmsJson,
+                "repository.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.");
+            CheckFeeds(fullRoot, options, resources, report);
             if (sitemapRead)
             {
-                for (int i = 0; i < endpoints.Count; i++)
-                {
-                    PublicEndpoint endpoint = endpoints[i];
-                    if (!string.Equals(endpoint.Kind, "page", StringComparison.Ordinal)
-                        || endpoint.Path.IndexOf(':') >= 0
-                        || endpoint.Path.IndexOf('*') >= 0)
-                    {
-                        continue;
-                    }
-                    if (!locations.Contains(NormalizePath(endpoint.Path)))
-                    {
-                        report.Add(new SeoFinding("sitemap.route.missing", SeoSeverity.Warning, "The sitemap does not list " + endpoint.Path + " (" + endpoint.File + ").", endpoint.Path));
-                    }
-                }
+                CheckRouteCoverage(endpoints, locations, report);
             }
-
-            for (int i = 0; i < endpoints.Count; i++)
-            {
-                PublicEndpoint endpoint = endpoints[i];
-                if (!string.Equals(endpoint.Framework, "html", StringComparison.Ordinal)
-                    && !string.Equals(endpoint.Framework, "vite", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-                if (!TryReadFile(Path.Combine(fullRoot, endpoint.File.Replace('/', Path.DirectorySeparatorChar)), endpoint.File, MaxFileBytes, report, out string? html))
-                {
-                    continue;
-                }
-                string page = PageUrl(html, endpoint.Path, options.BaseUrl);
-                report.AddRange(new MetaChecker().Check(html, page));
-                AgentFileChecks.CheckJsonLd(html, page, report);
-            }
+            CheckHtmlPages(fullRoot, options, endpoints, report);
 
             return new RepositoryAuditResult(fullRoot, endpoints, report, resources);
-        }
-
-        private static List<string> EnumerateFiles(string root, RepositoryAuditOptions options, out bool truncated, SeoReport report)
-        {
-            HashSet<string> excluded = new HashSet<string>(options.ExcludeDirectories, StringComparer.OrdinalIgnoreCase);
-            List<string> files = new List<string>();
-            Stack<string> pending = new Stack<string>();
-            pending.Push(root);
-            truncated = false;
-            while (pending.Count > 0)
-            {
-                string directory = pending.Pop();
-                try
-                {
-                    foreach (string child in Directory.EnumerateDirectories(directory))
-                    {
-                        string name = Path.GetFileName(child);
-                        if (!excluded.Contains(name))
-                        {
-                            pending.Push(child);
-                        }
-                    }
-                    foreach (string file in Directory.EnumerateFiles(directory))
-                    {
-                        if (files.Count >= options.MaxFiles)
-                        {
-                            truncated = true;
-                            return files;
-                        }
-                        files.Add(file);
-                    }
-                }
-                catch (UnauthorizedAccessException ex)
-                {
-                    report.Add(new SeoFinding("repository.scan.unreadable", SeoSeverity.Warning, "The audit could not read " + directory + ": " + ex.Message, null));
-                }
-                catch (IOException ex)
-                {
-                    report.Add(new SeoFinding("repository.scan.unreadable", SeoSeverity.Warning, "The audit could not read " + directory + ": " + ex.Message, null));
-                }
-            }
-            files.Sort(StringComparer.Ordinal);
-            return files;
-        }
-
-        private static RepositoryResource FindResource(string root, string name, List<RepositoryResource> resources)
-        {
-            string normalized = name.Replace('\\', '/').TrimStart('/');
-            for (int i = 0; i < StaticRoots.Length; i++)
-            {
-                string relative = StaticRoots[i].Length == 0 ? normalized : StaticRoots[i] + "/" + normalized;
-                if (File.Exists(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar))))
-                {
-                    RepositoryResource found = new RepositoryResource("/" + normalized, relative);
-                    resources.Add(found);
-                    return found;
-                }
-            }
-            RepositoryResource missing = new RepositoryResource("/" + normalized, string.Empty);
-            resources.Add(missing);
-            return missing;
-        }
-
-        private static bool ReadSitemap(string path, string root, HashSet<string> locations, SeoReport report, string reportPath, HashSet<string> visited)
-        {
-            string fullPath = Path.GetFullPath(path);
-            if (!visited.Add(fullPath))
-            {
-                return true;
-            }
-            if (!TryReadFile(fullPath, reportPath, SitemapBuilder.ProtocolMaxBytes, report, out string? sitemapText))
-            {
-                return false;
-            }
-            XDocument document;
-            try
-            {
-                document = XDocument.Parse(sitemapText);
-            }
-            catch (XmlException exception)
-            {
-                report.Add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, "The sitemap is not valid XML: " + exception.Message, reportPath));
-                return false;
-            }
-
-            XElement? rootElement = document.Root;
-            string rootName = rootElement == null ? string.Empty : rootElement.Name.LocalName;
-            if (rootElement != null && string.Equals(rootName, "sitemapindex", StringComparison.OrdinalIgnoreCase))
-            {
-                bool any = false;
-                foreach (XElement child in rootElement.Elements())
-                {
-                    if (!string.Equals(child.Name.LocalName, "sitemap", StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-                    string? location = ChildValue(child, "loc");
-                    if (location == null)
-                    {
-                        continue;
-                    }
-                    any = true;
-                    string? local = ResolveSitemapFile(root, location);
-                    if (local == null)
-                    {
-                        report.Add(new SeoFinding("repository.sitemap.child-missing", SeoSeverity.Info, "A child sitemap is not in the repository: " + location + ".", reportPath));
-                    }
-                    else
-                    {
-                        ReadSitemap(local, root, locations, report, reportPath, visited);
-                    }
-                }
-                return any || locations.Count > 0;
-            }
-            if (rootElement == null || !string.Equals(rootName, "urlset", StringComparison.OrdinalIgnoreCase))
-            {
-                report.Add(new SeoFinding("sitemap.root.invalid", SeoSeverity.Error, "The sitemap is neither a urlset nor a sitemapindex.", reportPath));
-                return false;
-            }
-
-            foreach (XElement url in rootElement.Elements())
-            {
-                if (!string.Equals(url.Name.LocalName, "url", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-                string? location = ChildValue(url, "loc");
-                if (location == null)
-                {
-                    continue;
-                }
-                string pathValue = location;
-                if (Uri.TryCreate(location, UriKind.Absolute, out Uri? uri))
-                {
-                    pathValue = uri.AbsolutePath;
-                }
-                locations.Add(NormalizePath(pathValue));
-            }
-            return true;
-        }
-
-        private static string? ResolveSitemapFile(string root, string location)
-        {
-            string pathValue = location;
-            if (Uri.TryCreate(location, UriKind.Absolute, out Uri? uri))
-            {
-                pathValue = uri.AbsolutePath;
-            }
-            string relative = pathValue.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
-            string candidate = Path.GetFullPath(Path.Combine(root, relative));
-            if (!IsWithinRoot(root, candidate))
-            {
-                return null;
-            }
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-            for (int i = 1; i < StaticRoots.Length; i++)
-            {
-                candidate = Path.GetFullPath(Path.Combine(root, StaticRoots[i], relative));
-                if (IsWithinRoot(root, candidate) && File.Exists(candidate))
-                {
-                    return candidate;
-                }
-            }
-            return null;
-        }
-
-        private static bool IsWithinRoot(string root, string candidate)
-        {
-            string prefix = root.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
-                ? root
-                : root + Path.DirectorySeparatorChar;
-            return candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string? ChildValue(XElement parent, string name)
-        {
-            foreach (XElement child in parent.Elements())
-            {
-                if (string.Equals(child.Name.LocalName, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    string value = child.Value.Trim();
-                    return value.Length == 0 ? null : value;
-                }
-            }
-            return null;
-        }
-
-        private static string PageUrl(string html, string path, string? baseUrl)
-        {
-            string origin = string.Empty;
-            if (baseUrl != null)
-            {
-                origin = baseUrl.Trim().TrimEnd('/');
-            }
-            if (origin.Length == 0)
-            {
-                Match canonical = CanonicalOriginPattern.Match(html);
-                if (canonical.Success)
-                {
-                    origin = canonical.Groups["href"].Value;
-                }
-            }
-            return origin.Length == 0 ? path : origin + path;
-        }
-
-        private static string NormalizePath(string path)
-        {
-            int query = path.IndexOfAny(new[] { '?', '#' });
-            if (query >= 0)
-            {
-                path = path.Substring(0, query);
-            }
-            path = path.Trim();
-            if (path.Length == 0)
-            {
-                return "/";
-            }
-            return path.Length > 1 ? path.TrimEnd('/') : path;
         }
 
         /// <summary>
@@ -602,14 +317,340 @@ namespace AnointedAutomation.SEO.Audit
             }
             catch (IOException exception)
             {
+                LogMessage.Warning("The repository audit could not read the file " + reportPath + ".", exception);
                 report.Add(UnreadableFinding(reportPath, exception));
                 return false;
             }
             catch (UnauthorizedAccessException exception)
             {
+                LogMessage.Warning("The repository audit could not read the file " + reportPath + ": access denied.", exception);
                 report.Add(UnreadableFinding(reportPath, exception));
                 return false;
             }
+        }
+
+        private static void CheckAgentResource(string fullRoot, RepositoryResource resource, SeoReport report,
+            Action<string, string, SeoReport> check, string code, SeoSeverity severity, string message)
+        {
+            if (!resource.Found)
+            {
+                report.Add(new SeoFinding(code, severity, message, resource.Path));
+                return;
+            }
+            if (TryReadFile(Path.Combine(fullRoot, resource.File), resource.Path, MaxFileBytes, report, out string? text))
+            {
+                check(text, resource.Path, report);
+            }
+        }
+
+        private static void CheckFeeds(string fullRoot, RepositoryAuditOptions options, List<RepositoryResource> resources, SeoReport report)
+        {
+            bool feedFound = false;
+            for (int i = 0; i < options.FeedPaths.Length; i++)
+            {
+                RepositoryResource feed = FindResource(fullRoot, options.FeedPaths[i], resources);
+                if (feed.Found)
+                {
+                    feedFound = true;
+                    break;
+                }
+            }
+            if (!feedFound)
+            {
+                report.Add(new SeoFinding("repository.feed.missing", SeoSeverity.Info, "No agent product feed in the repository or a static root.", null));
+            }
+        }
+
+        private static void CheckHtmlPages(string fullRoot, RepositoryAuditOptions options, List<PublicEndpoint> endpoints, SeoReport report)
+        {
+            for (int i = 0; i < endpoints.Count; i++)
+            {
+                PublicEndpoint endpoint = endpoints[i];
+                if (!string.Equals(endpoint.Framework, "html", StringComparison.Ordinal)
+                    && !string.Equals(endpoint.Framework, "vite", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                if (!TryReadFile(Path.Combine(fullRoot, endpoint.File.Replace('/', Path.DirectorySeparatorChar)), endpoint.File, MaxFileBytes, report, out string? html))
+                {
+                    continue;
+                }
+                string page = PageUrl(html, endpoint.Path, options.BaseUrl);
+                report.AddRange(new MetaChecker().Check(html, page));
+                AgentFileChecks.CheckJsonLd(html, page, report);
+            }
+        }
+
+        private static void CheckRouteCoverage(List<PublicEndpoint> endpoints, HashSet<string> locations, SeoReport report)
+        {
+            for (int i = 0; i < endpoints.Count; i++)
+            {
+                PublicEndpoint endpoint = endpoints[i];
+                if (!string.Equals(endpoint.Kind, "page", StringComparison.Ordinal)
+                    || endpoint.Path.IndexOf(':') >= 0
+                    || endpoint.Path.IndexOf('*') >= 0)
+                {
+                    continue;
+                }
+                if (!locations.Contains(NormalizePath(endpoint.Path)))
+                {
+                    report.Add(new SeoFinding("sitemap.route.missing", SeoSeverity.Warning, "The sitemap does not list " + endpoint.Path + " (" + endpoint.File + ").", endpoint.Path));
+                }
+            }
+        }
+
+        private static bool CheckSitemap(string fullRoot, RepositoryResource sitemap, SeoReport report, HashSet<string> locations)
+        {
+            bool sitemapRead = false;
+            if (sitemap.Found)
+            {
+                sitemapRead = ReadSitemap(Path.Combine(fullRoot, sitemap.File), fullRoot, locations, report, sitemap.Path, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+                if (sitemapRead && locations.Count == 0)
+                {
+                    report.Add(new SeoFinding("repository.sitemap.empty", SeoSeverity.Warning, "The sitemap lists no URLs.", sitemap.Path));
+                }
+            }
+            else
+            {
+                report.Add(new SeoFinding("repository.sitemap.missing", SeoSeverity.Warning, "No sitemap.xml in the repository or a static root.", sitemap.Path));
+            }
+            return sitemapRead;
+        }
+
+        private static string? ChildValue(XElement parent, string name)
+        {
+            XElement? child = parent.Elements().FirstOrDefault(child =>
+                string.Equals(child.Name.LocalName, name, StringComparison.OrdinalIgnoreCase));
+            if (child != null)
+            {
+                string value = child.Value.Trim();
+                return value.Length == 0 ? null : value;
+            }
+            return null;
+        }
+
+        private static List<string> EnumerateFiles(string root, RepositoryAuditOptions options, out bool truncated, SeoReport report)
+        {
+            HashSet<string> excluded = new HashSet<string>(options.ExcludeDirectories, StringComparer.OrdinalIgnoreCase);
+            List<string> files = new List<string>();
+            Stack<string> pending = new Stack<string>();
+            pending.Push(root);
+            truncated = false;
+            while (pending.Count > 0)
+            {
+                string directory = pending.Pop();
+                try
+                {
+                    foreach (string child in Directory.EnumerateDirectories(directory))
+                    {
+                        string name = Path.GetFileName(child);
+                        if (!excluded.Contains(name))
+                        {
+                            pending.Push(child);
+                        }
+                    }
+                    foreach (string file in Directory.EnumerateFiles(directory))
+                    {
+                        if (files.Count >= options.MaxFiles)
+                        {
+                            truncated = true;
+                            return files;
+                        }
+                        files.Add(file);
+                    }
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    LogMessage.Warning("The repository audit could not read the directory " + directory + ": access denied.", ex);
+                    report.Add(new SeoFinding("repository.scan.unreadable", SeoSeverity.Warning, "The audit could not read " + directory + ": " + ex.Message, null));
+                }
+                catch (IOException ex)
+                {
+                    LogMessage.Warning("The repository audit could not read the directory " + directory + ".", ex);
+                    report.Add(new SeoFinding("repository.scan.unreadable", SeoSeverity.Warning, "The audit could not read " + directory + ": " + ex.Message, null));
+                }
+            }
+            files.Sort(StringComparer.Ordinal);
+            return files;
+        }
+
+        private static RepositoryResource FindResource(string root, string name, List<RepositoryResource> resources)
+        {
+            string normalized = name.Replace('\\', '/').TrimStart('/');
+            // Resource paths are site-relative URLs on every platform.
+            string resourcePath = string.Concat("/", normalized);
+            for (int i = 0; i < StaticRoots.Length; i++)
+            {
+                string relative = StaticRoots[i].Length == 0 ? normalized : StaticRoots[i] + resourcePath;
+                if (File.Exists(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar))))
+                {
+                    RepositoryResource found = new RepositoryResource(resourcePath, relative);
+                    resources.Add(found);
+                    return found;
+                }
+            }
+            RepositoryResource missing = new RepositoryResource(resourcePath, string.Empty);
+            resources.Add(missing);
+            return missing;
+        }
+
+        private static bool IsWithinRoot(string root, string candidate)
+        {
+            string prefix = root.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
+                ? root
+                : root + Path.DirectorySeparatorChar;
+            return candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string NormalizePath(string path)
+        {
+            int query = path.IndexOfAny(new[] { '?', '#' });
+            if (query >= 0)
+            {
+                path = path.Substring(0, query);
+            }
+            path = path.Trim();
+            if (path.Length == 0)
+            {
+                return "/";
+            }
+            return path.Length > 1 ? path.TrimEnd('/') : path;
+        }
+
+        private static string PageUrl(string html, string path, string? baseUrl)
+        {
+            string origin = string.Empty;
+            if (baseUrl != null)
+            {
+                origin = baseUrl.Trim().TrimEnd('/');
+            }
+            if (origin.Length == 0)
+            {
+                Match canonical = CanonicalOriginPattern.CheckedMatch(html);
+                if (canonical.Success)
+                {
+                    origin = canonical.Groups["href"].Value;
+                }
+            }
+            return origin.Length == 0 ? path : origin + path;
+        }
+
+        private static bool ReadSitemap(string path, string root, HashSet<string> locations, SeoReport report, string reportPath, HashSet<string> visited)
+        {
+            string fullPath = Path.GetFullPath(path);
+            if (!visited.Add(fullPath))
+            {
+                return true;
+            }
+            if (!TryReadFile(fullPath, reportPath, SitemapBuilder.ProtocolMaxBytes, report, out string? sitemapText))
+            {
+                return false;
+            }
+            XDocument document;
+            try
+            {
+                document = XDocument.Parse(sitemapText);
+            }
+            catch (XmlException exception)
+            {
+                LogMessage.Warning("The sitemap " + reportPath + " is not valid XML.", exception);
+                report.Add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, "The sitemap is not valid XML: " + exception.Message, reportPath));
+                return false;
+            }
+
+            XElement? rootElement = document.Root;
+            string rootName = rootElement == null ? string.Empty : rootElement.Name.LocalName;
+            if (rootElement != null && string.Equals(rootName, "sitemapindex", StringComparison.OrdinalIgnoreCase))
+            {
+                return ReadSitemapIndex(rootElement, root, locations, report, reportPath, visited);
+            }
+            if (rootElement == null || !string.Equals(rootName, "urlset", StringComparison.OrdinalIgnoreCase))
+            {
+                report.Add(new SeoFinding("sitemap.root.invalid", SeoSeverity.Error, "The sitemap is neither a urlset nor a sitemapindex.", reportPath));
+                return false;
+            }
+
+            ReadUrlSet(rootElement, locations);
+            return true;
+        }
+
+        private static bool ReadSitemapIndex(XElement rootElement, string root, HashSet<string> locations,
+            SeoReport report, string reportPath, HashSet<string> visited)
+        {
+            bool any = false;
+            foreach (XElement child in rootElement.Elements())
+            {
+                if (!string.Equals(child.Name.LocalName, "sitemap", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                string? location = ChildValue(child, "loc");
+                if (location == null)
+                {
+                    continue;
+                }
+                any = true;
+                string? local = ResolveSitemapFile(root, location);
+                if (local == null)
+                {
+                    report.Add(new SeoFinding("repository.sitemap.child-missing", SeoSeverity.Info, "A child sitemap is not in the repository: " + location + ".", reportPath));
+                }
+                else
+                {
+                    ReadSitemap(local, root, locations, report, reportPath, visited);
+                }
+            }
+            return any || locations.Count > 0;
+        }
+
+        private static void ReadUrlSet(XElement rootElement, HashSet<string> locations)
+        {
+            foreach (XElement url in rootElement.Elements())
+            {
+                if (!string.Equals(url.Name.LocalName, "url", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                string? location = ChildValue(url, "loc");
+                if (location == null)
+                {
+                    continue;
+                }
+                string pathValue = location;
+                if (Uri.TryCreate(location, UriKind.Absolute, out Uri? uri))
+                {
+                    pathValue = uri.AbsolutePath;
+                }
+                locations.Add(NormalizePath(pathValue));
+            }
+        }
+
+        private static string? ResolveSitemapFile(string root, string location)
+        {
+            string pathValue = location;
+            if (Uri.TryCreate(location, UriKind.Absolute, out Uri? uri))
+            {
+                pathValue = uri.AbsolutePath;
+            }
+            string relative = pathValue.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+            string candidate = Path.GetFullPath(Path.Combine(root, relative));
+            if (!IsWithinRoot(root, candidate))
+            {
+                return null;
+            }
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+            for (int i = 1; i < StaticRoots.Length; i++)
+            {
+                candidate = Path.GetFullPath(Path.Combine(root, StaticRoots[i], relative));
+                if (IsWithinRoot(root, candidate) && File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+            return null;
         }
 
         private static SeoFinding UnreadableFinding(string reportPath, Exception exception)

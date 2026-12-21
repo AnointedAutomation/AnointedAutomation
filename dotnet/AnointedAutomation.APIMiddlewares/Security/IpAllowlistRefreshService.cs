@@ -5,7 +5,7 @@ using System;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.Extensions.Hosting;
 
 namespace AnointedAutomation.APIMiddleware.Security
@@ -16,8 +16,8 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public sealed class IpAllowlistRefreshService : BackgroundService
     {
-        private readonly IpAllowlistState _state;
         private readonly IpAllowlistRefresher _refresher;
+        private readonly IpAllowlistState _state;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="IpAllowlistRefreshService"/> class.
@@ -41,24 +41,16 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
             using (PeriodicTimer timer = new PeriodicTimer(_state.Options.RefreshInterval))
             {
-                try
+                while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
                 {
-                    while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+                    try
                     {
-                        try
-                        {
-                            await _refresher.RefreshAllAsync(stoppingToken).ConfigureAwait(false);
-                        }
-                        catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-                        {
-                            IPBlacklistMiddleware.AddLog(LogMessage.Error("IpAllowlist refresh cycle crashed; will retry next interval.", ex));
-                        }
+                        await _refresher.RefreshAllAsync(stoppingToken).ConfigureAwait(false);
                     }
-                }
-                catch (OperationCanceledException)
-                {
-                    // Shutdown: the one quiet case. The loop has ended, so there is nothing left to do.
-                    return;
+                    catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                    {
+                        IPBlacklistMiddleware.AddLog(LogMessage.Error("IpAllowlist refresh cycle crashed; will retry next interval.", ex));
+                    }
                 }
             }
         }

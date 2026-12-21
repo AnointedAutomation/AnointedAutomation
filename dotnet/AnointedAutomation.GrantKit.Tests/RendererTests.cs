@@ -13,35 +13,6 @@ namespace AnointedAutomation.GrantKit.Tests
 {
     public sealed class RendererTests
     {
-        /// <summary>The Markdown output is exactly the committed golden file.</summary>
-        [Fact]
-        public void Markdown_MatchesGolden()
-        {
-            string expected = ReadGolden("report.md");
-            string actual = new MarkdownRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
-
-            Assert.Equal(expected, actual);
-        }
-
-        /// <summary>The plain text output is exactly the committed golden file.</summary>
-        [Fact]
-        public void Text_MatchesGolden()
-        {
-            string expected = ReadGolden("report.txt");
-            string actual = new TextRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
-
-            Assert.Equal(expected, actual);
-        }
-
-        /// <summary>The JSON output is exactly the committed golden file.</summary>
-        [Fact]
-        public void Json_MatchesGolden()
-        {
-            string expected = ReadGolden("report.json");
-            string actual = new JsonRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
-
-            Assert.Equal(expected, actual);
-        }
 
         /// <summary>Every renderer gives the same bytes on a second run, with LF line endings only.</summary>
         [Fact]
@@ -67,20 +38,124 @@ namespace AnointedAutomation.GrantKit.Tests
             }
         }
 
-        /// <summary>The Markdown summary lists the missing field ids under Missing and the over-limit ids under Over limit.</summary>
+        /// <summary>The JSON output is exactly the committed golden file.</summary>
         [Fact]
-        public void Summary_ListsMissingAndOverLimitIds()
+        public void Json_MatchesGolden()
+        {
+            string expected = ReadGolden("report.json");
+            string actual = new JsonRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
+
+            Assert.Equal(expected, actual);
+        }
+
+        /// <summary>The JSON parses, and its summary counts the filled and missing template fields.</summary>
+        [Fact]
+        public void Json_ParsesAndHasSummaryCounts()
+        {
+            string json = new JsonRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
+            using (JsonDocument document = JsonDocument.Parse(json))
+            {
+                JsonElement summary = document.RootElement.GetProperty("summary");
+                Assert.Equal(3, summary.GetProperty("filled").GetInt32());
+                Assert.Equal(2, summary.GetProperty("missing").GetInt32());
+                Assert.Equal(1, summary.GetProperty("overLimit").GetInt32());
+            }
+        }
+
+        /// <summary>An answer id needs its version, because the summary reports which version filled the field.</summary>
+        [Fact]
+        public void MappedField_AnswerIdWithoutVersion_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new MappedField(
+                    "mission",
+                    "organization",
+                    "We serve.",
+                    null,
+                    ("mission-statement", null),
+                    null,
+                    null));
+        }
+
+        /// <summary>A blank field text is refused; a missing field is null, never blank.</summary>
+        [Fact]
+        public void MappedField_BlankText_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new MappedField("mission", "organization", " ", null, (null, null), null, null));
+        }
+
+        /// <summary>An invalid answer id is refused, as every id in the kit is.</summary>
+        [Fact]
+        public void MappedField_InvalidAnswerId_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new MappedField("mission", "organization", "We serve.", null, ("Mission Statement", 1), null, null));
+        }
+
+        /// <summary>A version without an answer id is refused, because no answer filled the field.</summary>
+        [Fact]
+        public void MappedField_VersionWithoutAnswerId_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new MappedField("mission", "organization", "We serve.", null, (null, 2), null, null));
+        }
+
+        /// <summary>A field id used twice in one report is refused, so a finding always names one field.</summary>
+        [Fact]
+        public void MappedReport_DuplicateFieldId_Throws()
+        {
+            List<MappedField> fields = new List<MappedField>
+            {
+                new MappedField("mission", "organization", "We serve.", null, (null, null), null, null),
+                new MappedField("mission", "organization", "We serve still.", null, (null, null), null, null),
+            };
+
+            Assert.Throws<ArgumentException>(
+                () => new MappedReport("foundation-annual", RendererFixture.MappedAt, fields, new List<MappingFinding>()));
+        }
+        /// <summary>The Markdown output is exactly the committed golden file.</summary>
+        [Fact]
+        public void Markdown_MatchesGolden()
+        {
+            string expected = ReadGolden("report.md");
+            string actual = new MarkdownRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
+
+            Assert.Equal(expected, actual);
+        }
+
+        /// <summary>Every finding appears as its readable line, with severity, code, message and field id.</summary>
+        [Fact]
+        public void Markdown_Summary_HoldsEveryFinding()
         {
             string markdown = new MarkdownRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
-            int missingStart = markdown.IndexOf("### Missing\n", StringComparison.Ordinal);
-            int overStart = markdown.IndexOf("### Over limit\n", StringComparison.Ordinal);
-            int limitsStart = markdown.IndexOf("### Limits\n", StringComparison.Ordinal);
-            string missingBlock = markdown.Substring(missingStart, overStart - missingStart);
-            string overBlock = markdown.Substring(overStart, limitsStart - overStart);
 
-            Assert.Contains("- evaluation", missingBlock, StringComparison.Ordinal);
-            Assert.Contains("- budget", missingBlock, StringComparison.Ordinal);
-            Assert.Contains("- mission", overBlock, StringComparison.Ordinal);
+            Assert.Contains(
+                "- [Error] missing-required: Field 'evaluation' is required and has no text. (evaluation)",
+                markdown,
+                StringComparison.Ordinal);
+        }
+
+        /// <summary>Every limited field appears in the summary table with its count, maximum and unit.</summary>
+        [Fact]
+        public void Markdown_Summary_HoldsTheLimitTable()
+        {
+            string markdown = new MarkdownRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
+
+            Assert.Contains("| mission | 36 | 25 | words |", markdown, StringComparison.Ordinal);
+        }
+
+        /// <summary>A missing field is null text in JSON and the literal Missing line in Markdown and text.</summary>
+        [Fact]
+        public void Render_MissingField_UsesNullAndTheLiteralLine()
+        {
+            string json = new JsonRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
+            string markdown = new MarkdownRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
+            string text = new TextRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
+
+            Assert.Contains("\"text\": null", json, StringComparison.Ordinal);
+            Assert.Contains("Missing: Outcomes and evaluation (evaluation)", markdown, StringComparison.Ordinal);
+            Assert.Contains("Missing: Outcomes and evaluation (evaluation)", text, StringComparison.Ordinal);
         }
 
         /// <summary>No renderer writes a mustache or a brace followed by a field id, so no placeholder is left unresolved.</summary>
@@ -110,43 +185,6 @@ namespace AnointedAutomation.GrantKit.Tests
             }
         }
 
-        /// <summary>A report made from another template is refused, and the message names both ids.</summary>
-        [Fact]
-        public void Render_TemplateIdMismatch_Throws()
-        {
-            MappedReport other = new MappedReport(
-                "other-template",
-                RendererFixture.MappedAt,
-                RendererFixture.Report().Fields,
-                RendererFixture.Report().Findings);
-
-            ArgumentException error = Assert.Throws<ArgumentException>(
-                () => new MarkdownRenderer().Render(RendererFixture.Template(), other));
-
-            Assert.Contains("other-template", error.Message, StringComparison.Ordinal);
-            Assert.Contains("foundation-annual", error.Message, StringComparison.Ordinal);
-        }
-
-        /// <summary>A report field the template does not have is refused, because its label and limit are unknown.</summary>
-        [Fact]
-        public void Render_ReportFieldNotInTemplate_Throws()
-        {
-            List<MappedField> fields = new List<MappedField>(RendererFixture.Report().Fields)
-            {
-                new MappedField("extra-field", "results", "Extra text", null, null, null, null, null),
-            };
-            MappedReport report = new MappedReport(
-                "foundation-annual",
-                RendererFixture.MappedAt,
-                fields,
-                RendererFixture.Report().Findings);
-
-            ArgumentException error = Assert.Throws<ArgumentException>(
-                () => new TextRenderer().Render(RendererFixture.Template(), report));
-
-            Assert.Contains("extra-field", error.Message, StringComparison.Ordinal);
-        }
-
         /// <summary>A null template or a null report is refused by every renderer.</summary>
         [Fact]
         public void Render_NullInput_Throws()
@@ -167,106 +205,41 @@ namespace AnointedAutomation.GrantKit.Tests
             }
         }
 
-        /// <summary>The JSON parses, and its summary counts the filled and missing template fields.</summary>
+        /// <summary>A report field the template does not have is refused, because its label and limit are unknown.</summary>
         [Fact]
-        public void Json_ParsesAndHasSummaryCounts()
+        public void Render_ReportFieldNotInTemplate_Throws()
         {
-            string json = new JsonRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
-            using (JsonDocument document = JsonDocument.Parse(json))
+            List<MappedField> fields = new List<MappedField>(RendererFixture.Report().Fields)
             {
-                JsonElement summary = document.RootElement.GetProperty("summary");
-                Assert.Equal(3, summary.GetProperty("filled").GetInt32());
-                Assert.Equal(2, summary.GetProperty("missing").GetInt32());
-                Assert.Equal(1, summary.GetProperty("overLimit").GetInt32());
-            }
-        }
-
-        /// <summary>A missing field is null text in JSON and the literal Missing line in Markdown and text.</summary>
-        [Fact]
-        public void Render_MissingField_UsesNullAndTheLiteralLine()
-        {
-            string json = new JsonRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
-            string markdown = new MarkdownRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
-            string text = new TextRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
-
-            Assert.Contains("\"text\": null", json, StringComparison.Ordinal);
-            Assert.Contains("Missing: Outcomes and evaluation (evaluation)", markdown, StringComparison.Ordinal);
-            Assert.Contains("Missing: Outcomes and evaluation (evaluation)", text, StringComparison.Ordinal);
-        }
-
-        /// <summary>Every limited field appears in the summary table with its count, maximum and unit.</summary>
-        [Fact]
-        public void Markdown_Summary_HoldsTheLimitTable()
-        {
-            string markdown = new MarkdownRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
-
-            Assert.Contains("| mission | 36 | 25 | words |", markdown, StringComparison.Ordinal);
-        }
-
-        /// <summary>Every finding appears as its readable line, with severity, code, message and field id.</summary>
-        [Fact]
-        public void Markdown_Summary_HoldsEveryFinding()
-        {
-            string markdown = new MarkdownRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
-
-            Assert.Contains(
-                "- [Error] missing-required: Field 'evaluation' is required and has no text. (evaluation)",
-                markdown,
-                StringComparison.Ordinal);
-        }
-
-        /// <summary>A blank field text is refused; a missing field is null, never blank.</summary>
-        [Fact]
-        public void MappedField_BlankText_Throws()
-        {
-            Assert.Throws<ArgumentException>(
-                () => new MappedField("mission", "organization", " ", null, null, null, null, null));
-        }
-
-        /// <summary>An answer id needs its version, because the summary reports which version filled the field.</summary>
-        [Fact]
-        public void MappedField_AnswerIdWithoutVersion_Throws()
-        {
-            Assert.Throws<ArgumentException>(
-                () => new MappedField(
-                    "mission",
-                    "organization",
-                    "We serve.",
-                    null,
-                    "mission-statement",
-                    null,
-                    null,
-                    null));
-        }
-
-        /// <summary>A version without an answer id is refused, because no answer filled the field.</summary>
-        [Fact]
-        public void MappedField_VersionWithoutAnswerId_Throws()
-        {
-            Assert.Throws<ArgumentException>(
-                () => new MappedField("mission", "organization", "We serve.", null, null, 2, null, null));
-        }
-
-        /// <summary>An invalid answer id is refused, as every id in the kit is.</summary>
-        [Fact]
-        public void MappedField_InvalidAnswerId_Throws()
-        {
-            Assert.Throws<ArgumentException>(
-                () => new MappedField("mission", "organization", "We serve.", null, "Mission Statement", 1, null, null));
-        }
-
-        /// <summary>A field id used twice in one report is refused, so a finding always names one field.</summary>
-        [Fact]
-        public void MappedReport_DuplicateFieldId_Throws()
-        {
-            List<MappedField> fields = new List<MappedField>
-            {
-                new MappedField("mission", "organization", "We serve.", null, null, null, null, null),
-                new MappedField("mission", "organization", "We serve still.", null, null, null, null, null),
+                new MappedField("extra-field", "results", "Extra text", null, (null, null), null, null),
             };
+            MappedReport report = new MappedReport(
+                "foundation-annual",
+                RendererFixture.MappedAt,
+                fields,
+                RendererFixture.Report().Findings);
 
-            Assert.Throws<ArgumentException>(
-                () => new MappedReport("foundation-annual", RendererFixture.MappedAt, fields, new List<MappingFinding>()));
+            ArgumentException error = Assert.Throws<ArgumentException>(
+                () => new TextRenderer().Render(RendererFixture.Template(), report));
+
+            Assert.Contains("extra-field", error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>A report made from another template is refused, and the message names both ids.</summary>
+        [Fact]
+        public void Render_TemplateIdMismatch_Throws()
+        {
+            MappedReport other = new MappedReport(
+                "other-template",
+                RendererFixture.MappedAt,
+                RendererFixture.Report().Fields,
+                RendererFixture.Report().Findings);
+
+            ArgumentException error = Assert.Throws<ArgumentException>(
+                () => new MarkdownRenderer().Render(RendererFixture.Template(), other));
+
+            Assert.Contains("other-template", error.Message, StringComparison.Ordinal);
+            Assert.Contains("foundation-annual", error.Message, StringComparison.Ordinal);
         }
 
         /// <summary>The report summary counts a field with an over-limit finding, whatever its text.</summary>
@@ -276,6 +249,32 @@ namespace AnointedAutomation.GrantKit.Tests
             ReportSummary summary = ReportSummary.Build(RendererFixture.Template(), RendererFixture.Report());
 
             Assert.Equal(1, summary.overLimit);
+        }
+
+        /// <summary>The Markdown summary lists the missing field ids under Missing and the over-limit ids under Over limit.</summary>
+        [Fact]
+        public void Summary_ListsMissingAndOverLimitIds()
+        {
+            string markdown = new MarkdownRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
+            int missingStart = markdown.IndexOf("### Missing\n", StringComparison.Ordinal);
+            int overStart = markdown.IndexOf("### Over limit\n", StringComparison.Ordinal);
+            int limitsStart = markdown.IndexOf("### Limits\n", StringComparison.Ordinal);
+            string missingBlock = markdown.Substring(missingStart, overStart - missingStart);
+            string overBlock = markdown.Substring(overStart, limitsStart - overStart);
+
+            Assert.Contains("- evaluation", missingBlock, StringComparison.Ordinal);
+            Assert.Contains("- budget", missingBlock, StringComparison.Ordinal);
+            Assert.Contains("- mission", overBlock, StringComparison.Ordinal);
+        }
+
+        /// <summary>The plain text output is exactly the committed golden file.</summary>
+        [Fact]
+        public void Text_MatchesGolden()
+        {
+            string expected = ReadGolden("report.txt");
+            string actual = new TextRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
+
+            Assert.Equal(expected, actual);
         }
 
         private static string ReadGolden(string fileName)

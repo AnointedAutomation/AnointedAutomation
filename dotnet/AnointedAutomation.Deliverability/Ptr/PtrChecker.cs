@@ -17,7 +17,6 @@ namespace AnointedAutomation.Deliverability.Ptr
     /// </summary>
     public static class PtrChecker
     {
-        private const string DocUrl = "https://support.google.com/a/answer/81126";
 
         /// <summary>Checks the reverse DNS of every sending address.</summary>
         /// <param name="sendingIps">The addresses the caller sends from. At least one is required.</param>
@@ -89,7 +88,7 @@ namespace AnointedAutomation.Deliverability.Ptr
                     DeliverabilitySeverity.Error,
                     "The sending address " + ipText + " has no PTR record, and Gmail and Yahoo need a reverse DNS name that the forward lookup confirms.",
                     "PTR " + ipText + " returned " + reverse.Status.ToString(),
-                    DocUrl));
+                    FindingLinks.SenderGuidelines));
                 return new PtrIpResult(ipText, null, false);
             }
 
@@ -106,7 +105,7 @@ namespace AnointedAutomation.Deliverability.Ptr
                     DeliverabilitySeverity.Error,
                     "No PTR name of " + ipText + " (" + nameList + ") has an A or AAAA record that is the address again, so the reverse lookup is not forward-confirmed.",
                     "PTR " + ipText + " -> " + nameList,
-                    DocUrl));
+                    FindingLinks.SenderGuidelines));
             }
 
             return new PtrIpResult(ipText, names[0], confirmed);

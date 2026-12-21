@@ -9,13 +9,6 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
 {
     public class TheologicalClaimTests
     {
-        private static Proposition CreatedUniverse()
-        {
-            return new Proposition(
-                "CreatedUniverse",
-                "The universe was brought into being by something outside itself.",
-                Testability.BeyondObservation);
-        }
 
         [Fact]
         public void TheologicalClaim_CarriesSourceAndConfidence()
@@ -31,13 +24,6 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
             Assert.Equal(0.9, genesis.Confidence);
             Assert.True(genesis.AssertsProposition(CreatedUniverse()));
             Assert.False(genesis.DeniesProposition(CreatedUniverse()));
-        }
-
-        [Fact]
-        public void TheologicalClaim_ThrowsWhenItTouchesNoPropositions()
-        {
-            Assert.Throws<System.ArgumentException>(() => new TheologicalClaim(
-                "s", "src", 0.5, new List<Proposition>(), new List<Proposition>()));
         }
 
         [Fact]
@@ -59,6 +45,20 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
                 "s", "src", 0.5, NullArgument.Of<IEnumerable<Proposition>>(), new List<Proposition>()));
             Assert.Throws<System.ArgumentNullException>(() => new TheologicalClaim(
                 "s", "src", 0.5, new List<Proposition> { CreatedUniverse() }, NullArgument.Of<IEnumerable<Proposition>>()));
+        }
+
+        [Fact]
+        public void TheologicalClaim_ThrowsWhenItTouchesNoPropositions()
+        {
+            Assert.Throws<System.ArgumentException>(() => new TheologicalClaim(
+                "s", "src", 0.5, new List<Proposition>(), new List<Proposition>()));
+        }
+        private static Proposition CreatedUniverse()
+        {
+            return new Proposition(
+                "CreatedUniverse",
+                "The universe was brought into being by something outside itself.",
+                Testability.BeyondObservation);
         }
     }
 }

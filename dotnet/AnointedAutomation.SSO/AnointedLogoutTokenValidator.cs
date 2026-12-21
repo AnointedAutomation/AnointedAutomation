@@ -1,12 +1,13 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
@@ -23,10 +24,13 @@ namespace AnointedAutomation.SSO
     /// </summary>
     public class AnointedLogoutTokenValidator
     {
-        private readonly AnointedLogoutValidationOptions _options;
         private readonly IConfigurationManager<OpenIdConnectConfiguration> _configurationManager;
-        private readonly TimeProvider _timeProvider;
+
         private readonly JsonWebTokenHandler _handler = new JsonWebTokenHandler();
+
+        private readonly AnointedLogoutValidationOptions _options;
+
+        private readonly TimeProvider _timeProvider;
 
         /// <summary>Creates a validator.</summary>
         /// <param name="options">What the token must satisfy; validated here.</param>
@@ -115,6 +119,58 @@ namespace AnointedAutomation.SSO
             return ValidateClaims(jwt);
         }
 
+        /// <summary>Reads a non-empty string claim.</summary>
+        /// <param name="payload">The token payload.</param>
+        /// <param name="name">The exact claim name.</param>
+        /// <returns>The value, or null when absent, empty or not a string.</returns>
+        private static string? GetString(JsonElement payload, string name)
+        {
+            if (!payload.TryGetProperty(name, out JsonElement element) || element.ValueKind != JsonValueKind.String)
+            {
+                return null;
+            }
+            string? value = element.GetString();
+            if (string.IsNullOrEmpty(value))
+            {
+                return null;
+            }
+            return value;
+        }
+
+        /// <summary>Whether the configuration holds a signing key with this id.</summary>
+        /// <param name="configuration">The provider configuration.</param>
+        /// <param name="kid">The key id from the token header.</param>
+        /// <returns>True when a key matches exactly.</returns>
+        private static bool HasKey(OpenIdConnectConfiguration configuration, string kid)
+        {
+            return configuration.SigningKeys.Any(key => string.Equals(key.KeyId, kid, StringComparison.Ordinal));
+        }
+
+        private static bool HasLogoutEvent(JsonElement payload)
+        {
+            return payload.TryGetProperty("events", out JsonElement events)
+                && events.ValueKind == JsonValueKind.Object
+                && events.TryGetProperty(AnointedAutomationDefaults.BackchannelLogoutEvent, out JsonElement logoutEvent)
+                && logoutEvent.ValueKind == JsonValueKind.Object;
+        }
+
+        private static AnointedLogoutValidationResult ReadLogout(JsonElement payload, long exp, string jti)
+        {
+            string? sub = GetString(payload, "sub");
+            string? sid = GetString(payload, "sid");
+            if (sub == null && sid == null)
+            {
+                return AnointedLogoutValidationResult.Failure("neither sub nor sid is present");
+            }
+            return AnointedLogoutValidationResult.Success(new AnointedLogout
+            {
+                Sub = sub,
+                Sid = sid,
+                Jti = jti,
+                ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(exp),
+            });
+        }
+
         /// <summary>Parses a compact JWS, or returns null when it is malformed.</summary>
         /// <param name="logoutToken">The raw token.</param>
         /// <returns>The parsed token or null.</returns>
@@ -136,18 +192,26 @@ namespace AnointedAutomation.SSO
             }
         }
 
-        /// <summary>Whether the configuration holds a signing key with this id.</summary>
-        /// <param name="configuration">The provider configuration.</param>
-        /// <param name="kid">The key id from the token header.</param>
-        /// <returns>True when a key matches exactly.</returns>
-        private static bool HasKey(OpenIdConnectConfiguration configuration, string kid)
+        /// <summary>Reads a numeric claim as whole seconds.</summary>
+        /// <param name="payload">The token payload.</param>
+        /// <param name="name">The exact claim name.</param>
+        /// <param name="value">The value when present.</param>
+        /// <returns>True when the claim is a number.</returns>
+        private static bool TryGetLong(JsonElement payload, string name, out long value)
         {
-            foreach (SecurityKey key in configuration.SigningKeys)
+            value = 0;
+            if (!payload.TryGetProperty(name, out JsonElement element) || element.ValueKind != JsonValueKind.Number)
             {
-                if (string.Equals(key.KeyId, kid, StringComparison.Ordinal))
-                {
-                    return true;
-                }
+                return false;
+            }
+            if (element.TryGetInt64(out value))
+            {
+                return true;
+            }
+            if (element.TryGetDouble(out double floating))
+            {
+                value = (long)floating;
+                return true;
             }
             return false;
         }
@@ -184,10 +248,7 @@ namespace AnointedAutomation.SSO
                 {
                     return AnointedLogoutValidationResult.Failure("token is expired");
                 }
-                if (!payload.TryGetProperty("events", out JsonElement events)
-                    || events.ValueKind != JsonValueKind.Object
-                    || !events.TryGetProperty(AnointedAutomationDefaults.BackchannelLogoutEvent, out JsonElement logoutEvent)
-                    || logoutEvent.ValueKind != JsonValueKind.Object)
+                if (!HasLogoutEvent(payload))
                 {
                     return AnointedLogoutValidationResult.Failure("events does not carry the back-channel logout event");
                 }
@@ -200,62 +261,8 @@ namespace AnointedAutomation.SSO
                 {
                     return AnointedLogoutValidationResult.Failure("jti is missing");
                 }
-                string? sub = GetString(payload, "sub");
-                string? sid = GetString(payload, "sid");
-                if (sub == null && sid == null)
-                {
-                    return AnointedLogoutValidationResult.Failure("neither sub nor sid is present");
-                }
-                return AnointedLogoutValidationResult.Success(new AnointedLogout
-                {
-                    Sub = sub,
-                    Sid = sid,
-                    Jti = jti,
-                    ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(exp),
-                });
+                return ReadLogout(payload, exp, jti);
             }
-        }
-
-        /// <summary>Reads a numeric claim as whole seconds.</summary>
-        /// <param name="payload">The token payload.</param>
-        /// <param name="name">The exact claim name.</param>
-        /// <param name="value">The value when present.</param>
-        /// <returns>True when the claim is a number.</returns>
-        private static bool TryGetLong(JsonElement payload, string name, out long value)
-        {
-            value = 0;
-            if (!payload.TryGetProperty(name, out JsonElement element) || element.ValueKind != JsonValueKind.Number)
-            {
-                return false;
-            }
-            if (element.TryGetInt64(out value))
-            {
-                return true;
-            }
-            if (element.TryGetDouble(out double floating))
-            {
-                value = (long)floating;
-                return true;
-            }
-            return false;
-        }
-
-        /// <summary>Reads a non-empty string claim.</summary>
-        /// <param name="payload">The token payload.</param>
-        /// <param name="name">The exact claim name.</param>
-        /// <returns>The value, or null when absent, empty or not a string.</returns>
-        private static string? GetString(JsonElement payload, string name)
-        {
-            if (!payload.TryGetProperty(name, out JsonElement element) || element.ValueKind != JsonValueKind.String)
-            {
-                return null;
-            }
-            string? value = element.GetString();
-            if (string.IsNullOrEmpty(value))
-            {
-                return null;
-            }
-            return value;
         }
     }
 }

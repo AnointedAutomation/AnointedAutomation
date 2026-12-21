@@ -28,11 +28,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public void ResolveName_SingleAscending_IsDeterministic()
+        public void ResolveName_CompositeKeys_JoinInOrder()
         {
-            MongoIndexSpec spec = new MongoIndexSpec("Email");
-            Assert.Equal("Email_1", spec.ResolveName());
-            Assert.Equal(spec.ResolveName(), new MongoIndexSpec("Email").ResolveName());
+            MongoIndexSpec spec = new MongoIndexSpec(new List<MongoIndexKey>
+            {
+                new MongoIndexKey("OrderId"),
+                new MongoIndexKey("CreatedAt", descending: true)
+            });
+            Assert.Equal("OrderId_1_CreatedAt_-1", spec.ResolveName());
         }
 
         [Fact]
@@ -46,39 +49,28 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public void ResolveName_CompositeKeys_JoinInOrder()
-        {
-            MongoIndexSpec spec = new MongoIndexSpec(new List<MongoIndexKey>
-            {
-                new MongoIndexKey("OrderId"),
-                new MongoIndexKey("CreatedAt", descending: true)
-            });
-            Assert.Equal("OrderId_1_CreatedAt_-1", spec.ResolveName());
-        }
-
-        [Fact]
         public void ResolveName_ExplicitName_Wins()
         {
             MongoIndexSpec spec = new MongoIndexSpec("Email", unique: true, name: "my_custom_name");
             Assert.Equal("my_custom_name", spec.ResolveName());
+        }
+
+        [Fact]
+        public void ResolveName_SingleAscending_IsDeterministic()
+        {
+            MongoIndexSpec spec = new MongoIndexSpec("Email");
+            Assert.Equal("Email_1", spec.ResolveName());
+            Assert.Equal(spec.ResolveName(), new MongoIndexSpec("Email").ResolveName());
         }
     }
 
     public class EnsureIndexTests : IClassFixture<MongoServerFixture>
     {
         private readonly IMongoHelper _helper;
-        private readonly MongoServerFixture _fixture;
 
         public EnsureIndexTests(MongoServerFixture fixture)
         {
-            _fixture = fixture;
             _helper = fixture.Helper;
-        }
-
-        private async Task<List<BsonDocument>> ListIndexesAsync(string collectionName)
-        {
-            IMongoCollection<BsonDocument> collection = _helper.Database.GetCollection<BsonDocument>(collectionName);
-            return await (await collection.Indexes.ListAsync()).ToListAsync();
         }
 
         [Fact]
@@ -94,6 +86,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             List<BsonDocument> matches = indexes.Where(i => i["name"].AsString.Equals("Email_1_unique")).ToList();
             Assert.Single(matches);
             Assert.True(matches[0]["unique"].AsBoolean);
+        }
+
+        [Fact]
+        public async Task EnsureIndexAsync_MissingArguments_Throw()
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => _helper.EnsureIndexAsync(" ", new MongoIndexSpec("X")));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexAsync("c", NullArgument.Of<MongoIndexSpec>()));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexesAsync("c", NullArgument.Of<IEnumerable<MongoIndexSpec>>()));
         }
 
         [Fact]
@@ -131,12 +131,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Contains("B_1_C_-1", names);
         }
 
-        [Fact]
-        public async Task EnsureIndexAsync_MissingArguments_Throw()
+        private async Task<List<BsonDocument>> ListIndexesAsync(string collectionName)
         {
-            await Assert.ThrowsAsync<ArgumentException>(() => _helper.EnsureIndexAsync(" ", new MongoIndexSpec("X")));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexAsync("c", NullArgument.Of<MongoIndexSpec>()));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexesAsync("c", NullArgument.Of<IEnumerable<MongoIndexSpec>>()));
+            IMongoCollection<BsonDocument> collection = _helper.Database.GetCollection<BsonDocument>(collectionName);
+            return await (await collection.Indexes.ListAsync()).ToListAsync();
         }
     }
 }

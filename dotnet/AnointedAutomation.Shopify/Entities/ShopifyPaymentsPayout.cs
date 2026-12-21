@@ -13,23 +13,28 @@ namespace AnointedAutomation.Shopify;
 /// </summary>
 public class ShopifyPaymentsPayout : ShopifyObject
 {
-    /// <summary>Gets or sets the status.</summary>
-    [JsonProperty("status")]
-    public string? Status { get; set; }
-
-    /// <summary>Gets or sets the date.</summary>
-    [JsonProperty("date")]
-    public DateTime? Date { get; set; }
-
-    /// <summary>Gets or sets the currency.</summary>
-    [JsonProperty("currency")]
-    public string? Currency { get; set; }
-
     /// <summary>Gets or sets the amount.</summary>
-    [JsonProperty("amount")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+    [JsonProperty("amount", Order = -997)]
     public decimal? Amount { get; set; }
 
+    /// <summary>Gets or sets the currency.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+    [JsonProperty("currency", Order = -998)]
+    public string? Currency { get; set; }
+
+    /// <summary>Gets or sets the date.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+    [JsonProperty("date", Order = -999)]
+    public DateTime? Date { get; set; }
+
+    /// <summary>Gets or sets the status.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+    [JsonProperty("status", Order = -1000)]
+    public string? Status { get; set; }
+
     /// <summary>Gets or sets the summary.</summary>
-    [JsonProperty("summary")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
+    [JsonProperty("summary", Order = -996)]
     public ShopifyPaymentsPayoutSummary? Summary { get; set; }
 }

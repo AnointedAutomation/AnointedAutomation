@@ -1,6 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 import { randomFillSync } from "node:crypto";
+import { logWarning } from "./log.js";
+import { isAbsoluteHttpUrl as isHttpUrl } from "./url.js";
 
 /**
  * Typed answers of one IndexNow submission, matching AnointedAutomation.SEO.IndexNow.IndexNowStatus. "none" is the
@@ -281,6 +283,7 @@ export class IndexNowClient {
     try {
       payload = this.createPayload(urls);
     } catch (error) {
+      logWarning("indexnow.submitBatch", `The IndexNow payload for ${urls.length} URLs could not be built, so the batch is answered as a bad request.`, error);
       return new IndexNowBatchResult(IndexNowStatus.BadRequest, 0, urls.length, error.message);
     }
 
@@ -292,13 +295,15 @@ export class IndexNowClient {
         body: payload,
       });
     } catch (error) {
+      logWarning("indexnow.submitBatch", `The IndexNow request to ${this.options.resolveEndpoint()} failed, so the batch is answered as a network error.`, error);
       return new IndexNowBatchResult(IndexNowStatus.NetworkError, 0, urls.length, error && error.message ? error.message : String(error));
     }
 
     let body = "";
     try {
       body = typeof response.text === "function" ? await response.text() : "";
-    } catch {
+    } catch (error) {
+      logWarning("indexnow.submitBatch", `The IndexNow response body from ${this.options.resolveEndpoint()} could not be read, so it is treated as empty.`, error);
       body = "";
     }
 
@@ -436,16 +441,4 @@ export function resolveHost(url) {
     throw new TypeError("A submitted URL must be an absolute http or https URL.");
   }
   return new URL(url).host.toLowerCase();
-}
-
-function isHttpUrl(value) {
-  if (typeof value !== "string") {
-    return false;
-  }
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
 }

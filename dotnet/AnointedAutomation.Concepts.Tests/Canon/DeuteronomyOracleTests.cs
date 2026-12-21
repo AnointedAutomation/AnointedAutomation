@@ -11,12 +11,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Oracle 05: Deuteronomy.
     public class DeuteronomyOracleTests
     {
-        [Fact]
-        public void TheShema_LoveTheLord_IsRighteous()
-        {
-            // "Love the LORD your God with all your heart." (Deuteronomy 6:5)
-            OracleHarness.Righteous(OracleHarness.Witness("the Shema", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
-        }
 
         [Fact]
         public void LovingTheForeignerAndTheFatherless_IsRighteous()
@@ -31,6 +25,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "If you fully obey the LORD your God ... you will be blessed." (Deuteronomy 28:1-2)
             OracleHarness.Righteous(OracleHarness.Witness("Israel keeps the covenant", VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
+        }
+        [Fact]
+        public void TheShema_LoveTheLord_IsRighteous()
+        {
+            // "Love the LORD your God with all your heart." (Deuteronomy 6:5)
+            OracleHarness.Righteous(OracleHarness.Witness("the Shema", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]

@@ -21,6 +21,13 @@ namespace AnointedAutomation.APIMiddleware.Security
             get { return Volatile.Read(ref _current) != null; }
         }
 
+        /// <inheritdoc />
+        public string? Lookup(IPAddress address)
+        {
+            ICountryLookup? current = Volatile.Read(ref _current);
+            return current == null ? null : current.Lookup(address);
+        }
+
         /// <summary>
         /// Swaps in a new snapshot.
         /// </summary>
@@ -29,13 +36,6 @@ namespace AnointedAutomation.APIMiddleware.Security
         {
             ArgumentNullException.ThrowIfNull(lookup);
             Volatile.Write(ref _current, lookup);
-        }
-
-        /// <inheritdoc />
-        public string? Lookup(IPAddress address)
-        {
-            ICountryLookup? current = Volatile.Read(ref _current);
-            return current == null ? null : current.Lookup(address);
         }
     }
 }

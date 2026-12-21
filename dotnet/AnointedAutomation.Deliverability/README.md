@@ -2,7 +2,7 @@
 Jesus is King ✝️
 
 
-Email deliverability preflight for .NET, with no runtime dependencies. It checks a sending domain's SPF, DKIM and
+Email deliverability preflight for .NET, with one runtime dependency, AnointedAutomation.Logging (every failure it handles is logged through it). It checks a sending domain's SPF, DKIM and
 DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, Gmail and Yahoo bulk-sender readiness, and a
 10DLC SMS campaign before anything is sent.
 
@@ -505,6 +505,8 @@ A socket failure or an unreadable answer is never hidden: it is recorded in `Las
 `<server> <name>: <ExceptionType>: <Message>`, the next name server is tried, and the query ends as `ServerFail` when
 none answered. A query with no answer at all after the retries is `Timeout`. DNS-over-HTTPS, DNSSEC validation, TTLs
 and caching across runs are out of scope.
+
+The .NET resolver logs a `DnsParseException` for a malformed DNS response. Logging consumers can match the exception type. The resolver handles the exception internally and returns a DNS status to the caller.
 
 The npm package's default resolver is `createNodeDnsResolver` over `node:dns/promises`.
 

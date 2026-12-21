@@ -1,6 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 // Button and hook, server-rendered with a react-native stub (the real module only exists inside an app).
-import { test, before } from "node:test";
+import { test, before, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { createElement } from "react";
@@ -11,6 +11,9 @@ before(async () => {
   register("./stubs/hooks.mjs", import.meta.url);
   kit = await import("../src/index.js");
 });
+
+beforeEach(() => kit.setLogger(() => {}));
+afterEach(() => kit.resetLogger());
 
 test("button renders a labelled accessible button with a hidden decorative logo", () => {
   const html = renderToStaticMarkup(createElement(kit.AnointedSignInButton, { onPress: () => {} }));

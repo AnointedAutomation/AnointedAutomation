@@ -1,6 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
+using System.Linq;
+
 namespace AnointedAutomation.Concepts
 {
     /// <summary>
@@ -12,6 +14,9 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Situation
     {
+
+        private readonly System.Collections.Generic.List<Circumstance> circumstances =
+            new System.Collections.Generic.List<Circumstance>();
         /// <summary>
         /// Initializes a new instance of the <see cref="Situation"/> class.
         /// </summary>
@@ -27,9 +32,6 @@ namespace AnointedAutomation.Concepts
         {
             Description = description;
         }
-
-        private readonly System.Collections.Generic.List<Circumstance> circumstances =
-            new System.Collections.Generic.List<Circumstance>();
 
         /// <summary>
         /// Gets the circumstances that hold in this situation.
@@ -51,6 +53,22 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
+        /// Determines whether a circumstance holds in this situation. A circumstance that was never
+        /// added simply does not hold, so conditions for it do not fire.
+        /// </summary>
+        /// <param name="circumstance">The circumstance to test for.</param>
+        /// <returns><c>true</c> if the circumstance holds.</returns>
+        public bool Has(Circumstance circumstance)
+        {
+            if (circumstance == null)
+            {
+                throw new System.ArgumentNullException(nameof(circumstance));
+            }
+
+            return circumstances.Any(held => held.Equals(circumstance));
+        }
+
+        /// <summary>
         /// Adds a circumstance that holds in this situation, and returns the situation for fluent
         /// chaining.
         /// </summary>
@@ -65,30 +83,6 @@ namespace AnointedAutomation.Concepts
 
             circumstances.Add(circumstance);
             return this;
-        }
-
-        /// <summary>
-        /// Determines whether a circumstance holds in this situation. A circumstance that was never
-        /// added simply does not hold, so conditions for it do not fire.
-        /// </summary>
-        /// <param name="circumstance">The circumstance to test for.</param>
-        /// <returns><c>true</c> if the circumstance holds.</returns>
-        public bool Has(Circumstance circumstance)
-        {
-            if (circumstance == null)
-            {
-                throw new System.ArgumentNullException(nameof(circumstance));
-            }
-
-            foreach (Circumstance held in circumstances)
-            {
-                if (held.Equals(circumstance))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
     }
 }

@@ -64,23 +64,6 @@ namespace AnointedAutomation.Search.Scoring
             return list;
         }
 
-        // Heap order: parent is WORSE than (or equal to) children, so the root is the worst.
-        private bool Worse(int a, int b) => _better(_heap[a], _heap[b]) > 0;
-
-        private void SiftUp(int i)
-        {
-            while (i > 0)
-            {
-                int parent = (i - 1) / 2;
-                if (!Worse(i, parent))
-                {
-                    break;
-                }
-                Swap(i, parent);
-                i = parent;
-            }
-        }
-
         private void SiftDown(int i)
         {
             int n = _heap.Count;
@@ -100,11 +83,28 @@ namespace AnointedAutomation.Search.Scoring
             }
         }
 
+        private void SiftUp(int i)
+        {
+            while (i > 0)
+            {
+                int parent = (i - 1) / 2;
+                if (!Worse(i, parent))
+                {
+                    break;
+                }
+                Swap(i, parent);
+                i = parent;
+            }
+        }
+
         private void Swap(int a, int b)
         {
             T tmp = _heap[a];
             _heap[a] = _heap[b];
             _heap[b] = tmp;
         }
+
+        // Heap order: parent is WORSE than (or equal to) children, so the root is the worst.
+        private bool Worse(int a, int b) => _better(_heap[a], _heap[b]) > 0;
     }
 }

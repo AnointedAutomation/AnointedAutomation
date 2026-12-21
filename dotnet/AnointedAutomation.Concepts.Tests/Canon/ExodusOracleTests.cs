@@ -19,17 +19,17 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void PharaohOppressesAndKillsTheSons_IsGraveSin()
-        {
-            // Enslaving the Hebrews and ordering their sons drowned (Exodus 1).
-            OracleHarness.Sin(OracleHarness.Witness("Pharaoh's oppression", new Oppression(), new Murder()));
-        }
-
-        [Fact]
         public void GodGivesTheRighteousLaw_IsADivineAct()
         {
             // The Law is God's righteous order for His people (Exodus 20).
             OracleHarness.DivineAct(OracleHarness.Witness("the Law given at Sinai", VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
+        }
+
+        [Fact]
+        public void PharaohOppressesAndKillsTheSons_IsGraveSin()
+        {
+            // Enslaving the Hebrews and ordering their sons drowned (Exodus 1).
+            OracleHarness.Sin(OracleHarness.Witness("Pharaoh's oppression", new Oppression(), new Murder()));
         }
 
         [Fact]

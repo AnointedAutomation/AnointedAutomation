@@ -11,33 +11,10 @@ namespace AnointedAutomation.Search.Analysis
     /// <summary>A growable char buffer with direct index access, the working word of <see cref="KStemmer"/>.</summary>
     internal sealed class KStemBuffer
     {
-        private char[] _buf = new char[32];
         private int _len;
+        private char[] _buf = new char[32];
 
         public int Length => _len;
-
-        public char CharAt(int index) => _buf[index];
-
-        public void SetCharAt(int index, char ch) => _buf[index] = ch;
-
-        public void SetLength(int length) => _len = length;
-
-        public void Reset() => _len = 0;
-
-        public void Reserve(int num)
-        {
-            if (_len + num > _buf.Length)
-            {
-                Array.Resize(ref _buf, Math.Max(_buf.Length * 2, _len + num));
-            }
-        }
-
-        /// <summary>Appends without a capacity check beyond a resize (KStemmer reserves len + 10 up front).</summary>
-        public void UnsafeWrite(char ch)
-        {
-            Reserve(1);
-            _buf[_len++] = ch;
-        }
 
         public void Append(string s)
         {
@@ -50,6 +27,29 @@ namespace AnointedAutomation.Search.Analysis
 
         public ReadOnlySpan<char> AsSpan() => new ReadOnlySpan<char>(_buf, 0, _len);
 
+        public char CharAt(int index) => _buf[index];
+
+        public void Reserve(int num)
+        {
+            if (_len + num > _buf.Length)
+            {
+                Array.Resize(ref _buf, Math.Max(_buf.Length * 2, _len + num));
+            }
+        }
+
+        public void Reset() => _len = 0;
+
+        public void SetCharAt(int index, char ch) => _buf[index] = ch;
+
+        public void SetLength(int length) => _len = length;
+
         public override string ToString() => new string(_buf, 0, _len);
+
+        /// <summary>Appends without a capacity check beyond a resize (KStemmer reserves len + 10 up front).</summary>
+        public void UnsafeWrite(char ch)
+        {
+            Reserve(1);
+            _buf[_len++] = ch;
+        }
     }
 }

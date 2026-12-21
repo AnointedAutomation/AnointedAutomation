@@ -8,40 +8,44 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class AgapeTests
     {
+
         [Fact]
-        public void Decide_NeighborInNeed_MeetsTheNeed()
+        public void Agape_IsPerfect_AndSacrificial()
         {
-            // Arrange (the Good Samaritan principle, Luke 10:33-35)
+            Agape agape = new Agape();
+
+            Assert.True(agape.IsPerfect());
+            Assert.True(agape.sacrificial);
+            Assert.Equal(Love.MaxCompleteness, agape.Completeness());
+        }
+
+        [Fact]
+        public void Decide_EnemyNotInNeed_LovesThemPlainly()
+        {
+            // Arrange — an enemy who is neither hungry nor thirsty falls to the plain enemy branch.
             Love agape = Love.Agape();
-            Situation situation = new Situation("A stranger lies beaten by the road.")
-                .With(new Need())
-                .With(new Means());
+            Situation situation = new Situation("An enemy who is not in any physical need.").With(new Enmity());
+
+            // Act
+            LoveAction action = agape.Decide(situation);
+
+            // Assert
+            Assert.Contains("Matthew 5:44", action.Reference);
+        }
+
+        [Fact]
+        public void Decide_Enemy_LovesThem()
+        {
+            // Arrange (Matthew 5:44)
+            Love agape = Love.Agape();
+            Situation situation = new Situation("Someone who hates me is before me.").With(new Enmity());
 
             // Act
             LoveAction action = agape.Decide(situation);
 
             // Assert
             Assert.True(action.acts);
-            Assert.Contains("meet the need", action.Deed);
-            Assert.Contains("Luke 10", action.Reference);
-            Assert.Equal("Go and do likewise.", action.Exhortation);
-        }
-
-        [Fact]
-        public void Decide_Wronged_Forgives()
-        {
-            // Arrange — a situation never named in Scripture: an online teammate betrays the group.
-            Love agape = Love.Agape();
-            Situation betrayal = new Situation("A teammate betrayed the group and ninja-looted the boss.")
-                .With(new Grievance());
-
-            // Act
-            LoveAction action = agape.Decide(betrayal);
-
-            // Assert
-            Assert.True(action.acts);
-            Assert.Contains("Forgive", action.Deed);
-            Assert.Contains("1 Corinthians 13:5", action.Reference);
+            Assert.Contains("Matthew 5:44", action.Reference);
         }
 
         [Fact]
@@ -61,33 +65,18 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void Decide_Rejoicing_RejoicesWithThem()
+        public void Decide_HungryButNotEnemy_GivesGenericFeed()
         {
-            // Arrange (Romans 12:15; 1 Corinthians 13:6)
+            // Arrange — the composed branch only fires for an enemy; a hungry friend gets Matthew 25.
             Love agape = Love.Agape();
-            Situation situation = new Situation("A friend just got the job they prayed for.").With(new Gladness());
+            Situation situation = new Situation("A hungry person who is not my enemy.").With(new Hunger());
 
             // Act
             LoveAction action = agape.Decide(situation);
 
             // Assert
-            Assert.True(action.acts);
-            Assert.Contains("Rejoice with", action.Deed);
-        }
-
-        [Fact]
-        public void Decide_Enemy_LovesThem()
-        {
-            // Arrange (Matthew 5:44)
-            Love agape = Love.Agape();
-            Situation situation = new Situation("Someone who hates me is before me.").With(new Enmity());
-
-            // Act
-            LoveAction action = agape.Decide(situation);
-
-            // Assert
-            Assert.True(action.acts);
-            Assert.Contains("Matthew 5:44", action.Reference);
+            Assert.Contains("something to eat", action.Deed);
+            Assert.Contains("Matthew 25:35", action.Reference);
         }
 
         [Fact]
@@ -109,6 +98,117 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
+        public void Decide_InNeedButCannotHelp_FallsThroughToPatientKindness()
+        {
+            // Arrange — the need is real but the means are absent, so the "meet the need" branch fails.
+            Love agape = Love.Agape();
+            Situation situation = new Situation("Someone is in need, but I have no means to help.")
+                .With(new Need());
+
+            // Act
+            LoveAction action = agape.Decide(situation);
+
+            // Assert
+            Assert.True(action.acts);
+            Assert.Contains("patient and kind", action.Deed);
+        }
+
+        [Fact]
+        public void Decide_IsRepeatable_ForReusedLove()
+        {
+            // The lazily-built tree is reusable across situations.
+            Love agape = Love.Agape();
+
+            LoveAction first = agape.Decide(new Situation().With(new Grievance()));
+            LoveAction second = agape.Decide(new Situation().With(new Grief()));
+
+            Assert.Contains("Forgive", first.Deed);
+            Assert.Contains("Mourn with", second.Deed);
+        }
+        [Fact]
+        public void Decide_NeighborInNeed_MeetsTheNeed()
+        {
+            // Arrange (the Good Samaritan principle, Luke 10:33-35)
+            Love agape = Love.Agape();
+            Situation situation = new Situation("A stranger lies beaten by the road.")
+                .With(new Need())
+                .With(new Means());
+
+            // Act
+            LoveAction action = agape.Decide(situation);
+
+            // Assert
+            Assert.True(action.acts);
+            Assert.Contains("meet the need", action.Deed);
+            Assert.Contains("Luke 10", action.Reference);
+            Assert.Equal("Go and do likewise.", action.Exhortation);
+        }
+
+        [Fact]
+        public void Decide_NovelSituationWithNoKnownCircumstance_IsPatientAndKind()
+        {
+            // Arrange — a situation the repertoire has no branch for; love must still respond.
+            Love agape = Love.Agape();
+            Situation novel = new Situation("Something the Bible never described.")
+                .With(new Circumstance("quantumComputerMalfunctioned"));
+
+            // Act
+            LoveAction action = agape.Decide(novel);
+
+            // Assert — falls through to the patient, kind catch-all (1 Corinthians 13:4)
+            Assert.True(action.acts);
+            Assert.Contains("patient and kind", action.Deed);
+            Assert.Contains("1 Corinthians 13:4", action.Reference);
+        }
+
+        [Fact]
+        public void Decide_PriorityOrder_ForgivenessBeforeMeetingNeed()
+        {
+            // Arrange — both circumstances hold; the higher-priority branch (wronged) wins.
+            Love agape = Love.Agape();
+            Situation situation = new Situation().With(new Grievance()).With(new Need()).With(new Means());
+
+            // Act
+            LoveAction action = agape.Decide(situation);
+
+            // Assert
+            Assert.Contains("Forgive", action.Deed);
+        }
+
+        [Fact]
+        public void Decide_Rejoicing_RejoicesWithThem()
+        {
+            // Arrange (Romans 12:15; 1 Corinthians 13:6)
+            Love agape = Love.Agape();
+            Situation situation = new Situation("A friend just got the job they prayed for.").With(new Gladness());
+
+            // Act
+            LoveAction action = agape.Decide(situation);
+
+            // Assert
+            Assert.True(action.acts);
+            Assert.Contains("Rejoice with", action.Deed);
+        }
+
+        [Fact]
+        public void Decide_SameSituation_DifferentLove_DifferentDeed()
+        {
+            // Arrange — the heart of the abstraction: one situation, two loves, two deeds.
+            Situation situation = new Situation().With(new Need()).With(new Means());
+            Love samaritan = new Agape();
+            Love passerby = new SelfSeekingLove();
+
+            // Act
+            LoveAction mercy = samaritan.Decide(situation);
+            LoveAction passing = passerby.Decide(situation);
+
+            // Assert
+            Assert.True(mercy.acts);
+            Assert.False(passing.acts);
+            Assert.NotEqual(mercy.Deed, passing.Deed);
+        }
+
+        [Fact]
         public void Decide_ThirstyEnemy_FeedsTheEnemy()
         {
             // Arrange (Romans 12:20 — the OR half of the composed condition)
@@ -125,33 +225,14 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Contains("Feed your enemy", action.Deed);
         }
 
-        [Fact]
-        public void Decide_HungryButNotEnemy_GivesGenericFeed()
-        {
-            // Arrange — the composed branch only fires for an enemy; a hungry friend gets Matthew 25.
-            Love agape = Love.Agape();
-            Situation situation = new Situation("A hungry person who is not my enemy.").With(new Hunger());
-
-            // Act
-            LoveAction action = agape.Decide(situation);
-
-            // Assert
-            Assert.Contains("something to eat", action.Deed);
-            Assert.Contains("Matthew 25:35", action.Reference);
-        }
+        // EDGE CASE TESTS
 
         [Fact]
-        public void Decide_EnemyNotInNeed_LovesThemPlainly()
+        public void Decide_WithNullSituation_ThrowsArgumentNullException()
         {
-            // Arrange — an enemy who is neither hungry nor thirsty falls to the plain enemy branch.
             Love agape = Love.Agape();
-            Situation situation = new Situation("An enemy who is not in any physical need.").With(new Enmity());
 
-            // Act
-            LoveAction action = agape.Decide(situation);
-
-            // Assert
-            Assert.Contains("Matthew 5:44", action.Reference);
+            Assert.Throws<System.ArgumentNullException>(() => { agape.Decide(NullArgument.Of<Situation>()); });
         }
 
         [Theory]
@@ -179,68 +260,20 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void Decide_NovelSituationWithNoKnownCircumstance_IsPatientAndKind()
+        public void Decide_Wronged_Forgives()
         {
-            // Arrange — a situation the repertoire has no branch for; love must still respond.
+            // Arrange — a situation never named in Scripture: an online teammate betrays the group.
             Love agape = Love.Agape();
-            Situation novel = new Situation("Something the Bible never described.")
-                .With(new Circumstance("quantumComputerMalfunctioned"));
+            Situation betrayal = new Situation("A teammate betrayed the group and ninja-looted the boss.")
+                .With(new Grievance());
 
             // Act
-            LoveAction action = agape.Decide(novel);
-
-            // Assert — falls through to the patient, kind catch-all (1 Corinthians 13:4)
-            Assert.True(action.acts);
-            Assert.Contains("patient and kind", action.Deed);
-            Assert.Contains("1 Corinthians 13:4", action.Reference);
-        }
-
-        [Fact]
-        public void Decide_InNeedButCannotHelp_FallsThroughToPatientKindness()
-        {
-            // Arrange — the need is real but the means are absent, so the "meet the need" branch fails.
-            Love agape = Love.Agape();
-            Situation situation = new Situation("Someone is in need, but I have no means to help.")
-                .With(new Need());
-
-            // Act
-            LoveAction action = agape.Decide(situation);
+            LoveAction action = agape.Decide(betrayal);
 
             // Assert
             Assert.True(action.acts);
-            Assert.Contains("patient and kind", action.Deed);
-        }
-
-        [Fact]
-        public void Decide_PriorityOrder_ForgivenessBeforeMeetingNeed()
-        {
-            // Arrange — both circumstances hold; the higher-priority branch (wronged) wins.
-            Love agape = Love.Agape();
-            Situation situation = new Situation().With(new Grievance()).With(new Need()).With(new Means());
-
-            // Act
-            LoveAction action = agape.Decide(situation);
-
-            // Assert
             Assert.Contains("Forgive", action.Deed);
-        }
-
-        [Fact]
-        public void Decide_SameSituation_DifferentLove_DifferentDeed()
-        {
-            // Arrange — the heart of the abstraction: one situation, two loves, two deeds.
-            Situation situation = new Situation().With(new Need()).With(new Means());
-            Love samaritan = new Agape();
-            Love passerby = new SelfSeekingLove();
-
-            // Act
-            LoveAction mercy = samaritan.Decide(situation);
-            LoveAction passing = passerby.Decide(situation);
-
-            // Assert
-            Assert.True(mercy.acts);
-            Assert.False(passing.acts);
-            Assert.NotEqual(mercy.Deed, passing.Deed);
+            Assert.Contains("1 Corinthians 13:5", action.Reference);
         }
 
         [Fact]
@@ -260,45 +293,12 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void Agape_IsPerfect_AndSacrificial()
-        {
-            Agape agape = new Agape();
-
-            Assert.True(agape.IsPerfect());
-            Assert.True(agape.sacrificial);
-            Assert.Equal(Love.MaxCompleteness, agape.Completeness());
-        }
-
-        [Fact]
         public void SelfSeekingLove_IsSelfSeeking_AndNotPerfect()
         {
             SelfSeekingLove love = new SelfSeekingLove();
 
             Assert.True(love.selfSeeking);
             Assert.False(love.IsPerfect());
-        }
-
-        // EDGE CASE TESTS
-
-        [Fact]
-        public void Decide_WithNullSituation_ThrowsArgumentNullException()
-        {
-            Love agape = Love.Agape();
-
-            Assert.Throws<System.ArgumentNullException>(() => { agape.Decide(NullArgument.Of<Situation>()); });
-        }
-
-        [Fact]
-        public void Decide_IsRepeatable_ForReusedLove()
-        {
-            // The lazily-built tree is reusable across situations.
-            Love agape = Love.Agape();
-
-            LoveAction first = agape.Decide(new Situation().With(new Grievance()));
-            LoveAction second = agape.Decide(new Situation().With(new Grief()));
-
-            Assert.Contains("Forgive", first.Deed);
-            Assert.Contains("Mourn with", second.Deed);
         }
     }
 }

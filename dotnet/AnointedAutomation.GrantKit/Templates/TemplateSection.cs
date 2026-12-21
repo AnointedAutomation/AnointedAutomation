@@ -55,13 +55,13 @@ namespace AnointedAutomation.GrantKit.Templates
             this.Fields = copy.AsReadOnly();
         }
 
+        /// <summary>The fields of the section.</summary>
+        public IReadOnlyList<TemplateField> Fields { get; }
+
         /// <summary>The stable section id.</summary>
         public string Id { get; }
 
         /// <summary>The funder's section title.</summary>
         public string Title { get; }
-
-        /// <summary>The fields of the section.</summary>
-        public IReadOnlyList<TemplateField> Fields { get; }
     }
 }

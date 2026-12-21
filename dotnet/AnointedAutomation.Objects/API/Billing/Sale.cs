@@ -11,6 +11,13 @@ namespace AnointedAutomation.Objects.Billing
     /// </summary>
     public class Sale
     {
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Sale"/> class.
+        /// </summary>
+        public Sale()
+        {
+        }
         /// <summary>
         /// Initializes a new instance of the <see cref="Sale"/> class with specified properties.
         /// </summary>
@@ -26,13 +33,6 @@ namespace AnointedAutomation.Objects.Billing
             MenuItem = menuItem;
             this.quantitySold = soldQuantity;
             this.totalSale = totalSale;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="Sale"/> class.
-        /// </summary>
-        public Sale()
-        {
         }
 
         /// <summary>

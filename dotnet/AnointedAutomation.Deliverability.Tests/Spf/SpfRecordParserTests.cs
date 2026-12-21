@@ -9,6 +9,38 @@ namespace AnointedAutomation.Deliverability.Tests
     /// <summary>Covers #838: the RFC 7208 section 12 parser behind the SPF check.</summary>
     public class SpfRecordParserTests
     {
+
+        /// <summary>Proves an IPv4 prefix over 32 is a syntax error, so a wrong network never reaches the count.</summary>
+        [Fact]
+        public void Parse_BadCidr_ReportsToken()
+        {
+            SpfParsed parsed = SpfRecordParser.Parse("v=spf1 a:example.com/33");
+
+            Assert.Single(parsed.SyntaxErrors);
+            Assert.Empty(parsed.Terms);
+        }
+
+        /// <summary>Proves a broken macro is a syntax error, so a record is never half understood.</summary>
+        [Fact]
+        public void Parse_BadMacro_ReportsToken()
+        {
+            SpfParsed parsed = SpfRecordParser.Parse("v=spf1 include:%{d._spf.example.net -all");
+
+            Assert.Single(parsed.SyntaxErrors);
+            Assert.Equal("include:%{d._spf.example.net", parsed.SyntaxErrors[0]);
+        }
+
+        /// <summary>Proves a dual CIDR on a and mx is accepted, so the RFC 7208 v4 and v6 lengths both parse.</summary>
+        [Fact]
+        public void Parse_DualCidr_Accepted()
+        {
+            SpfParsed parsed = SpfRecordParser.Parse("v=spf1 a/24//64 mx//64 exists:%{ir}.example.com");
+
+            Assert.Empty(parsed.SyntaxErrors);
+            Assert.Equal(3, parsed.Terms.Count);
+            Assert.True(parsed.HasMacro);
+            Assert.True(parsed.Terms[2].HasMacro);
+        }
         /// <summary>
         /// Proves mechanisms come through in record order with their qualifiers and networks, the redirect is kept
         /// apart from the terms, and exp is a modifier that adds no term.
@@ -31,6 +63,13 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.False(parsed.HasMacro);
         }
 
+        /// <summary>Proves text that is not an SPF record is refused, so the parser cannot invent terms.</summary>
+        [Fact]
+        public void Parse_NotSpf_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => SpfRecordParser.Parse("hello world"));
+        }
+
         /// <summary>Proves an unknown mechanism is reported with the whole token, so the mistake is easy to find.</summary>
         [Fact]
         public void Parse_UnknownMechanism_ReportsToken()
@@ -49,45 +88,6 @@ namespace AnointedAutomation.Deliverability.Tests
 
             Assert.Empty(parsed.SyntaxErrors);
             Assert.Single(parsed.Terms);
-        }
-
-        /// <summary>Proves an IPv4 prefix over 32 is a syntax error, so a wrong network never reaches the count.</summary>
-        [Fact]
-        public void Parse_BadCidr_ReportsToken()
-        {
-            SpfParsed parsed = SpfRecordParser.Parse("v=spf1 a:example.com/33");
-
-            Assert.Single(parsed.SyntaxErrors);
-            Assert.Empty(parsed.Terms);
-        }
-
-        /// <summary>Proves a dual CIDR on a and mx is accepted, so the RFC 7208 v4 and v6 lengths both parse.</summary>
-        [Fact]
-        public void Parse_DualCidr_Accepted()
-        {
-            SpfParsed parsed = SpfRecordParser.Parse("v=spf1 a/24//64 mx//64 exists:%{ir}.example.com");
-
-            Assert.Empty(parsed.SyntaxErrors);
-            Assert.Equal(3, parsed.Terms.Count);
-            Assert.True(parsed.HasMacro);
-            Assert.True(parsed.Terms[2].HasMacro);
-        }
-
-        /// <summary>Proves a broken macro is a syntax error, so a record is never half understood.</summary>
-        [Fact]
-        public void Parse_BadMacro_ReportsToken()
-        {
-            SpfParsed parsed = SpfRecordParser.Parse("v=spf1 include:%{d._spf.example.net -all");
-
-            Assert.Single(parsed.SyntaxErrors);
-            Assert.Equal("include:%{d._spf.example.net", parsed.SyntaxErrors[0]);
-        }
-
-        /// <summary>Proves text that is not an SPF record is refused, so the parser cannot invent terms.</summary>
-        [Fact]
-        public void Parse_NotSpf_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => SpfRecordParser.Parse("hello world"));
         }
     }
 }

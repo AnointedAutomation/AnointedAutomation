@@ -13,93 +13,14 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
 {
     public class ShopifyGraphQlBasicsTests
     {
-        private static JsonElement Parse(string json)
-        {
-            using JsonDocument d = JsonDocument.Parse(json);
-            return d.RootElement.Clone();
-        }
 
         [Fact]
-        public void Endpoints()
+        public void Codes_AndThrottled()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
-            Assert.Equal("https://s.myshopify.com/admin/api/2026-04", ShopifyEndpoints.AdminBase(" s.myshopify.com ", "2026-04"));
-            Assert.Equal("https://s.myshopify.com/admin/api/2026-04/graphql.json", ShopifyEndpoints.Graphql("s.myshopify.com", "2026-04"));
-            Assert.Equal("https://s.myshopify.com/admin/api/2026-04/orders.json?status=any", ShopifyEndpoints.Rest("s.myshopify.com", "2026-04", "/orders.json?status=any"));
-            Assert.Equal("https://s.myshopify.com/api/2026-04/graphql.json", ShopifyEndpoints.StorefrontGraphql("s.myshopify.com", "2026-04"));
-            Assert.Throws<ArgumentException>(() => { ShopifyEndpoints.AdminBase(nullArg, "v"); });
-            Assert.Throws<ArgumentException>(() => ShopifyEndpoints.AdminBase("d", ""));
-            Assert.Throws<ArgumentException>(() => ShopifyEndpoints.Rest("d", "v", " "));
-            Assert.Throws<ArgumentException>(() => ShopifyEndpoints.StorefrontGraphql("", "v"));
-            Assert.Throws<ArgumentException>(() => { ShopifyEndpoints.StorefrontGraphql("d", nullArg); });
-        }
-
-        [Fact]
-        public void Request_Classification()
-        {
-            ShopifyGraphQlRequest q = new ShopifyGraphQlRequest(Bodies.Query, null);
-            Assert.False(q.IsMutation);
-            Assert.True(q.SafeToResendAfterUnknownOutcome);
-            Assert.Equal("ShopName", q.OperationName);
-            Assert.DoesNotContain("variables", q.ToJson());
-
-            ShopifyGraphQlRequest m = new ShopifyGraphQlRequest(Bodies.Mutation, null);
-            Assert.True(m.IsMutation);
-            Assert.False(m.IsIdempotent);
-            Assert.False(m.SafeToResendAfterUnknownOutcome);
-
-            Assert.False(new ShopifyGraphQlRequest(Bodies.KeyedMutation, null).IsIdempotent);
-            Assert.False(new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = " " }).IsIdempotent);
-            Assert.False(new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = null }).IsIdempotent);
-            ShopifyGraphQlRequest k = new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k" });
-            Assert.True(k.IsIdempotent);
-            Assert.True(k.SafeToResendAfterUnknownOutcome);
-            Assert.Throws<ArgumentException>(() => new ShopifyGraphQlRequest(" ", null));
-        }
-
-        [Theory]
-        [InlineData("query Q { shop { name } }", false)]
-        [InlineData("{ shop { name } }", false)]
-        [InlineData("  # mutation in a comment\n{ shop { name } }", false)]
-        [InlineData("query Q($s: String = \"mutation\") { shop(q: \"mutation {\") { name } }", false)]
-        [InlineData("query Q { shop { description(text: \"\"\"mutation }\"\"\") } }", false)]
-        [InlineData("fragment F on Shop { name }\nquery Q { shop { ...F } }", false)]
-        [InlineData("subscription S { x }", false)]
-        [InlineData("# leading comment\nmutation M { tagsAdd(id: 1) { userErrors { message } } }", true)]
-        [InlineData("fragment F on Shop { name }\nmutation M { a { ...F } }", true)]
-        [InlineData("query A { shop { name } }\nmutation B { a { b } }", true)]
-        [InlineData("{ shop { name } }\nmutation B { a { b } }", true)]
-        [InlineData("mutation{a{b}}", true)]
-        [InlineData("extend type X { y: Int }", true)]
-        [InlineData("fragment F on Shop { name }", true)]
-        [InlineData("query Q { shop { name }", true)]
-        [InlineData("query Q { shop } }", true)]
-        [InlineData("query Q(\"unterminated", true)]
-        [InlineData("query Q { s(a: \"open) }", true)]
-        [InlineData("query Q { s(a: \"\"\"open) }", true)]
-        [InlineData("query Q", true)]
-        [InlineData(" ", true)]
-        public void MayBeMutation_FailsClosed(string query, bool expected)
-        {
-            Assert.Equal(expected, ShopifyGraphQlRequest.MayBeMutation(query));
-        }
-
-        [Fact]
-        public void Request_LeadingCommentMutation_IsNotSafeToResend()
-        {
-            ShopifyGraphQlRequest r = new ShopifyGraphQlRequest("# note\nmutation M { a { b } }", null);
-            Assert.True(r.IsMutation);
-            Assert.False(r.SafeToResendAfterUnknownOutcome);
-        }
-
-        [Fact]
-        public void OperationName()
-        {
-            Assert.Equal("(empty query)", ShopifyGraphQlErrors.OperationName(null));
-            Assert.Equal("orders", ShopifyGraphQlErrors.OperationName("{ orders(first: 1) { id } }"));
-            Assert.Equal("(unnamed)", ShopifyGraphQlErrors.OperationName("query"));
+            Assert.True(ShopifyGraphQlErrors.IsThrottled(Parse(Bodies.Throttled)));
+            Assert.False(ShopifyGraphQlErrors.IsThrottled(Parse(Bodies.AccessDenied)));
+            Assert.False(ShopifyGraphQlErrors.IsThrottled(Parse("{\"data\":{\"note\":\"THROTTLED\"}}")));
+            Assert.False(ShopifyGraphQlErrors.HasErrorCode(Parse("{\"errors\":\"x\"}"), "X"));
         }
 
         [Fact]
@@ -120,44 +41,30 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         }
 
         [Fact]
-        public void Codes_AndThrottled()
+        public void Endpoints()
         {
-            Assert.True(ShopifyGraphQlErrors.IsThrottled(Parse(Bodies.Throttled)));
-            Assert.False(ShopifyGraphQlErrors.IsThrottled(Parse(Bodies.AccessDenied)));
-            Assert.False(ShopifyGraphQlErrors.IsThrottled(Parse("{\"data\":{\"note\":\"THROTTLED\"}}")));
-            Assert.False(ShopifyGraphQlErrors.HasErrorCode(Parse("{\"errors\":\"x\"}"), "X"));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Equal("https://s.myshopify.com/admin/api/2026-04", ShopifyEndpoints.AdminBase(" s.myshopify.com ", "2026-04"));
+            Assert.Equal("https://s.myshopify.com/admin/api/2026-04/graphql.json", ShopifyEndpoints.Graphql("s.myshopify.com", "2026-04"));
+            Assert.Equal("https://s.myshopify.com/admin/api/2026-04/orders.json?status=any", ShopifyEndpoints.Rest("s.myshopify.com", "2026-04", "/orders.json?status=any"));
+            Assert.Equal("https://s.myshopify.com/api/2026-04/graphql.json", ShopifyEndpoints.StorefrontGraphql("s.myshopify.com", "2026-04"));
+            Assert.Throws<ArgumentException>(() => { ShopifyEndpoints.AdminBase(nullArg, "v"); });
+            Assert.Throws<ArgumentException>(() => ShopifyEndpoints.AdminBase("d", ""));
+            Assert.Throws<ArgumentException>(() => ShopifyEndpoints.Rest("d", "v", " "));
+            Assert.Throws<ArgumentException>(() => ShopifyEndpoints.StorefrontGraphql("", "v"));
+            Assert.Throws<ArgumentException>(() => { ShopifyEndpoints.StorefrontGraphql("d", nullArg); });
         }
 
         [Fact]
-        public void UserErrors_AndPayload()
+        public void Exception_CarriesFields()
         {
-            JsonElement root = Parse("{\"data\":{\"m\":{\"userErrors\":[{\"message\":\"a\"},{\"field\":[\"x\"]},5]}}}");
-            Assert.Equal(new[] { "a" }, ShopifyGraphQlErrors.ReadUserErrors(root, "m"));
-            Assert.Empty(ShopifyGraphQlErrors.ReadUserErrors(Parse("{\"data\":{\"m\":{}}}"), "m"));
-            Assert.Empty(ShopifyGraphQlErrors.ReadUserErrors(Parse("{}"), "m"));
-            Assert.Throws<ArgumentException>(() => ShopifyGraphQlErrors.TryGetPayload(root, " ", out _));
-            Assert.Equal("a", ShopifyGraphQlErrors.FirstMutationError(root, "m"));
-            Assert.Null(ShopifyGraphQlErrors.FirstMutationError(Parse("{\"data\":{\"m\":{\"userErrors\":[]}}}"), "m"));
-            Assert.Equal("no m result returned", ShopifyGraphQlErrors.FirstMutationError(Parse("{\"data\":{\"m\":null}}"), "m"));
-            Assert.Equal("ACCESS_DENIED: Access denied", ShopifyGraphQlErrors.FirstMutationError(Parse(Bodies.AccessDenied), "m"));
-        }
-
-        [Fact]
-        public void Response_AndCost()
-        {
-            ShopifyGraphQlResponse r = new ShopifyGraphQlResponse(200, Bodies.Ok);
-            Assert.True(r.HasData);
-            Assert.NotNull(r.Cost);
-            Assert.Equal(10, r.Cost.RequestedQueryCost);
-            Assert.True(r.Cost.HasThrottleStatus);
-            Assert.Equal(1000, r.Cost.MaximumAvailable);
-            Assert.Null(new ShopifyGraphQlResponse(200, "{\"data\":null}").Cost);
-            Assert.False(new ShopifyGraphQlResponse(200, "[1]").HasData);
-            ShopifyQueryCost? noStatus = ShopifyQueryCost.Read(Parse("{\"extensions\":{\"cost\":{\"requestedQueryCost\":3,\"throttleStatus\":{\"restoreRate\":0}}}}"));
-            Assert.NotNull(noStatus);
-            Assert.Equal(3, noStatus.RequestedQueryCost);
-            Assert.False(noStatus.HasThrottleStatus);
-            Assert.ThrowsAny<JsonException>(() => new ShopifyGraphQlResponse(200, "nope"));
+            ShopifyGraphQlException ex = new ShopifyGraphQlException("Op", 502, ShopifyCallOutcome.Indeterminate, "why", null);
+            Assert.Equal("Op", ex.Operation);
+            Assert.Equal(502, ex.StatusCode);
+            Assert.Equal("why", ex.Reason);
+            Assert.Contains("Indeterminate", ex.Message);
         }
 
         [Fact]
@@ -189,14 +96,107 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             await Assert.ThrowsAsync<ArgumentNullException>(() => ImmediateShopifyRequestScheduler.Instance.ScheduleAsync<int>("op", nullArg, CancellationToken.None));
         }
 
-        [Fact]
-        public void Exception_CarriesFields()
+        [Theory]
+        [InlineData("query Q { shop { name } }", false)]
+        [InlineData("{ shop { name } }", false)]
+        [InlineData("  # mutation in a comment\n{ shop { name } }", false)]
+        [InlineData("query Q($s: String = \"mutation\") { shop(q: \"mutation {\") { name } }", false)]
+        [InlineData("query Q { shop { description(text: \"\"\"mutation }\"\"\") } }", false)]
+        [InlineData("fragment F on Shop { name }\nquery Q { shop { ...F } }", false)]
+        [InlineData("subscription S { x }", false)]
+        [InlineData("# leading comment\nmutation M { tagsAdd(id: 1) { userErrors { message } } }", true)]
+        [InlineData("fragment F on Shop { name }\nmutation M { a { ...F } }", true)]
+        [InlineData("query A { shop { name } }\nmutation B { a { b } }", true)]
+        [InlineData("{ shop { name } }\nmutation B { a { b } }", true)]
+        [InlineData("mutation{a{b}}", true)]
+        [InlineData("extend type X { y: Int }", true)]
+        [InlineData("fragment F on Shop { name }", true)]
+        [InlineData("query Q { shop { name }", true)]
+        [InlineData("query Q { shop } }", true)]
+        [InlineData("query Q(\"unterminated", true)]
+        [InlineData("query Q { s(a: \"open) }", true)]
+        [InlineData("query Q { s(a: \"\"\"open) }", true)]
+        [InlineData("query Q", true)]
+        [InlineData(" ", true)]
+        public void MayBeMutation_FailsClosed(string query, bool expected)
         {
-            ShopifyGraphQlException ex = new ShopifyGraphQlException("Op", 502, ShopifyCallOutcome.Indeterminate, "why", null);
-            Assert.Equal("Op", ex.Operation);
-            Assert.Equal(502, ex.StatusCode);
-            Assert.Equal("why", ex.Reason);
-            Assert.Contains("Indeterminate", ex.Message);
+            Assert.Equal(expected, ShopifyGraphQlRequest.MayBeMutation(query));
+        }
+
+        [Fact]
+        public void OperationName()
+        {
+            Assert.Equal("(empty query)", ShopifyGraphQlErrors.OperationName(null));
+            Assert.Equal("orders", ShopifyGraphQlErrors.OperationName("{ orders(first: 1) { id } }"));
+            Assert.Equal("(unnamed)", ShopifyGraphQlErrors.OperationName("query"));
+        }
+
+        [Fact]
+        public void Request_Classification()
+        {
+            ShopifyGraphQlRequest q = new ShopifyGraphQlRequest(Bodies.Query, null);
+            Assert.False(q.IsMutation);
+            Assert.True(q.SafeToResendAfterUnknownOutcome);
+            Assert.Equal("ShopName", q.OperationName);
+            Assert.DoesNotContain("variables", q.ToJson());
+
+            ShopifyGraphQlRequest m = new ShopifyGraphQlRequest(Bodies.Mutation, null);
+            Assert.True(m.IsMutation);
+            Assert.False(m.IsIdempotent);
+            Assert.False(m.SafeToResendAfterUnknownOutcome);
+
+            Assert.False(new ShopifyGraphQlRequest(Bodies.KeyedMutation, null).IsIdempotent);
+            Assert.False(new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = " " }).IsIdempotent);
+            Assert.False(new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = null }).IsIdempotent);
+            ShopifyGraphQlRequest k = new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k" });
+            Assert.True(k.IsIdempotent);
+            Assert.True(k.SafeToResendAfterUnknownOutcome);
+            Assert.Throws<ArgumentException>(() => new ShopifyGraphQlRequest(" ", null));
+        }
+
+        [Fact]
+        public void Request_LeadingCommentMutation_IsNotSafeToResend()
+        {
+            ShopifyGraphQlRequest r = new ShopifyGraphQlRequest("# note\nmutation M { a { b } }", null);
+            Assert.True(r.IsMutation);
+            Assert.False(r.SafeToResendAfterUnknownOutcome);
+        }
+
+        [Fact]
+        public void Response_AndCost()
+        {
+            ShopifyGraphQlResponse r = new ShopifyGraphQlResponse(200, Bodies.Ok);
+            Assert.True(r.HasData);
+            Assert.NotNull(r.Cost);
+            Assert.Equal(10, r.Cost.RequestedQueryCost);
+            Assert.True(r.Cost.HasThrottleStatus);
+            Assert.Equal(1000, r.Cost.MaximumAvailable);
+            Assert.Null(new ShopifyGraphQlResponse(200, "{\"data\":null}").Cost);
+            Assert.False(new ShopifyGraphQlResponse(200, "[1]").HasData);
+            ShopifyQueryCost? noStatus = ShopifyQueryCost.Read(Parse("{\"extensions\":{\"cost\":{\"requestedQueryCost\":3,\"throttleStatus\":{\"restoreRate\":0}}}}"));
+            Assert.NotNull(noStatus);
+            Assert.Equal(3, noStatus.RequestedQueryCost);
+            Assert.False(noStatus.HasThrottleStatus);
+            Assert.ThrowsAny<JsonException>(() => new ShopifyGraphQlResponse(200, "nope"));
+        }
+
+        [Fact]
+        public void UserErrors_AndPayload()
+        {
+            JsonElement root = Parse("{\"data\":{\"m\":{\"userErrors\":[{\"message\":\"a\"},{\"field\":[\"x\"]},5]}}}");
+            Assert.Equal(new[] { "a" }, ShopifyGraphQlErrors.ReadUserErrors(root, "m"));
+            Assert.Empty(ShopifyGraphQlErrors.ReadUserErrors(Parse("{\"data\":{\"m\":{}}}"), "m"));
+            Assert.Empty(ShopifyGraphQlErrors.ReadUserErrors(Parse("{}"), "m"));
+            Assert.Throws<ArgumentException>(() => ShopifyGraphQlErrors.TryGetPayload(root, " ", out _));
+            Assert.Equal("a", ShopifyGraphQlErrors.FirstMutationError(root, "m"));
+            Assert.Null(ShopifyGraphQlErrors.FirstMutationError(Parse("{\"data\":{\"m\":{\"userErrors\":[]}}}"), "m"));
+            Assert.Equal("no m result returned", ShopifyGraphQlErrors.FirstMutationError(Parse("{\"data\":{\"m\":null}}"), "m"));
+            Assert.Equal("ACCESS_DENIED: Access denied", ShopifyGraphQlErrors.FirstMutationError(Parse(Bodies.AccessDenied), "m"));
+        }
+        private static JsonElement Parse(string json)
+        {
+            using JsonDocument d = JsonDocument.Parse(json);
+            return d.RootElement.Clone();
         }
     }
 }

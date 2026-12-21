@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -21,28 +22,36 @@ namespace AnointedAutomation.Analyzers
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class HybridMemberCasingAnalyzer : DiagnosticAnalyzer
     {
-        /// <summary>
-        /// Attribute full names that mark a member as mirroring a third-party name, added to the defaults of
-        /// <see cref="SkipAttributesKey"/>.
-        /// </summary>
-        public const string SkipAttributesKey = "aa0007.skip_attributes";
-
-        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0007.md";
+        private const string BsonElementAttribute = "MongoDB.Bson.Serialization.Attributes.BsonElementAttribute";
+        private const string CamelText = "camelCase";
+        private const string DataMemberAttribute = "System.Runtime.Serialization.DataMemberAttribute";
+        private const string DataMemberNameArgument = "Name";
 
         /// <summary>
         /// The diagnostic property that carries the expected name, so the code fix renames without reading the message.
         /// </summary>
         internal const string ExpectedNameProperty = "expectedName";
 
+        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0007.md";
+
         private const string JsonPropertyAttribute = "Newtonsoft.Json.JsonPropertyAttribute";
         private const string JsonPropertyNameAttribute = "System.Text.Json.Serialization.JsonPropertyNameAttribute";
-        private const string BsonElementAttribute = "MongoDB.Bson.Serialization.Attributes.BsonElementAttribute";
-        private const string DataMemberAttribute = "System.Runtime.Serialization.DataMemberAttribute";
-        private const string DataMemberNameArgument = "Name";
-        private const string CamelText = "camelCase";
         private const string PascalText = "PascalCase";
-        private const string ValueTypeText = "value-type";
         private const string ReferenceTypeText = "reference-type";
+        /// <summary>
+        /// Attribute full names that mark a member as mirroring a third-party name, added to the defaults of
+        /// <see cref="SkipAttributesKey"/>.
+        /// </summary>
+        public const string SkipAttributesKey = "aa0007.skip_attributes";
+        private const string ValueTypeText = "value-type";
+
+        private static readonly string[] DefaultSkipAttributes =
+        {
+            JsonPropertyAttribute,
+            JsonPropertyNameAttribute,
+            BsonElementAttribute,
+            DataMemberAttribute
+        };
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticIds.Rule7,
@@ -53,14 +62,6 @@ namespace AnointedAutomation.Analyzers
             isEnabledByDefault: true,
             description: "A property or field whose type is a value type, and every member of a struct, is camelCase; a member whose type is a reference type is PascalCase. A member that mirrors a third-party name through JsonProperty, JsonPropertyName, BsonElement or DataMember(Name) is skipped.",
             helpLinkUri: HelpLink);
-
-        private static readonly string[] DefaultSkipAttributes =
-        {
-            JsonPropertyAttribute,
-            JsonPropertyNameAttribute,
-            BsonElementAttribute,
-            DataMemberAttribute
-        };
 
         /// <summary>
         /// Gets the descriptors this analyzer reports: the rule and the shared AA9000 error for an option it cannot
@@ -98,127 +99,29 @@ namespace AnointedAutomation.Analyzers
         private static void Analyze(SymbolAnalysisContext context, AnalyzerOptionsReader reader)
         {
             ISymbol member = context.Symbol;
-            if (member.IsImplicitlyDeclared || member.IsStatic)
-            {
-                return;
-            }
-
-            if (member is IFieldSymbol field && field.IsConst)
+            if (!IsCandidate(member))
             {
                 return;
             }
 
             Location? location = DeclaringLocation(member);
-            if (location == null || location.SourceTree == null)
-            {
-                return;
-            }
-
-            if (GeneratedCode.IsGenerated(location.SourceTree))
+            if (location == null || location.SourceTree == null || GeneratedCode.IsGenerated(location.SourceTree))
             {
                 return;
             }
 
             INamedTypeSymbol? containing = member.ContainingType;
-            if (containing == null)
+            if (containing == null || !IsClassOrStruct(containing.TypeKind))
             {
                 return;
             }
 
-            if (containing.TypeKind != TypeKind.Class && containing.TypeKind != TypeKind.Struct)
+            if (IsExcluded(member, containing) || HasSkipAttribute(member, reader, location.SourceTree))
             {
                 return;
             }
 
-            if (member.IsOverride || ImplementsInterface(member))
-            {
-                return;
-            }
-
-            // A private field whose name starts with '_' is the backing-field convention, not a member a caller sees.
-            // A private field of a type that implements an interface is often the state behind that implementation,
-            // so it keeps its own name as well.
-            if (member is IFieldSymbol privateField && privateField.DeclaredAccessibility == Accessibility.Private)
-            {
-                if (member.Name.StartsWith("_", StringComparison.Ordinal))
-                {
-                    return;
-                }
-
-                if (containing.AllInterfaces.Length > 0)
-                {
-                    return;
-                }
-            }
-
-            string name = member.Name;
-            if (name.Length == 0 || !char.IsLetter(name[0]))
-            {
-                return;
-            }
-
-            if (HasSkipAttribute(member, reader, location.SourceTree))
-            {
-                return;
-            }
-
-            ITypeSymbol? memberType = MemberType(member);
-            if (memberType == null)
-            {
-                return;
-            }
-
-            CasingKind kind = CasingFor(memberType, containing);
-            if (kind == CasingKind.None)
-            {
-                return;
-            }
-
-            string expected = WithFirstCharacter(name, kind == CasingKind.Camel ? char.ToLowerInvariant(name[0]) : char.ToUpperInvariant(name[0]));
-            if (string.Equals(expected, name, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            ImmutableDictionary<string, string?>.Builder properties = ImmutableDictionary.CreateBuilder<string, string?>();
-            properties.Add(ExpectedNameProperty, expected);
-
-            context.ReportDiagnostic(Diagnostic.Create(
-                Rule,
-                location,
-                properties.ToImmutable(),
-                name,
-                expected,
-                kind == CasingKind.Camel ? ValueTypeText : ReferenceTypeText,
-                kind == CasingKind.Camel ? CamelText : PascalText));
-        }
-
-        private static Location? DeclaringLocation(ISymbol member)
-        {
-            foreach (Location location in member.Locations)
-            {
-                if (location.IsInSource)
-                {
-                    return location;
-                }
-            }
-
-            return null;
-        }
-
-        private static ITypeSymbol? MemberType(ISymbol member)
-        {
-            if (member is IPropertySymbol property)
-            {
-                return property.Type;
-            }
-
-            if (member is IFieldSymbol field)
-            {
-                return field.Type;
-            }
-
-            return null;
+            ReportIfNeeded(context, member, containing, location);
         }
 
         private static CasingKind CasingFor(ITypeSymbol memberType, INamedTypeSymbol containing)
@@ -260,40 +163,31 @@ namespace AnointedAutomation.Analyzers
             return CasingKind.None;
         }
 
-        private static ITypeSymbol UnwrapNullable(ITypeSymbol type)
+        private static Location? DeclaringLocation(ISymbol member)
         {
-            if (type is INamedTypeSymbol named
-                && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
-                && named.TypeArguments.Length == 1)
+            foreach (Location location in member.Locations)
             {
-                return named.TypeArguments[0];
-            }
-
-            return type;
-        }
-
-        private static string WithFirstCharacter(string name, char first)
-        {
-            if (name[0] == first)
-            {
-                return name;
-            }
-
-            return first.ToString(CultureInfo.InvariantCulture) + name.Substring(1);
-        }
-
-        private static bool ImplementsInterface(ISymbol member)
-        {
-            INamedTypeSymbol containing = member.ContainingType;
-            foreach (INamedTypeSymbol iface in containing.AllInterfaces)
-            {
-                foreach (ISymbol candidate in iface.GetMembers(member.Name))
+                if (location.IsInSource)
                 {
-                    ISymbol? implementation = containing.FindImplementationForInterfaceMember(candidate);
-                    if (implementation != null && SymbolEqualityComparer.Default.Equals(implementation, member))
-                    {
-                        return true;
-                    }
+                    return location;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool HasNamedArgument(AttributeData attribute, string name)
+        {
+            foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
+            {
+                if (!string.Equals(argument.Key, name, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (argument.Value.Value is string text && text.Length > 0)
+                {
+                    return true;
                 }
             }
 
@@ -323,6 +217,69 @@ namespace AnointedAutomation.Analyzers
             return false;
         }
 
+        private static bool ImplementsInterface(ISymbol member)
+        {
+            // An explicit implementation (bool IFoo.IsDirty) carries the qualified name, so the lookup by name below
+            // never finds it; its name is fixed by the interface and cannot be renamed.
+            if (member is IPropertySymbol property && property.ExplicitInterfaceImplementations.Length > 0)
+            {
+                return true;
+            }
+
+            INamedTypeSymbol containing = member.ContainingType;
+            foreach (INamedTypeSymbol iface in containing.AllInterfaces)
+            {
+                foreach (ISymbol candidate in iface.GetMembers(member.Name))
+                {
+                    ISymbol? implementation = containing.FindImplementationForInterfaceMember(candidate);
+                    if (implementation != null && SymbolEqualityComparer.Default.Equals(implementation, member))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsCandidate(ISymbol member)
+        {
+            if (member.IsImplicitlyDeclared || member.IsStatic)
+            {
+                return false;
+            }
+
+            if (member is IFieldSymbol field)
+            {
+                return !field.IsConst;
+            }
+
+            return member is IPropertySymbol;
+        }
+
+        private static bool IsClassOrStruct(TypeKind kind)
+        {
+            return kind == TypeKind.Class || kind == TypeKind.Struct;
+        }
+
+        private static bool IsExcluded(ISymbol member, INamedTypeSymbol containing)
+        {
+            if (member.IsOverride || ImplementsInterface(member))
+            {
+                return true;
+            }
+
+            // A private field whose name starts with '_' is the backing-field convention, not a member a caller sees.
+            // A private field of a type that implements an interface is often the state behind that implementation,
+            // so it keeps its own name as well.
+            if (!(member is IFieldSymbol field) || field.DeclaredAccessibility != Accessibility.Private)
+            {
+                return false;
+            }
+
+            return member.Name.StartsWith("_", StringComparison.Ordinal) || containing.AllInterfaces.Length > 0;
+        }
+
         private static bool IsSkipped(string attributeName, AttributeData attribute, ImmutableArray<string> configured)
         {
             if (string.Equals(attributeName, DataMemberAttribute, StringComparison.Ordinal))
@@ -331,41 +288,84 @@ namespace AnointedAutomation.Analyzers
                 return HasNamedArgument(attribute, DataMemberNameArgument);
             }
 
-            foreach (string entry in DefaultSkipAttributes)
-            {
-                if (string.Equals(attributeName, entry, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            foreach (string entry in configured)
-            {
-                if (string.Equals(attributeName, entry, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return DefaultSkipAttributes.Any(entry => string.Equals(attributeName, entry, StringComparison.Ordinal))
+                || configured.Any(entry => string.Equals(attributeName, entry, StringComparison.Ordinal));
         }
 
-        private static bool HasNamedArgument(AttributeData attribute, string name)
+        private static ITypeSymbol? MemberType(ISymbol member)
         {
-            foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
+            if (member is IPropertySymbol property)
             {
-                if (!string.Equals(argument.Key, name, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (argument.Value.Value is string text && text.Length > 0)
-                {
-                    return true;
-                }
+                return property.Type;
             }
 
-            return false;
+            if (member is IFieldSymbol field)
+            {
+                return field.Type;
+            }
+
+            return null;
+        }
+
+        private static void ReportIfNeeded(SymbolAnalysisContext context, ISymbol member, INamedTypeSymbol containing, Location location)
+        {
+            string name = member.Name;
+            if (name.Length == 0 || !char.IsLetter(name[0]))
+            {
+                return;
+            }
+
+            ITypeSymbol? memberType = MemberType(member);
+            if (memberType == null)
+            {
+                return;
+            }
+
+            CasingKind kind = CasingFor(memberType, containing);
+            if (kind == CasingKind.None)
+            {
+                return;
+            }
+
+            string expected = WithFirstCharacter(name, kind == CasingKind.Camel ? char.ToLowerInvariant(name[0]) : char.ToUpperInvariant(name[0]));
+            if (string.Equals(expected, name, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            ImmutableDictionary<string, string?>.Builder properties = ImmutableDictionary.CreateBuilder<string, string?>();
+            properties.Add(ExpectedNameProperty, expected);
+
+            context.ReportDiagnostic(Diagnostic.Create(
+                Rule,
+                location,
+                properties.ToImmutable(),
+                name,
+                expected,
+                kind == CasingKind.Camel ? ValueTypeText : ReferenceTypeText,
+                kind == CasingKind.Camel ? CamelText : PascalText));
+        }
+
+        private static ITypeSymbol UnwrapNullable(ITypeSymbol type)
+        {
+            if (type is INamedTypeSymbol named
+                && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
+                && named.TypeArguments.Length == 1)
+            {
+                return named.TypeArguments[0];
+            }
+
+            return type;
+        }
+
+        private static string WithFirstCharacter(string name, char first)
+        {
+            if (name[0] == first)
+            {
+                return name;
+            }
+
+            return first.ToString(CultureInfo.InvariantCulture) + name.Substring(1);
         }
 
         private enum CasingKind

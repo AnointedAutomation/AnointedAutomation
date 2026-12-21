@@ -35,7 +35,7 @@ namespace AnointedAutomation.Compliance.Tests
             {
                 FrameworkControlDefinition? definition = HipaaControlCatalog.Find(controlId);
                 Assert.True(definition != null, "The HIPAA catalog has no control " + controlId + ".");
-                Assert.False(string.IsNullOrWhiteSpace(definition!.Requirement));
+                Assert.False(string.IsNullOrWhiteSpace(definition.Requirement));
                 Assert.False(string.IsNullOrWhiteSpace(definition.Remediation));
             }
         }
@@ -58,8 +58,24 @@ namespace AnointedAutomation.Compliance.Tests
             {
                 FrameworkControlDefinition? definition = HipaaControlCatalog.Find(controlId);
                 Assert.True(definition != null, "The HIPAA catalog has no control " + controlId + ".");
-                Assert.True(definition!.NeedsHumanEvidence, controlId + " must need human evidence.");
+                Assert.True(definition.NeedsHumanEvidence, controlId + " must need human evidence.");
             }
+        }
+
+        /// <summary>
+        /// Proves that the machine-readable catalog names the Security Rule and Privacy Rule sources the new controls
+        /// cite, so a reader of the YAML sees the same provisions the auditor implements.
+        /// </summary>
+        [Fact]
+        public void ControlsYaml_NamesTheSecurityAndPrivacyRuleSources()
+        {
+            string text = File.ReadAllText(Path.Combine(SkillDirectory(), "controls.yaml"));
+
+            Assert.Contains("164.312(a)(2)(i)", text);
+            Assert.Contains("164.312(c)(1)", text);
+            Assert.Contains("164.312(d)", text);
+            Assert.Contains("164.502(b)", text);
+            Assert.Contains("164.514(b)", text);
         }
 
         /// <summary>
@@ -81,22 +97,6 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Contains("Fresh-chat test", text);
             Assert.Contains("Fixtures/frameworks/gaps", text);
             Assert.Contains("Fixtures/frameworks/clean", text);
-        }
-
-        /// <summary>
-        /// Proves that the machine-readable catalog names the Security Rule and Privacy Rule sources the new controls
-        /// cite, so a reader of the YAML sees the same provisions the auditor implements.
-        /// </summary>
-        [Fact]
-        public void ControlsYaml_NamesTheSecurityAndPrivacyRuleSources()
-        {
-            string text = File.ReadAllText(Path.Combine(SkillDirectory(), "controls.yaml"));
-
-            Assert.Contains("164.312(a)(2)(i)", text);
-            Assert.Contains("164.312(c)(1)", text);
-            Assert.Contains("164.312(d)", text);
-            Assert.Contains("164.502(b)", text);
-            Assert.Contains("164.514(b)", text);
         }
 
         /// <summary>

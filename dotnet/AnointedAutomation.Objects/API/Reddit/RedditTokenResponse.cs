@@ -17,27 +17,33 @@ namespace AnointedAutomation.Objects.Reddit
     public class RedditTokenResponse
     {
         /// <summary>The access token (never stored).</summary>
-        [JsonProperty("access_token")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("access_token", Order = 0)]
         public string? AccessToken { get; set; }
 
-        /// <summary>The token type, <c>bearer</c>.</summary>
-        [JsonProperty("token_type")]
-        public string? TokenType { get; set; }
+        /// <summary>Error code on a refused exchange (e.g. <c>invalid_grant</c>).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [JsonProperty("error", Order = 5)]
+        public string? Error { get; set; }
 
         /// <summary>Seconds until the access token expires.</summary>
-        [JsonProperty("expires_in")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("expires_in", Order = 2)]
         public long? ExpiresIn { get; set; }
 
-        /// <summary>The space-separated scopes Reddit granted.</summary>
-        [JsonProperty("scope")]
-        public string? Scope { get; set; }
-
         /// <summary>The refresh token, only for <c>duration=permanent</c> (never stored).</summary>
-        [JsonProperty("refresh_token")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("refresh_token", Order = 4)]
         public string? RefreshToken { get; set; }
 
-        /// <summary>Error code on a refused exchange (e.g. <c>invalid_grant</c>).</summary>
-        [JsonProperty("error")]
-        public string? Error { get; set; }
+        /// <summary>The space-separated scopes Reddit granted.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("scope", Order = 3)]
+        public string? Scope { get; set; }
+
+        /// <summary>The token type, <c>bearer</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("token_type", Order = 1)]
+        public string? TokenType { get; set; }
     }
 }

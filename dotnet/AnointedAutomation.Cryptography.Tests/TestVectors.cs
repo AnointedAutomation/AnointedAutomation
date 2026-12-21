@@ -12,28 +12,6 @@ namespace AnointedAutomation.Cryptography.Tests
     /// </summary>
     internal static class TestVectors
     {
-        /// <summary>
-        /// Returns the full path of one vector file, as copied next to the test assembly.
-        /// </summary>
-        /// <param name="group">The vector group, either <c>Wycheproof</c> or <c>Own</c>.</param>
-        /// <param name="file">The file name inside the group, for example <c>x25519_test.json</c>.</param>
-        /// <returns>The full path of the vector file.</returns>
-        internal static string Path(string group, string file)
-        {
-            return System.IO.Path.Combine(AppContext.BaseDirectory, "Vectors", group, file);
-        }
-
-        /// <summary>
-        /// Reads one vector file and parses it as JSON.
-        /// </summary>
-        /// <param name="group">The vector group, either <c>Wycheproof</c> or <c>Own</c>.</param>
-        /// <param name="file">The file name inside the group, for example <c>x25519_test.json</c>.</param>
-        /// <returns>The parsed document. The caller owns it and should dispose it.</returns>
-        /// <exception cref="FileNotFoundException">The vector file does not exist.</exception>
-        internal static JsonDocument Load(string group, string file)
-        {
-            return JsonDocument.Parse(File.ReadAllBytes(Path(group, file)));
-        }
 
         /// <summary>
         /// Decodes a hexadecimal string, accepting both upper and lower case digits.
@@ -58,6 +36,28 @@ namespace AnointedAutomation.Cryptography.Tests
             }
 
             return bytes;
+        }
+
+        /// <summary>
+        /// Reads one vector file and parses it as JSON.
+        /// </summary>
+        /// <param name="group">The vector group, either <c>Wycheproof</c> or <c>Own</c>.</param>
+        /// <param name="file">The file name inside the group, for example <c>x25519_test.json</c>.</param>
+        /// <returns>The parsed document. The caller owns it and should dispose it.</returns>
+        /// <exception cref="FileNotFoundException">The vector file does not exist.</exception>
+        internal static JsonDocument Load(string group, string file)
+        {
+            return JsonDocument.Parse(File.ReadAllBytes(Path(group, file)));
+        }
+        /// <summary>
+        /// Returns the full path of one vector file, as copied next to the test assembly.
+        /// </summary>
+        /// <param name="group">The vector group, either <c>Wycheproof</c> or <c>Own</c>.</param>
+        /// <param name="file">The file name inside the group, for example <c>x25519_test.json</c>.</param>
+        /// <returns>The full path of the vector file.</returns>
+        internal static string Path(string group, string file)
+        {
+            return System.IO.Path.Combine(AppContext.BaseDirectory, "Vectors", group, file);
         }
 
         private static int HexDigit(char character)

@@ -2,7 +2,8 @@
 
 // Edited by Takeria Thompson
 using System;
-using AnointedAutomation.Optimization.Logging;
+using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Logging.Tests
@@ -13,46 +14,73 @@ namespace AnointedAutomation.Logging.Tests
     /// </summary>
     public class LogMessageDiagnosticsTests
     {
-        [Fact]
-        public void Factory_StampsUtcTimestamp()
-        {
-            LogMessage log = LogMessage.Warning("utc check");
 
-            Assert.Equal(DateTimeKind.Utc, log.timeStamp.Kind);
+        [Fact]
+        public void Constructor_FromLambda_NamesTheEnclosingMethod()
+        {
+            Func<LogMessage> make = () => new LogMessage(MessageType.Warning, "lambda caller");
+
+            LogMessage log = make();
+
+            Assert.NotNull(log.LocalOperationName);
+            Assert.DoesNotContain("Unknown", log.LocalOperationName);
+            Assert.Contains(nameof(LogMessageDiagnosticsTests), log.LocalOperationName);
         }
 
         [Fact]
-        public void Factory_RecordsCallerFileMemberAndLine()
+        public void DefaultConstructor_DoesNotRaiseLogAdded()
         {
-            LogMessage log = LogMessage.Error("caller check");
+            bool raised = false;
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (string.Equals(e.Log.Message, "initializer-only", StringComparison.Ordinal))
+                {
+                    raised = true;
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                LogMessage log = new LogMessage { Message = "initializer-only" };
 
-            Assert.Equal(nameof(Factory_RecordsCallerFileMemberAndLine), log.CallerMemberName);
-            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
-            Assert.True(log.callerLineNumber > 0);
-            Assert.Equal($"LogMessageDiagnosticsTests.{nameof(Factory_RecordsCallerFileMemberAndLine)}:{log.callerLineNumber}", log.LocalOperationName);
+                Assert.False(raised);
+                Assert.Equal("initializer-only", log.Message);
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
         }
 
         [Fact]
-        public void FormatOperationName_HandlesWindowsPathsAndMissingInfo()
+        public void DescribeDeclaringType_NoDeclaringType_UsesModuleName()
         {
-            Assert.Equal("Foo.Bar:12", LogMessage.FormatOperationName("Bar", @"C:\src\App\Foo.cs", 12));
-            Assert.Equal("Foo.Bar", LogMessage.FormatOperationName("Bar", "/src/App/Foo.cs", 0));
-            Assert.Null(LogMessage.FormatOperationName("", "/src/App/Foo.cs", 3));
-            Assert.Null(LogMessage.FormatOperationName("Bar", "", 3));
+            System.Reflection.Emit.DynamicMethod dynamicMethod = new System.Reflection.Emit.DynamicMethod("DynamicProbe", typeof(void), Type.EmptyTypes);
+            dynamicMethod.GetILGenerator().Emit(System.Reflection.Emit.OpCodes.Ret);
+
+            string described = LogMessage.DescribeDeclaringType(dynamicMethod);
+
+            Assert.False(string.IsNullOrEmpty(described));
+            Assert.NotEqual("Unknown", described);
+        }
+
+        [Fact]
+        public void DescribeDeclaringType_UsesDeclaringTypeFullName()
+        {
+            System.Reflection.MethodBase? method = typeof(LogMessageDiagnosticsTests).GetMethod(nameof(DescribeDeclaringType_UsesDeclaringTypeFullName));
+
+            Assert.NotNull(method);
+            Assert.Equal(typeof(LogMessageDiagnosticsTests).FullName, LogMessage.DescribeDeclaringType(method));
         }
 
         [Fact]
         public void ExceptionOverload_KeepsTypeMessageAndStack()
         {
-            InvalidOperationException thrown;
-            try
+            Action fail = () =>
             {
                 throw new InvalidOperationException("outer", new ArgumentException("inner detail"));
-            }
-            catch (InvalidOperationException ex)
-            {
-                thrown = ex;
-            }
+            };
+            InvalidOperationException thrown = Assert.Throws<InvalidOperationException>(fail);
 
             LogMessage log = LogMessage.Error("Order 42 capture failed", thrown);
 
@@ -74,6 +102,33 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         [Fact]
+        public void Factory_RecordsCallerFileMemberAndLine()
+        {
+            LogMessage log = LogMessage.Error("caller check");
+
+            Assert.Equal(nameof(Factory_RecordsCallerFileMemberAndLine), log.CallerMemberName);
+            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
+            Assert.True(log.callerLineNumber > 0);
+            Assert.Equal($"LogMessageDiagnosticsTests.{nameof(Factory_RecordsCallerFileMemberAndLine)}:{log.callerLineNumber}", log.LocalOperationName);
+        }
+        [Fact]
+        public void Factory_StampsUtcTimestamp()
+        {
+            LogMessage log = LogMessage.Warning("utc check");
+
+            Assert.Equal(DateTimeKind.Utc, log.timeStamp.Kind);
+        }
+
+        [Fact]
+        public void FormatOperationName_HandlesWindowsPathsAndMissingInfo()
+        {
+            Assert.Equal("Foo.Bar:12", LogMessage.FormatOperationName("Bar", @"C:\src\App\Foo.cs", 12));
+            Assert.Equal("Foo.Bar", LogMessage.FormatOperationName("Bar", "/src/App/Foo.cs", 0));
+            Assert.Null(LogMessage.FormatOperationName("", "/src/App/Foo.cs", 3));
+            Assert.Null(LogMessage.FormatOperationName("Bar", "", 3));
+        }
+
+        [Fact]
         public void LongId_IsKept()
         {
             long id = 5_000_000_000L;
@@ -81,6 +136,72 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage log = LogMessage.Warning(id, "big id");
 
             Assert.Equal(id, log.id);
+        }
+
+        /// <summary>
+        /// Proves a structured-property factory called from an async method records the source method, not MoveNext.
+        /// </summary>
+        [Fact]
+        public async Task PropertyFactory_InAsyncMethod_RecordsSourceCaller()
+        {
+            await Task.Yield();
+
+            LogMessage log = LogMessage.Warning("async properties", ("orderId", 8));
+
+            Assert.Equal(nameof(PropertyFactory_InAsyncMethod_RecordsSourceCaller), log.CallerMemberName);
+            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
+            Assert.True(log.callerLineNumber > 0);
+            Assert.DoesNotContain("MoveNext", log.LocalOperationName);
+            Assert.StartsWith($"LogMessageDiagnosticsTests.{nameof(PropertyFactory_InAsyncMethod_RecordsSourceCaller)}:", log.LocalOperationName);
+        }
+
+        /// <summary>
+        /// Proves the params property packer keeps every supplied property in order and skips an empty key.
+        /// </summary>
+        [Fact]
+        public void PropertyFactory_PacksAllPropertiesAndSkipsEmptyKeys()
+        {
+            LogMessage log = LogMessage.Warning("many properties", ("a", 1), ("", 2), ("b", 3), ("c", 4));
+
+            Assert.NotNull(log.StructuredProperties);
+            Assert.Equal(3, log.StructuredProperties.Count);
+            Assert.Equal(1, log.StructuredProperties["a"]);
+            Assert.Equal(3, log.StructuredProperties["b"]);
+            Assert.Equal(4, log.StructuredProperties["c"]);
+        }
+
+        /// <summary>
+        /// Proves a structured-property factory captures the same caller file, member and line as the plain overload.
+        /// </summary>
+        [Fact]
+        public void PropertyFactory_RecordsCallerFileMemberAndLine()
+        {
+            LogMessage log = LogMessage.Warning("caller properties", ("orderId", 7));
+
+            Assert.Equal(nameof(PropertyFactory_RecordsCallerFileMemberAndLine), log.CallerMemberName);
+            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
+            Assert.True(log.callerLineNumber > 0);
+            Assert.Equal($"LogMessageDiagnosticsTests.{nameof(PropertyFactory_RecordsCallerFileMemberAndLine)}:{log.callerLineNumber}", log.LocalOperationName);
+        }
+
+        /// <summary>
+        /// Proves SafeText still catches recoverable formatting failures without throwing.
+        /// </summary>
+        [Fact]
+        public void SafeText_FormattingFailure_ReturnsFallbackText()
+        {
+            string? text = LogMessage.SafeText(new ThrowingFormatToString());
+
+            Assert.Equal("<AnointedAutomation.Logging.Tests.LogMessageDiagnosticsTests+ThrowingFormatToString ToString threw InvalidOperationException>", text);
+        }
+
+        /// <summary>
+        /// Proves SafeText lets an OutOfMemoryException propagate instead of hiding it as property text.
+        /// </summary>
+        [Fact]
+        public void SafeText_OutOfMemoryException_Propagates()
+        {
+            Assert.Throws<OutOfMemoryException>(() => LogMessage.SafeText(new OutOfMemoryToString()));
         }
 
         [Fact]
@@ -118,62 +239,24 @@ namespace AnointedAutomation.Logging.Tests
             }
         }
 
-        [Fact]
-        public void DefaultConstructor_DoesNotRaiseLogAdded()
+        private sealed class OutOfMemoryToString
         {
-            bool raised = false;
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (string.Equals(e.Log.Message, "initializer-only", StringComparison.Ordinal))
-                {
-                    raised = true;
-                }
-            };
-            LogMessage.LogAdded += handler;
-            try
-            {
-                LogMessage log = new LogMessage { Message = "initializer-only" };
+            public override string ToString() => Fail();
 
-                Assert.False(raised);
-                Assert.Equal("initializer-only", log.Message);
-            }
-            finally
+            private static string Fail()
             {
-                LogMessage.LogAdded -= handler;
+                throw new OutOfMemoryException("simulated out of memory");
             }
         }
 
-        [Fact]
-        public void DescribeDeclaringType_UsesDeclaringTypeFullName()
+        private sealed class ThrowingFormatToString
         {
-            System.Reflection.MethodBase? method = typeof(LogMessageDiagnosticsTests).GetMethod(nameof(DescribeDeclaringType_UsesDeclaringTypeFullName));
+            public override string ToString() => Fail();
 
-            Assert.NotNull(method);
-            Assert.Equal(typeof(LogMessageDiagnosticsTests).FullName, LogMessage.DescribeDeclaringType(method));
-        }
-
-        [Fact]
-        public void DescribeDeclaringType_NoDeclaringType_UsesModuleName()
-        {
-            System.Reflection.Emit.DynamicMethod dynamicMethod = new System.Reflection.Emit.DynamicMethod("DynamicProbe", typeof(void), Type.EmptyTypes);
-            dynamicMethod.GetILGenerator().Emit(System.Reflection.Emit.OpCodes.Ret);
-
-            string described = LogMessage.DescribeDeclaringType(dynamicMethod);
-
-            Assert.False(string.IsNullOrEmpty(described));
-            Assert.NotEqual("Unknown", described);
-        }
-
-        [Fact]
-        public void Constructor_FromLambda_NamesTheEnclosingMethod()
-        {
-            Func<LogMessage> make = () => new LogMessage(MessageType.Warning, "lambda caller");
-
-            LogMessage log = make();
-
-            Assert.NotNull(log.LocalOperationName);
-            Assert.DoesNotContain("Unknown", log.LocalOperationName);
-            Assert.Contains(nameof(LogMessageDiagnosticsTests), log.LocalOperationName);
+            private static string Fail()
+            {
+                throw new InvalidOperationException("format failed");
+            }
         }
     }
 }

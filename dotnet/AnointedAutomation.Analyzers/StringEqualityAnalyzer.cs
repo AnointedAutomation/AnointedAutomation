@@ -22,13 +22,13 @@ namespace AnointedAutomation.Analyzers
         /// </summary>
         public const string DefaultComparisonKey = "aa0002.default_comparison";
 
+        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0002.md";
+
         /// <summary>
         /// Whether a comparison inside a lambda converted to an expression tree is skipped. Default <c>true</c>,
         /// because <c>string.Equals(a, b, StringComparison)</c> does not translate to a LINQ provider query.
         /// </summary>
         public const string SkipExpressionTreesKey = "aa0002.skip_expression_trees";
-
-        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0002.md";
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticIds.Rule2,
@@ -88,21 +88,7 @@ namespace AnointedAutomation.Analyzers
         private static void Analyze(OperationAnalysisContext context, AnalyzerOptionsReader reader)
         {
             IBinaryOperation binary = (IBinaryOperation)context.Operation;
-            if (binary.OperatorKind != BinaryOperatorKind.Equals && binary.OperatorKind != BinaryOperatorKind.NotEquals)
-            {
-                return;
-            }
-
-            // Both operands must be strings. Roslyn sets OperatorMethod only for a user-defined operator; a built-in
-            // string '==' or '!=' has none, so the operand types identify the string operator. An object and a string
-            // compare by reference and keep that comparison, which is not reported.
-            if (!IsString(binary.LeftOperand) || !IsString(binary.RightOperand))
-            {
-                return;
-            }
-
-            // A null check is not a string comparison: 's == null' keeps its meaning and string.Equals would not.
-            if (IsNullLiteral(binary.LeftOperand) || IsNullLiteral(binary.RightOperand))
+            if (!IsStringComparison(binary))
             {
                 return;
             }
@@ -119,49 +105,7 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
-            Location location = binary.Syntax.GetLocation();
-            if (binary.Syntax is BinaryExpressionSyntax syntax)
-            {
-                location = syntax.OperatorToken.GetLocation();
-            }
-
-            string text = binary.OperatorKind == BinaryOperatorKind.Equals ? "==" : "!=";
-            context.ReportDiagnostic(Diagnostic.Create(Rule, location, text));
-        }
-
-        private static bool IsString(IOperation operation)
-        {
-            ITypeSymbol? type = operation.Type;
-            return type != null && type.SpecialType == SpecialType.System_String;
-        }
-
-        private static bool IsNullLiteral(IOperation operation)
-        {
-            if (operation is IConversionOperation conversion)
-            {
-                return IsNullLiteral(conversion.Operand);
-            }
-
-            return operation.ConstantValue.HasValue && operation.ConstantValue.Value == null;
-        }
-
-        private static bool IsInsideExpressionTree(IOperation operation)
-        {
-            IOperation? current = operation.Parent;
-            while (current != null)
-            {
-                if (current is IAnonymousFunctionOperation anonymousFunction)
-                {
-                    if (IsExpressionTree(anonymousFunction))
-                    {
-                        return true;
-                    }
-                }
-
-                current = current.Parent;
-            }
-
-            return false;
+            Report(context, binary);
         }
 
         private static bool IsExpressionTree(IAnonymousFunctionOperation anonymousFunction)
@@ -185,6 +129,69 @@ namespace AnointedAutomation.Analyzers
                 && string.Equals(definition.Name, "Expression", StringComparison.Ordinal)
                 && definition.ContainingNamespace != null
                 && string.Equals(definition.ContainingNamespace.ToDisplayString(), "System.Linq.Expressions", StringComparison.Ordinal);
+        }
+
+        private static bool IsInsideExpressionTree(IOperation operation)
+        {
+            IOperation? current = operation.Parent;
+            while (current != null)
+            {
+                if (current is IAnonymousFunctionOperation anonymousFunction && IsExpressionTree(anonymousFunction))
+                {
+                    return true;
+                }
+
+                current = current.Parent;
+            }
+
+            return false;
+        }
+
+        private static bool IsNullLiteral(IOperation operation)
+        {
+            if (operation is IConversionOperation conversion)
+            {
+                return IsNullLiteral(conversion.Operand);
+            }
+
+            return operation.ConstantValue.HasValue && operation.ConstantValue.Value == null;
+        }
+
+        private static bool IsString(IOperation operation)
+        {
+            ITypeSymbol? type = operation.Type;
+            return type != null && type.SpecialType == SpecialType.System_String;
+        }
+
+        private static bool IsStringComparison(IBinaryOperation binary)
+        {
+            if (binary.OperatorKind != BinaryOperatorKind.Equals && binary.OperatorKind != BinaryOperatorKind.NotEquals)
+            {
+                return false;
+            }
+
+            // Both operands must be strings. Roslyn sets OperatorMethod only for a user-defined operator; a built-in
+            // string '==' or '!=' has none, so the operand types identify the string operator. An object and a string
+            // compare by reference and keep that comparison, which is not reported.
+            if (!IsString(binary.LeftOperand) || !IsString(binary.RightOperand))
+            {
+                return false;
+            }
+
+            // A null check is not a string comparison: 's == null' keeps its meaning and string.Equals would not.
+            return !IsNullLiteral(binary.LeftOperand) && !IsNullLiteral(binary.RightOperand);
+        }
+
+        private static void Report(OperationAnalysisContext context, IBinaryOperation binary)
+        {
+            Location location = binary.Syntax.GetLocation();
+            if (binary.Syntax is BinaryExpressionSyntax syntax)
+            {
+                location = syntax.OperatorToken.GetLocation();
+            }
+
+            string text = binary.OperatorKind == BinaryOperatorKind.Equals ? "==" : "!=";
+            context.ReportDiagnostic(Diagnostic.Create(Rule, location, text));
         }
     }
 }

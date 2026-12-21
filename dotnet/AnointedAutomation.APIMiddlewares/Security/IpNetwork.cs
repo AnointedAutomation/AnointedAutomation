@@ -29,6 +29,56 @@ namespace AnointedAutomation.APIMiddleware.Security
         public string Text { get; }
 
         /// <summary>
+        /// Whether the address is inside this network. An IPv4-mapped IPv6 address is compared as IPv4.
+        /// </summary>
+        /// <param name="address">The address to test.</param>
+        /// <returns>True when the address is inside the network.</returns>
+        public bool Contains(IPAddress? address)
+        {
+            if (address == null)
+            {
+                return false;
+            }
+            IPAddress candidate = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+            byte[] bytes = candidate.GetAddressBytes();
+            if (bytes.Length != _network.Length)
+            {
+                return false;
+            }
+            byte[] masked = Mask(bytes, PrefixLength);
+            for (int i = 0; i < masked.Length; i++)
+            {
+                if (masked[i] != _network[i])
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Parses an address or CIDR and throws when it is invalid (configuration errors must fail at startup).
+        /// </summary>
+        /// <param name="text">The address or CIDR text.</param>
+        /// <returns>The parsed network.</returns>
+        /// <exception cref="FormatException">Thrown when the text is not an address or CIDR range.</exception>
+        public static IpNetwork Parse(string text)
+        {
+            IpNetwork? network;
+            if (!TryParse(text, out network))
+            {
+                throw new FormatException("Not a valid IP address or CIDR range: '" + text + "'.");
+            }
+            return network;
+        }
+
+        /// <inheritdoc />
+        public override string ToString()
+        {
+            return Text;
+        }
+
+        /// <summary>
         /// Parses "203.0.113.7", "203.0.113.0/24", "2001:db8::1" or "2001:db8::/32".
         /// </summary>
         /// <param name="text">The address or CIDR text.</param>
@@ -66,6 +116,24 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return false;
             }
+            return TryCreate(address, prefix, trimmed, out network);
+        }
+
+        private static byte[] Mask(byte[] bytes, int bits)
+        {
+            byte[] result = new byte[bytes.Length];
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                int bitsInByte = Math.Max(0, Math.Min(8, bits - (i * 8)));
+                int maskByte = bitsInByte == 0 ? 0 : (0xFF << (8 - bitsInByte)) & 0xFF;
+                result[i] = (byte)(bytes[i] & maskByte);
+            }
+            return result;
+        }
+
+        private static bool TryCreate(IPAddress address, int? prefix, string trimmed, [NotNullWhen(true)] out IpNetwork? network)
+        {
+            network = null;
             if (address.IsIPv4MappedToIPv6)
             {
                 address = address.MapToIPv4();
@@ -87,68 +155,6 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
             network = new IpNetwork(Mask(bytes, bits), bits, trimmed);
             return true;
-        }
-
-        /// <summary>
-        /// Parses an address or CIDR and throws when it is invalid (configuration errors must fail at startup).
-        /// </summary>
-        /// <param name="text">The address or CIDR text.</param>
-        /// <returns>The parsed network.</returns>
-        /// <exception cref="FormatException">Thrown when the text is not an address or CIDR range.</exception>
-        public static IpNetwork Parse(string text)
-        {
-            IpNetwork? network;
-            if (!TryParse(text, out network))
-            {
-                throw new FormatException("Not a valid IP address or CIDR range: '" + text + "'.");
-            }
-            return network;
-        }
-
-        /// <summary>
-        /// Whether the address is inside this network. An IPv4-mapped IPv6 address is compared as IPv4.
-        /// </summary>
-        /// <param name="address">The address to test.</param>
-        /// <returns>True when the address is inside the network.</returns>
-        public bool Contains(IPAddress? address)
-        {
-            if (address == null)
-            {
-                return false;
-            }
-            IPAddress candidate = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
-            byte[] bytes = candidate.GetAddressBytes();
-            if (bytes.Length != _network.Length)
-            {
-                return false;
-            }
-            byte[] masked = Mask(bytes, PrefixLength);
-            for (int i = 0; i < masked.Length; i++)
-            {
-                if (masked[i] != _network[i])
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        /// <inheritdoc />
-        public override string ToString()
-        {
-            return Text;
-        }
-
-        private static byte[] Mask(byte[] bytes, int bits)
-        {
-            byte[] result = new byte[bytes.Length];
-            for (int i = 0; i < bytes.Length; i++)
-            {
-                int bitsInByte = Math.Max(0, Math.Min(8, bits - (i * 8)));
-                int maskByte = bitsInByte == 0 ? 0 : (0xFF << (8 - bitsInByte)) & 0xFF;
-                result[i] = (byte)(bytes[i] & maskByte);
-            }
-            return result;
         }
     }
 }

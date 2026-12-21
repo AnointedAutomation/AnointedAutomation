@@ -1,10 +1,14 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 // Pure core: request building, state check, openers and the runner (opener mocked).
-import { test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { AnointedSignInError, createSignInRequest, httpsCallback, randomState, schemeCallback } from "../src/request.js";
 import { createAnointedSignIn } from "../src/signIn.js";
 import { createExpoOpener, createLinkingOpener } from "../src/openers.js";
+import { resetLogger, setLogger } from "../src/log.js";
+
+beforeEach(() => setLogger(() => {}));
+afterEach(() => resetLogger());
 
 const START = "https://api.yourapp.com/auth/anointed/start";
 const fixed = (extra = {}) => ({ start: START, callback: httpsCallback("app.yourapp.com", "/anointed/done"), state: "abc_123", ...extra });

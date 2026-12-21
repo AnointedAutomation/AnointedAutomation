@@ -10,16 +10,6 @@ namespace AnointedAutomation.DonationReceipts.Tests
     /// <summary>Covers #827 review: the in-memory numbering hands out the prefix plus a six-digit counter, once each.</summary>
     public class InMemoryReceiptNumberingTests
     {
-        /// <summary>Proves the first number is the start value and every call advances the counter by one.</summary>
-        [Fact]
-        public void Next_StartsAtGivenNumberAndAdvances()
-        {
-            InMemoryReceiptNumbering numbering = new InMemoryReceiptNumbering("R-", 1L);
-
-            Assert.Equal("R-000001", numbering.Next());
-            Assert.Equal("R-000002", numbering.Next());
-            Assert.Equal("R-000003", numbering.Next());
-        }
 
         /// <summary>Proves concurrent callers sharing one numbering never receive the same receipt number.</summary>
         [Fact]
@@ -37,6 +27,16 @@ namespace AnointedAutomation.DonationReceipts.Tests
             }
             Assert.Equal(numbers.Length, distinct.Count);
             Assert.Contains("R-001000", distinct);
+        }
+        /// <summary>Proves the first number is the start value and every call advances the counter by one.</summary>
+        [Fact]
+        public void Next_StartsAtGivenNumberAndAdvances()
+        {
+            InMemoryReceiptNumbering numbering = new InMemoryReceiptNumbering("R-", 1L);
+
+            Assert.Equal("R-000001", numbering.Next());
+            Assert.Equal("R-000002", numbering.Next());
+            Assert.Equal("R-000003", numbering.Next());
         }
     }
 }

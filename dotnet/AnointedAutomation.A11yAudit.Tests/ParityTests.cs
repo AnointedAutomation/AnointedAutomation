@@ -27,6 +27,40 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
         }
 
+        /// <summary>Reads one shared fixture from the copied fixture folder.</summary>
+        /// <param name="name">The file name.</param>
+        /// <returns>The file text.</returns>
+        private static string Read(string name)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "fixtures", name);
+            if (!File.Exists(path))
+            {
+                throw new FileNotFoundException("The shared fixture is missing; the test project copies it from the npm package.", path);
+            }
+
+            return File.ReadAllText(path);
+        }
+
+        /// <summary>Reads one expected sequence from the JSON array.</summary>
+        /// <param name="array">The array.</param>
+        /// <returns>The sequence.</returns>
+        private static List<string> ReadSequence(JsonElement array)
+        {
+            List<string> sequence = new List<string>();
+            foreach (JsonElement entry in array.EnumerateArray())
+            {
+                string? text = entry.GetString();
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    throw new InvalidOperationException("The expected sequence holds an empty entry.");
+                }
+
+                sequence.Add(text);
+            }
+
+            return sequence;
+        }
+
         /// <summary>Runs the page rules over one fixture and renders each finding as <c>rule|status|impact</c>.</summary>
         /// <param name="name">The fixture file name.</param>
         /// <returns>The sequence the npm kit writes.</returns>
@@ -47,40 +81,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
 
             return sequence;
-        }
-
-        /// <summary>Reads one expected sequence from the JSON array.</summary>
-        /// <param name="array">The array.</param>
-        /// <returns>The sequence.</returns>
-        private static List<string> ReadSequence(JsonElement array)
-        {
-            List<string> sequence = new List<string>();
-            foreach (JsonElement entry in array.EnumerateArray())
-            {
-                string? text = entry.GetString();
-                if (string.IsNullOrWhiteSpace(text))
-                {
-                    throw new InvalidOperationException("The expected sequence holds an empty entry.");
-                }
-
-                sequence.Add(text!);
-            }
-
-            return sequence;
-        }
-
-        /// <summary>Reads one shared fixture from the copied fixture folder.</summary>
-        /// <param name="name">The file name.</param>
-        /// <returns>The file text.</returns>
-        private static string Read(string name)
-        {
-            string path = Path.Combine(AppContext.BaseDirectory, "fixtures", name);
-            if (!File.Exists(path))
-            {
-                throw new FileNotFoundException("The shared fixture is missing; the test project copies it from the npm package.", path);
-            }
-
-            return File.ReadAllText(path);
         }
     }
 }

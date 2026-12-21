@@ -17,9 +17,9 @@ namespace AnointedAutomation.AiUseGuard.Audit
     /// </summary>
     public sealed class RedactionAuditor
     {
-        private readonly IRedactionAuditSink _sink;
-        private readonly byte[] _hmacKey;
         private readonly TimeProvider _clock;
+        private readonly byte[] _hmacKey;
+        private readonly IRedactionAuditSink _sink;
 
         /// <summary>Creates an auditor.</summary>
         /// <param name="sink">The sink that receives every entry. Not null.</param>

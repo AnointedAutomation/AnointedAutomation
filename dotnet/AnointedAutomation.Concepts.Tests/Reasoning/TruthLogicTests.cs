@@ -10,8 +10,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
 {
     public class TruthLogicTests
     {
-        private const TruthValue T = TruthValue.True;
         private const TruthValue F = TruthValue.False;
+        private const TruthValue T = TruthValue.True;
         private const TruthValue U = TruthValue.Unknown;
 
         [Theory]
@@ -30,18 +30,12 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
         }
 
         [Theory]
-        [InlineData(T, T, T)]
-        [InlineData(T, U, T)]
-        [InlineData(T, F, T)]
-        [InlineData(U, T, T)]
-        [InlineData(U, U, U)]
-        [InlineData(U, F, U)]
-        [InlineData(F, T, T)]
-        [InlineData(F, U, U)]
-        [InlineData(F, F, F)]
-        public void Or_FollowsTheKleeneTable(TruthValue left, TruthValue right, TruthValue expected)
+        [InlineData(T)]
+        [InlineData(F)]
+        [InlineData(U)]
+        public void DoubleNegation_IsIdentity(TruthValue value)
         {
-            Assert.Equal(expected, TruthLogic.Or(left, right));
+            Assert.Equal(value, TruthLogic.Not(TruthLogic.Not(value)));
         }
 
         [Theory]
@@ -54,23 +48,18 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
         }
 
         [Theory]
-        [InlineData(T)]
-        [InlineData(F)]
-        [InlineData(U)]
-        public void DoubleNegation_IsIdentity(TruthValue value)
+        [InlineData(T, T, T)]
+        [InlineData(T, U, T)]
+        [InlineData(T, F, T)]
+        [InlineData(U, T, T)]
+        [InlineData(U, U, U)]
+        [InlineData(U, F, U)]
+        [InlineData(F, T, T)]
+        [InlineData(F, U, U)]
+        [InlineData(F, F, F)]
+        public void Or_FollowsTheKleeneTable(TruthValue left, TruthValue right, TruthValue expected)
         {
-            Assert.Equal(value, TruthLogic.Not(TruthLogic.Not(value)));
-        }
-
-        [Fact]
-        public void Unknown_NeverBecomesFalse()
-        {
-            // An unset value is "not established", never False.
-            Assert.Equal(U, default(TruthValue));
-            Assert.NotEqual(F, U);
-            Assert.Equal(U, TruthLogic.Not(U));
-            Assert.Equal(U, TruthLogic.And(U, T));
-            Assert.Equal(U, TruthLogic.Or(U, F));
+            Assert.Equal(expected, TruthLogic.Or(left, right));
         }
 
         [Fact]
@@ -88,6 +77,17 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
             Assert.Throws<System.ArgumentOutOfRangeException>(() => TruthLogic.Not(bogus));
             Assert.Throws<System.ArgumentOutOfRangeException>(() => TruthLogic.And(T, bogus));
             Assert.Throws<System.ArgumentOutOfRangeException>(() => TruthLogic.Or(bogus, F));
+        }
+
+        [Fact]
+        public void Unknown_NeverBecomesFalse()
+        {
+            // An unset value is "not established", never False.
+            Assert.Equal(U, default(TruthValue));
+            Assert.NotEqual(F, U);
+            Assert.Equal(U, TruthLogic.Not(U));
+            Assert.Equal(U, TruthLogic.And(U, T));
+            Assert.Equal(U, TruthLogic.Or(U, F));
         }
     }
 }

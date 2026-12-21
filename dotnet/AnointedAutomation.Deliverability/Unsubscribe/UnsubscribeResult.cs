@@ -12,8 +12,8 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
     /// </summary>
     public sealed class UnsubscribeResult
     {
-        private readonly IReadOnlyList<string> _unsubscribeUris;
         private readonly IReadOnlyList<DeliverabilityFinding> _findings;
+        private readonly IReadOnlyList<string> _unsubscribeUris;
 
         /// <summary>Creates a result. The check is the only caller, so the constructor stays internal.</summary>
         /// <param name="unsubscribeUris">The URIs from every <c>List-Unsubscribe</c> header, in header order.</param>
@@ -36,13 +36,16 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
             OneClickReady = oneClickReady;
         }
 
-        /// <summary>The URIs from every <c>List-Unsubscribe</c> header, in header order, without the angle brackets.</summary>
-        public IReadOnlyList<string> UnsubscribeUris { get { return _unsubscribeUris; } }
+        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
 
         /// <summary>True when the message is marketing mail and has no error finding.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool OneClickReady { get; }
 
-        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
-        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
+        /// <summary>The URIs from every <c>List-Unsubscribe</c> header, in header order, without the angle brackets.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public IReadOnlyList<string> UnsubscribeUris { get { return _unsubscribeUris; } }
     }
 }

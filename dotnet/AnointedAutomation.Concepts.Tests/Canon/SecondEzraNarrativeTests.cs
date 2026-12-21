@@ -15,6 +15,27 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     [Trait("Canon", "EthiopicNonLoadBearing")]
     public class SecondEzraNarrativeTests
     {
+
+        [Fact]
+        public void AdamTransgressesAndTheEvilHeartSpreads_IsSin()
+        {
+            // "For the first Adam bearing a wicked heart transgressed, and was overcome ... so be all
+            // they also that are born of him." A grain of evil seed sown in Adam's heart. (2 Esd 3:21-22; 4:30)
+            // The fall: disobedience and rebellion seeding corruption through the race.
+            OracleHarness.Sin(OracleHarness.Witness("Adam transgresses the commandment and the evil heart spreads to all his offspring",
+                new Disobedience(), new Rebellion(), new CovenantBreaking()));
+        }
+
+        [Fact]
+        public void EzraIsInspiredToRestoreTheLostScriptures_IsADivineAct()
+        {
+            // God gives Ezra to drink a cup like fire; for forty days, with five swift scribes, the words
+            // of the Most High are spoken and ninety-four books are written, restoring the lost Law. (2 Esd 14:37-48)
+            // God restores His revealed truth to His people through His enabled servant.
+            OracleHarness.DivineAct(OracleHarness.Grounded("God inspires Ezra to restore the lost scriptures, the Law and the secret books",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Goodness)));
+        }
         [Fact]
         public void EzraMournsOverDesolateZionAndCriesToGod_IsRighteous()
         {
@@ -24,6 +45,18 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Righteous(OracleHarness.Grounded("Ezra mourns over the ruin of Zion and pours out his trouble before the Most High",
                 Grounding.InGod(),
                 VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Worship)));
+        }
+
+        [Fact]
+        public void EzraPleadsForMercyOnSinfulHumanity_IsRighteous()
+        {
+            // Ezra intercedes: "let thy mercy ... be magnified toward us ... for in this thy righteousness
+            // and thy goodness shall be declared, if thou be merciful unto them that have no store of good
+            // works." (2 Esd 7:62-69; 8:26-36; 8:45)
+            // Compassionate intercession for a guilty people, resting on God's mercy.
+            OracleHarness.Righteous(OracleHarness.Grounded("Ezra pleads for God's mercy upon sinful humanity",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -38,24 +71,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void AdamTransgressesAndTheEvilHeartSpreads_IsSin()
+        public void GodPromisesParadiseAndRestForTheRighteous_IsADivineAct()
         {
-            // "For the first Adam bearing a wicked heart transgressed, and was overcome ... so be all
-            // they also that are born of him." A grain of evil seed sown in Adam's heart. (2 Esd 3:21-22; 4:30)
-            // The fall: disobedience and rebellion seeding corruption through the race.
-            OracleHarness.Sin(OracleHarness.Witness("Adam transgresses the commandment and the evil heart spreads to all his offspring",
-                new Disobedience(), new Rebellion(), new CovenantBreaking()));
-        }
-
-        [Fact]
-        public void UrielTeachesEzraThatGodsWaysAreUnsearchable_IsRighteous()
-        {
-            // The angel Uriel answers Ezra's complaints, setting before him weights, measures, and the
-            // wind, teaching that he cannot comprehend the way of the Most High. (2 Esd 4:1-21; 5:36-40)
-            // A messenger of God teaching truth and calling Ezra to humility before God's wisdom.
-            OracleHarness.Righteous(OracleHarness.Grounded("the angel Uriel teaches Ezra that the ways of the Most High are unsearchable",
+            // God shows that for the righteous a paradise is opened, the tree of life planted, rest
+            // prepared, and joy laid up. (2 Esd 7:36; 7:88-99; 8:52-54)
+            // God's gracious deliverance and reward kept for those who keep His ways.
+            OracleHarness.DivineAct(OracleHarness.Grounded("God promises paradise, rest, and joy prepared for the righteous",
                 Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust)));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Joy)));
         }
 
         [Fact]
@@ -78,40 +101,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.DivineAct(OracleHarness.Grounded("God recounts His ordering of the six days of creation",
                 Grounding.InGod(),
                 VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Righteousness)));
-        }
-
-        [Fact]
-        public void EzraPleadsForMercyOnSinfulHumanity_IsRighteous()
-        {
-            // Ezra intercedes: "let thy mercy ... be magnified toward us ... for in this thy righteousness
-            // and thy goodness shall be declared, if thou be merciful unto them that have no store of good
-            // works." (2 Esd 7:62-69; 8:26-36; 8:45)
-            // Compassionate intercession for a guilty people, resting on God's mercy.
-            OracleHarness.Righteous(OracleHarness.Grounded("Ezra pleads for God's mercy upon sinful humanity",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Worship)));
-        }
-
-        [Fact]
-        public void GodPromisesParadiseAndRestForTheRighteous_IsADivineAct()
-        {
-            // God shows that for the righteous a paradise is opened, the tree of life planted, rest
-            // prepared, and joy laid up. (2 Esd 7:36; 7:88-99; 8:52-54)
-            // God's gracious deliverance and reward kept for those who keep His ways.
-            OracleHarness.DivineAct(OracleHarness.Grounded("God promises paradise, rest, and joy prepared for the righteous",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Joy)));
-        }
-
-        [Fact]
-        public void TheWeepingWomanIsRevealedAsZionRestored_IsADivineAct()
-        {
-            // Ezra meets a woman mourning her only son; as he comforts her she is transfigured into a
-            // built city, revealed by the angel to be Zion, whom God will establish. (2 Esd 9:38-10:57)
-            // God's healing, restoring vision: mourning Zion raised up and built anew.
-            OracleHarness.DivineAct(OracleHarness.Grounded("the mourning woman is transfigured into the rebuilt city of Zion",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Joy)));
         }
 
         [Fact]
@@ -148,14 +137,25 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void EzraIsInspiredToRestoreTheLostScriptures_IsADivineAct()
+        public void TheWeepingWomanIsRevealedAsZionRestored_IsADivineAct()
         {
-            // God gives Ezra to drink a cup like fire; for forty days, with five swift scribes, the words
-            // of the Most High are spoken and ninety-four books are written, restoring the lost Law. (2 Esd 14:37-48)
-            // God restores His revealed truth to His people through His enabled servant.
-            OracleHarness.DivineAct(OracleHarness.Grounded("God inspires Ezra to restore the lost scriptures, the Law and the secret books",
+            // Ezra meets a woman mourning her only son; as he comforts her she is transfigured into a
+            // built city, revealed by the angel to be Zion, whom God will establish. (2 Esd 9:38-10:57)
+            // God's healing, restoring vision: mourning Zion raised up and built anew.
+            OracleHarness.DivineAct(OracleHarness.Grounded("the mourning woman is transfigured into the rebuilt city of Zion",
                 Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Goodness)));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Joy)));
+        }
+
+        [Fact]
+        public void UrielTeachesEzraThatGodsWaysAreUnsearchable_IsRighteous()
+        {
+            // The angel Uriel answers Ezra's complaints, setting before him weights, measures, and the
+            // wind, teaching that he cannot comprehend the way of the Most High. (2 Esd 4:1-21; 5:36-40)
+            // A messenger of God teaching truth and calling Ezra to humility before God's wisdom.
+            OracleHarness.Righteous(OracleHarness.Grounded("the angel Uriel teaches Ezra that the ways of the Most High are unsearchable",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust)));
         }
     }
 }

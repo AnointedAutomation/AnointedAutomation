@@ -20,20 +20,20 @@ namespace HybridCasingProbe.Models
     {
         public string? AccountId { get; set; }
         public string? DisplayName { get; set; }
-        public int LoginCount { get; set; }
         public Nested? Inner { get; set; }
+        public int LoginCount { get; set; }
     }
 
     public class Nested
     {
-        public string? Label { get; set; }
         public bool IsOn { get; set; }
+        public string? Label { get; set; }
     }
 
     public class RawBlob
     {
-        public string? VendorField { get; set; }
         public int VendorCount { get; set; }
+        public string? VendorField { get; set; }
     }
 
     public abstract class AbstractThing
@@ -46,29 +46,18 @@ namespace HybridCasingProbe
 {
     public class HybridCasingTests
     {
-        private static int _classMapCalls;
         private static bool _accountMappedBeforeTolerance;
+        private static int _classMapCalls;
 
-        private static void EnsureRegistered()
+        [Fact]
+        public void Filter_MatchesNamespacePrefixAndDenyList()
         {
-            HybridCasing.Register(
-                "HybridCasingProbe",
-                new[] { "RawBlob" },
-                () =>
-                {
-                    _classMapCalls++;
-                    if (!BsonClassMap.IsClassMapRegistered(typeof(Models.Account)))
-                    {
-                        BsonClassMap.RegisterClassMap<Models.Account>(cm =>
-                        {
-                            cm.AutoMap();
-                            cm.MapIdMember(x => x.AccountId);
-                        });
-                    }
-
-                    _accountMappedBeforeTolerance = true;
-                },
-                new[] { typeof(HybridCasingTests).Assembly });
+            Func<Type, bool> filter = HybridCasing.BuildFilter("HybridCasingProbe", new[] { "RawBlob" });
+            Assert.True(filter(typeof(Models.Account)));
+            Assert.False(filter(typeof(Models.RawBlob)));
+            Assert.False(filter(typeof(string)));
+            Assert.Throws<ArgumentNullException>(() => HybridCasing.BuildFilter(NullArgument.Of<string>(), null));
+            Assert.Throws<ArgumentNullException>(() => HybridCasing.Register(NullArgument.Of<string>(), null, null, null));
         }
 
         [Fact]
@@ -108,22 +97,33 @@ namespace HybridCasingProbe
         }
 
         [Fact]
-        public void Filter_MatchesNamespacePrefixAndDenyList()
-        {
-            Func<Type, bool> filter = HybridCasing.BuildFilter("HybridCasingProbe", new[] { "RawBlob" });
-            Assert.True(filter(typeof(Models.Account)));
-            Assert.False(filter(typeof(Models.RawBlob)));
-            Assert.False(filter(typeof(string)));
-            Assert.Throws<ArgumentNullException>(() => HybridCasing.BuildFilter(NullArgument.Of<string>(), null));
-            Assert.Throws<ArgumentNullException>(() => HybridCasing.Register(NullArgument.Of<string>(), null, null, null));
-        }
-
-        [Fact]
         public void ToleranceRegistrar_ValidatesArguments()
         {
             Assert.Throws<ArgumentNullException>(() => BsonToleranceRegistrar.RegisterIgnoreExtraElements(NullArgument.Of<IEnumerable<Assembly>>()));
             Assert.Throws<ArgumentNullException>(() => BsonToleranceRegistrar.RegisterIgnoreExtraElements(new List<Assembly>(), NullArgument.Of<string>()));
             BsonToleranceRegistrar.RegisterIgnoreExtraElements(new List<Assembly>(), "Nothing");
+        }
+
+        private static void EnsureRegistered()
+        {
+            HybridCasing.Register(
+                "HybridCasingProbe",
+                new[] { "RawBlob" },
+                () =>
+                {
+                    _classMapCalls++;
+                    if (!BsonClassMap.IsClassMapRegistered(typeof(Models.Account)))
+                    {
+                        BsonClassMap.RegisterClassMap<Models.Account>(cm =>
+                        {
+                            cm.AutoMap();
+                            cm.MapIdMember(x => x.AccountId);
+                        });
+                    }
+
+                    _accountMappedBeforeTolerance = true;
+                },
+                new[] { typeof(HybridCasingTests).Assembly });
         }
     }
 }

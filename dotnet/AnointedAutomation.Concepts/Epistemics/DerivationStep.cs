@@ -43,15 +43,8 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// Name of the foundational or peer claim involved.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Authority
-        {
-            get;
-        }
-
-        /// <summary>
-        /// The proposition the step turned on.
-        /// </summary>
-        public string PropositionName
         {
             get;
         }
@@ -59,7 +52,17 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// What happened, in plain words.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Outcome
+        {
+            get;
+        }
+
+        /// <summary>
+        /// The proposition the step turned on.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string PropositionName
         {
             get;
         }

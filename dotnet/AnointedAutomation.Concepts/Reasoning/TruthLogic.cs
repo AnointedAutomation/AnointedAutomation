@@ -12,23 +12,6 @@ namespace AnointedAutomation.Concepts.Reasoning
     /// </summary>
     public static class TruthLogic
     {
-        /// <summary>
-        /// Kleene negation: True becomes False, False becomes True, Unknown stays Unknown.
-        /// </summary>
-        /// <param name="value">The value to negate.</param>
-        /// <returns>The negated value.</returns>
-        public static TruthValue Not(TruthValue value)
-        {
-            switch (Require(value, nameof(value)))
-            {
-                case TruthValue.True:
-                    return TruthValue.False;
-                case TruthValue.False:
-                    return TruthValue.True;
-                default:
-                    return TruthValue.Unknown;
-            }
-        }
 
         /// <summary>
         /// Kleene conjunction: False if either is False, True if both are True, otherwise Unknown.
@@ -51,6 +34,23 @@ namespace AnointedAutomation.Concepts.Reasoning
             }
 
             return TruthValue.Unknown;
+        }
+        /// <summary>
+        /// Kleene negation: True becomes False, False becomes True, Unknown stays Unknown.
+        /// </summary>
+        /// <param name="value">The value to negate.</param>
+        /// <returns>The negated value.</returns>
+        public static TruthValue Not(TruthValue value)
+        {
+            switch (Require(value, nameof(value)))
+            {
+                case TruthValue.True:
+                    return TruthValue.False;
+                case TruthValue.False:
+                    return TruthValue.True;
+                default:
+                    return TruthValue.Unknown;
+            }
         }
 
         /// <summary>

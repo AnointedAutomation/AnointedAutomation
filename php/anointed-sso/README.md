@@ -54,7 +54,7 @@ $sso = new Client(new SsoConfig(
     clientSecret: requireEnv('ANOINTED_OAUTH_CLIENT_SECRET'),
     redirectUri: requireEnv('ANOINTED_OAUTH_REDIRECT_URI'),
     // scope: 'openid email',  // the default; add 'profile' or 'offline_access' only if you need them
-));
+), $logger); // any PSR-3 logger (Monolog, Laravel's); it receives every failure the client handles or rethrows
 ```
 
 `start.php`: send the user to Anointed Automation.
@@ -197,7 +197,7 @@ Session status (optional, fail-open: only an explicit "ended" answer means end t
 `sessions:status` permission, ask Anointed Automation to add it):
 
 ```php
-$status = new \AnointedAutomation\Sso\SessionStatusClient(requireEnv('ANOINTED_API_KEY'), 'My App');
+$status = new \AnointedAutomation\Sso\SessionStatusClient(requireEnv('ANOINTED_API_KEY'), 'My App', $logger);
 if ($status->check($sub)->shouldEndSession()) { /* end the local session */ }
 ```
 
@@ -217,6 +217,12 @@ composer require --dev orchestra/testbench:^10.0 --with-all-dependencies && vend
 `BackchannelLogoutHandler` now takes a required PSR-3 logger as its 4th argument
 (`new BackchannelLogoutHandler($sso, $onLogout, $replayStore, $logger)`), so rejected and failed logouts are never
 silent. Pass Monolog or any `Psr\Log\LoggerInterface`; the Laravel routes pass Laravel's logger for you.
+
+## Upgrading to the next release
+
+`Client` and `SessionStatusClient` now take a required PSR-3 logger, so a handled or rethrown failure is never silent:
+`new Client($config, $logger, ...)` and `new SessionStatusClient($apiKey, $appName, $logger, ...)`. The Laravel service
+provider passes Laravel's logger for you.
 
 ## Releases
 

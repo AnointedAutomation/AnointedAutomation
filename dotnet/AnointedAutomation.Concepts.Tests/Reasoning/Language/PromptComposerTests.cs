@@ -11,15 +11,24 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
 {
     public class PromptComposerTests
     {
-        [Theory]
-        [InlineData("prompt-abortion-violates-love.txt", false, "prompt-3fc269faa5359a68")]
-        [InlineData("prompt-compassion-upholds-mercy-context.txt", true, "prompt-c4fa1cef534aa07c")]
-        public void Compose_MatchesGoldenTextAndId(string golden, bool withContext, string expectedId)
-        {
-            ComposedPrompt prompt = PromptComposer.Compose(withContext ? LanguageKit.CompassionUpholdsMercyInContext() : LanguageKit.AbortionViolatesLove());
 
-            Assert.Equal(LanguageKit.Golden(golden), prompt.Text);
-            Assert.Equal(expectedId, prompt.Id);
+        [Fact]
+        public void Compose_AsksForEveryFieldOnce()
+        {
+            string text = PromptComposer.Compose(LanguageKit.AbortionViolatesLove()).Text;
+
+            foreach (string field in new[] { "classification", "truth", "confidence", "explanation", "scripture", "sinIds", "assertions" })
+            {
+                Assert.Contains("\"" + field + "\"", text);
+            }
+
+            Assert.Contains("\"additionalProperties\": false", text);
+        }
+
+        [Fact]
+        public void Compose_DifferentQueries_DifferentIds()
+        {
+            Assert.NotEqual(PromptComposer.Compose(LanguageKit.AbortionViolatesLove()).Id, PromptComposer.Compose(LanguageKit.CompassionUpholdsMercyInContext()).Id);
         }
 
         [Fact]
@@ -36,24 +45,15 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         {
             Assert.Equal(PromptComposer.Compose(LanguageKit.AbortionViolatesLove()), PromptComposer.Compose(LanguageKit.AbortionViolatesLove()));
         }
-
-        [Fact]
-        public void Compose_DifferentQueries_DifferentIds()
+        [Theory]
+        [InlineData("prompt-abortion-violates-love.txt", false, "prompt-3fc269faa5359a68")]
+        [InlineData("prompt-compassion-upholds-mercy-context.txt", true, "prompt-c4fa1cef534aa07c")]
+        public void Compose_MatchesGoldenTextAndId(string golden, bool withContext, string expectedId)
         {
-            Assert.NotEqual(PromptComposer.Compose(LanguageKit.AbortionViolatesLove()).Id, PromptComposer.Compose(LanguageKit.CompassionUpholdsMercyInContext()).Id);
-        }
+            ComposedPrompt prompt = PromptComposer.Compose(withContext ? LanguageKit.CompassionUpholdsMercyInContext() : LanguageKit.AbortionViolatesLove());
 
-        [Fact]
-        public void Compose_AsksForEveryFieldOnce()
-        {
-            string text = PromptComposer.Compose(LanguageKit.AbortionViolatesLove()).Text;
-
-            foreach (string field in new[] { "classification", "truth", "confidence", "explanation", "scripture", "sinIds", "assertions" })
-            {
-                Assert.Contains("\"" + field + "\"", text);
-            }
-
-            Assert.Contains("\"additionalProperties\": false", text);
+            Assert.Equal(LanguageKit.Golden(golden), prompt.Text);
+            Assert.Equal(expectedId, prompt.Id);
         }
 
         [Fact]

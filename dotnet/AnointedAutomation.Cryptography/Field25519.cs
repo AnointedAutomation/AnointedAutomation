@@ -23,7 +23,7 @@ namespace AnointedAutomation.Cryptography
     /// Arithmetic in GF(2^255 - 19) with radix 2^51 limbs and <see cref="UInt128"/> products. The final reduction and
     /// the conditional swap are constant time; nothing here branches on a limb value.
     /// </summary>
-    internal static unsafe class Field25519
+    internal static class Field25519
     {
         /// <summary>
         /// The length, in bytes, of a canonical field element encoding.
@@ -40,26 +40,21 @@ namespace AnointedAutomation.Cryptography
             0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f,
         };
 
-        /// <summary>
-        /// Writes the additive identity.
-        /// </summary>
-        /// <param name="r">The element to set.</param>
-        [SecretDependent]
-        internal static void Zero(out FieldElement r)
+        private static readonly ulong[] InverseExponent =
         {
-            r = default;
-        }
+            0xffffffffffffffebUL,
+            0xffffffffffffffffUL,
+            0xffffffffffffffffUL,
+            0x7fffffffffffffffUL,
+        };
 
-        /// <summary>
-        /// Writes the multiplicative identity.
-        /// </summary>
-        /// <param name="r">The element to set.</param>
-        [SecretDependent]
-        internal static void One(out FieldElement r)
+        private static readonly ulong[] SqrtExponent =
         {
-            r = default;
-            r.L0 = 1;
-        }
+            0xfffffffffffffffeUL,
+            0xffffffffffffffffUL,
+            0xffffffffffffffffUL,
+            0x0fffffffffffffffUL,
+        };
 
         /// <summary>
         /// Adds two field elements.
@@ -80,33 +75,123 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Subtracts one field element from another.
+        /// Conditionally swaps two field elements without branching. When <paramref name="swap"/> is one the elements
+        /// trade places; when it is zero they stay as they are.
         /// </summary>
-        /// <param name="r">The difference.</param>
-        /// <param name="a">The minuend.</param>
-        /// <param name="b">The subtrahend.</param>
+        /// <param name="a">The first element.</param>
+        /// <param name="b">The second element.</param>
+        /// <param name="swap">One to swap, zero to keep.</param>
         [SecretDependent]
-        internal static void Sub(out FieldElement r, in FieldElement a, in FieldElement b)
+        internal static void ConditionalSwap(ref FieldElement a, ref FieldElement b, ulong swap)
         {
-            FieldElement t = default;
-            t.L0 = a.L0 + ((2UL * LimbMask) - 36) - b.L0;
-            t.L1 = a.L1 + (2UL * LimbMask) - b.L1;
-            t.L2 = a.L2 + (2UL * LimbMask) - b.L2;
-            t.L3 = a.L3 + (2UL * LimbMask) - b.L3;
-            t.L4 = a.L4 + (2UL * LimbMask) - b.L4;
-            Carry(out r, t);
+            ulong mask = 0UL - swap;
+            ulong t0 = mask & (a.L0 ^ b.L0);
+            ulong t1 = mask & (a.L1 ^ b.L1);
+            ulong t2 = mask & (a.L2 ^ b.L2);
+            ulong t3 = mask & (a.L3 ^ b.L3);
+            ulong t4 = mask & (a.L4 ^ b.L4);
+            a.L0 ^= t0;
+            b.L0 ^= t0;
+            a.L1 ^= t1;
+            b.L1 ^= t1;
+            a.L2 ^= t2;
+            b.L2 ^= t2;
+            a.L3 ^= t3;
+            b.L3 ^= t3;
+            a.L4 ^= t4;
+            b.L4 ^= t4;
         }
 
         /// <summary>
-        /// Negates a field element.
+        /// Compares two field elements in constant time through their canonical encodings.
         /// </summary>
-        /// <param name="r">The negation.</param>
-        /// <param name="a">The element to negate.</param>
-        [SecretDependent]
-        internal static void Negate(out FieldElement r, in FieldElement a)
+        /// <param name="a">The first element.</param>
+        /// <param name="b">The second element.</param>
+        /// <returns>True when the elements are equal.</returns>
+        internal static bool Equal(in FieldElement a, in FieldElement b)
         {
-            Zero(out FieldElement zero);
-            Sub(out r, zero, a);
+            Span<byte> left = stackalloc byte[Length];
+            Span<byte> right = stackalloc byte[Length];
+            ToBytes(in a, left);
+            ToBytes(in b, right);
+            return CryptographicOperations.FixedTimeEquals(left, right);
+        }
+
+        /// <summary>
+        /// Reads a field element from 32 little-endian bytes. The top bit is ignored, matching the wire encoding.
+        /// </summary>
+        /// <param name="r">The field element.</param>
+        /// <param name="bytes">The 32 byte encoding.</param>
+        [SecretDependent]
+        internal static void FromBytes(out FieldElement r, ReadOnlySpan<byte> bytes)
+        {
+            ulong w0 = BinaryPrimitives.ReadUInt64LittleEndian(bytes);
+            ulong w1 = BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(8));
+            ulong w2 = BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(16));
+            ulong w3 = BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(24));
+
+            r = default;
+            r.L0 = w0 & LimbMask;
+            r.L1 = ((w0 >> 51) | (w1 << 13)) & LimbMask;
+            r.L2 = ((w1 >> 38) | (w2 << 26)) & LimbMask;
+            r.L3 = ((w2 >> 25) | (w3 << 39)) & LimbMask;
+            r.L4 = (w3 >> 12) & LimbMask;
+        }
+
+        /// <summary>
+        /// Inverts a field element through the fixed exponent p - 2. The exponent is public, and each step selects the
+        /// multiply operand with a mask so no branch depends on the element.
+        /// </summary>
+        /// <param name="r">The inverse.</param>
+        /// <param name="a">The element to invert.</param>
+        [SecretDependent]
+        internal static void Invert(out FieldElement r, in FieldElement a)
+        {
+            One(out FieldElement one);
+            FieldElement accumulator = one;
+            for (int bit = 254; bit >= 0; bit--)
+            {
+                Square(out accumulator, accumulator);
+                ulong choose = (InverseExponent[bit >> 6] >> (bit & 63)) & 1UL;
+                Select(out FieldElement factor, a, one, choose);
+                Mul(out accumulator, accumulator, factor);
+            }
+
+            r = accumulator;
+        }
+
+        /// <summary>
+        /// Tells whether 32 bytes are a canonical field encoding, meaning the masked value is below 2^255 - 19.
+        /// </summary>
+        /// <param name="bytes">The candidate encoding.</param>
+        /// <returns>True when the value is canonical.</returns>
+        internal static bool IsCanonical(ReadOnlySpan<byte> bytes)
+        {
+            if (bytes.Length != Length)
+            {
+                return false;
+            }
+
+            for (int index = Length - 1; index >= 0; index--)
+            {
+                byte value = bytes[index];
+                if (index == Length - 1)
+                {
+                    value = (byte)(value & 0x7f);
+                }
+
+                if (value < CanonicalLimit[index])
+                {
+                    return true;
+                }
+
+                if (value > CanonicalLimit[index])
+                {
+                    return false;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -182,17 +267,6 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Squares a field element.
-        /// </summary>
-        /// <param name="r">The square.</param>
-        /// <param name="a">The element to square.</param>
-        [SecretDependent]
-        internal static void Square(out FieldElement r, in FieldElement a)
-        {
-            Mul(out r, a, a);
-        }
-
-        /// <summary>
         /// Multiplies a field element by a small unsigned integer.
         /// </summary>
         /// <param name="r">The product.</param>
@@ -239,31 +313,48 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Conditionally swaps two field elements without branching. When <paramref name="swap"/> is one the elements
-        /// trade places; when it is zero they stay as they are.
+        /// Negates a field element.
         /// </summary>
-        /// <param name="a">The first element.</param>
-        /// <param name="b">The second element.</param>
-        /// <param name="swap">One to swap, zero to keep.</param>
+        /// <param name="r">The negation.</param>
+        /// <param name="a">The element to negate.</param>
         [SecretDependent]
-        internal static void ConditionalSwap(ref FieldElement a, ref FieldElement b, ulong swap)
+        internal static void Negate(out FieldElement r, in FieldElement a)
         {
-            ulong mask = 0UL - swap;
-            ulong t0 = mask & (a.L0 ^ b.L0);
-            ulong t1 = mask & (a.L1 ^ b.L1);
-            ulong t2 = mask & (a.L2 ^ b.L2);
-            ulong t3 = mask & (a.L3 ^ b.L3);
-            ulong t4 = mask & (a.L4 ^ b.L4);
-            a.L0 ^= t0;
-            b.L0 ^= t0;
-            a.L1 ^= t1;
-            b.L1 ^= t1;
-            a.L2 ^= t2;
-            b.L2 ^= t2;
-            a.L3 ^= t3;
-            b.L3 ^= t3;
-            a.L4 ^= t4;
-            b.L4 ^= t4;
+            Zero(out FieldElement zero);
+            Sub(out r, zero, a);
+        }
+
+        /// <summary>
+        /// Writes the multiplicative identity.
+        /// </summary>
+        /// <param name="r">The element to set.</param>
+        [SecretDependent]
+        internal static void One(out FieldElement r)
+        {
+            r = default;
+            r.L0 = 1;
+        }
+
+        /// <summary>
+        /// Raises a field element to the fixed exponent (p + 3) / 8, the exponent that recovers a square root when one
+        /// exists. Every step is a square plus a masked multiply, so the exponent path never branches.
+        /// </summary>
+        /// <param name="r">The result.</param>
+        /// <param name="a">The element to raise.</param>
+        [SecretDependent]
+        internal static void PowSqrtExponent(out FieldElement r, in FieldElement a)
+        {
+            One(out FieldElement one);
+            FieldElement accumulator = one;
+            for (int bit = 251; bit >= 0; bit--)
+            {
+                Square(out accumulator, accumulator);
+                ulong choose = (SqrtExponent[bit >> 6] >> (bit & 63)) & 1UL;
+                Select(out FieldElement factor, a, one, choose);
+                Mul(out accumulator, accumulator, factor);
+            }
+
+            r = accumulator;
         }
 
         /// <summary>
@@ -287,24 +378,32 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Reads a field element from 32 little-endian bytes. The top bit is ignored, matching the wire encoding.
+        /// Squares a field element.
         /// </summary>
-        /// <param name="r">The field element.</param>
-        /// <param name="bytes">The 32 byte encoding.</param>
+        /// <param name="r">The square.</param>
+        /// <param name="a">The element to square.</param>
         [SecretDependent]
-        internal static void FromBytes(out FieldElement r, ReadOnlySpan<byte> bytes)
+        internal static void Square(out FieldElement r, in FieldElement a)
         {
-            ulong w0 = BinaryPrimitives.ReadUInt64LittleEndian(bytes);
-            ulong w1 = BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(8));
-            ulong w2 = BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(16));
-            ulong w3 = BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(24));
+            Mul(out r, a, a);
+        }
 
-            r = default;
-            r.L0 = w0 & LimbMask;
-            r.L1 = ((w0 >> 51) | (w1 << 13)) & LimbMask;
-            r.L2 = ((w1 >> 38) | (w2 << 26)) & LimbMask;
-            r.L3 = ((w2 >> 25) | (w3 << 39)) & LimbMask;
-            r.L4 = (w3 >> 12) & LimbMask;
+        /// <summary>
+        /// Subtracts one field element from another.
+        /// </summary>
+        /// <param name="r">The difference.</param>
+        /// <param name="a">The minuend.</param>
+        /// <param name="b">The subtrahend.</param>
+        [SecretDependent]
+        internal static void Sub(out FieldElement r, in FieldElement a, in FieldElement b)
+        {
+            FieldElement t = default;
+            t.L0 = a.L0 + ((2UL * LimbMask) - 36) - b.L0;
+            t.L1 = a.L1 + (2UL * LimbMask) - b.L1;
+            t.L2 = a.L2 + (2UL * LimbMask) - b.L2;
+            t.L3 = a.L3 + (2UL * LimbMask) - b.L3;
+            t.L4 = a.L4 + (2UL * LimbMask) - b.L4;
+            Carry(out r, t);
         }
 
         /// <summary>
@@ -349,113 +448,14 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Compares two field elements in constant time through their canonical encodings.
+        /// Writes the additive identity.
         /// </summary>
-        /// <param name="a">The first element.</param>
-        /// <param name="b">The second element.</param>
-        /// <returns>True when the elements are equal.</returns>
-        internal static bool Equal(in FieldElement a, in FieldElement b)
-        {
-            Span<byte> left = stackalloc byte[Length];
-            Span<byte> right = stackalloc byte[Length];
-            ToBytes(in a, left);
-            ToBytes(in b, right);
-            return CryptographicOperations.FixedTimeEquals(left, right);
-        }
-
-        /// <summary>
-        /// Tells whether 32 bytes are a canonical field encoding, meaning the masked value is below 2^255 - 19.
-        /// </summary>
-        /// <param name="bytes">The candidate encoding.</param>
-        /// <returns>True when the value is canonical.</returns>
-        internal static bool IsCanonical(ReadOnlySpan<byte> bytes)
-        {
-            if (bytes.Length != Length)
-            {
-                return false;
-            }
-
-            for (int index = Length - 1; index >= 0; index--)
-            {
-                byte value = bytes[index];
-                if (index == Length - 1)
-                {
-                    value = (byte)(value & 0x7f);
-                }
-
-                if (value < CanonicalLimit[index])
-                {
-                    return true;
-                }
-
-                if (value > CanonicalLimit[index])
-                {
-                    return false;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Inverts a field element through the fixed exponent p - 2. The exponent is public, and each step selects the
-        /// multiply operand with a mask so no branch depends on the element.
-        /// </summary>
-        /// <param name="r">The inverse.</param>
-        /// <param name="a">The element to invert.</param>
+        /// <param name="r">The element to set.</param>
         [SecretDependent]
-        internal static void Invert(out FieldElement r, in FieldElement a)
+        internal static void Zero(out FieldElement r)
         {
-            One(out FieldElement one);
-            FieldElement accumulator = one;
-            for (int bit = 254; bit >= 0; bit--)
-            {
-                Square(out accumulator, accumulator);
-                ulong choose = (InverseExponent[bit >> 6] >> (bit & 63)) & 1UL;
-                Select(out FieldElement factor, a, one, choose);
-                Mul(out accumulator, accumulator, factor);
-            }
-
-            r = accumulator;
+            r = default;
         }
-
-        /// <summary>
-        /// Raises a field element to the fixed exponent (p + 3) / 8, the exponent that recovers a square root when one
-        /// exists. Every step is a square plus a masked multiply, so the exponent path never branches.
-        /// </summary>
-        /// <param name="r">The result.</param>
-        /// <param name="a">The element to raise.</param>
-        [SecretDependent]
-        internal static void PowSqrtExponent(out FieldElement r, in FieldElement a)
-        {
-            One(out FieldElement one);
-            FieldElement accumulator = one;
-            for (int bit = 251; bit >= 0; bit--)
-            {
-                Square(out accumulator, accumulator);
-                ulong choose = (SqrtExponent[bit >> 6] >> (bit & 63)) & 1UL;
-                Select(out FieldElement factor, a, one, choose);
-                Mul(out accumulator, accumulator, factor);
-            }
-
-            r = accumulator;
-        }
-
-        private static readonly ulong[] InverseExponent =
-        {
-            0xffffffffffffffebUL,
-            0xffffffffffffffffUL,
-            0xffffffffffffffffUL,
-            0x7fffffffffffffffUL,
-        };
-
-        private static readonly ulong[] SqrtExponent =
-        {
-            0xfffffffffffffffeUL,
-            0xffffffffffffffffUL,
-            0xffffffffffffffffUL,
-            0x0fffffffffffffffUL,
-        };
 
         [SecretDependent]
         private static void Carry(out FieldElement r, in FieldElement a)

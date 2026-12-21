@@ -10,7 +10,7 @@ namespace AnointedAutomation.Enums
     /// Represents the status of a payment transaction across various payment providers.
     /// Common statuses used by Stripe, PayPal, Braintree, and Checkout.com.
     /// </summary>
-    public enum TransactionStatus : int
+    public enum TransactionStatus
     {
         /// <summary>
         /// No status specified or unknown.

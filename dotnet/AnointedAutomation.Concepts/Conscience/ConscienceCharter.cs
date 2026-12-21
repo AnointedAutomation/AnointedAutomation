@@ -21,36 +21,11 @@ namespace AnointedAutomation.Concepts.Conscience
     /// </summary>
     public static partial class ConscienceCharter
     {
-        private static readonly IReadOnlyList<CharterFacet> FacetList;
-        private static readonly Dictionary<CharterFacetId, CharterFacet> ById;
+        private static readonly IReadOnlyList<CharterFacet> AllFacets = BuildFacets().AsReadOnly();
+
+        private static readonly Dictionary<CharterFacetId, CharterFacet> ById = IndexFacets(AllFacets);
+
         private static readonly IReadOnlyList<CharterFacet> Empty = Array.AsReadOnly(new CharterFacet[0]);
-
-        /// <summary>
-        /// The two tenets in the order the Lord gave them: love God first, then love your neighbor
-        /// (Matthew 22:37-40).
-        /// </summary>
-        public static readonly IReadOnlyList<Tenet> TenetOrder =
-            Array.AsReadOnly(new[] { Tenet.LoveGod, Tenet.LoveNeighbor });
-
-        /// <summary>
-        /// The order love, hope and faith abide in, with love the greatest, so love is the tie-breaker when
-        /// values conflict (1 Corinthians 13:13).
-        /// </summary>
-        public static readonly IReadOnlyList<string> GreatestOrder =
-            Array.AsReadOnly(new[] { "Love", "Hope", "Faith" });
-
-        /// <summary>The first and great commandment, and the second like it (Matthew 22:37-40).</summary>
-        public static readonly CharterVerse Matthew22_37_40 = new CharterVerse(
-            new ScriptureReference(BibleBook.Matthew, 22, 37, 40),
-            "Jesus said unto him, Thou shalt love the Lord thy God with all thy heart, and with all thy soul, and with all thy mind. This is the first and great commandment. And the second is like unto it, Thou shalt love thy neighbour as thyself. On these two commandments hang all the law and the prophets.");
-
-        /// <summary>
-        /// The answer to "who is my neighbour?" (Luke 10:25-37): the neighbor is whoever is in front of you,
-        /// even across hostile lines.
-        /// </summary>
-        public static readonly CharterVerse Luke10_25_37Summary = new CharterVerse(
-            new ScriptureReference(BibleBook.Luke, 10, 29, 37),
-            "And who is my neighbour? ... Which now of these three, thinkest thou, was neighbour unto him that fell among the thieves? ... He that shewed mercy on him.");
 
         /// <summary>Every verse of 1 Corinthians 13 (KJV), verses 1 to 13 in order.</summary>
         public static readonly IReadOnlyList<CharterVerse> FirstCorinthians13 = Array.AsReadOnly(new[]
@@ -96,37 +71,70 @@ namespace AnointedAutomation.Concepts.Conscience
                 "And now abideth faith, hope, charity, these three; but the greatest of these is charity."),
         });
 
+        /// <summary>
+        /// The order love, hope and faith abide in, with love the greatest, so love is the tie-breaker when
+        /// values conflict (1 Corinthians 13:13).
+        /// </summary>
+        public static readonly IReadOnlyList<string> GreatestOrder =
+            Array.AsReadOnly(new[] { "Love", "Hope", "Faith" });
+
         /// <summary>Love gives sacrificially for the good of the other (John 3:16).</summary>
         public static readonly CharterVerse John3_16 = new CharterVerse(
             new ScriptureReference(BibleBook.John, 3, 16, 0),
             "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.");
 
-        static ConscienceCharter()
-        {
-            List<CharterFacet> facets = BuildFacets();
-            Dictionary<CharterFacetId, CharterFacet> byId = new Dictionary<CharterFacetId, CharterFacet>(facets.Count);
-            foreach (CharterFacet facet in facets)
-            {
-                // A duplicate id is a bad edit, so it fails at type load, not silently.
-                if (byId.ContainsKey(facet.Id))
-                {
-                    throw new InvalidOperationException("Two charter facets have id " + facet.Id + ".");
-                }
+        /// <summary>
+        /// The answer to "who is my neighbour?" (Luke 10:25-37): the neighbor is whoever is in front of you,
+        /// even across hostile lines.
+        /// </summary>
+        public static readonly CharterVerse Luke10_25_37Summary = new CharterVerse(
+            new ScriptureReference(BibleBook.Luke, 10, 29, 37),
+            "And who is my neighbour? ... Which now of these three, thinkest thou, was neighbour unto him that fell among the thieves? ... He that shewed mercy on him.");
 
-                byId.Add(facet.Id, facet);
-            }
+        /// <summary>The first and great commandment, and the second like it (Matthew 22:37-40).</summary>
+        public static readonly CharterVerse Matthew22_37_40 = new CharterVerse(
+            new ScriptureReference(BibleBook.Matthew, 22, 37, 40),
+            "Jesus said unto him, Thou shalt love the Lord thy God with all thy heart, and with all thy soul, and with all thy mind. This is the first and great commandment. And the second is like unto it, Thou shalt love thy neighbour as thyself. On these two commandments hang all the law and the prophets.");
 
-            if (facets.Count != Enum.GetValues(typeof(CharterFacetId)).Length - 1)
-            {
-                throw new InvalidOperationException("Every CharterFacetId member except Unknown needs exactly one charter facet.");
-            }
-
-            FacetList = facets.AsReadOnly();
-            ById = byId;
-        }
+        /// <summary>
+        /// The two tenets in the order the Lord gave them: love God first, then love your neighbor
+        /// (Matthew 22:37-40).
+        /// </summary>
+        public static readonly IReadOnlyList<Tenet> TenetOrder =
+            Array.AsReadOnly(new[] { Tenet.LoveGod, Tenet.LoveNeighbor });
 
         /// <summary>Every charter facet in id order.</summary>
-        public static IReadOnlyList<CharterFacet> Facets => FacetList;
+        public static IReadOnlyList<CharterFacet> Facets => AllFacets;
+
+        /// <summary>
+        /// Gets the facets of one tenet, in id order.
+        /// </summary>
+        /// <param name="tenet">The tenet; <see cref="Tenet.Unknown"/> is rejected.</param>
+        /// <returns>The facets; empty when the tenet has none.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown for an unknown tenet or <see cref="Tenet.Unknown"/>.</exception>
+        public static IReadOnlyList<CharterFacet> ForTenet(Tenet tenet)
+        {
+            if (tenet == Tenet.Unknown || !Enum.IsDefined(typeof(Tenet), tenet))
+            {
+                throw new ArgumentOutOfRangeException(nameof(tenet), tenet, "A charter tenet is defined and not Unknown.");
+            }
+
+            List<CharterFacet> facets = new List<CharterFacet>();
+            for (int i = 0; i < AllFacets.Count; i++)
+            {
+                if (AllFacets[i].Tenet == tenet)
+                {
+                    facets.Add(AllFacets[i]);
+                }
+            }
+
+            if (facets.Count == 0)
+            {
+                return Empty;
+            }
+
+            return facets.AsReadOnly();
+        }
 
         /// <summary>
         /// Gets a charter facet by id.
@@ -144,34 +152,26 @@ namespace AnointedAutomation.Concepts.Conscience
             return facet;
         }
 
-        /// <summary>
-        /// Gets the facets of one tenet, in id order.
-        /// </summary>
-        /// <param name="tenet">The tenet; <see cref="Tenet.Unknown"/> is rejected.</param>
-        /// <returns>The facets; empty when the tenet has none.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown for an unknown tenet or <see cref="Tenet.Unknown"/>.</exception>
-        public static IReadOnlyList<CharterFacet> ForTenet(Tenet tenet)
+        private static Dictionary<CharterFacetId, CharterFacet> IndexFacets(IReadOnlyList<CharterFacet> facets)
         {
-            if (tenet == Tenet.Unknown || !Enum.IsDefined(typeof(Tenet), tenet))
+            Dictionary<CharterFacetId, CharterFacet> byId = new Dictionary<CharterFacetId, CharterFacet>(facets.Count);
+            foreach (CharterFacet facet in facets)
             {
-                throw new ArgumentOutOfRangeException(nameof(tenet), tenet, "A charter tenet is defined and not Unknown.");
-            }
-
-            List<CharterFacet> facets = new List<CharterFacet>();
-            for (int i = 0; i < FacetList.Count; i++)
-            {
-                if (FacetList[i].Tenet == tenet)
+                // A duplicate id is a bad edit, so it fails at type load, not silently.
+                if (byId.ContainsKey(facet.Id))
                 {
-                    facets.Add(FacetList[i]);
+                    throw new InvalidOperationException("Two charter facets have id " + facet.Id + ".");
                 }
+
+                byId.Add(facet.Id, facet);
             }
 
-            if (facets.Count == 0)
+            if (facets.Count != Enum.GetValues(typeof(CharterFacetId)).Length - 1)
             {
-                return Empty;
+                throw new InvalidOperationException("Every CharterFacetId member except Unknown needs exactly one charter facet.");
             }
 
-            return facets.AsReadOnly();
+            return byId;
         }
     }
 }

@@ -23,102 +23,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
         private const string BrokenPage =
             "<html lang=\"en\"><head><title>Broken</title></head><body><main><img src=\"a.png\"><form><input type=\"text\" name=\"n\"></form></main></body></html>";
 
-        /// <summary>
-        /// Proves one run with three formats sends the requests of one crawl, so a caller never pays three times the load
-        /// on a site the tool does not own.
-        /// </summary>
-        [Fact]
-        public void ThreeFormats_CrawlTheSiteOnce()
-        {
-            string directory = NewDirectory();
-            try
-            {
-                CountingSite threeFormats = new CountingSite();
-                int exitCode = Run(
-                    threeFormats,
-                    "https://example.com/",
-                    "--format", "json,md,html",
-                    "--out-dir", directory,
-                    "--delay-ms", "0",
-                    "--fail-under", "10");
-                CountingSite oneFormat = new CountingSite();
-                int oneFormatExit = Run(
-                    oneFormat,
-                    "https://example.com/",
-                    "--format", "json",
-                    "--delay-ms", "0",
-                    "--fail-under", "10");
-
-                Assert.Equal(0, exitCode);
-                Assert.Equal(0, oneFormatExit);
-                Assert.Equal(4, oneFormat.Requests);
-                Assert.Equal(oneFormat.Requests, threeFormats.Requests);
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        /// <summary>Proves <c>--out-dir</c> holds the three files the issue names, so one folder describes one run.</summary>
-        [Fact]
-        public void ThreeFormats_WriteTheNamedFiles()
-        {
-            string directory = NewDirectory();
-            try
-            {
-                int exitCode = Run(
-                    new CountingSite(),
-                    "https://example.com/",
-                    "--format", "json,md,html",
-                    "--out-dir", directory,
-                    "--delay-ms", "0",
-                    "--fail-under", "10");
-
-                Assert.Equal(0, exitCode);
-                Assert.True(File.Exists(Path.Combine(directory, "a11y-report.json")));
-                Assert.True(File.Exists(Path.Combine(directory, "a11y-report.md")));
-                Assert.True(File.Exists(Path.Combine(directory, "a11y-report.html")));
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        /// <summary>
-        /// Proves the three reports of one run describe the same pages: the JSON counts the two pages the crawl read, and
-        /// the Markdown and the HTML name the sitemap page, so the formats cannot drift apart.
-        /// </summary>
-        [Fact]
-        public void ThreeFormats_DescribeTheSamePages()
-        {
-            string directory = NewDirectory();
-            try
-            {
-                int exitCode = Run(
-                    new CountingSite(),
-                    "https://example.com/",
-                    "--format", "json,md,html",
-                    "--out-dir", directory,
-                    "--delay-ms", "0",
-                    "--fail-under", "10");
-
-                Assert.Equal(0, exitCode);
-                using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "a11y-report.json"))))
-                {
-                    Assert.Equal(2, document.RootElement.GetProperty("pagesAudited").GetInt32());
-                }
-
-                Assert.Contains("https://example.com/about", File.ReadAllText(Path.Combine(directory, "a11y-report.md")));
-                Assert.Contains("https://example.com/about", File.ReadAllText(Path.Combine(directory, "a11y-report.html")));
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
         /// <summary>Proves one format into <c>--out-dir</c> writes one file, so the folder holds what the call asked for.</summary>
         [Fact]
         public void OneFormat_WritesOnlyThatFile()
@@ -172,13 +76,100 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             }
         }
 
-        /// <summary>Runs one audit over a counting transport and answers with the exit code.</summary>
-        /// <param name="site">The transport to count with. Not null.</param>
-        /// <param name="args">The arguments of the call.</param>
-        /// <returns>The exit code.</returns>
-        private static int Run(CountingSite site, params string[] args)
+        /// <summary>
+        /// Proves one run with three formats sends the requests of one crawl, so a caller never pays three times the load
+        /// on a site the tool does not own.
+        /// </summary>
+        [Fact]
+        public void ThreeFormats_CrawlTheSiteOnce()
         {
-            return Program.Run(args, new StringWriter(), new StringWriter(), site.Handler());
+            string directory = NewDirectory();
+            try
+            {
+                CountingSite threeFormats = new CountingSite();
+                int exitCode = Run(
+                    threeFormats,
+                    "https://example.com/",
+                    "--format", "json,md,html",
+                    "--out-dir", directory,
+                    "--delay-ms", "0",
+                    "--fail-under", "10");
+                CountingSite oneFormat = new CountingSite();
+                int oneFormatExit = Run(
+                    oneFormat,
+                    "https://example.com/",
+                    "--format", "json",
+                    "--delay-ms", "0",
+                    "--fail-under", "10");
+
+                Assert.Equal(0, exitCode);
+                Assert.Equal(0, oneFormatExit);
+                Assert.Equal(4, oneFormat.Requests);
+                Assert.Equal(oneFormat.Requests, threeFormats.Requests);
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        /// <summary>
+        /// Proves the three reports of one run describe the same pages: the JSON counts the two pages the crawl read, and
+        /// the Markdown and the HTML name the sitemap page, so the formats cannot drift apart.
+        /// </summary>
+        [Fact]
+        public void ThreeFormats_DescribeTheSamePages()
+        {
+            string directory = NewDirectory();
+            try
+            {
+                int exitCode = Run(
+                    new CountingSite(),
+                    "https://example.com/",
+                    "--format", "json,md,html",
+                    "--out-dir", directory,
+                    "--delay-ms", "0",
+                    "--fail-under", "10");
+
+                Assert.Equal(0, exitCode);
+                using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "a11y-report.json"))))
+                {
+                    Assert.Equal(2, document.RootElement.GetProperty("pagesAudited").GetInt32());
+                }
+
+                Assert.Contains("https://example.com/about", File.ReadAllText(Path.Combine(directory, "a11y-report.md")));
+                Assert.Contains("https://example.com/about", File.ReadAllText(Path.Combine(directory, "a11y-report.html")));
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        /// <summary>Proves <c>--out-dir</c> holds the three files the issue names, so one folder describes one run.</summary>
+        [Fact]
+        public void ThreeFormats_WriteTheNamedFiles()
+        {
+            string directory = NewDirectory();
+            try
+            {
+                int exitCode = Run(
+                    new CountingSite(),
+                    "https://example.com/",
+                    "--format", "json,md,html",
+                    "--out-dir", directory,
+                    "--delay-ms", "0",
+                    "--fail-under", "10");
+
+                Assert.Equal(0, exitCode);
+                Assert.True(File.Exists(Path.Combine(directory, "a11y-report.json")));
+                Assert.True(File.Exists(Path.Combine(directory, "a11y-report.md")));
+                Assert.True(File.Exists(Path.Combine(directory, "a11y-report.html")));
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
         }
 
         /// <summary>Creates an empty temporary directory for a test's files.</summary>
@@ -188,6 +179,15 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             string directory = Path.Combine(Path.GetTempPath(), "a11y-cli-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             return directory;
+        }
+
+        /// <summary>Runs one audit over a counting transport and answers with the exit code.</summary>
+        /// <param name="site">The transport to count with. Not null.</param>
+        /// <param name="args">The arguments of the call.</param>
+        /// <returns>The exit code.</returns>
+        private static int Run(CountingSite site, params string[] args)
+        {
+            return Program.Run(args, new StringWriter(), new StringWriter(), site.Handler());
         }
 
         /// <summary>

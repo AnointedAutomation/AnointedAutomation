@@ -27,125 +27,37 @@ namespace AnointedAutomation.Serialization.Json
     /// </summary>
     public static class JsonElementExtensions
     {
-        // ------------------------------------------------------------------ core
 
-        /// <summary>
-        /// Gets property <paramref name="prop"/> when the receiver is an object and carries it (any kind, including
-        /// JSON null). False with <paramref name="value"/> = default otherwise. Never throws.
-        /// </summary>
-        public static bool TryGetPropertySafe(this JsonElement element, string prop, out JsonElement value)
+        // ------------------------------------------------------------------ strings (value level)
+
+        /// <summary>A string's value; null/Undefined give null; any other kind gives its raw JSON text.</summary>
+        public static string? AsStringOrRawTextOrNull(this JsonElement value)
         {
-            if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(prop, out value))
+            switch (value.ValueKind)
             {
-                return true;
+                case JsonValueKind.String:
+                    return value.GetString();
+                case JsonValueKind.Null:
+                case JsonValueKind.Undefined:
+                    return null;
+                default:
+                    return value.GetRawText();
             }
-
-            value = default;
-            return false;
         }
 
-        /// <summary>
-        /// Like <see cref="TryGetPropertySafe"/> but matches the property name ignoring case (ordinal); the FIRST matching
-        /// property in document order wins. For payloads whose casing is not fixed (e.g. hybrid camel/Pascal wire).
-        /// </summary>
-        public static bool TryGetPropertyIgnoreCase(this JsonElement element, string prop, out JsonElement value)
+        /// <summary>A string's value (null-safe to ""), else <see cref="JsonElement.ToString"/> (JSON null and Undefined give "", booleans "True"/"False").</summary>
+        public static string AsStringOrToString(this JsonElement value)
         {
-            if (element.ValueKind == JsonValueKind.Object)
+            if (value.ValueKind == JsonValueKind.String)
             {
-                foreach (JsonProperty property in element.EnumerateObject())
+                string? text = value.GetString();
+                if (text != null)
                 {
-                    if (property.Name.Equals(prop, StringComparison.OrdinalIgnoreCase))
-                    {
-                        value = property.Value;
-                        return true;
-                    }
+                    return text;
                 }
+                return string.Empty;
             }
-
-            value = default;
-            return false;
-        }
-
-        /// <summary>
-        /// Gets property <paramref name="prop"/> when present AND not JSON null. False with default otherwise.
-        /// </summary>
-        public static bool TryGetNonNull(this JsonElement element, string prop, out JsonElement value)
-        {
-            if (element.ValueKind == JsonValueKind.Object
-                && element.TryGetProperty(prop, out value)
-                && value.ValueKind != JsonValueKind.Null)
-            {
-                return true;
-            }
-
-            value = default;
-            return false;
-        }
-
-        /// <summary>True when the receiver is an object and carries <paramref name="prop"/> (a present JSON null counts).</summary>
-        public static bool HasProperty(this JsonElement element, string prop) =>
-            element.ValueKind == JsonValueKind.Object
-            && element.TryGetProperty(prop, out JsonElement v)
-            && v.ValueKind != JsonValueKind.Undefined;
-
-        /// <summary>
-        /// The child at <paramref name="prop"/> (any kind), or default (Undefined) when the receiver is not an object
-        /// or the property is absent. Chainable: every reader here tolerates Undefined.
-        /// </summary>
-        public static JsonElement GetElementOrDefault(this JsonElement element, string prop) =>
-            element.ValueKind == JsonValueKind.Object && element.TryGetProperty(prop, out JsonElement v)
-                ? v
-                : default;
-
-        /// <summary>Walks <paramref name="path"/> with <see cref="GetElementOrDefault"/>; default on any miss.</summary>
-        public static JsonElement GetPathOrDefault(this JsonElement element, params string[]? path)
-        {
-            JsonElement current = element;
-            if (path == null)
-            {
-                return current;
-            }
-
-            foreach (string segment in path)
-            {
-                current = current.GetElementOrDefault(segment);
-            }
-
-            return current;
-        }
-
-        /// <summary>Gets <paramref name="prop"/> when it is a JSON array; otherwise false with default.</summary>
-        public static bool TryGetArray(this JsonElement element, string prop, out JsonElement array)
-        {
-            if (element.ValueKind == JsonValueKind.Object
-                && element.TryGetProperty(prop, out JsonElement v)
-                && v.ValueKind == JsonValueKind.Array)
-            {
-                array = v;
-                return true;
-            }
-
-            array = default;
-            return false;
-        }
-
-        /// <summary>The JSON-string members of array <paramref name="prop"/>; non-strings skipped; empty list on miss.</summary>
-        public static List<string> GetStringArray(this JsonElement element, string prop)
-        {
-            List<string> result = new List<string>();
-            if (element.TryGetArray(prop, out JsonElement arr))
-            {
-                foreach (JsonElement e in arr.EnumerateArray())
-                {
-                    string? text = e.ValueKind == JsonValueKind.String ? e.GetString() : null;
-                    if (text != null)
-                    {
-                        result.Add(text);
-                    }
-                }
-            }
-
-            return result;
+            return value.ToString();
         }
 
         /// <summary>
@@ -194,277 +106,6 @@ namespace AnointedAutomation.Serialization.Json
                         yield return node;
                     }
                 }
-            }
-        }
-
-        // ------------------------------------------------------------------ strings (property level)
-
-        /// <summary>The value when <paramref name="prop"/> is a JSON string (untrimmed, "" kept); otherwise null.</summary>
-        public static string? GetStringOrNull(this JsonElement element, string prop) =>
-            element.ValueKind == JsonValueKind.Object
-                && element.TryGetProperty(prop, out JsonElement v)
-                && v.ValueKind == JsonValueKind.String
-                ? v.GetString()
-                : null;
-
-        /// <summary><see cref="GetStringOrNull"/> with "" collapsed to null. Whitespace-only is KEPT (no trim).</summary>
-        public static string? GetNonEmptyStringOrNull(this JsonElement element, string prop)
-        {
-            string? s = element.GetStringOrNull(prop);
-            return string.IsNullOrEmpty(s) ? null : s;
-        }
-
-        /// <summary><see cref="GetStringOrNull"/> with null/empty/whitespace-only collapsed to null. The value is NOT trimmed.</summary>
-        public static string? GetNonBlankStringOrNull(this JsonElement element, string prop)
-        {
-            string? s = element.GetStringOrNull(prop);
-            return string.IsNullOrWhiteSpace(s) ? null : s;
-        }
-
-        /// <summary><see cref="GetStringOrNull"/> trimmed, with an empty result collapsed to null.</summary>
-        public static string? GetTrimmedStringOrNull(this JsonElement element, string prop)
-        {
-            string? s = element.GetStringOrNull(prop);
-            if (s == null)
-            {
-                return null;
-            }
-
-            s = s.Trim();
-            return s.Length == 0 ? null : s;
-        }
-
-        /// <summary><see cref="GetStringOrNull"/> or <see cref="string.Empty"/>.</summary>
-        public static string GetStringOrEmpty(this JsonElement element, string prop)
-        {
-            string? value = element.GetStringOrNull(prop);
-            if (value != null)
-            {
-                return value;
-            }
-            return string.Empty;
-        }
-
-        /// <summary>
-        /// String value, or a JSON number's raw text verbatim ("12", "1.50", "1e3"). Bool/null/object/array give null.
-        /// </summary>
-        public static string? GetStringOrNumberStringOrNull(this JsonElement element, string prop)
-        {
-            if (!element.TryGetPropertySafe(prop, out JsonElement v))
-            {
-                return null;
-            }
-
-            if (v.ValueKind == JsonValueKind.String)
-            {
-                return v.GetString();
-            }
-
-            return v.ValueKind == JsonValueKind.Number ? v.GetRawText() : null;
-        }
-
-        /// <summary><see cref="GetStringOrNumberStringOrNull"/> or <see cref="string.Empty"/>.</summary>
-        public static string GetStringOrNumberStringOrEmpty(this JsonElement element, string prop)
-        {
-            string? value = element.GetStringOrNumberStringOrNull(prop);
-            if (value != null)
-            {
-                return value;
-            }
-            return string.Empty;
-        }
-
-        /// <summary>
-        /// Like <see cref="GetStringOrNumberStringOrNull"/> but a blank (null/empty/whitespace) string gives null. Untrimmed.
-        /// </summary>
-        public static string? GetNonBlankStringOrNumberStringOrNull(this JsonElement element, string prop)
-        {
-            if (!element.TryGetPropertySafe(prop, out JsonElement v))
-            {
-                return null;
-            }
-
-            if (v.ValueKind == JsonValueKind.Number)
-            {
-                return v.GetRawText();
-            }
-
-            if (v.ValueKind == JsonValueKind.String)
-            {
-                string? s = v.GetString();
-                return string.IsNullOrWhiteSpace(s) ? null : s;
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// String value; JSON null or missing gives null; ANY other kind gives its raw JSON text
-        /// (numbers verbatim, <c>true</c>/<c>false</c> lower-case, objects and arrays as JSON).
-        /// </summary>
-        public static string? GetStringOrRawTextOrNull(this JsonElement element, string prop)
-        {
-            if (!element.TryGetPropertySafe(prop, out JsonElement v))
-            {
-                return null;
-            }
-
-            return v.AsStringOrRawTextOrNull();
-        }
-
-        /// <summary>
-        /// Scalar text: a string (with "" collapsed to null; whitespace kept), a number or boolean as raw JSON text
-        /// ("12", "true"). Null, object, array and missing give null.
-        /// </summary>
-        public static string? GetScalarTextOrNull(this JsonElement element, string prop)
-        {
-            if (!element.TryGetPropertySafe(prop, out JsonElement v))
-            {
-                return null;
-            }
-
-            switch (v.ValueKind)
-            {
-                case JsonValueKind.String:
-                    string? s = v.GetString();
-                    return string.IsNullOrEmpty(s) ? null : s;
-                case JsonValueKind.Number:
-                case JsonValueKind.True:
-                case JsonValueKind.False:
-                    return v.GetRawText();
-                default:
-                    return null;
-            }
-        }
-
-        /// <summary>
-        /// .NET <see cref="JsonElement.ToString"/> rendering of a PRESENT property: a string's value, raw text for
-        /// numbers/objects/arrays, "True"/"False" (capitalized) for booleans, "" for JSON null. Missing gives null.
-        /// Kept for id fields that legacy code rendered this way.
-        /// </summary>
-        public static string? GetStringOrToString(this JsonElement element, string prop)
-        {
-            if (!element.TryGetPropertySafe(prop, out JsonElement v))
-            {
-                return null;
-            }
-
-            return v.ValueKind == JsonValueKind.String ? v.GetString() : v.ToString();
-        }
-
-        /// <summary><see cref="GetStringOrToString"/> with missing giving <see cref="string.Empty"/>.</summary>
-        public static string GetToStringOrEmpty(this JsonElement element, string prop)
-        {
-            string? value = element.GetStringOrToString(prop);
-            if (value != null)
-            {
-                return value;
-            }
-            return string.Empty;
-        }
-
-        /// <summary>
-        /// The first of <paramref name="props"/> whose <see cref="GetStringOrNull"/> value is not blank, returned
-        /// UNtrimmed; null when none.
-        /// </summary>
-        public static string? GetFirstNonBlankStringOrNull(this JsonElement element, params string[]? props)
-        {
-            if (props == null)
-            {
-                return null;
-            }
-
-            foreach (string prop in props)
-            {
-                string? s = element.GetStringOrNull(prop);
-                if (!string.IsNullOrWhiteSpace(s))
-                {
-                    return s;
-                }
-            }
-
-            return null;
-        }
-
-        // ------------------------------------------------------------------ strings (value level)
-
-        /// <summary>A string's value; null/Undefined give null; any other kind gives its raw JSON text.</summary>
-        public static string? AsStringOrRawTextOrNull(this JsonElement value)
-        {
-            switch (value.ValueKind)
-            {
-                case JsonValueKind.String:
-                    return value.GetString();
-                case JsonValueKind.Null:
-                case JsonValueKind.Undefined:
-                    return null;
-                default:
-                    return value.GetRawText();
-            }
-        }
-
-        /// <summary>A string's value (null-safe to ""), else <see cref="JsonElement.ToString"/> (JSON null and Undefined give "", booleans "True"/"False").</summary>
-        public static string AsStringOrToString(this JsonElement value)
-        {
-            if (value.ValueKind == JsonValueKind.String)
-            {
-                string? text = value.GetString();
-                if (text != null)
-                {
-                    return text;
-                }
-                return string.Empty;
-            }
-            return value.ToString();
-        }
-
-        /// <summary>Raw JSON text (a string comes back QUOTED), or null for Undefined or JSON null.</summary>
-        public static string? RawTextOrNull(this JsonElement value) =>
-            value.ValueKind != JsonValueKind.Undefined && value.ValueKind != JsonValueKind.Null
-                ? value.GetRawText()
-                : null;
-
-        /// <summary>Raw JSON text (a string comes back QUOTED), or null when no value, Undefined or JSON null.</summary>
-        public static string? RawTextOrNull(this JsonElement? value) =>
-            value.HasValue ? value.Value.RawTextOrNull() : null;
-
-        // ------------------------------------------------------------------ booleans
-
-        /// <summary>JSON true/false; anything else (missing, "true", 1, null) gives <paramref name="def"/>.</summary>
-        public static bool GetBoolOrDefault(this JsonElement element, string prop, bool def = false)
-        {
-            if (!element.TryGetPropertySafe(prop, out JsonElement v))
-            {
-                return def;
-            }
-
-            switch (v.ValueKind)
-            {
-                case JsonValueKind.True:
-                    return true;
-                case JsonValueKind.False:
-                    return false;
-                default:
-                    return def;
-            }
-        }
-
-        /// <summary>JSON true/false; anything else gives null.</summary>
-        public static bool? GetBoolOrNull(this JsonElement element, string prop)
-        {
-            if (!element.TryGetPropertySafe(prop, out JsonElement v))
-            {
-                return null;
-            }
-
-            switch (v.ValueKind)
-            {
-                case JsonValueKind.True:
-                    return true;
-                case JsonValueKind.False:
-                    return false;
-                default:
-                    return null;
             }
         }
 
@@ -520,62 +161,169 @@ namespace AnointedAutomation.Serialization.Json
             }
         }
 
-        // ------------------------------------------------------------------ integers
+        // ------------------------------------------------------------------ booleans
 
-        /// <summary>A JSON number representable as <see cref="int"/>; otherwise null (1.5, out of range, strings).</summary>
-        public static int? GetIntOrNull(this JsonElement element, string prop) =>
-            element.TryGetPropertySafe(prop, out JsonElement v)
-                && v.ValueKind == JsonValueKind.Number
-                && v.TryGetInt32(out int n)
-                ? n
-                : (int?)null;
-
-        /// <summary><see cref="GetIntOrNull"/> or <paramref name="def"/>.</summary>
-        public static int GetIntOrDefault(this JsonElement element, string prop, int def)
+        /// <summary>JSON true/false; anything else (missing, "true", 1, null) gives <paramref name="def"/>.</summary>
+        public static bool GetBoolOrDefault(this JsonElement element, string prop, bool def = false)
         {
-            int? value = element.GetIntOrNull(prop);
-            if (value != null)
+            if (!element.TryGetPropertySafe(prop, out JsonElement v))
             {
-                return value.Value;
+                return def;
             }
-            return def;
+
+            switch (v.ValueKind)
+            {
+                case JsonValueKind.True:
+                    return true;
+                case JsonValueKind.False:
+                    return false;
+                default:
+                    return def;
+            }
         }
 
-        /// <summary>
-        /// A JSON number, or a string parsed with <see cref="NumberStyles.Integer"/> invariant, that fits <see cref="int"/>;
-        /// otherwise null.
-        /// </summary>
-        public static int? GetIntCoercedOrNull(this JsonElement element, string prop)
+        /// <summary>JSON true/false; anything else gives null.</summary>
+        public static bool? GetBoolOrNull(this JsonElement element, string prop)
         {
             if (!element.TryGetPropertySafe(prop, out JsonElement v))
             {
                 return null;
             }
 
-            if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int n))
+            switch (v.ValueKind)
             {
-                return n;
+                case JsonValueKind.True:
+                    return true;
+                case JsonValueKind.False:
+                    return false;
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// A JSON number representable as decimal, or a string parsed with <paramref name="styles"/> invariant
+        /// (default <see cref="NumberStyles.Number"/>: whitespace, sign, decimal point, thousands; pass
+        /// <see cref="NumberStyles.Any"/> to also allow currency symbols, parentheses and exponents). Otherwise null.
+        /// </summary>
+        public static decimal? GetDecimalCoercedOrNull(this JsonElement element, string prop, NumberStyles styles = NumberStyles.Number)
+        {
+            if (!element.TryGetPropertySafe(prop, out JsonElement v))
+            {
+                return null;
+            }
+
+            if (v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out decimal d))
+            {
+                return d;
             }
 
             if (v.ValueKind == JsonValueKind.String
-                && int.TryParse(v.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int s))
+                && decimal.TryParse(v.GetString(), styles, CultureInfo.InvariantCulture, out decimal sd))
             {
-                return s;
+                return sd;
             }
 
             return null;
         }
 
-        /// <summary>
-        /// A JSON number that is an exact integer in <see cref="long"/> range (no precision loss above 2^53); otherwise
-        /// null. Strings give null.
-        /// </summary>
-        public static long? GetInt64OrNull(this JsonElement element, string prop) =>
+        // ------------------------------------------------------------------ decimal
+
+        /// <summary>A JSON number representable as <see cref="decimal"/>; otherwise null. Strings give null.</summary>
+        public static decimal? GetDecimalOrNull(this JsonElement element, string prop) =>
             element.TryGetPropertySafe(prop, out JsonElement v)
                 && v.ValueKind == JsonValueKind.Number
-                && v.TryGetInt64(out long n)
-                ? n
-                : (long?)null;
+                && v.TryGetDecimal(out decimal d)
+                ? d
+                : (decimal?)null;
+
+        /// <summary><see cref="GetDoubleCoercedOrNull"/> or <paramref name="fallback"/> (JS <c>parseFloat(x) || 0</c> style when 0).</summary>
+        public static double GetDoubleCoercedOr(this JsonElement element, string prop, double fallback = 0, NumberStyles styles = NumberStyles.Float)
+        {
+            double? value = element.GetDoubleCoercedOrNull(prop, styles);
+            if (value != null)
+            {
+                return value.Value;
+            }
+            return fallback;
+        }
+
+        /// <summary>
+        /// A JSON number, or a numeric string parsed with <paramref name="styles"/> invariant (default
+        /// <see cref="NumberStyles.Float"/>: whitespace, sign, decimal point, exponent; no thousands). Otherwise null.
+        /// Note: the strings "NaN"/"Infinity" parse under Float.
+        /// </summary>
+        public static double? GetDoubleCoercedOrNull(this JsonElement element, string prop, NumberStyles styles = NumberStyles.Float)
+        {
+            if (!element.TryGetPropertySafe(prop, out JsonElement v))
+            {
+                return null;
+            }
+
+            if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out double d))
+            {
+                return d;
+            }
+
+            if (v.ValueKind == JsonValueKind.String
+                && double.TryParse(v.GetString(), styles, CultureInfo.InvariantCulture, out double sd))
+            {
+                return sd;
+            }
+
+            return null;
+        }
+
+        /// <summary><see cref="GetDoubleOrNull"/> or <paramref name="fallback"/>.</summary>
+        public static double GetDoubleOr(this JsonElement element, string prop, double fallback)
+        {
+            double? value = element.GetDoubleOrNull(prop);
+            if (value != null)
+            {
+                return value.Value;
+            }
+            return fallback;
+        }
+
+        /// <summary>A JSON number as double (strings give null); otherwise null.</summary>
+        public static double? GetDoubleOrNull(this JsonElement element, string prop) =>
+            element.TryGetPropertySafe(prop, out JsonElement v)
+                && v.ValueKind == JsonValueKind.Number
+                && v.TryGetDouble(out double d)
+                ? d
+                : (double?)null;
+
+        /// <summary>
+        /// The child at <paramref name="prop"/> (any kind), or default (Undefined) when the receiver is not an object
+        /// or the property is absent. Chainable: every reader here tolerates Undefined.
+        /// </summary>
+        public static JsonElement GetElementOrDefault(this JsonElement element, string prop) =>
+            element.ValueKind == JsonValueKind.Object && element.TryGetProperty(prop, out JsonElement v)
+                ? v
+                : default;
+
+        /// <summary>
+        /// The first of <paramref name="props"/> whose <see cref="GetStringOrNull"/> value is not blank, returned
+        /// UNtrimmed; null when none.
+        /// </summary>
+        public static string? GetFirstNonBlankStringOrNull(this JsonElement element, params string[]? props)
+        {
+            if (props == null)
+            {
+                return null;
+            }
+
+            foreach (string prop in props)
+            {
+                string? s = element.GetStringOrNull(prop);
+                if (!string.IsNullOrWhiteSpace(s))
+                {
+                    return s;
+                }
+            }
+
+            return null;
+        }
 
         /// <summary>
         /// A JSON integer number, or a string parsed with <see cref="NumberStyles.Integer"/> under the invariant culture
@@ -634,172 +382,262 @@ namespace AnointedAutomation.Serialization.Json
         }
 
         /// <summary>
-        /// JavaScript <c>parseInt(s, 10)</c> for longs: skip leading whitespace, optional '+'/'-', then the run of ASCII
-        /// digits; trailing junk ignored ("12abc" gives 12). Null when there are no digits or the value overflows.
+        /// A JSON number that is an exact integer in <see cref="long"/> range (no precision loss above 2^53); otherwise
+        /// null. Strings give null.
         /// </summary>
-        public static long? ParseIntLeading(string? text)
-        {
-            if (string.IsNullOrEmpty(text))
-            {
-                return null;
-            }
-
-            int i = 0;
-            while (i < text.Length && char.IsWhiteSpace(text[i]))
-            {
-                i++;
-            }
-
-            int start = i;
-            if (i < text.Length && (text[i] == '+' || text[i] == '-'))
-            {
-                i++;
-            }
-
-            int digitsStart = i;
-            while (i < text.Length && text[i] >= '0' && text[i] <= '9')
-            {
-                i++;
-            }
-
-            if (i == digitsStart)
-            {
-                return null;
-            }
-
-            return long.TryParse(text.Substring(start, i - start), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long parsed)
-                ? parsed
+        public static long? GetInt64OrNull(this JsonElement element, string prop) =>
+            element.TryGetPropertySafe(prop, out JsonElement v)
+                && v.ValueKind == JsonValueKind.Number
+                && v.TryGetInt64(out long n)
+                ? n
                 : (long?)null;
-        }
-
-        // ------------------------------------------------------------------ floating point
 
         /// <summary>
-        /// Value-level lenient double: a JSON number, or a string parsed with <see cref="NumberStyles.Float"/> invariant.
-        /// False with <paramref name="result"/> = 0 otherwise.
+        /// A JSON number, or a string parsed with <see cref="NumberStyles.Integer"/> invariant, that fits <see cref="int"/>;
+        /// otherwise null.
         /// </summary>
-        public static bool TryGetDoubleLenient(this JsonElement value, out double result)
-        {
-            if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out result))
-            {
-                return true;
-            }
-
-            if (value.ValueKind == JsonValueKind.String
-                && double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out result))
-            {
-                return true;
-            }
-
-            result = 0;
-            return false;
-        }
-
-        /// <summary>
-        /// A JSON number, or a numeric string parsed with <paramref name="styles"/> invariant (default
-        /// <see cref="NumberStyles.Float"/>: whitespace, sign, decimal point, exponent; no thousands). Otherwise null.
-        /// Note: the strings "NaN"/"Infinity" parse under Float.
-        /// </summary>
-        public static double? GetDoubleCoercedOrNull(this JsonElement element, string prop, NumberStyles styles = NumberStyles.Float)
+        public static int? GetIntCoercedOrNull(this JsonElement element, string prop)
         {
             if (!element.TryGetPropertySafe(prop, out JsonElement v))
             {
                 return null;
             }
 
-            if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out double d))
+            if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int n))
             {
-                return d;
+                return n;
             }
 
             if (v.ValueKind == JsonValueKind.String
-                && double.TryParse(v.GetString(), styles, CultureInfo.InvariantCulture, out double sd))
+                && int.TryParse(v.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int s))
             {
-                return sd;
+                return s;
             }
 
             return null;
         }
 
-        /// <summary><see cref="GetDoubleCoercedOrNull"/> or <paramref name="fallback"/> (JS <c>parseFloat(x) || 0</c> style when 0).</summary>
-        public static double GetDoubleCoercedOr(this JsonElement element, string prop, double fallback = 0, NumberStyles styles = NumberStyles.Float)
+        /// <summary><see cref="GetIntOrNull"/> or <paramref name="def"/>.</summary>
+        public static int GetIntOrDefault(this JsonElement element, string prop, int def)
         {
-            double? value = element.GetDoubleCoercedOrNull(prop, styles);
+            int? value = element.GetIntOrNull(prop);
             if (value != null)
             {
                 return value.Value;
             }
-            return fallback;
+            return def;
         }
 
-        /// <summary>A JSON number as double (strings give null); otherwise null.</summary>
-        public static double? GetDoubleOrNull(this JsonElement element, string prop) =>
+        // ------------------------------------------------------------------ integers
+
+        /// <summary>A JSON number representable as <see cref="int"/>; otherwise null (1.5, out of range, strings).</summary>
+        public static int? GetIntOrNull(this JsonElement element, string prop) =>
             element.TryGetPropertySafe(prop, out JsonElement v)
                 && v.ValueKind == JsonValueKind.Number
-                && v.TryGetDouble(out double d)
-                ? d
-                : (double?)null;
+                && v.TryGetInt32(out int n)
+                ? n
+                : (int?)null;
 
-        /// <summary><see cref="GetDoubleOrNull"/> or <paramref name="fallback"/>.</summary>
-        public static double GetDoubleOr(this JsonElement element, string prop, double fallback)
+        /// <summary><see cref="GetStringOrNull"/> with null/empty/whitespace-only collapsed to null. The value is NOT trimmed.</summary>
+        public static string? GetNonBlankStringOrNull(this JsonElement element, string prop)
         {
-            double? value = element.GetDoubleOrNull(prop);
-            if (value != null)
-            {
-                return value.Value;
-            }
-            return fallback;
+            string? s = element.GetStringOrNull(prop);
+            return string.IsNullOrWhiteSpace(s) ? null : s;
         }
-
-        // ------------------------------------------------------------------ decimal
-
-        /// <summary>A JSON number representable as <see cref="decimal"/>; otherwise null. Strings give null.</summary>
-        public static decimal? GetDecimalOrNull(this JsonElement element, string prop) =>
-            element.TryGetPropertySafe(prop, out JsonElement v)
-                && v.ValueKind == JsonValueKind.Number
-                && v.TryGetDecimal(out decimal d)
-                ? d
-                : (decimal?)null;
 
         /// <summary>
-        /// A JSON number representable as decimal, or a string parsed with <paramref name="styles"/> invariant
-        /// (default <see cref="NumberStyles.Number"/>: whitespace, sign, decimal point, thousands; pass
-        /// <see cref="NumberStyles.Any"/> to also allow currency symbols, parentheses and exponents). Otherwise null.
+        /// Like <see cref="GetStringOrNumberStringOrNull"/> but a blank (null/empty/whitespace) string gives null. Untrimmed.
         /// </summary>
-        public static decimal? GetDecimalCoercedOrNull(this JsonElement element, string prop, NumberStyles styles = NumberStyles.Number)
+        public static string? GetNonBlankStringOrNumberStringOrNull(this JsonElement element, string prop)
         {
             if (!element.TryGetPropertySafe(prop, out JsonElement v))
             {
                 return null;
             }
 
-            if (v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out decimal d))
+            if (v.ValueKind == JsonValueKind.Number)
             {
-                return d;
+                return v.GetRawText();
             }
 
-            if (v.ValueKind == JsonValueKind.String
-                && decimal.TryParse(v.GetString(), styles, CultureInfo.InvariantCulture, out decimal sd))
+            if (v.ValueKind == JsonValueKind.String)
             {
-                return sd;
+                string? s = v.GetString();
+                return string.IsNullOrWhiteSpace(s) ? null : s;
             }
 
             return null;
         }
 
-        // ------------------------------------------------------------------ dates
+        /// <summary><see cref="GetStringOrNull"/> with "" collapsed to null. Whitespace-only is KEPT (no trim).</summary>
+        public static string? GetNonEmptyStringOrNull(this JsonElement element, string prop)
+        {
+            string? s = element.GetStringOrNull(prop);
+            return string.IsNullOrEmpty(s) ? null : s;
+        }
+
+        /// <summary>Walks <paramref name="path"/> with <see cref="GetElementOrDefault"/>; default on any miss.</summary>
+        public static JsonElement GetPathOrDefault(this JsonElement element, params string[]? path)
+        {
+            JsonElement current = element;
+            if (path == null)
+            {
+                return current;
+            }
+
+            foreach (string segment in path)
+            {
+                current = current.GetElementOrDefault(segment);
+            }
+
+            return current;
+        }
 
         /// <summary>
-        /// A JSON string parsed as a UTC date: invariant culture, <see cref="DateTimeStyles.AdjustToUniversal"/> |
-        /// <see cref="DateTimeStyles.AssumeUniversal"/> (an offset is converted; no zone means UTC). Kind is Utc. Otherwise null.
+        /// Scalar text: a string (with "" collapsed to null; whitespace kept), a number or boolean as raw JSON text
+        /// ("12", "true"). Null, object, array and missing give null.
         /// </summary>
-        public static DateTime? GetUtcDateTimeOrNull(this JsonElement element, string prop)
+        public static string? GetScalarTextOrNull(this JsonElement element, string prop)
         {
-            string? raw = element.GetStringOrNull(prop);
-            return raw != null
-                && DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime d)
-                ? d
-                : (DateTime?)null;
+            if (!element.TryGetPropertySafe(prop, out JsonElement v))
+            {
+                return null;
+            }
+
+            switch (v.ValueKind)
+            {
+                case JsonValueKind.String:
+                    string? s = v.GetString();
+                    return string.IsNullOrEmpty(s) ? null : s;
+                case JsonValueKind.Number:
+                case JsonValueKind.True:
+                case JsonValueKind.False:
+                    return v.GetRawText();
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>The JSON-string members of array <paramref name="prop"/>; non-strings skipped; empty list on miss.</summary>
+        public static List<string> GetStringArray(this JsonElement element, string prop)
+        {
+            List<string> result = new List<string>();
+            if (element.TryGetArray(prop, out JsonElement arr))
+            {
+                foreach (JsonElement e in arr.EnumerateArray())
+                {
+                    string? text = e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+                    if (text != null)
+                    {
+                        result.Add(text);
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary><see cref="GetStringOrNull"/> or <see cref="string.Empty"/>.</summary>
+        public static string GetStringOrEmpty(this JsonElement element, string prop)
+        {
+            string? value = element.GetStringOrNull(prop);
+            if (value != null)
+            {
+                return value;
+            }
+            return string.Empty;
+        }
+
+        // ------------------------------------------------------------------ strings (property level)
+
+        /// <summary>The value when <paramref name="prop"/> is a JSON string (untrimmed, "" kept); otherwise null.</summary>
+        public static string? GetStringOrNull(this JsonElement element, string prop) =>
+            element.ValueKind == JsonValueKind.Object
+                && element.TryGetProperty(prop, out JsonElement v)
+                && v.ValueKind == JsonValueKind.String
+                ? v.GetString()
+                : null;
+
+        /// <summary><see cref="GetStringOrNumberStringOrNull"/> or <see cref="string.Empty"/>.</summary>
+        public static string GetStringOrNumberStringOrEmpty(this JsonElement element, string prop)
+        {
+            string? value = element.GetStringOrNumberStringOrNull(prop);
+            if (value != null)
+            {
+                return value;
+            }
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// String value, or a JSON number's raw text verbatim ("12", "1.50", "1e3"). Bool/null/object/array give null.
+        /// </summary>
+        public static string? GetStringOrNumberStringOrNull(this JsonElement element, string prop)
+        {
+            if (!element.TryGetPropertySafe(prop, out JsonElement v))
+            {
+                return null;
+            }
+
+            if (v.ValueKind == JsonValueKind.String)
+            {
+                return v.GetString();
+            }
+
+            return v.ValueKind == JsonValueKind.Number ? v.GetRawText() : null;
+        }
+
+        /// <summary>
+        /// String value; JSON null or missing gives null; ANY other kind gives its raw JSON text
+        /// (numbers verbatim, <c>true</c>/<c>false</c> lower-case, objects and arrays as JSON).
+        /// </summary>
+        public static string? GetStringOrRawTextOrNull(this JsonElement element, string prop)
+        {
+            if (!element.TryGetPropertySafe(prop, out JsonElement v))
+            {
+                return null;
+            }
+
+            return v.AsStringOrRawTextOrNull();
+        }
+
+        /// <summary>
+        /// .NET <see cref="JsonElement.ToString"/> rendering of a PRESENT property: a string's value, raw text for
+        /// numbers/objects/arrays, "True"/"False" (capitalized) for booleans, "" for JSON null. Missing gives null.
+        /// Kept for id fields that legacy code rendered this way.
+        /// </summary>
+        public static string? GetStringOrToString(this JsonElement element, string prop)
+        {
+            if (!element.TryGetPropertySafe(prop, out JsonElement v))
+            {
+                return null;
+            }
+
+            return v.ValueKind == JsonValueKind.String ? v.GetString() : v.ToString();
+        }
+
+        /// <summary><see cref="GetStringOrToString"/> with missing giving <see cref="string.Empty"/>.</summary>
+        public static string GetToStringOrEmpty(this JsonElement element, string prop)
+        {
+            string? value = element.GetStringOrToString(prop);
+            if (value != null)
+            {
+                return value;
+            }
+            return string.Empty;
+        }
+
+        /// <summary><see cref="GetStringOrNull"/> trimmed, with an empty result collapsed to null.</summary>
+        public static string? GetTrimmedStringOrNull(this JsonElement element, string prop)
+        {
+            string? s = element.GetStringOrNull(prop);
+            if (s == null)
+            {
+                return null;
+            }
+
+            s = s.Trim();
+            return s.Length == 0 ? null : s;
         }
 
         /// <summary>
@@ -827,6 +665,172 @@ namespace AnointedAutomation.Serialization.Json
 
             return null;
         }
+
+        // ------------------------------------------------------------------ dates
+
+        /// <summary>
+        /// A JSON string parsed as a UTC date: invariant culture, <see cref="DateTimeStyles.AdjustToUniversal"/> |
+        /// <see cref="DateTimeStyles.AssumeUniversal"/> (an offset is converted; no zone means UTC). Kind is Utc. Otherwise null.
+        /// </summary>
+        public static DateTime? GetUtcDateTimeOrNull(this JsonElement element, string prop)
+        {
+            string? raw = element.GetStringOrNull(prop);
+            return raw != null
+                && DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime d)
+                ? d
+                : (DateTime?)null;
+        }
+
+        /// <summary>True when the receiver is an object and carries <paramref name="prop"/> (a present JSON null counts).</summary>
+        public static bool HasProperty(this JsonElement element, string prop) =>
+            element.ValueKind == JsonValueKind.Object
+            && element.TryGetProperty(prop, out JsonElement v)
+            && v.ValueKind != JsonValueKind.Undefined;
+
+        /// <summary>
+        /// JavaScript <c>parseInt(s, 10)</c> for longs: skip leading whitespace, optional '+'/'-', then the run of ASCII
+        /// digits; trailing junk ignored ("12abc" gives 12). Null when there are no digits or the value overflows.
+        /// </summary>
+        public static long? ParseIntLeading(string? text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+
+            int i = 0;
+            while (i < text.Length && char.IsWhiteSpace(text[i]))
+            {
+                i++;
+            }
+
+            int start = i;
+            if (i < text.Length && IsSign(text[i]))
+            {
+                i++;
+            }
+
+            int digitsStart = i;
+            while (i < text.Length && char.IsAsciiDigit(text[i]))
+            {
+                i++;
+            }
+
+            if (i == digitsStart)
+            {
+                return null;
+            }
+
+            return long.TryParse(text.Substring(start, i - start), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long parsed)
+                ? parsed
+                : (long?)null;
+        }
+
+        /// <summary>Raw JSON text (a string comes back QUOTED), or null for Undefined or JSON null.</summary>
+        public static string? RawTextOrNull(this JsonElement value) =>
+            value.ValueKind != JsonValueKind.Undefined && value.ValueKind != JsonValueKind.Null
+                ? value.GetRawText()
+                : null;
+
+        /// <summary>Raw JSON text (a string comes back QUOTED), or null when no value, Undefined or JSON null.</summary>
+        public static string? RawTextOrNull(this JsonElement? value) =>
+            value.HasValue ? value.Value.RawTextOrNull() : null;
+
+        /// <summary>Gets <paramref name="prop"/> when it is a JSON array; otherwise false with default.</summary>
+        public static bool TryGetArray(this JsonElement element, string prop, out JsonElement array)
+        {
+            if (element.ValueKind == JsonValueKind.Object
+                && element.TryGetProperty(prop, out JsonElement v)
+                && v.ValueKind == JsonValueKind.Array)
+            {
+                array = v;
+                return true;
+            }
+
+            array = default;
+            return false;
+        }
+
+        // ------------------------------------------------------------------ floating point
+
+        /// <summary>
+        /// Value-level lenient double: a JSON number, or a string parsed with <see cref="NumberStyles.Float"/> invariant.
+        /// False with <paramref name="result"/> = 0 otherwise.
+        /// </summary>
+        public static bool TryGetDoubleLenient(this JsonElement value, out double result)
+        {
+            if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out result))
+            {
+                return true;
+            }
+
+            if (value.ValueKind == JsonValueKind.String
+                && double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out result))
+            {
+                return true;
+            }
+
+            result = 0;
+            return false;
+        }
+
+        /// <summary>
+        /// Gets property <paramref name="prop"/> when present AND not JSON null. False with default otherwise.
+        /// </summary>
+        public static bool TryGetNonNull(this JsonElement element, string prop, out JsonElement value)
+        {
+            if (element.ValueKind == JsonValueKind.Object
+                && element.TryGetProperty(prop, out value)
+                && value.ValueKind != JsonValueKind.Null)
+            {
+                return true;
+            }
+
+            value = default;
+            return false;
+        }
+
+        /// <summary>
+        /// Like <see cref="TryGetPropertySafe"/> but matches the property name ignoring case (ordinal); the FIRST matching
+        /// property in document order wins. For payloads whose casing is not fixed (e.g. hybrid camel/Pascal wire).
+        /// </summary>
+        public static bool TryGetPropertyIgnoreCase(this JsonElement element, string prop, out JsonElement value)
+        {
+            if (element.ValueKind == JsonValueKind.Object)
+            {
+                using JsonElement.ObjectEnumerator properties = element.EnumerateObject();
+                while (properties.MoveNext())
+                {
+                    JsonProperty property = properties.Current;
+                    if (string.Equals(property.Name, prop, StringComparison.OrdinalIgnoreCase))
+                    {
+                        value = property.Value;
+                        return true;
+                    }
+                }
+            }
+
+            value = default;
+            return false;
+        }
+        // ------------------------------------------------------------------ core
+
+        /// <summary>
+        /// Gets property <paramref name="prop"/> when the receiver is an object and carries it (any kind, including
+        /// JSON null). False with <paramref name="value"/> = default otherwise. Never throws.
+        /// </summary>
+        public static bool TryGetPropertySafe(this JsonElement element, string prop, out JsonElement value)
+        {
+            if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(prop, out value))
+            {
+                return true;
+            }
+
+            value = default;
+            return false;
+        }
+
+        private static bool IsSign(char value) => value == '+' || value == '-';
 
         private static long? TruncateToInt64OrNull(double d)
         {

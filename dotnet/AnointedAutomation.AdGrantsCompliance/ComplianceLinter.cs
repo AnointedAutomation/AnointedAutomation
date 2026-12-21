@@ -8,7 +8,8 @@ namespace AnointedAutomation.AdGrantsCompliance
 {
     /// <summary>
     /// Runs every Google Ad Grants policy rule over one exported account and returns the findings. The rule order is
-    /// fixed (CTR, Quality Score, single-word keywords, geo-targeting, ad groups, ads, sitelinks, conversion tracking, an
+    /// fixed (the monthly CTR warning, the consecutive CTR error, Quality Score, single-word keywords, geo-targeting,
+    /// geo.missing, geo.broader-than-service-area, ad groups, ads, sitelinks, sitelinks.minimum, conversion tracking, an
     /// empty month, non-qualifying conversions), so two runs of the same snapshot give the same findings in the same
     /// order.
     /// </summary>
@@ -22,10 +23,7 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <exception cref="ArgumentException">A setting is outside its range, or a term list is null.</exception>
         public ComplianceLinter(ComplianceOptions options)
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(options);
             if (options.BrandTerms == null)
             {
                 throw new ArgumentException("The brand term list is not null.", nameof(options));
@@ -51,16 +49,21 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentException("The account creation date is a real date.", nameof(options));
             }
+            ValidateServiceArea(options);
 
             _rules = new AdGrantsRule[]
             {
-                new AccountCtrRule(options.minimumCtrPercent),
+                new CtrMonthlyBelowFiveRule(),
+                new CtrTwoConsecutiveMonthsRule(),
                 new QualityScoreRule(options.qualityScoreThreshold),
                 new SingleWordKeywordRule(options.BrandTerms, options.ApprovedMedicalTerms),
                 new GeoTargetingRule(),
+                new GeoMissingRule(),
+                new GeoServiceAreaRule(options.ServiceAreaLocations),
                 new AdGroupsPerCampaignRule(),
                 new AdsPerAdGroupRule(options.requireTwoAdsPerAdGroup, options.treatRsaAsSatisfying),
                 new SitelinkRule(options.minimumSitelinks),
+                new SitelinksMinimumRule(options.SitelinksPerCampaign),
                 new ConversionNoneRule(options.accountCreated),
                 new ConversionZeroMonthRule(clock, options.accountCreated),
                 new ConversionNonQualifyingRule(
@@ -94,6 +97,21 @@ namespace AnointedAutomation.AdGrantsCompliance
             }
 
             return new ComplianceReport(findings.AsReadOnly());
+        }
+
+        private static void ValidateServiceArea(ComplianceOptions options)
+        {
+            if (options.ServiceAreaLocations == null)
+            {
+                throw new ArgumentException("The service area location list is not null.", nameof(options));
+            }
+            for (int i = 0; i < options.ServiceAreaLocations.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(options.ServiceAreaLocations[i]))
+                {
+                    throw new ArgumentException("A service area location is not blank.", nameof(options));
+                }
+            }
         }
     }
 }

@@ -4,7 +4,7 @@
 using System;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -38,16 +38,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return true;
         }
 
-        private sealed class Resolved
-        {
-            internal Resolved(string? id)
-            {
-                Id = id;
-            }
-
-            internal string? Id { get; }
-        }
-
         /// <summary>
         /// Runs the hook. Null when no hook is set, the hook returns a blank id, or it throws (logged at Error, fail closed); a cancelled request rethrows. Cached per request.
         /// </summary>
@@ -74,32 +64,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return id;
         }
 
-        private static async Task<string?> RunHookAsync(Func<HttpContext, Task<string?>> hook, HttpContext context, string? ip, string source)
-        {
-            string? id;
-            try
-            {
-                id = await hook(context);
-            }
-            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
-            {
-                // The client went away: not a hook failure, so it is neither logged as one nor cached as untrusted.
-                throw;
-            }
-            catch (Exception ex)
-            {
-                IPBlacklistMiddleware.AddLog(LogMessage.Error(
-                    source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context)
-                    + "; treating the caller as untrusted.", ex));
-                return null;
-            }
-            if (string.IsNullOrWhiteSpace(id))
-            {
-                return null;
-            }
-            return id;
-        }
-
         /// <summary>
         /// Runs the hook registered on <see cref="BotDefenseOptions"/> in the request's services. Null when BotDefense options are
         /// not registered (no hook), or as <see cref="ResolveAsync(Func{HttpContext, Task{string}}, HttpContext, string, string)"/>.
@@ -116,6 +80,42 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 return Task.FromResult<string?>(null);
             }
             return ResolveAsync(options.Value.TrustedCaller, context, ip, source);
+        }
+
+        private static async Task<string?> RunHookAsync(Func<HttpContext, Task<string?>> hook, HttpContext context, string? ip, string source)
+        {
+            string? id;
+            try
+            {
+                id = await hook(context);
+            }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                // The client went away: not a hook failure, so it is neither logged as one nor cached as untrusted.
+                throw;
+            }
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Error(
+                    source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context)
+                    + "; treating the caller as untrusted.", ex));
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                return null;
+            }
+            return id;
+        }
+
+        private sealed class Resolved
+        {
+            internal Resolved(string? id)
+            {
+                Id = id;
+            }
+
+            internal string? Id { get; }
         }
     }
 }

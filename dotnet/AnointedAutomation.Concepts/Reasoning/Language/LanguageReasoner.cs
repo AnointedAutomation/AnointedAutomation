@@ -19,20 +19,17 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
     /// </summary>
     public sealed class LanguageReasoner : IReasoner
     {
-        private readonly ILanguageModel model;
-        private readonly InterpretationParser parser;
         private readonly TimeProvider clock;
+        private readonly ILanguageModel model;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="LanguageReasoner"/> class.
         /// </summary>
         /// <param name="model">The model port; required, there is no default model.</param>
-        /// <param name="parser">The strict reply parser.</param>
         /// <param name="clock">Stamps each answer's provenance.</param>
-        public LanguageReasoner(ILanguageModel model, InterpretationParser parser, TimeProvider clock)
+        public LanguageReasoner(ILanguageModel model, TimeProvider clock)
         {
             this.model = ReasoningGuard.NotNull(model, nameof(model));
-            this.parser = ReasoningGuard.NotNull(parser, nameof(parser));
             this.clock = ReasoningGuard.NotNull(clock, nameof(clock));
         }
 
@@ -54,14 +51,22 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         /// <param name="query">The query.</param>
         /// <param name="cancellationToken">Cancels the model call.</param>
         /// <returns>The answer and its interpretation.</returns>
-        /// <exception cref="InterpretationRejected">The model reply was invalid (already logged in full).</exception>
+        /// <exception cref="InterpretationRejectedException">The model reply was invalid (already logged in full).</exception>
         public async Task<LanguageResult> Interpret(Query query, CancellationToken cancellationToken)
         {
             ReasoningGuard.NotNull(query, nameof(query));
             ComposedPrompt prompt = PromptComposer.Compose(query);
             string reply = await model.Complete(prompt.Text, cancellationToken).ConfigureAwait(false);
-            Interpretation interpretation = parser.Parse(reply, prompt.Id, model.Name);
+            Interpretation interpretation = InterpretationParser.Parse(reply, prompt.Id, model.Name);
             return new LanguageResult(Build(query, prompt, interpretation), interpretation);
+        }
+
+        private static void AddOnce(List<ConceptRef> list, ConceptRef concept)
+        {
+            if (!list.Contains(concept))
+            {
+                list.Add(concept);
+            }
         }
 
         private Answer Build(Query query, ComposedPrompt prompt, Interpretation interpretation)
@@ -103,14 +108,6 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
                 classification,
                 new Justification(steps, interpretation.Scripture, new List<Assertion>(), interpretation.Explanation),
                 new Provenance(AnswerSource.Language, model.Name, clock.GetUtcNow(), VerificationStatus.Unverified, prompt.Id));
-        }
-
-        private static void AddOnce(List<ConceptRef> list, ConceptRef concept)
-        {
-            if (!list.Contains(concept))
-            {
-                list.Add(concept);
-            }
         }
     }
 }

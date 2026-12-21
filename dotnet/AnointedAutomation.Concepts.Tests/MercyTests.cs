@@ -10,23 +10,6 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class MercyTests
     {
-        [Fact]
-        public void Mercy_IsNamed()
-        {
-            Mercy mercy = new Mercy();
-
-            Assert.Equal("Mercy", mercy.Name);
-        }
-
-        [Fact]
-        public void Pardon_ReadsFullyCoherent_ToMercy()
-        {
-            // "While we were still sinners, Christ died for us." (Romans 5:8); the guilty spared.
-            Mercy mercy = new Mercy();
-            Act act = new Act("the guilty pardoned", VirtueCatalog.Concept(VirtueId.Pardon));
-
-            Assert.Equal(1.0, mercy.Read(act));
-        }
 
         [Fact]
         public void Compassion_ReadsFullyCoherent_ToMercy()
@@ -46,6 +29,23 @@ namespace AnointedAutomation.Concepts.Tests
             Act act = new Act("crushing the contrite", new Condemnation());
 
             Assert.Equal(0.0, mercy.Read(act));
+        }
+        [Fact]
+        public void Mercy_IsNamed()
+        {
+            Mercy mercy = new Mercy();
+
+            Assert.Equal("Mercy", mercy.Name);
+        }
+
+        [Fact]
+        public void Pardon_ReadsFullyCoherent_ToMercy()
+        {
+            // "While we were still sinners, Christ died for us." (Romans 5:8); the guilty spared.
+            Mercy mercy = new Mercy();
+            Act act = new Act("the guilty pardoned", VirtueCatalog.Concept(VirtueId.Pardon));
+
+            Assert.Equal(1.0, mercy.Read(act));
         }
     }
 }

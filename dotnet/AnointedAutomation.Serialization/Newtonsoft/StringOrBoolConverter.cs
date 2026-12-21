@@ -21,6 +21,25 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             return objectType == typeof(bool) || objectType == typeof(bool?);
         }
 
+        /// <summary>
+        /// Parses a claim value that may be "true"/"false" (any case). Returns null for null, empty or any
+        /// other text, so an unexpected value is recorded as unknown rather than guessed.
+        /// </summary>
+        public static bool? Parse(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            if (bool.TryParse(value.Trim(), out bool parsed))
+            {
+                return parsed;
+            }
+
+            return null;
+        }
+
         /// <inheritdoc />
         public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
         {
@@ -47,25 +66,6 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             }
 
             writer.WriteValue((bool)value);
-        }
-
-        /// <summary>
-        /// Parses a claim value that may be "true"/"false" (any case). Returns null for null, empty or any
-        /// other text, so an unexpected value is recorded as unknown rather than guessed.
-        /// </summary>
-        public static bool? Parse(string? value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return null;
-            }
-
-            if (bool.TryParse(value.Trim(), out bool parsed))
-            {
-                return parsed;
-            }
-
-            return null;
         }
     }
 }

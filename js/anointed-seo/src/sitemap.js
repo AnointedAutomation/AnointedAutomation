@@ -2,6 +2,7 @@
 
 import { gzipSync } from "node:zlib";
 import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
+import { isAbsoluteHttpUrl as isHttpUrl } from "./url.js";
 
 /**
  * Change frequency values, matching AnointedAutomation.SEO.Sitemaps.ChangeFrequency. "none" means the entry does not
@@ -521,16 +522,4 @@ function absoluteFrom(origin, value) {
     throw new TypeError("An agent resource needs a path or an absolute URL.");
   }
   return value.startsWith("/") ? `${origin}${value}` : `${origin}/${value}`;
-}
-
-function isHttpUrl(value) {
-  if (typeof value !== "string") {
-    return false;
-  }
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
 }
