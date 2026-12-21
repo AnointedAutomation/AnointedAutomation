@@ -529,10 +529,43 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Extracts the actual method name from async state machine types
+        /// Extracts the actual method name from an async state machine generated type, or null when this is not one.
+        /// Compiler-generated type name format: Namespace.Class+MethodName_d__NN.
         /// </summary>
-        /// <param name="stackTrace">The stack trace to analyze</param>
-        /// <returns>The formatted method name</returns>
+        /// <param name="declaringTypeName">The declaring type name of the candidate method.</param>
+        /// <param name="methodName">The method name of the candidate method.</param>
+        /// <returns>The extracted method name, or null when this is not an async state machine.</returns>
+        private static string? AsyncStateMachineMethodName(string declaringTypeName, string methodName)
+        {
+            if (!string.Equals(methodName, "MoveNext", StringComparison.Ordinal))
+            {
+                return null;
+            }
+            if (!declaringTypeName.Contains("+<"))
+            {
+                return null;
+            }
+            if (!declaringTypeName.Contains(">d"))
+            {
+                return null;
+            }
+            int startIndex = declaringTypeName.IndexOf("+<") + 2;
+            int endIndex = declaringTypeName.IndexOf(">d", startIndex);
+            if (startIndex <= 1 || endIndex <= startIndex)
+            {
+                return null;
+            }
+            string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
+            // Get the actual class name (before the +)
+            string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
+            return $"{actualClassName}.{actualMethodName}";
+        }
+
+        /// <summary>
+        /// Extracts the calling method name from a stack trace, skipping framework frames and LogMessage internals.
+        /// </summary>
+        /// <param name="stackTrace">The stack trace to analyze.</param>
+        /// <returns>The formatted method name, or a description of the unresolved caller.</returns>
         private static string GetMethodNameFromStackTrace(StackTrace stackTrace)
         {
             // Walk up the stack to find the first non-framework method
@@ -548,27 +581,16 @@ namespace AnointedAutomation.Optimization.Logging
                 string methodName = method.Name;
 
                 // Skip LogMessage constructors
-                if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal)) continue;
+                if (IsLogMessageConstructor(method)) continue;
 
-                // Check if this is an async state machine generated method
-                if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
+                string? asyncName = AsyncStateMachineMethodName(declaringTypeName, methodName);
+                if (asyncName != null)
                 {
-                    // Extract the actual method name from the compiler-generated type name
-                    // Format: Namespace.Class+<MethodName>d__XX
-                    int startIndex = declaringTypeName.IndexOf("+<") + 2;
-                    int endIndex = declaringTypeName.IndexOf(">d", startIndex);
-                    
-                    if (startIndex > 1 && endIndex > startIndex)
-                    {
-                        string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
-                        // Get the actual class name (before the +)
-                        string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
-                        return $"{actualClassName}.{actualMethodName}";
-                    }
+                    return asyncName;
                 }
 
                 // Check if this is a lambda or anonymous method  
-                if (methodName.Contains("<") && methodName.Contains(">"))
+                if (IsLambdaOrAnonymousMethod(methodName))
                 {
                     // This is a lambda/anonymous method, keep looking up the stack
                     continue;
@@ -592,6 +614,12 @@ namespace AnointedAutomation.Optimization.Logging
             // No frame could be resolved: say so with the facts we have instead of pretending to know the caller.
             return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
         }
+
+        private static bool IsLambdaOrAnonymousMethod(string methodName) =>
+            methodName.Contains("<") && methodName.Contains(">");
+
+        private static bool IsLogMessageConstructor(System.Reflection.MethodBase method) =>
+            method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal);
 
         /// <summary>
         /// Records the message in every active <see cref="LogStoreCapture"/> of this async flow, then hands it to the

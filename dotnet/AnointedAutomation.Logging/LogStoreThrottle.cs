@@ -199,7 +199,12 @@ namespace AnointedAutomation.Optimization.Logging
         private static LogStoreThrottleSummary Summarize(State state, DateTime now)
         {
             StringBuilder text = new StringBuilder();
-            text.Append(FormattableString.Invariant(
+            text.Append(
+#if NET10_0_OR_GREATER
+                string.Create(CultureInfo.InvariantCulture,
+#else
+                FormattableString.Invariant(
+#endif
                 $"[{state.Suppressed} similar {state.Level} entr(ies) suppressed by the log throttle between {state.WindowStart:u} and {now:u}] "));
             text.Append(state.Category).Append(": '").Append(Clip(state.Template, 300)).Append('\'');
             if (state.Samples.Count > 0)
@@ -222,25 +227,8 @@ namespace AnointedAutomation.Optimization.Logging
                     State state = pair.Value;
                     lock (state)
                     {
-                        if (state.Retired)
+                        if (TrySummarize(state, now, force, retireAll))
                         {
-                            continue;
-                        }
-                        bool windowOver = now - state.WindowStart >= _window;
-                        if (!windowOver && !force)
-                        {
-                            continue;
-                        }
-                        if (state.Suppressed > 0)
-                        {
-                            _ready.Enqueue(Summarize(state, now));
-                        }
-                        state.Suppressed = 0;
-                        state.Samples.Clear();
-                        if (windowOver || retireAll)
-                        {
-                            // Every pending count of this key was just summarized, so dropping it loses nothing.
-                            state.Retired = true;
                             finished.Add(pair.Key);
                         }
                     }
@@ -255,6 +243,36 @@ namespace AnointedAutomation.Optimization.Logging
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Summarizes one state's pending count and samples, clears them, and retires the state when its window is over.
+        /// </summary>
+        /// <returns>True when the state was retired and its key should be removed from the table.</returns>
+        private bool TrySummarize(State state, DateTime now, bool force, bool retireAll)
+        {
+            if (state.Retired)
+            {
+                return false;
+            }
+            bool windowOver = now - state.WindowStart >= _window;
+            if (!windowOver && !force)
+            {
+                return false;
+            }
+            if (state.Suppressed > 0)
+            {
+                _ready.Enqueue(Summarize(state, now));
+            }
+            state.Suppressed = 0;
+            state.Samples.Clear();
+            if (windowOver || retireAll)
+            {
+                // Every pending count of this key was just summarized, so dropping it loses nothing.
+                state.Retired = true;
+                return true;
+            }
+            return false;
         }
 
         private sealed class State

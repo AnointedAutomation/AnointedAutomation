@@ -20,6 +20,18 @@ namespace AnointedAutomation.Optimization.Logging
         private static bool _reporting;
 
         /// <summary>
+        /// True for process-corrupting exceptions that a logging pipeline cannot meaningfully recover from, so they
+        /// should be allowed to propagate rather than be swallowed.
+        /// </summary>
+        /// <param name="ex">The exception to classify.</param>
+        /// <returns>True for a process-corrupting exception.</returns>
+        internal static bool IsFatal(Exception ex)
+        {
+            return ex.GetType() == typeof(OutOfMemoryException)
+                || ex.GetType() == typeof(StackOverflowException);
+        }
+
+        /// <summary>
         /// Writes a pipeline failure to the log at Warning with the full exception, or to <see cref="Console.Error"/> when
         /// this thread is already reporting one. Never throws.
         /// </summary>
