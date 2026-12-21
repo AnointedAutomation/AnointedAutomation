@@ -15,7 +15,6 @@ namespace AnointedAutomation.Optimization.Memory
     /// </summary>
     public class GarbageCollection
     {
-        private static readonly Action RunCollection = GC.Collect;
         private readonly object _syncRoot = new object();
 
         /// <summary>
@@ -34,7 +33,6 @@ namespace AnointedAutomation.Optimization.Memory
             lock (_syncRoot)
             {
                 // Force a full collection and wait for finalizers to finish.
-                RunCollection();
                 GC.WaitForPendingFinalizers();
 
                 // Attempt to return memory to the OS
