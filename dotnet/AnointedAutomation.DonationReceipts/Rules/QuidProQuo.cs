@@ -45,6 +45,61 @@ namespace AnointedAutomation.DonationReceipts.Rules
             }
 
             long paymentMinor = payment.Value;
+            (long benefitValueMinor, bool hasSubstantialBenefit) = SumBenefits(gift, organizationIsReligious);
+
+            // IRS Publication 1771, "Quid pro quo contributions": the test uses the full payment and a payment of
+            // exactly 75.00 is not over the threshold, so only a larger payment needs the disclosure.
+            bool disclosureRequired = hasSubstantialBenefit && paymentMinor > IrsRules.QuidProQuoThresholdMinor;
+            long deductibleMinor = Deductible(paymentMinor, benefitValueMinor);
+            List<ReceiptFinding> findings = BuildFindings(gift, paymentMinor, benefitValueMinor);
+            string? statement = disclosureRequired ? Disclosure(texts, paymentMinor, benefitValueMinor) : null;
+
+            return new QuidProQuoResult(disclosureRequired, paymentMinor, benefitValueMinor, deductibleMinor, statement, findings);
+        }
+
+        /// <summary>Warns when the benefit is worth more than the payment and the deduction is zero.</summary>
+        private static List<ReceiptFinding> BuildFindings(Gift gift, long paymentMinor, long benefitValueMinor)
+        {
+            List<ReceiptFinding> findings = new List<ReceiptFinding>();
+            if (benefitValueMinor > paymentMinor)
+            {
+                findings.Add(new ReceiptFinding(
+                    "qpq.benefit-exceeds-payment",
+                    ReceiptSeverity.Warning,
+                    "Gift " + gift.Id + " benefit value " + MoneyFormat.Usd(benefitValueMinor) + " exceeds the payment " + MoneyFormat.Usd(paymentMinor) + ", so the deductible amount is zero.",
+                    gift.Id));
+            }
+
+            return findings;
+        }
+
+        /// <summary>The donor's deduction, never negative when the benefit is worth more than the payment.</summary>
+        private static long Deductible(long paymentMinor, long benefitValueMinor)
+        {
+            // IRS Publication 526, "Charitable Contributions": the donor subtracts the value of what they received, and
+            // the deduction never falls below zero when the benefit is worth more than the payment.
+            long deductibleMinor = paymentMinor - benefitValueMinor;
+            if (deductibleMinor < 0L)
+            {
+                return 0L;
+            }
+
+            return deductibleMinor;
+        }
+
+        /// <summary>Fills the Publication 1771 disclosure sentence with the payment and the benefit value.</summary>
+        private static string Disclosure(StatementTexts texts, long paymentMinor, long benefitValueMinor)
+        {
+            // IRS Publication 1771, "Quid pro quo contributions": the disclosure states the payment, the value of
+            // what was received and that the deduction is limited to the excess.
+            return texts.QuidProQuo
+                .Replace("{payment}", MoneyFormat.Usd(paymentMinor))
+                .Replace("{value}", MoneyFormat.Usd(benefitValueMinor));
+        }
+
+        /// <summary>Sums the benefits that count as goods or services and reports whether any was substantial.</summary>
+        private static (long BenefitValueMinor, bool HasSubstantialBenefit) SumBenefits(Gift gift, bool organizationIsReligious)
+        {
             long benefitValueMinor = 0L;
             bool hasSubstantialBenefit = false;
             for (int i = 0; i < gift.Benefits.Count; i++)
@@ -73,39 +128,7 @@ namespace AnointedAutomation.DonationReceipts.Rules
                 hasSubstantialBenefit = true;
             }
 
-            // IRS Publication 1771, "Quid pro quo contributions": the test uses the full payment and a payment of
-            // exactly 75.00 is not over the threshold, so only a larger payment needs the disclosure.
-            bool disclosureRequired = hasSubstantialBenefit && paymentMinor > IrsRules.QuidProQuoThresholdMinor;
-
-            // IRS Publication 526, "Charitable Contributions": the donor subtracts the value of what they received, and
-            // the deduction never falls below zero when the benefit is worth more than the payment.
-            long deductibleMinor = paymentMinor - benefitValueMinor;
-            if (deductibleMinor < 0L)
-            {
-                deductibleMinor = 0L;
-            }
-
-            List<ReceiptFinding> findings = new List<ReceiptFinding>();
-            if (benefitValueMinor > paymentMinor)
-            {
-                findings.Add(new ReceiptFinding(
-                    "qpq.benefit-exceeds-payment",
-                    ReceiptSeverity.Warning,
-                    "Gift " + gift.Id + " benefit value " + MoneyFormat.Usd(benefitValueMinor) + " exceeds the payment " + MoneyFormat.Usd(paymentMinor) + ", so the deductible amount is zero.",
-                    gift.Id));
-            }
-
-            string? statement = null;
-            if (disclosureRequired)
-            {
-                // IRS Publication 1771, "Quid pro quo contributions": the disclosure states the payment, the value of
-                // what was received and that the deduction is limited to the excess.
-                statement = texts.QuidProQuo
-                    .Replace("{payment}", MoneyFormat.Usd(paymentMinor))
-                    .Replace("{value}", MoneyFormat.Usd(benefitValueMinor));
-            }
-
-            return new QuidProQuoResult(disclosureRequired, paymentMinor, benefitValueMinor, deductibleMinor, statement, findings);
+            return (benefitValueMinor, hasSubstantialBenefit);
         }
     }
 }

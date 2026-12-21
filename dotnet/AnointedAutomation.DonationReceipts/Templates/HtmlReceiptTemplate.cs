@@ -20,7 +20,13 @@ namespace AnointedAutomation.DonationReceipts.Templates
     /// </summary>
     public sealed class HtmlReceiptTemplate : IReceiptTemplate
     {
-        private static readonly Regex LanguagePattern = new Regex("^[a-z]{2}(-[A-Z]{2})?$", RegexOptions.CultureInvariant);
+        private const string CloseCell = "</td>";
+
+        private const string CloseDescription = "</dd>\n";
+
+        private const string CloseSection = "</section>\n";
+
+        private const string OpenSection = "<section>\n";
 
         private const string Style = "<style>\n"
             + "body { font-family: Georgia, serif; margin: 2rem; }\n"
@@ -32,6 +38,8 @@ namespace AnointedAutomation.DonationReceipts.Templates
             + "footer { border-top: 1px solid black; margin-top: 1rem; padding-top: 0.5rem; }\n"
             + "@media print { body { margin: 0; } header, footer { border: 0; } }\n"
             + "</style>\n";
+
+        private static readonly Regex LanguagePattern = new Regex("^[a-z]{2}(-[A-Z]{2})?$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         private readonly TemplateSections _sections;
 
@@ -59,11 +67,11 @@ namespace AnointedAutomation.DonationReceipts.Templates
             Language = language;
         }
 
-        /// <summary>The header and footer around the legal body.</summary>
-        public TemplateSections Sections { get { return _sections; } }
-
         /// <summary>The language code printed on the document.</summary>
         public string Language { get; }
+
+        /// <summary>The header and footer around the legal body.</summary>
+        public TemplateSections Sections { get { return _sections; } }
 
         /// <summary>Renders one receipt as a complete HTML document.</summary>
         /// <param name="receipt">The acknowledgment to render. Not null.</param>
@@ -91,40 +99,111 @@ namespace AnointedAutomation.DonationReceipts.Templates
             html.Append("<header>\n");
             html.Append(Resolve(_sections.Header, receipt.OrganizationName, receipt.OrganizationEin, receipt.SignerName, receipt.SignerTitle, issuedOn));
             html.Append("</header>\n");
-            html.Append("<section>\n");
+            html.Append(OpenSection);
             html.Append("<p>Written acknowledgment of a charitable contribution</p>\n");
             html.Append("<dl>\n");
-            html.Append("<dt>Receipt number</dt><dd>").Append(Encode(receipt.ReceiptNumber)).Append("</dd>\n");
-            html.Append("<dt>Issued on</dt><dd>").Append(Encode(issuedOn)).Append("</dd>\n");
-            html.Append("<dt>Donor</dt><dd>").Append(Encode(receipt.DonorName)).Append("</dd>\n");
-            html.Append("<dt>Gift date</dt><dd>").Append(Encode(DateText(receipt.GiftDate))).Append("</dd>\n");
-            html.Append("<dt>Gift id</dt><dd>").Append(Encode(receipt.GiftId)).Append("</dd>\n");
+            html.Append("<dt>Receipt number</dt><dd>").Append(Encode(receipt.ReceiptNumber)).Append(CloseDescription);
+            html.Append("<dt>Issued on</dt><dd>").Append(Encode(issuedOn)).Append(CloseDescription);
+            html.Append("<dt>Donor</dt><dd>").Append(Encode(receipt.DonorName)).Append(CloseDescription);
+            html.Append("<dt>Gift date</dt><dd>").Append(Encode(DateText(receipt.GiftDate))).Append(CloseDescription);
+            html.Append("<dt>Gift id</dt><dd>").Append(Encode(receipt.GiftId)).Append(CloseDescription);
             if (receipt.AmountMinor.HasValue)
             {
-                html.Append("<dt>Amount</dt><dd>").Append(MoneyFormat.Usd(receipt.AmountMinor.Value)).Append("</dd>\n");
+                html.Append("<dt>Amount</dt><dd>").Append(MoneyFormat.Usd(receipt.AmountMinor.Value)).Append(CloseDescription);
             }
             else
             {
-                html.Append("<dt>Non-cash gift</dt><dd>").Append(Encode(receipt.NonCashDescription)).Append("</dd>\n");
+                html.Append("<dt>Non-cash gift</dt><dd>").Append(Encode(receipt.NonCashDescription)).Append(CloseDescription);
             }
 
-            html.Append("<dt>Acknowledgment</dt><dd>").Append(Encode(receipt.Acknowledgment.ToString())).Append("</dd>\n");
+            html.Append("<dt>Acknowledgment</dt><dd>").Append(Encode(receipt.Acknowledgment.ToString())).Append(CloseDescription);
             html.Append("</dl>\n");
-            html.Append("</section>\n");
-            html.Append("<section>\n");
+            html.Append(CloseSection);
+            html.Append(OpenSection);
             html.Append("<h2>Goods or services</h2>\n");
             html.Append("<p>").Append(Encode(receipt.Statement)).Append("</p>\n");
-            html.Append("</section>\n");
+            html.Append(CloseSection);
             if (receipt.QuidProQuoResult != null)
             {
-                html.Append("<section>\n");
+                html.Append(OpenSection);
                 html.Append("<h2>Quid pro quo disclosure</h2>\n");
                 html.Append("<p>Deductible amount: ").Append(MoneyFormat.Usd(receipt.QuidProQuoResult.DeductibleMinor)).Append("</p>\n");
-                html.Append("</section>\n");
+                html.Append(CloseSection);
             }
 
             html.Append("<footer>\n");
             html.Append(Resolve(_sections.Footer, receipt.OrganizationName, receipt.OrganizationEin, receipt.SignerName, receipt.SignerTitle, issuedOn));
+            html.Append("</footer>\n");
+            html.Append("</body>\n");
+            html.Append("</html>\n");
+            return html.ToString();
+        }
+
+        /// <summary>Renders one year-end statement as a complete HTML document.</summary>
+        /// <param name="statement">The statement to render. Not null.</param>
+        /// <returns>The HTML document, ending with a line feed.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="statement"/> is null.</exception>
+        /// <exception cref="ArgumentException">A section holds an unknown token.</exception>
+        public string RenderHtml(YearEndStatement statement)
+        {
+            if (statement == null)
+            {
+                throw new ArgumentNullException(nameof(statement));
+            }
+
+            string title = "Year-end giving statement " + YearText(statement.Year);
+            string issuedOn = DateText(statement.IssuedOn);
+            StringBuilder html = new StringBuilder();
+            html.Append("<!DOCTYPE html>\n");
+            html.Append("<html lang=\"").Append(Encode(Language)).Append("\">\n");
+            html.Append("<head>\n");
+            html.Append("<meta charset=\"utf-8\">\n");
+            html.Append("<title>").Append(Encode(title)).Append("</title>\n");
+            html.Append(Style);
+            html.Append("</head>\n");
+            html.Append("<body>\n");
+            html.Append("<header>\n");
+            html.Append(Resolve(_sections.Header, statement.OrganizationName, statement.OrganizationEin, statement.SignerName, statement.SignerTitle, issuedOn));
+            html.Append("</header>\n");
+            html.Append(OpenSection);
+            html.Append("<p>Year-end giving statement for ").Append(Encode(YearText(statement.Year))).Append("</p>\n");
+            html.Append("<dl>\n");
+            html.Append("<dt>Household</dt><dd>").Append(Encode(statement.HouseholdId)).Append(CloseDescription);
+            html.Append("<dt>Issued on</dt><dd>").Append(Encode(issuedOn)).Append(CloseDescription);
+            html.Append("<dt>Cash total</dt><dd>").Append(MoneyFormat.Usd(statement.CashTotalMinor)).Append(CloseDescription);
+            html.Append("<dt>Non-cash gifts</dt><dd>").Append(statement.NonCashCount.ToString(CultureInfo.InvariantCulture)).Append(CloseDescription);
+            html.Append("</dl>\n");
+            html.Append(CloseSection);
+            html.Append(OpenSection);
+            html.Append("<h2>Gifts</h2>\n");
+            html.Append("<table>\n");
+            html.Append("<thead>\n");
+            html.Append("<tr><th>Gift date</th><th>Gift</th><th>Donor</th><th>Amount</th><th>Goods or services</th></tr>\n");
+            html.Append("</thead>\n");
+            html.Append("<tbody>\n");
+            for (int i = 0; i < statement.Lines.Count; i++)
+            {
+                StatementLine line = statement.Lines[i];
+                html.Append("<tr><td>").Append(Encode(DateText(line.GiftDate))).Append(CloseCell);
+                html.Append("<td>").Append(Encode(line.GiftId)).Append(CloseCell);
+                html.Append("<td>").Append(Encode(line.DonorId)).Append(CloseCell);
+                if (line.AmountMinor.HasValue)
+                {
+                    html.Append("<td>").Append(MoneyFormat.Usd(line.AmountMinor.Value)).Append(CloseCell);
+                }
+                else
+                {
+                    html.Append("<td>").Append(Encode(line.NonCashDescription)).Append(" (not valued)").Append(CloseCell);
+                }
+
+                html.Append("<td>").Append(Encode(line.Statement)).Append("</td></tr>\n");
+            }
+
+            html.Append("</tbody>\n");
+            html.Append("</table>\n");
+            html.Append(CloseSection);
+            html.Append("<footer>\n");
+            html.Append(Resolve(_sections.Footer, statement.OrganizationName, statement.OrganizationEin, statement.SignerName, statement.SignerTitle, issuedOn));
             html.Append("</footer>\n");
             html.Append("</body>\n");
             html.Append("</html>\n");
@@ -175,77 +254,6 @@ namespace AnointedAutomation.DonationReceipts.Templates
             return text.ToString();
         }
 
-        /// <summary>Renders one year-end statement as a complete HTML document.</summary>
-        /// <param name="statement">The statement to render. Not null.</param>
-        /// <returns>The HTML document, ending with a line feed.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="statement"/> is null.</exception>
-        /// <exception cref="ArgumentException">A section holds an unknown token.</exception>
-        public string RenderHtml(YearEndStatement statement)
-        {
-            if (statement == null)
-            {
-                throw new ArgumentNullException(nameof(statement));
-            }
-
-            string title = "Year-end giving statement " + YearText(statement.Year);
-            string issuedOn = DateText(statement.IssuedOn);
-            StringBuilder html = new StringBuilder();
-            html.Append("<!DOCTYPE html>\n");
-            html.Append("<html lang=\"").Append(Encode(Language)).Append("\">\n");
-            html.Append("<head>\n");
-            html.Append("<meta charset=\"utf-8\">\n");
-            html.Append("<title>").Append(Encode(title)).Append("</title>\n");
-            html.Append(Style);
-            html.Append("</head>\n");
-            html.Append("<body>\n");
-            html.Append("<header>\n");
-            html.Append(Resolve(_sections.Header, statement.OrganizationName, statement.OrganizationEin, statement.SignerName, statement.SignerTitle, issuedOn));
-            html.Append("</header>\n");
-            html.Append("<section>\n");
-            html.Append("<p>Year-end giving statement for ").Append(Encode(YearText(statement.Year))).Append("</p>\n");
-            html.Append("<dl>\n");
-            html.Append("<dt>Household</dt><dd>").Append(Encode(statement.HouseholdId)).Append("</dd>\n");
-            html.Append("<dt>Issued on</dt><dd>").Append(Encode(issuedOn)).Append("</dd>\n");
-            html.Append("<dt>Cash total</dt><dd>").Append(MoneyFormat.Usd(statement.CashTotalMinor)).Append("</dd>\n");
-            html.Append("<dt>Non-cash gifts</dt><dd>").Append(statement.NonCashCount.ToString(CultureInfo.InvariantCulture)).Append("</dd>\n");
-            html.Append("</dl>\n");
-            html.Append("</section>\n");
-            html.Append("<section>\n");
-            html.Append("<h2>Gifts</h2>\n");
-            html.Append("<table>\n");
-            html.Append("<thead>\n");
-            html.Append("<tr><th>Gift date</th><th>Gift</th><th>Donor</th><th>Amount</th><th>Goods or services</th></tr>\n");
-            html.Append("</thead>\n");
-            html.Append("<tbody>\n");
-            for (int i = 0; i < statement.Lines.Count; i++)
-            {
-                StatementLine line = statement.Lines[i];
-                html.Append("<tr><td>").Append(Encode(DateText(line.GiftDate))).Append("</td>");
-                html.Append("<td>").Append(Encode(line.GiftId)).Append("</td>");
-                html.Append("<td>").Append(Encode(line.DonorId)).Append("</td>");
-                if (line.AmountMinor.HasValue)
-                {
-                    html.Append("<td>").Append(MoneyFormat.Usd(line.AmountMinor.Value)).Append("</td>");
-                }
-                else
-                {
-                    html.Append("<td>").Append(Encode(line.NonCashDescription)).Append(" (not valued)</td>");
-                }
-
-                html.Append("<td>").Append(Encode(line.Statement)).Append("</td></tr>\n");
-            }
-
-            html.Append("</tbody>\n");
-            html.Append("</table>\n");
-            html.Append("</section>\n");
-            html.Append("<footer>\n");
-            html.Append(Resolve(_sections.Footer, statement.OrganizationName, statement.OrganizationEin, statement.SignerName, statement.SignerTitle, issuedOn));
-            html.Append("</footer>\n");
-            html.Append("</body>\n");
-            html.Append("</html>\n");
-            return html.ToString();
-        }
-
         /// <summary>Renders one year-end statement as the plain text of an email body.</summary>
         /// <param name="statement">The statement to render. Not null.</param>
         /// <returns>The plain text, ending with a line feed.</returns>
@@ -289,16 +297,10 @@ namespace AnointedAutomation.DonationReceipts.Templates
             return text.ToString();
         }
 
-        /// <summary>Replaces the section tokens with HTML-encoded values.</summary>
-        private static string Resolve(string fragment, string organizationName, string organizationEin, string? signerName, string? signerTitle, string issuedOn)
+        /// <summary>Formats a date as <c>yyyy-MM-dd</c> without the caller's culture.</summary>
+        private static string DateText(DateOnly date)
         {
-            Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.Ordinal);
-            values.Add("organizationName", Encode(organizationName));
-            values.Add("organizationEin", Encode(organizationEin));
-            values.Add("signerName", Encode(signerName));
-            values.Add("signerTitle", Encode(signerTitle));
-            values.Add("issuedOn", Encode(issuedOn));
-            return TokenReplacer.Replace(fragment, values);
+            return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
         /// <summary>Encodes text for HTML, keeping the exact bytes WebUtility produces.</summary>
@@ -312,10 +314,16 @@ namespace AnointedAutomation.DonationReceipts.Templates
             return WebUtility.HtmlEncode(value);
         }
 
-        /// <summary>Formats a date as <c>yyyy-MM-dd</c> without the caller's culture.</summary>
-        private static string DateText(DateOnly date)
+        /// <summary>Replaces the section tokens with HTML-encoded values.</summary>
+        private static string Resolve(string fragment, string organizationName, string organizationEin, string? signerName, string? signerTitle, string issuedOn)
         {
-            return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.Ordinal);
+            values.Add("organizationName", Encode(organizationName));
+            values.Add("organizationEin", Encode(organizationEin));
+            values.Add("signerName", Encode(signerName));
+            values.Add("signerTitle", Encode(signerTitle));
+            values.Add("issuedOn", Encode(issuedOn));
+            return TokenReplacer.Replace(fragment, values);
         }
 
         /// <summary>Formats a year without the caller's culture.</summary>
