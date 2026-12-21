@@ -69,14 +69,14 @@ namespace AnointedAutomation.Repository.Mongo
             Journal = journal;
         }
 
-        /// <summary>The write concern mode.</summary>
-        public MongoWriteConcernMode WriteConcern { get; }
+        /// <summary>True when this policy changes nothing.</summary>
+        public bool IsDefault => WriteConcern == MongoWriteConcernMode.Default && !Journal.HasValue;
 
         /// <summary>The journal flag; null keeps the server default.</summary>
         public bool? Journal { get; }
 
-        /// <summary>True when this policy changes nothing.</summary>
-        public bool IsDefault => WriteConcern == MongoWriteConcernMode.Default && !Journal.HasValue;
+        /// <summary>The write concern mode.</summary>
+        public MongoWriteConcernMode WriteConcern { get; }
 
         /// <summary>Applies the policy on top of <paramref name="current"/>, keeping what the policy leaves unset (such as wtimeout).</summary>
         /// <param name="current">The write concern the collection has now.</param>
@@ -135,20 +135,15 @@ namespace AnointedAutomation.Repository.Mongo
             _collections = collections;
         }
 
-        private static MongoTransactionMode ValidTransactions(MongoTransactionMode transactions)
-        {
-            if (!Enum.IsDefined(typeof(MongoTransactionMode), transactions))
-            {
-                throw new ArgumentOutOfRangeException(nameof(transactions), transactions, "Unknown transaction mode.");
-            }
-            return transactions;
-        }
+        /// <summary>The per-collection overrides, keyed by exact (ordinal) collection name.</summary>
+        public IReadOnlyDictionary<string, MongoDurabilityPolicy> CollectionPolicies =>
+            new ReadOnlyDictionary<string, MongoDurabilityPolicy>(_collections);
 
         /// <summary>The policy for collections without an override.</summary>
         public MongoDurabilityPolicy Global { get; }
 
-        /// <summary>The write concern for collections without an override.</summary>
-        public MongoWriteConcernMode WriteConcern => Global.WriteConcern;
+        /// <summary>True when nothing is overridden anywhere.</summary>
+        public bool IsDefault => Global.IsDefault && Transactions == MongoTransactionMode.Off && _collections.Count == 0;
 
         /// <summary>The journal flag for collections without an override.</summary>
         public bool? Journal => Global.Journal;
@@ -156,32 +151,11 @@ namespace AnointedAutomation.Repository.Mongo
         /// <summary>The transaction mode.</summary>
         public MongoTransactionMode Transactions { get; }
 
-        /// <summary>The per-collection overrides, keyed by exact (ordinal) collection name.</summary>
-        public IReadOnlyDictionary<string, MongoDurabilityPolicy> CollectionPolicies =>
-            new ReadOnlyDictionary<string, MongoDurabilityPolicy>(_collections);
+        /// <summary>The write concern for collections without an override.</summary>
+        public MongoWriteConcernMode WriteConcern => Global.WriteConcern;
 
-        /// <summary>True when nothing is overridden anywhere.</summary>
-        public bool IsDefault => Global.IsDefault && Transactions == MongoTransactionMode.Off && _collections.Count == 0;
-
-        /// <summary>True when any policy asks for majority acknowledgement.</summary>
-        internal bool UsesMajority
-        {
-            get
-            {
-                if (Global.WriteConcern == MongoWriteConcernMode.Majority)
-                {
-                    return true;
-                }
-                foreach (MongoDurabilityPolicy policy in _collections.Values)
-                {
-                    if (policy.WriteConcern == MongoWriteConcernMode.Majority)
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-        }
+        /// <summary>True when the topology must be checked before use (transactions on, or majority anywhere).</summary>
+        internal bool NeedsTopology => Transactions != MongoTransactionMode.Off || UsesMajority;
 
         /// <summary>
         /// The strictest policy configured anywhere (global or any collection override): Majority over W1 over Default,
@@ -209,8 +183,25 @@ namespace AnointedAutomation.Repository.Mongo
             }
         }
 
-        /// <summary>True when the topology must be checked before use (transactions on, or majority anywhere).</summary>
-        internal bool NeedsTopology => Transactions != MongoTransactionMode.Off || UsesMajority;
+        /// <summary>True when any policy asks for majority acknowledgement.</summary>
+        internal bool UsesMajority
+        {
+            get
+            {
+                if (Global.WriteConcern == MongoWriteConcernMode.Majority)
+                {
+                    return true;
+                }
+                foreach (MongoDurabilityPolicy policy in _collections.Values)
+                {
+                    if (policy.WriteConcern == MongoWriteConcernMode.Majority)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
 
         /// <summary>Returns new options where the named collections use <paramref name="policy"/> instead of the global one.</summary>
         /// <param name="collectionNames">Exact collection names (ordinal match).</param>
@@ -255,6 +246,15 @@ namespace AnointedAutomation.Repository.Mongo
                 return policy;
             }
             return Global;
+        }
+
+        private static MongoTransactionMode ValidTransactions(MongoTransactionMode transactions)
+        {
+            if (!Enum.IsDefined(typeof(MongoTransactionMode), transactions))
+            {
+                throw new ArgumentOutOfRangeException(nameof(transactions), transactions, "Unknown transaction mode.");
+            }
+            return transactions;
         }
     }
 

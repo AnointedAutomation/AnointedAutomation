@@ -18,7 +18,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class DelegatingMongoHelperTests
     {
-
         private static readonly System.Threading.CancellationTokenSource SampleTokenSource = new System.Threading.CancellationTokenSource();
 
         [Fact]
@@ -155,8 +154,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         /// <summary>Records the last call made to it and returns a marker value of the method's return type.</summary>
         public class RecordingProxy : DispatchProxy
         {
-            public MethodInfo? LastMethod { get; private set; }
             public object?[]? LastArgs { get; private set; }
+            public MethodInfo? LastMethod { get; private set; }
             public object? ReturnValue { get; set; }
 
             protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)

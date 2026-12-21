@@ -24,7 +24,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class GatewayOperationsTests : IClassFixture<MongoServerFixture>
     {
-
         // ---- Per-operation durability on update, upsert, find-and-modify and delete ----
 
         private static readonly MongoDurabilityPolicy MoneyPolicy = new MongoDurabilityPolicy(MongoWriteConcernMode.W1, true);
@@ -706,17 +705,17 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
         public class Job
         {
+
+            public int Attempts { get; set; }
             [BsonId]
             [BsonRepresentation(BsonType.ObjectId)]
             public string? Id { get; set; }
 
+            public DateTime? LeaseUntil { get; set; }
+
             public int Priority { get; set; }
 
             public JobStatus Status { get; set; }
-
-            public DateTime? LeaseUntil { get; set; }
-
-            public int Attempts { get; set; }
         }
 
         private sealed class JobQueue : MongoLeasedQueueBase<Job, JobStatus>
@@ -771,10 +770,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
         private sealed class ScopedCollectionRig
         {
-            public Mock<IMongoCollection<TestDoc>> Collection { get; } = new Mock<IMongoCollection<TestDoc>>();
-            public Mock<IMongoCollection<TestDoc>> Scoped { get; } = new Mock<IMongoCollection<TestDoc>>();
-            public WriteConcern? Applied { get; private set; }
-            public IMongoHelper Helper { get; }
 
             public ScopedCollectionRig(bool applyConcern)
             {
@@ -791,6 +786,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 mock.SetupGet(h => h.Database).Returns(database.Object);
                 Helper = mock.Object;
             }
+            public WriteConcern? Applied { get; private set; }
+            public Mock<IMongoCollection<TestDoc>> Collection { get; } = new Mock<IMongoCollection<TestDoc>>();
+            public IMongoHelper Helper { get; }
+            public Mock<IMongoCollection<TestDoc>> Scoped { get; } = new Mock<IMongoCollection<TestDoc>>();
         }
     }
 }

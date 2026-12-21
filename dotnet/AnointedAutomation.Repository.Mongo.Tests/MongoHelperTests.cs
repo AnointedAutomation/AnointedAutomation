@@ -14,7 +14,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class MongoHelperTests
     {
-
         [Fact]
         public void AddLog_AddsLogToQueue_AndTriggersEvent()
         {
@@ -407,9 +406,9 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
         private class MongoTestDocument
         {
-            public string? _id { get; set; }
-            public string? Name { get; set; }
             public int Age { get; set; }
+            public string? Name { get; set; }
+            public string? _id { get; set; }
         }
     }
 
@@ -419,8 +418,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class MongoTestDoc
     {
-        public string? _id { get; set; }
         public string? Name { get; set; }
+        public string? _id { get; set; }
     }
 
     /// <summary>
@@ -428,7 +427,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class MongoHelperAsyncCrudTests
     {
-
         [Fact]
         public async Task CreateDocumentAsync_InsertsDocument()
         {
@@ -459,6 +457,32 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 It.IsAny<System.Threading.CancellationToken>()), Times.Once);
         }
 
+
+        [Fact]
+        public async Task CreateDocumentAsync_ThrowsException_WhenDatabaseFails()
+        {
+            // Arrange
+            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
+            mockCollection.Setup(c => c.InsertOneAsync(
+                It.IsAny<MongoTestDoc>(),
+                It.IsAny<InsertOneOptions>(),
+                It.IsAny<System.Threading.CancellationToken>()))
+                .ThrowsAsync(new MongoException("Database error"));
+
+            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
+            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+                .Returns(mockCollection.Object);
+
+            MongoHelper helper = new MongoHelper();
+            helper.Database = mockDb.Object;
+
+            MongoTestDoc doc = new MongoTestDoc { _id = "test-id", Name = "Test" };
+
+            // Act & Assert
+            await Assert.ThrowsAsync<MongoException>(() =>
+                helper.CreateDocumentAsync("testCollection", doc));
+        }
+
         [Fact]
         public async Task DeleteDocumentAsync_DeletesDocument()
         {
@@ -486,52 +510,16 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(1, result.DeletedCount);
         }
 
-        [Theory]
-        [InlineData(typeof(IMongoHelper), "GetAllDocumentsAsync")]
-        [InlineData(typeof(MongoHelper), "GetAllDocumentsAsync")]
-        [InlineData(typeof(DelegatingMongoHelper), "GetAllDocumentsAsync")]
-        [InlineData(typeof(MongoRepository<>), "GetAllAsync")]
-        public void WholeCollectionReads_AreObsoleteWarningNotError(Type type, string methodName)
-        {
-            System.Reflection.MethodInfo? method = type.GetMethod(methodName);
-            Assert.NotNull(method);
-            ObsoleteAttribute? attribute = (ObsoleteAttribute?)Attribute.GetCustomAttribute(method, typeof(ObsoleteAttribute));
-            Assert.NotNull(attribute);
-            Assert.False(attribute.IsError);
-            Assert.Contains("GetPageAsync", attribute.Message);
-            Assert.Contains("GetDocumentIdPageAsync", attribute.Message);
-            Assert.Contains("GetDocumentIdsPageAsync", attribute.Message);
-            Assert.Contains("GetPagedAsync", attribute.Message);
-            Assert.Contains("GetFilteredDocumentsAsync", attribute.Message);
-            Assert.Contains("RAM", attribute.Message);
-        }
-
         [Fact]
-        public async Task GetPagedAsync_ReturnsTheCursorDocuments()
+        public async Task DeleteDocumentAsync_ReturnsZeroDeleted_WhenDocumentNotFound()
         {
             // Arrange
-            List<MongoTestDoc> docs = new List<MongoTestDoc>
-            {
-                new MongoTestDoc { _id = "1", Name = "Doc1" },
-                new MongoTestDoc { _id = "2", Name = "Doc2" }
-            };
-
-            Mock<IAsyncCursor<MongoTestDoc>> mockCursor = new Mock<IAsyncCursor<MongoTestDoc>>();
-            mockCursor.SetupSequence(c => c.MoveNextAsync(It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(true)
-                .ReturnsAsync(false);
-            mockCursor.Setup(c => c.Current).Returns(docs);
-
-            Mock<IFindFluent<MongoTestDoc, MongoTestDoc>> mockFindFluent = new Mock<IFindFluent<MongoTestDoc, MongoTestDoc>>();
-            mockFindFluent.Setup(f => f.ToCursorAsync(It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(mockCursor.Object);
-
+            DeleteResult deleteResult = new DeleteResult.Acknowledged(0);
             Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
-            mockCollection.Setup(c => c.FindAsync(
+            mockCollection.Setup(c => c.DeleteOneAsync(
                 It.IsAny<FilterDefinition<MongoTestDoc>>(),
-                It.IsAny<FindOptions<MongoTestDoc, MongoTestDoc>>(),
                 It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(mockCursor.Object);
+                .ReturnsAsync(deleteResult);
 
             Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
             mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
@@ -540,110 +528,13 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             MongoHelper helper = new MongoHelper();
             helper.Database = mockDb.Object;
 
-            // Act
-            List<MongoTestDoc> result = await helper.GetPagedAsync("testCollection", FilterDefinition<MongoTestDoc>.Empty, null, 0, 10);
-
-            // Assert
-            Assert.Equal(2, result.Count);
-        }
-
-        [Fact]
-        public async Task GetFilteredDocumentsAsync_ReturnsFilteredDocuments()
-        {
-            // Arrange
-            List<MongoTestDoc> docs = new List<MongoTestDoc>
-            {
-                new MongoTestDoc { _id = "1", Name = "Alpha" }
-            };
-
-            Mock<IAsyncCursor<MongoTestDoc>> mockCursor = new Mock<IAsyncCursor<MongoTestDoc>>();
-            mockCursor.SetupSequence(c => c.MoveNextAsync(It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(true)
-                .ReturnsAsync(false);
-            mockCursor.Setup(c => c.Current).Returns(docs);
-
-            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
-            mockCollection.Setup(c => c.FindAsync(
-                It.IsAny<FilterDefinition<MongoTestDoc>>(),
-                It.IsAny<FindOptions<MongoTestDoc, MongoTestDoc>>(),
-                It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(mockCursor.Object);
-
-            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
-            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
-                .Returns(mockCollection.Object);
-
-            MongoHelper helper = new MongoHelper();
-            helper.Database = mockDb.Object;
-
-            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d.Name, "Alpha");
+            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "nonexistent");
 
             // Act
-            List<MongoTestDoc> result = await helper.GetFilteredDocumentsAsync("testCollection", filter);
+            DeleteResult result = await helper.DeleteDocumentAsync("testCollection", filter);
 
             // Assert
-            Assert.Single(result);
-            Assert.Equal("Alpha", result[0].Name);
-        }
-
-        [Fact]
-        public async Task ReplaceDocumentAsync_ReplacesDocument()
-        {
-            // Arrange
-            ReplaceOneResult replaceResult = new ReplaceOneResult.Acknowledged(1, 1, null);
-            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
-            mockCollection.Setup(c => c.ReplaceOneAsync(
-                It.IsAny<FilterDefinition<MongoTestDoc>>(),
-                It.IsAny<MongoTestDoc>(),
-                It.IsAny<ReplaceOptions>(),
-                It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(replaceResult);
-
-            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
-            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
-                .Returns(mockCollection.Object);
-
-            MongoHelper helper = new MongoHelper();
-            helper.Database = mockDb.Object;
-
-            MongoTestDoc doc = new MongoTestDoc { _id = "test-id", Name = "Updated" };
-            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "test-id");
-
-            // Act
-            ReplaceOneResult result = await helper.ReplaceDocumentAsync("testCollection", filter, doc);
-
-            // Assert
-            Assert.Equal(1, result.ModifiedCount);
-        }
-
-        [Fact]
-        public async Task UpdateDocumentAsync_UpdatesDocument()
-        {
-            // Arrange
-            UpdateResult updateResult = new UpdateResult.Acknowledged(1, 1, null);
-            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
-            mockCollection.Setup(c => c.UpdateOneAsync(
-                It.IsAny<FilterDefinition<MongoTestDoc>>(),
-                It.IsAny<UpdateDefinition<MongoTestDoc>>(),
-                It.IsAny<UpdateOptions>(),
-                It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(updateResult);
-
-            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
-            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
-                .Returns(mockCollection.Object);
-
-            MongoHelper helper = new MongoHelper();
-            helper.Database = mockDb.Object;
-
-            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "test-id");
-            UpdateDefinition<MongoTestDoc> update = Builders<MongoTestDoc>.Update.Set(d => d.Name, "NewName");
-
-            // Act
-            UpdateResult result = await helper.UpdateDocumentAsync("testCollection", filter, update);
-
-            // Assert
-            Assert.Equal(1, result.ModifiedCount);
+            Assert.Equal(0, result.DeletedCount);
         }
 
         [Fact]
@@ -695,178 +586,33 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public void TestConnection_ReturnsCollectionNames_WhenSuccessful()
+        public async Task GetAllDocumentIdsAsync_ReturnsEmptyList_WhenCollectionIsEmpty()
         {
             // Arrange
-            List<string> collectionNames = new List<string> { "collection1", "collection2" };
+            List<MongoDB.Bson.BsonDocument> emptyDocs = new List<MongoDB.Bson.BsonDocument>();
 
-            Mock<IAsyncCursor<string>> mockCursor = new Mock<IAsyncCursor<string>>();
-            mockCursor.SetupSequence(c => c.MoveNext(It.IsAny<System.Threading.CancellationToken>()))
-                .Returns(true)
-                .Returns(false);
-            mockCursor.Setup(c => c.Current).Returns(collectionNames);
-
-            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
-            mockDb.Setup(d => d.ListCollectionNames(It.IsAny<ListCollectionNamesOptions>(), It.IsAny<System.Threading.CancellationToken>()))
-                .Returns(mockCursor.Object);
-
-            MongoHelper helper = new MongoHelper();
-            helper.Database = mockDb.Object;
-
-            // Act
-            List<string>? result = helper.TestConnection();
-
-            // Assert
-            Assert.NotNull(result);
-            Assert.Equal(2, result.Count);
-        }
-
-        #region Failure Scenarios
-
-        [Fact]
-        public async Task CreateDocumentAsync_ThrowsException_WhenDatabaseFails()
-        {
-            // Arrange
-            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
-            mockCollection.Setup(c => c.InsertOneAsync(
-                It.IsAny<MongoTestDoc>(),
-                It.IsAny<InsertOneOptions>(),
-                It.IsAny<System.Threading.CancellationToken>()))
-                .ThrowsAsync(new MongoException("Database error"));
-
-            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
-            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
-                .Returns(mockCollection.Object);
-
-            MongoHelper helper = new MongoHelper();
-            helper.Database = mockDb.Object;
-
-            MongoTestDoc doc = new MongoTestDoc { _id = "test-id", Name = "Test" };
-
-            // Act & Assert
-            await Assert.ThrowsAsync<MongoException>(() =>
-                helper.CreateDocumentAsync("testCollection", doc));
-        }
-
-        [Fact]
-        public async Task DeleteDocumentAsync_ReturnsZeroDeleted_WhenDocumentNotFound()
-        {
-            // Arrange
-            DeleteResult deleteResult = new DeleteResult.Acknowledged(0);
-            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
-            mockCollection.Setup(c => c.DeleteOneAsync(
-                It.IsAny<FilterDefinition<MongoTestDoc>>(),
-                It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(deleteResult);
-
-            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
-            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
-                .Returns(mockCollection.Object);
-
-            MongoHelper helper = new MongoHelper();
-            helper.Database = mockDb.Object;
-
-            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "nonexistent");
-
-            // Act
-            DeleteResult result = await helper.DeleteDocumentAsync("testCollection", filter);
-
-            // Assert
-            Assert.Equal(0, result.DeletedCount);
-        }
-
-        [Fact]
-        public async Task UpdateDocumentAsync_ReturnsZeroModified_WhenDocumentNotFound()
-        {
-            // Arrange
-            UpdateResult updateResult = new UpdateResult.Acknowledged(0, 0, null);
-            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
-            mockCollection.Setup(c => c.UpdateOneAsync(
-                It.IsAny<FilterDefinition<MongoTestDoc>>(),
-                It.IsAny<UpdateDefinition<MongoTestDoc>>(),
-                It.IsAny<UpdateOptions>(),
-                It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(updateResult);
-
-            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
-            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
-                .Returns(mockCollection.Object);
-
-            MongoHelper helper = new MongoHelper();
-            helper.Database = mockDb.Object;
-
-            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "nonexistent");
-            UpdateDefinition<MongoTestDoc> update = Builders<MongoTestDoc>.Update.Set(d => d.Name, "NewName");
-
-            // Act
-            UpdateResult result = await helper.UpdateDocumentAsync("testCollection", filter, update);
-
-            // Assert
-            Assert.Equal(0, result.ModifiedCount);
-        }
-
-        [Fact]
-        public async Task ReplaceDocumentAsync_ReturnsZeroModified_WhenDocumentNotFound()
-        {
-            // Arrange
-            ReplaceOneResult replaceResult = new ReplaceOneResult.Acknowledged(0, 0, null);
-            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
-            mockCollection.Setup(c => c.ReplaceOneAsync(
-                It.IsAny<FilterDefinition<MongoTestDoc>>(),
-                It.IsAny<MongoTestDoc>(),
-                It.IsAny<ReplaceOptions>(),
-                It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(replaceResult);
-
-            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
-            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
-                .Returns(mockCollection.Object);
-
-            MongoHelper helper = new MongoHelper();
-            helper.Database = mockDb.Object;
-
-            MongoTestDoc doc = new MongoTestDoc { _id = "nonexistent", Name = "Updated" };
-            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "nonexistent");
-
-            // Act
-            ReplaceOneResult result = await helper.ReplaceDocumentAsync("testCollection", filter, doc);
-
-            // Assert
-            Assert.Equal(0, result.ModifiedCount);
-        }
-
-        #endregion
-
-        #region Edge Case Scenarios
-
-        [Fact]
-        public async Task GetPagedAsync_ReturnsEmptyList_WhenCollectionIsEmpty()
-        {
-            // Arrange
-            List<MongoTestDoc> emptyDocs = new List<MongoTestDoc>();
-
-            Mock<IAsyncCursor<MongoTestDoc>> mockCursor = new Mock<IAsyncCursor<MongoTestDoc>>();
+            Mock<IAsyncCursor<MongoDB.Bson.BsonDocument>> mockCursor = new Mock<IAsyncCursor<MongoDB.Bson.BsonDocument>>();
             mockCursor.SetupSequence(c => c.MoveNextAsync(It.IsAny<System.Threading.CancellationToken>()))
                 .ReturnsAsync(true)
                 .ReturnsAsync(false);
             mockCursor.Setup(c => c.Current).Returns(emptyDocs);
 
-            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
+            Mock<IMongoCollection<MongoDB.Bson.BsonDocument>> mockCollection = new Mock<IMongoCollection<MongoDB.Bson.BsonDocument>>();
             mockCollection.Setup(c => c.FindAsync(
-                It.IsAny<FilterDefinition<MongoTestDoc>>(),
-                It.IsAny<FindOptions<MongoTestDoc, MongoTestDoc>>(),
+                It.IsAny<FilterDefinition<MongoDB.Bson.BsonDocument>>(),
+                It.IsAny<FindOptions<MongoDB.Bson.BsonDocument, MongoDB.Bson.BsonDocument>>(),
                 It.IsAny<System.Threading.CancellationToken>()))
                 .ReturnsAsync(mockCursor.Object);
 
             Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
-            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+            mockDb.Setup(d => d.GetCollection<MongoDB.Bson.BsonDocument>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
             helper.Database = mockDb.Object;
 
             // Act
-            List<MongoTestDoc> result = await helper.GetPagedAsync("testCollection", FilterDefinition<MongoTestDoc>.Empty, null, 0, 10);
+            List<string> result = await helper.GetAllDocumentIdsAsync("testCollection");
 
             // Assert
             Assert.NotNull(result);
@@ -910,39 +656,286 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public async Task GetAllDocumentIdsAsync_ReturnsEmptyList_WhenCollectionIsEmpty()
+        public async Task GetFilteredDocumentsAsync_ReturnsFilteredDocuments()
         {
             // Arrange
-            List<MongoDB.Bson.BsonDocument> emptyDocs = new List<MongoDB.Bson.BsonDocument>();
+            List<MongoTestDoc> docs = new List<MongoTestDoc>
+            {
+                new MongoTestDoc { _id = "1", Name = "Alpha" }
+            };
 
-            Mock<IAsyncCursor<MongoDB.Bson.BsonDocument>> mockCursor = new Mock<IAsyncCursor<MongoDB.Bson.BsonDocument>>();
+            Mock<IAsyncCursor<MongoTestDoc>> mockCursor = new Mock<IAsyncCursor<MongoTestDoc>>();
+            mockCursor.SetupSequence(c => c.MoveNextAsync(It.IsAny<System.Threading.CancellationToken>()))
+                .ReturnsAsync(true)
+                .ReturnsAsync(false);
+            mockCursor.Setup(c => c.Current).Returns(docs);
+
+            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
+            mockCollection.Setup(c => c.FindAsync(
+                It.IsAny<FilterDefinition<MongoTestDoc>>(),
+                It.IsAny<FindOptions<MongoTestDoc, MongoTestDoc>>(),
+                It.IsAny<System.Threading.CancellationToken>()))
+                .ReturnsAsync(mockCursor.Object);
+
+            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
+            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+                .Returns(mockCollection.Object);
+
+            MongoHelper helper = new MongoHelper();
+            helper.Database = mockDb.Object;
+
+            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d.Name, "Alpha");
+
+            // Act
+            List<MongoTestDoc> result = await helper.GetFilteredDocumentsAsync("testCollection", filter);
+
+            // Assert
+            Assert.Single(result);
+            Assert.Equal("Alpha", result[0].Name);
+        }
+
+
+
+        [Fact]
+        public async Task GetPagedAsync_ReturnsEmptyList_WhenCollectionIsEmpty()
+        {
+            // Arrange
+            List<MongoTestDoc> emptyDocs = new List<MongoTestDoc>();
+
+            Mock<IAsyncCursor<MongoTestDoc>> mockCursor = new Mock<IAsyncCursor<MongoTestDoc>>();
             mockCursor.SetupSequence(c => c.MoveNextAsync(It.IsAny<System.Threading.CancellationToken>()))
                 .ReturnsAsync(true)
                 .ReturnsAsync(false);
             mockCursor.Setup(c => c.Current).Returns(emptyDocs);
 
-            Mock<IMongoCollection<MongoDB.Bson.BsonDocument>> mockCollection = new Mock<IMongoCollection<MongoDB.Bson.BsonDocument>>();
+            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
             mockCollection.Setup(c => c.FindAsync(
-                It.IsAny<FilterDefinition<MongoDB.Bson.BsonDocument>>(),
-                It.IsAny<FindOptions<MongoDB.Bson.BsonDocument, MongoDB.Bson.BsonDocument>>(),
+                It.IsAny<FilterDefinition<MongoTestDoc>>(),
+                It.IsAny<FindOptions<MongoTestDoc, MongoTestDoc>>(),
                 It.IsAny<System.Threading.CancellationToken>()))
                 .ReturnsAsync(mockCursor.Object);
 
             Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
-            mockDb.Setup(d => d.GetCollection<MongoDB.Bson.BsonDocument>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
             helper.Database = mockDb.Object;
 
             // Act
-            List<string> result = await helper.GetAllDocumentIdsAsync("testCollection");
+            List<MongoTestDoc> result = await helper.GetPagedAsync("testCollection", FilterDefinition<MongoTestDoc>.Empty, null, 0, 10);
 
             // Assert
             Assert.NotNull(result);
             Assert.Empty(result);
         }
 
-        #endregion
+        [Fact]
+        public async Task GetPagedAsync_ReturnsTheCursorDocuments()
+        {
+            // Arrange
+            List<MongoTestDoc> docs = new List<MongoTestDoc>
+            {
+                new MongoTestDoc { _id = "1", Name = "Doc1" },
+                new MongoTestDoc { _id = "2", Name = "Doc2" }
+            };
+
+            Mock<IAsyncCursor<MongoTestDoc>> mockCursor = new Mock<IAsyncCursor<MongoTestDoc>>();
+            mockCursor.SetupSequence(c => c.MoveNextAsync(It.IsAny<System.Threading.CancellationToken>()))
+                .ReturnsAsync(true)
+                .ReturnsAsync(false);
+            mockCursor.Setup(c => c.Current).Returns(docs);
+
+            Mock<IFindFluent<MongoTestDoc, MongoTestDoc>> mockFindFluent = new Mock<IFindFluent<MongoTestDoc, MongoTestDoc>>();
+            mockFindFluent.Setup(f => f.ToCursorAsync(It.IsAny<System.Threading.CancellationToken>()))
+                .ReturnsAsync(mockCursor.Object);
+
+            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
+            mockCollection.Setup(c => c.FindAsync(
+                It.IsAny<FilterDefinition<MongoTestDoc>>(),
+                It.IsAny<FindOptions<MongoTestDoc, MongoTestDoc>>(),
+                It.IsAny<System.Threading.CancellationToken>()))
+                .ReturnsAsync(mockCursor.Object);
+
+            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
+            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+                .Returns(mockCollection.Object);
+
+            MongoHelper helper = new MongoHelper();
+            helper.Database = mockDb.Object;
+
+            // Act
+            List<MongoTestDoc> result = await helper.GetPagedAsync("testCollection", FilterDefinition<MongoTestDoc>.Empty, null, 0, 10);
+
+            // Assert
+            Assert.Equal(2, result.Count);
+        }
+
+        [Fact]
+        public async Task ReplaceDocumentAsync_ReplacesDocument()
+        {
+            // Arrange
+            ReplaceOneResult replaceResult = new ReplaceOneResult.Acknowledged(1, 1, null);
+            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
+            mockCollection.Setup(c => c.ReplaceOneAsync(
+                It.IsAny<FilterDefinition<MongoTestDoc>>(),
+                It.IsAny<MongoTestDoc>(),
+                It.IsAny<ReplaceOptions>(),
+                It.IsAny<System.Threading.CancellationToken>()))
+                .ReturnsAsync(replaceResult);
+
+            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
+            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+                .Returns(mockCollection.Object);
+
+            MongoHelper helper = new MongoHelper();
+            helper.Database = mockDb.Object;
+
+            MongoTestDoc doc = new MongoTestDoc { _id = "test-id", Name = "Updated" };
+            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "test-id");
+
+            // Act
+            ReplaceOneResult result = await helper.ReplaceDocumentAsync("testCollection", filter, doc);
+
+            // Assert
+            Assert.Equal(1, result.ModifiedCount);
+        }
+
+        [Fact]
+        public async Task ReplaceDocumentAsync_ReturnsZeroModified_WhenDocumentNotFound()
+        {
+            // Arrange
+            ReplaceOneResult replaceResult = new ReplaceOneResult.Acknowledged(0, 0, null);
+            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
+            mockCollection.Setup(c => c.ReplaceOneAsync(
+                It.IsAny<FilterDefinition<MongoTestDoc>>(),
+                It.IsAny<MongoTestDoc>(),
+                It.IsAny<ReplaceOptions>(),
+                It.IsAny<System.Threading.CancellationToken>()))
+                .ReturnsAsync(replaceResult);
+
+            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
+            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+                .Returns(mockCollection.Object);
+
+            MongoHelper helper = new MongoHelper();
+            helper.Database = mockDb.Object;
+
+            MongoTestDoc doc = new MongoTestDoc { _id = "nonexistent", Name = "Updated" };
+            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "nonexistent");
+
+            // Act
+            ReplaceOneResult result = await helper.ReplaceDocumentAsync("testCollection", filter, doc);
+
+            // Assert
+            Assert.Equal(0, result.ModifiedCount);
+        }
+
+        [Fact]
+        public void TestConnection_ReturnsCollectionNames_WhenSuccessful()
+        {
+            // Arrange
+            List<string> collectionNames = new List<string> { "collection1", "collection2" };
+
+            Mock<IAsyncCursor<string>> mockCursor = new Mock<IAsyncCursor<string>>();
+            mockCursor.SetupSequence(c => c.MoveNext(It.IsAny<System.Threading.CancellationToken>()))
+                .Returns(true)
+                .Returns(false);
+            mockCursor.Setup(c => c.Current).Returns(collectionNames);
+
+            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
+            mockDb.Setup(d => d.ListCollectionNames(It.IsAny<ListCollectionNamesOptions>(), It.IsAny<System.Threading.CancellationToken>()))
+                .Returns(mockCursor.Object);
+
+            MongoHelper helper = new MongoHelper();
+            helper.Database = mockDb.Object;
+
+            // Act
+            List<string>? result = helper.TestConnection();
+
+            // Assert
+            Assert.NotNull(result);
+            Assert.Equal(2, result.Count);
+        }
+
+        [Fact]
+        public async Task UpdateDocumentAsync_ReturnsZeroModified_WhenDocumentNotFound()
+        {
+            // Arrange
+            UpdateResult updateResult = new UpdateResult.Acknowledged(0, 0, null);
+            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
+            mockCollection.Setup(c => c.UpdateOneAsync(
+                It.IsAny<FilterDefinition<MongoTestDoc>>(),
+                It.IsAny<UpdateDefinition<MongoTestDoc>>(),
+                It.IsAny<UpdateOptions>(),
+                It.IsAny<System.Threading.CancellationToken>()))
+                .ReturnsAsync(updateResult);
+
+            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
+            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+                .Returns(mockCollection.Object);
+
+            MongoHelper helper = new MongoHelper();
+            helper.Database = mockDb.Object;
+
+            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "nonexistent");
+            UpdateDefinition<MongoTestDoc> update = Builders<MongoTestDoc>.Update.Set(d => d.Name, "NewName");
+
+            // Act
+            UpdateResult result = await helper.UpdateDocumentAsync("testCollection", filter, update);
+
+            // Assert
+            Assert.Equal(0, result.ModifiedCount);
+        }
+
+        [Fact]
+        public async Task UpdateDocumentAsync_UpdatesDocument()
+        {
+            // Arrange
+            UpdateResult updateResult = new UpdateResult.Acknowledged(1, 1, null);
+            Mock<IMongoCollection<MongoTestDoc>> mockCollection = new Mock<IMongoCollection<MongoTestDoc>>();
+            mockCollection.Setup(c => c.UpdateOneAsync(
+                It.IsAny<FilterDefinition<MongoTestDoc>>(),
+                It.IsAny<UpdateDefinition<MongoTestDoc>>(),
+                It.IsAny<UpdateOptions>(),
+                It.IsAny<System.Threading.CancellationToken>()))
+                .ReturnsAsync(updateResult);
+
+            Mock<IMongoDatabase> mockDb = new Mock<IMongoDatabase>();
+            mockDb.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+                .Returns(mockCollection.Object);
+
+            MongoHelper helper = new MongoHelper();
+            helper.Database = mockDb.Object;
+
+            FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "test-id");
+            UpdateDefinition<MongoTestDoc> update = Builders<MongoTestDoc>.Update.Set(d => d.Name, "NewName");
+
+            // Act
+            UpdateResult result = await helper.UpdateDocumentAsync("testCollection", filter, update);
+
+            // Assert
+            Assert.Equal(1, result.ModifiedCount);
+        }
+
+        [Theory]
+        [InlineData(typeof(IMongoHelper), "GetAllDocumentsAsync")]
+        [InlineData(typeof(MongoHelper), "GetAllDocumentsAsync")]
+        [InlineData(typeof(DelegatingMongoHelper), "GetAllDocumentsAsync")]
+        [InlineData(typeof(MongoRepository<>), "GetAllAsync")]
+        public void WholeCollectionReads_AreObsoleteWarningNotError(Type type, string methodName)
+        {
+            System.Reflection.MethodInfo? method = type.GetMethod(methodName);
+            Assert.NotNull(method);
+            ObsoleteAttribute? attribute = (ObsoleteAttribute?)Attribute.GetCustomAttribute(method, typeof(ObsoleteAttribute));
+            Assert.NotNull(attribute);
+            Assert.False(attribute.IsError);
+            Assert.Contains("GetPageAsync", attribute.Message);
+            Assert.Contains("GetDocumentIdPageAsync", attribute.Message);
+            Assert.Contains("GetDocumentIdsPageAsync", attribute.Message);
+            Assert.Contains("GetPagedAsync", attribute.Message);
+            Assert.Contains("GetFilteredDocumentsAsync", attribute.Message);
+            Assert.Contains("RAM", attribute.Message);
+        }
     }
 }

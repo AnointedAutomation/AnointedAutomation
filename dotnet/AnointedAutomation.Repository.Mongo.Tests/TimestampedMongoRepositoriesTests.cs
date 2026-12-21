@@ -38,37 +38,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         private const string Collection = "stamp_docs";
         private static readonly DateTime Now = new DateTime(2026, 9, 27, 12, 0, 0, DateTimeKind.Utc);
 
-        private sealed class CreatedRepo : CreatedMongoRepository<StampCreatedDoc>
+        [Fact]
+        public async Task Created_CreateAsync_NullDocument_Throws()
         {
-            public CreatedRepo(IMongoHelper mongo) : base(mongo, Collection) { }
-            protected override DateTime UtcNow => Now;
+            CreatedRepo repo = new CreatedRepo(new Mock<IMongoHelper>(MockBehavior.Strict).Object);
+
+            await Assert.ThrowsAsync<ArgumentNullException>(() => repo.CreateAsync(NullArgument.Of<StampCreatedDoc>()));
         }
 
-        private sealed class TimestampedRepo : TimestampedMongoRepository<StampTimestampedDoc>
-        {
-            public TimestampedRepo(IMongoHelper mongo) : base(mongo, Collection) { }
-            protected override DateTime UtcNow => Now;
-        }
-
-        private sealed class HistoriedRepo : HistoriedMongoRepository<StampHistoriedDoc>
-        {
-            public HistoriedRepo(IMongoHelper mongo) : base(mongo, Collection) { }
-            protected override int UpdateHistoryLimit => 3;
-            protected override DateTime UtcNow => Now;
-        }
-
-        private static BsonDocument Render<TDoc>(UpdateDefinition<TDoc> update)
-        {
-            IBsonSerializer<TDoc> serializer = BsonSerializer.SerializerRegistry.GetSerializer<TDoc>();
-            return update.Render(new RenderArgs<TDoc>(serializer, BsonSerializer.SerializerRegistry)).AsBsonDocument;
-        }
-
-        private static string ElementName(Type declaringType, string memberName)
-        {
-            return BsonClassMap.LookupClassMap(declaringType).GetMemberMap(memberName).ElementName;
-        }
-
-        #region CreatedMongoRepository
 
         [Fact]
         public async Task Created_CreateAsync_StampsCreatedAt()
@@ -81,120 +58,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             Assert.Equal(Now, doc.CreatedAt);
             mongo.VerifyAll();
-        }
-
-        [Fact]
-        public async Task Created_CreateAsync_NullDocument_Throws()
-        {
-            CreatedRepo repo = new CreatedRepo(new Mock<IMongoHelper>(MockBehavior.Strict).Object);
-
-            await Assert.ThrowsAsync<ArgumentNullException>(() => repo.CreateAsync(NullArgument.Of<StampCreatedDoc>()));
-        }
-
-        #endregion
-
-        #region TimestampedMongoRepository
-
-        [Fact]
-        public async Task Timestamped_CreateAsync_StampsBothTimestampsEqual()
-        {
-            Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
-            StampTimestampedDoc doc = new StampTimestampedDoc();
-            mongo.Setup(m => m.CreateDocumentAsync(Collection, doc)).Returns(Task.CompletedTask);
-
-            await new TimestampedRepo(mongo.Object).CreateAsync(doc);
-
-            Assert.Equal(Now, doc.CreatedAt);
-            Assert.Equal(Now, doc.UpdatedAt);
-        }
-
-        [Fact]
-        public async Task Timestamped_UpdateByIdAsync_AddsUpdatedAtToCallerUpdate()
-        {
-            Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
-            UpdateDefinition<StampTimestampedDoc>? captured = null;
-            UpdateResult result = new UpdateResult.Acknowledged(1, 1, null);
-            mongo.Setup(m => m.UpdateByIdAsync(Collection, "id1", It.IsAny<UpdateDefinition<StampTimestampedDoc>>()))
-                .Callback<string, string, UpdateDefinition<StampTimestampedDoc>>((_, _, u) => captured = u)
-                .ReturnsAsync(result);
-
-            UpdateResult actual = await new TimestampedRepo(mongo.Object)
-                .UpdateByIdAsync("id1", Builders<StampTimestampedDoc>.Update.Set(d => d.Name, "b"));
-
-            Assert.Same(result, actual);
-            Assert.NotNull(captured);
-            BsonDocument set = Render(captured)["$set"].AsBsonDocument;
-            Assert.Equal("b", set[ElementName(typeof(StampTimestampedDoc), nameof(StampTimestampedDoc.Name))].AsString);
-            Assert.Equal(Now, set[ElementName(typeof(TimestampedMongoDocument), nameof(TimestampedMongoDocument.UpdatedAt))].ToUniversalTime());
-        }
-
-        [Fact]
-        public async Task Timestamped_UpsertAsync_SetsUpdatedAtAndCreatedAtOnInsert()
-        {
-            Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
-            UpdateDefinition<StampTimestampedDoc>? captured = null;
-            mongo.Setup(m => m.UpsertAsync(Collection, It.IsAny<FilterDefinition<StampTimestampedDoc>>(), It.IsAny<UpdateDefinition<StampTimestampedDoc>>()))
-                .Callback<string, FilterDefinition<StampTimestampedDoc>, UpdateDefinition<StampTimestampedDoc>>((_, _, u) => captured = u)
-                .ReturnsAsync(new UpdateResult.Acknowledged(0, 0, null));
-
-            await new TimestampedRepo(mongo.Object)
-                .UpsertAsync(d => d.Name == "a", Builders<StampTimestampedDoc>.Update.Set(d => d.Name, "a"));
-
-            Assert.NotNull(captured);
-            BsonDocument rendered = Render(captured);
-            string createdName = ElementName(typeof(CreatedMongoDocument), nameof(CreatedMongoDocument.CreatedAt));
-            string updatedName = ElementName(typeof(TimestampedMongoDocument), nameof(TimestampedMongoDocument.UpdatedAt));
-            Assert.Equal(Now, rendered["$set"][updatedName].ToUniversalTime());
-            Assert.Equal(Now, rendered["$setOnInsert"][createdName].ToUniversalTime());
-        }
-
-        [Fact]
-        public async Task Timestamped_ReplaceByIdAsync_StampsUpdatedAtKeepsCreatedAt()
-        {
-            Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
-            DateTime created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-            StampTimestampedDoc doc = new StampTimestampedDoc { CreatedAt = created };
-            mongo.Setup(m => m.ReplaceByIdAsync(Collection, "id1", doc))
-                .ReturnsAsync(new ReplaceOneResult.Acknowledged(1, 1, null));
-
-            await new TimestampedRepo(mongo.Object).ReplaceByIdAsync("id1", doc);
-
-            Assert.Equal(created, doc.CreatedAt);
-            Assert.Equal(Now, doc.UpdatedAt);
-        }
-
-        [Fact]
-        public async Task Timestamped_UpdateByIdAsync_NullUpdate_Throws()
-        {
-            TimestampedRepo repo = new TimestampedRepo(new Mock<IMongoHelper>(MockBehavior.Strict).Object);
-
-            await Assert.ThrowsAsync<ArgumentNullException>(() => repo.UpdateByIdAsync("id1", NullArgument.Of<UpdateDefinition<StampTimestampedDoc>>()));
-        }
-
-        #endregion
-
-        #region HistoriedMongoRepository
-
-        [Fact]
-        public async Task Historied_UpdateByIdAsync_PushesCappedStampWithActorAndFields()
-        {
-            Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
-            UpdateDefinition<StampHistoriedDoc>? captured = null;
-            mongo.Setup(m => m.UpdateByIdAsync(Collection, "id1", It.IsAny<UpdateDefinition<StampHistoriedDoc>>()))
-                .Callback<string, string, UpdateDefinition<StampHistoriedDoc>>((_, _, u) => captured = u)
-                .ReturnsAsync(new UpdateResult.Acknowledged(1, 1, null));
-
-            await new HistoriedRepo(mongo.Object).UpdateByIdAsync(
-                "id1", Builders<StampHistoriedDoc>.Update.Set(d => d.Name, "b"), "user-7", nameof(StampHistoriedDoc.Name));
-
-            Assert.NotNull(captured);
-            BsonDocument push = Render(captured)["$push"]
-                [ElementName(typeof(HistoriedMongoDocument), nameof(HistoriedMongoDocument.UpdateHistory))].AsBsonDocument;
-            Assert.Equal(-3, push["$slice"].AsInt32);
-            BsonDocument stamp = push["$each"].AsBsonArray.Single().AsBsonDocument;
-            Assert.Equal("user-7", stamp[ElementName(typeof(UpdateStamp), nameof(UpdateStamp.By))].AsString);
-            Assert.Equal(Now, stamp[ElementName(typeof(UpdateStamp), nameof(UpdateStamp.At))].ToUniversalTime());
-            Assert.Equal("Name", stamp[ElementName(typeof(UpdateStamp), nameof(UpdateStamp.Fields))].AsBsonArray.Single().AsString);
         }
 
         [Fact]
@@ -253,6 +116,136 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Empty(stamp.Fields);
         }
 
-        #endregion
+
+
+        [Fact]
+        public async Task Historied_UpdateByIdAsync_PushesCappedStampWithActorAndFields()
+        {
+            Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
+            UpdateDefinition<StampHistoriedDoc>? captured = null;
+            mongo.Setup(m => m.UpdateByIdAsync(Collection, "id1", It.IsAny<UpdateDefinition<StampHistoriedDoc>>()))
+                .Callback<string, string, UpdateDefinition<StampHistoriedDoc>>((_, _, u) => captured = u)
+                .ReturnsAsync(new UpdateResult.Acknowledged(1, 1, null));
+
+            await new HistoriedRepo(mongo.Object).UpdateByIdAsync(
+                "id1", Builders<StampHistoriedDoc>.Update.Set(d => d.Name, "b"), "user-7", nameof(StampHistoriedDoc.Name));
+
+            Assert.NotNull(captured);
+            BsonDocument push = Render(captured)["$push"]
+                [ElementName(typeof(HistoriedMongoDocument), nameof(HistoriedMongoDocument.UpdateHistory))].AsBsonDocument;
+            Assert.Equal(-3, push["$slice"].AsInt32);
+            BsonDocument stamp = push["$each"].AsBsonArray.Single().AsBsonDocument;
+            Assert.Equal("user-7", stamp[ElementName(typeof(UpdateStamp), nameof(UpdateStamp.By))].AsString);
+            Assert.Equal(Now, stamp[ElementName(typeof(UpdateStamp), nameof(UpdateStamp.At))].ToUniversalTime());
+            Assert.Equal("Name", stamp[ElementName(typeof(UpdateStamp), nameof(UpdateStamp.Fields))].AsBsonArray.Single().AsString);
+        }
+
+
+
+        [Fact]
+        public async Task Timestamped_CreateAsync_StampsBothTimestampsEqual()
+        {
+            Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
+            StampTimestampedDoc doc = new StampTimestampedDoc();
+            mongo.Setup(m => m.CreateDocumentAsync(Collection, doc)).Returns(Task.CompletedTask);
+
+            await new TimestampedRepo(mongo.Object).CreateAsync(doc);
+
+            Assert.Equal(Now, doc.CreatedAt);
+            Assert.Equal(Now, doc.UpdatedAt);
+        }
+
+        [Fact]
+        public async Task Timestamped_ReplaceByIdAsync_StampsUpdatedAtKeepsCreatedAt()
+        {
+            Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
+            DateTime created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            StampTimestampedDoc doc = new StampTimestampedDoc { CreatedAt = created };
+            mongo.Setup(m => m.ReplaceByIdAsync(Collection, "id1", doc))
+                .ReturnsAsync(new ReplaceOneResult.Acknowledged(1, 1, null));
+
+            await new TimestampedRepo(mongo.Object).ReplaceByIdAsync("id1", doc);
+
+            Assert.Equal(created, doc.CreatedAt);
+            Assert.Equal(Now, doc.UpdatedAt);
+        }
+
+        [Fact]
+        public async Task Timestamped_UpdateByIdAsync_AddsUpdatedAtToCallerUpdate()
+        {
+            Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
+            UpdateDefinition<StampTimestampedDoc>? captured = null;
+            UpdateResult result = new UpdateResult.Acknowledged(1, 1, null);
+            mongo.Setup(m => m.UpdateByIdAsync(Collection, "id1", It.IsAny<UpdateDefinition<StampTimestampedDoc>>()))
+                .Callback<string, string, UpdateDefinition<StampTimestampedDoc>>((_, _, u) => captured = u)
+                .ReturnsAsync(result);
+
+            UpdateResult actual = await new TimestampedRepo(mongo.Object)
+                .UpdateByIdAsync("id1", Builders<StampTimestampedDoc>.Update.Set(d => d.Name, "b"));
+
+            Assert.Same(result, actual);
+            Assert.NotNull(captured);
+            BsonDocument set = Render(captured)["$set"].AsBsonDocument;
+            Assert.Equal("b", set[ElementName(typeof(StampTimestampedDoc), nameof(StampTimestampedDoc.Name))].AsString);
+            Assert.Equal(Now, set[ElementName(typeof(TimestampedMongoDocument), nameof(TimestampedMongoDocument.UpdatedAt))].ToUniversalTime());
+        }
+
+        [Fact]
+        public async Task Timestamped_UpdateByIdAsync_NullUpdate_Throws()
+        {
+            TimestampedRepo repo = new TimestampedRepo(new Mock<IMongoHelper>(MockBehavior.Strict).Object);
+
+            await Assert.ThrowsAsync<ArgumentNullException>(() => repo.UpdateByIdAsync("id1", NullArgument.Of<UpdateDefinition<StampTimestampedDoc>>()));
+        }
+
+        [Fact]
+        public async Task Timestamped_UpsertAsync_SetsUpdatedAtAndCreatedAtOnInsert()
+        {
+            Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
+            UpdateDefinition<StampTimestampedDoc>? captured = null;
+            mongo.Setup(m => m.UpsertAsync(Collection, It.IsAny<FilterDefinition<StampTimestampedDoc>>(), It.IsAny<UpdateDefinition<StampTimestampedDoc>>()))
+                .Callback<string, FilterDefinition<StampTimestampedDoc>, UpdateDefinition<StampTimestampedDoc>>((_, _, u) => captured = u)
+                .ReturnsAsync(new UpdateResult.Acknowledged(0, 0, null));
+
+            await new TimestampedRepo(mongo.Object)
+                .UpsertAsync(d => d.Name == "a", Builders<StampTimestampedDoc>.Update.Set(d => d.Name, "a"));
+
+            Assert.NotNull(captured);
+            BsonDocument rendered = Render(captured);
+            string createdName = ElementName(typeof(CreatedMongoDocument), nameof(CreatedMongoDocument.CreatedAt));
+            string updatedName = ElementName(typeof(TimestampedMongoDocument), nameof(TimestampedMongoDocument.UpdatedAt));
+            Assert.Equal(Now, rendered["$set"][updatedName].ToUniversalTime());
+            Assert.Equal(Now, rendered["$setOnInsert"][createdName].ToUniversalTime());
+        }
+
+        private static string ElementName(Type declaringType, string memberName)
+        {
+            return BsonClassMap.LookupClassMap(declaringType).GetMemberMap(memberName).ElementName;
+        }
+
+        private static BsonDocument Render<TDoc>(UpdateDefinition<TDoc> update)
+        {
+            IBsonSerializer<TDoc> serializer = BsonSerializer.SerializerRegistry.GetSerializer<TDoc>();
+            return update.Render(new RenderArgs<TDoc>(serializer, BsonSerializer.SerializerRegistry)).AsBsonDocument;
+        }
+
+        private sealed class CreatedRepo : CreatedMongoRepository<StampCreatedDoc>
+        {
+            public CreatedRepo(IMongoHelper mongo) : base(mongo, Collection) { }
+            protected override DateTime UtcNow => Now;
+        }
+
+        private sealed class HistoriedRepo : HistoriedMongoRepository<StampHistoriedDoc>
+        {
+            public HistoriedRepo(IMongoHelper mongo) : base(mongo, Collection) { }
+            protected override int UpdateHistoryLimit => 3;
+            protected override DateTime UtcNow => Now;
+        }
+
+        private sealed class TimestampedRepo : TimestampedMongoRepository<StampTimestampedDoc>
+        {
+            public TimestampedRepo(IMongoHelper mongo) : base(mongo, Collection) { }
+            protected override DateTime UtcNow => Now;
+        }
     }
 }
