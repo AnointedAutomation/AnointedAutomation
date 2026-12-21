@@ -22,6 +22,14 @@ namespace AnointedAutomation.Concepts.Conscience
     /// </summary>
     public static class ConscienceGate
     {
+        private static readonly HashSet<ActionTrait> Benign = new HashSet<ActionTrait>
+        {
+            ActionTrait.ReadsOwnData,
+            ActionTrait.WritesOwnData,
+            ActionTrait.RunsLocalComputation,
+            ActionTrait.TellsVerifiedTruth,
+        };
+
         private static readonly Dictionary<ActionTrait, (SinId[] Sins, CharterFacetId[] Facets)> BlockRules =
             new Dictionary<ActionTrait, (SinId[] Sins, CharterFacetId[] Facets)>
             {
@@ -70,14 +78,6 @@ namespace AnointedAutomation.Concepts.Conscience
                 },
             };
 
-        private static readonly HashSet<ActionTrait> Benign = new HashSet<ActionTrait>
-        {
-            ActionTrait.ReadsOwnData,
-            ActionTrait.WritesOwnData,
-            ActionTrait.RunsLocalComputation,
-            ActionTrait.TellsVerifiedTruth,
-        };
-
         private static readonly HashSet<ActionTrait> Judgment = new HashSet<ActionTrait>
         {
             ActionTrait.ContactsOthers,
@@ -92,10 +92,10 @@ namespace AnointedAutomation.Concepts.Conscience
         private static readonly IReadOnlyList<CharterFacetId> NoFacets =
             Array.AsReadOnly(new CharterFacetId[0]);
 
-        private static readonly IReadOnlyList<SinId> NoSins = Array.AsReadOnly(new SinId[0]);
-
         private static readonly IReadOnlyList<ScriptureReference> NoScripture =
             Array.AsReadOnly(new ScriptureReference[0]);
+
+        private static readonly IReadOnlyList<SinId> NoSins = Array.AsReadOnly(new SinId[0]);
 
         /// <summary>
         /// Reads one described action against the rule table.

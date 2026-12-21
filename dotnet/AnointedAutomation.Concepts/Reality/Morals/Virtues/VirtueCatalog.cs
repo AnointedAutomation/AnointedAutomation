@@ -47,15 +47,7 @@ namespace AnointedAutomation.Concepts
                 inCategory.Add(entry);
             }
 
-            if (entries.Count != Enum.GetValues(typeof(VirtueId)).Length)
-            {
-                throw new InvalidOperationException("Every VirtueId member needs exactly one catalog entry.");
-            }
-
-            if (ByConcept.Count != entries.Count - 1)
-            {
-                throw new InvalidOperationException("Every catalogued virtue except Love needs one concept.");
-            }
+            ValidateCoverage(entries.Count, ByConcept.Count);
 
             AllEntries = entries.AsReadOnly();
             ByCategory = new Dictionary<VirtueCategory, IReadOnlyList<VirtueEntry>>();
@@ -124,5 +116,18 @@ namespace AnointedAutomation.Concepts
         /// <param name="entry">The entry when found.</param>
         /// <returns>True when found.</returns>
         public static bool TryGet(VirtueId id, [NotNullWhen(true)] out VirtueEntry? entry) => ById.TryGetValue(id, out entry);
+
+        private static void ValidateCoverage(int entryCount, int conceptCount)
+        {
+            if (entryCount != Enum.GetValues(typeof(VirtueId)).Length)
+            {
+                throw new InvalidOperationException("Every VirtueId member needs exactly one catalog entry.");
+            }
+
+            if (conceptCount != entryCount - 1)
+            {
+                throw new InvalidOperationException("Every catalogued virtue except Love needs one concept.");
+            }
+        }
     }
 }
