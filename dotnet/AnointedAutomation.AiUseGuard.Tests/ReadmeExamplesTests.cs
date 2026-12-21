@@ -165,9 +165,12 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             // README:begin policy
             PolicyOptions policyOptions = new PolicyOptions(
-                organizationName: "Example Community Fellowship",
-                effectiveDate: new DateOnly(2026, 12, 10),
-                ownerRole: "Lead pastor",
+                identity: new PolicyIdentity
+                {
+                    OrganizationName = "Example Community Fellowship",
+                    EffectiveDate = new DateOnly(2026, 12, 10),
+                    OwnerRole = "Lead pastor",
+                },
                 approvedTools: new string[] { "Claude (staff account)" },
                 dataClasses: new DataClass[]
                 {

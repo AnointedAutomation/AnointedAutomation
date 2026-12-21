@@ -18,9 +18,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
         private readonly List<string> _guardedCategories;
 
         /// <summary>Creates the options.</summary>
-        /// <param name="organizationName">The organization the policy is for. Not null or blank.</param>
-        /// <param name="effectiveDate">The date the policy takes effect. The caller supplies it, so no clock is read.</param>
-        /// <param name="ownerRole">The role that owns the policy and reviews it. Not null or blank.</param>
+        /// <param name="identity">The PolicyIdentity values.</param>
         /// <param name="approvedTools">The AI tools the organization approves. Not null; at least one; no blank entry.</param>
         /// <param name="dataClasses">The data classes and their rules. Not null; at least one; at least one forbidden; no undecided rule; no repeated name.</param>
         /// <param name="reviewIntervalMonths">How many months between reviews, 1 to 36.</param>
@@ -32,15 +30,15 @@ namespace AnointedAutomation.AiUseGuard.Policy
         /// months, or a list entry is blank.
         /// </exception>
         public PolicyOptions(
-            string organizationName,
-            DateOnly effectiveDate,
-            string ownerRole,
+            PolicyIdentity identity,
             IReadOnlyList<string> approvedTools,
             IReadOnlyList<DataClass> dataClasses,
             int reviewIntervalMonths,
             string contactRole,
             IReadOnlyList<string> guardedCategories)
         {
+            string organizationName = identity.OrganizationName;
+            string ownerRole = identity.OwnerRole;
             ValidateRoles(organizationName, ownerRole, contactRole);
             if (approvedTools == null)
             {
@@ -68,7 +66,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
             }
 
             OrganizationName = organizationName;
-            this.effectiveDate = effectiveDate;
+            this.effectiveDate = identity.EffectiveDate;
             OwnerRole = ownerRole;
             _approvedTools = CopyStrings(approvedTools, nameof(approvedTools));
             _dataClasses = CopyClasses(dataClasses);

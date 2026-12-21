@@ -195,7 +195,9 @@ RuleDecision decision = result.Decision; // True
 ```
 
 
-### AnointedAutomation.AiUseGuard 1.0.1
+### AnointedAutomation.AiUseGuard 2.0.0
+
+Pass PolicyIdentity to PolicyOptions and PolicyIntroduction to PolicyText. Use named properties and recompile callers.
 
 Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organization AI-use policy template. The guard masks values before a prompt reaches an LLM and records each one in an audit log that holds an HMAC of the value, never the value, so raw values never reach the log, the audit record or an exception.
 

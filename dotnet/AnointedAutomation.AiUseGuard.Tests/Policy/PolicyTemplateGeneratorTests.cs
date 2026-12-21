@@ -20,9 +20,12 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
         public void Generate_ChangeDataClasses_OnlyDataSectionsChange()
         {
             PolicyOptions first = new PolicyOptions(
-                "Grace Church",
-                new DateOnly(2026, 12, 10),
-                "Lead pastor",
+                new PolicyIdentity
+                {
+                    OrganizationName = "Grace Church",
+                    EffectiveDate = new DateOnly(2026, 12, 10),
+                    OwnerRole = "Lead pastor",
+                },
                 new string[] { "Claude (staff account)" },
                 new DataClass[]
                 {
@@ -33,9 +36,12 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
                 "Privacy lead",
                 new string[] { "email" });
             PolicyOptions second = new PolicyOptions(
-                "Grace Church",
-                new DateOnly(2026, 12, 10),
-                "Lead pastor",
+                new PolicyIdentity
+                {
+                    OrganizationName = "Grace Church",
+                    EffectiveDate = new DateOnly(2026, 12, 10),
+                    OwnerRole = "Lead pastor",
+                },
                 new string[] { "Claude (staff account)" },
                 new DataClass[]
                 {
@@ -60,10 +66,13 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
         {
             PolicyText english = PolicyText.English;
             PolicyText custom = new PolicyText(
-                "The owner is {{reviewCadence}}.",
-                english.Scope,
-                english.ApprovedTools,
-                english.DataWeNeverEnter,
+                new PolicyIntroduction
+                {
+                    Purpose = "The owner is {{reviewCadence}}.",
+                    Scope = english.Scope,
+                    ApprovedTools = english.ApprovedTools,
+                    DataWeNeverEnter = english.DataWeNeverEnter,
+                },
                 english.HumanReview,
                 english.Disclosure,
                 english.IncidentResponse,
@@ -104,9 +113,12 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
         public void Generate_GuardedCategories_Empty_WritesNoGuardSentence()
         {
             PolicyOptions options = new PolicyOptions(
-                "Grace Church",
-                new DateOnly(2026, 12, 10),
-                "Lead pastor",
+                new PolicyIdentity
+                {
+                    OrganizationName = "Grace Church",
+                    EffectiveDate = new DateOnly(2026, 12, 10),
+                    OwnerRole = "Lead pastor",
+                },
                 new string[] { "Claude (staff account)" },
                 new DataClass[]
                 {
@@ -137,9 +149,12 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
         public void Generate_NoAllowedClass_WritesNoAllowedClassSentence()
         {
             PolicyOptions options = new PolicyOptions(
-                "Grace Church",
-                new DateOnly(2026, 12, 10),
-                "Lead pastor",
+                new PolicyIdentity
+                {
+                    OrganizationName = "Grace Church",
+                    EffectiveDate = new DateOnly(2026, 12, 10),
+                    OwnerRole = "Lead pastor",
+                },
                 new string[] { "Claude (staff account)" },
                 new DataClass[]
                 {
@@ -202,9 +217,12 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
         private static PolicyOptions Options()
         {
             return new PolicyOptions(
-                "Grace Church",
-                new DateOnly(2026, 12, 10),
-                "Lead pastor",
+                new PolicyIdentity
+                {
+                    OrganizationName = "Grace Church",
+                    EffectiveDate = new DateOnly(2026, 12, 10),
+                    OwnerRole = "Lead pastor",
+                },
                 new string[] { "Claude (staff account)", "ChatGPT (office account)" },
                 new DataClass[]
                 {

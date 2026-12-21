@@ -162,9 +162,12 @@ advice; a translation is a `PolicyText` of your own, and an unfilled token throw
 
 ```csharp
 PolicyOptions policyOptions = new PolicyOptions(
-    organizationName: "Example Community Fellowship",
-    effectiveDate: new DateOnly(2026, 12, 10),
-    ownerRole: "Lead pastor",
+    identity: new PolicyIdentity
+    {
+        OrganizationName = "Example Community Fellowship",
+        EffectiveDate = new DateOnly(2026, 12, 10),
+        OwnerRole = "Lead pastor",
+    },
     approvedTools: new string[] { "Claude (staff account)" },
     dataClasses: new DataClass[]
     {
@@ -214,7 +217,7 @@ missed value; every detection carries a confidence, and the policy's minimum con
 | `CategoryPack`, `CategoryPackLoader`, `CategoryAction` | A sensitive category as JSON data and the loader that checks it |
 | `RedactionAuditor`, `AuditEntry`, `JsonLinesAuditSink`, `InMemoryAuditSink` | The audit log and its sinks |
 | `RedactingLanguageModel`, `RedactingLanguageModelOptions`, `PromptBlockedException` | The optional decorator over `ILanguageModel` |
-| `PolicyTemplateGenerator`, `PolicyOptions`, `PolicyText`, `DataClass`, `DataClassRule` | The Markdown AI-use policy template |
+| `PolicyTemplateGenerator`, `PolicyOptions`, `PolicyIdentity`, `PolicyText`, `PolicyIntroduction`, `DataClass`, `DataClassRule` | The Markdown AI-use policy template |
 
 ## License
 
