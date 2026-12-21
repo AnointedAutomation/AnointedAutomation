@@ -1,0 +1,116 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+
+namespace AnointedAutomation.Matching
+{
+    /// <summary>
+    /// One field's part of a candidate's score: its weight, whether it was missing, its similarity and its weighted
+    /// contribution to the final score.
+    /// </summary>
+    public sealed class FieldContribution
+    {
+        /// <summary>
+        /// Creates a field contribution and checks that missing fields carry no similarity or weighted contribution.
+        /// </summary>
+        /// <param name="fieldName">The field name.</param>
+        /// <param name="weight">The finite weight greater than 0 of the field.</param>
+        /// <param name="missing">True when the field value was null on either side.</param>
+        /// <param name="similarity">The similarity in [0, 1], or null when <paramref name="missing"/> is true.</param>
+        /// <param name="weightedContribution">The weighted part of the score, or null when <paramref name="missing"/> is true.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="fieldName"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="fieldName"/> is empty or white space, or the missing flag disagrees with the values.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="weight"/>, <paramref name="similarity"/> or <paramref name="weightedContribution"/> is out of range.</exception>
+        public FieldContribution(
+            string fieldName,
+            double weight,
+            bool missing,
+            double? similarity,
+            double? weightedContribution)
+        {
+            if (object.ReferenceEquals(fieldName, null))
+            {
+                throw new ArgumentNullException(nameof(fieldName));
+            }
+
+            if (string.IsNullOrWhiteSpace(fieldName))
+            {
+                throw new ArgumentException("The field name must not be empty or white space, but it is '" + fieldName + "'.", nameof(fieldName));
+            }
+
+            if (!double.IsFinite(weight) || weight <= 0.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(weight),
+                    weight,
+                    "The field weight must be finite and greater than 0, but it is " + weight + ".");
+            }
+
+            if (missing)
+            {
+                if (similarity.HasValue || weightedContribution.HasValue)
+                {
+                    throw new ArgumentException(
+                        "A missing field must have a null similarity and a null weighted contribution for field '" + fieldName + "'.",
+                        nameof(missing));
+                }
+            }
+            else
+            {
+                if (!similarity.HasValue)
+                {
+                    throw new ArgumentException(
+                        "A present field needs a similarity for field '" + fieldName + "'.",
+                        nameof(similarity));
+                }
+
+                if (!weightedContribution.HasValue)
+                {
+                    throw new ArgumentException(
+                        "A present field needs a weighted contribution for field '" + fieldName + "'.",
+                        nameof(weightedContribution));
+                }
+
+                if (!double.IsFinite(similarity.Value) || similarity.Value < 0.0 || similarity.Value > 1.0)
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(similarity),
+                        similarity.Value,
+                        "The field similarity must be finite and in [0, 1], but it is " + similarity.Value + ".");
+                }
+
+                if (!double.IsFinite(weightedContribution.Value) || weightedContribution.Value < 0.0)
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(weightedContribution),
+                        weightedContribution.Value,
+                        "The weighted contribution must be finite and not negative, but it is " + weightedContribution.Value + ".");
+                }
+            }
+
+            FieldName = fieldName;
+            Weight = weight;
+            Missing = missing;
+            Similarity = similarity;
+            WeightedContribution = weightedContribution;
+        }
+
+        /// <summary>Gets the field name.</summary>
+        public string FieldName { get; }
+
+        /// <summary>Gets the weight of the field.</summary>
+        public double Weight { get; }
+
+        /// <summary>Gets whether the field was missing because a selector returned null on either side.</summary>
+        public bool Missing { get; }
+
+        /// <summary>Gets the field similarity in [0, 1], or null when the field is missing.</summary>
+        public double? Similarity { get; }
+
+        /// <summary>
+        /// Gets the weighted part of the score: similarity times weight divided by the sum of the non-missing weights,
+        /// or null when the field is missing.
+        /// </summary>
+        public double? WeightedContribution { get; }
+    }
+}
