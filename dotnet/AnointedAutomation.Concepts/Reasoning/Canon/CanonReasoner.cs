@@ -118,12 +118,7 @@ namespace AnointedAutomation.Concepts.Reasoning
                         continue;
                     }
 
-                    if (ruleGrounds == null || ruleGrounds.Length == 0 || ruleSteps == null || ruleSteps.Length == 0)
-                    {
-                        throw new InvalidOperationException(
-                            "Rule '" + rule.Id + "' established " + result + " for " + CanonProof.Describe(query.Assertion)
-                            + " without proof steps and canon facts.");
-                    }
+                    ValidateProof(query, rule, result, ruleSteps, ruleGrounds);
 
                     if (chosen == null)
                     {
@@ -190,6 +185,16 @@ namespace AnointedAutomation.Concepts.Reasoning
                 classification,
                 new Justification(steps, scripture, used, explanation),
                 new Provenance(AnswerSource.Canon, ModelName, clock.GetUtcNow(), chosen == null ? VerificationStatus.Unverified : VerificationStatus.Verified, chosen == null ? NoRuleId : chosen.Id));
+        }
+
+        private static void ValidateProof(Query query, ICanonRule rule, TruthValue result, ProofStep[] steps, CanonFact[] grounds)
+        {
+            if (grounds == null || grounds.Length == 0 || steps == null || steps.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    "Rule '" + rule.Id + "' established " + result + " for " + CanonProof.Describe(query.Assertion)
+                    + " without proof steps and canon facts.");
+            }
         }
     }
 }
