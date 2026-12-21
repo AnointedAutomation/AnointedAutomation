@@ -13,6 +13,13 @@ namespace AnointedAutomation.A11yAudit
     {
         private readonly List<A11yFinding> _findings;
 
+        /// <summary>Creates a page result from HTTP response metadata and the body read state.</summary>
+        public A11yPageResult(string url, string? finalUrl, (int? StatusCode, string? ContentType) response,
+            (long BytesRead, bool Truncated) body, string? failure, IReadOnlyList<A11yFinding> findings)
+            : this(url, finalUrl, response.StatusCode, response.ContentType, body.BytesRead, body.Truncated, failure, findings)
+        {
+        }
+
         /// <summary>Creates a page result.</summary>
         /// <param name="url">The absolute URL that was asked for. Not null or blank.</param>
         /// <param name="finalUrl">The URL after redirects, or null when the fetch did not end on a page.</param>
@@ -27,6 +34,7 @@ namespace AnointedAutomation.A11yAudit
         /// <exception cref="ArgumentException">
         /// The URL is blank, the byte count is negative, the status is outside 100 to 599, or the findings are null.
         /// </exception>
+        [System.Text.Json.Serialization.JsonConstructor]
         public A11yPageResult(
             string url,
             string? finalUrl,

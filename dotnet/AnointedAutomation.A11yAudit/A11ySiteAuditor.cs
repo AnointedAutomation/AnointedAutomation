@@ -68,10 +68,8 @@ namespace AnointedAutomation.A11yAudit
                     pages.Add(new A11yPageResult(
                         page.Url,
                         page.FinalUrl,
-                        page.statusCode,
-                        page.ContentType,
-                        page.bytesRead,
-                        page.truncated,
+                        (page.statusCode, page.ContentType),
+                        (page.bytesRead, page.truncated),
                         page.Failure == null ? "The page is not HTML, so no rule could read it." : page.Failure,
                         Array.Empty<A11yFinding>()));
                     continue;
@@ -83,10 +81,8 @@ namespace AnointedAutomation.A11yAudit
                 pages.Add(new A11yPageResult(
                     page.Url,
                     page.FinalUrl,
-                    page.statusCode,
-                    page.ContentType,
-                    page.bytesRead,
-                    page.truncated,
+                    (page.statusCode, page.ContentType),
+                    (page.bytesRead, page.truncated),
                     null,
                     findings));
 

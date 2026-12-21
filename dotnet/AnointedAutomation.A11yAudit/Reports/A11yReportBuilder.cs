@@ -64,8 +64,7 @@ namespace AnointedAutomation.A11yAudit
                 generatedOn,
                 counts.AsReadOnly(),
                 topFixes.AsReadOnly(),
-                pages.AsReadOnly(),
-                cleanPages.AsReadOnly(),
+                (pages.AsReadOnly(), cleanPages.AsReadOnly()),
                 CannotCheck(site).AsReadOnly());
         }
 

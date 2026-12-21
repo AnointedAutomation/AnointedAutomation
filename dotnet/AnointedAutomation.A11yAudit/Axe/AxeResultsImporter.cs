@@ -555,15 +555,12 @@ namespace AnointedAutomation.A11yAudit.Axe
 
                 findings.Add(new A11yFinding(
                     ruleId,
-                    status,
-                    impact,
+                    (status, impact, A11ySource.Axe),
                     url,
                     path,
                     html,
                     message,
-                    1,
-                    1,
-                    A11ySource.Axe));
+                    (1, 1)));
             }
         }
 
