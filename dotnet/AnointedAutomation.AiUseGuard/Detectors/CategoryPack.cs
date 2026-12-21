@@ -109,27 +109,21 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// </summary>
         internal RedactionCategory mappedCategory { get; }
 
-        /// <summary>Copies the phrases, trimming each and rejecting a blank entry.</summary>
-        /// <param name="pack">The message prefix.</param>
-        /// <param name="phrases">The source phrases.</param>
-        /// <returns>The trimmed copy.</returns>
-        private static List<string> CopyPhrases(string pack, IReadOnlyList<string> phrases)
+        /// <summary>Maps a pack category name to the category a detection reports.</summary>
+        /// <param name="category">The pack category name.</param>
+        /// <returns>The category the detector reports for this pack.</returns>
+        internal static RedactionCategory MapCategory(string category)
         {
-            List<string> copy = new List<string>(phrases.Count);
-            for (int i = 0; i < phrases.Count; i++)
+            if (string.Equals(category, "pastoral-care", StringComparison.Ordinal))
             {
-                string phrase = phrases[i];
-                if (string.IsNullOrWhiteSpace(phrase))
-                {
-                    throw new ArgumentException(
-                        pack + ": field 'phrases[" + i.ToString(CultureInfo.InvariantCulture) + "]' must not be blank.",
-                        nameof(phrases));
-                }
-
-                copy.Add(phrase.Trim());
+                return RedactionCategory.PastoralNote;
+            }
+            if (string.Equals(category, "counseling", StringComparison.Ordinal))
+            {
+                return RedactionCategory.CounselingNote;
             }
 
-            return copy;
+            return RedactionCategory.Custom;
         }
 
         /// <summary>Copies the patterns, rejecting a null entry.</summary>
@@ -155,21 +149,27 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return copy;
         }
 
-        /// <summary>Maps a pack category name to the category a detection reports.</summary>
-        /// <param name="category">The pack category name.</param>
-        /// <returns>The category the detector reports for this pack.</returns>
-        internal static RedactionCategory MapCategory(string category)
+        /// <summary>Copies the phrases, trimming each and rejecting a blank entry.</summary>
+        /// <param name="pack">The message prefix.</param>
+        /// <param name="phrases">The source phrases.</param>
+        /// <returns>The trimmed copy.</returns>
+        private static List<string> CopyPhrases(string pack, IReadOnlyList<string> phrases)
         {
-            if (string.Equals(category, "pastoral-care", StringComparison.Ordinal))
+            List<string> copy = new List<string>(phrases.Count);
+            for (int i = 0; i < phrases.Count; i++)
             {
-                return RedactionCategory.PastoralNote;
-            }
-            if (string.Equals(category, "counseling", StringComparison.Ordinal))
-            {
-                return RedactionCategory.CounselingNote;
+                string phrase = phrases[i];
+                if (string.IsNullOrWhiteSpace(phrase))
+                {
+                    throw new ArgumentException(
+                        pack + ": field 'phrases[" + i.ToString(CultureInfo.InvariantCulture) + "]' must not be blank.",
+                        nameof(phrases));
+                }
+
+                copy.Add(phrase.Trim());
             }
 
-            return RedactionCategory.Custom;
+            return copy;
         }
     }
 }

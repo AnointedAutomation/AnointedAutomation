@@ -29,14 +29,8 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             _pack = pack;
         }
 
-        /// <summary>The id <c>category.&lt;category&gt;</c>, so an audit entry names the pack that matched.</summary>
-        public string Id { get { return "category." + _pack.Category; } }
-
-        /// <summary>
-        /// The category the pack reports: a pastoral note for <c>pastoral-care</c>, a counseling note for
-        /// <c>counseling</c> and an application-defined category for every other pack.
-        /// </summary>
-        public RedactionCategory category { get { return _pack.mappedCategory; } }
+        /// <summary>The pack's action: mask the sentence, mask the paragraph or block.</summary>
+        public CategoryAction Action { get { return _pack.action; } }
 
         /// <summary>
         /// <see cref="SensitiveContentAction.Block"/> when the pack's action is <see cref="CategoryAction.Block"/>,
@@ -55,8 +49,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
         }
 
-        /// <summary>The pack's action: mask the sentence, mask the paragraph or block.</summary>
-        public CategoryAction Action { get { return _pack.action; } }
+        /// <summary>
+        /// The category the pack reports: a pastoral note for <c>pastoral-care</c>, a counseling note for
+        /// <c>counseling</c> and an application-defined category for every other pack.
+        /// </summary>
+        public RedactionCategory category { get { return _pack.mappedCategory; } }
+
+        /// <summary>The id <c>category.&lt;category&gt;</c>, so an audit entry names the pack that matched.</summary>
+        public string Id { get { return "category." + _pack.Category; } }
 
         /// <summary>
         /// The pack's weight on the one strictness scale of the guard: 100 for <see cref="CategoryAction.Block"/>, 40
@@ -119,6 +119,20 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return matches.AsReadOnly();
         }
 
+        /// <summary>The confidence of a unit, so a caller can drop the weaker guesses: 0.5 plus 0.1 for each hit, at most 1.0.</summary>
+        /// <param name="hits">The number of hits in the unit.</param>
+        /// <returns>The confidence from 0 to 1.</returns>
+        private static double Confidence(int hits)
+        {
+            double confidence = 0.5 + (0.1 * hits);
+            if (confidence > 1.0)
+            {
+                return 1.0;
+            }
+
+            return confidence;
+        }
+
         /// <summary>Counts every phrase occurrence and every pattern match inside one unit.</summary>
         /// <param name="body">The unit text.</param>
         /// <returns>The number of hits.</returns>
@@ -161,6 +175,66 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return count;
         }
 
+        /// <summary>Finds the end of the sentence that starts at the given offset.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="index">The first character of the sentence.</param>
+        /// <returns>The offset just past the sentence's final stop, or the text length.</returns>
+        private static int FindSentenceEnd(string text, int index)
+        {
+            while (index < text.Length)
+            {
+                char current = text[index];
+                index++;
+                if (IsSentenceStop(current)
+                    && (index >= text.Length || char.IsWhiteSpace(text[index])))
+                {
+                    break;
+                }
+            }
+
+            return index;
+        }
+
+        /// <summary>Flushes a finished paragraph into the unit list.</summary>
+        /// <param name="units">The unit list.</param>
+        /// <param name="paragraphStart">The paragraph start, or -1 when none is open.</param>
+        /// <param name="paragraphEnd">The paragraph end.</param>
+        private static void FlushParagraph(List<UnitSpan> units, ref int paragraphStart, ref int paragraphEnd)
+        {
+            if (paragraphStart >= 0)
+            {
+                units.Add(new UnitSpan(paragraphStart, paragraphEnd - paragraphStart));
+                paragraphStart = -1;
+                paragraphEnd = -1;
+            }
+        }
+
+        /// <summary>Tells whether a line holds white space only.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="lineStart">The first offset of the line.</param>
+        /// <param name="lineEnd">The exclusive end of the line.</param>
+        /// <returns>True when every character on the line is white space.</returns>
+        private static bool IsBlankLine(string text, int lineStart, int lineEnd)
+        {
+            for (int position = lineStart; position < lineEnd; position++)
+            {
+                if (!char.IsWhiteSpace(text[position]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Tells whether a character ends a sentence.</summary>
+        /// <param name="value">The character.</param>
+        /// <returns>True for a period, an exclamation mark or a question mark.</returns>
+        private static bool IsSentenceStop(char value)
+        {
+            return value == '.' || value == '!' || value == '?';
+        }
+
         /// <summary>Tells whether a hit stands alone, with no letter or digit on either side.</summary>
         /// <param name="text">The unit text.</param>
         /// <param name="index">The offset of the hit.</param>
@@ -185,26 +259,45 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return char.IsLetterOrDigit(value) || value == '_';
         }
 
-        /// <summary>The confidence of a unit, so a caller can drop the weaker guesses: 0.5 plus 0.1 for each hit, at most 1.0.</summary>
-        /// <param name="hits">The number of hits in the unit.</param>
-        /// <returns>The confidence from 0 to 1.</returns>
-        private static double Confidence(int hits)
+        /// <summary>Splits the text into paragraphs: a paragraph is a run of lines with no blank line between them, and a blank\n        /// line (a line with white space only) ends it. A span starts at the first non-space character of its first line\n        /// and ends before the white space that follows its last line.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <returns>The paragraph spans.</returns>
+        private static List<UnitSpan> ParagraphSpans(string text)
         {
-            double confidence = 0.5 + (0.1 * hits);
-            if (confidence > 1.0)
+            List<UnitSpan> units = new List<UnitSpan>();
+            int index = 0;
+            int paragraphStart = -1;
+            int paragraphEnd = -1;
+            while (index < text.Length)
             {
-                return 1.0;
+                int lineStart = index;
+                int lineEnd = lineStart;
+                while (lineEnd < text.Length && text[lineEnd] != '\n')
+                {
+                    lineEnd++;
+                }
+
+                if (IsBlankLine(text, lineStart, lineEnd))
+                {
+                    FlushParagraph(units, ref paragraphStart, ref paragraphEnd);
+                }
+                else
+                {
+                    StartOrExtendParagraph(ref paragraphStart, ref paragraphEnd, lineStart, lineEnd, text);
+                }
+
+                index = lineEnd + 1;
             }
 
-            return confidence;
+            if (paragraphStart >= 0)
+            {
+                units.Add(new UnitSpan(paragraphStart, paragraphEnd - paragraphStart));
+            }
+
+            return units;
         }
 
-        /// <summary>
-        /// Splits the text into sentences: a sentence ends after <c>.</c>, <c>!</c> or <c>?</c> that white space or the
-        /// end of the text follows. A stop that any other character follows is part of a word, so the stop inside
-        /// <c>mary@example.org</c> or <c>3.5</c>, and two stops in a row as in <c>Really?!</c>, never cut a sentence in
-        /// two.
-        /// </summary>
+        /// <summary>Splits the text into sentences: a sentence ends after <c>.</c>, <c>!</c> or <c>?</c> that white space or the\n        /// end of the text follows. A stop that any other character follows is part of a word, so the stop inside\n        /// <c>mary@example.org</c> or <c>3.5</c>, and two stops in a row as in <c>Really?!</c>, never cut a sentence in\n        /// two.</summary>
         /// <param name="text">The prompt.</param>
         /// <returns>The sentence spans, without their surrounding white space.</returns>
         private static List<UnitSpan> SentenceSpans(string text)
@@ -245,123 +338,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return index;
         }
 
-        /// <summary>Finds the end of the sentence that starts at the given offset.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="index">The first character of the sentence.</param>
-        /// <returns>The offset just past the sentence's final stop, or the text length.</returns>
-        private static int FindSentenceEnd(string text, int index)
-        {
-            while (index < text.Length)
-            {
-                char current = text[index];
-                index++;
-                if (IsSentenceStop(current)
-                    && (index >= text.Length || char.IsWhiteSpace(text[index])))
-                {
-                    break;
-                }
-            }
-
-            return index;
-        }
-
-        /// <summary>Tells whether a character ends a sentence.</summary>
-        /// <param name="value">The character.</param>
-        /// <returns>True for a period, an exclamation mark or a question mark.</returns>
-        private static bool IsSentenceStop(char value)
-        {
-            return value == '.' || value == '!' || value == '?';
-        }
-
-        /// <summary>Trims trailing white space from a span and returns its exclusive end.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="start">The first character of the span.</param>
-        /// <param name="end">The exclusive end before trimming.</param>
-        /// <returns>The trimmed exclusive end.</returns>
-        private static int TrimTrailingWhitespace(string text, int start, int end)
-        {
-            while (end > start && char.IsWhiteSpace(text[end - 1]))
-            {
-                end--;
-            }
-
-            return end;
-        }
-
-        /// <summary>
-        /// Splits the text into paragraphs: a paragraph is a run of lines with no blank line between them, and a blank
-        /// line (a line with white space only) ends it. A span starts at the first non-space character of its first line
-        /// and ends before the white space that follows its last line.
-        /// </summary>
-        /// <param name="text">The prompt.</param>
-        /// <returns>The paragraph spans.</returns>
-        private static List<UnitSpan> ParagraphSpans(string text)
-        {
-            List<UnitSpan> units = new List<UnitSpan>();
-            int index = 0;
-            int paragraphStart = -1;
-            int paragraphEnd = -1;
-            while (index < text.Length)
-            {
-                int lineStart = index;
-                int lineEnd = lineStart;
-                while (lineEnd < text.Length && text[lineEnd] != '\n')
-                {
-                    lineEnd++;
-                }
-
-                if (IsBlankLine(text, lineStart, lineEnd))
-                {
-                    FlushParagraph(units, ref paragraphStart, ref paragraphEnd);
-                }
-                else
-                {
-                    StartOrExtendParagraph(ref paragraphStart, ref paragraphEnd, lineStart, lineEnd, text);
-                }
-
-                index = lineEnd + 1;
-            }
-
-            if (paragraphStart >= 0)
-            {
-                units.Add(new UnitSpan(paragraphStart, paragraphEnd - paragraphStart));
-            }
-
-            return units;
-        }
-
-        /// <summary>Tells whether a line holds white space only.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="lineStart">The first offset of the line.</param>
-        /// <param name="lineEnd">The exclusive end of the line.</param>
-        /// <returns>True when every character on the line is white space.</returns>
-        private static bool IsBlankLine(string text, int lineStart, int lineEnd)
-        {
-            for (int position = lineStart; position < lineEnd; position++)
-            {
-                if (!char.IsWhiteSpace(text[position]))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        /// <summary>Flushes a finished paragraph into the unit list.</summary>
-        /// <param name="units">The unit list.</param>
-        /// <param name="paragraphStart">The paragraph start, or -1 when none is open.</param>
-        /// <param name="paragraphEnd">The paragraph end.</param>
-        private static void FlushParagraph(List<UnitSpan> units, ref int paragraphStart, ref int paragraphEnd)
-        {
-            if (paragraphStart >= 0)
-            {
-                units.Add(new UnitSpan(paragraphStart, paragraphEnd - paragraphStart));
-                paragraphStart = -1;
-                paragraphEnd = -1;
-            }
-        }
-
         /// <summary>Opens or extends the current paragraph with one non-blank line.</summary>
         /// <param name="paragraphStart">The paragraph start, or -1 when none is open.</param>
         /// <param name="paragraphEnd">The paragraph end.</param>
@@ -388,15 +364,30 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
         }
 
+        /// <summary>Trims trailing white space from a span and returns its exclusive end.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="start">The first character of the span.</param>
+        /// <param name="end">The exclusive end before trimming.</param>
+        /// <returns>The trimmed exclusive end.</returns>
+        private static int TrimTrailingWhitespace(string text, int start, int end)
+        {
+            while (end > start && char.IsWhiteSpace(text[end - 1]))
+            {
+                end--;
+            }
+
+            return end;
+        }
+
         /// <summary>One unit of text the pack can match: its first offset and its length in characters.</summary>
         private sealed class UnitSpan
         {
-
             /// <summary>The length of the unit in characters.</summary>
             internal int length;
 
             /// <summary>The first offset of the unit.</summary>
             internal int start;
+
             /// <summary>Creates a span.</summary>
             /// <param name="start">The first offset of the unit.</param>
             /// <param name="length">The length of the unit in characters.</param>
