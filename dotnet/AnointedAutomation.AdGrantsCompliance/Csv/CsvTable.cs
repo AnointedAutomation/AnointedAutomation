@@ -70,18 +70,11 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 if (index < line.Length && line[index] == '"')
                 {
-                    fields.Add(ReadQuotedField(line, export, lineNumber, ref index));
+                    index = ReadQuotedField(line, export, lineNumber, index, fields);
                 }
-                else
+                else if (!ReadUnquotedField(line, fields, ref index))
                 {
-                    int comma = line.IndexOf(',', index);
-                    if (comma < 0)
-                    {
-                        fields.Add(line.Substring(index));
-                        return fields;
-                    }
-                    fields.Add(line.Substring(index, comma - index));
-                    index = comma;
+                    return fields;
                 }
 
                 if (index >= line.Length)
@@ -97,7 +90,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             }
         }
 
-        private static string ReadQuotedField(string line, string export, int lineNumber, ref int index)
+        private static int ReadQuotedField(string line, string export, int lineNumber, int index, List<string> fields)
         {
             index++;
             System.Text.StringBuilder builder = new System.Text.StringBuilder();
@@ -126,7 +119,21 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new AdGrantsFormatException("Text follows a closing quote.", export, lineNumber);
             }
-            return builder.ToString();
+            fields.Add(builder.ToString());
+            return index;
+        }
+
+        private static bool ReadUnquotedField(string line, List<string> fields, ref int index)
+        {
+            int comma = line.IndexOf(',', index);
+            if (comma < 0)
+            {
+                fields.Add(line.Substring(index));
+                return false;
+            }
+            fields.Add(line.Substring(index, comma - index));
+            index = comma;
+            return true;
         }
     }
 

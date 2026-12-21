@@ -80,24 +80,30 @@ namespace AnointedAutomation.AdGrantsCompliance
         public static PolicySource AccountManagement { get; } = new PolicySource(
             "account-management",
             "Account management policy",
-            Article("117827"),
+            PolicyUrl("117827"),
             VerifiedOn);
 
         /// <summary>Every policy page this kit cites, in a fixed order.</summary>
-        public static IReadOnlyList<PolicySource> All => Catalog.Ordered;
+        public static IReadOnlyList<PolicySource> All =>
+            Array.AsReadOnly(new PolicySource[]
+            {
+                ComplianceGuide,
+                AccountManagement,
+                SingleWordKeywords,
+            });
 
         /// <summary>The Ad Grants policy compliance guide: CTR, Quality Score, keywords, ad groups, sitelinks and conversions.</summary>
         public static PolicySource ComplianceGuide { get; } = new PolicySource(
             "compliance-guide",
             "Ad Grants policy compliance guide",
-            Article("9314402"),
+            PolicyUrl("9314402"),
             VerifiedOn);
 
         /// <summary>The single keyword policy: the documented single-word keyword exceptions.</summary>
         public static PolicySource SingleWordKeywords { get; } = new PolicySource(
             "single-word-keywords",
             "Single keyword policy",
-            Article("7587473"),
+            PolicyUrl("7587473"),
             VerifiedOn);
 
         /// <summary>Finds a policy page by id.</summary>
@@ -123,19 +129,9 @@ namespace AnointedAutomation.AdGrantsCompliance
             throw new KeyNotFoundException("No policy source has the id '" + id + "'.");
         }
 
-        private static string Article(string id)
+        private static string PolicyUrl(string answerId)
         {
-            return new UriBuilder(Uri.UriSchemeHttps, "support.google.com", -1, "nonprofits/answer/" + id).Uri.AbsoluteUri;
-        }
-
-        private static class Catalog
-        {
-            internal static readonly IReadOnlyList<PolicySource> Ordered = Array.AsReadOnly(new PolicySource[]
-            {
-                ComplianceGuide,
-                AccountManagement,
-                SingleWordKeywords,
-            });
+            return new UriBuilder(Uri.UriSchemeHttps, "support.google.com", -1, "/nonprofits/answer/" + answerId).Uri.AbsoluteUri;
         }
     }
 }
