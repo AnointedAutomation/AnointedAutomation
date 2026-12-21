@@ -368,11 +368,8 @@ Gift gift = new Gift(
     "gift-1",
     donor.Id,
     new DateOnly(2026, 12, 1),
-    GiftKind.Cash,
-    25000L,
-    "USD",
-    null,
-    NonCashCategory.None,
+    (GiftKind.Cash, 25000L, "USD"),
+    (null, NonCashCategory.None),
     "General fund",
     new List<GiftBenefit>());
 Organization organization = new Organization("Example Charity", "12-3456789", address, false, null, null);

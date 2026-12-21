@@ -293,11 +293,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 id,
                 "donor-1",
                 date,
-                kind,
-                amountMinor,
-                "USD",
-                description,
-                kind == GiftKind.NonCash ? NonCashCategory.Property : NonCashCategory.None,
+                (kind, amountMinor, "USD"),
+                (description, kind == GiftKind.NonCash ? NonCashCategory.Property : NonCashCategory.None),
                 null,
                 benefits);
         }
