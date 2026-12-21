@@ -10,7 +10,6 @@ namespace AnointedAutomation.Notifications
     /// </summary>
     public sealed class NotificationFinding
     {
-
         /// <summary>
         /// Creates a finding for a field.
         /// </summary>
@@ -25,6 +24,7 @@ namespace AnointedAutomation.Notifications
         /// The finding code, always <c>required</c>.
         /// </summary>
         public string Code { get; } = "required";
+
         /// <summary>
         /// The message field the finding is about.
         /// </summary>

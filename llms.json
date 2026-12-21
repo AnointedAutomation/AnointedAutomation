@@ -821,6 +821,31 @@
       "notes": "Pipeline.Start<T>().Then(id, stage).ThenAsync(id, stage).Build() builds an immutable pipeline; Then takes Func<TCurrent, StageContext, StageResult<TNext>> and ThenAsync takes Func<TCurrent, StageContext, CancellationToken, ValueTask<StageResult<TNext>>>. RunAsync(input, cancellationToken) creates a new StageContext per run, checks the token before every stage (a canceled token returns Canceled naming the stage that did not start), maps Continue to the next value, Stop to Stopped and Fail to Failed, and returns Succeeded with the value when every stage completes; an empty pipeline returns the input. A stage that throws returns Failed with the original exception and is logged at Error with stageId and runId; OperationCanceledException while the token is canceled returns Canceled and is logged at Warning. RunAsync never throws for stage failure or cancellation. A null stage id or delegate throws ArgumentNullException; a blank or duplicate stage id and a blank stop or fail reason throw ArgumentException."
     },
     {
+      "id": "AnointedAutomation.Matching",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Rune-aware normalized Levenshtein similarity, weighted multi-field scoring with per-field contributions, and a threshold ranker that orders ties by id and flags ambiguous candidates without merging.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Matching",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Matching",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Matching/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Matching"
+      ],
+      "keyTypes": [
+        "StringSimilarity",
+        "MatchField",
+        "FieldContribution",
+        "MatchCandidate",
+        "MatchResult",
+        "MatchScorer"
+      ],
+      "notes": "StringSimilarity.LevenshteinDistance(a, b, ignoreCase) and NormalizedSimilarity(a, b, ignoreCase) compare Unicode runes after NFC normalization; two empty strings score 1.0 and one empty string 0.0. MatchScorer<T>.Rank(query, candidates) applies the threshold, orders accepted candidates by score descending then id ascending ordinally, and sets IsAmbiguous with Best null when the top two scores are within the ambiguity margin. A field whose selector returns null is missing and leaves the denominator; all-missing scores null and is never accepted."
+    },
+    {
       "id": "AnointedAutomation.GraphTheory",
       "version": "1.0.1",
       "targetFramework": "net10.0",
@@ -1569,7 +1594,7 @@
         "RouteResolution",
         "RouteOutcome"
       ],
-      "notes": "NotificationMessage holds an id, recipient id, template id, string-to-string values and metadata. NotificationValidator.Validate returns one required finding per blank required field and never throws for bad data. PlaceholderFormatter replaces {{name}} with values[name] exactly and fails, listing every missing name with null text, when a value is absent. RouteResolver.Resolve picks one channel: preferred channels in recipient order then the fallback order, skipping excluded and unavailable channels and deduplicating while keeping the first; none eligible yields RouteOutcome.NoEligibleChannel with a null channel."
+      "notes": "NotificationMessage holds an id, recipient id, template id, string-to-string values and metadata. NotificationValidator.Validate returns one required finding per blank required field and never throws for bad data. PlaceholderFormatter replaces {{name}} with values[name] exactly and fails, listing every missing name with null text, when a value is absent. RouteOutcome.Unknown is value 0 (not determined, never returned by the resolver); the resolver returns Preferred, Fallback or NoEligibleChannel. RouteResolver.Resolve picks one channel: preferred channels in recipient order then the fallback order, skipping excluded and unavailable channels and deduplicating while keeping the first; none eligible yields RouteOutcome.NoEligibleChannel with a null channel."
     },
     {
       "id": "AnointedAutomation.Objects",
