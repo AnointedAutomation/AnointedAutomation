@@ -67,7 +67,7 @@ namespace AnointedAutomation.Objects.Billing
             this.Purchaser = purchaser ?? throw new System.ArgumentNullException(nameof(purchaser));
             this.renewalTime = renewalTime != default ? renewalTime : System.DateTime.Now;
             this.TaxLocation = taxLocation;
-            this.taxPercentage = taxPercentage <= 0 ? this.taxPercentage = 1 : this.taxPercentage = taxPercentage;
+            this.taxPercentage = taxPercentage <= 0 ? 1 : taxPercentage;
             decimal weightedPrice = (Item.cost + (this.Item.price * this.Item.quantitySold));
             decimal taxAmount = weightedPrice * (this.taxPercentage / 100);
             this.time = time != default ? time : System.DateTime.Now;

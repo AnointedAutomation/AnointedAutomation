@@ -39,7 +39,7 @@ namespace AnointedAutomation.Objects.Billing
             ArgumentException.ThrowIfNullOrEmpty(firstName);
             ArgumentException.ThrowIfNullOrEmpty(lastName);
 
-            this.dob = dob != default ? dob : new System.DateTime(1900, 1, 1);
+            this.dob = dob != default ? dob : new System.DateTime(1900, 1, 1, 0, 0, 0, System.DateTimeKind.Unspecified);
             this.FirstName = firstName;
             this.LastName = lastName;
             this.MiddleName = middleName;

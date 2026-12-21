@@ -5,6 +5,7 @@
 //Stewarded by Alexander Fields
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.Serialization;
 
 namespace AnointedAutomation.Objects.Billing
@@ -158,12 +159,9 @@ namespace AnointedAutomation.Objects.Billing
                 throw new System.ArgumentException("Currency must be a three-letter ISO 4217 code, got '" + currency + "'.", paramName);
             }
 
-            foreach (char c in currency)
+            if (currency.Any(c => c < 'A' || c > 'Z'))
             {
-                if (c < 'A' || c > 'Z')
-                {
-                    throw new System.ArgumentException("Currency must be three uppercase ASCII letters (ISO 4217), got '" + currency + "'.", paramName);
-                }
+                throw new System.ArgumentException("Currency must be three uppercase ASCII letters (ISO 4217), got '" + currency + "'.", paramName);
             }
 
             return currency;

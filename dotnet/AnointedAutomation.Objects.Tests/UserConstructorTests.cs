@@ -65,12 +65,13 @@ namespace AnointedAutomation.Objects.Tests
         }
 
         [Fact]
-        public void FullConstructor_CoversEverySettableProperty_InDeclarationOrder()
+        public void FullConstructor_CoversEverySettableProperty_InBsonOrder()
         {
             ParameterInfo[] parameters = FullConstructor().GetParameters();
             List<PropertyInfo> props = SettableProperties();
 
             Assert.Equal(props.Count, parameters.Length);
+            Assert.Equal(props.Select(property => property.Name), new User().ToBsonDocument().Names);
             for (int i = 0; i < props.Count; i++)
             {
                 Assert.True(props[i].Name.Equals(parameters[i].Name, StringComparison.OrdinalIgnoreCase),
@@ -168,6 +169,8 @@ namespace AnointedAutomation.Objects.Tests
         {
             return typeof(User).GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(p => p.CanWrite && p.SetMethod != null && p.SetMethod.IsPublic)
+                .OrderBy(property => Assert.IsType<MongoDB.Bson.Serialization.Attributes.BsonElementAttribute>(
+                    property.GetCustomAttribute<MongoDB.Bson.Serialization.Attributes.BsonElementAttribute>()).Order)
                 .ToList();
         }
     }

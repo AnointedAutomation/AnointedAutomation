@@ -94,7 +94,7 @@ namespace AnointedAutomation.Objects.LinkedIn
                 return null;
             }
 
-            string[] parts = value.Split('-', '_');
+            string[] parts = value.Split(new[] { '-', '_' }, System.StringSplitOptions.None);
             return new LinkedInLocale
             {
                 Language = parts[0],

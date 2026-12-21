@@ -246,7 +246,7 @@ namespace AnointedAutomation.Objects.Billing
     /// <summary>
     /// Represents the status of a dispute.
     /// </summary>
-    public enum DisputeStatus : int
+    public enum DisputeStatus
     {
         /// <summary>
         /// Unknown or unspecified status.

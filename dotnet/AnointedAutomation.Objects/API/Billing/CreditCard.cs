@@ -4,6 +4,7 @@
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
+using System.Linq;
 using System.Runtime.Serialization;
 using AnointedAutomation.Enums;
 
@@ -202,7 +203,7 @@ namespace AnointedAutomation.Objects.Billing
             }
 
             // Visa: Starts with 4
-            if (digits.StartsWith("4"))
+            if (digits.StartsWith('4'))
             {
                 return CardType.Visa;
             }
@@ -213,13 +214,10 @@ namespace AnointedAutomation.Objects.Billing
             {
                 return CardType.MasterCard;
             }
-            if (digits.Length >= 4)
+            int prefix4 = int.Parse(digits.Substring(0, 4));
+            if (prefix4 >= 2221 && prefix4 <= 2720)
             {
-                int prefix4 = int.Parse(digits.Substring(0, 4));
-                if (prefix4 >= 2221 && prefix4 <= 2720)
-                {
-                    return CardType.MasterCard;
-                }
+                return CardType.MasterCard;
             }
 
             // American Express: Starts with 34 or 37
@@ -228,61 +226,7 @@ namespace AnointedAutomation.Objects.Billing
                 return CardType.AmericanExpress;
             }
 
-            // Discover: Starts with 6011, 644-649, or 65
-            if (digits.StartsWith("6011") || digits.StartsWith("65"))
-            {
-                return CardType.Discover;
-            }
-            if (digits.Length >= 3)
-            {
-                int prefix3 = int.Parse(digits.Substring(0, 3));
-                if (prefix3 >= 644 && prefix3 <= 649)
-                {
-                    return CardType.Discover;
-                }
-            }
-
-            // Diners Club: Starts with 300-305, 36, or 38
-            if (digits.StartsWith("36") || digits.StartsWith("38"))
-            {
-                return CardType.DinersClub;
-            }
-            if (digits.Length >= 3)
-            {
-                int prefix3 = int.Parse(digits.Substring(0, 3));
-                if (prefix3 >= 300 && prefix3 <= 305)
-                {
-                    return CardType.DinersClub;
-                }
-            }
-
-            // JCB: Starts with 3528-3589
-            if (digits.Length >= 4)
-            {
-                int prefix4 = int.Parse(digits.Substring(0, 4));
-                if (prefix4 >= 3528 && prefix4 <= 3589)
-                {
-                    return CardType.JCB;
-                }
-            }
-
-            // UnionPay: Starts with 62
-            if (digits.StartsWith("62"))
-            {
-                return CardType.UnionPay;
-            }
-
-            // Maestro: Starts with 5018, 5020, 5038, 6304, 6759, 6761, 6763
-            string[] maestroPrefixes = { "5018", "5020", "5038", "6304", "6759", "6761", "6763" };
-            foreach (string prefix in maestroPrefixes)
-            {
-                if (digits.StartsWith(prefix))
-                {
-                    return CardType.Maestro;
-                }
-            }
-
-            return CardType.Unknown;
+            return DetectRegionalNetwork(digits);
         }
 
         /// <summary>
@@ -320,7 +264,7 @@ namespace AnointedAutomation.Objects.Billing
         {
             if (ExpirationYear > 0 && ExpirationMonth > 0)
             {
-                System.DateTime expiry = new System.DateTime(ExpirationYear, ExpirationMonth, 1).AddMonths(1).AddDays(-1);
+                System.DateTime expiry = new System.DateTime(ExpirationYear, ExpirationMonth, 1, 0, 0, 0, System.DateTimeKind.Unspecified).AddMonths(1).AddDays(-1);
                 return System.DateTime.Now > expiry;
             }
             return System.DateTime.Now >= expirationDate;
@@ -451,6 +395,57 @@ namespace AnointedAutomation.Objects.Billing
             CardType = DetectCardType(CardNumber);
         }
 
+        private static CardType DetectOtherNetwork(string digits)
+        {
+            // JCB: Starts with 3528-3589
+            if (digits.Length >= 4)
+            {
+                int prefix4 = int.Parse(digits.Substring(0, 4));
+                if (prefix4 >= 3528 && prefix4 <= 3589)
+                {
+                    return CardType.JCB;
+                }
+            }
+
+            // UnionPay: Starts with 62
+            if (digits.StartsWith("62"))
+            {
+                return CardType.UnionPay;
+            }
+
+            // Maestro: Starts with 5018, 5020, 5038, 6304, 6759, 6761, 6763
+            string[] maestroPrefixes = { "5018", "5020", "5038", "6304", "6759", "6761", "6763" };
+            return maestroPrefixes.Any(prefix => digits.StartsWith(prefix, System.StringComparison.CurrentCulture))
+                ? CardType.Maestro
+                : CardType.Unknown;
+        }
+
+        private static CardType DetectRegionalNetwork(string digits)
+        {
+            // Discover: Starts with 6011, 644-649, or 65
+            if (digits.StartsWith("6011") || digits.StartsWith("65"))
+            {
+                return CardType.Discover;
+            }
+            int prefix3 = int.Parse(digits.Substring(0, 3));
+            if (prefix3 >= 644 && prefix3 <= 649)
+            {
+                return CardType.Discover;
+            }
+
+            // Diners Club: Starts with 300-305, 36, or 38
+            if (digits.StartsWith("36") || digits.StartsWith("38"))
+            {
+                return CardType.DinersClub;
+            }
+            if (prefix3 >= 300 && prefix3 <= 305)
+            {
+                return CardType.DinersClub;
+            }
+
+            return DetectOtherNetwork(digits);
+        }
+
         /// <summary>
         /// Extracts only digits from a string.
         /// </summary>
@@ -463,15 +458,7 @@ namespace AnointedAutomation.Objects.Billing
                 return string.Empty;
             }
 
-            System.Text.StringBuilder sb = new System.Text.StringBuilder();
-            foreach (char c in input)
-            {
-                if (char.IsDigit(c))
-                {
-                    sb.Append(c);
-                }
-            }
-            return sb.ToString();
+            return new string(input.Where(char.IsDigit).ToArray());
         }
     }
 }

@@ -1575,6 +1575,7 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Objects/README.md",
       "dependencies": {
         "nuget": [
+          "MongoDB.Bson 3.14.1",
           "Newtonsoft.Json 13.0.4"
         ],
         "anointed": [

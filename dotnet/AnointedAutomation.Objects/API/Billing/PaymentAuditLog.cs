@@ -7,6 +7,7 @@
 using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 using AnointedAutomation.Enums;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Objects.Billing
 {
@@ -355,27 +356,37 @@ namespace AnointedAutomation.Objects.Billing
                 return data;
             }
 
-            string result = data;
+            System.TimeSpan timeout = System.TimeSpan.FromSeconds(2);
+            try
+            {
+                string result = data;
 
-            // Mask card numbers (13-19 digits, show first 4 and last 4)
-            result = Regex.Replace(result, @"\b(\d{4})\d{5,11}(\d{4})\b", "$1********$2");
+                // Mask card numbers (13-19 digits, show first 4 and last 4)
+                result = Regex.Replace(result, @"\b(\d{4})\d{5,11}(\d{4})\b", "$1********$2", RegexOptions.None, timeout);
 
-            // Mask CVV/CVC (3-4 digits after "cvv", "cvc", "security_code")
-            result = Regex.Replace(result, @"(cvv|cvc|security_code)([""':]\s*)(\d{3,4})", "$1$2***", RegexOptions.IgnoreCase);
+                // Mask CVV/CVC (3-4 digits after "cvv", "cvc", "security_code")
+                result = Regex.Replace(result, @"(cvv|cvc|security_code)([""':]\s*)(\d{3,4})", "$1$2***", RegexOptions.IgnoreCase, timeout);
 
-            // Mask SSN (XXX-XX-XXXX format)
-            result = Regex.Replace(result, @"\b(\d{3})-(\d{2})-(\d{4})\b", "***-**-$3");
+                // Mask SSN (XXX-XX-XXXX format)
+                result = Regex.Replace(result, @"\b(\d{3})-(\d{2})-(\d{4})\b", "***-**-$3", RegexOptions.None, timeout);
 
-            // Mask routing numbers (9 digits after "routing")
-            result = Regex.Replace(result, @"(routing[_\s]?number[""':]\s*)(\d{9})", "$1*********", RegexOptions.IgnoreCase);
+                // Mask routing numbers (9 digits after "routing")
+                result = Regex.Replace(result, @"(routing[_\s]?number[""':]\s*)(\d{9})", "$1*********", RegexOptions.IgnoreCase, timeout);
 
-            // Mask account numbers (show last 4)
-            result = Regex.Replace(result, @"(account[_\s]?number[""':]\s*)(\d+)(\d{4})", "$1****$3", RegexOptions.IgnoreCase);
+                // Mask account numbers (show last 4)
+                result = Regex.Replace(result, @"(account[_\s]?number[""':]\s*)(\d+)(\d{4})", "$1****$3", RegexOptions.IgnoreCase, timeout);
 
-            // Mask API keys and tokens
-            result = Regex.Replace(result, @"(api[_\s]?key|secret[_\s]?key|access[_\s]?token|bearer)[""':]\s*[""']?([a-zA-Z0-9_\-]{8})[a-zA-Z0-9_\-]+", "$1: $2********", RegexOptions.IgnoreCase);
+                // Mask API keys and tokens
+                result = Regex.Replace(result, @"(api[_\s]?key|secret[_\s]?key|access[_\s]?token|bearer)[""':]\s*[""']?([a-zA-Z0-9_\-]{8})[a-zA-Z0-9_\-]+", "$1: $2********", RegexOptions.IgnoreCase, timeout);
 
-            return result;
+                return result;
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                // The exception retains the unredacted input. Log only a fixed message.
+                LogMessage.Warning("Payment audit masking timed out. The entire payload was redacted.");
+                return "[REDACTED]";
+            }
         }
 
         /// <summary>
