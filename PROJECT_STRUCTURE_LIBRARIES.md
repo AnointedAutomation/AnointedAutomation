@@ -819,19 +819,20 @@ Define states, triggers, guarded transitions and terminal states once, then ask 
 
 - Key types: `StateMachineBuilder<TState, TTrigger>`, `StateMachineDefinition<TState, TTrigger>`, `TransitionResult<TState, TTrigger>`, `TransitionOutcome`, `StateMachineDefinitionException`, `DefinitionProblem`
 - Tests: `AnointedAutomation.StateMachines.Tests`.
-
-### 45. AnointedAutomation.Matching v1.0.0 (`dotnet/AnointedAutomation.Matching/`)
-Rune-aware normalized edit-distance similarity, a weighted multi-field scorer that explains each field's contribution, and a threshold ranker that orders ties by id and flags ambiguous candidates without merging anything. Pure, in-memory, no dependencies.
-
-- Key types: `StringSimilarity`, `MatchField`, `FieldContribution`, `MatchCandidate`, `MatchResult`, `MatchScorer`
-- Tests: `AnointedAutomation.Matching.Tests`.
 - README.md: usage and reference.
 
-### 46. AnointedAutomation.Scheduling v1.0.0 (`dotnet/AnointedAutomation.Scheduling/`)
+### 45. AnointedAutomation.Scheduling v1.0.0 (`dotnet/AnointedAutomation.Scheduling/`)
 Recurrence schedule calculations for .NET with no dependencies: daily, weekly and monthly occurrences in a caller-supplied IANA time zone, with documented rules for DST gaps, DST overlaps and month-end days.
 
 - Key types: `RecurrenceFrequency`, `RecurrenceRule`, `RecurrenceCalculator`, `LocalTimeResolver`
 - Tests: `AnointedAutomation.Scheduling.Tests`.
+- README.md: usage and reference.
+
+### 46. AnointedAutomation.Matching v1.0.0 (`dotnet/AnointedAutomation.Matching/`)
+Rune-aware normalized edit-distance similarity, a weighted multi-field scorer that explains each field's contribution, and a threshold ranker that orders ties by id and flags ambiguous candidates without merging anything. Pure, in-memory, no dependencies.
+
+- Key types: `StringSimilarity`, `MatchField`, `FieldContribution`, `MatchCandidate`, `MatchResult`, `MatchScorer`
+- Tests: `AnointedAutomation.Matching.Tests`.
 - README.md: usage and reference.
 
 ### 47. AnointedAutomation.Pipelines v1.0.0 (`dotnet/AnointedAutomation.Pipelines/`)

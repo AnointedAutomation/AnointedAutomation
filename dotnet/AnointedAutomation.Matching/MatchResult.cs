@@ -40,7 +40,7 @@ namespace AnointedAutomation.Matching
             if (isAmbiguous && !object.ReferenceEquals(best, null))
             {
                 throw new ArgumentException(
-                    "An ambiguous result must not name a best candidate, but best is '" + best!.Id + "'.",
+                    "An ambiguous result must not name a best candidate, but best is '" + best.Id + "'.",
                     nameof(best));
             }
 
