@@ -13,7 +13,6 @@ namespace AnointedAutomation.Objects.Account
     /// <summary>
     /// Represents a user account with authentication and profile information.
     /// </summary>
-    [System.Serializable]
     public class User
     {
         /// <summary>

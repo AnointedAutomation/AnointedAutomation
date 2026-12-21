@@ -13,7 +13,6 @@ namespace AnointedAutomation.Objects.Billing
     /// Represents a dispute/chargeback for a payment across payment providers.
     /// Maps to Stripe Dispute, PayPal Dispute, Braintree Dispute, and Checkout.com Dispute.
     /// </summary>
-    [System.Serializable]
     public class Dispute
     {
         /// <summary>

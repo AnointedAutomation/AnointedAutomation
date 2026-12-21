@@ -15,7 +15,6 @@ namespace AnointedAutomation.Objects.Billing
     /// Inherits from Purchase to include base purchase information.
     /// Includes pause/resume functionality and usage tracking.
     /// </summary>
-    [System.Serializable]
     public class Subscription : Purchase
     {
         /// <summary>
@@ -69,7 +68,8 @@ namespace AnointedAutomation.Objects.Billing
             this.TaxLocation = taxLocation;
             this.taxPercentage = taxPercentage <= 0 ? 1 : taxPercentage;
             decimal weightedPrice = (Item.cost + (this.Item.price * this.Item.quantitySold));
-            decimal taxAmount = weightedPrice * (this.taxPercentage / 100);
+            // Preserve the decimal overflow check. The total uses the inherited tax amount.
+            _ = weightedPrice * (this.taxPercentage / 100);
             this.time = time != default ? time : System.DateTime.Now;
             this.tip = tip;
             this.total = weightedPrice + this.taxAmount + this.tip + this.donation;

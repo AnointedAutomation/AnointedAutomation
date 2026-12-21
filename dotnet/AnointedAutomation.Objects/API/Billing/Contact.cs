@@ -12,7 +12,6 @@ namespace AnointedAutomation.Objects.Billing
     /// <summary>
     /// Represents contact information for a person including name and contact details.
     /// </summary>
-    [System.Serializable]
     public class Contact
     {
         /// <summary>

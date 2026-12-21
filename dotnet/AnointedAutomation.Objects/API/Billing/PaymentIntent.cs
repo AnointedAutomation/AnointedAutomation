@@ -13,7 +13,6 @@ namespace AnointedAutomation.Objects.Billing
     /// Represents a payment intent or order across payment providers.
     /// Maps to Stripe PaymentIntent, PayPal Order, Braintree Transaction, and Checkout.com Payment Request.
     /// </summary>
-    [System.Serializable]
     public class PaymentIntent
     {
         /// <summary>

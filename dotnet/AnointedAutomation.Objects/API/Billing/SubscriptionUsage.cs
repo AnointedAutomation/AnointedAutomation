@@ -12,7 +12,6 @@ namespace AnointedAutomation.Objects.Billing
     /// Represents usage tracking for a subscription metric.
     /// Used to track consumption against subscription limits (API calls, storage, users, etc.).
     /// </summary>
-    [System.Serializable]
     public class SubscriptionUsage
     {
         /// <summary>

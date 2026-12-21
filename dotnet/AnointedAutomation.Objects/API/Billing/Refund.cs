@@ -13,7 +13,6 @@ namespace AnointedAutomation.Objects.Billing
     /// Represents a refund for a payment across payment providers.
     /// Maps to Stripe Refund, PayPal Refund, Braintree Refund, and Checkout.com Refund.
     /// </summary>
-    [System.Serializable]
     public class Refund
     {
         /// <summary>

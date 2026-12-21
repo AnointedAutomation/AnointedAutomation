@@ -13,7 +13,6 @@ namespace AnointedAutomation.Objects.Billing
     /// <summary>
     /// Represents a product with pricing and sales information.
     /// </summary>
-    [System.Serializable]
     public class Product
     {
         /// <summary>

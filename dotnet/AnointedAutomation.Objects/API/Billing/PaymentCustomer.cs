@@ -13,7 +13,6 @@ namespace AnointedAutomation.Objects.Billing
     /// Represents a customer profile stored with a payment provider.
     /// Maps to Stripe Customer, PayPal Customer, Braintree Customer, and Checkout.com Customer.
     /// </summary>
-    [System.Serializable]
     public class PaymentCustomer
     {
         /// <summary>

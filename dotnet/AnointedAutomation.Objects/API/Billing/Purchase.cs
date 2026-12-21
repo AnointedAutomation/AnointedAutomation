@@ -14,7 +14,6 @@ namespace AnointedAutomation.Objects.Billing
     /// Represents a purchase transaction with billing, shipping, and payment details.
     /// Includes status history tracking for audit purposes.
     /// </summary>
-    [System.Serializable]
     public class Purchase
     {
         /// <summary>
