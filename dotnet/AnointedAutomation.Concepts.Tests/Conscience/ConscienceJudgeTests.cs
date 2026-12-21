@@ -149,6 +149,48 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Contains(CharterFacetId.LovelessGiftsAreNothing, result.Violated);
         }
 
+        /// <summary>
+        /// A model that never answers leaves the shared call stuck until its own bounded timeout fires; the
+        /// in-flight entry is then removed, so the next check of the same content retries the model instead
+        /// of joining the dead call forever.
+        /// </summary>
+        [Fact]
+        public async Task Judge_ModelNeverAnswers_TimesOut_ThenNextCheckRetries()
+        {
+            ConscienceKit.SlowModel model = new ConscienceKit.SlowModel(ConscienceKit.Reply());
+            ConscienceJudge judge = new ConscienceJudge(model, new InMemoryJudgmentStore(), ConscienceKit.Owner(), TimeSpan.FromMilliseconds(50));
+            ConscienceAction action = Subject();
+
+            List<LogMessage> warnings = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Warning
+                    && e.Log.Message != null
+                    && e.Log.Message.StartsWith("Conscience judgment timed out for action ", StringComparison.Ordinal))
+                {
+                    warnings.Add(e.Log);
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                await Assert.ThrowsAsync<OperationCanceledException>(() => judge.Judge(action, CancellationToken.None));
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.Single(warnings);
+
+            model.Release();
+
+            ConscienceResult result = await judge.Judge(action, CancellationToken.None);
+
+            Assert.Equal(ConscienceVerdict.Allow, result.verdict);
+            Assert.Equal(2, model.Calls);
+        }
+
         /// <summary>A model failure is rethrown and nothing is stored, so the action is never allowed by accident.</summary>
         [Fact]
         public async Task Judge_ModelThrows_Rethrows_NoStoreEntry()
@@ -230,6 +272,50 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         /// <summary>
+        /// A store whose AddOrGet never answers leaves the shared call stuck until its own bounded timeout
+        /// fires; the in-flight entry is then removed, so the next check retries instead of joining forever.
+        /// </summary>
+        [Fact]
+        public async Task Judge_StoreAddOrGetNeverAnswers_TimesOut_ThenNextCheckRetries()
+        {
+            SlowAddOrGetStore store = new SlowAddOrGetStore();
+            ConscienceKit.FakeStructuredModel model = new ConscienceKit.FakeStructuredModel(ConscienceKit.Reply());
+            ConscienceJudge judge = new ConscienceJudge(model, store, ConscienceKit.Owner(), TimeSpan.FromMilliseconds(50));
+            ConscienceAction action = Subject();
+
+            List<LogMessage> warnings = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Warning
+                    && e.Log.Message != null
+                    && e.Log.Message.StartsWith("Conscience judgment timed out for action ", StringComparison.Ordinal))
+                {
+                    warnings.Add(e.Log);
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                await Assert.ThrowsAsync<OperationCanceledException>(() => judge.Judge(action, CancellationToken.None));
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.Single(warnings);
+
+            store.Release();
+
+            ConscienceResult result = await judge.Judge(action, CancellationToken.None);
+
+            Assert.Equal(ConscienceVerdict.Allow, result.verdict);
+            Assert.Equal(2, model.Calls);
+        }
+
+        /// <summary>
+
+        /// <summary>
         /// A stored Block returned for a second action is rebuilt around that action and logged at Warning
         /// again, so a repeated blocked attempt by an agent leaves a trace and the caller sees its own id.
         /// </summary>
@@ -270,68 +356,6 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Single(warnings);
         }
 
-        /// <summary>
-        /// A judgment that fails before it yields is not kept in flight, so a transient failure costs one
-        /// check: the next check of the same content calls the model again and settles.
-        /// </summary>
-        [Fact]
-        public async Task Judge_SynchronousFailure_IsNotKeptInFlight_NextCheckCallsAgain()
-        {
-            ConscienceKit.FlakyModel model = new ConscienceKit.FlakyModel(ConscienceKit.Reply());
-            ConscienceJudge judge = new ConscienceJudge(model, new InMemoryJudgmentStore(), ConscienceKit.Owner(), Timeout.InfiniteTimeSpan);
-            ConscienceAction action = Subject();
-
-            await Assert.ThrowsAsync<InvalidOperationException>(() => judge.Judge(action, CancellationToken.None));
-
-            ConscienceResult result = await judge.Judge(action, CancellationToken.None);
-
-            Assert.Equal(ConscienceVerdict.Allow, result.verdict);
-            Assert.Equal(2, model.Calls);
-        }
-
-        /// <summary>
-        /// A model that never answers leaves the shared call stuck until its own bounded timeout fires; the
-        /// in-flight entry is then removed, so the next check of the same content retries the model instead
-        /// of joining the dead call forever.
-        /// </summary>
-        [Fact]
-        public async Task Judge_ModelNeverAnswers_TimesOut_ThenNextCheckRetries()
-        {
-            ConscienceKit.SlowModel model = new ConscienceKit.SlowModel();
-            ConscienceJudge judge = new ConscienceJudge(model, new InMemoryJudgmentStore(), ConscienceKit.Owner(), TimeSpan.FromMilliseconds(50));
-            ConscienceAction action = Subject();
-
-            List<LogMessage> warnings = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.messageType == MessageType.Warning
-                    && e.Log.Message != null
-                    && e.Log.Message.StartsWith("Conscience judgment timed out for action ", StringComparison.Ordinal))
-                {
-                    warnings.Add(e.Log);
-                }
-            };
-            LogMessage.LogAdded += handler;
-            try
-            {
-                await Assert.ThrowsAsync<OperationCanceledException>(() => judge.Judge(action, CancellationToken.None));
-            }
-            finally
-            {
-                LogMessage.LogAdded -= handler;
-            }
-
-            Assert.Single(warnings);
-
-            model.Release();
-
-            ConscienceResult result = await judge.Judge(action, CancellationToken.None);
-
-            Assert.Equal(ConscienceVerdict.Allow, result.verdict);
-            Assert.Equal(2, model.Calls);
-        }
-
-        /// <summary>
         /// A store whose Find never answers leaves the shared call stuck until its own bounded timeout
         /// fires; the in-flight entry is then removed, so the next check retries instead of joining forever.
         /// </summary>
@@ -372,42 +396,18 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal(ConscienceVerdict.Allow, result.verdict);
             Assert.Equal(1, model.Calls);
         }
-
         /// <summary>
-        /// A store whose AddOrGet never answers leaves the shared call stuck until its own bounded timeout
-        /// fires; the in-flight entry is then removed, so the next check retries instead of joining forever.
+        /// A judgment that fails before it yields is not kept in flight, so a transient failure costs one
+        /// check: the next check of the same content calls the model again and settles.
         /// </summary>
         [Fact]
-        public async Task Judge_StoreAddOrGetNeverAnswers_TimesOut_ThenNextCheckRetries()
+        public async Task Judge_SynchronousFailure_IsNotKeptInFlight_NextCheckCallsAgain()
         {
-            SlowAddOrGetStore store = new SlowAddOrGetStore();
-            ConscienceKit.FakeStructuredModel model = new ConscienceKit.FakeStructuredModel(ConscienceKit.Reply());
-            ConscienceJudge judge = new ConscienceJudge(model, store, ConscienceKit.Owner(), TimeSpan.FromMilliseconds(50));
+            ConscienceKit.FlakyModel model = new ConscienceKit.FlakyModel(ConscienceKit.Reply());
+            ConscienceJudge judge = new ConscienceJudge(model, new InMemoryJudgmentStore(), ConscienceKit.Owner(), Timeout.InfiniteTimeSpan);
             ConscienceAction action = Subject();
 
-            List<LogMessage> warnings = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.messageType == MessageType.Warning
-                    && e.Log.Message != null
-                    && e.Log.Message.StartsWith("Conscience judgment timed out for action ", StringComparison.Ordinal))
-                {
-                    warnings.Add(e.Log);
-                }
-            };
-            LogMessage.LogAdded += handler;
-            try
-            {
-                await Assert.ThrowsAsync<OperationCanceledException>(() => judge.Judge(action, CancellationToken.None));
-            }
-            finally
-            {
-                LogMessage.LogAdded -= handler;
-            }
-
-            Assert.Single(warnings);
-
-            store.Release();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => judge.Judge(action, CancellationToken.None));
 
             ConscienceResult result = await judge.Judge(action, CancellationToken.None);
 
@@ -526,16 +526,32 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         /// <summary>A store whose Find never answers until released or canceled.</summary>
-        private sealed class SlowFindStore : IJudgmentStore
+        private sealed class SlowAddOrGetStore : IJudgmentStore
         {
-            private readonly TaskCompletionSource<bool> release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             private readonly InMemoryJudgmentStore inner = new InMemoryJudgmentStore();
-            private int finds;
+            private readonly TaskCompletionSource<bool> release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public async Task<JudgmentRecord> AddOrGet(JudgmentRecord record, CancellationToken cancellationToken)
+            {
+                await release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                return await inner.AddOrGet(record, cancellationToken).ConfigureAwait(false);
+            }
+
+            public Task<JudgmentRecord?> Find(OwnerScope owner, string actionKey, string model, CancellationToken cancellationToken)
+            {
+                return inner.Find(owner, actionKey, model, cancellationToken);
+            }
 
             public void Release()
             {
                 release.TrySetResult(true);
             }
+        }
+        private sealed class SlowFindStore : IJudgmentStore
+        {
+            private readonly InMemoryJudgmentStore inner = new InMemoryJudgmentStore();
+            private readonly TaskCompletionSource<bool> release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private int finds;
 
             public Task<JudgmentRecord> AddOrGet(JudgmentRecord record, CancellationToken cancellationToken)
             {
@@ -552,29 +568,12 @@ namespace AnointedAutomation.Concepts.Tests
                 await release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
                 return await inner.Find(owner, actionKey, model, cancellationToken).ConfigureAwait(false);
             }
-        }
-
-        /// <summary>A store whose AddOrGet never answers until released or canceled.</summary>
-        private sealed class SlowAddOrGetStore : IJudgmentStore
-        {
-            private readonly TaskCompletionSource<bool> release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            private readonly InMemoryJudgmentStore inner = new InMemoryJudgmentStore();
 
             public void Release()
             {
                 release.TrySetResult(true);
             }
-
-            public async Task<JudgmentRecord> AddOrGet(JudgmentRecord record, CancellationToken cancellationToken)
-            {
-                await release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-                return await inner.AddOrGet(record, cancellationToken).ConfigureAwait(false);
-            }
-
-            public Task<JudgmentRecord?> Find(OwnerScope owner, string actionKey, string model, CancellationToken cancellationToken)
-            {
-                return inner.Find(owner, actionKey, model, cancellationToken);
-            }
         }
+
     }
 }

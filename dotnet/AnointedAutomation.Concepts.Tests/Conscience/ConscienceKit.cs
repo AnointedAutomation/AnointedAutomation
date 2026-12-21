@@ -372,43 +372,6 @@ namespace AnointedAutomation.Concepts.Tests
             }
         }
 
-        /// <summary>
-        /// A structured model that never answers unless released, but honors its cancellation token, so a shared
-        /// judgment times out instead of leaving its in-flight entry stuck forever.
-        /// </summary>
-        internal sealed class SlowModel : IStructuredLanguageModel
-        {
-            private readonly TaskCompletionSource<bool> release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            private readonly string reply;
-            private int calls;
-
-            public SlowModel(string? reply = null)
-            {
-                this.reply = reply ?? Reply();
-            }
-
-            public int Calls => calls;
-
-            public string Name => ModelName;
-
-            public Task<string> Complete(string prompt, CancellationToken ct)
-            {
-                return Complete(prompt, ConsciencePromptComposer.ReplySchema, ct);
-            }
-
-            public async Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
-            {
-                Interlocked.Increment(ref calls);
-                await release.Task.WaitAsync(ct).ConfigureAwait(false);
-                return reply;
-            }
-
-            public void Release()
-            {
-                release.TrySetResult(true);
-            }
-        }
-
         private sealed class ReplySpec
         {
             public KeyValuePair<string, string>[] Affected { get; set; } = new KeyValuePair<string, string>[0];
@@ -432,6 +395,43 @@ namespace AnointedAutomation.Concepts.Tests
             public CharterFacetId[] Violated { get; set; } = new CharterFacetId[0];
         }
 
+        /// <summary>
+        /// A structured model that never answers unless released, but honors its cancellation token, so a shared
+        /// judgment times out instead of leaving its in-flight entry stuck forever.
+        /// </summary>
+        internal sealed class SlowModel : IStructuredLanguageModel
+        {
+            private readonly TaskCompletionSource<bool> release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private readonly string reply;
+            private int calls;
+
+            public SlowModel(string reply)
+            {
+                if (reply == null) throw new ArgumentNullException(nameof(reply));
+                this.reply = reply;
+            }
+
+            public int Calls => calls;
+
+            public string Name => ModelName;
+
+            public Task<string> Complete(string prompt, CancellationToken ct)
+            {
+                return Complete(prompt, ConsciencePromptComposer.ReplySchema, ct);
+            }
+
+            public async Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
+            {
+                Interlocked.Increment(ref calls);
+                await release.Task.WaitAsync(ct).ConfigureAwait(false);
+                return reply;
+            }
+
+            public void Release()
+            {
+                release.TrySetResult(true);
+            }
+        }
         /// <summary>A structured model that fails, to prove a failure never becomes an allow.</summary>
         internal sealed class ThrowingModel : IStructuredLanguageModel
         {
@@ -450,5 +450,8 @@ namespace AnointedAutomation.Concepts.Tests
                 throw new InvalidOperationException("the model is down");
             }
         }
+
+
+
     }
 }

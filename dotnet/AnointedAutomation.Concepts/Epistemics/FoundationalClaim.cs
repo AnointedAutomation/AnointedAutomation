@@ -3,6 +3,8 @@
 // Edited by Takeria Thompson
 // Stewarded by Alexander Fields
 
+using System.Linq;
+
 namespace AnointedAutomation.Concepts.Epistemics
 {
     /// <summary>
@@ -205,15 +207,7 @@ namespace AnointedAutomation.Concepts.Epistemics
             System.Collections.Generic.IReadOnlyCollection<Proposition> propositions,
             Proposition proposition)
         {
-            foreach (Proposition candidate in propositions)
-            {
-                if (candidate.Equals(proposition))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return propositions.Any(candidate => candidate.Equals(proposition));
         }
     }
 }
