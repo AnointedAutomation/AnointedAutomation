@@ -32,25 +32,7 @@ namespace AnointedAutomation.Deliverability.Dns
         /// <exception cref="ArgumentOutOfRangeException">A number is outside its range.</exception>
         public DnsResolverOptions(IReadOnlyList<IPAddress> nameservers, TimeSpan queryTimeout, int retries, int maxConcurrency)
         {
-            if (nameservers == null)
-            {
-                throw new ArgumentNullException(nameof(nameservers));
-            }
-            if (nameservers.Count == 0)
-            {
-                throw new ArgumentException("At least one name server is required.", nameof(nameservers));
-            }
-
-            List<IPAddress> copy = new List<IPAddress>(nameservers.Count);
-            for (int i = 0; i < nameservers.Count; i++)
-            {
-                IPAddress? address = nameservers[i];
-                if (address == null)
-                {
-                    throw new ArgumentException("A name server must not be null.", nameof(nameservers));
-                }
-                copy.Add(address);
-            }
+            _nameservers = CopyNameservers(nameservers);
 
             int milliseconds = (int)queryTimeout.TotalMilliseconds;
             if (milliseconds < MinTimeoutMilliseconds || milliseconds > MaxTimeoutMilliseconds)
@@ -66,7 +48,6 @@ namespace AnointedAutomation.Deliverability.Dns
                 throw new ArgumentOutOfRangeException(nameof(maxConcurrency), "The concurrency limit must be from 1 to 64.");
             }
 
-            _nameservers = copy.AsReadOnly();
             QueryTimeout = queryTimeout;
             Retries = retries;
             MaxConcurrency = maxConcurrency;
@@ -132,6 +113,30 @@ namespace AnointedAutomation.Deliverability.Dns
         public static DnsResolverOptions Recommended(IReadOnlyList<IPAddress> nameservers)
         {
             return new DnsResolverOptions(nameservers, TimeSpan.FromSeconds(5), 1, 8);
+        }
+
+        private static IReadOnlyList<IPAddress> CopyNameservers(IReadOnlyList<IPAddress> nameservers)
+        {
+            if (nameservers == null)
+            {
+                throw new ArgumentNullException(nameof(nameservers));
+            }
+            if (nameservers.Count == 0)
+            {
+                throw new ArgumentException("At least one name server is required.", nameof(nameservers));
+            }
+
+            List<IPAddress> copy = new List<IPAddress>(nameservers.Count);
+            for (int i = 0; i < nameservers.Count; i++)
+            {
+                IPAddress? address = nameservers[i];
+                if (address == null)
+                {
+                    throw new ArgumentException("A name server must not be null.", nameof(nameservers));
+                }
+                copy.Add(address);
+            }
+            return copy.AsReadOnly();
         }
     }
 }
