@@ -168,9 +168,6 @@ public class CheckoutSalesChannel
     [JsonProperty("shipping_address", Order = 49)]
     public Address? ShippingAddress { get; set; }
 
-    //[JsonProperty("tax_manipulations")]
-    //public object[] TaxManipulations { get; set; }
-
     /// <summary>Gets or sets the shipping line.</summary>
     [System.Text.Json.Serialization.JsonPropertyOrder(47)]
     [JsonProperty("shipping_line", Order = 47)]

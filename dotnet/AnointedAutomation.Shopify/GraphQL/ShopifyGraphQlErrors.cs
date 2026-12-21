@@ -45,19 +45,7 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 return null;
             }
-            List<string> parts = new List<string>();
-            foreach (JsonElement e in errors.EnumerateArray())
-            {
-                if (e.ValueKind != JsonValueKind.Object)
-                {
-                    continue;
-                }
-                string? raw = e.TryGetProperty("message", out JsonElement m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
-                string message = string.IsNullOrEmpty(raw) ? "error" : raw;
-                string? code = ErrorCode(e);
-                parts.Add(string.IsNullOrEmpty(code) ? message : code + ": " + message);
-            }
-            return Cap(parts.Count == 0 ? "errors" : string.Join("; ", parts));
+            return DescribeArray(errors);
         }
 
         /// <summary>Why the mutation did not run, or null when it ran: top-level errors first, then the first userError,
@@ -147,6 +135,23 @@ namespace AnointedAutomation.Shopify.GraphQL
         }
 
         internal static string Cap(string text) => text.Length <= MaxLength ? text : text.Substring(0, MaxLength);
+
+        private static string DescribeArray(JsonElement errors)
+        {
+            List<string> parts = new List<string>();
+            foreach (JsonElement e in errors.EnumerateArray())
+            {
+                if (e.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+                string? raw = e.TryGetProperty("message", out JsonElement m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+                string message = string.IsNullOrEmpty(raw) ? "error" : raw;
+                string? code = ErrorCode(e);
+                parts.Add(string.IsNullOrEmpty(code) ? message : code + ": " + message);
+            }
+            return Cap(parts.Count == 0 ? "errors" : string.Join("; ", parts));
+        }
 
         private static string? ErrorCode(JsonElement e) =>
             e.ValueKind == JsonValueKind.Object
