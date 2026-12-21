@@ -90,7 +90,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Message(TestKit.ValidReply));
             using (CancellationTokenSource cancelled = new CancellationTokenSource())
             {
-                cancelled.Cancel();
+                await cancelled.CancelAsync();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.Complete("the prompt", cancelled.Token));
             }
 

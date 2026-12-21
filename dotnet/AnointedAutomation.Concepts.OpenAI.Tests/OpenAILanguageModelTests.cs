@@ -121,7 +121,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             (OpenAILanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Success(TestKit.ValidReply));
             using (CancellationTokenSource cancelled = new CancellationTokenSource())
             {
-                cancelled.Cancel();
+                await cancelled.CancelAsync();
 
                 // Act
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.Complete("the prompt", cancelled.Token));

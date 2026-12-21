@@ -109,7 +109,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
             (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Success(TestKit.ValidReply));
             using (CancellationTokenSource cancelled = new CancellationTokenSource())
             {
-                cancelled.Cancel();
+                await cancelled.CancelAsync();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.Complete("the prompt", cancelled.Token));
             }
 
