@@ -20,12 +20,8 @@ namespace AnointedAutomation.Deliverability.Dmarc
     /// </summary>
     public static class DmarcChecker
     {
-        private const string DiscoveryDoc = "https://www.rfc-editor.org/rfc/rfc7489#section-6.6.3";
         private const string DmarcRecordPrefix = "The DMARC record at ";
         private const string DmarcSyntaxCode = "dmarc.syntax";
-
-        private const string ExternalDoc = "https://www.rfc-editor.org/rfc/rfc7489#section-7.1";
-        private const string TagDoc = "https://www.rfc-editor.org/rfc/rfc7489#section-6.3";
 
         private const string VersionTag = "v";
         private const string VersionValue = "DMARC1";
@@ -111,7 +107,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                         DeliverabilitySeverity.Error,
                         "The " + tagName + " URI " + uri + " at " + publishingDomain + " does not use mailto or https, so receivers cannot send a report to it.",
                         uri,
-                        TagDoc));
+                        FindingLinks.DmarcTags));
                 }
             }
         }
@@ -173,7 +169,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DeliverabilitySeverity.Warning,
                     DmarcRecordPrefix + publishingDomain + " names no rua, so receivers send no aggregate reports and the domain owner cannot see who sends as it.",
                     record,
-                    TagDoc));
+                    FindingLinks.DmarcTags));
             }
 
             if (parsed.Pct.HasValue && parsed.Pct.Value < 100)
@@ -185,7 +181,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DmarcRecordPrefix + publishingDomain + " applies its policy to " + pct + " percent of messages, so the other "
                     + (100 - parsed.Pct.Value).ToString(CultureInfo.InvariantCulture) + " percent is monitored only.",
                     "pct=" + pct,
-                    TagDoc));
+                    FindingLinks.DmarcTags));
             }
 
             return new DmarcResult(
@@ -260,7 +256,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                         DeliverabilitySeverity.Error,
                         "The " + tagName + " URI " + uri + " at " + publishingDomain + " names no destination domain.",
                         uri,
-                        TagDoc));
+                        FindingLinks.DmarcTags));
                     continue;
                 }
                 if (IsSameOrSubdomain(target, organizationalDomain))
@@ -285,7 +281,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DeliverabilitySeverity.Warning,
                     "The " + tagName + " URI " + uri + " at " + publishingDomain + " sends reports to " + target + ", which publishes no v=DMARC1 TXT record at " + authorizationName + " to authorize them.",
                     uri,
-                    ExternalDoc));
+                    FindingLinks.DmarcExternal));
             }
         }
 
@@ -362,7 +358,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 DeliverabilitySeverity.Warning,
                 "The DNS " + type + " query for " + name + " returned " + status + ", so the DMARC policy is undetermined.",
                 type + " " + name + " returned " + status,
-                DiscoveryDoc);
+                FindingLinks.DmarcDiscovery);
         }
 
         private static DmarcPolicy EffectivePolicy(DmarcParsed parsed, DmarcRecordSource source, string publishingDomain, DeliverabilityReport report)
@@ -386,7 +382,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                         DeliverabilitySeverity.Info,
                         DmarcRecordPrefix + publishingDomain + " asks receivers to take no action on a failed message (p=none), which meets the Gmail and Yahoo minimum for bulk senders; quarantine or reject protects the domain.",
                         "p=none",
-                        TagDoc));
+                        FindingLinks.DmarcTags));
                 }
             }
 
@@ -397,7 +393,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DeliverabilitySeverity.Info,
                     DmarcRecordPrefix + publishingDomain + " asks for " + published + " on the domain but only " + subdomain + " on its subdomains, so a subdomain is easier to spoof than the domain itself.",
                     "p=" + published + " sp=" + subdomain,
-                    TagDoc));
+                    FindingLinks.DmarcTags));
             }
             return policy;
         }
@@ -522,14 +518,14 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DeliverabilitySeverity.Error,
                     "The domain " + domain + " publishes no DMARC record, so receivers have no policy for it and its subdomains.",
                     "no v=DMARC1 TXT record at _dmarc." + domain,
-                    DiscoveryDoc);
+                    FindingLinks.DmarcDiscovery);
             }
             return Finding(
                 "dmarc.missing",
                 DeliverabilitySeverity.Error,
                 "The domain " + domain + " and its organizational domain " + organizationalDomain + " publish no DMARC record, so receivers have no policy for it.",
                 "no v=DMARC1 TXT record at _dmarc." + domain + " or _dmarc." + organizationalDomain,
-                DiscoveryDoc);
+                FindingLinks.DmarcDiscovery);
         }
 
         /// <summary>Builds the finding for a name that publishes more than one DMARC record.</summary>
@@ -547,7 +543,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 "The name " + name + " publishes " + records.Count.ToString(CultureInfo.InvariantCulture)
                 + " DMARC records, and RFC 7489 allows one, so receivers treat the domain as having none.",
                 string.Join(" | ", ordered),
-                DiscoveryDoc);
+                FindingLinks.DmarcDiscovery);
         }
 
         /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
@@ -614,7 +610,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DeliverabilitySeverity.Error,
                     DmarcRecordPrefix + publishingDomain + " sets " + name + "=" + tag.Value + ", which is neither r (relaxed) nor s (strict).",
                     tag.Raw,
-                    TagDoc));
+                    FindingLinks.DmarcTags));
             }
             else if (string.Equals(name, "adkim", StringComparison.Ordinal))
             {
@@ -636,7 +632,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DeliverabilitySeverity.Error,
                     DmarcRecordPrefix + publishingDomain + " sets pct=" + tag.Value + ", which is not a whole number from 0 to 100.",
                     tag.Raw,
-                    TagDoc));
+                    FindingLinks.DmarcTags));
             }
             else
             {
@@ -664,7 +660,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DeliverabilitySeverity.Error,
                     DmarcRecordPrefix + publishingDomain + " has no p tag, and RFC 7489 requires one that names the policy.",
                     record,
-                    TagDoc));
+                    FindingLinks.DmarcTags));
             }
             else if (policyIndex != 1)
             {
@@ -673,7 +669,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DeliverabilitySeverity.Error,
                     DmarcRecordPrefix + publishingDomain + " does not put the p tag second, which the RFC 7489 section 6.3 grammar requires.",
                     tags[policyIndex].Raw,
-                    TagDoc));
+                    FindingLinks.DmarcTags));
             }
             else
             {
@@ -685,7 +681,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                         DeliverabilitySeverity.Error,
                         DmarcRecordPrefix + publishingDomain + " sets p=" + tags[policyIndex].Value + ", which is not none, quarantine or reject.",
                         tags[policyIndex].Raw,
-                        TagDoc));
+                        FindingLinks.DmarcTags));
                 }
                 else
                 {
@@ -706,7 +702,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DeliverabilitySeverity.Error,
                     DmarcRecordPrefix + publishingDomain + " sets sp=" + tag.Value + ", which is not none, quarantine or reject.",
                     tag.Raw,
-                    TagDoc));
+                    FindingLinks.DmarcTags));
             }
             else
             {
@@ -734,7 +730,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                         DeliverabilitySeverity.Error,
                         DmarcRecordPrefix + publishingDomain + " has a part that is not tag=value: " + segment + ".",
                         segment,
-                        TagDoc));
+                        FindingLinks.DmarcTags));
                     continue;
                 }
 
@@ -788,7 +784,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DeliverabilitySeverity.Error,
                     "The TXT record at " + name + " carries v=DMARC1 but not as its first tag, so receivers discard it as a DMARC record.",
                     record,
-                    TagDoc));
+                    FindingLinks.DmarcTags));
             }
         }
 

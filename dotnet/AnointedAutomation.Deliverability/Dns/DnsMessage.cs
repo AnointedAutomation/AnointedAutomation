@@ -511,7 +511,7 @@ namespace AnointedAutomation.Deliverability.Dns
     /// A response that cannot be trusted: a bad id or question, a cut message, a forward or looping compression pointer
     /// or an over-long name. The resolver turns it into <see cref="DnsStatus.ServerFail"/> at its own boundary.
     /// </summary>
-    internal sealed class DnsParseException : Exception
+    public sealed class DnsParseException : Exception
     {
         /// <summary>Creates the exception.</summary>
         /// <param name="message">What is wrong with the response.</param>

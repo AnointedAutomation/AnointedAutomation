@@ -17,9 +17,6 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
         private const string DkimName = "DKIM-Signature";
         private const string PostName = "List-Unsubscribe-Post";
         private const string PostToken = "List-Unsubscribe=One-Click";
-        private const string Rfc2369 = "https://www.rfc-editor.org/rfc/rfc2369#section-3.2";
-        private const string Rfc8058Post = "https://www.rfc-editor.org/rfc/rfc8058#section-3.1";
-        private const string Rfc8058Signature = "https://www.rfc-editor.org/rfc/rfc8058#section-4";
         private const string UnsubscribeName = "List-Unsubscribe";
 
         /// <summary>Checks a raw header block, unfolded per RFC 5322 and read up to the first empty line.</summary>
@@ -78,7 +75,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     "The message has " + unsubscribeHeaders.Count.ToString(CultureInfo.InvariantCulture)
                     + " List-Unsubscribe headers, and RFC 2369 allows one, so a mail client cannot tell which to use.",
                     string.Join(" | ", unsubscribeHeaders),
-                    Rfc2369));
+                    FindingLinks.UnsubscribeHeader));
             }
 
             if (!hasUnsubscribe)
@@ -90,7 +87,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                         DeliverabilitySeverity.Error,
                         "The marketing message has no List-Unsubscribe header, so a reader has no way to opt out.",
                         "no List-Unsubscribe header",
-                        Rfc2369));
+                        FindingLinks.UnsubscribeHeader));
                 }
                 else if (hasPost)
                 {
@@ -99,7 +96,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                         DeliverabilitySeverity.Error,
                         "The message has a List-Unsubscribe-Post header but no List-Unsubscribe header with an https URI.",
                         "no List-Unsubscribe header",
-                        Rfc8058Post));
+                        FindingLinks.UnsubscribePost));
                 }
             }
             else
@@ -135,7 +132,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                         DeliverabilitySeverity.Error,
                         "The List-Unsubscribe-Post value is not the exact token RFC 8058 requires (" + PostToken + "); the token is case-sensitive.",
                         evidence,
-                        Rfc8058Post));
+                        FindingLinks.UnsubscribePost));
                     break;
                 }
             }
@@ -146,7 +143,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     DeliverabilitySeverity.Error,
                     "The marketing message has no List-Unsubscribe-Post header, so a mail client cannot unsubscribe in one click.",
                     "no List-Unsubscribe-Post header",
-                    Rfc8058Post));
+                    FindingLinks.UnsubscribePost));
             }
         }
 
@@ -169,7 +166,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     DeliverabilitySeverity.Info,
                     "A DKIM-Signature header lists both List-Unsubscribe headers in its h= tag; the signature itself is not verified here.",
                     "h= lists list-unsubscribe and list-unsubscribe-post",
-                    Rfc8058Signature));
+                    FindingLinks.UnsubscribeSignature));
             }
             else if (dkimHeaders.Count == 0)
             {
@@ -180,7 +177,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                         DeliverabilitySeverity.Error,
                         "The marketing message has no DKIM-Signature header, so neither unsubscribe header is signed.",
                         "no DKIM-Signature header",
-                        Rfc8058Signature));
+                        FindingLinks.UnsubscribeSignature));
                 }
                 else
                 {
@@ -225,7 +222,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     DeliverabilitySeverity.Error,
                     "The List-Unsubscribe header has no https URI, so a mail client cannot offer one-click unsubscribe.",
                     EvidenceOf(uris, unsubscribeHeaders),
-                    Rfc8058Post));
+                    FindingLinks.UnsubscribePost));
             }
             if (httpUris.Count > 0)
             {
@@ -234,7 +231,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     DeliverabilitySeverity.Warning,
                     "The List-Unsubscribe header uses http, which is not secure; use https.",
                     string.Join(", ", httpUris),
-                    Rfc8058Post));
+                    FindingLinks.UnsubscribePost));
             }
             if (httpsCount > 1)
             {
@@ -244,7 +241,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     "The List-Unsubscribe header offers " + httpsCount.ToString(CultureInfo.InvariantCulture)
                     + " https URIs; a mail client takes the first, so keep one.",
                     string.Join(", ", httpsUris),
-                    Rfc8058Post));
+                    FindingLinks.UnsubscribePost));
             }
         }
 
@@ -375,7 +372,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                 severity,
                 "No DKIM-Signature header lists both List-Unsubscribe headers in its h= tag, so a mail client cannot trust that the unsubscribe link came from the sender.",
                 evidence,
-                Rfc8058Signature);
+                FindingLinks.UnsubscribeSignature);
         }
 
         /// <summary>Parses the <c>&lt;URI&gt;</c> entries of one <c>List-Unsubscribe</c> value.</summary>
@@ -426,7 +423,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                 DeliverabilitySeverity.Error,
                 "The List-Unsubscribe header has text outside its angle brackets; RFC 2369 lists <URI> entries separated by commas.",
                 value.Trim(),
-                Rfc2369);
+                FindingLinks.UnsubscribeHeader);
         }
     }
 }
