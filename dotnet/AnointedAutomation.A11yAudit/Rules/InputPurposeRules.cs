@@ -60,39 +60,20 @@ namespace AnointedAutomation.A11yAudit.Rules
             return findings;
         }
 
-        /// <summary>Reads the autofill field name at the end of a token sequence, or null when the sequence is invalid.</summary>
-        /// <param name="trimmed">The lower-cased, trimmed value.</param>
-        /// <returns>The field name, or null when the sequence is not a valid autofill token sequence.</returns>
-        private static string? FieldName(string trimmed)
+        /// <summary>Tells whether a field name is a known autofill field.</summary>
+        /// <param name="field">The field name.</param>
+        /// <returns>True when the autofill table lists it.</returns>
+        private static bool IsAutofillField(string field)
         {
-            string[] parts = trimmed.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0)
+            for (int i = 0; i < AriaTables.AutofillFieldNames.Count; i++)
             {
-                return null;
+                if (string.Equals(AriaTables.AutofillFieldNames[i], field, StringComparison.Ordinal))
+                {
+                    return true;
+                }
             }
 
-            int index = 0;
-            if (parts[index].StartsWith("section-", StringComparison.Ordinal) && parts[index].Length > "section-".Length)
-            {
-                index++;
-            }
-            if (index < parts.Length
-                && (string.Equals(parts[index], "shipping", StringComparison.Ordinal)
-                    || string.Equals(parts[index], "billing", StringComparison.Ordinal)))
-            {
-                index++;
-            }
-            index = SkipContactToken(parts, index);
-            if (index < 0)
-            {
-                return null;
-            }
-            if (index != parts.Length - 1)
-            {
-                return null;
-            }
-
-            return parts[index];
+            return false;
         }
 
         /// <summary>Tells whether a field name belongs to the phone or email family, the only fields a contact token may precede.</summary>
@@ -136,29 +117,37 @@ namespace AnointedAutomation.A11yAudit.Rules
                 return true;
             }
 
-            string? field = FieldName(trimmed);
-            if (field == null)
+            string[] parts = trimmed.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0)
             {
                 return false;
             }
 
-            for (int i = 0; i < AriaTables.AutofillFieldNames.Count; i++)
+            int index = SkipPrefixTokens(parts);
+            if (index < 0 || index != parts.Length - 1)
             {
-                if (string.Equals(AriaTables.AutofillFieldNames[i], field, StringComparison.Ordinal))
-                {
-                    return true;
-                }
+                return false;
             }
 
-            return false;
+            return IsAutofillField(parts[index]);
         }
 
-        /// <summary>Advances past an optional contact token and the contact field it must precede.</summary>
-        /// <param name="parts">The tokens of the value.</param>
-        /// <param name="index">The position of the possible contact token.</param>
-        /// <returns>The position after the contact token and field, or -1 when the sequence is invalid.</returns>
-        private static int SkipContactToken(string[] parts, int index)
+        /// <summary>Skips the optional section, shipping/billing and contact tokens before a field name.</summary>
+        /// <param name="parts">The tokenized attribute value.</param>
+        /// <returns>The index of the field name, or -1 when a contact token is not followed by a contact field.</returns>
+        private static int SkipPrefixTokens(string[] parts)
         {
+            int index = 0;
+            if (parts[index].StartsWith("section-", StringComparison.Ordinal) && parts[index].Length > "section-".Length)
+            {
+                index++;
+            }
+            if (index < parts.Length
+                && (string.Equals(parts[index], "shipping", StringComparison.Ordinal)
+                    || string.Equals(parts[index], "billing", StringComparison.Ordinal)))
+            {
+                index++;
+            }
             if (index < parts.Length && ContactTokens.Contains(parts[index]))
             {
                 if (index + 1 >= parts.Length || !IsContactField(parts[index + 1]))
@@ -167,7 +156,6 @@ namespace AnointedAutomation.A11yAudit.Rules
                 }
                 index++;
             }
-
             return index;
         }
     }

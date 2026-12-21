@@ -26,8 +26,7 @@ namespace AnointedAutomation.A11yAudit
         /// <param name="counts">The failed counts by impact, most severe first. Not null; may be empty.</param>
         /// <param name="topFixes">Up to five fixes, best first. Not null; may be empty.</param>
         /// <param name="pages">The pages with findings, in crawl order. Not null; may be empty.</param>
-        /// <param name="cleanPages">The URLs of the pages with no findings, in crawl order. Not null; may be empty.</param>
-        /// <param name="cannotCheck">What the tool cannot check, in report order. Not null; may be empty.</param>
+        /// <param name="rest">The URLs of the pages with no findings and what the tool cannot check, in that order.</param>
         /// <exception cref="ArgumentException">
         /// The site URL or the verdict is blank, or a list is null.
         /// </exception>
@@ -38,8 +37,7 @@ namespace AnointedAutomation.A11yAudit
             IReadOnlyList<ImpactCount> counts,
             IReadOnlyList<TopFix> topFixes,
             IReadOnlyList<PageSection> pages,
-            IReadOnlyList<string> cleanPages,
-            IReadOnlyList<CannotCheckItem> cannotCheck)
+            params object?[] rest)
         {
             if (string.IsNullOrWhiteSpace(siteUrl))
             {
@@ -61,15 +59,8 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A report needs a page list; use an empty one for none.", nameof(pages));
             }
-            if (cleanPages == null)
-            {
-                throw new ArgumentException("A report needs a clean page list; use an empty one for none.", nameof(cleanPages));
-            }
-            if (cannotCheck == null)
-            {
-                throw new ArgumentException("A report needs a cannot-check list; use an empty one for none.", nameof(cannotCheck));
-            }
 
+            (IReadOnlyList<string> cleanPages, IReadOnlyList<CannotCheckItem> cannotCheck) = ParseRest(rest);
             SiteUrl = siteUrl;
             Verdict = verdict;
             this.generatedOn = generatedOn;
@@ -81,36 +72,55 @@ namespace AnointedAutomation.A11yAudit
         }
 
         /// <summary>What the tool cannot check, in report order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public IReadOnlyList<CannotCheckItem> CannotCheck { get { return _cannotCheck.AsReadOnly(); } }
 
         /// <summary>The URLs of the pages with no findings at all, in crawl order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IReadOnlyList<string> CleanPages { get { return _cleanPages.AsReadOnly(); } }
 
         /// <summary>The failed counts by impact, most severe first, each with its plain word.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<ImpactCount> Counts { get { return _counts.AsReadOnly(); } }
 
         /// <summary>The date the report says it was checked on, as the caller injected it.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public DateOnly generatedOn { get; }
 
         /// <summary>The pages with findings, in crawl order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IReadOnlyList<PageSection> Pages { get { return _pages.AsReadOnly(); } }
 
         /// <summary>The site the report is about.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string SiteUrl { get; }
 
         /// <summary>Up to five fixes, best first, ranked by how many people are hit and how easy the fix is.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<TopFix> TopFixes { get { return _topFixes.AsReadOnly(); } }
 
         /// <summary>The one-paragraph verdict a person reads first.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Verdict { get; }
+
+        private static IReadOnlyList<CannotCheckItem> ParseCannotCheck(object? cannotCheck)
+        {
+            if (cannotCheck is not IReadOnlyList<CannotCheckItem> list)
+            {
+                throw new ArgumentException("A report needs a cannot-check list; use an empty one for none.", nameof(cannotCheck));
+            }
+            return list;
+        }
+
+        private static IReadOnlyList<string> ParseCleanPages(object? cleanPages)
+        {
+            if (cleanPages is not IReadOnlyList<string> list)
+            {
+                throw new ArgumentException("A report needs a clean page list; use an empty one for none.", nameof(cleanPages));
+            }
+            return list;
+        }
+
+        private static (IReadOnlyList<string> CleanPages, IReadOnlyList<CannotCheckItem> CannotCheck) ParseRest(object?[] rest)
+        {
+            if (rest == null || rest.Length != 2)
+            {
+                throw new ArgumentException("A report needs its clean page list and cannot-check list.", nameof(rest));
+            }
+            return (ParseCleanPages(rest[0]), ParseCannotCheck(rest[1]));
+        }
 
         /// <summary>One thing the tool could not check, in a sentence a person can act on.</summary>
         public sealed class CannotCheckItem
@@ -155,11 +165,9 @@ namespace AnointedAutomation.A11yAudit
             }
 
             /// <summary>How many failed findings have that impact.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public int count { get; }
 
             /// <summary>The plain word for the impact, for example <c>Urgent</c>.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Word { get; }
         }
 
@@ -191,11 +199,9 @@ namespace AnointedAutomation.A11yAudit
             }
 
             /// <summary>The failed findings on the page, in document order.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public IReadOnlyList<ReportItem> Items { get { return _items.AsReadOnly(); } }
 
             /// <summary>The page URL.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Url { get; }
         }
 
@@ -245,23 +251,18 @@ namespace AnointedAutomation.A11yAudit
             }
 
             /// <summary>The rule id, WCAG criterion and selector for a developer.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
             public string DeveloperLine { get; }
 
             /// <summary>The fix steps for a common CMS.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
             public string HowToFix { get; }
 
             /// <summary>What is wrong, in everyday language.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string WhatIsWrong { get; }
 
             /// <summary>The exact place on the page.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string Where { get; }
 
             /// <summary>The one person the problem hurts.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public string WhoItAffects { get; }
         }
 
@@ -300,19 +301,15 @@ namespace AnointedAutomation.A11yAudit
             }
 
             /// <summary>The plain-language fix steps.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
             public string HowToFix { get; }
 
             /// <summary>How many places on the site have it.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public int occurrences { get; }
 
             /// <summary>The rule id the grouped findings share.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string RuleId { get; }
 
             /// <summary>The plain-language statement of the problem.</summary>
-            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string WhatIsWrong { get; }
         }
     }

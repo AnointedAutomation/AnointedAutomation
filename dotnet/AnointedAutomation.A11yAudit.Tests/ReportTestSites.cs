@@ -128,8 +128,7 @@ namespace AnointedAutomation.A11yAudit.Tests
         /// <param name="snippet">The element snippet, not escaped yet.</param>
         /// <param name="message">The rule message.</param>
         /// <param name="line">The 1-based source line.</param>
-        /// <param name="elementText">The element's own visible text, or null when it has none.</param>
-        /// <param name="headingText">The text of the nearest heading before the element, or null when there is none.</param>
+        /// <param name="context">Optional element text, then optional heading text.</param>
         /// <returns>The finding.</returns>
         private static A11yFinding Finding(
             string ruleId,
@@ -138,9 +137,10 @@ namespace AnointedAutomation.A11yAudit.Tests
             string snippet,
             string message,
             int line,
-            string? elementText = null,
-            string? headingText = null)
+            params string?[] context)
         {
+            string? elementText = context.Length > 0 ? context[0] : null;
+            string? headingText = context.Length > 1 ? context[1] : null;
             return new A11yFinding(ruleId, A11yStatus.Failed, impact, SiteUrl, path, snippet, message, line, 1, A11ySource.Native, elementText, headingText);
         }
 

@@ -186,7 +186,7 @@ namespace AnointedAutomation.A11yAudit
                 throw new ArgumentException("A baseline finding needs a " + name + ".");
             }
 
-            return text!;
+            return text;
         }
     }
 }
