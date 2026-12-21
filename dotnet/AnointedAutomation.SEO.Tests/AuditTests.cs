@@ -75,7 +75,7 @@ namespace AnointedAutomation.SEO.Tests
         {
             using (CancellationTokenSource cancellation = new CancellationTokenSource())
             {
-                cancellation.Cancel();
+                await cancellation.CancelAsync();
                 ThrowingHandler handler = new ThrowingHandler(new TaskCanceledException("cancelled"));
 
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SeoAudit.CheckAsync("https://example.com/", Options(handler), cancellation.Token));

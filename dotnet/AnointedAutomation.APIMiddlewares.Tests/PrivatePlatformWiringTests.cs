@@ -15,9 +15,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests
     /// </summary>
     public class PrivatePlatformWiringTests
     {
-        /// <summary>Internal hosts and services whose names must not appear in the public tree.</summary>
-        private static readonly string[] PrivatePlatformNames = { "Railway", "Perilous", "Zendrop", "Printful" };
-
         /// <summary>Private coding-agent wiring: the API routes, secrets and app identity of the deleted workflow.</summary>
         private static readonly string[] PrivateAgentMarkers =
         {
@@ -29,66 +26,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             "ANOINTED_BOT_APP_ID",
         };
 
-        private static string RepoRoot()
-        {
-            DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "llms.json")))
-            {
-                dir = dir.Parent;
-            }
-            if (dir == null)
-            {
-                throw new InvalidOperationException("llms.json not found above " + AppContext.BaseDirectory + ".");
-            }
-            return dir.FullName;
-        }
-
-        /// <summary>
-        /// Shipped files only: build output, test projects (whose guard tests name what they forbid) and the Search
-        /// package's stemming word list, which holds English words rather than names, are not public surface.
-        /// </summary>
-        private static bool IsScanned(string path)
-        {
-            string[] parts = path.Split(Path.DirectorySeparatorChar);
-            string fileName = Path.GetFileName(path);
-            return !parts.Contains("bin")
-                && !parts.Contains("obj")
-                && !parts.Contains("AnointedAutomation.Search")
-                && !parts.Any(part => part.EndsWith(".Tests", StringComparison.Ordinal))
-                && !fileName.Equals("TASK.md", StringComparison.Ordinal)
-                && !fileName.Equals("TEST_FAILURES.md", StringComparison.Ordinal);
-        }
-
-        /// <summary>Every file the public tree ships as documentation or source, without build output.</summary>
-        private static IEnumerable<string> ScannedFiles(string root)
-        {
-            IEnumerable<string> rootDocs = Directory.GetFiles(root, "*.md", SearchOption.TopDirectoryOnly);
-            IEnumerable<string> docs = Directory.GetFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories);
-            string[] llms = { Path.Combine(root, "llms.md"), Path.Combine(root, "llms.txt"), Path.Combine(root, "llms.json") };
-            IEnumerable<string> dotnet = Directory.GetFiles(Path.Combine(root, "dotnet"), "*.*", SearchOption.AllDirectories)
-                .Where(file => file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".md", StringComparison.Ordinal));
-            return rootDocs.Concat(docs).Concat(llms).Concat(dotnet).Where(IsScanned);
-        }
-
-        private static List<string> Mentions(string root, IEnumerable<string> terms)
-        {
-            List<string> offenders = new List<string>();
-            foreach (string file in ScannedFiles(root))
-            {
-                string[] lines = File.ReadAllLines(file);
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    foreach (string term in terms)
-                    {
-                        if (lines[i].Contains(term, StringComparison.Ordinal))
-                        {
-                            offenders.Add(Path.GetRelativePath(root, file) + ":" + (i + 1) + " mentions " + term);
-                        }
-                    }
-                }
-            }
-            return offenders;
-        }
+        /// <summary>Internal hosts and services whose names must not appear in the public tree.</summary>
+        private static readonly string[] PrivatePlatformNames = { "Railway", "Perilous", "Zendrop", "Printful" };
 
         /// <summary>Proves the private coding-agent workflow is gone and no workflow still calls its API or reads its secrets.</summary>
         [Fact]
@@ -126,6 +65,64 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         public void PublicDocsAndSources_DoNotNamePrivatePlatforms()
         {
             Assert.Empty(Mentions(RepoRoot(), PrivatePlatformNames));
+        }
+
+        /// <summary>
+        /// Shipped files only: build output, test projects (whose guard tests name what they forbid) and the Search
+        /// package's stemming word list, which holds English words rather than names, are not public surface.
+        /// </summary>
+        private static bool IsScanned(string path)
+        {
+            string[] parts = path.Split(Path.DirectorySeparatorChar);
+            return !parts.Contains("bin")
+                && !parts.Contains("obj")
+                && !parts.Contains("AnointedAutomation.Search")
+                && !parts.Any(part => part.EndsWith(".Tests", StringComparison.Ordinal));
+        }
+
+        private static List<string> Mentions(string root, IEnumerable<string> terms)
+        {
+            List<string> offenders = new List<string>();
+            foreach (string file in ScannedFiles(root))
+            {
+                string[] lines = File.ReadAllLines(file);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    foreach (string term in terms)
+                    {
+                        if (lines[i].Contains(term, StringComparison.Ordinal))
+                        {
+                            offenders.Add(Path.GetRelativePath(root, file) + ":" + (i + 1) + " mentions " + term);
+                        }
+                    }
+                }
+            }
+            return offenders;
+        }
+
+        private static string RepoRoot()
+        {
+            DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "llms.json")))
+            {
+                dir = dir.Parent;
+            }
+            if (dir == null)
+            {
+                throw new InvalidOperationException("llms.json not found above " + AppContext.BaseDirectory + ".");
+            }
+            return dir.FullName;
+        }
+
+        /// <summary>Every file the public tree ships as documentation or source, without build output.</summary>
+        private static IEnumerable<string> ScannedFiles(string root)
+        {
+            IEnumerable<string> rootDocs = Directory.GetFiles(root, "*.md", SearchOption.TopDirectoryOnly);
+            IEnumerable<string> docs = Directory.GetFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories);
+            string[] llms = { Path.Combine(root, "llms.md"), Path.Combine(root, "llms.txt"), Path.Combine(root, "llms.json") };
+            IEnumerable<string> dotnet = Directory.GetFiles(Path.Combine(root, "dotnet"), "*.*", SearchOption.AllDirectories)
+                .Where(file => file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".md", StringComparison.Ordinal));
+            return rootDocs.Concat(docs).Concat(llms).Concat(dotnet).Where(IsScanned);
         }
     }
 }

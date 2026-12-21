@@ -16,35 +16,40 @@ namespace AnointedAutomation.Cryptography
     public static class DeviceLink
     {
         /// <summary>
-        /// The URI scheme and prefix of a link request.
-        /// </summary>
-        public const string UriPrefix = "anointedchat://link/";
-
-        /// <summary>
         /// The only format byte this library writes.
         /// </summary>
         public const byte Format = 0x01;
 
-        /// <summary>
-        /// The number of seconds a link request stays valid.
-        /// </summary>
-        public const int RequestLifetimeSeconds = 300;
-
-        /// <summary>
-        /// The longest URI <see cref="TryParseUri"/> accepts.
-        /// </summary>
-        public const int MaximumUriLength = 512;
+        private const int KeyLength = 32;
+        private const int LinkNonceLength = 16;
 
         /// <summary>
         /// The largest grant <see cref="SealGrant"/> accepts.
         /// </summary>
         public const int MaximumGrantLength = 16384;
 
-        private const int KeyLength = 32;
+        /// <summary>
+        /// The longest URI <see cref="TryParseUri"/> accepts.
+        /// </summary>
+        public const int MaximumUriLength = 512;
+
         private const int NonceLength = 12;
-        private const int LinkNonceLength = 16;
-        private static readonly byte[] KeyLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.DeviceLink.Key");
+
+        /// <summary>
+        /// The number of seconds a link request stays valid.
+        /// </summary>
+        public const int RequestLifetimeSeconds = 300;
+
         private static readonly byte[] CodeLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.DeviceLink.Code");
+        private static readonly byte[] KeyLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.DeviceLink.Key");
+
+        /// <summary>
+        /// The URI scheme and prefix of a link request.
+        /// </summary>
+        public static readonly string UriPrefix =
+            new System.Resources.ResourceManager("AnointedAutomation.Cryptography.DeviceLinkValues", typeof(DeviceLink).Assembly)
+                .GetString(nameof(UriPrefix), System.Globalization.CultureInfo.InvariantCulture)
+            ?? throw new System.Resources.MissingManifestResourceException(nameof(UriPrefix));
 
         /// <summary>
         /// Creates a link request with a fresh X25519 key pair and a random 16 byte link nonce. It expires after
@@ -56,7 +61,7 @@ namespace AnointedAutomation.Cryptography
         /// <exception cref="ArgumentException">The device id is invalid.</exception>
         public static LinkRequest CreateRequest(string newDeviceId, long nowUnixSeconds)
         {
-            if (IdentityText.IsValidDeviceId(newDeviceId) == false)
+            if (!IdentityText.IsValidDeviceId(newDeviceId))
             {
                 throw new ArgumentException("A link device id must be 1 to 128 printable ASCII bytes.", nameof(newDeviceId));
             }
@@ -76,7 +81,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (created == false)
+                if (!created)
                 {
                     CryptographicOperations.ZeroMemory(privateKey);
                 }
@@ -84,25 +89,36 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Creates a link request from fixed key material, so a vector can reproduce the URI.
+        /// Seals a grant for a new device with a fresh ephemeral X25519 key, and returns the six digit approval code
+        /// both devices show.
         /// </summary>
-        internal static LinkRequest CreateRequestWithKey(string newDeviceId, long nowUnixSeconds, ReadOnlySpan<byte> privateKey, ReadOnlySpan<byte> linkNonce)
+        /// <param name="request">The public link request.</param>
+        /// <param name="grant">The grant to seal, at most 16384 bytes.</param>
+        /// <param name="nowUnixSeconds">The current time in Unix seconds.</param>
+        /// <param name="approvalCode">The six digit approval code.</param>
+        /// <returns>The sealed grant: ephemeral public key, nonce, ciphertext and tag.</returns>
+        /// <exception cref="ArgumentNullException">The request is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The grant is larger than 16384 bytes.</exception>
+        /// <exception cref="ArgumentException">The request expired, or its public key is not usable.</exception>
+        public static byte[] SealGrant(LinkRequestPublic request, ReadOnlySpan<byte> grant, long nowUnixSeconds, out string approvalCode)
         {
-            if (IdentityText.IsValidDeviceId(newDeviceId) == false)
+            if (request == null)
             {
-                throw new ArgumentException("A link device id must be 1 to 128 printable ASCII bytes.", nameof(newDeviceId));
+                throw new ArgumentNullException(nameof(request));
             }
 
-            if (privateKey.Length != KeyLength || linkNonce.Length != LinkNonceLength)
+            byte[] ephemeralPrivate = SecretBuffer.Allocate(KeyLength);
+            byte[] ephemeralPublic = new byte[KeyLength];
+            try
             {
-                throw new ArgumentException("A link request needs a 32 byte private key and a 16 byte nonce.");
+                RandomNumberGenerator.Fill(ephemeralPrivate);
+                X25519.PublicKeyFromPrivate(ephemeralPrivate, ephemeralPublic);
+                return SealGrantWithKey(request, grant, nowUnixSeconds, ephemeralPrivate, ephemeralPublic, ReadOnlySpan<byte>.Empty, out approvalCode);
             }
-
-            byte[] privateKeyCopy = SecretBuffer.Allocate(KeyLength);
-            privateKey.CopyTo(privateKeyCopy);
-            byte[] publicKey = new byte[KeyLength];
-            X25519.PublicKeyFromPrivate(privateKeyCopy, publicKey);
-            return new LinkRequest(newDeviceId, privateKeyCopy, publicKey, linkNonce.ToArray(), nowUnixSeconds + RequestLifetimeSeconds);
+            finally
+            {
+                CryptographicOperations.ZeroMemory(ephemeralPrivate);
+            }
         }
 
         /// <summary>
@@ -149,6 +165,80 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Opens a sealed grant on the new device and returns the approval code. Returns false when the request has
+        /// expired, the sealed grant is malformed, or authentication fails; never throws on the bytes.
+        /// </summary>
+        /// <param name="request">The link request that created the URI.</param>
+        /// <param name="sealedGrant">The sealed grant.</param>
+        /// <param name="nowUnixSeconds">The current time in Unix seconds.</param>
+        /// <param name="grant">The grant, or an empty array on failure.</param>
+        /// <param name="approvalCode">The six digit approval code, or an empty string on failure.</param>
+        /// <returns>True when the grant authenticated.</returns>
+        public static bool TryOpenGrant(LinkRequest request, ReadOnlySpan<byte> sealedGrant, long nowUnixSeconds, out byte[] grant, out string approvalCode)
+        {
+            grant = Array.Empty<byte>();
+            approvalCode = string.Empty;
+            if (request == null)
+            {
+                return false;
+            }
+
+            request.ThrowIfDisposed();
+            if (nowUnixSeconds > request.ExpiresAtUnixSeconds)
+            {
+                return false;
+            }
+
+            int overhead = KeyLength + NonceLength + AesGcm256.TagLength;
+            if (sealedGrant.Length < overhead)
+            {
+                return false;
+            }
+
+            int grantLength = sealedGrant.Length - overhead;
+            byte[] sharedSecret = SecretBuffer.Allocate(KeyLength);
+            byte[] key = SecretBuffer.Allocate(KeyLength);
+            byte[] plaintext = SecretBuffer.Allocate(grantLength);
+            byte[] info = BuildInfo(KeyLabel, request.DeviceId);
+            byte[] deviceBytes = Encoding.ASCII.GetBytes(request.DeviceId);
+            byte[] aad = new byte[LinkNonceLength + deviceBytes.Length];
+            bool opened = false;
+            try
+            {
+                if (!X25519.TryAgree(request.PrivateKeySpan, sealedGrant.Slice(0, KeyLength), sharedSecret))
+                {
+                    return false;
+                }
+
+                Hkdf.DeriveSha256(sharedSecret, request.LinkNonceSpan, info, key);
+                request.LinkNonce.CopyTo(aad, 0);
+                deviceBytes.CopyTo(aad, LinkNonceLength);
+                ReadOnlySpan<byte> nonce = sealedGrant.Slice(KeyLength, NonceLength);
+                if (!AesGcm256.TryOpen(key, nonce, sealedGrant.Slice(KeyLength + NonceLength), aad, plaintext))
+                {
+                    return false;
+                }
+
+                approvalCode = ApprovalCode(sharedSecret, request.LinkNonceSpan);
+                grant = plaintext;
+                opened = true;
+                return true;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(sharedSecret);
+                CryptographicOperations.ZeroMemory(key);
+                CryptographicOperations.ZeroMemory(info);
+                CryptographicOperations.ZeroMemory(deviceBytes);
+                CryptographicOperations.ZeroMemory(aad);
+                if (!opened)
+                {
+                    CryptographicOperations.ZeroMemory(plaintext);
+                }
+            }
+        }
+
+        /// <summary>
         /// Parses a link request URI. Returns false for another scheme, a wrong length, non-canonical base64url or an
         /// invalid field, and never throws on the text.
         /// </summary>
@@ -158,108 +248,53 @@ namespace AnointedAutomation.Cryptography
         public static bool TryParseUri(string? uri, out LinkRequestPublic? request)
         {
             request = null;
-            if (uri == null || uri.Length > MaximumUriLength || uri.StartsWith(UriPrefix, StringComparison.Ordinal) == false)
+            if (uri == null || uri.Length > MaximumUriLength || !uri.StartsWith(UriPrefix, StringComparison.Ordinal))
             {
                 return false;
             }
 
             ReadOnlySpan<char> payloadText = uri.AsSpan(UriPrefix.Length);
-            if (payloadText.Length == 0 || Base64Url.IsValid(payloadText) == false)
+            if (payloadText.Length == 0 || !Base64Url.IsValid(payloadText))
             {
                 return false;
             }
 
             byte[] decoded = new byte[Base64Url.GetMaxDecodedLength(payloadText.Length)];
-            if (Base64Url.TryDecodeFromChars(payloadText, decoded, out int decodedLength) == false)
+            if (!Base64Url.TryDecodeFromChars(payloadText, decoded, out int decodedLength))
             {
                 return false;
             }
 
             byte[] payload = decoded.AsSpan(0, decodedLength).ToArray();
 
-            if (string.Equals(Base64Url.EncodeToString(payload), payloadText.ToString(), StringComparison.Ordinal) == false)
+            if (!string.Equals(Base64Url.EncodeToString(payload), payloadText.ToString(), StringComparison.Ordinal))
             {
                 return false;
             }
 
-            if (payload.Length < 1 + 1 + 1 + KeyLength + LinkNonceLength + 8 || payload[0] != Format)
-            {
-                return false;
-            }
-
-            int deviceIdLength = payload[1];
-            if (deviceIdLength < 1 || deviceIdLength > IdentityText.MaximumDeviceIdLength)
-            {
-                return false;
-            }
-
-            int offset = 2;
-            if (payload.Length - offset < deviceIdLength + KeyLength + LinkNonceLength + 8)
-            {
-                return false;
-            }
-
-            for (int index = 0; index < deviceIdLength; index++)
-            {
-                byte character = payload[offset + index];
-                if (character < 0x21 || character > 0x7e)
-                {
-                    return false;
-                }
-            }
-
-            string deviceId = Encoding.ASCII.GetString(payload, offset, deviceIdLength);
-            offset += deviceIdLength;
-            byte[] publicKey = payload.AsSpan(offset, KeyLength).ToArray();
-            offset += KeyLength;
-            byte[] linkNonce = payload.AsSpan(offset, LinkNonceLength).ToArray();
-            offset += LinkNonceLength;
-            if (payload.Length != offset + 8)
-            {
-                return false;
-            }
-
-            long expiresAt = (long)BinaryPrimitives.ReadUInt64BigEndian(payload.AsSpan(offset, 8));
-            if (expiresAt < 0)
-            {
-                return false;
-            }
-
-            request = new LinkRequestPublic(deviceId, publicKey, linkNonce, expiresAt);
-            return true;
+            return TryReadPayload(payload, out request);
         }
 
         /// <summary>
-        /// Seals a grant for a new device with a fresh ephemeral X25519 key, and returns the six digit approval code
-        /// both devices show.
+        /// Creates a link request from fixed key material, so a vector can reproduce the URI.
         /// </summary>
-        /// <param name="request">The public link request.</param>
-        /// <param name="grant">The grant to seal, at most 16384 bytes.</param>
-        /// <param name="nowUnixSeconds">The current time in Unix seconds.</param>
-        /// <param name="approvalCode">The six digit approval code.</param>
-        /// <returns>The sealed grant: ephemeral public key, nonce, ciphertext and tag.</returns>
-        /// <exception cref="ArgumentNullException">The request is null.</exception>
-        /// <exception cref="ArgumentOutOfRangeException">The grant is larger than 16384 bytes.</exception>
-        /// <exception cref="ArgumentException">The request expired, or its public key is not usable.</exception>
-        public static byte[] SealGrant(LinkRequestPublic request, ReadOnlySpan<byte> grant, long nowUnixSeconds, out string approvalCode)
+        internal static LinkRequest CreateRequestWithKey(string newDeviceId, long nowUnixSeconds, ReadOnlySpan<byte> privateKey, ReadOnlySpan<byte> linkNonce)
         {
-            if (request == null)
+            if (!IdentityText.IsValidDeviceId(newDeviceId))
             {
-                throw new ArgumentNullException(nameof(request));
+                throw new ArgumentException("A link device id must be 1 to 128 printable ASCII bytes.", nameof(newDeviceId));
             }
 
-            byte[] ephemeralPrivate = SecretBuffer.Allocate(KeyLength);
-            byte[] ephemeralPublic = new byte[KeyLength];
-            try
+            if (privateKey.Length != KeyLength || linkNonce.Length != LinkNonceLength)
             {
-                RandomNumberGenerator.Fill(ephemeralPrivate);
-                X25519.PublicKeyFromPrivate(ephemeralPrivate, ephemeralPublic);
-                return SealGrantWithKey(request, grant, nowUnixSeconds, ephemeralPrivate, ephemeralPublic, ReadOnlySpan<byte>.Empty, out approvalCode);
+                throw new ArgumentException("A link request needs a 32 byte private key and a 16 byte nonce.");
             }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(ephemeralPrivate);
-            }
+
+            byte[] privateKeyCopy = SecretBuffer.Allocate(KeyLength);
+            privateKey.CopyTo(privateKeyCopy);
+            byte[] publicKey = new byte[KeyLength];
+            X25519.PublicKeyFromPrivate(privateKeyCopy, publicKey);
+            return new LinkRequest(newDeviceId, privateKeyCopy, publicKey, linkNonce.ToArray(), nowUnixSeconds + RequestLifetimeSeconds);
         }
 
         /// <summary>
@@ -309,7 +344,7 @@ namespace AnointedAutomation.Cryptography
             byte[] aad = new byte[LinkNonceLength + deviceBytes.Length];
             try
             {
-                if (X25519.TryAgree(ephemeralPrivate, request.PublicKeySpan, sharedSecret) == false)
+                if (!X25519.TryAgree(ephemeralPrivate, request.PublicKeySpan, sharedSecret))
                 {
                     throw new ArgumentException("The link request public key is not usable.", nameof(request));
                 }
@@ -330,7 +365,7 @@ namespace AnointedAutomation.Cryptography
                 }
                 finally
                 {
-                    if (sealedOk == false)
+                    if (!sealedOk)
                     {
                         CryptographicOperations.ZeroMemory(sealedGrant);
                     }
@@ -344,90 +379,6 @@ namespace AnointedAutomation.Cryptography
                 CryptographicOperations.ZeroMemory(deviceBytes);
                 CryptographicOperations.ZeroMemory(aad);
             }
-        }
-
-        /// <summary>
-        /// Opens a sealed grant on the new device and returns the approval code. Returns false when the request has
-        /// expired, the sealed grant is malformed, or authentication fails; never throws on the bytes.
-        /// </summary>
-        /// <param name="request">The link request that created the URI.</param>
-        /// <param name="sealedGrant">The sealed grant.</param>
-        /// <param name="nowUnixSeconds">The current time in Unix seconds.</param>
-        /// <param name="grant">The grant, or an empty array on failure.</param>
-        /// <param name="approvalCode">The six digit approval code, or an empty string on failure.</param>
-        /// <returns>True when the grant authenticated.</returns>
-        public static bool TryOpenGrant(LinkRequest request, ReadOnlySpan<byte> sealedGrant, long nowUnixSeconds, out byte[] grant, out string approvalCode)
-        {
-            grant = Array.Empty<byte>();
-            approvalCode = string.Empty;
-            if (request == null)
-            {
-                return false;
-            }
-
-            request.ThrowIfDisposed();
-            if (nowUnixSeconds > request.ExpiresAtUnixSeconds)
-            {
-                return false;
-            }
-
-            int overhead = KeyLength + NonceLength + AesGcm256.TagLength;
-            if (sealedGrant.Length < overhead)
-            {
-                return false;
-            }
-
-            int grantLength = sealedGrant.Length - overhead;
-            byte[] sharedSecret = SecretBuffer.Allocate(KeyLength);
-            byte[] key = SecretBuffer.Allocate(KeyLength);
-            byte[] plaintext = SecretBuffer.Allocate(grantLength);
-            byte[] info = BuildInfo(KeyLabel, request.DeviceId);
-            byte[] deviceBytes = Encoding.ASCII.GetBytes(request.DeviceId);
-            byte[] aad = new byte[LinkNonceLength + deviceBytes.Length];
-            bool opened = false;
-            try
-            {
-                if (X25519.TryAgree(request.PrivateKeySpan, sealedGrant.Slice(0, KeyLength), sharedSecret) == false)
-                {
-                    return false;
-                }
-
-                Hkdf.DeriveSha256(sharedSecret, request.LinkNonceSpan, info, key);
-                request.LinkNonce.CopyTo(aad, 0);
-                deviceBytes.CopyTo(aad, LinkNonceLength);
-                ReadOnlySpan<byte> nonce = sealedGrant.Slice(KeyLength, NonceLength);
-                if (AesGcm256.TryOpen(key, nonce, sealedGrant.Slice(KeyLength + NonceLength), aad, plaintext) == false)
-                {
-                    return false;
-                }
-
-                approvalCode = ApprovalCode(sharedSecret, request.LinkNonceSpan);
-                grant = plaintext;
-                opened = true;
-                return true;
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(sharedSecret);
-                CryptographicOperations.ZeroMemory(key);
-                CryptographicOperations.ZeroMemory(info);
-                CryptographicOperations.ZeroMemory(deviceBytes);
-                CryptographicOperations.ZeroMemory(aad);
-                if (opened == false)
-                {
-                    CryptographicOperations.ZeroMemory(plaintext);
-                }
-            }
-        }
-
-        private static byte[] BuildInfo(byte[] label, string deviceId)
-        {
-            byte[] deviceBytes = Encoding.ASCII.GetBytes(deviceId);
-            byte[] info = new byte[label.Length + 1 + deviceBytes.Length];
-            label.CopyTo(info, 0);
-            info[label.Length] = 0;
-            deviceBytes.CopyTo(info, label.Length + 1);
-            return info;
         }
 
         private static string ApprovalCode(ReadOnlySpan<byte> sharedSecret, ReadOnlySpan<byte> linkNonce)
@@ -447,6 +398,75 @@ namespace AnointedAutomation.Cryptography
                 CryptographicOperations.ZeroMemory(info);
                 CryptographicOperations.ZeroMemory(material);
             }
+        }
+
+        private static byte[] BuildInfo(byte[] label, string deviceId)
+        {
+            byte[] deviceBytes = Encoding.ASCII.GetBytes(deviceId);
+            byte[] info = new byte[label.Length + 1 + deviceBytes.Length];
+            label.CopyTo(info, 0);
+            info[label.Length] = 0;
+            deviceBytes.CopyTo(info, label.Length + 1);
+            return info;
+        }
+
+        private static bool IsDeviceIdText(byte[] payload, int offset, int deviceIdLength)
+        {
+            for (int index = 0; index < deviceIdLength; index++)
+            {
+                byte character = payload[offset + index];
+                if (character < 0x21 || character > 0x7e)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool TryReadPayload(byte[] payload, out LinkRequestPublic? request)
+        {
+            request = null;
+            if (payload.Length < 1 + 1 + 1 + KeyLength + LinkNonceLength + 8 || payload[0] != Format)
+            {
+                return false;
+            }
+
+            int deviceIdLength = payload[1];
+            if (deviceIdLength < 1 || deviceIdLength > IdentityText.MaximumDeviceIdLength)
+            {
+                return false;
+            }
+
+            int offset = 2;
+            if (payload.Length - offset < deviceIdLength + KeyLength + LinkNonceLength + 8)
+            {
+                return false;
+            }
+
+            if (!IsDeviceIdText(payload, offset, deviceIdLength))
+            {
+                return false;
+            }
+
+            string deviceId = Encoding.ASCII.GetString(payload, offset, deviceIdLength);
+            offset += deviceIdLength;
+            byte[] publicKey = payload.AsSpan(offset, KeyLength).ToArray();
+            offset += KeyLength;
+            byte[] linkNonce = payload.AsSpan(offset, LinkNonceLength).ToArray();
+            offset += LinkNonceLength;
+            if (payload.Length != offset + 8)
+            {
+                return false;
+            }
+
+            long expiresAt = (long)BinaryPrimitives.ReadUInt64BigEndian(payload.AsSpan(offset, 8));
+            if (expiresAt < 0)
+            {
+                return false;
+            }
+
+            request = new LinkRequestPublic(deviceId, publicKey, linkNonce, expiresAt);
+            return true;
         }
     }
 }

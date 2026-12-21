@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using AnointedAutomation.Optimization.Logging;
 using System;
+using System.Linq;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
@@ -24,8 +25,11 @@ namespace AnointedAutomation.SSO.Owin
     public class AnointedSessionStatusClient : IAnointedSessionStatus
     {
         private readonly AnointedSessionStatusCache _cache;
+
         private readonly HttpClient _httpClient;
+
         private readonly AnointedSessionStatusOptions _options;
+
         private readonly TimeProvider _timeProvider;
 
         /// <summary>Creates the client. <see cref="Create"/> builds one with its own HttpClient and cache.</summary>
@@ -149,15 +153,7 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     throw new AnointedSessionStatusException("machine-token body has no Data object");
                 }
-                string? token = null;
-                if (TryFind(data, "token", out JsonElement tokenElement) && tokenElement.ValueKind == JsonValueKind.String)
-                {
-                    token = tokenElement.GetString();
-                }
-                if (token == null || token.Length == 0)
-                {
-                    throw new AnointedSessionStatusException("machine-token body has no token");
-                }
+                string token = ReadMachineToken(data);
                 if (!TryFind(data, "expiresAt", out JsonElement expiresElement) || expiresElement.ValueKind != JsonValueKind.String
                     || !DateTimeOffset.TryParse(expiresElement.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset expiresAt))
                 {
@@ -192,16 +188,7 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     throw new AnointedSessionStatusException("session-status body has no Data object");
                 }
-                if (!TryFind(data, "active", out JsonElement active) || (active.ValueKind != JsonValueKind.True && active.ValueKind != JsonValueKind.False))
-                {
-                    throw new AnointedSessionStatusException("session-status Data.active is not a boolean");
-                }
-                string? reason = null;
-                if (TryFind(data, "reason", out JsonElement reasonElement) && reasonElement.ValueKind == JsonValueKind.String)
-                {
-                    reason = reasonElement.GetString();
-                }
-                return active.ValueKind == JsonValueKind.True ? AnointedSessionCheck.Active(reason) : AnointedSessionCheck.Ended(reason);
+                return ReadStatus(data);
             }
         }
 
@@ -275,21 +262,48 @@ namespace AnointedAutomation.SSO.Owin
             {
                 if (first.StatusCode != HttpStatusCode.Unauthorized)
                 {
-                    return await ReadStatusAsync(first, cancellationToken).ConfigureAwait(false);
+                    return await ReadStatusAsync(first).ConfigureAwait(false);
                 }
             }
             token = await GetMachineTokenAsync(token, cancellationToken).ConfigureAwait(false);
             using (HttpResponseMessage second = await SendStatusAsync(userId, grant, token, cancellationToken).ConfigureAwait(false))
             {
-                return await ReadStatusAsync(second, cancellationToken).ConfigureAwait(false);
+                return await ReadStatusAsync(second).ConfigureAwait(false);
             }
+        }
+
+        private static string ReadMachineToken(JsonElement data)
+        {
+            string? token = null;
+            if (TryFind(data, "token", out JsonElement tokenElement) && tokenElement.ValueKind == JsonValueKind.String)
+            {
+                token = tokenElement.GetString();
+            }
+            if (token == null || token.Length == 0)
+            {
+                throw new AnointedSessionStatusException("machine-token body has no token");
+            }
+            return token;
+        }
+
+        private static AnointedSessionCheck ReadStatus(JsonElement data)
+        {
+            if (!TryFind(data, "active", out JsonElement active) || (active.ValueKind != JsonValueKind.True && active.ValueKind != JsonValueKind.False))
+            {
+                throw new AnointedSessionStatusException("session-status Data.active is not a boolean");
+            }
+            string? reason = null;
+            if (TryFind(data, "reason", out JsonElement reasonElement) && reasonElement.ValueKind == JsonValueKind.String)
+            {
+                reason = reasonElement.GetString();
+            }
+            return active.ValueKind == JsonValueKind.True ? AnointedSessionCheck.Active(reason) : AnointedSessionCheck.Ended(reason);
         }
 
         /// <summary>Turns a session-status response into a check.</summary>
         /// <param name="response">The response.</param>
-        /// <param name="cancellationToken">The caller's token.</param>
         /// <returns>Active or Ended for a well-formed 200; Unknown for any other status.</returns>
-        private static async Task<AnointedSessionCheck> ReadStatusAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+        private static async Task<AnointedSessionCheck> ReadStatusAsync(HttpResponseMessage response)
         {
             if (response.StatusCode != HttpStatusCode.OK)
             {
@@ -326,16 +340,11 @@ namespace AnointedAutomation.SSO.Owin
         /// <returns>True when found.</returns>
         private static bool TryFind(JsonElement element, string name, out JsonElement value)
         {
-            foreach (JsonProperty property in element.EnumerateObject())
-            {
-                if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    value = property.Value;
-                    return true;
-                }
-            }
-            value = default(JsonElement);
-            return false;
+            value = element.EnumerateObject()
+                .Where(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.Value)
+                .FirstOrDefault();
+            return value.ValueKind != JsonValueKind.Undefined;
         }
 
         /// <summary>A machine token and when it expires.</summary>
@@ -350,11 +359,13 @@ namespace AnointedAutomation.SSO.Owin
                 ExpiresAt = expiresAt;
             }
 
-            /// <summary>The bearer token.</summary>
-            public string Token { get; }
-
             /// <summary>When the token expires.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public DateTimeOffset ExpiresAt { get; }
+
+            /// <summary>The bearer token.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string Token { get; }
         }
     }
 
@@ -364,46 +375,25 @@ namespace AnointedAutomation.SSO.Owin
     /// </summary>
     public class AnointedSessionStatusCache
     {
-        private readonly ConcurrentDictionary<string, CachedAnswer> _answers = new ConcurrentDictionary<string, CachedAnswer>(StringComparer.Ordinal);
-
-        private readonly object _failureLogGate = new object();
-        private DateTimeOffset _failureLogWindowStart = DateTimeOffset.MinValue;
-        private int _suppressedFailureLogs;
-
         /// <summary>How long one logged fail-open warning covers; the rest in that window are counted, not logged.</summary>
         internal static readonly TimeSpan FailureLogWindow = TimeSpan.FromMinutes(5);
 
-        /// <summary>
-        /// True for the first fail-open failure in a window (log it as a Warning); false for the rest (counted).
-        /// </summary>
-        /// <param name="now">The current time.</param>
-        /// <param name="suppressedBefore">On true: how many failures were not logged in the previous window.</param>
-        /// <returns>True to log at Warning.</returns>
-        internal bool TryStartFailureLogWindow(DateTimeOffset now, out int suppressedBefore)
-        {
-            lock (_failureLogGate)
-            {
-                if (now - _failureLogWindowStart >= FailureLogWindow)
-                {
-                    suppressedBefore = _suppressedFailureLogs;
-                    _suppressedFailureLogs = 0;
-                    _failureLogWindowStart = now;
-                    return true;
-                }
-                _suppressedFailureLogs++;
-                suppressedBefore = 0;
-                return false;
-            }
-        }
+        private readonly ConcurrentDictionary<string, CachedAnswer> _answers = new ConcurrentDictionary<string, CachedAnswer>(StringComparer.Ordinal);
 
-        /// <summary>Serializes machine token exchanges.</summary>
-        internal SemaphoreSlim TokenGate { get; } = new SemaphoreSlim(1, 1);
+        private readonly object _failureLogGate = new object();
+
+        private DateTimeOffset _failureLogWindowStart = DateTimeOffset.MinValue;
+
+        private int _suppressedFailureLogs;
 
         /// <summary>The current machine token, or null.</summary>
         internal string? MachineToken { get; set; }
 
         /// <summary>When the current machine token must be re-exchanged.</summary>
         internal DateTimeOffset MachineTokenRefreshAt { get; set; }
+
+        /// <summary>Serializes machine token exchanges.</summary>
+        internal SemaphoreSlim TokenGate { get; } = new SemaphoreSlim(1, 1);
 
         /// <summary>Reads a cached answer that has not expired.</summary>
         /// <param name="key">The (grant, userId) key.</param>
@@ -433,6 +423,29 @@ namespace AnointedAutomation.SSO.Owin
                 }
             }
             _answers[key] = new CachedAnswer(answer, now + lifetime);
+        }
+
+        /// <summary>
+        /// True for the first fail-open failure in a window (log it as a Warning); false for the rest (counted).
+        /// </summary>
+        /// <param name="now">The current time.</param>
+        /// <param name="suppressedBefore">On true: how many failures were not logged in the previous window.</param>
+        /// <returns>True to log at Warning.</returns>
+        internal bool TryStartFailureLogWindow(DateTimeOffset now, out int suppressedBefore)
+        {
+            lock (_failureLogGate)
+            {
+                if (now - _failureLogWindowStart >= FailureLogWindow)
+                {
+                    suppressedBefore = _suppressedFailureLogs;
+                    _suppressedFailureLogs = 0;
+                    _failureLogWindowStart = now;
+                    return true;
+                }
+                _suppressedFailureLogs++;
+                suppressedBefore = 0;
+                return false;
+            }
         }
 
         /// <summary>A cached answer and its expiry.</summary>

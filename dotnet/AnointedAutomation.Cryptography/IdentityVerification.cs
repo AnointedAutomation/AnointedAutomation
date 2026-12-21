@@ -14,6 +14,25 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public static class IdentityVerification
     {
+        private const string Base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+        /// <summary>
+        /// The number of characters in a contact code.
+        /// </summary>
+        public const int ContactCodeLength = 40;
+
+        private const int IdentityKeyLength = 32;
+
+        /// <summary>
+        /// The largest number of device identity keys a contact code covers.
+        /// </summary>
+        public const int MaxContactCodeKeys = 16;
+
+        /// <summary>
+        /// The smallest number of device identity keys a contact code covers.
+        /// </summary>
+        public const int MinContactCodeKeys = 1;
+
         /// <summary>
         /// The number of five digit groups in a safety number.
         /// </summary>
@@ -24,88 +43,36 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         public const int SafetyNumberIterations = 2000;
 
-        /// <summary>
-        /// The number of characters in a contact code.
-        /// </summary>
-        public const int ContactCodeLength = 40;
-
-        /// <summary>
-        /// The smallest number of device identity keys a contact code covers.
-        /// </summary>
-        public const int MinContactCodeKeys = 1;
-
-        /// <summary>
-        /// The largest number of device identity keys a contact code covers.
-        /// </summary>
-        public const int MaxContactCodeKeys = 16;
-
-        private const int IdentityKeyLength = 32;
-        private const string Base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-        private static readonly byte[] SafetyNumberLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.SafetyNumber");
         private static readonly byte[] ContactCodeLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.ContactCode");
+        private static readonly byte[] SafetyNumberLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.SafetyNumber");
 
         /// <summary>
-        /// Builds the 71 character safety number of two identities: twelve five digit groups separated by spaces.
-        /// The result is symmetric, so both parties see the same number.
+        /// Checks a contact code a user typed: spaces, dashes and lower case letters are accepted; one changed
+        /// character is rejected. The comparison is constant time.
         /// </summary>
-        /// <param name="identityKeyA">The 32 byte identity public key of the first party.</param>
-        /// <param name="userIdA">The user identifier of the first party, 1 to 255 UTF-8 bytes.</param>
-        /// <param name="identityKeyB">The 32 byte identity public key of the second party.</param>
-        /// <param name="userIdB">The user identifier of the second party, 1 to 255 UTF-8 bytes.</param>
-        /// <returns>The safety number.</returns>
-        /// <exception cref="ArgumentException">A key is not 32 bytes, an identifier is invalid, or the keys are equal.</exception>
-        public static string SafetyNumber(ReadOnlySpan<byte> identityKeyA, string userIdA, ReadOnlySpan<byte> identityKeyB, string userIdB)
+        /// <param name="userId">The user identifier.</param>
+        /// <param name="deviceIdentityKeys">The device identity public keys.</param>
+        /// <param name="entered">The code the user typed.</param>
+        /// <returns>True when the code matches.</returns>
+        public static bool CheckContactCode(string userId, IReadOnlyList<byte[]> deviceIdentityKeys, string entered)
         {
-            if (identityKeyA.Length != IdentityKeyLength || identityKeyB.Length != IdentityKeyLength)
+            if (entered == null)
             {
-                throw new ArgumentException("An identity public key must be 32 bytes.");
+                return false;
             }
 
-            if (CryptographicOperations.FixedTimeEquals(identityKeyA, identityKeyB))
+            string expected = ContactCode(userId, deviceIdentityKeys);
+            byte[] expectedBytes = Encoding.ASCII.GetBytes(expected);
+            byte[] enteredBytes = Encoding.ASCII.GetBytes(NormalizeContactCode(entered));
+            if (expectedBytes.Length != enteredBytes.Length)
             {
-                throw new ArgumentException("A safety number needs two different identity keys.");
+                CryptographicOperations.ZeroMemory(enteredBytes);
+                return false;
             }
 
-            byte[] userA = EncodeUserId(userIdA);
-            byte[] userB = EncodeUserId(userIdB);
-            byte[] halfA = SecretBuffer.Allocate(64);
-            byte[] halfB = SecretBuffer.Allocate(64);
-            byte[] digest = SecretBuffer.Allocate(64);
-            try
-            {
-                ComputeSafetyHalf(identityKeyA, userA, halfA);
-                ComputeSafetyHalf(identityKeyB, userB, halfB);
-                bool aFirst = identityKeyA.SequenceCompareTo(identityKeyB) < 0;
-                using (IncrementalHash hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA512))
-                {
-                    hasher.AppendData(aFirst ? halfA : halfB);
-                    hasher.AppendData(aFirst ? halfB : halfA);
-                    hasher.GetHashAndReset(digest);
-                }
-
-                StringBuilder text = new StringBuilder(71);
-                for (int group = 0; group < SafetyNumberGroups; group++)
-                {
-                    if (group > 0)
-                    {
-                        text.Append(' ');
-                    }
-
-                    uint value = BinaryPrimitives.ReadUInt32BigEndian(digest.AsSpan(group * 4, 4));
-                    int digits = (int)(value % 100000);
-                    text.Append(digits.ToString("D5", System.Globalization.CultureInfo.InvariantCulture));
-                }
-
-                return text.ToString();
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(halfA);
-                CryptographicOperations.ZeroMemory(halfB);
-                CryptographicOperations.ZeroMemory(digest);
-                CryptographicOperations.ZeroMemory(userA);
-                CryptographicOperations.ZeroMemory(userB);
-            }
+            bool match = CryptographicOperations.FixedTimeEquals(expectedBytes, enteredBytes);
+            CryptographicOperations.ZeroMemory(enteredBytes);
+            return match;
         }
 
         /// <summary>
@@ -254,32 +221,72 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Checks a contact code a user typed: spaces, dashes and lower case letters are accepted; one changed
-        /// character is rejected. The comparison is constant time.
+        /// Builds the 71 character safety number of two identities: twelve five digit groups separated by spaces.
+        /// The result is symmetric, so both parties see the same number.
         /// </summary>
-        /// <param name="userId">The user identifier.</param>
-        /// <param name="deviceIdentityKeys">The device identity public keys.</param>
-        /// <param name="entered">The code the user typed.</param>
-        /// <returns>True when the code matches.</returns>
-        public static bool CheckContactCode(string userId, IReadOnlyList<byte[]> deviceIdentityKeys, string entered)
+        /// <param name="identityKeyA">The 32 byte identity public key of the first party.</param>
+        /// <param name="userIdA">The user identifier of the first party, 1 to 255 UTF-8 bytes.</param>
+        /// <param name="identityKeyB">The 32 byte identity public key of the second party.</param>
+        /// <param name="userIdB">The user identifier of the second party, 1 to 255 UTF-8 bytes.</param>
+        /// <returns>The safety number.</returns>
+        /// <exception cref="ArgumentException">A key is not 32 bytes, an identifier is invalid, or the keys are equal.</exception>
+        public static string SafetyNumber(ReadOnlySpan<byte> identityKeyA, string userIdA, ReadOnlySpan<byte> identityKeyB, string userIdB)
         {
-            if (entered == null)
+            if (identityKeyA.Length != IdentityKeyLength || identityKeyB.Length != IdentityKeyLength)
             {
-                return false;
+                throw new ArgumentException("An identity public key must be 32 bytes.");
             }
 
-            string expected = ContactCode(userId, deviceIdentityKeys);
-            byte[] expectedBytes = Encoding.ASCII.GetBytes(expected);
-            byte[] enteredBytes = Encoding.ASCII.GetBytes(NormalizeContactCode(entered));
-            if (expectedBytes.Length != enteredBytes.Length)
+            if (CryptographicOperations.FixedTimeEquals(identityKeyA, identityKeyB))
             {
-                CryptographicOperations.ZeroMemory(enteredBytes);
-                return false;
+                throw new ArgumentException("A safety number needs two different identity keys.");
             }
 
-            bool match = CryptographicOperations.FixedTimeEquals(expectedBytes, enteredBytes);
-            CryptographicOperations.ZeroMemory(enteredBytes);
-            return match;
+            byte[] userA = EncodeUserId(userIdA);
+            byte[] userB = EncodeUserId(userIdB);
+            byte[] halfA = SecretBuffer.Allocate(64);
+            byte[] halfB = SecretBuffer.Allocate(64);
+            byte[] digest = SecretBuffer.Allocate(64);
+            try
+            {
+                ComputeSafetyHalf(identityKeyA, userA, halfA);
+                ComputeSafetyHalf(identityKeyB, userB, halfB);
+                bool aFirst = identityKeyA.SequenceCompareTo(identityKeyB) < 0;
+                using (IncrementalHash hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA512))
+                {
+                    hasher.AppendData(aFirst ? halfA : halfB);
+                    hasher.AppendData(aFirst ? halfB : halfA);
+                    hasher.GetHashAndReset(digest);
+                }
+
+                StringBuilder text = new StringBuilder(71);
+                for (int group = 0; group < SafetyNumberGroups; group++)
+                {
+                    if (group > 0)
+                    {
+                        text.Append(' ');
+                    }
+
+                    uint value = BinaryPrimitives.ReadUInt32BigEndian(digest.AsSpan(group * 4, 4));
+                    int digits = (int)(value % 100000);
+                    text.Append(digits.ToString("D5", System.Globalization.CultureInfo.InvariantCulture));
+                }
+
+                return text.ToString();
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(halfA);
+                CryptographicOperations.ZeroMemory(halfB);
+                CryptographicOperations.ZeroMemory(digest);
+                CryptographicOperations.ZeroMemory(userA);
+                CryptographicOperations.ZeroMemory(userB);
+            }
+        }
+
+        private static int CompareKeys(byte[] left, byte[] right)
+        {
+            return left.AsSpan().SequenceCompareTo(right);
         }
 
         private static void ComputeSafetyHalf(ReadOnlySpan<byte> identityKey, ReadOnlySpan<byte> userId, Span<byte> half)
@@ -333,11 +340,6 @@ namespace AnointedAutomation.Cryptography
             }
 
             return Encoding.UTF8.GetBytes(userId);
-        }
-
-        private static int CompareKeys(byte[] left, byte[] right)
-        {
-            return left.AsSpan().SequenceCompareTo(right);
         }
 
         private static string ToBase32(ReadOnlySpan<byte> bytes)

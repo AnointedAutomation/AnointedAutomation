@@ -12,32 +12,37 @@ namespace AnointedAutomation.Shopify;
 public class Policy
 {
     /// <summary>
+    /// The content of the policy.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("body", Order = 1)]
+    public string? Body { get; set; }
+
+    /// <summary>
+    /// The date and time when the policy was created.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+    [JsonProperty("created_at", Order = 3)]
+    public DateTimeOffset? CreatedAt { get; set; }
+
+    /// <summary>
     /// The name of the policy.
     /// </summary>
-    [JsonProperty("title")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("title", Order = 0)]
     public string? Title { get; set; }
 
     /// <summary>
-    /// The content of the policy.
+    /// The date and time when the policy was last modified.
     /// </summary>
-    [JsonProperty("body")]
-    public string? Body { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+    [JsonProperty("updated_at", Order = 4)]
+    public DateTimeOffset? UpdatedAt { get; set; }
 
     /// <summary>
     /// The public URL to policy.
     /// </summary>
-    [JsonProperty("url")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("url", Order = 2)]
     public string? Url { get; set; }
-
-    /// <summary>
-    /// The date and time when the policy was created. 
-    /// </summary>
-    [JsonProperty("created_at")]
-    public DateTimeOffset? CreatedAt { get; set; }
-
-    /// <summary>
-    /// The date and time when the policy was last modified. 
-    /// </summary>
-    [JsonProperty("updated_at")]
-    public DateTimeOffset? UpdatedAt { get; set; }
 }

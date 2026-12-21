@@ -10,7 +10,7 @@ namespace AnointedAutomation.Concepts
     /// and fails otherwise. This is where situational logic enters the tree, by reading the
     /// <see cref="Circumstance"/>s that hold.
     /// </summary>
-    public class Condition : BehaviorNode
+    public class Condition : IBehaviorNode
     {
         private readonly System.Func<Situation, bool> predicate;
 
@@ -126,7 +126,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="situation">The situation to test.</param>
         /// <returns>A successful (no deed) or failed result.</returns>
-        public override BehaviorResult Tick(Situation situation)
+        public BehaviorResult Tick(Situation situation)
         {
             if (predicate(situation))
             {

@@ -24,18 +24,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 throw new ArgumentException("A keyword to normalize is not null or blank.", nameof(keyword));
             }
 
-            string text = keyword.Trim();
-            if (text.Length >= 2)
-            {
-                char first = text[0];
-                char last = text[text.Length - 1];
-                bool bracketed = first == '[' && last == ']';
-                bool quoted = first == '"' && last == '"';
-                if (bracketed || quoted)
-                {
-                    text = text.Substring(1, text.Length - 2).Trim();
-                }
-            }
+            string text = Unwrap(keyword);
 
             StringBuilder normalized = new StringBuilder(text.Length);
             bool afterSpace = false;
@@ -92,6 +81,23 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             }
 
             return count;
+        }
+
+        private static string Unwrap(string keyword)
+        {
+            string text = keyword.Trim();
+            if (text.Length >= 2)
+            {
+                char first = text[0];
+                char last = text[text.Length - 1];
+                bool bracketed = first == '[' && last == ']';
+                bool quoted = first == '"' && last == '"';
+                if (bracketed || quoted)
+                {
+                    text = text.Substring(1, text.Length - 2).Trim();
+                }
+            }
+            return text;
         }
     }
 }

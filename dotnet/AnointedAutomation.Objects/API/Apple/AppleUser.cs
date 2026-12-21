@@ -14,13 +14,15 @@ namespace AnointedAutomation.Objects.Apple
     /// </summary>
     public class AppleUser
     {
-        /// <summary>The user's name as entered on first consent.</summary>
-        [JsonProperty("name")]
-        public AppleUserName? Name { get; set; }
-
         /// <summary>The email shared on first consent.</summary>
-        [JsonProperty("email")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("email", Order = 1)]
         public string? Email { get; set; }
+
+        /// <summary>The user's name as entered on first consent.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("name", Order = 0)]
+        public AppleUserName? Name { get; set; }
     }
 
     /// <summary>The <c>name</c> member of Apple's first-consent <see cref="AppleUser"/> object.</summary>

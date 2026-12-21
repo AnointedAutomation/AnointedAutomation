@@ -52,7 +52,7 @@ namespace AnointedAutomation.Cryptography.Tests
             foreach (KeyValuePair<string, string> entry in VectorManifest.Covered)
             {
                 Type? type = Type.GetType(entry.Value);
-                if (type == null || type.IsClass == false || type.Assembly != typeof(VectorCoverageTests).Assembly)
+                if (type == null || !type.IsClass || type.Assembly != typeof(VectorCoverageTests).Assembly)
                 {
                     unresolved.Add(entry.Key + " -> " + entry.Value);
                 }
@@ -78,7 +78,7 @@ namespace AnointedAutomation.Cryptography.Tests
             // Act
             foreach (string relative in listed)
             {
-                if (File.Exists(Resolve(relative)) == false)
+                if (!File.Exists(Resolve(relative)))
                 {
                     missing.Add(relative);
                 }
@@ -102,7 +102,7 @@ namespace AnointedAutomation.Cryptography.Tests
             // Act
             foreach (string file in files)
             {
-                if (VectorManifest.Covered.ContainsKey(file) == false && VectorManifest.Pending.Contains(file) == false)
+                if (!VectorManifest.Covered.ContainsKey(file) && !VectorManifest.Pending.Contains(file))
                 {
                     unlisted.Add(file);
                 }
@@ -116,7 +116,7 @@ namespace AnointedAutomation.Cryptography.Tests
         private static List<string> EnumerateVectorFiles()
         {
             List<string> files = new List<string>();
-            if (Directory.Exists(VectorsRoot) == false)
+            if (!Directory.Exists(VectorsRoot))
             {
                 return files;
             }

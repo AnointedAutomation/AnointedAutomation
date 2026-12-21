@@ -138,55 +138,60 @@ namespace AnointedAutomation.A11yAudit.Rules
                 string[] parts = content.Split(',');
                 for (int i = 0; i < parts.Length; i++)
                 {
-                    string[] pair = parts[i].Split('=');
-                    if (pair.Length < 2)
-                    {
-                        continue;
-                    }
-
-                    string key = pair[0].Trim().ToLowerInvariant();
-                    string value = pair[1].Trim();
-                    if (string.Equals(key, "user-scalable", StringComparison.Ordinal))
-                    {
-                        if (string.Equals(value, "no", StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(value, "0", StringComparison.Ordinal))
-                        {
-                            findings.Add(RuleSupport.Failed(
-                                Rule,
-                                document,
-                                context,
-                                meta,
-                                "The viewport tag blocks zoom with user-scalable=" + value
-                                + ", so a person who needs larger text cannot enlarge it. Remove user-scalable."));
-                        }
-                        continue;
-                    }
-
-                    if (!string.Equals(key, "maximum-scale", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    double scale;
-                    if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out scale))
-                    {
-                        continue;
-                    }
-
-                    if (scale < SmallestMaximumScale)
-                    {
-                        findings.Add(RuleSupport.Failed(
-                            Rule,
-                            document,
-                            context,
-                            meta,
-                            "The viewport tag caps zoom at maximum-scale=" + value
-                            + ", below the 2 WCAG requires. Remove maximum-scale or raise it to 2 or more."));
-                    }
+                    CheckSetting(parts[i], document, context, meta, findings);
                 }
             }
 
             return findings;
+        }
+
+        private void CheckSetting(string setting, HtmlDocument document, PageContext context, HtmlElement meta, List<A11yFinding> findings)
+        {
+            string[] pair = setting.Split('=');
+            if (pair.Length < 2)
+            {
+                return;
+            }
+
+            string key = pair[0].Trim().ToLowerInvariant();
+            string value = pair[1].Trim();
+            if (string.Equals(key, "user-scalable", StringComparison.Ordinal))
+            {
+                if (string.Equals(value, "no", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(value, "0", StringComparison.Ordinal))
+                {
+                    findings.Add(RuleSupport.Failed(
+                        Rule,
+                        document,
+                        context,
+                        meta,
+                        "The viewport tag blocks zoom with user-scalable=" + value
+                        + ", so a person who needs larger text cannot enlarge it. Remove user-scalable."));
+                }
+                return;
+            }
+
+            if (!string.Equals(key, "maximum-scale", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            double scale;
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out scale))
+            {
+                return;
+            }
+
+            if (scale < SmallestMaximumScale)
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    meta,
+                    "The viewport tag caps zoom at maximum-scale=" + value
+                    + ", below the 2 WCAG requires. Remove maximum-scale or raise it to 2 or more."));
+            }
         }
     }
 
@@ -409,62 +414,75 @@ namespace AnointedAutomation.A11yAudit.Rules
                     continue;
                 }
 
-                string? style = element.GetAttribute("style");
-                string? width = InlineStyle.Value(style, "width");
-                string? height = InlineStyle.Value(style, "height");
-                int? widthPixels = InlineStyle.PixelValue(width);
-                int? heightPixels = InlineStyle.PixelValue(height);
-
-                if (widthPixels != null && widthPixels < SmallestTarget)
-                {
-                    findings.Add(RuleSupport.Failed(
-                        Rule,
-                        document,
-                        context,
-                        element,
-                        "This target is " + widthPixels
-                        + " pixels wide, below the 24 WCAG requires. Make it at least 24 by 24 pixels."));
-                    continue;
-                }
-
-                if (heightPixels != null && heightPixels < SmallestTarget)
-                {
-                    findings.Add(RuleSupport.Failed(
-                        Rule,
-                        document,
-                        context,
-                        element,
-                        "This target is " + heightPixels
-                        + " pixels tall, below the 24 WCAG requires. Make it at least 24 by 24 pixels."));
-                    continue;
-                }
-
-                if (InlineStyle.HasOtherUnit(width) || InlineStyle.HasOtherUnit(height))
-                {
-                    findings.Add(RuleSupport.Review(
-                        Rule,
-                        context,
-                        element,
-                        "This target is sized in a unit HTML cannot measure here. Check that it is at least 24 by 24 CSS pixels once the stylesheet applies."));
-                    continue;
-                }
-
-                if (widthPixels != null || heightPixels != null)
-                {
-                    continue;
-                }
-
-                if (IsInLinkRow(element))
-                {
-                    findings.Add(RuleSupport.Review(
-                        Rule,
-                        context,
-                        element,
-                        "This link sits in a row of links with no inline size. Check that each one is at least 24 by 24 CSS pixels."));
-                }
+                CheckSize(element, document, context, findings);
             }
 
             return findings;
+        }
+
+        private void CheckSize(HtmlElement element, HtmlDocument document, PageContext context, List<A11yFinding> findings)
+        {
+            string? style = element.GetAttribute("style");
+            string? width = InlineStyle.Value(style, "width");
+            string? height = InlineStyle.Value(style, "height");
+            int? widthPixels = InlineStyle.PixelValue(width);
+            int? heightPixels = InlineStyle.PixelValue(height);
+
+            if (widthPixels < SmallestTarget)
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    element,
+                    "This target is " + widthPixels
+                    + " pixels wide, below the 24 WCAG requires. Make it at least 24 by 24 pixels."));
+                return;
+            }
+
+            if (heightPixels < SmallestTarget)
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    element,
+                    "This target is " + heightPixels
+                    + " pixels tall, below the 24 WCAG requires. Make it at least 24 by 24 pixels."));
+                return;
+            }
+
+            if (InlineStyle.HasOtherUnit(width) || InlineStyle.HasOtherUnit(height))
+            {
+                findings.Add(RuleSupport.Review(
+                    Rule,
+                    context,
+                    element,
+                    "This target is sized in a unit HTML cannot measure here. Check that it is at least 24 by 24 CSS pixels once the stylesheet applies."));
+                return;
+            }
+
+            if (widthPixels != null || heightPixels != null)
+            {
+                return;
+            }
+
+            if (IsInLinkRow(element))
+            {
+                findings.Add(RuleSupport.Review(
+                    Rule,
+                    context,
+                    element,
+                    "This link sits in a row of links with no inline size. Check that each one is at least 24 by 24 CSS pixels."));
+            }
+        }
+
+        private static bool HasTargetRole(HtmlElement element)
+        {
+            string? role = element.GetAttribute("role");
+            return role != null
+                && (string.Equals(role.Trim(), "button", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(role.Trim(), "link", StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>Tells whether a link is one of three or more links side by side in a list.</summary>
@@ -512,12 +530,10 @@ namespace AnointedAutomation.A11yAudit.Rules
         private static bool IsTarget(HtmlElement element)
         {
             string tag = element.TagName;
-            if (string.Equals(tag, "a", StringComparison.Ordinal) || string.Equals(tag, "area", StringComparison.Ordinal))
+            if ((string.Equals(tag, "a", StringComparison.Ordinal) || string.Equals(tag, "area", StringComparison.Ordinal))
+                && element.HasAttribute("href"))
             {
-                if (element.HasAttribute("href"))
-                {
-                    return true;
-                }
+                return true;
             }
 
             if (string.Equals(tag, "button", StringComparison.Ordinal)
@@ -534,10 +550,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 return type == null || !string.Equals(type.Trim(), "hidden", StringComparison.OrdinalIgnoreCase);
             }
 
-            string? role = element.GetAttribute("role");
-            return role != null
-                && (string.Equals(role.Trim(), "button", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(role.Trim(), "link", StringComparison.OrdinalIgnoreCase));
+            return HasTargetRole(element);
         }
     }
 
@@ -676,27 +689,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                     continue;
                 }
 
-                string? autocomplete = input.GetAttribute("autocomplete");
-                string value = autocomplete == null ? string.Empty : autocomplete.Trim();
-                if (string.Equals(value, "off", StringComparison.OrdinalIgnoreCase))
-                {
-                    findings.Add(RuleSupport.Failed(
-                        Rule,
-                        document,
-                        context,
-                        input,
-                        "This password field turns autofill off, so a password manager cannot fill it in. Use autocomplete=\"current-password\" or \"new-password\"."));
-                    continue;
-                }
-
-                if (value.Length == 0)
-                {
-                    findings.Add(RuleSupport.Review(
-                        Rule,
-                        context,
-                        input,
-                        "This password field has no autocomplete token, so a password manager may not fill it. Use autocomplete=\"current-password\" or \"new-password\"."));
-                }
+                CheckAutocomplete(input, document, context, findings);
             }
 
             return findings;
@@ -710,6 +703,31 @@ namespace AnointedAutomation.A11yAudit.Rules
             string lowered = onPaste.ToLowerInvariant();
             return lowered.Contains("return false", StringComparison.Ordinal)
                 || lowered.Contains("preventdefault", StringComparison.Ordinal);
+        }
+
+        private void CheckAutocomplete(HtmlElement input, HtmlDocument document, PageContext context, List<A11yFinding> findings)
+        {
+            string? autocomplete = input.GetAttribute("autocomplete");
+            string value = autocomplete == null ? string.Empty : autocomplete.Trim();
+            if (string.Equals(value, "off", StringComparison.OrdinalIgnoreCase))
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    input,
+                    "This password field turns autofill off, so a password manager cannot fill it in. Use autocomplete=\"current-password\" or \"new-password\"."));
+                return;
+            }
+
+            if (value.Length == 0)
+            {
+                findings.Add(RuleSupport.Review(
+                    Rule,
+                    context,
+                    input,
+                    "This password field has no autocomplete token, so a password manager may not fill it. Use autocomplete=\"current-password\" or \"new-password\"."));
+            }
         }
 
         /// <summary>Tells whether a field calls itself a one-time code field.</summary>

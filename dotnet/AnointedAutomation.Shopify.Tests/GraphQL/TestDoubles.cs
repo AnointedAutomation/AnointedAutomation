@@ -54,8 +54,8 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
 
     internal sealed class FakeStore : IShopifyStoreContext
     {
-        public string ShopDomain { get; set; } = "example.myshopify.com";
         public string ApiVersion { get; set; } = "2026-04";
+        public string ShopDomain { get; set; } = "example.myshopify.com";
         public string Token { get; set; } = "shpat_secret_token";
         public Task<string> GetAccessTokenAsync(CancellationToken cancellationToken) => Task.FromResult(Token);
     }
@@ -78,21 +78,20 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
 
     internal sealed class Harness
     {
-        public FakeHandler Handler { get; } = new FakeHandler();
-        public FakeStore Store { get; } = new FakeStore();
-        /// <summary>Captures every LogMessage raised in this test's async flow (the harness is built inside the test).</summary>
-        public LogStoreCapture Logger { get; } = LogStoreCapture.Start();
-
-        public static bool AtLeastWarning(LogMessage log) => log.messageType == MessageType.Warning || AtLeastError(log);
-
-        public static bool AtLeastError(LogMessage log) => log.messageType == MessageType.Error || log.messageType == MessageType.Critical;
+        public ShopifyCostBucket Bucket { get; } = new ShopifyCostBucket();
         public FixedClock Clock { get; } = new FixedClock();
         public List<TimeSpan> Delays { get; } = new List<TimeSpan>();
-        public RecordingScheduler Scheduler { get; } = new RecordingScheduler();
-        public ShopifyCostBucket Bucket { get; } = new ShopifyCostBucket();
-        public IShopifyResendGuard? ResendGuard { get; set; }
+        public FakeHandler Handler { get; } = new FakeHandler();
+        public LogStoreCapture Logger { get; } = LogStoreCapture.Start();
         public IShopifyGraphQlLogSink? LogSink { get; set; }
         public ShopifyRetryPolicy Policy { get; set; } = new ShopifyRetryPolicy(3, 2, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30));
+        public IShopifyResendGuard? ResendGuard { get; set; }
+        public RecordingScheduler Scheduler { get; } = new RecordingScheduler();
+        public FakeStore Store { get; } = new FakeStore();
+        /// <summary>Captures every LogMessage raised in this test's async flow (the harness is built inside the test).</summary>
+        public static bool AtLeastError(LogMessage log) => log.messageType == MessageType.Error || log.messageType == MessageType.Critical;
+
+        public static bool AtLeastWarning(LogMessage log) => log.messageType == MessageType.Warning || AtLeastError(log);
 
         public ShopifyGraphQlClient Client() => new ShopifyGraphQlClient(new HttpClient(Handler), Store, new ShopifyGraphQlClientOptions
         {

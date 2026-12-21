@@ -41,7 +41,6 @@ namespace AnointedAutomation.Deliverability.Dns
     {
         private const int DnsPort = 53;
         private const int MaxTcpResponseSize = 65535;
-        private const int MaxUdpResponseSize = 4096;
 
         /// <summary>Sends the query over TCP with its two byte length prefix.</summary>
         /// <param name="server">The server to ask.</param>
@@ -97,7 +96,9 @@ namespace AnointedAutomation.Deliverability.Dns
             using (UdpClient client = new UdpClient(server.AddressFamily))
             {
                 await client.SendAsync(query, query.Length, new IPEndPoint(server, DnsPort)).ConfigureAwait(false);
-                Task<UdpReceiveResult> receive = client.ReceiveAsync();
+                // Cancellation wins through the delay and returns null. Cancelling the receive
+                // as well could instead surface a cancelled task when both complete together.
+                Task<UdpReceiveResult> receive = client.ReceiveAsync(CancellationToken.None).AsTask();
                 Task finished = await Task.WhenAny(receive, Task.Delay(timeout, ct)).ConfigureAwait(false);
                 if (finished != receive)
                 {

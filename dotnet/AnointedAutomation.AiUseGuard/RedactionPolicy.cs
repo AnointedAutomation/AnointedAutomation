@@ -78,47 +78,9 @@ namespace AnointedAutomation.AiUseGuard
                 throw new ArgumentException("A minimum confidence is a number from 0 to 1.", nameof(minConfidence));
             }
 
-            List<IDetector> detectorCopy = new List<IDetector>(detectors.Count);
-            HashSet<string> seenIds = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < detectors.Count; i++)
-            {
-                IDetector? detector = detectors[i];
-                if (detector == null)
-                {
-                    throw new ArgumentException("A detector entry is null.", nameof(detectors));
-                }
-                if (!seenIds.Add(detector.Id))
-                {
-                    throw new ArgumentException(
-                        "Two detectors share the id '" + detector.Id + "'; a policy needs one detector per id.",
-                        nameof(detectors));
-                }
+            List<IDetector> detectorCopy = CopyDetectors(detectors);
 
-                detectorCopy.Add(detector);
-            }
-
-            Dictionary<RedactionCategory, MaskingKind> styleCopy =
-                new Dictionary<RedactionCategory, MaskingKind>();
-            if (categoryStyles != null)
-            {
-                foreach (KeyValuePair<RedactionCategory, MaskingKind> entry in categoryStyles)
-                {
-                    if (entry.Key == RedactionCategory.None)
-                    {
-                        throw new ArgumentException(
-                            "A category style needs a category other than None.",
-                            nameof(categoryStyles));
-                    }
-                    if (entry.Value == MaskingKind.Unknown)
-                    {
-                        throw new ArgumentException(
-                            "A category kind is Mask, Label or Placeholder, never Unknown.",
-                            nameof(categoryStyles));
-                    }
-
-                    styleCopy.Add(entry.Key, entry.Value);
-                }
-            }
+            Dictionary<RedactionCategory, MaskingKind> styleCopy = CopyStyles(categoryStyles);
 
             _detectors = detectorCopy;
             _categoryStyles = styleCopy;
@@ -157,6 +119,56 @@ namespace AnointedAutomation.AiUseGuard
             }
 
             return maskStyle;
+        }
+
+        private static List<IDetector> CopyDetectors(IReadOnlyList<IDetector> detectors)
+        {
+            List<IDetector> detectorCopy = new List<IDetector>(detectors.Count);
+            HashSet<string> seenIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < detectors.Count; i++)
+            {
+                IDetector? detector = detectors[i];
+                if (detector == null)
+                {
+                    throw new ArgumentException("A detector entry is null.", nameof(detectors));
+                }
+                if (!seenIds.Add(detector.Id))
+                {
+                    throw new ArgumentException(
+                        "Two detectors share the id '" + detector.Id + "'; a policy needs one detector per id.",
+                        nameof(detectors));
+                }
+
+                detectorCopy.Add(detector);
+            }
+            return detectorCopy;
+        }
+
+        private static Dictionary<RedactionCategory, MaskingKind> CopyStyles(IReadOnlyDictionary<RedactionCategory, MaskingKind>? categoryStyles)
+        {
+            Dictionary<RedactionCategory, MaskingKind> styleCopy =
+                new Dictionary<RedactionCategory, MaskingKind>();
+            if (categoryStyles != null)
+            {
+                foreach (KeyValuePair<RedactionCategory, MaskingKind> entry in categoryStyles)
+                {
+                    if (entry.Key == RedactionCategory.None)
+                    {
+                        throw new ArgumentException(
+                            "A category style needs a category other than None.",
+                            nameof(categoryStyles));
+                    }
+                    if (entry.Value == MaskingKind.Unknown)
+                    {
+                        throw new ArgumentException(
+                            "A category kind is Mask, Label or Placeholder, never Unknown.",
+                            nameof(categoryStyles));
+                    }
+
+                    styleCopy.Add(entry.Key, entry.Value);
+                }
+            }
+            return styleCopy;
         }
     }
 }
