@@ -123,7 +123,11 @@ test("npmPack_listsCliAndSrcCli", () => {
   const result = spawnSync("npm", ["pack", "--dry-run", "--json"], { cwd: packageRoot, encoding: "utf8" });
 
   assert.equal(result.status, 0, result.stderr);
-  const files = JSON.parse(result.stdout)[0].files.map((file) => file.path);
+  // npm 11 returns an array. npm 12 keys the same records by package name.
+  const packages = Object.values(JSON.parse(result.stdout));
+  assert.equal(packages.length, 1, "npm pack must describe exactly one package");
+  assert.equal(packages[0].name, packageJson.name);
+  const files = packages[0].files.map((file) => file.path);
   assert.ok(files.includes("cli.js"), "npm pack must ship cli.js");
   assert.ok(files.includes("src/cli.js"), "npm pack must ship src/cli.js");
 });
