@@ -35,10 +35,5 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <DefineConstants>$(DefineConstants);AA_ADGRANTSCOMPLIANCE_CLI</DefineConstants>
-  </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../Shared/CliUsage.cs" Link="Shared/CliUsage.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.CommandLine/AnointedAutomation.CommandLine.projitems" />
 </Project>

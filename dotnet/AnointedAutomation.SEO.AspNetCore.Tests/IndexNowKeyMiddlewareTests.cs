@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-using static AnointedAutomation.Shared.TestKey;
+using static AnointedAutomation.Authentication.Tests.TestKey;
 
 namespace AnointedAutomation.SEO.AspNetCore.Tests
 {

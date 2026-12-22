@@ -30,9 +30,5 @@
     <ProjectReference Include="..\AnointedAutomation.Concepts.OpenAI\AnointedAutomation.Concepts.OpenAI.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="../Shared/ProviderModelFixture.cs" Link="Shared/ProviderModelFixture.cs" />
-    <Compile Include="../Shared/ProviderTestKit.cs" Link="Shared/ProviderTestKit.cs" />
-    <Compile Include="../Shared/SchemaTests.cs" Link="Shared/SchemaTests.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.Concepts.Providers.Tests/AnointedAutomation.Concepts.Providers.Tests.projitems" />
 </Project>

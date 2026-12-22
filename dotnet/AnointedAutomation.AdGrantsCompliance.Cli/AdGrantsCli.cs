@@ -9,6 +9,8 @@ using AnointedAutomation.AdGrantsCompliance.Import;
 using AnointedAutomation.AdGrantsCompliance.Reporting;
 using AnointedAutomation.Logging;
 
+using static AnointedAutomation.CommandLine.ExitCodes;
+
 namespace AnointedAutomation.AdGrantsCompliance.Cli
 {
     /// <summary>The parsed command line of the tool.</summary>
@@ -44,7 +46,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
     /// writes the report as text, Markdown, JSON or SARIF. Exit codes: 0 the gate passed, 1 findings at or above
     /// <c>--fail-on</c>, 2 invalid arguments or a file that cannot be read.
     /// </summary>
-    internal static partial class AdGrantsCli
+    internal static class AdGrantsCli
     {
         /// <summary>The exit code of a folder that passes the gate.</summary>
         internal const int Clean = 0;

@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using AnointedAutomation.GrantKit.Mapping;
 
-using static AnointedAutomation.Shared.FieldMessages;
+using static AnointedAutomation.Forms.FieldMessages;
 
 namespace AnointedAutomation.GrantKit.Templates
 {

@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.APIMiddleware.BotDefense;
-using AnointedAutomation.Shared;
+using AnointedAutomation.WebCrawling;
 using Xunit;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense

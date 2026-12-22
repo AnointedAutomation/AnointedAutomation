@@ -5,6 +5,26 @@
 ## Solution Overview
 The AnointedAutomation solution contains 11 core libraries targeting .NET 8.0/net10.0, each focusing on specific functionality areas. All libraries are designed as NuGet packages with MIT licensing. All code is fully documented with XML documentation.
 
+## Source packages
+
+Use the package that owns the feature. For example, SSO contracts live under `AnointedAutomation.Objects/Common/SSO`, authentication behavior lives in `AnointedAutomation.SSO`, and analyzer helpers live in `AnointedAutomation.Analyzers`.
+
+When independent projects need the same internal code, import the feature's `.projitems` file. MSBuild compiles those files into each consumer without a separate NuGet deployment. Change the source once and test every consumer. Keep test sources in the corresponding test package.
+
+| Source package | Responsibility |
+| --- | --- |
+| AnointedAutomation.CommandLine | CLI exit codes |
+| AnointedAutomation.Concepts.Providers | Provider options, completions, retry handling and response schemas |
+| AnointedAutomation.ExceptionHandling | Recoverable exception policy |
+| AnointedAutomation.Logging.Buffers | Bounded log queues and existing public capacity constants |
+| AnointedAutomation.RegularExpressions | Regex execution and timeout handling |
+| AnointedAutomation.WebCrawling | Crawler catalog and outbound host validation |
+| AnointedAutomation.Authentication.Tests | Test keys |
+| AnointedAutomation.Bson.Tests | Decimal128 test cases |
+| AnointedAutomation.Concepts.Providers.Tests | Provider fixtures and behavior tests |
+| AnointedAutomation.Documentation.Tests | Executable README examples |
+| AnointedAutomation.Text.Tests | Text occurrence assertions |
+
 ## Library Details
 
 ### 1. AnointedAutomation.Enums v0.0.1

@@ -32,22 +32,15 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="..\Shared\HostGuard.cs" Link="Shared\HostGuard.cs" />
-    <Compile Include="..\Shared\CrawlerCatalog.cs" Link="Shared\CrawlerCatalog.cs" />
-  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="AnointedAutomation.APIMiddlewares.Tests" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="..\Shared\ExceptionPolicy.cs" Link="Shared\ExceptionPolicy.cs" />
-  </ItemGroup>
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);AA_APIMIDDLEWARES</DefineConstants>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../Shared/LogBufferLimit.cs" Link="Shared/LogBufferLimit.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.ExceptionHandling/AnointedAutomation.ExceptionHandling.projitems" />
+  <Import Project="../AnointedAutomation.Logging.Buffers/AnointedAutomation.Logging.Buffers.projitems" />
+  <Import Project="../AnointedAutomation.WebCrawling/AnointedAutomation.WebCrawling.projitems" />
 </Project>

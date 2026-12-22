@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Decimal128Tests.cs" Link="Bson.Tests/Decimal128Tests.cs" />
+  </ItemGroup>
+</Project>

@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 
-namespace AnointedAutomation.Shared
+namespace AnointedAutomation.WebCrawling
 {
     /// <summary>
     /// The one outbound host guard shared by every package that fetches a URL chosen by someone else (the SEO audit,

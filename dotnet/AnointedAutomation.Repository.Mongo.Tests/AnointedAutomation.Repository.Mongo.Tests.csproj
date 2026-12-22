@@ -33,7 +33,5 @@
     <ProjectReference Include="..\AnointedAutomation.Objects\AnointedAutomation.Objects.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="../Shared/Decimal128Tests.cs" Link="Shared/Decimal128Tests.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.Bson.Tests/AnointedAutomation.Bson.Tests.projitems" />
 </Project>

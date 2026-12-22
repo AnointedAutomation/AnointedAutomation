@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)TestKey.cs" Link="Authentication.Tests/TestKey.cs" />
+  </ItemGroup>
+</Project>

@@ -5,6 +5,7 @@
 // Stewarded by Alexander Fields
 
 using AnointedAutomation.Logging;
+using AnointedAutomation.Logging.Buffers;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Concurrent;
@@ -394,14 +395,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         protected static void AddLog(LogMessage logMessage)
         {
-            mysqlLogs.Enqueue(logMessage);
-            while (mysqlLogs.Count > MaxBufferedLogs)
-            {
-                if (!mysqlLogs.TryDequeue(out _))
-                {
-                    break;
-                }
-            }
+            LogBuffer.Append(mysqlLogs, logMessage);
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
 

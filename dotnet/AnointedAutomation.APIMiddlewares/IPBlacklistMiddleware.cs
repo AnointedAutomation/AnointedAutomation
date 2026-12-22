@@ -7,6 +7,7 @@ using AnointedAutomation.APIMiddleware.BotDefense;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware.Utility;
 using AnointedAutomation.Logging;
+using AnointedAutomation.Logging.Buffers;
 using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Concurrent;
@@ -56,14 +57,7 @@ namespace AnointedAutomation.APIMiddleware
         public static void AddLog(LogMessage logMessage)
         {
             ArgumentNullException.ThrowIfNull(logMessage);
-            middlewareLogs.Enqueue(logMessage);
-            while (middlewareLogs.Count > MaxBufferedLogs)
-            {
-                if (!middlewareLogs.TryDequeue(out LogMessage? _))
-                {
-                    break;
-                }
-            }
+            LogBuffer.Append(middlewareLogs, logMessage);
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
 

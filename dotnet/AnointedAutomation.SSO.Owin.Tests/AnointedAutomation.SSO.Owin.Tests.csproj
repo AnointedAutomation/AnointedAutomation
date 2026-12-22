@@ -40,9 +40,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Shared/SsoClaimsTests.cs" Link="Shared/SsoClaimsTests.cs" />
-    <Compile Include="../Shared/SsoLogoutTests.cs" Link="Shared/SsoLogoutTests.cs" />
-    <Compile Include="../Shared/SsoSessionTests.cs" Link="Shared/SsoSessionTests.cs" />
-    <Compile Include="../Shared/SsoTestKeys.cs" Link="Shared/SsoTestKeys.cs" />
+    <Compile Include="..\AnointedAutomation.SSO.Tests\SsoClaimsTests.cs" Link="SSO.Tests\SsoClaimsTests.cs" />
+    <Compile Include="..\AnointedAutomation.SSO.Tests\SsoLogoutTests.cs" Link="SSO.Tests\SsoLogoutTests.cs" />
+    <Compile Include="..\AnointedAutomation.SSO.Tests\SsoSessionTests.cs" Link="SSO.Tests\SsoSessionTests.cs" />
+    <Compile Include="..\AnointedAutomation.SSO.Tests\SsoTestKeys.cs" Link="SSO.Tests\SsoTestKeys.cs" />
   </ItemGroup>
 </Project>

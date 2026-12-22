@@ -8,7 +8,7 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
-using static AnointedAutomation.Shared.AnalyzerPropertyKeys;
+using static AnointedAutomation.Analyzers.AnalyzerPropertyKeys;
 
 namespace AnointedAutomation.Analyzers
 {

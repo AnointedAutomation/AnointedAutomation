@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 using Xunit;
 
-using static AnointedAutomation.Shared.AnalyzerPropertyKeys;
+using static AnointedAutomation.Analyzers.AnalyzerPropertyKeys;
 
 namespace AnointedAutomation.Analyzers.Tests
 {

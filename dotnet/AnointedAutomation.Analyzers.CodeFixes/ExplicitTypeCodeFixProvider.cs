@@ -12,7 +12,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Formatting;
 using Microsoft.CodeAnalysis.Simplification;
 
-using static AnointedAutomation.Shared.SymbolTypes;
+using static AnointedAutomation.Analyzers.SymbolTypes;
 
 namespace AnointedAutomation.Analyzers.CodeFixes
 {

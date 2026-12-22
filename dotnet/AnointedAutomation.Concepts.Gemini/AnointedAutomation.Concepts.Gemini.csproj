@@ -40,11 +40,5 @@
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);AA_GEMINI</DefineConstants>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../Shared/ProviderCompletion.cs" Link="Shared/ProviderCompletion.cs" />
-    <Compile Include="../Shared/ProviderOptions.cs" Link="Shared/ProviderOptions.cs" />
-    <Compile Include="../Shared/ReplySchemaFormat.cs" Link="Shared/ReplySchemaFormat.cs" />
-    <Compile Include="../Shared/RetryAfterRecorder.cs" Link="Shared/RetryAfterRecorder.cs" />
-    <Compile Include="../Shared/SchemaKeywords.cs" Link="Shared/SchemaKeywords.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.Concepts.Providers/AnointedAutomation.Concepts.Providers.projitems" />
 </Project>

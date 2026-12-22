@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)ExitCodes.cs" Link="CommandLine/ExitCodes.cs" />
+  </ItemGroup>
+</Project>

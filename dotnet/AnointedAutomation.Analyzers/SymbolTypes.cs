@@ -2,7 +2,7 @@
 
 using Microsoft.CodeAnalysis;
 
-namespace AnointedAutomation.Shared
+namespace AnointedAutomation.Analyzers
 {
     internal static class SymbolTypes
     {

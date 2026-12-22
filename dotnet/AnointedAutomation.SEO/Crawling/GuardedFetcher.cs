@@ -44,7 +44,7 @@ namespace AnointedAutomation.SEO.Crawling
             HttpMessageHandler handler;
             if (supplied == null)
             {
-                handler = AnointedAutomation.Shared.HostGuard.CreateHandler(options.allowPrivateHosts, options.ResolveHost, null);
+                handler = AnointedAutomation.WebCrawling.HostGuard.CreateHandler(options.allowPrivateHosts, options.ResolveHost, null);
             }
             else
             {
@@ -344,7 +344,7 @@ namespace AnointedAutomation.SEO.Crawling
         /// <exception cref="HttpRequestException">The host is private, unresolvable or has no addresses.</exception>
         private Task<IReadOnlyList<IPAddress>> ResolveGuardedAsync(string host, CancellationToken cancellationToken)
         {
-            return AnointedAutomation.Shared.HostGuard.ResolveAsync(host, options.allowPrivateHosts, options.ResolveHost, cancellationToken);
+            return AnointedAutomation.WebCrawling.HostGuard.ResolveAsync(host, options.allowPrivateHosts, options.ResolveHost, cancellationToken);
         }
 
         /// <summary>

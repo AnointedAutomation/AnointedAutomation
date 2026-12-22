@@ -31,7 +31,5 @@
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);AA_OPTIMIZATION</DefineConstants>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../Shared/Decimal128Tests.cs" Link="Shared/Decimal128Tests.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.Bson.Tests/AnointedAutomation.Bson.Tests.projitems" />
 </Project>

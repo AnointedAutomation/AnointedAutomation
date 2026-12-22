@@ -29,6 +29,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Shared/SeoFixture.cs" Link="Shared/SeoFixture.cs" />
+    <Compile Include="..\AnointedAutomation.SEO.Tests\SeoFixture.cs" Link="SEO.Tests\SeoFixture.cs" />
   </ItemGroup>
 </Project>

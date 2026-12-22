@@ -6,17 +6,10 @@ using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 
-#if AA_ANTHROPIC
-namespace AnointedAutomation.Concepts.Anthropic
-#elif AA_GEMINI
-namespace AnointedAutomation.Concepts.Gemini
-#else
-namespace AnointedAutomation.Concepts.OpenAI
-#endif
+namespace AnointedAutomation.Concepts.Providers
 {
     /// <summary>
-    /// Captures the Retry-After header of each response into the slot of the current call. The SDK's exceptions in
-    /// 13.8.0 do not expose response headers, so this is how a 429 backoff can honor the server's hint.
+    /// Captures the Retry-After header of each response into the slot of the current call. The retry policy can then honor the server's delay even when the SDK exception omits headers.
     /// </summary>
     internal sealed class RetryAfterRecorder : DelegatingHandler
     {
@@ -59,5 +52,13 @@ namespace AnointedAutomation.Concepts.OpenAI
 
             return null;
         }
+    }
+
+    /// <summary>
+    /// The Retry-After delay seen by one attempt, if the response carried one.
+    /// </summary>
+    internal sealed class RetryAfterSlot
+    {
+        public TimeSpan? Delay { get; set; }
     }
 }

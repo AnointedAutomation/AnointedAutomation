@@ -99,7 +99,7 @@ crawling; `PointAgentsTo` writes that as a comment because robots.txt has no sta
 site that wants a different policy; none of them is the default.
 
 The bot list (`CrawlerBots`: `SearchEngines`, `Ai`, `Training`, `Search`, `UserFetchers`) is built from the one crawler
-catalog shared with AnointedAutomation.APIMiddlewares (`dotnet/Shared/CrawlerCatalog.cs`, compiled into both packages as
+catalog shared with AnointedAutomation.APIMiddlewares (`dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs`, compiled into both packages as
 a linked source file), so the robots policy and APIMiddlewares' verified good crawlers come from one list. The JS kit
 mirrors it and a parity test keeps the two equal. Content Signals follows the current draft vocabulary; IETF AIPREF
 (https://ietf.org/blog/ai-pref-progress) is tracked for the standard `Content-Signal`/preference vocabulary as it is

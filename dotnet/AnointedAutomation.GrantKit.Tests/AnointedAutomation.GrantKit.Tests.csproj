@@ -35,7 +35,5 @@
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);AA_GRANTKIT</DefineConstants>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../Shared/ReadmeTests.cs" Link="Shared/ReadmeTests.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.Documentation.Tests/AnointedAutomation.Documentation.Tests.projitems" />
 </Project>

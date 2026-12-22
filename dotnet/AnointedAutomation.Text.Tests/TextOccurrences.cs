@@ -2,7 +2,7 @@
 
 using System;
 
-namespace AnointedAutomation.Shared
+namespace AnointedAutomation.Text.Tests
 {
     internal static class TextOccurrences
     {

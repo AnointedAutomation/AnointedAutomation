@@ -11,7 +11,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
-using AnointedAutomation.Shared;
+using AnointedAutomation.WebCrawling;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {

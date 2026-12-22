@@ -29,6 +29,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Shared/SymbolTypes.cs" Link="Shared/SymbolTypes.cs" />
+    <Compile Include="..\AnointedAutomation.Analyzers\SymbolTypes.cs" Link="Analyzers\SymbolTypes.cs" />
   </ItemGroup>
 </Project>

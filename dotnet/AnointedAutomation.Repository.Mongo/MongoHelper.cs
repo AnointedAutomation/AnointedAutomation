@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 using AnointedAutomation.Logging;
+using AnointedAutomation.Logging.Buffers;
 
 //Stewarded by Alexander Fields
 using MongoDB.Bson;
@@ -1175,14 +1176,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="logMessage">The log message to add.</param>
         protected static void AddLog(LogMessage logMessage)
         {
-            mongoLogs.Enqueue(logMessage);
-            while (mongoLogs.Count > MaxBufferedLogs)
-            {
-                if (!mongoLogs.TryDequeue(out _))
-                {
-                    break;
-                }
-            }
+            LogBuffer.Append(mongoLogs, logMessage);
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
 

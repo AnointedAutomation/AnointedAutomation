@@ -34,7 +34,5 @@
     <None Update="Fixtures/**/*.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="../Shared/TextOccurrences.cs" Link="Shared/TextOccurrences.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.Text.Tests/AnointedAutomation.Text.Tests.projitems" />
 </Project>

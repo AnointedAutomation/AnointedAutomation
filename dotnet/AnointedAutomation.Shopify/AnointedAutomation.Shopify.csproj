@@ -35,9 +35,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\RegexExecution.cs" Link="Shared\RegexExecution.cs" />
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Serialization\AnointedAutomation.Serialization.csproj" />
   </ItemGroup>
 
+  <Import Project="../AnointedAutomation.RegularExpressions/AnointedAutomation.RegularExpressions.projitems" />
 </Project>

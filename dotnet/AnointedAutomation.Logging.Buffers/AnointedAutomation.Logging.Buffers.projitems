@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)LogBuffer.cs" Link="Logging.Buffers/LogBuffer.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)LogBufferLimit.cs" Link="Logging.Buffers/LogBufferLimit.cs" />
+  </ItemGroup>
+</Project>

@@ -35,8 +35,5 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="../Shared/CliResult.cs" Link="Shared/CliResult.cs" />
-    <Compile Include="../Shared/CliUsage.cs" Link="Shared/CliUsage.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.CommandLine/AnointedAutomation.CommandLine.projitems" />
 </Project>

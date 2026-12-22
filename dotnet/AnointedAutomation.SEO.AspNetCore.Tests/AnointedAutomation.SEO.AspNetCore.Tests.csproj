@@ -31,7 +31,5 @@
     <ProjectReference Include="..\AnointedAutomation.SEO.AspNetCore\AnointedAutomation.SEO.AspNetCore.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="../Shared/TestKey.cs" Link="Shared/TestKey.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.Authentication.Tests/AnointedAutomation.Authentication.Tests.projitems" />
 </Project>

@@ -40,7 +40,5 @@
     <Content Include="..\..\js\anointed-a11y-audit\test\fixtures\expected.json" Link="fixtures\expected.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="../Shared/TextOccurrences.cs" Link="Shared/TextOccurrences.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.Text.Tests/AnointedAutomation.Text.Tests.projitems" />
 </Project>

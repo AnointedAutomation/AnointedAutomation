@@ -12,6 +12,8 @@ using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 using AnointedAutomation.SEO.Audit;
 
+using static AnointedAutomation.CommandLine.ExitCodes;
+
 namespace AnointedAutomation.SEO.Cli
 {
     /// <summary>The parsed command line.</summary>
@@ -55,7 +57,7 @@ namespace AnointedAutomation.SEO.Cli
     /// with <see cref="SeoAudit"/>, and prints the scored report as readable text or JSON. Kept out of <see cref="Program"/>
     /// so tests can drive it with a stub handler and captured writers.
     /// </summary>
-    internal static partial class SeoCli
+    internal static class SeoCli
     {
 
         internal const string Usage =

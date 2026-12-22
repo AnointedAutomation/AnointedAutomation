@@ -58,7 +58,5 @@
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);AA_REPOSITORY_MONGO</DefineConstants>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../Shared/LogBufferLimit.cs" Link="Shared/LogBufferLimit.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.Logging.Buffers/AnointedAutomation.Logging.Buffers.projitems" />
 </Project>

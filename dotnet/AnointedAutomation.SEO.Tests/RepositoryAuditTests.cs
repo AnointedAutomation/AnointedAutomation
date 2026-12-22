@@ -6,7 +6,7 @@ using System.Linq;
 using AnointedAutomation.SEO.Audit;
 using Xunit;
 
-using static AnointedAutomation.Shared.SeoFixture;
+using static AnointedAutomation.SEO.Tests.SeoFixture;
 
 namespace AnointedAutomation.SEO.Tests
 {

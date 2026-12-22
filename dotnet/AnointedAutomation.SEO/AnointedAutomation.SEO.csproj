@@ -25,20 +25,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\RegexExecution.cs" Link="Shared\RegexExecution.cs" />
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="..\Shared\HostGuard.cs" Link="Shared\HostGuard.cs" />
-    <Compile Include="..\Shared\CrawlerCatalog.cs" Link="Shared\CrawlerCatalog.cs" />
-  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="AnointedAutomation.SEO.Tests" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="..\Shared\ExceptionPolicy.cs" Link="Shared\ExceptionPolicy.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.ExceptionHandling/AnointedAutomation.ExceptionHandling.projitems" />
+  <Import Project="../AnointedAutomation.RegularExpressions/AnointedAutomation.RegularExpressions.projitems" />
+  <Import Project="../AnointedAutomation.WebCrawling/AnointedAutomation.WebCrawling.projitems" />
 </Project>

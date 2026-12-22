@@ -29,6 +29,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Shared/FieldMessages.cs" Link="Shared/FieldMessages.cs" />
+    <Compile Include="..\AnointedAutomation.Forms\FieldMessages.cs" Link="Forms\FieldMessages.cs" />
   </ItemGroup>
 </Project>

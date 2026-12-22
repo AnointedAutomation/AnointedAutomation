@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)ExceptionPolicy.cs" Link="ExceptionHandling/ExceptionPolicy.cs" />
+  </ItemGroup>
+</Project>

@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using AnointedAutomation.A11yAudit;
 using Xunit;
 
-using static AnointedAutomation.Shared.TextOccurrences;
+using static AnointedAutomation.Text.Tests.TextOccurrences;
 
 namespace AnointedAutomation.A11yAudit.Tests
 {

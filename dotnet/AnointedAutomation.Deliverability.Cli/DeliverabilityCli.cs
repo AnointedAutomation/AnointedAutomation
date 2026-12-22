@@ -20,6 +20,8 @@ using AnointedAutomation.Deliverability.TenDlc;
 using AnointedAutomation.Deliverability.Unsubscribe;
 using AnointedAutomation.Logging;
 
+using static AnointedAutomation.CommandLine.ExitCodes;
+
 namespace AnointedAutomation.Deliverability.Cli
 {
     /// <summary>The command a run carries out. <see cref="None"/> is the undetermined value and a run never dispatches it.</summary>
@@ -103,7 +105,7 @@ namespace AnointedAutomation.Deliverability.Cli
     /// <see cref="IDnsResolver"/> and prints the findings as readable text or JSON. Kept out of <see cref="Program"/> so
     /// tests can drive it with a fake resolver, a stdin string and captured writers.
     /// </summary>
-    internal static partial class DeliverabilityCli
+    internal static class DeliverabilityCli
     {
 
         private const string CommandRequired = "A command is required.";

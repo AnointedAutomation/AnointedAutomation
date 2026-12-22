@@ -1,0 +1,8 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)ProviderModelFixture.cs" Link="Concepts.Providers.Tests/ProviderModelFixture.cs" Condition="'$(MSBuildProjectName)' == 'AnointedAutomation.Concepts.Gemini.Tests' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Concepts.OpenAI.Tests'" />
+    <Compile Include="$(MSBuildThisFileDirectory)ProviderTestKit.cs" Link="Concepts.Providers.Tests/ProviderTestKit.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)RetryAfterTests.cs" Link="Concepts.Providers.Tests/RetryAfterTests.cs" Condition="'$(MSBuildProjectName)' == 'AnointedAutomation.Concepts.Anthropic.Tests' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Concepts.Gemini.Tests'" />
+    <Compile Include="$(MSBuildThisFileDirectory)SchemaTests.cs" Link="Concepts.Providers.Tests/SchemaTests.cs" Condition="'$(MSBuildProjectName)' == 'AnointedAutomation.Concepts.Gemini.Tests' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Concepts.OpenAI.Tests'" />
+  </ItemGroup>
+</Project>

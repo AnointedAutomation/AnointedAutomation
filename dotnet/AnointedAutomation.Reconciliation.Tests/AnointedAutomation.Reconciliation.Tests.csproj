@@ -27,7 +27,5 @@
     <ProjectReference Include="..\AnointedAutomation.Reconciliation\AnointedAutomation.Reconciliation.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="../Shared/ReadmeTests.cs" Link="Shared/ReadmeTests.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.Documentation.Tests/AnointedAutomation.Documentation.Tests.projitems" />
 </Project>

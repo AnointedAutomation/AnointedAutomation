@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
+using AnointedAutomation.Concepts.Providers;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

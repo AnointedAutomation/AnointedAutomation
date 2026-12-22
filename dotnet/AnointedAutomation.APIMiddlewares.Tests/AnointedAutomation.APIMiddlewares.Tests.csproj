@@ -33,7 +33,5 @@
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="../Shared/TestKey.cs" Link="Shared/TestKey.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.Authentication.Tests/AnointedAutomation.Authentication.Tests.projitems" />
 </Project>

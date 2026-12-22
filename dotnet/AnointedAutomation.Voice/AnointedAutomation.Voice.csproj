@@ -33,7 +33,5 @@
     <ProjectReference Include="..\AnointedAutomation.Cryptography\AnointedAutomation.Cryptography.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="..\Shared\ExceptionPolicy.cs" Link="Shared\ExceptionPolicy.cs" />
-  </ItemGroup>
+  <Import Project="../AnointedAutomation.ExceptionHandling/AnointedAutomation.ExceptionHandling.projitems" />
 </Project>

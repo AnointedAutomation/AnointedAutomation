@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace AnointedAutomation.Shared
+namespace AnointedAutomation.WebCrawling
 {
     /// <summary>What a catalogued crawler does with a page.</summary>
     internal enum CrawlerKind

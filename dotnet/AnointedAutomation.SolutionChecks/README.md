@@ -24,7 +24,7 @@ The solution imports [Directory.Solution.targets](../Directory.Solution.targets)
 
 ## Enforcement
 
-Every match emits an AA0020 error with both source locations. The scanner reports the number of duplicate declarations, returns 1 for duplicates and 0 for a clean scan. Invalid invocations and evaluation failures also return a nonzero status. There is no exception list. Move intentional shared code to one implementation, for example a linked source file under `dotnet/Shared` for independent packages.
+Every match emits an AA0020 error with both source locations. The scanner reports the number of duplicate declarations, returns 1 for duplicates and 0 for a clean scan. Invalid invocations and evaluation failures also return a nonzero status. There is no exception list. Move intentional shared code to one implementation, using a package named for the feature, such as `AnointedAutomation.WebCrawling` for the crawler catalog.
 
 ## Test
 

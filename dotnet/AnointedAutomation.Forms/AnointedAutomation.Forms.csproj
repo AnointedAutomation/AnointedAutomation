@@ -28,7 +28,4 @@
 		<InternalsVisibleTo Include="AnointedAutomation.Forms.Tests" />
 	</ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="../Shared/FieldMessages.cs" Link="Shared/FieldMessages.cs" />
-  </ItemGroup>
 </Project>

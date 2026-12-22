@@ -4,7 +4,7 @@ import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
 
 /**
  * What a crawler does with a page, which decides how robots.txt treats it. Mirrors the .NET CrawlerCategory and the
- * shared catalog in dotnet/Shared/CrawlerCatalog.cs.
+ * shared catalog in dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs.
  */
 export const CrawlerCategory = Object.freeze({
   None: "none",
@@ -92,7 +92,7 @@ export class CrawlerBot {
   }
 }
 
-// The same entries, in the same order, as dotnet/Shared/CrawlerCatalog.cs (one list shared by the .NET SEO kit and
+// The same entries, in the same order, as dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs (one list shared by the .NET SEO kit and
 // APIMiddlewares crawler verification). test/crawler-catalog-parity.test.js fails when the two drift.
 const CATALOG = Object.freeze([
   new CrawlerBot("Googlebot", CrawlerCategory.SearchEngine, ["Googlebot"], [".googlebot.com", ".google.com"]),

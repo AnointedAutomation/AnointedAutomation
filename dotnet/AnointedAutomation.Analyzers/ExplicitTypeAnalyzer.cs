@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 
-using static AnointedAutomation.Shared.SymbolTypes;
+using static AnointedAutomation.Analyzers.SymbolTypes;
 
 namespace AnointedAutomation.Analyzers
 {
