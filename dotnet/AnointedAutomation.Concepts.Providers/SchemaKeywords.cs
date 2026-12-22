@@ -3,17 +3,11 @@
 using System.Linq;
 using System.Text.Json.Nodes;
 
-#if AA_ANTHROPIC
-namespace AnointedAutomation.Concepts.Anthropic
-#elif AA_GEMINI
-namespace AnointedAutomation.Concepts.Gemini
-#else
-namespace AnointedAutomation.Concepts.OpenAI
-#endif
+namespace AnointedAutomation.Concepts.Providers
 {
     internal static partial class ReplySchemaFormat
     {
-        private static void Strip(JsonNode node)
+        internal static void Strip(JsonNode node)
         {
             JsonObject? obj = node as JsonObject;
             if (obj != null)

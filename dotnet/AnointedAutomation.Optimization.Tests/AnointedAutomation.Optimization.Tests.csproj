@@ -28,8 +28,4 @@
     <ProjectReference Include="..\AnointedAutomation.Optimization\AnointedAutomation.Optimization.csproj" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <DefineConstants>$(DefineConstants);AA_OPTIMIZATION</DefineConstants>
-  </PropertyGroup>
-  <Import Project="../AnointedAutomation.Bson.Tests/AnointedAutomation.Bson.Tests.projitems" />
 </Project>

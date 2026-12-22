@@ -34,5 +34,7 @@
     <None Update="Fixtures/**/*.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <Import Project="../AnointedAutomation.Text.Tests/AnointedAutomation.Text.Tests.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
+  </ItemGroup>
 </Project>

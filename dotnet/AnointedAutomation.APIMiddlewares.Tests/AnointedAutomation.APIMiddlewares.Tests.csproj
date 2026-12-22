@@ -33,5 +33,7 @@
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
   </ItemGroup>
 
-  <Import Project="../AnointedAutomation.Authentication.Tests/AnointedAutomation.Authentication.Tests.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
+  </ItemGroup>
 </Project>

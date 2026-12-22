@@ -24,7 +24,7 @@ namespace AnointedAutomation.Repository.Mongo
     /// <summary>
     /// Helper class for MongoDB operations. Set the MongoDB Instance before using this class.
     /// </summary>
-    public partial class MongoHelper : IMongoHelper
+    public class MongoHelper : BufferedLogSource, IMongoHelper
     {
 
         /// <summary>The most write models sent in one bulk write round trip by <see cref="BulkWriteAsync{T}"/>.</summary>
@@ -1170,13 +1170,13 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Adds a log message to the MongoDB operation logs. The buffer keeps at most <see cref="MaxBufferedLogs"/>
+        /// Adds a log message to the MongoDB operation logs. The buffer keeps at most <see cref="BufferedLogSource.MaxBufferedLogs"/>
         /// messages (oldest dropped first); every message also reaches <see cref="LogMessage.LogAdded"/> when created.
         /// </summary>
         /// <param name="logMessage">The log message to add.</param>
         protected static void AddLog(LogMessage logMessage)
         {
-            LogBuffer.Append(mongoLogs, logMessage);
+            AppendLog(mongoLogs, logMessage);
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
 

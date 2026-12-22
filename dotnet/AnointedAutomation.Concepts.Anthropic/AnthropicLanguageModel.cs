@@ -22,12 +22,12 @@ namespace AnointedAutomation.Concepts.Anthropic
     /// The Claude implementation of the core <see cref="ILanguageModel"/> port, through the official Anthropic .NET SDK.
     /// One <see cref="Complete(string, CancellationToken)"/> call is one Messages API request: the core prompt already asks for everything at once,
     /// and the reply is constrained to the core reply schema with structured outputs. 429, 408, 5xx, overload, network
-    /// errors and timeouts are retried with exponential backoff up to <see cref="AnthropicLanguageModelOptions.MaxAttempts"/>
+    /// errors and timeouts are retried with exponential backoff up to <see cref="ProviderOptions.MaxAttempts"/>
     /// and then raised as <see cref="AnthropicTransientException"/>; 401 and 403 raise
     /// <see cref="AnthropicConfigurationException"/> at once. Answers are not cached here: HybridReasoner caches by
     /// prompt and model. The API key is never logged.
     /// </summary>
-    public sealed partial class AnthropicLanguageModel : IStructuredLanguageModel
+    public sealed class AnthropicLanguageModel : IStructuredLanguageModel
     {
 
         private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
@@ -84,6 +84,12 @@ namespace AnointedAutomation.Concepts.Anthropic
             return CompleteWith(prompt, schema, ct);
         }
 
+        /// <inheritdoc />
+        public Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
+        {
+            return CompleteWith(prompt, ProviderCompletion.Schema(replySchema, schemas, ReplySchemaFormat.Create), ct);
+        }
+
         private async Task<string> CompleteWith(string prompt, Dictionary<string, JsonElement> replySchema, CancellationToken ct)
         {
             if (string.IsNullOrWhiteSpace(prompt))
@@ -95,7 +101,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             {
                 Model = model,
                 MaxTokens = maxTokens,
-                System = SystemInstruction,
+                System = ProviderCompletion.SystemInstruction,
                 Messages = [new UserMessageParam { Content = prompt }],
                 OutputConfig = new OutputConfig { Format = new JsonOutputFormat { Schema = replySchema } },
             };

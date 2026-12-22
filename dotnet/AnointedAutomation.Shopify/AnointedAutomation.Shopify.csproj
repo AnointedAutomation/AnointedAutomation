@@ -39,5 +39,7 @@
     <ProjectReference Include="..\AnointedAutomation.Serialization\AnointedAutomation.Serialization.csproj" />
   </ItemGroup>
 
-  <Import Project="../AnointedAutomation.RegularExpressions/AnointedAutomation.RegularExpressions.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Utility/AnointedAutomation.Utility.csproj" />
+  </ItemGroup>
 </Project>

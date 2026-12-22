@@ -19,12 +19,12 @@ namespace AnointedAutomation.Concepts.Gemini
     /// The Gemini implementation of the core <see cref="ILanguageModel"/> port, through the official Google Gen AI .NET SDK.
     /// One <see cref="Complete(string, CancellationToken)"/> call is one GenerateContent request: the core prompt already asks for everything at once,
     /// and the reply is constrained to the core reply schema with structured outputs. 429, 408, 5xx, network
-    /// errors and timeouts are retried with exponential backoff up to <see cref="GeminiLanguageModelOptions.MaxAttempts"/>
+    /// errors and timeouts are retried with exponential backoff up to <see cref="ProviderOptions.MaxAttempts"/>
     /// and then raised as <see cref="GeminiTransientException"/>; 401 and 403 raise
     /// <see cref="GeminiConfigurationException"/> at once. Answers are not cached here: HybridReasoner caches by
     /// prompt and model. The API key is never logged.
     /// </summary>
-    public sealed partial class GeminiLanguageModel : IStructuredLanguageModel
+    public sealed class GeminiLanguageModel : IStructuredLanguageModel
     {
 
         private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
@@ -82,6 +82,12 @@ namespace AnointedAutomation.Concepts.Gemini
         public Task<string> Complete(string prompt, CancellationToken ct)
         {
             return CompleteWith(prompt, replySchema, ct);
+        }
+
+        /// <inheritdoc />
+        public Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
+        {
+            return CompleteWith(prompt, ProviderCompletion.Schema(replySchema, schemas, ReplySchemaFormat.Create), ct);
         }
 
         private async Task<string> CompleteWith(string prompt, string schemaText, CancellationToken ct)
@@ -155,7 +161,7 @@ namespace AnointedAutomation.Concepts.Gemini
                 // A JsonNode can have only one parent, so the schema is parsed into a fresh node for every call.
                 GenerateContentConfig config = new GenerateContentConfig
                 {
-                    SystemInstruction = new Content { Parts = new List<Part> { new Part { Text = SystemInstruction } } },
+                    SystemInstruction = new Content { Parts = new List<Part> { new Part { Text = ProviderCompletion.SystemInstruction } } },
                     MaxOutputTokens = maxTokens,
                     ResponseMimeType = "application/json",
                     ResponseJsonSchema = JsonNode.Parse(schemaText),

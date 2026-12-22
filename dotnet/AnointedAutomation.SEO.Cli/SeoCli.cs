@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 using AnointedAutomation.SEO.Audit;
 
-using static AnointedAutomation.CommandLine.ExitCodes;
+using static AnointedAutomation.Utility.CommandLine.ExitCodes;
 
 namespace AnointedAutomation.SEO.Cli
 {

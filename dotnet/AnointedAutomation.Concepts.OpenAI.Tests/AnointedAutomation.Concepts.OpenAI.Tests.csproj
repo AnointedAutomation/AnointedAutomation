@@ -30,5 +30,7 @@
     <ProjectReference Include="..\AnointedAutomation.Concepts.OpenAI\AnointedAutomation.Concepts.OpenAI.csproj" />
   </ItemGroup>
 
-  <Import Project="../AnointedAutomation.Concepts.Providers.Tests/AnointedAutomation.Concepts.Providers.Tests.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
+  </ItemGroup>
 </Project>

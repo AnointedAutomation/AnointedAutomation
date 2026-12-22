@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.SEO.IndexNow;
 using Xunit;
 
-using static AnointedAutomation.Authentication.Tests.TestKey;
+using static AnointedAutomation.Testing.TestKey;
 
 namespace AnointedAutomation.SEO.Tests
 {

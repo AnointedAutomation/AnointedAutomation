@@ -55,8 +55,4 @@
 		</ItemGroup>
 	</Target>
 
-  <PropertyGroup>
-    <DefineConstants>$(DefineConstants);AA_REPOSITORY_MONGO</DefineConstants>
-  </PropertyGroup>
-  <Import Project="../AnointedAutomation.Logging.Buffers/AnointedAutomation.Logging.Buffers.projitems" />
 </Project>

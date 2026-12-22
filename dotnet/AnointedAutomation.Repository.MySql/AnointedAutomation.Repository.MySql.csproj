@@ -36,5 +36,4 @@
     <InternalsVisibleTo Include="AnointedAutomation.Repository.MySql.Tests" />
   </ItemGroup>
 
-  <Import Project="../AnointedAutomation.Logging.Buffers/AnointedAutomation.Logging.Buffers.projitems" />
 </Project>

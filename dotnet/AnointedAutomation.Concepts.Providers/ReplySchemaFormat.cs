@@ -3,11 +3,7 @@
 using System.Text.Json.Nodes;
 using AnointedAutomation.Concepts.Reasoning.Language;
 
-#if AA_GEMINI
-namespace AnointedAutomation.Concepts.Gemini
-#else
-namespace AnointedAutomation.Concepts.OpenAI
-#endif
+namespace AnointedAutomation.Concepts.Providers
 {
     /// <summary>
     /// Turns the core <see cref="PromptComposer.ReplySchema"/> into the JSON schema sent as the structured output

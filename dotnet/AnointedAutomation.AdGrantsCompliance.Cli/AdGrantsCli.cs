@@ -9,7 +9,7 @@ using AnointedAutomation.AdGrantsCompliance.Import;
 using AnointedAutomation.AdGrantsCompliance.Reporting;
 using AnointedAutomation.Logging;
 
-using static AnointedAutomation.CommandLine.ExitCodes;
+using static AnointedAutomation.Utility.CommandLine.ExitCodes;
 
 namespace AnointedAutomation.AdGrantsCompliance.Cli
 {

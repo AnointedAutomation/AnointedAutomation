@@ -16,7 +16,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-using static AnointedAutomation.Authentication.Tests.TestKey;
+using static AnointedAutomation.Testing.TestKey;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 {

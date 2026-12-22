@@ -33,5 +33,4 @@
     <ProjectReference Include="..\AnointedAutomation.Cryptography\AnointedAutomation.Cryptography.csproj" />
   </ItemGroup>
 
-  <Import Project="../AnointedAutomation.ExceptionHandling/AnointedAutomation.ExceptionHandling.projitems" />
 </Project>

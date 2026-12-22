@@ -14,9 +14,9 @@ namespace AnointedAutomation.Concepts.Anthropic
     /// format. Structured outputs do not accept numeric or string length bounds, so those keywords are removed here;
     /// the core <see cref="InterpretationParser"/> still enforces them on the reply.
     /// </summary>
-    internal static partial class ReplySchemaFormat
+    internal static class ReplySchemaFormat
     {
-        internal static readonly string[] UnsupportedKeywords = { "minimum", "maximum", "minLength" };
+        internal static readonly string[] UnsupportedKeywords = Providers.ReplySchemaFormat.UnsupportedKeywords;
 
         internal static Dictionary<string, JsonElement> Create()
         {
@@ -33,7 +33,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             JsonNode parsed = JsonNode.Parse(replySchema)
                 ?? throw new System.ArgumentException("The reply schema is JSON null, not an object.", nameof(replySchema));
             JsonObject root = parsed.AsObject();
-            Strip(root);
+            Providers.ReplySchemaFormat.Strip(root);
             Dictionary<string, JsonElement> schema = new Dictionary<string, JsonElement>();
             foreach (KeyValuePair<string, JsonNode?> property in root)
             {

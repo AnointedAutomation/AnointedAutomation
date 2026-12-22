@@ -20,7 +20,7 @@ namespace AnointedAutomation.APIMiddleware
     /// <summary>
     /// Middleware for blocking blacklisted IP addresses from accessing the API.
     /// </summary>
-    public partial class IPBlacklistMiddleware
+    public class IPBlacklistMiddleware : BufferedLogSource
     {
 
         /// <summary>The <see cref="HttpContext.Items"/> key set when this library middleware answered 403 itself, so a tracker upstream does not count its own block as a failed attempt.</summary>
@@ -50,14 +50,14 @@ namespace AnointedAutomation.APIMiddleware
         public static event EventHandler? LogCleared;
 
         /// <summary>
-        /// Adds a log message to the middleware logs. The buffer keeps at most <see cref="MaxBufferedLogs"/> messages
+        /// Adds a log message to the middleware logs. The buffer keeps at most <see cref="BufferedLogSource.MaxBufferedLogs"/> messages
         /// (oldest dropped first); every message also reaches <see cref="LogMessage.LogAdded"/> when it is created.
         /// </summary>
         /// <param name="logMessage">The log message to add.</param>
         public static void AddLog(LogMessage logMessage)
         {
             ArgumentNullException.ThrowIfNull(logMessage);
-            LogBuffer.Append(middlewareLogs, logMessage);
+            AppendLog(middlewareLogs, logMessage);
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
 

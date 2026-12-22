@@ -35,5 +35,7 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
-  <Import Project="../AnointedAutomation.CommandLine/AnointedAutomation.CommandLine.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Utility/AnointedAutomation.Utility.csproj" />
+  </ItemGroup>
 </Project>

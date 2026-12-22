@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.Testing.Providers;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -40,7 +41,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             return new OpenAILanguageModelOptions
             {
                 ApiKey = ApiKey,
-                Model = ModelId,
+                Model = ProviderFixture.ModelId,
                 MaxTokens = 4096,
                 TimeoutSeconds = 30,
                 MaxAttempts = 3,
@@ -71,7 +72,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
                 id = "chatcmpl-1",
                 @object = "chat.completion",
                 created = 1,
-                model = ModelId,
+                model = ProviderFixture.ModelId,
                 choices = new object[]
                 {
                     new

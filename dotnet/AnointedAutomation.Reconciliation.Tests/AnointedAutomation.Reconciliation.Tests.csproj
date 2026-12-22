@@ -27,5 +27,7 @@
     <ProjectReference Include="..\AnointedAutomation.Reconciliation\AnointedAutomation.Reconciliation.csproj" />
   </ItemGroup>
 
-  <Import Project="../AnointedAutomation.Documentation.Tests/AnointedAutomation.Documentation.Tests.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
+  </ItemGroup>
 </Project>

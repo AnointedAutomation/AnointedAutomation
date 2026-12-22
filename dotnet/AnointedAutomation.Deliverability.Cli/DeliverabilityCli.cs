@@ -20,7 +20,7 @@ using AnointedAutomation.Deliverability.TenDlc;
 using AnointedAutomation.Deliverability.Unsubscribe;
 using AnointedAutomation.Logging;
 
-using static AnointedAutomation.CommandLine.ExitCodes;
+using static AnointedAutomation.Utility.CommandLine.ExitCodes;
 
 namespace AnointedAutomation.Deliverability.Cli
 {

@@ -34,5 +34,7 @@
     <None Include="WellKnownGolden\*" Link="WellKnownGolden\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <Import Project="../AnointedAutomation.Authentication.Tests/AnointedAutomation.Authentication.Tests.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
+  </ItemGroup>
 </Project>

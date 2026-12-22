@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using Xunit;
 
-using static AnointedAutomation.Text.Tests.TextOccurrences;
+using static AnointedAutomation.Testing.TextOccurrences;
 
 namespace AnointedAutomation.DonationReceipts.Tests
 {

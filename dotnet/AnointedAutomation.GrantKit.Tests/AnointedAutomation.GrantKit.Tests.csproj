@@ -32,8 +32,7 @@
     <None Include="README.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <DefineConstants>$(DefineConstants);AA_GRANTKIT</DefineConstants>
-  </PropertyGroup>
-  <Import Project="../AnointedAutomation.Documentation.Tests/AnointedAutomation.Documentation.Tests.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
+  </ItemGroup>
 </Project>

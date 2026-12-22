@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.Testing.Providers;
 using System.Collections.Generic;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Microsoft.Extensions.Configuration;
@@ -65,7 +66,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
 
                 // Assert
                 Assert.IsType<OpenAILanguageModel>(model);
-                Assert.Equal("openai/" + TestKit.ModelId, model.Name);
+                Assert.Equal("openai/" + ProviderFixture.ModelId, model.Name);
             }
         }
 
@@ -74,7 +75,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             return new Dictionary<string, string?>
             {
                 ["OpenAI:ApiKey"] = TestKit.ApiKey,
-                ["OpenAI:Model"] = TestKit.ModelId,
+                ["OpenAI:Model"] = ProviderFixture.ModelId,
                 ["OpenAI:MaxTokens"] = "4096",
                 ["OpenAI:TimeoutSeconds"] = "60",
                 ["OpenAI:MaxAttempts"] = "3",

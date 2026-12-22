@@ -37,10 +37,7 @@
     <InternalsVisibleTo Include="AnointedAutomation.APIMiddlewares.Tests" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <DefineConstants>$(DefineConstants);AA_APIMIDDLEWARES</DefineConstants>
-  </PropertyGroup>
-  <Import Project="../AnointedAutomation.ExceptionHandling/AnointedAutomation.ExceptionHandling.projitems" />
-  <Import Project="../AnointedAutomation.Logging.Buffers/AnointedAutomation.Logging.Buffers.projitems" />
-  <Import Project="../AnointedAutomation.WebCrawling/AnointedAutomation.WebCrawling.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.WebCrawling/AnointedAutomation.WebCrawling.csproj" />
+  </ItemGroup>
 </Project>

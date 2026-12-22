@@ -25,7 +25,7 @@ device. Use it in your ASP.NET Core server.
 
 ## Shared SSO contracts
 
-AnointedAutomation.Objects supplies AnointedClaims, AnointedLogoutValidationOptions, AnointedSessionCheck and AnointedSessionOutcome in the existing AnointedAutomation.SSO namespace. The ASP.NET Core SSO package forwards these types for existing callers. OWIN compiles the same sources under AnointedAutomation.SSO.Owin for .NET Framework.
+AnointedAutomation.Objects supplies AnointedClaims, AnointedLogoutValidationOptions, AnointedSessionCheck and AnointedSessionOutcome in the existing AnointedAutomation.SSO namespace. The ASP.NET Core SSO package forwards these types for existing callers. OWIN references the net472 Objects DLL and forwards the same contracts in AnointedAutomation.SSO.Owin.
 
 ## 5-minute quick start
 

@@ -21,12 +21,12 @@ namespace AnointedAutomation.Concepts.OpenAI
     /// The OpenAI implementation of the core <see cref="ILanguageModel"/> port, through the official OpenAI .NET SDK.
     /// One <see cref="Complete(string, CancellationToken)"/> call is one Chat Completions request: the core prompt already asks for everything at once,
     /// and the reply is constrained to the core reply schema with structured outputs. 429, 408, 5xx, network
-    /// errors and timeouts are retried with exponential backoff up to <see cref="OpenAILanguageModelOptions.MaxAttempts"/>
+    /// errors and timeouts are retried with exponential backoff up to <see cref="ProviderOptions.MaxAttempts"/>
     /// and then raised as <see cref="OpenAITransientException"/>; 401 and 403 raise
     /// <see cref="OpenAIConfigurationException"/> at once. Answers are not cached here: HybridReasoner caches by
     /// prompt and model. The API key is never logged.
     /// </summary>
-    public sealed partial class OpenAILanguageModel : IStructuredLanguageModel
+    public sealed class OpenAILanguageModel : IStructuredLanguageModel
     {
 
         private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
@@ -81,6 +81,12 @@ namespace AnointedAutomation.Concepts.OpenAI
         public Task<string> Complete(string prompt, CancellationToken ct)
         {
             return CompleteWith(prompt, replySchema, ct);
+        }
+
+        /// <inheritdoc />
+        public Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
+        {
+            return CompleteWith(prompt, ProviderCompletion.Schema(replySchema, schemas, ReplySchemaFormat.Create), ct);
         }
 
         private async Task<string> CompleteWith(string prompt, string schemaText, CancellationToken ct)
@@ -167,7 +173,7 @@ namespace AnointedAutomation.Concepts.OpenAI
             try
             {
                 ClientResult<ChatCompletion> result = await client.CompleteChatAsync(
-                    new ChatMessage[] { new SystemChatMessage(SystemInstruction), new UserChatMessage(prompt) },
+                    new ChatMessage[] { new SystemChatMessage(ProviderCompletion.SystemInstruction), new UserChatMessage(prompt) },
                     completionOptions,
                     ct).ConfigureAwait(false);
                 return ReadText(result.Value);

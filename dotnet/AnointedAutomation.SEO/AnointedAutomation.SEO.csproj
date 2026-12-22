@@ -33,7 +33,8 @@
     <InternalsVisibleTo Include="AnointedAutomation.SEO.Tests" />
   </ItemGroup>
 
-  <Import Project="../AnointedAutomation.ExceptionHandling/AnointedAutomation.ExceptionHandling.projitems" />
-  <Import Project="../AnointedAutomation.RegularExpressions/AnointedAutomation.RegularExpressions.projitems" />
-  <Import Project="../AnointedAutomation.WebCrawling/AnointedAutomation.WebCrawling.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Utility/AnointedAutomation.Utility.csproj" />
+    <ProjectReference Include="../AnointedAutomation.WebCrawling/AnointedAutomation.WebCrawling.csproj" />
+  </ItemGroup>
 </Project>

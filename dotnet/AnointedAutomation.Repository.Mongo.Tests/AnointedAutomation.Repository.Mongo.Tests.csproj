@@ -33,5 +33,4 @@
     <ProjectReference Include="..\AnointedAutomation.Objects\AnointedAutomation.Objects.csproj" />
   </ItemGroup>
 
-  <Import Project="../AnointedAutomation.Bson.Tests/AnointedAutomation.Bson.Tests.projitems" />
 </Project>

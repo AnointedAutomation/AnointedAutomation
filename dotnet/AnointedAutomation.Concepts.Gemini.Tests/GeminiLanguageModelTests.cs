@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.Concepts.Providers;
+using AnointedAutomation.Testing.Providers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -106,7 +108,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
         [Fact]
         public async Task Cancellation_IsNotRetried()
         {
-            (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Success(TestKit.ValidReply));
+            (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Success(ProviderFixture.ValidReply));
             using (CancellationTokenSource cancelled = new CancellationTokenSource())
             {
                 await cancelled.CancelAsync();
@@ -131,12 +133,12 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
                     await Task.Delay(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
                     throw new InvalidOperationException("The SDK timeout should have cancelled this call.");
                 },
-                _ => Task.FromResult(TestKit.Success(TestKit.ValidReply)));
+                _ => Task.FromResult(TestKit.Success(ProviderFixture.ValidReply)));
             (GeminiLanguageModel model, RecordedHandler _, LogStoreCapture logger) = Build(handler, options);
 
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
-            Assert.Equal(TestKit.ValidReply, reply);
+            Assert.Equal(ProviderFixture.ValidReply, reply);
             Assert.Equal(2, handler.Requests.Count);
             Assert.Single(logger.Entries, e => e.messageType == MessageType.Warning);
         }
@@ -257,12 +259,12 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
                     limited.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero);
                     return limited;
                 },
-                () => TestKit.Success(TestKit.ValidReply));
+                () => TestKit.Success(ProviderFixture.ValidReply));
             (GeminiLanguageModel model, RecordedHandler _, LogStoreCapture logger) = Build(handler, options);
 
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
-            Assert.Equal(TestKit.ValidReply, reply);
+            Assert.Equal(ProviderFixture.ValidReply, reply);
             Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.Message != null && e.Message.Contains("retrying in 0 ms", StringComparison.Ordinal));
         }
 
@@ -274,11 +276,11 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
         {
             (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(
                 () => TestKit.Error(429, "RESOURCE_EXHAUSTED", "slow down"),
-                () => TestKit.Success(TestKit.ValidReply));
+                () => TestKit.Success(ProviderFixture.ValidReply));
 
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
-            Assert.Equal(TestKit.ValidReply, reply);
+            Assert.Equal(ProviderFixture.ValidReply, reply);
             Assert.Equal(2, handler.Requests.Count);
             Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.ExceptionType != null && e.Message != null && e.Message.Contains("429", StringComparison.Ordinal));
             AssertKeyNeverLogged(logger);
@@ -290,7 +292,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
         [Fact]
         public async Task Success_FlowsThroughTheCoreParser_IntoAnAnswer()
         {
-            (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Success(TestKit.ValidReply));
+            (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Success(ProviderFixture.ValidReply));
 
             Answer answer = await Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None);
 
@@ -306,24 +308,24 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
         [Fact]
         public async Task Success_ReturnsTheReplyText_FromOneStructuredOutputCall()
         {
-            (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Success(TestKit.ValidReply));
+            (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Success(ProviderFixture.ValidReply));
 
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
-            Assert.Equal(TestKit.ValidReply, reply);
+            Assert.Equal(ProviderFixture.ValidReply, reply);
             Assert.Single(handler.Requests);
             HttpRequestMessage request = handler.Requests[0];
             Assert.Equal(HttpMethod.Post, request.Method);
             Assert.NotNull(request.RequestUri);
             Assert.Equal("generativelanguage.googleapis.com", request.RequestUri.Host);
-            Assert.EndsWith("/models/" + TestKit.ModelId + ":generateContent", request.RequestUri.AbsolutePath, StringComparison.Ordinal);
+            Assert.EndsWith("/models/" + ProviderFixture.ModelId + ":generateContent", request.RequestUri.AbsolutePath, StringComparison.Ordinal);
             Assert.True(request.Headers.TryGetValues("x-goog-api-key", out IEnumerable<string>? keyValues));
             Assert.Equal(new[] { TestKit.ApiKey }, keyValues);
             using (JsonDocument body = JsonDocument.Parse(handler.Bodies[0]))
             {
                 JsonElement root = body.RootElement;
                 Assert.Equal("the prompt", root.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString());
-                Assert.Equal(GeminiLanguageModel.SystemInstruction, root.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString());
+                Assert.Equal(ProviderCompletion.SystemInstruction, root.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString());
                 JsonElement generation = root.GetProperty("generationConfig");
                 Assert.Equal(4096, generation.GetProperty("maxOutputTokens").GetInt32());
                 Assert.Equal("application/json", generation.GetProperty("responseMimeType").GetString());
@@ -333,7 +335,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
 
             Assert.DoesNotContain("\"minimum\"", handler.Bodies[0], StringComparison.Ordinal);
             Assert.DoesNotContain("\"minLength\"", handler.Bodies[0], StringComparison.Ordinal);
-            Assert.Equal("gemini/" + TestKit.ModelId, model.Name);
+            Assert.Equal("gemini/" + ProviderFixture.ModelId, model.Name);
             AssertKeyNeverLogged(logger);
         }
 
@@ -370,14 +372,14 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
         public async Task TwoCalls_OnOneAdapter_BothSucceed()
         {
             (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(
-                () => TestKit.Success(TestKit.ValidReply),
-                () => TestKit.Success(TestKit.ValidReply));
+                () => TestKit.Success(ProviderFixture.ValidReply),
+                () => TestKit.Success(ProviderFixture.ValidReply));
 
             string first = await model.Complete("first prompt", CancellationToken.None);
             string second = await model.Complete("second prompt", CancellationToken.None);
 
-            Assert.Equal(TestKit.ValidReply, first);
-            Assert.Equal(TestKit.ValidReply, second);
+            Assert.Equal(ProviderFixture.ValidReply, first);
+            Assert.Equal(ProviderFixture.ValidReply, second);
             Assert.Equal(2, handler.Requests.Count);
         }
 

@@ -1,5 +1,0 @@
-<Project>
-  <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)ReadmeTests.cs" Link="Documentation.Tests/ReadmeTests.cs" />
-  </ItemGroup>
-</Project>

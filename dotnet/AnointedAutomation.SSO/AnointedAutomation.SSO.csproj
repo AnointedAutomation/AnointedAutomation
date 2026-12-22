@@ -49,5 +49,4 @@
   <ItemGroup>
     <EmbeddedResource Update="SignInValues.resx" LogicalName="SignInValues.resources" />
   </ItemGroup>
-  <Import Project="../AnointedAutomation.ExceptionHandling/AnointedAutomation.ExceptionHandling.projitems" />
 </Project>

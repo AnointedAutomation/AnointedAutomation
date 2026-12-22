@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.Testing.Providers;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -45,7 +46,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
             return new GeminiLanguageModelOptions
             {
                 ApiKey = ApiKey,
-                Model = ModelId,
+                Model = ProviderFixture.ModelId,
                 MaxTokens = 4096,
                 TimeoutSeconds = 30,
                 MaxAttempts = 3,
@@ -70,7 +71,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
                     },
                 },
                 usageMetadata = new { promptTokenCount = 1, candidatesTokenCount = 1, totalTokenCount = 2 },
-                modelVersion = ModelId,
+                modelVersion = ProviderFixture.ModelId,
                 responseId = "r1",
             });
             return Json(HttpStatusCode.OK, body);

@@ -29,6 +29,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\AnointedAutomation.Forms\FieldMessages.cs" Link="Forms\FieldMessages.cs" />
+    <ProjectReference Include="../AnointedAutomation.Utility/AnointedAutomation.Utility.csproj" />
   </ItemGroup>
 </Project>

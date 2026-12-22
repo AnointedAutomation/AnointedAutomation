@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.Testing.Providers;
 using AnointedAutomation.Concepts.Providers;
 using System;
 using System.ClientModel;
@@ -119,7 +120,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
         public async Task Cancellation_IsNotRetried()
         {
             // Arrange
-            (OpenAILanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Success(TestKit.ValidReply));
+            (OpenAILanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Success(ProviderFixture.ValidReply));
             using (CancellationTokenSource cancelled = new CancellationTokenSource())
             {
                 await cancelled.CancelAsync();
@@ -148,14 +149,14 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
                     await Task.Delay(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
                     throw new InvalidOperationException("The SDK timeout should have cancelled this call.");
                 },
-                _ => Task.FromResult(TestKit.Success(TestKit.ValidReply)));
+                _ => Task.FromResult(TestKit.Success(ProviderFixture.ValidReply)));
             (OpenAILanguageModel model, RecordedHandler _, LogStoreCapture logger) = Build(handler, options);
 
             // Act
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
             // Assert
-            Assert.Equal(TestKit.ValidReply, reply);
+            Assert.Equal(ProviderFixture.ValidReply, reply);
             Assert.Equal(2, handler.Requests.Count);
             Assert.Single(logger.Entries, e => e.messageType == MessageType.Warning);
         }
@@ -284,14 +285,14 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
                     limited.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.Zero);
                     return limited;
                 },
-                () => TestKit.Success(TestKit.ValidReply));
+                () => TestKit.Success(ProviderFixture.ValidReply));
             (OpenAILanguageModel model, RecordedHandler _, LogStoreCapture logger) = Build(handler, options);
 
             // Act
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
             // Assert
-            Assert.Equal(TestKit.ValidReply, reply);
+            Assert.Equal(ProviderFixture.ValidReply, reply);
             Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.Message != null && e.Message.Contains("retrying in 0 ms", StringComparison.Ordinal));
         }
 
@@ -304,13 +305,13 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             // Arrange
             (OpenAILanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(
                 () => TestKit.Error(429, "rate_limit_exceeded", "slow down"),
-                () => TestKit.Success(TestKit.ValidReply));
+                () => TestKit.Success(ProviderFixture.ValidReply));
 
             // Act
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
             // Assert
-            Assert.Equal(TestKit.ValidReply, reply);
+            Assert.Equal(ProviderFixture.ValidReply, reply);
             Assert.Equal(2, handler.Requests.Count);
             Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.ExceptionType != null && e.Message != null && e.Message.Contains("429", StringComparison.Ordinal));
             AssertKeyNeverLogged(logger);
@@ -393,7 +394,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
         public async Task Success_FlowsThroughTheCoreParser_IntoAnAnswer()
         {
             // Arrange
-            (OpenAILanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Success(TestKit.ValidReply));
+            (OpenAILanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Success(ProviderFixture.ValidReply));
 
             // Act
             Answer answer = await Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None);
@@ -412,13 +413,13 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
         public async Task Success_ReturnsTheReplyText_FromOneStructuredOutputCall()
         {
             // Arrange
-            (OpenAILanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Success(TestKit.ValidReply));
+            (OpenAILanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Success(ProviderFixture.ValidReply));
 
             // Act
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
             // Assert
-            Assert.Equal(TestKit.ValidReply, reply);
+            Assert.Equal(ProviderFixture.ValidReply, reply);
             Assert.Single(handler.Requests);
             Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
             Uri? requestUri = handler.Requests[0].RequestUri;
@@ -430,10 +431,10 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             using (JsonDocument body = JsonDocument.Parse(handler.Bodies[0]))
             {
                 JsonElement root = body.RootElement;
-                Assert.Equal(TestKit.ModelId, root.GetProperty("model").GetString());
+                Assert.Equal(ProviderFixture.ModelId, root.GetProperty("model").GetString());
                 Assert.Equal(4096, root.GetProperty("max_completion_tokens").GetInt32());
                 Assert.Equal("system", root.GetProperty("messages")[0].GetProperty("role").GetString());
-                Assert.Equal(OpenAILanguageModel.SystemInstruction, root.GetProperty("messages")[0].GetProperty("content").GetString());
+                Assert.Equal(ProviderCompletion.SystemInstruction, root.GetProperty("messages")[0].GetProperty("content").GetString());
                 Assert.Equal("user", root.GetProperty("messages")[1].GetProperty("role").GetString());
                 Assert.Equal("the prompt", root.GetProperty("messages")[1].GetProperty("content").GetString());
                 JsonElement format = root.GetProperty("response_format");
@@ -443,7 +444,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
                 Assert.Equal(JsonValueKind.Object, format.GetProperty("json_schema").GetProperty("schema").GetProperty("properties").ValueKind);
             }
 
-            Assert.Equal("openai/" + TestKit.ModelId, model.Name);
+            Assert.Equal("openai/" + ProviderFixture.ModelId, model.Name);
             AssertKeyNeverLogged(logger);
         }
 

@@ -37,5 +37,7 @@
 		<PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
 	</ItemGroup>
 
-  <Import Project="../AnointedAutomation.Concepts.Providers/AnointedAutomation.Concepts.Providers.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Concepts.Providers/AnointedAutomation.Concepts.Providers.csproj" />
+  </ItemGroup>
 </Project>

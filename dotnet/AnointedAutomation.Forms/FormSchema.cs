@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-using static AnointedAutomation.Forms.FieldMessages;
+using static AnointedAutomation.Utility.Forms.FieldMessages;
 
 namespace AnointedAutomation.Forms
 {

@@ -30,8 +30,7 @@
     <ProjectReference Include="..\AnointedAutomation.Concepts.Gemini\AnointedAutomation.Concepts.Gemini.csproj" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <DefineConstants>$(DefineConstants);AA_GEMINI</DefineConstants>
-  </PropertyGroup>
-  <Import Project="../AnointedAutomation.Concepts.Providers.Tests/AnointedAutomation.Concepts.Providers.Tests.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
+  </ItemGroup>
 </Project>

@@ -12,9 +12,9 @@ using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 using Xunit;
 
-using static AnointedAutomation.SEO.Tests.SeoFixture;
+using static AnointedAutomation.Testing.SeoFixture;
 
-using static AnointedAutomation.CommandLine.ExitCodes;
+using static AnointedAutomation.Utility.CommandLine.ExitCodes;
 
 namespace AnointedAutomation.SEO.Cli.Tests
 {

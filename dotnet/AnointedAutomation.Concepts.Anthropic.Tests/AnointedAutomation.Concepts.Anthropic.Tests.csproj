@@ -30,8 +30,7 @@
     <ProjectReference Include="..\AnointedAutomation.Concepts.Anthropic\AnointedAutomation.Concepts.Anthropic.csproj" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <DefineConstants>$(DefineConstants);AA_ANTHROPIC</DefineConstants>
-  </PropertyGroup>
-  <Import Project="../AnointedAutomation.Concepts.Providers.Tests/AnointedAutomation.Concepts.Providers.Tests.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
+  </ItemGroup>
 </Project>

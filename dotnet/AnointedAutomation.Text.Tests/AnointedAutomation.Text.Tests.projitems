@@ -1,5 +1,0 @@
-<Project>
-  <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)TextOccurrences.cs" Link="Text.Tests/TextOccurrences.cs" />
-  </ItemGroup>
-</Project>

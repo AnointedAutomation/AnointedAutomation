@@ -20,7 +20,7 @@ namespace AnointedAutomation.Repository.MySql
     /// Helper class for MySQL operations using Entity Framework Core.
     /// Provides generic CRUD operations and connection management.
     /// </summary>
-    public partial class MySqlHelper : IMySqlHelper
+    public class MySqlHelper : BufferedLogSource, IMySqlHelper
     {
 
         private static readonly ConcurrentQueue<LogMessage> mysqlLogs = new ConcurrentQueue<LogMessage>();
@@ -395,7 +395,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         protected static void AddLog(LogMessage logMessage)
         {
-            LogBuffer.Append(mysqlLogs, logMessage);
+            AppendLog(mysqlLogs, logMessage);
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
 

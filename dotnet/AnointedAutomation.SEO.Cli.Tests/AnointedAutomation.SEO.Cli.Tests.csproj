@@ -29,6 +29,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\AnointedAutomation.SEO.Tests\SeoFixture.cs" Link="SEO.Tests\SeoFixture.cs" />
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
   </ItemGroup>
 </Project>

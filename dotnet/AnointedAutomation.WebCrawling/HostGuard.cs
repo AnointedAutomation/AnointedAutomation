@@ -18,7 +18,7 @@ namespace AnointedAutomation.WebCrawling
     /// answer and connects to the address it validated, so DNS rebinding cannot move a connection to a private
     /// target. Compiled into each package as a linked source file, so no package references another for it.
     /// </summary>
-    internal static class HostGuard
+    public static class HostGuard
     {
         private const string HostPrefix = "The host ";
 
@@ -68,7 +68,7 @@ namespace AnointedAutomation.WebCrawling
         /// <see cref="HttpRequestException"/> thrown when no address connects.
         /// </param>
         /// <returns>The handler; the caller owns it.</returns>
-        internal static SocketsHttpHandler CreateHandler(bool allowPrivateHosts, Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost, Action<LogMessage>? connectFailed)
+        public static SocketsHttpHandler CreateHandler(bool allowPrivateHosts, Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost, Action<LogMessage>? connectFailed)
         {
             SocketsHttpHandler handler = new SocketsHttpHandler { AllowAutoRedirect = false };
             handler.ConnectCallback = async (context, cancellationToken) =>
@@ -112,7 +112,7 @@ namespace AnointedAutomation.WebCrawling
         /// </summary>
         /// <param name="address">The address to classify.</param>
         /// <returns>True when the address is not a public internet address.</returns>
-        internal static bool IsBlockedAddress(IPAddress address)
+        public static bool IsBlockedAddress(IPAddress address)
         {
             if (address == null)
             {
@@ -146,7 +146,7 @@ namespace AnointedAutomation.WebCrawling
         /// <summary>True for names that never identify a public site.</summary>
         /// <param name="host">The host name.</param>
         /// <returns>True when the name is local, internal or blank.</returns>
-        internal static bool IsBlockedHostName(string host)
+        public static bool IsBlockedHostName(string host)
         {
             if (host == null)
             {
@@ -178,7 +178,7 @@ namespace AnointedAutomation.WebCrawling
         /// <param name="cancellationToken">Cancellation.</param>
         /// <returns>The addresses that may be connected to; never empty.</returns>
         /// <exception cref="HttpRequestException">The host is empty, private, unresolvable or has no addresses.</exception>
-        internal static async Task<IReadOnlyList<IPAddress>> ResolveAsync(string host, bool allowPrivateHosts, Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost, CancellationToken cancellationToken)
+        public static async Task<IReadOnlyList<IPAddress>> ResolveAsync(string host, bool allowPrivateHosts, Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(host))
             {

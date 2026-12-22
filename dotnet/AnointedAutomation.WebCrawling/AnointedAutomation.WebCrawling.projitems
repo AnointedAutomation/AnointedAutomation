@@ -1,6 +1,0 @@
-<Project>
-  <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)CrawlerCatalog.cs" Link="WebCrawling/CrawlerCatalog.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)HostGuard.cs" Link="WebCrawling/HostGuard.cs" />
-  </ItemGroup>
-</Project>

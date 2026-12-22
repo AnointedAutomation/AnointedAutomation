@@ -4,17 +4,9 @@ using AnointedAutomation.Concepts.Providers;
 using System;
 using Xunit;
 
-#if AA_ANTHROPIC
-namespace AnointedAutomation.Concepts.Anthropic.Tests
-#else
-namespace AnointedAutomation.Concepts.Gemini.Tests
-#endif
+namespace AnointedAutomation.Concepts.Providers.Tests
 {
-#if AA_ANTHROPIC
-    public partial class AnthropicLanguageModelTests
-#else
-    public partial class GeminiLanguageModelTests
-#endif
+    public sealed class RetryAfterTests
     {
         [Fact]
         public void RetryAfter_ReadsDeltaAndDate_AndNeverGoesNegative()

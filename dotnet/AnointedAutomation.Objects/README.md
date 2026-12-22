@@ -6,9 +6,22 @@ Plain C# models shared across AnointedAutomation services: user accounts and pro
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Objects.svg)](https://www.nuget.org/packages/AnointedAutomation.Objects) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.Objects.svg)](https://www.nuget.org/packages/AnointedAutomation.Objects)
 
+## Model layout
+
+| Folder | Models |
+| --- | --- |
+| Account | Users, profiles, credentials and email addresses |
+| Billing | Payments, purchases, subscriptions and related records |
+| API | Response envelopes, pagination and bulk requests |
+| Identity/SSO | First-party claims, logout validation and session checks |
+| Identity/Providers | External identity payloads grouped by provider |
+| Text | Christian emoticons |
+
+Existing model namespaces and serialized field names are unchanged.
+
 ## Shared SSO contracts
 
-AnointedAutomation.Objects supplies AnointedClaims, AnointedLogoutValidationOptions, AnointedSessionCheck and AnointedSessionOutcome in the existing AnointedAutomation.SSO namespace. The ASP.NET Core SSO package forwards these types for existing callers. OWIN compiles the same sources under AnointedAutomation.SSO.Owin for .NET Framework.
+AnointedAutomation.Objects supplies AnointedClaims, AnointedLogoutValidationOptions, AnointedSessionCheck and AnointedSessionOutcome in the existing AnointedAutomation.SSO namespace. The ASP.NET Core SSO package forwards these types for existing callers. OWIN references the net472 Objects DLL and forwards the same contracts in AnointedAutomation.SSO.Owin.
 
 ## Installation
 
@@ -16,7 +29,7 @@ AnointedAutomation.Objects supplies AnointedClaims, AnointedLogoutValidationOpti
 dotnet add package AnointedAutomation.Objects
 ```
 
-- Target framework: `net10.0`
+- The full library targets `net10.0`. The `net472` DLL contains only the OWIN SSO contracts and uses System.Text.Json.
 - Dependencies:
   - [AnointedAutomation.Enums](https://www.nuget.org/packages/AnointedAutomation.Enums) (payment and card enums such as `PaymentProvider`, `TransactionStatus`, `CardType`)
   - [MongoDB.Bson](https://www.nuget.org/packages/MongoDB.Bson) 3.14.1 for explicit User element order

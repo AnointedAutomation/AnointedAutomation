@@ -36,6 +36,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Objects/AnointedAutomation.Objects.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
   </ItemGroup>
 
@@ -56,15 +57,11 @@
     <EmbeddedResource Include="../AnointedAutomation.SSO/SignInValues.resx" Link="SignInValues.resx" LogicalName="SignInValues.resources" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="../AnointedAutomation.Objects/Common/SSO/AnointedClaims.cs" Link="Objects/SSO/AnointedClaims.cs" />
-    <Compile Include="../AnointedAutomation.Objects/Common/SSO/LogoutValidation.cs" Link="Objects/SSO/LogoutValidation.cs" />
     <Compile Include="..\AnointedAutomation.SSO\ReplayStore.cs" Link="SSO\ReplayStore.cs" />
     <Compile Include="..\AnointedAutomation.SSO\SsoConfiguration.cs" Link="SSO\SsoConfiguration.cs" />
     <Compile Include="..\AnointedAutomation.SSO\SsoDefaults.cs" Link="SSO\SsoDefaults.cs" />
     <Compile Include="..\AnointedAutomation.SSO\SsoLogoutClaims.cs" Link="SSO\SsoLogoutClaims.cs" />
     <Compile Include="..\AnointedAutomation.SSO\SsoScopes.cs" Link="SSO\SsoScopes.cs" />
     <Compile Include="..\AnointedAutomation.SSO\SsoSessionClient.cs" Link="SSO\SsoSessionClient.cs" />
-    <Compile Include="../AnointedAutomation.Objects/Common/SSO/SsoSessionOutcome.cs" Link="Objects/SSO/SsoSessionOutcome.cs" />
   </ItemGroup>
-  <Import Project="../AnointedAutomation.ExceptionHandling/AnointedAutomation.ExceptionHandling.projitems" />
 </Project>

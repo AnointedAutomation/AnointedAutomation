@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Description>Language model options, schema conversion and retry handling for AI providers.</Description>
+    <Version>1.0.0</Version>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <Authors>Anointed Automation Corporation</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <ProjectReference Include="../AnointedAutomation.Concepts/AnointedAutomation.Concepts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AnointedAutomation.Concepts.Anthropic" />
+    <InternalsVisibleTo Include="AnointedAutomation.Concepts.Anthropic.Tests" />
+    <InternalsVisibleTo Include="AnointedAutomation.Concepts.Gemini" />
+    <InternalsVisibleTo Include="AnointedAutomation.Concepts.Gemini.Tests" />
+    <InternalsVisibleTo Include="AnointedAutomation.Concepts.OpenAI" />
+    <InternalsVisibleTo Include="AnointedAutomation.Concepts.OpenAI.Tests" />
+    <InternalsVisibleTo Include="AnointedAutomation.Concepts.Providers.Tests" />
+  </ItemGroup>
+</Project>

@@ -4,17 +4,9 @@ using System;
 using System.Text.Json;
 using Xunit;
 
-#if AA_GEMINI
-namespace AnointedAutomation.Concepts.Gemini.Tests
-#else
-namespace AnointedAutomation.Concepts.OpenAI.Tests
-#endif
+namespace AnointedAutomation.Concepts.Providers.Tests
 {
-#if AA_GEMINI
-    public partial class GeminiLanguageModelTests
-#else
-    public partial class OpenAILanguageModelTests
-#endif
+    public sealed class SchemaTests
     {
         /// <summary>
         /// Proves the sent core schema keeps the structural keywords and drops only the unsupported bounds.

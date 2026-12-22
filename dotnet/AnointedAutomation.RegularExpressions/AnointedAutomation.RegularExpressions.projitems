@@ -1,5 +1,0 @@
-<Project>
-  <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)RegexExecution.cs" Link="RegularExpressions/RegexExecution.cs" />
-  </ItemGroup>
-</Project>

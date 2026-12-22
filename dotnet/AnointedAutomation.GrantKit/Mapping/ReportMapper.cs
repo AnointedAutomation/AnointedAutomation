@@ -8,7 +8,7 @@ using AnointedAutomation.GrantKit.Profile;
 using AnointedAutomation.GrantKit.Templates;
 using AnointedAutomation.GrantKit.Trimming;
 
-using static AnointedAutomation.Forms.FieldMessages;
+using static AnointedAutomation.Utility.Forms.FieldMessages;
 
 namespace AnointedAutomation.GrantKit.Mapping
 {

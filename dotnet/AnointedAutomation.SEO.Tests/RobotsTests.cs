@@ -252,7 +252,7 @@ namespace AnointedAutomation.SEO.Tests
             DirectoryInfo dotnet = FindDotnetRoot();
             string seo = File.ReadAllText(Path.Combine(dotnet.FullName, "AnointedAutomation.SEO", "AnointedAutomation.SEO.csproj"));
             string middlewares = File.ReadAllText(Path.Combine(dotnet.FullName, "AnointedAutomation.APIMiddlewares", "AnointedAutomation.APIMiddlewares.csproj"));
-            const string link = "<Import Project=\"../AnointedAutomation.WebCrawling/AnointedAutomation.WebCrawling.projitems\" />";
+            const string link = "<ProjectReference Include=\"../AnointedAutomation.WebCrawling/AnointedAutomation.WebCrawling.csproj\" />";
 
             Assert.Contains(link, seo, StringComparison.Ordinal);
             Assert.Contains(link, middlewares, StringComparison.Ordinal);
