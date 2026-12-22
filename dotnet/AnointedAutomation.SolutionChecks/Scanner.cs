@@ -37,7 +37,7 @@ internal sealed class Scanner
     private void Add(MemberDeclarationSyntax member, SyntaxToken identifier, string project, Lazy<SemanticModel> model)
     {
         SyntaxToken[] tokens = member.DescendantTokens().ToArray();
-        if (tokens.Length < 60 && member is not (EnumDeclarationSyntax or FieldDeclarationSyntax)) return;
+        if (tokens.Length < 60 && member.Kind() != SyntaxKind.EnumDeclaration && member.Kind() != SyntaxKind.FieldDeclaration) return;
         if (member is MethodDeclarationSyntax)
         {
             // Discard unique shapes before asking Roslyn to bind any names.
@@ -116,7 +116,7 @@ internal sealed class Scanner
                 => model.GetDeclaredSymbol(token.Parent),
             _ => null
         };
-        if (symbol is not (ILocalSymbol or IParameterSymbol)) return token.Text;
+        if (symbol == null || (symbol.Kind != SymbolKind.Local && symbol.Kind != SymbolKind.Parameter)) return token.Text;
         names.TryAdd(symbol, names.Count);
         return "#" + names[symbol];
     }

@@ -8,14 +8,14 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
-        if (args.Length < 1 || args.Length > 3)
+        if (args.Length < 2 || args.Length > 3)
         {
-            Console.Error.WriteLine("Usage: aa-solution <solution> [configuration] [baseline]");
+            Console.Error.WriteLine("Usage: aa-solution <solution> <configuration> [baseline]");
             return 2;
         }
 
         MSBuildLocator.RegisterDefaults();
-        string configuration = args.Length >= 2 ? args[1] : "Debug";
+        string configuration = args[1];
         string[] baseline = args.Length == 3 ? File.ReadAllLines(args[2]) : [];
         return Scanner.Run(Path.GetFullPath(args[0]), configuration, baseline);
     }

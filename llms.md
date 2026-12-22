@@ -1387,6 +1387,21 @@ if (intake.Outcome == IntakeOutcome.Accepted)
 }
 ```
 
+### AnointedAutomation.SolutionChecks 1.0.0
+
+Standalone `aa-solution` dotnet tool for solution-wide duplicate detection. MSBuild evaluates the solution project graph once per command-line Build or Rebuild, and Roslyn compares declarations across projects and files, reporting cross-project duplicate methods (renamed locals/parameters normalized), exact classes (60+ syntax tokens), enums and constants. Existing per-project Roslyn analyzers keep running inside each project; individual project builds and IDE builds that bypass the solution targets are unchanged. The check runs once after command-line Build or Rebuild, reports both file locations, fails on new matches, and honors an optional baseline file that is never refreshed during the build.
+
+- Depends on: NuGet Microsoft.Build, Microsoft.Build.Locator, Microsoft.CodeAnalysis.CSharp; AnointedAutomation none
+- Namespaces: `AnointedAutomation.SolutionChecks`
+- Key types: `Program`, `Scanner`
+- Notes: The tool is invoked by `Directory.Solution.targets` through the `CheckSolutionDuplicates` target after `Build`/`Rebuild`, passing the solution path, configuration and baseline file. Methods require 60+ syntax tokens; classes, enums and const fields use exact tokens. Generated headers and files ending in `.g.cs`, `.generated.cs` or `.designer.cs` are skipped. Exit code 0 means clean, 1 means new duplicates. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SolutionChecks (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SolutionChecks/README.md)
+- Target: net10.0.
+
+```bash
+dotnet tool install -g AnointedAutomation.SolutionChecks
+aa-solution MySolution.sln Release
+```
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.0

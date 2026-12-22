@@ -1,5 +1,7 @@
 # AnointedAutomation.SolutionChecks
 
+Jesus is King ✝️
+
 AA0020 finds repeated C# declarations in different projects of a solution. The command uses the installed .NET 10 SDK to evaluate the MSBuild project graph and reads its C# Compile items. It only needs to run once per solution. Existing Roslyn rules continue to run inside each project.
 
 ## Build and run

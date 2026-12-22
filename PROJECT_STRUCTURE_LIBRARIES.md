@@ -909,6 +909,13 @@ Pure, in-memory form schemas and validation: define text, number, boolean, date 
 - Tests: `AnointedAutomation.Forms.Tests`.
 - README.md: usage and reference.
 
+### 56. AnointedAutomation.SolutionChecks v1.0.0 (`dotnet/AnointedAutomation.SolutionChecks/`)
+Standalone `aa-solution` dotnet tool: MSBuild evaluates the solution project graph once per command-line Build or Rebuild and Roslyn compares declarations across projects and files, reporting cross-project duplicate methods (renamed locals and parameters normalized), exact classes (60+ syntax tokens), enums and constants. Existing per-project analyzers stay in place; individual project and IDE builds that bypass the solution targets are unchanged.
+
+- Key types: `Program`, `Scanner`
+- Tests: `AnointedAutomation.SolutionChecks.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
