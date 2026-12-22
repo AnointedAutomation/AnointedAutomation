@@ -9,26 +9,27 @@ import {
   createWebHandlers,
   safeReturnTo,
 } from "../src/index.js";
-import { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, startFakeIdp } from "./helpers/fakeIdp.js";
+import { REDIRECT_URI } from "./helpers/fakeIdp.js";
 import { makeClient, rejectsWith } from "./helpers/client.js";
+import { useFakeIdp } from "./helpers/useFakeIdp.js";
 
 const SHOP_CALLBACK = "http://127.0.0.1:4001/auth/anointed/callback";
 const MART_ORIGINS = ["https://www.mart.club", "https://*.mart.club", "http://localhost:3000"];
 
+const provider = useFakeIdp();
 let idp;
 
 before(async () => {
-  idp = await startFakeIdp();
+  idp = await provider.start();
   idp.state.redirectUris.add(SHOP_CALLBACK);
 });
 
 after(async () => {
-  await idp.close();
+  await provider.close();
 });
 
 beforeEach(() => {
-  idp.state.claims = { email: "jane@example.com", email_verified: true, name: "Jane D", preferred_username: "janed" };
-  idp.state.tokenError = null;
+  provider.reset();
 });
 /**
  * @summary    A minimal node:http-style response that records headers.
