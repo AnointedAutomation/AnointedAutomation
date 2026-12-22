@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+using static AnointedAutomation.Shared.FieldMessages;
+
 namespace AnointedAutomation.Forms
 {
     /// <summary>
@@ -11,7 +13,6 @@ namespace AnointedAutomation.Forms
     /// </summary>
     public sealed class FormSchema
     {
-        private const string FieldPrefix = "Field '";
 
         private FormSchema(string formId, IReadOnlyList<FormField> fields)
         {

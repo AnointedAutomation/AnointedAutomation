@@ -6,7 +6,7 @@ AA0020 finds repeated C# declarations in different projects of a solution. The c
 
 ## Build and run
 
-From the repository root, build the scanner and check the repository baseline.
+From the repository root, build the scanner and check the solution.
 
 ```sh
 dotnet build dotnet/AnointedAutomation.SolutionChecks -c Release
@@ -22,15 +22,9 @@ The solution imports [Directory.Solution.targets](../Directory.Solution.targets)
 * The scanner compares different projects and different source files. It skips generated headers and files ending in .g.cs, .generated.cs or .designer.cs. It reads evaluated source items, excluding compiler-generated trees and items added only during build targets.
 * The check matches whole declarations. It does not prove semantic equivalence or detect arbitrary copied fragments. Each syntax tree is bound in isolation. Preprocessor symbols come from the evaluated DefineConstants property.
 
-## Existing duplicates
+## Enforcement
 
-The optional third argument names a baseline file. Without it, the tool reports every match. Standard error contains both locations and standard output contains one baseline entry per matching declaration. Exit code 0 means clean, 1 means new duplicates, and invalid invocation or scan failure returns a nonzero status.
-
-```sh
-dotnet dotnet/AnointedAutomation.SolutionChecks/bin/Release/net10.0/AnointedAutomation.SolutionChecks.dll dotnet/AnointedAutomation.sln Release > proposed-baseline.txt
-```
-
-Review matches before accepting exceptions. A baseline entry records a fingerprint, project, file and member. Moving lines leaves it valid. Adding another copy consumes a separate entry. Remove obsolete entries when consolidating shared code. The solution build never refreshes its own baseline.
+Every match emits an AA0020 error with both source locations. The scanner reports the number of duplicate declarations, returns 1 for duplicates and 0 for a clean scan. Invalid invocations and evaluation failures also return a nonzero status. There is no exception list. Move intentional shared code to one implementation, for example a linked source file under `dotnet/Shared` for independent packages.
 
 ## Test
 

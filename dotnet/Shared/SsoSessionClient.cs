@@ -1,0 +1,152 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using AnointedAutomation.Logging;
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+#if NETFRAMEWORK
+namespace AnointedAutomation.SSO.Owin
+#else
+namespace AnointedAutomation.SSO
+#endif
+{
+    public partial class AnointedSessionStatusClient
+    {
+        /// <summary>
+        /// Parses a session-status body case-insensitively (the API mixes <c>Data</c>/<c>Reason</c> with
+        /// <c>active</c>/<c>success</c>).
+        /// </summary>
+        /// <param name="body">The JSON body.</param>
+        /// <returns>Active or Ended, or Unknown when <c>success</c> is false.</returns>
+        /// <exception cref="AnointedSessionStatusException">The body is not the expected shape.</exception>
+        /// <exception cref="JsonException">The body is not JSON.</exception>
+        internal static AnointedSessionCheck ParseStatus(string body)
+        {
+            using (JsonDocument document = JsonDocument.Parse(body))
+            {
+                JsonElement root = document.RootElement;
+                if (root.ValueKind != JsonValueKind.Object)
+                {
+                    throw new AnointedSessionStatusException("session-status body is not a JSON object");
+                }
+                if (TryFind(root, "success", out JsonElement success) && success.ValueKind == JsonValueKind.False)
+                {
+                    return AnointedSessionCheck.Unknown("session-status answered success: false");
+                }
+                if (!TryFind(root, "data", out JsonElement data) || data.ValueKind != JsonValueKind.Object)
+                {
+                    throw new AnointedSessionStatusException("session-status body has no Data object");
+                }
+                return ReadStatus(data);
+            }
+        }
+
+        /// <summary>
+        /// Returns the cached machine token, or exchanges the API key for a new one when there is none, it is
+        /// near expiry, or the caller reports <paramref name="rejectedToken"/> was refused.
+        /// </summary>
+        /// <param name="rejectedToken">A token the API just refused with 401, or null.</param>
+        /// <param name="cancellationToken">The caller's token.</param>
+        /// <returns>A machine token.</returns>
+        private async Task<string> GetMachineTokenAsync(string? rejectedToken, CancellationToken cancellationToken)
+        {
+            await _cache.TokenGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                DateTimeOffset now = _timeProvider.GetUtcNow();
+                string? current = _cache.MachineToken;
+                bool refused = rejectedToken != null && string.Equals(current, rejectedToken, StringComparison.Ordinal);
+                if (current != null && now < _cache.MachineTokenRefreshAt && !refused)
+                {
+                    return current;
+                }
+                MachineToken exchanged = await ExchangeAsync(cancellationToken).ConfigureAwait(false);
+                _cache.MachineToken = exchanged.Token;
+                _cache.MachineTokenRefreshAt = exchanged.ExpiresAt - _options.TokenRefreshMargin;
+                return exchanged.Token;
+            }
+            finally
+            {
+                _cache.TokenGate.Release();
+            }
+        }
+
+        private static AnointedSessionCheck ReadStatus(JsonElement data)
+        {
+            if (!TryFind(data, "active", out JsonElement active) || (active.ValueKind != JsonValueKind.True && active.ValueKind != JsonValueKind.False))
+            {
+                throw new AnointedSessionStatusException("session-status Data.active is not a boolean");
+            }
+            string? reason = null;
+            if (TryFind(data, "reason", out JsonElement reasonElement) && reasonElement.ValueKind == JsonValueKind.String)
+            {
+                reason = reasonElement.GetString();
+            }
+            return active.ValueKind == JsonValueKind.True ? AnointedSessionCheck.Active(reason) : AnointedSessionCheck.Ended(reason);
+        }
+
+        /// <summary>Sends one session-status request with the per-request timeout.</summary>
+        /// <param name="userId">The user id.</param>
+        /// <param name="grant">The grant flag.</param>
+        /// <param name="token">The machine token.</param>
+        /// <param name="cancellationToken">The caller's token.</param>
+        /// <returns>The response (the caller disposes it).</returns>
+        private async Task<HttpResponseMessage> SendStatusAsync(string userId, bool grant, string token, CancellationToken cancellationToken)
+        {
+            string relative = AnointedAutomationDefaults.SessionStatusPath + "?userId=" + Uri.EscapeDataString(userId) + "&grant=" + (grant ? "true" : "false");
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, new Uri(_options.BaseAddress, relative)))
+            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                timeout.CancelAfter(_options.Timeout);
+                HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, timeout.Token).ConfigureAwait(false);
+                return response;
+            }
+        }
+
+        /// <summary>Finds a property by name, ignoring case.</summary>
+        /// <param name="element">The object to search.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="value">The value when found.</param>
+        /// <returns>True when found.</returns>
+        private static bool TryFind(JsonElement element, string name, out JsonElement value)
+        {
+            value = element.EnumerateObject()
+                .Where(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.Value)
+                .FirstOrDefault();
+            return value.ValueKind != JsonValueKind.Undefined;
+        }
+
+        /// <summary>A machine token and when it expires.</summary>
+        internal sealed class MachineToken
+        {
+            /// <summary>Creates the pair.</summary>
+            /// <param name="token">The bearer token.</param>
+            /// <param name="expiresAt">Its expiry.</param>
+            public MachineToken(string token, DateTimeOffset expiresAt)
+            {
+                Token = token;
+                ExpiresAt = expiresAt;
+            }
+
+            /// <summary>When the token expires.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public DateTimeOffset ExpiresAt { get; }
+
+            /// <summary>The bearer token.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string Token { get; }
+        }
+    }
+}

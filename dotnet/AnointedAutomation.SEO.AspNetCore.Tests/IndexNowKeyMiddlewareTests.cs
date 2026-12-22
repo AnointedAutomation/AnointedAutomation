@@ -9,11 +9,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
+using static AnointedAutomation.Shared.TestKey;
+
 namespace AnointedAutomation.SEO.AspNetCore.Tests
 {
     public sealed class IndexNowKeyMiddlewareTests
     {
-        private const string Key = "0123456789abcdef0123456789abcdef";
 
         [Fact]
         public void AnInvalidKeyIsRejectedAtStartup()

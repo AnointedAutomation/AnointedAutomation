@@ -12,6 +12,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Formatting;
 using Microsoft.CodeAnalysis.Simplification;
 
+using static AnointedAutomation.Shared.SymbolTypes;
+
 namespace AnointedAutomation.Analyzers.CodeFixes
 {
     /// <summary>
@@ -109,25 +111,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                     return TypeOfDesignation(model, pattern.Designation);
                 case VarPatternSyntax varPattern:
                     return TypeOfDesignation(model, varPattern.Designation);
-                default:
-                    return null;
-            }
-        }
-
-        private static ITypeSymbol? TypeOf(ISymbol? symbol)
-        {
-            switch (symbol)
-            {
-                case ILocalSymbol local:
-                    return local.Type;
-                case IFieldSymbol field:
-                    return field.Type;
-                case IPropertySymbol property:
-                    return property.Type;
-                case IParameterSymbol parameter:
-                    return parameter.Type;
-                case IEventSymbol eventSymbol:
-                    return eventSymbol.Type;
                 default:
                     return null;
             }

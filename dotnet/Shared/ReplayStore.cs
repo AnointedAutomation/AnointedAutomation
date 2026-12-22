@@ -1,0 +1,39 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+#if NETFRAMEWORK
+namespace AnointedAutomation.SSO.Owin
+#else
+namespace AnointedAutomation.SSO
+#endif
+{
+    public partial class InMemoryAnointedLogoutReplayStore
+    {
+        /// <summary>Records a jti atomically, replacing an entry that has already expired.</summary>
+        /// <param name="jti">The token id.</param>
+        /// <param name="rememberUntil">When the entry may be forgotten.</param>
+        /// <param name="cancellationToken">Unused; the store is synchronous.</param>
+        /// <returns>True when the jti was new or expired; false when it is still remembered.</returns>
+        public Task<bool> TryAddAsync(string jti, DateTimeOffset rememberUntil, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(jti))
+            {
+                throw new ArgumentException("A jti is required.", nameof(jti));
+            }
+            DateTimeOffset now = _timeProvider.GetUtcNow();
+            Prune(now);
+            if (_seen.TryAdd(jti, rememberUntil))
+            {
+                return Task.FromResult(true);
+            }
+            if (_seen.TryGetValue(jti, out DateTimeOffset existing) && existing <= now && _seen.TryUpdate(jti, rememberUntil, existing))
+            {
+                return Task.FromResult(true);
+            }
+            return Task.FromResult(false);
+        }
+    }
+}

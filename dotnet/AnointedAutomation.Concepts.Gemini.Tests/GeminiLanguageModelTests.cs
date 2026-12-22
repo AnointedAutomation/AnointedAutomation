@@ -17,7 +17,7 @@ using Xunit;
 
 namespace AnointedAutomation.Concepts.Gemini.Tests
 {
-    public class GeminiLanguageModelTests
+    public partial class GeminiLanguageModelTests
     {
 
         /// <summary>
@@ -282,42 +282,6 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
             Assert.Equal(2, handler.Requests.Count);
             Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.ExceptionType != null && e.Message != null && e.Message.Contains("429", StringComparison.Ordinal));
             AssertKeyNeverLogged(logger);
-        }
-
-        /// <summary>
-        /// Proves the sent core schema keeps the structural keywords and drops only the unsupported bounds.
-        /// </summary>
-        [Fact]
-        public void ReplySchema_DropsOnlyUnsupportedKeywords()
-        {
-            string schema = ReplySchemaFormat.Create();
-            using (JsonDocument parsed = JsonDocument.Parse(schema))
-            {
-                JsonElement root = parsed.RootElement;
-                foreach (string keyword in ReplySchemaFormat.UnsupportedKeywords)
-                {
-                    Assert.DoesNotContain("\"" + keyword + "\"", schema, StringComparison.Ordinal);
-                }
-
-                Assert.Equal("object", root.GetProperty("type").GetString());
-                Assert.False(root.GetProperty("additionalProperties").GetBoolean());
-                Assert.Equal(7, root.GetProperty("required").GetArrayLength());
-                Assert.True(root.TryGetProperty("$defs", out JsonElement _));
-            }
-        }
-
-        /// <summary>
-        /// Proves the Retry-After reader accepts a delta and an HTTP date, and never returns a negative wait.
-        /// </summary>
-        [Fact]
-        public void RetryAfter_ReadsDeltaAndDate_AndNeverGoesNegative()
-        {
-            DateTimeOffset now = new DateTimeOffset(2026, 11, 12, 12, 0, 0, TimeSpan.Zero);
-
-            Assert.Null(RetryAfterRecorder.Read(null, now));
-            Assert.Equal(TimeSpan.FromSeconds(7), RetryAfterRecorder.Read(new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(7)), now));
-            Assert.Equal(TimeSpan.FromSeconds(5), RetryAfterRecorder.Read(new System.Net.Http.Headers.RetryConditionHeaderValue(now.AddSeconds(5)), now));
-            Assert.Equal(TimeSpan.Zero, RetryAfterRecorder.Read(new System.Net.Http.Headers.RetryConditionHeaderValue(now.AddSeconds(-5)), now));
         }
 
         /// <summary>

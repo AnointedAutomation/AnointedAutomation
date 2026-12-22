@@ -8,6 +8,8 @@ using AnointedAutomation.GrantKit.Profile;
 using AnointedAutomation.GrantKit.Templates;
 using AnointedAutomation.GrantKit.Trimming;
 
+using static AnointedAutomation.Shared.FieldMessages;
+
 namespace AnointedAutomation.GrantKit.Mapping
 {
     /// <summary>
@@ -17,7 +19,6 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public sealed partial class ReportMapper
     {
-        private const string FieldPrefix = "Field '";
 
         private const string ProfilePrefix = "profile.";
 

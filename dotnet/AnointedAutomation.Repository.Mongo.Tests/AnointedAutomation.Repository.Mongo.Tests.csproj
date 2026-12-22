@@ -33,4 +33,7 @@
     <ProjectReference Include="..\AnointedAutomation.Objects\AnointedAutomation.Objects.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/Decimal128Tests.cs" Link="Shared/Decimal128Tests.cs" />
+  </ItemGroup>
 </Project>

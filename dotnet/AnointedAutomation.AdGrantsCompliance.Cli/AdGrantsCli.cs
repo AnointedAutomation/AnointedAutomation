@@ -44,7 +44,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
     /// writes the report as text, Markdown, JSON or SARIF. Exit codes: 0 the gate passed, 1 findings at or above
     /// <c>--fail-on</c>, 2 invalid arguments or a file that cannot be read.
     /// </summary>
-    internal static class AdGrantsCli
+    internal static partial class AdGrantsCli
     {
         /// <summary>The exit code of a folder that passes the gate.</summary>
         internal const int Clean = 0;
@@ -78,9 +78,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
             "\n" +
             "Exit codes: 0 pass, 1 findings at or above the threshold, 2 invalid arguments, an\n" +
             "unreadable file or an export that cannot be read.\n";
-
-        /// <summary>The exit code of invalid arguments or a file that cannot be read.</summary>
-        internal const int UsageError = 2;
 
         /// <summary>The reports the tool reads, in the order it reads them.</summary>
         private static readonly ReportType[] ReportOrder =

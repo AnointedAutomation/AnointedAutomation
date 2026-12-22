@@ -7,6 +7,7 @@ using System.Text.Json;
 using AnointedAutomation.GrantKit.Bank;
 using AnointedAutomation.GrantKit.Templates;
 using AnointedAutomation.GrantKit.Trimming;
+using static AnointedAutomation.Shared.FieldMessages;
 
 namespace AnointedAutomation.GrantKit.Mapping
 {

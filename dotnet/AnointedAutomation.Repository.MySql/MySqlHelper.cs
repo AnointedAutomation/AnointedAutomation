@@ -19,10 +19,8 @@ namespace AnointedAutomation.Repository.MySql
     /// Helper class for MySQL operations using Entity Framework Core.
     /// Provides generic CRUD operations and connection management.
     /// </summary>
-    public class MySqlHelper : IMySqlHelper
+    public partial class MySqlHelper : IMySqlHelper
     {
-        /// <summary>The most log messages kept in the in-memory buffer; older ones are dropped first.</summary>
-        public const int MaxBufferedLogs = 1000;
 
         private static readonly ConcurrentQueue<LogMessage> mysqlLogs = new ConcurrentQueue<LogMessage>();
 

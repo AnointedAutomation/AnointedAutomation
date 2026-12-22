@@ -38,9 +38,6 @@ class SolutionChecks(unittest.TestCase):
             self.root = root = Path(temp)
             shutil.copytree(DOTNET / TOOL, root / TOOL)
             shutil.copy(DOTNET / "Directory.Solution.targets", root)
-            (root / "quality").mkdir()
-            baseline = root / "quality/solution-duplicates.txt"
-            baseline.touch()
             (root / "Test.slnx").write_text(
                 '<Solution><Project Path="A/A.csproj"/><Project Path="B/B.csproj"/></Solution>')
             (root / "Shared.cs").write_text("class Shared {" + BODY.replace("500", "600") + "}")
@@ -66,9 +63,10 @@ class SolutionChecks(unittest.TestCase):
             result = subprocess.run(["dotnet", exe, "Test.slnx", "Release"], cwd=root,
                                     capture_output=True, text=True, check=False, timeout=60)
             self.assertEqual(result.returncode, 1, result.stderr)
-            baseline.write_text(result.stdout)
-            accepted = self.run_build()
-            self.assertEqual(accepted.returncode, 0, accepted.stdout)
+            other.write_text("class Other {}")
+            fixed = self.run_build()
+            self.assertEqual(fixed.returncode, 0, fixed.stdout)
+            self.assertIn("AA0020 duplicate declarations: 0", fixed.stdout)
             other.write_text(other.read_text() + "\nenum Colors { Red, Blue }")
             with (root / "A/First.cs").open("a") as source:
                 source.write("\nenum Colors { Red, Blue }")

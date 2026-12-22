@@ -103,17 +103,12 @@ namespace AnointedAutomation.Deliverability.Cli
     /// <see cref="IDnsResolver"/> and prints the findings as readable text or JSON. Kept out of <see cref="Program"/> so
     /// tests can drive it with a fake resolver, a stdin string and captured writers.
     /// </summary>
-    internal static class DeliverabilityCli
+    internal static partial class DeliverabilityCli
     {
 
         private const string CommandRequired = "A command is required.";
         private const string DefaultFix = "Follow the linked document and run the check again.";
         private const int ErrorPenalty = 20;
-
-        /// <summary>The exit code of a check that failed.</summary>
-        internal const int Failed = 1;
-        /// <summary>The exit code of a check that passed.</summary>
-        internal const int Passed = 0;
 
         private const int StartScore = 100;
 
@@ -153,9 +148,6 @@ namespace AnointedAutomation.Deliverability.Cli
               2  the arguments were invalid
 
             """;
-
-        /// <summary>The exit code of an invalid command line.</summary>
-        internal const int UsageError = 2;
         private const int WarningPenalty = 5;
 
         private static readonly Dictionary<string, string> Fixes = new Dictionary<string, string>(StringComparer.Ordinal)

@@ -51,4 +51,15 @@
   <ItemGroup>
     <EmbeddedResource Include="../Shared/SignInValues.resx" Link="SignInValues.resx" LogicalName="SignInValues.resources" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/AnointedClaims.cs" Link="Shared/AnointedClaims.cs" />
+    <Compile Include="../Shared/LogoutValidation.cs" Link="Shared/LogoutValidation.cs" />
+    <Compile Include="../Shared/ReplayStore.cs" Link="Shared/ReplayStore.cs" />
+    <Compile Include="../Shared/SsoConfiguration.cs" Link="Shared/SsoConfiguration.cs" />
+    <Compile Include="../Shared/SsoDefaults.cs" Link="Shared/SsoDefaults.cs" />
+    <Compile Include="../Shared/SsoLogoutClaims.cs" Link="Shared/SsoLogoutClaims.cs" />
+    <Compile Include="../Shared/SsoScopes.cs" Link="Shared/SsoScopes.cs" />
+    <Compile Include="../Shared/SsoSessionClient.cs" Link="Shared/SsoSessionClient.cs" />
+    <Compile Include="../Shared/SsoSessionOutcome.cs" Link="Shared/SsoSessionOutcome.cs" />
+  </ItemGroup>
 </Project>

@@ -14,7 +14,7 @@ namespace AnointedAutomation.Concepts.Anthropic
     /// format. Structured outputs do not accept numeric or string length bounds, so those keywords are removed here;
     /// the core <see cref="InterpretationParser"/> still enforces them on the reply.
     /// </summary>
-    internal static class ReplySchemaFormat
+    internal static partial class ReplySchemaFormat
     {
         internal static readonly string[] UnsupportedKeywords = { "minimum", "maximum", "minLength" };
 
@@ -41,34 +41,6 @@ namespace AnointedAutomation.Concepts.Anthropic
             }
 
             return schema;
-        }
-
-        private static void Strip(JsonNode node)
-        {
-            JsonObject? obj = node as JsonObject;
-            if (obj != null)
-            {
-                foreach (string keyword in UnsupportedKeywords)
-                {
-                    obj.Remove(keyword);
-                }
-
-                foreach (JsonNode child in obj.Select(p => p.Value).OfType<JsonNode>().ToList())
-                {
-                    Strip(child);
-                }
-
-                return;
-            }
-
-            JsonArray? array = node as JsonArray;
-            if (array != null)
-            {
-                foreach (JsonNode child in array.OfType<JsonNode>().ToList())
-                {
-                    Strip(child);
-                }
-            }
         }
     }
 }

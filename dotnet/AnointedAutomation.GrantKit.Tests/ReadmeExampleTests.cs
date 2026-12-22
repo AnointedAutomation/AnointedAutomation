@@ -16,10 +16,8 @@ namespace AnointedAutomation.GrantKit.Tests
     /// shows is the bytes the renderer writes, the Candid statement and both Candid links are present, the second line
     /// is the faith line, and the package is in all three llms files at the version its project file declares.
     /// </summary>
-    public sealed class ReadmeExampleTests
+    public sealed partial class ReadmeExampleTests
     {
-
-        private const string FaithLine = "Jesus is King ✝️";
 
         private const string MarkdownFence = "```markdown\n";
 
@@ -151,24 +149,6 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.StartsWith("# ", lines[0]);
             Assert.True(lines.Length > 1);
             Assert.Equal(FaithLine, lines[1].TrimEnd('\r'));
-        }
-
-        private static string RepositoryRoot()
-        {
-            string path = AppContext.BaseDirectory;
-            while (!File.Exists(Path.Combine(path, "llms.json")))
-            {
-                DirectoryInfo? parent = Directory.GetParent(path);
-                if (parent == null)
-                {
-                    throw new InvalidOperationException(
-                        "No llms.json above " + AppContext.BaseDirectory + ", so the repository root was not found.");
-                }
-
-                path = parent.FullName;
-            }
-
-            return path;
         }
 
         /// <summary>

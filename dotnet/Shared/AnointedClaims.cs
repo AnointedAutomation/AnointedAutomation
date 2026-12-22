@@ -1,10 +1,13 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-// Edited by Takeria Thompson
 using System;
 using System.Security.Claims;
 
+#if NETFRAMEWORK
 namespace AnointedAutomation.SSO.Owin
+#else
+namespace AnointedAutomation.SSO
+#endif
 {
     /// <summary>
     /// Claim names Anointed Automation issues and helpers to read them. The middleware keeps the raw OIDC claim

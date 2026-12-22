@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using AnointedAutomation.GrantKit.Mapping;
 
+using static AnointedAutomation.Shared.FieldMessages;
+
 namespace AnointedAutomation.GrantKit.Templates
 {
     /// <summary>
@@ -13,7 +15,6 @@ namespace AnointedAutomation.GrantKit.Templates
     /// </summary>
     internal static class TemplateBuilder
     {
-        private const string FieldPrefix = "Field '";
 
         private static readonly string[] FieldKeys =
         {

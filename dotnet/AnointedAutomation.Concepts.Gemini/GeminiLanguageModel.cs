@@ -23,11 +23,8 @@ namespace AnointedAutomation.Concepts.Gemini
     /// <see cref="GeminiConfigurationException"/> at once. Answers are not cached here: HybridReasoner caches by
     /// prompt and model. The API key is never logged.
     /// </summary>
-    public sealed class GeminiLanguageModel : IStructuredLanguageModel
+    public sealed partial class GeminiLanguageModel : IStructuredLanguageModel
     {
-        internal const string SystemInstruction =
-            "You answer for the AnointedAutomation.Concepts reasoning engine. Reply with exactly one JSON object that matches "
-            + "the JSON schema in the user's message, answering every field in this single reply. No prose, no code fences.";
 
         private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
         private readonly int maxAttempts;
@@ -84,17 +81,6 @@ namespace AnointedAutomation.Concepts.Gemini
         public Task<string> Complete(string prompt, CancellationToken ct)
         {
             return CompleteWith(prompt, replySchema, ct);
-        }
-
-        /// <inheritdoc />
-        public Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
-        {
-            if (string.IsNullOrWhiteSpace(replySchema))
-            {
-                throw new ArgumentException("The reply schema is empty.", nameof(replySchema));
-            }
-
-            return CompleteWith(prompt, schemas.GetOrAdd(replySchema, ReplySchemaFormat.Create), ct);
         }
 
         private async Task<string> CompleteWith(string prompt, string schemaText, CancellationToken ct)

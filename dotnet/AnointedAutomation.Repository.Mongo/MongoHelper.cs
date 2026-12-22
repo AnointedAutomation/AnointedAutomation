@@ -23,10 +23,8 @@ namespace AnointedAutomation.Repository.Mongo
     /// <summary>
     /// Helper class for MongoDB operations. Set the MongoDB Instance before using this class.
     /// </summary>
-    public class MongoHelper : IMongoHelper
+    public partial class MongoHelper : IMongoHelper
     {
-        /// <summary>The most log messages kept in the in-memory buffer; older ones are dropped first.</summary>
-        public const int MaxBufferedLogs = 1000;
 
         /// <summary>The most write models sent in one bulk write round trip by <see cref="BulkWriteAsync{T}"/>.</summary>
         public const int MaxBulkWriteBatch = 1000;

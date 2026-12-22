@@ -55,10 +55,8 @@ namespace AnointedAutomation.SEO.Cli
     /// with <see cref="SeoAudit"/>, and prints the scored report as readable text or JSON. Kept out of <see cref="Program"/>
     /// so tests can drive it with a stub handler and captured writers.
     /// </summary>
-    internal static class SeoCli
+    internal static partial class SeoCli
     {
-        internal const int Failed = 1;
-        internal const int Passed = 0;
 
         internal const string Usage =
             """
@@ -99,7 +97,6 @@ namespace AnointedAutomation.SEO.Cli
               2  the arguments were invalid
 
             """;
-        internal const int UsageError = 2;
 
         /// <summary>Parses the command line.</summary>
         /// <param name="args">The command line, without the executable name.</param>

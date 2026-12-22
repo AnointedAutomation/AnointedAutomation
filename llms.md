@@ -1394,7 +1394,7 @@ Standalone `aa-solution` dotnet tool for solution-wide duplicate detection. MSBu
 - Depends on: NuGet Microsoft.Build, Microsoft.Build.Locator, Microsoft.CodeAnalysis.CSharp; AnointedAutomation none
 - Namespaces: `AnointedAutomation.SolutionChecks`
 - Key types: `Program`, `Scanner`
-- Notes: The tool is invoked by `Directory.Solution.targets` through the `CheckSolutionDuplicates` target after `Build`/`Rebuild`, passing the solution path, configuration and baseline file. Methods require 60+ syntax tokens; classes, enums and const fields use exact tokens. Generated headers and files ending in `.g.cs`, `.generated.cs` or `.designer.cs` are skipped. Exit code 0 means clean, 1 means new duplicates. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SolutionChecks (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SolutionChecks/README.md)
+- Notes: The tool is invoked by `Directory.Solution.targets` through the `CheckSolutionDuplicates` target after `Build`/`Rebuild`, passing the solution path and configuration. Methods and classes require 60+ syntax tokens. Classes, enums and const fields use exact tokens. Generated headers and files ending in `.g.cs`, `.generated.cs` or `.designer.cs` are skipped. Exit code 0 means clean, 1 means duplicates. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SolutionChecks (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SolutionChecks/README.md)
 - Target: net10.0.
 
 ```bash

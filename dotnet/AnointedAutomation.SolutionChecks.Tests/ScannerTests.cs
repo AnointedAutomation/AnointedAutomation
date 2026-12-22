@@ -12,7 +12,7 @@ namespace AnointedAutomation.SolutionChecks.Tests;
 public sealed class ScannerTests
 {
     [Fact]
-    public void BaselineSuppressesReportedDuplicates()
+    public void RepeatedScansStillReportDuplicates()
     {
         string method = """
             int Compute(int start) {
@@ -28,12 +28,12 @@ public sealed class ScannerTests
         (string root, string solution) = CreateSolution(new[] { ("A", method), ("B", method) });
         try
         {
-            int first = RunAndCapture(solution, "Release", Array.Empty<string>(), out string stdout, out _);
+            int first = RunAndCapture(solution, "Release", out string stdout, out _);
             Assert.Equal(1, first);
 
-            string[] baseline = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            int second = RunAndCapture(solution, "Release", baseline, out _, out _);
-            Assert.Equal(0, second);
+            Assert.Contains("AA0020 duplicate declarations: 2", stdout);
+            int second = RunAndCapture(solution, "Release", out _, out _);
+            Assert.Equal(1, second);
         }
         finally
         {
@@ -67,7 +67,7 @@ public sealed class ScannerTests
         (string root, string solution) = CreateSolution(new[] { ("A", method), ("B", different) });
         try
         {
-            int failures = RunAndCapture(solution, "Release", Array.Empty<string>(), out _, out _);
+            int failures = RunAndCapture(solution, "Release", out _, out _);
             Assert.Equal(0, failures);
         }
         finally
@@ -125,7 +125,7 @@ Global
     {00000000-0000-0000-0000-000000000001}.Release|Any CPU.Build.0 = Release|Any CPU
   EndGlobalSection
 EndGlobal");
-        int failures = RunAndCapture(Path.Combine(root, "Test.sln"), "Release", Array.Empty<string>(), out _, out _);
+        int failures = RunAndCapture(Path.Combine(root, "Test.sln"), "Release", out _, out _);
         Assert.Equal(0, failures);
         }
         finally
@@ -162,7 +162,7 @@ EndGlobal");
         (string root, string solution) = CreateSolution(new[] { ("A", method), ("B", renamed) });
         try
         {
-            int failures = RunAndCapture(solution, "Release", Array.Empty<string>(), out _, out _);
+            int failures = RunAndCapture(solution, "Release", out _, out _);
             Assert.Equal(1, failures);
         }
         finally
@@ -211,7 +211,7 @@ EndGlobal");
         return (root, solution);
     }
 
-    private static int RunAndCapture(string solution, string configuration, string[] baseline, out string stdout, out string stderr)
+    private static int RunAndCapture(string solution, string configuration, out string stdout, out string stderr)
     {
         StringWriter outWriter = new();
         StringWriter errWriter = new();
@@ -221,7 +221,7 @@ EndGlobal");
         Console.SetError(errWriter);
         try
         {
-            int result = Scanner.Run(solution, configuration, baseline);
+            int result = Scanner.Run(solution, configuration);
             stdout = outWriter.ToString();
             stderr = errWriter.ToString();
             return result;

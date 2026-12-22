@@ -36,4 +36,7 @@
     <InternalsVisibleTo Include="AnointedAutomation.Repository.MySql.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/LogBufferLimit.cs" Link="Shared/LogBufferLimit.cs" />
+  </ItemGroup>
 </Project>

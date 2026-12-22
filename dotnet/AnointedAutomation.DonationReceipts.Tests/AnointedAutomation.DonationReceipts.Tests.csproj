@@ -34,4 +34,7 @@
     <None Update="Fixtures/**/*.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/TextOccurrences.cs" Link="Shared/TextOccurrences.cs" />
+  </ItemGroup>
 </Project>

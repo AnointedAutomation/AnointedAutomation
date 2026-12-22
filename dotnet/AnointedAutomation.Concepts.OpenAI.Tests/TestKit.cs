@@ -12,15 +12,9 @@ using AnointedAutomation.Concepts.Reasoning;
 
 namespace AnointedAutomation.Concepts.OpenAI.Tests
 {
-    internal static class TestKit
+    internal static partial class TestKit
     {
         public const string ApiKey = "sk-openai-test-key-never-logged";
-        public const string ModelId = "test-model";
-
-        public const string ValidReply =
-            "{\"classification\":[{\"kind\":\"Sin\",\"id\":\"Abortion\"}],\"truth\":\"true\",\"confidence\":0.9,"
-            + "\"explanation\":\"Taking an unborn life sheds innocent blood, which God's love forbids.\","
-            + "\"scripture\":[\"Jeremiah 1:5\"],\"sinIds\":[\"Abortion\"],\"assertions\":[]}";
 
         public static Query AbortionViolatesLove()
         {
@@ -98,54 +92,6 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/json"),
             };
-        }
-    }
-
-    /// <summary>
-    /// Replays recorded responses in order and records every request. Never touches the network; an unexpected
-    /// extra call fails the test.
-    /// </summary>
-    internal sealed class RecordedHandler : HttpMessageHandler
-    {
-        private readonly Queue<Func<CancellationToken, Task<HttpResponseMessage>>> responses = new Queue<Func<CancellationToken, Task<HttpResponseMessage>>>();
-
-        public RecordedHandler(params Func<HttpResponseMessage>[] responses)
-        {
-            foreach (Func<HttpResponseMessage> response in responses)
-            {
-                this.responses.Enqueue(_ => Task.FromResult(response()));
-            }
-        }
-
-        public List<string> Bodies { get; } = new List<string>();
-
-        public List<HttpRequestMessage> Requests { get; } = new List<HttpRequestMessage>();
-
-        /// <summary>
-        /// A handler whose steps may throw or wait (for network failures and timeouts).
-        /// </summary>
-        public static RecordedHandler Steps(params Func<CancellationToken, Task<HttpResponseMessage>>[] steps)
-        {
-            RecordedHandler handler = new RecordedHandler();
-            foreach (Func<CancellationToken, Task<HttpResponseMessage>> step in steps)
-            {
-                handler.responses.Enqueue(step);
-            }
-
-            return handler;
-        }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Requests.Add(request);
-            HttpContent content = request.Content ?? throw new InvalidOperationException("The adapter sent a request without a body.");
-            Bodies.Add(await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
-            if (responses.Count == 0)
-            {
-                throw new InvalidOperationException("No recorded response left: the adapter made an unexpected call.");
-            }
-
-            return await responses.Dequeue()(cancellationToken).ConfigureAwait(false);
         }
     }
 }

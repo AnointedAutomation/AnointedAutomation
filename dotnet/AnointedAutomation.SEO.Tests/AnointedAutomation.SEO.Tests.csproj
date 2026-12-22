@@ -34,4 +34,8 @@
     <None Include="WellKnownGolden\*" Link="WellKnownGolden\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/SeoFixture.cs" Link="Shared/SeoFixture.cs" />
+    <Compile Include="../Shared/TestKey.cs" Link="Shared/TestKey.cs" />
+  </ItemGroup>
 </Project>

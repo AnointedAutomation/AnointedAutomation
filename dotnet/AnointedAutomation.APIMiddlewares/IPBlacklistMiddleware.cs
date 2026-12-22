@@ -19,10 +19,8 @@ namespace AnointedAutomation.APIMiddleware
     /// <summary>
     /// Middleware for blocking blacklisted IP addresses from accessing the API.
     /// </summary>
-    public class IPBlacklistMiddleware
+    public partial class IPBlacklistMiddleware
     {
-        /// <summary>The most log messages kept in the in-memory buffer; older ones are dropped first.</summary>
-        public const int MaxBufferedLogs = 1000;
 
         /// <summary>The <see cref="HttpContext.Items"/> key set when this library middleware answered 403 itself, so a tracker upstream does not count its own block as a failed attempt.</summary>
         internal const string SelfProducedForbiddenKey = "AnointedAutomation.APIMiddleware.SelfProduced403";

@@ -28,4 +28,7 @@
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/SeoFixture.cs" Link="Shared/SeoFixture.cs" />
+  </ItemGroup>
 </Project>

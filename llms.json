@@ -2246,7 +2246,7 @@
         "Program",
         "Scanner"
       ],
-      "notes": "The tool runs the AA0020 gate once per command-line solution Build or Rebuild through Directory.Solution.targets, passing the solution path, configuration and baseline file. Methods require 60+ syntax tokens; classes, enums and const fields use exact tokens. Generated headers and files ending in .g.cs, .generated.cs or .designer.cs are skipped. Exit code 0 means clean, 1 means new duplicates, and the baseline file is never refreshed during the build."
+      "notes": "The tool runs the AA0020 gate once per command-line solution Build or Rebuild through Directory.Solution.targets, passing the solution path and configuration. Methods and classes require 60+ syntax tokens. Classes, enums and const fields use exact tokens. Generated headers and files ending in .g.cs, .generated.cs or .designer.cs are skipped. Exit code 0 means clean, 1 means duplicates."
     }
   ],
   "support": {

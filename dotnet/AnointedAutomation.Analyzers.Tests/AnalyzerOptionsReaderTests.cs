@@ -9,6 +9,8 @@ using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 using Xunit;
 
+using static AnointedAutomation.Shared.AnalyzerPropertyKeys;
+
 namespace AnointedAutomation.Analyzers.Tests
 {
     /// <summary>
@@ -17,7 +19,6 @@ namespace AnointedAutomation.Analyzers.Tests
     /// </summary>
     public class AnalyzerOptionsReaderTests
     {
-        private const string IsTestProjectKey = "build_property.IsTestProject";
         private const string Key = "anointed_automation.sample";
 
         /// <summary>

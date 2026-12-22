@@ -4,6 +4,8 @@ using System;
 using AnointedAutomation.A11yAudit;
 using Xunit;
 
+using static AnointedAutomation.Shared.TextOccurrences;
+
 namespace AnointedAutomation.A11yAudit.Tests
 {
     /// <summary>
@@ -21,9 +23,9 @@ namespace AnointedAutomation.A11yAudit.Tests
         {
             A11yReport report = A11yReportBuilder.Build(ReportTestSites.EachImpact(), ReportTestSites.GeneratedOn);
 
-            int html = Count(A11yReportRenderer.ToHtml(report), "How to fix:");
-            int markdown = Count(A11yReportRenderer.ToMarkdown(report), "How to fix:");
-            int text = Count(A11yReportRenderer.ToText(report), "How to fix:");
+            int html = CountOf(A11yReportRenderer.ToHtml(report), "How to fix:");
+            int markdown = CountOf(A11yReportRenderer.ToMarkdown(report), "How to fix:");
+            int text = CountOf(A11yReportRenderer.ToText(report), "How to fix:");
 
             Assert.Equal(4, html);
             Assert.Equal(html, markdown);
@@ -101,23 +103,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal("Where: Give", report.Pages[0].Items[0].Where);
             Assert.Equal("Where: Our team", report.Pages[0].Items[1].Where);
             Assert.Equal("Where: <input type=\"email\" name=\"email\">", report.Pages[0].Items[2].Where);
-        }
-
-        /// <summary>Counts the non-overlapping occurrences of a text.</summary>
-        /// <param name="text">The text to search.</param>
-        /// <param name="value">The value to count.</param>
-        /// <returns>The number of occurrences.</returns>
-        private static int Count(string text, string value)
-        {
-            int count = 0;
-            int index = text.IndexOf(value, StringComparison.Ordinal);
-            while (index >= 0)
-            {
-                count++;
-                index = text.IndexOf(value, index + value.Length, StringComparison.Ordinal);
-            }
-
-            return count;
         }
     }
 }

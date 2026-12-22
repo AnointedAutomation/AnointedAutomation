@@ -60,4 +60,8 @@
     <None Include="..\AnointedAutomation.Analyzers.CodeFixes\bin\$(Configuration)\netstandard2.0\AnointedAutomation.Analyzers.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/AnalyzerPropertyKeys.cs" Link="Shared/AnalyzerPropertyKeys.cs" />
+    <Compile Include="../Shared/SymbolTypes.cs" Link="Shared/SymbolTypes.cs" />
+  </ItemGroup>
 </Project>

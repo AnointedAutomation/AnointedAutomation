@@ -37,4 +37,11 @@
     <InternalsVisibleTo Include="AnointedAutomation.Deliverability.Cli.Tests" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);AA_DELIVERABILITY_CLI</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/CliResult.cs" Link="Shared/CliResult.cs" />
+    <Compile Include="../Shared/CliUsage.cs" Link="Shared/CliUsage.cs" />
+  </ItemGroup>
 </Project>

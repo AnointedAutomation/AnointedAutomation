@@ -30,4 +30,11 @@
     <ProjectReference Include="..\AnointedAutomation.Concepts.Anthropic\AnointedAutomation.Concepts.Anthropic.csproj" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);AA_ANTHROPIC</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/ProviderTestKit.cs" Link="Shared/ProviderTestKit.cs" />
+    <Compile Include="../Shared/RetryAfterTests.cs" Link="Shared/RetryAfterTests.cs" />
+  </ItemGroup>
 </Project>

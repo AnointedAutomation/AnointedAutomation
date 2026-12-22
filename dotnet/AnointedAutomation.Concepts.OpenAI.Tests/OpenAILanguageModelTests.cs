@@ -18,7 +18,7 @@ using Xunit;
 
 namespace AnointedAutomation.Concepts.OpenAI.Tests
 {
-    public class OpenAILanguageModelTests
+    public partial class OpenAILanguageModelTests
     {
 
         /// <summary>
@@ -336,33 +336,6 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             foreach (LogMessage log in logger.Entries)
             {
                 Assert.DoesNotContain("secret-refusal-text", log.Message, StringComparison.Ordinal);
-            }
-        }
-
-        /// <summary>
-        /// Proves that only the numeric and length bound keywords are stripped from the core reply schema.
-        /// </summary>
-        [Fact]
-        public void ReplySchema_DropsOnlyUnsupportedKeywords()
-        {
-            // Arrange
-            string json = ReplySchemaFormat.Create();
-
-            // Act
-            using (JsonDocument parsed = JsonDocument.Parse(json))
-            {
-                JsonElement schema = parsed.RootElement;
-
-                // Assert
-                foreach (string keyword in ReplySchemaFormat.UnsupportedKeywords)
-                {
-                    Assert.DoesNotContain("\"" + keyword + "\"", json, StringComparison.Ordinal);
-                }
-
-                Assert.Equal("object", schema.GetProperty("type").GetString());
-                Assert.False(schema.GetProperty("additionalProperties").GetBoolean());
-                Assert.Equal(7, schema.GetProperty("required").GetArrayLength());
-                Assert.True(schema.TryGetProperty("$defs", out JsonElement _));
             }
         }
 

@@ -11,12 +11,8 @@ namespace AnointedAutomation.Concepts.Anthropic
     /// there are no defaults and no fallback model. Keep the API key in a secret store or environment
     /// configuration, never in source control.
     /// </summary>
-    public sealed class AnthropicLanguageModelOptions
+    public sealed partial class AnthropicLanguageModelOptions
     {
-        /// <summary>
-        /// The upper bound for <see cref="MaxAttempts"/>, so a typo cannot turn into an unbounded retry loop.
-        /// </summary>
-        public const int MaxAttemptsLimit = 10;
 
         /// <summary>
         /// The Anthropic API key. Required. Never logged.
@@ -66,46 +62,6 @@ namespace AnointedAutomation.Concepts.Anthropic
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public int TimeoutSeconds { get; set; }
-
-        /// <summary>
-        /// Lists every missing or invalid setting. Empty when the options are usable. Never includes the key's value.
-        /// </summary>
-        /// <returns>The problems found.</returns>
-        public IReadOnlyList<string> Problems()
-        {
-            List<string> problems = new List<string>();
-            if (string.IsNullOrWhiteSpace(ApiKey))
-            {
-                problems.Add("ApiKey is required");
-            }
-
-            if (string.IsNullOrWhiteSpace(Model))
-            {
-                problems.Add("Model is required");
-            }
-
-            if (MaxTokens <= 0)
-            {
-                problems.Add("MaxTokens must be above zero");
-            }
-
-            if (TimeoutSeconds <= 0)
-            {
-                problems.Add("TimeoutSeconds must be above zero");
-            }
-
-            if (MaxAttempts < 1 || MaxAttempts > MaxAttemptsLimit)
-            {
-                problems.Add("MaxAttempts must be from 1 to " + MaxAttemptsLimit);
-            }
-
-            if (RetryBaseDelayMilliseconds <= 0)
-            {
-                problems.Add("RetryBaseDelayMilliseconds must be above zero");
-            }
-
-            return problems;
-        }
 
         /// <summary>
         /// Throws <see cref="AnthropicConfigurationException"/> naming every problem when the options are not usable.

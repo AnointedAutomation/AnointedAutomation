@@ -55,4 +55,10 @@
 		</ItemGroup>
 	</Target>
 
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);AA_REPOSITORY_MONGO</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/LogBufferLimit.cs" Link="Shared/LogBufferLimit.cs" />
+  </ItemGroup>
 </Project>

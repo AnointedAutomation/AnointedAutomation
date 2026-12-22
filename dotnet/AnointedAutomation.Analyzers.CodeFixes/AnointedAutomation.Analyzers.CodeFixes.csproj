@@ -28,4 +28,7 @@
     <Compile Include="..\AnointedAutomation.Analyzers\TypeNames.cs" Link="TypeNames.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/SymbolTypes.cs" Link="Shared/SymbolTypes.cs" />
+  </ItemGroup>
 </Project>

@@ -39,4 +39,10 @@
     <ProjectReference Include="..\AnointedAutomation.SSO.Owin\AnointedAutomation.SSO.Owin.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/SsoClaimsTests.cs" Link="Shared/SsoClaimsTests.cs" />
+    <Compile Include="../Shared/SsoLogoutTests.cs" Link="Shared/SsoLogoutTests.cs" />
+    <Compile Include="../Shared/SsoSessionTests.cs" Link="Shared/SsoSessionTests.cs" />
+    <Compile Include="../Shared/SsoTestKeys.cs" Link="Shared/SsoTestKeys.cs" />
+  </ItemGroup>
 </Project>

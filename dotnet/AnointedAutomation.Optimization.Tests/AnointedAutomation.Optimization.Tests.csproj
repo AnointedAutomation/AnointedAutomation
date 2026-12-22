@@ -28,4 +28,10 @@
     <ProjectReference Include="..\AnointedAutomation.Optimization\AnointedAutomation.Optimization.csproj" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);AA_OPTIMIZATION</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/Decimal128Tests.cs" Link="Shared/Decimal128Tests.cs" />
+  </ItemGroup>
 </Project>

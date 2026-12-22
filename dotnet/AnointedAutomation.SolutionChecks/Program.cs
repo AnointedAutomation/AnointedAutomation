@@ -8,15 +8,13 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
-        if (args.Length < 2 || args.Length > 3)
+        if (args.Length != 2 || string.IsNullOrWhiteSpace(args[1]))
         {
-            Console.Error.WriteLine("Usage: aa-solution <solution> <configuration> [baseline]");
+            Console.Error.WriteLine("Usage: aa-solution <solution> <configuration>");
             return 2;
         }
 
         MSBuildLocator.RegisterDefaults();
-        string configuration = args[1];
-        string[] baseline = args.Length == 3 ? File.ReadAllLines(args[2]) : [];
-        return Scanner.Run(Path.GetFullPath(args[0]), configuration, baseline);
+        return Scanner.Run(Path.GetFullPath(args[0]), args[1]);
     }
 }

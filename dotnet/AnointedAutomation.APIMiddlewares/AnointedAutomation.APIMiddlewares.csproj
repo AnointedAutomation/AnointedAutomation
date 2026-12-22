@@ -44,4 +44,10 @@
   <ItemGroup>
     <Compile Include="..\Shared\ExceptionPolicy.cs" Link="Shared\ExceptionPolicy.cs" />
   </ItemGroup>
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);AA_APIMIDDLEWARES</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/LogBufferLimit.cs" Link="Shared/LogBufferLimit.cs" />
+  </ItemGroup>
 </Project>

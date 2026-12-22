@@ -30,4 +30,13 @@
     <ProjectReference Include="..\AnointedAutomation.Concepts.Gemini\AnointedAutomation.Concepts.Gemini.csproj" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);AA_GEMINI</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/ProviderModelFixture.cs" Link="Shared/ProviderModelFixture.cs" />
+    <Compile Include="../Shared/ProviderTestKit.cs" Link="Shared/ProviderTestKit.cs" />
+    <Compile Include="../Shared/RetryAfterTests.cs" Link="Shared/RetryAfterTests.cs" />
+    <Compile Include="../Shared/SchemaTests.cs" Link="Shared/SchemaTests.cs" />
+  </ItemGroup>
 </Project>

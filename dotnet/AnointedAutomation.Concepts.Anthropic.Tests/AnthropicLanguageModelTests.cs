@@ -18,7 +18,7 @@ using Xunit;
 
 namespace AnointedAutomation.Concepts.Anthropic.Tests
 {
-    public class AnthropicLanguageModelTests
+    public partial class AnthropicLanguageModelTests
     {
 
         [Theory]
@@ -241,17 +241,6 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             Assert.False(schema["additionalProperties"].GetBoolean());
             Assert.Equal(7, schema["required"].GetArrayLength());
             Assert.True(schema.ContainsKey("$defs"));
-        }
-
-        [Fact]
-        public void RetryAfter_ReadsDeltaAndDate_AndNeverGoesNegative()
-        {
-            DateTimeOffset now = new DateTimeOffset(2026, 11, 12, 12, 0, 0, TimeSpan.Zero);
-
-            Assert.Null(RetryAfterRecorder.Read(null, now));
-            Assert.Equal(TimeSpan.FromSeconds(7), RetryAfterRecorder.Read(new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(7)), now));
-            Assert.Equal(TimeSpan.FromSeconds(5), RetryAfterRecorder.Read(new System.Net.Http.Headers.RetryConditionHeaderValue(now.AddSeconds(5)), now));
-            Assert.Equal(TimeSpan.Zero, RetryAfterRecorder.Read(new System.Net.Http.Headers.RetryConditionHeaderValue(now.AddSeconds(-5)), now));
         }
 
         [Fact]
