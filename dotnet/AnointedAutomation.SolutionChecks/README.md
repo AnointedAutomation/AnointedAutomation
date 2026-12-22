@@ -28,4 +28,6 @@ Every match emits an AA0020 error with both source locations. The scanner report
 
 ## Test
 
-Run `python3 dotnet/quality/test_solution_checks.py` after building Release. The test creates a temporary solution, builds it through the real target, and checks diagnostics and exit codes for copied and distinct declarations. The scanner unit tests run with `dotnet test AnointedAutomation.SolutionChecks.Tests`.
+Run `dotnet test dotnet/AnointedAutomation.SolutionChecks.Tests -c Release` from the repository root for the xUnit tests.
+
+Run `python3 dotnet/quality/test_solution_checks.py` after building Release. The test creates a temporary solution, builds it through the real target, and checks diagnostics and exit codes for copied and distinct declarations.

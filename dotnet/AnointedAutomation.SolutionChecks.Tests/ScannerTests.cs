@@ -12,7 +12,7 @@ namespace AnointedAutomation.SolutionChecks.Tests;
 public sealed class ScannerTests
 {
     [Fact]
-    public void RepeatedScansStillReportDuplicates()
+    public void ConsecutiveScansReportDuplicates()
     {
         string method = """
             int Compute(int start) {
