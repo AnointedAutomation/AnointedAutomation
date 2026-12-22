@@ -12,7 +12,7 @@
 		<Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
 		<Description>Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.</Description>
 		<RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-		<Version>1.0.1</Version>
+		<Version>1.0.2</Version>
 		<PackageTags>pipeline;stages;middleware;processing;chain;context;cancellation;ordered</PackageTags>
 		<PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Pipelines</PackageReleaseNotes>
 		<Authors>Anointed Automation Corporation, Alexander Fields</Authors>

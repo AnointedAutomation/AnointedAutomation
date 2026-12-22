@@ -14,7 +14,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>The adgrants-lint dotnet tool: checks a folder of Google Ads CSV exports against Google Ad Grants policy and prints a text, Markdown, JSON or SARIF report with CI exit codes.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <PackageTags>google-ads;ad-grants;cli;dotnet-tool;compliance</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/develop/dotnet/AnointedAutomation.AdGrantsCompliance.Cli</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

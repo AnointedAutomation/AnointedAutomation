@@ -18,7 +18,7 @@
     <Copyright>Copyright © 2023 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0019), excluding reserved AA0008-10, a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <PackageTags>analyzers;roslyn;code-quality;anointedautomation</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Analyzers</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

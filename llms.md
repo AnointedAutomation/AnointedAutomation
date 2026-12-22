@@ -152,7 +152,7 @@ TopologicalSortResult<string> sorted = TopologicalSort.Sort(graph);
 ```
 
 
-### AnointedAutomation.Pipelines 1.0.1
+### AnointedAutomation.Pipelines 1.0.2
 
 Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.
 
@@ -216,7 +216,7 @@ RuleDecision decision = result.Decision; // True
 ```
 
 
-### AnointedAutomation.AiUseGuard 2.0.0
+### AnointedAutomation.AiUseGuard 2.0.1
 
 Pass PolicyIdentity to PolicyOptions and PolicyIntroduction to PolicyText. Use named properties and recompile callers.
 
@@ -250,7 +250,7 @@ await auditor.RecordAsync(result, prompt, "call-1", CancellationToken.None);
 // result.MaskedText: "Mail [REDACTED:email]."
 ```
 
-### AnointedAutomation.SEO 1.4.0
+### AnointedAutomation.SEO 1.4.1
 
 Agent and search readiness for .NET with AnointedAutomation.Logging and AnointedAutomation.Utility. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
 
@@ -261,7 +261,7 @@ Agent and search readiness for .NET with AnointedAutomation.Logging and Anointed
 - Notes: since 1.4.0 the `WellKnown` namespace builds and checks the `/.well-known` discovery files: `SecurityTxtBuilder` / `SecurityTxt` (RFC 9116, LF output with a trailing LF, `Validate(text, now)` reporting `wellknown.security.*`), `ChangePasswordRedirect` (W3C, provisional in IANA, 302, 303 or 307 only) and `ApiCatalogBuilder` / `ApiCatalog` (RFC 9727 linkset, compact JSON, `wellknown.api-catalog.*`), with `WellKnownPaths` holding the three paths and their content types; the same API and finding codes exist in @anointedautomation/anointed-seo, held equal by a golden parity test. Since 1.1.0 the live audit checks every sitemap URL and canonical target for status, redirects and redirect or canonical loops (`audit.sitemap-url.*`, `audit.canonical.*`, `audit.redirect-canonical-loop`, `audit.links.capped`), tuned with `SeoAuditOptions.MaxUrls`, `Concurrency` and `CheckLinks`. Since 1.3.0 the audit's fetch and crawl planning are public in `AnointedAutomation.SEO.Crawling`: `GuardedFetcher` (byte cap with a truncation flag, redirect cap, timeout, User-Agent, host guard on every hop with `allowPrivateHosts` off by default, a per-run cache, `GetManyAsync` with 1 to 16 in flight in input order), `FetchAnswer`, `SitemapUrlReader.ReadUrls` and `CrawlPlanner.Plan` (same origin, each URL once, input order, `HardPageCeiling` 500). Since 1.2.0 `SeoAudit.CheckPagesAsync` audits the sitemap's pages or an explicit list (`PageAuditOptions`: `Source`, `Urls`, `MaxPages` 25, `Concurrency` 4) and returns `SitePageAuditResult` with per-page entries and a summary; a page on another host is `audit.page.foreign-host`, a redirect is `audit.page.redirected`, a non-200 page is `audit.page.unreachable` and the page cap adds `audit.pages.capped`. Errors cost 25 points, warnings 8 and info 1, floored at 0. The sitemap builder adds every enabled agent resource automatically (llms.txt, llms-full.txt, llms.json, Markdown page versions, product feeds, MCP/API docs), enforces the news extension's 1,000-URL and 48-hour limits, and a core document validates against the sitemaps.org 0.9 XSD; `BuildSite` builds the sitemap index automatically when the set splits. IndexNow submits to api.indexnow.org, Bing and Yandex in one call (`IndexNowEngineResult` per engine) and `UseIndexNowKey` serves the key file. `MetaChecker.CheckUrlAsync` reports the HTTP status and `X-Robots-Tag`; `RedirectTable.Validate` checks the whole table for loops and long chains. `RepositoryAudit.Check` audits a local repository with no network: it maps page and API routes from Next.js App and Pages Router, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions, checks robots.txt, sitemap.xml (including a local sitemap index), llms files, product feeds and static HTML meta/JSON-LD, and reports routes missing from the sitemap. Product feeds use `FeedTarget`: `AcpFeedBuilder` renders OpenAI's flat ChatGPT upload schema (JSONL or TSV, one row per variant) and `MerchantFeedBuilder` renders Google Merchant RSS 2.0; `AcpFeedBuilder` is not the nested ACP `Product` resource. Web Bot Auth lives in `AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth` and plugs into its `ICrawlerVerifier`; .NET has no Ed25519, so EdDSA needs a host supplied `IWebBotAuthSignatureVerifier` (ECDSA P-256/P-384 and RSA verify in the box). robots.txt default (owner decision on #698): `RobotsPolicyBuilder.SearchEnginesOnly()` allows only search engines (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider) and disallows every AI crawler, training and AI search alike (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, Meta-ExternalAgent, OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User, Claude-User, Perplexity-User), adds User-agent: * Disallow: / and Content-Signal: search=yes, ai-input=no, ai-train=no; PointAgentsTo(url) adds a comment sending AI agents to the API or MCP server. BlockTrainingBots, AllowSearchAndCitationBots and NoteUserTriggeredFetchers are opt-in only. CrawlerBots (SearchEngines, Ai, Training, Search, UserFetchers) is built from the one crawler catalog shared with AnointedAutomation.APIMiddlewares (dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs, compiled into AnointedAutomation.WebCrawling.dll), whose search engines are BotDefenseOptions.DefaultGoodCrawlers().
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO/README.md)
 
-### AnointedAutomation.GrantKit 2.0.0
+### AnointedAutomation.GrantKit 2.0.1
 
 Offline grant writing kit for .NET with no runtime dependencies: a versioned answer bank with topic tags, tag rename and merge, rollback, retire and a lossless schema-versioned JSON import and export, funder report templates with sections, fields and word or character limits, a program-data mapper with typed findings, and an organization profile.
 
@@ -275,7 +275,7 @@ Offline grant writing kit for .NET with no runtime dependencies: a versioned ans
 - Notes: an answer version is numbered from 1 with no gaps and `Latest` names the current one; `Add` creates version 1, `AddVersion` creates the highest number plus one and makes it latest, `Rollback` moves the latest pointer to an earlier version without deleting history, and `Retire`/`Unretire` take an answer out of `FindByTags` and back; tags are trimmed, lower-case, distinct and sorted in ordinal order, `RenameTag` and `MergeTags` update every matching answer and return the count; a template field is filled from exactly one of `SourcePath` or `BankTag`, and a `Transform` needs a `SourcePath`; `ReportTemplate` supports schema version 1 and rejects a field id used in two sections; time comes only from `IGrantClock`, and `FixedGrantClock` and `AnswerVersion` reject a date with a non-zero offset. Constructors throw `ArgumentException` naming the field and value; a normal outcome is a `MappingFinding`, never an exception. `TemplateLoader.FromJson` and `TemplateLoader.FromYaml` load the same `ReportTemplate` from JSON or from the documented YAML subset (block mappings and sequences, plain, single-quoted and double-quoted scalars, literal and folded block strings, `#` comments, 2-space indent only, no anchors, aliases, tags or flow style) and reject a bad template with `GrantKitFormatException` naming the 1-based line and column: duplicate key, unknown key, missing `required`, unknown type or unit, a limit below 1, both or neither of `source` and `bankTag`, an empty `sections` or `fields` list, a `schemaVersion` other than 1, and a transform that `TransformRegistry.Parse` refuses: an unknown name, a missing argument, an argument where none belongs, or a bad argument (`sum`, `count`, `average`, `percent:<path>`, `join:<separator>`, `date-format:<.NET format>`, `round:<0-6>`, `currency:<ISO 4217>`). A `MappedField` has text or null, and an answer id exactly when it has the answer version that filled it. `MarkdownRenderer`, `TextRenderer` and `JsonRenderer` write the template's section and field order, then the summary, with LF line endings and one trailing newline, so the same report gives the same bytes; a missing field is the line `Missing: Label (id)` in Markdown and text and `"text": null` in JSON, and no placeholder syntax is ever written. A renderer refuses a report whose `TemplateId` differs from the template id, or that names a field the template does not have, with an `ArgumentException`. Everything this section describes is in 1.0.0: the answer bank (#873), the template loaders (#875), the renderers (#878), the program data paths and transforms (#918), the mapper (#876), trimming (#1026) and the Candid-shaped organization profile (#1028). The README carries a worked example that a test runs (#880), and `CHANGELOG.md` lists every feature by issue number.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.GrantKit (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.GrantKit/README.md)
 
-### AnointedAutomation.AdGrantsCompliance 1.0.1
+### AnointedAutomation.AdGrantsCompliance 1.0.2
 
 Offline Google Ad Grants policy compliance linter: it reads the CSV exports a person downloads from Google Ads into an account snapshot and checks the program policy rules, each finding citing its policy page and the date that page was checked. The report renders as text, Markdown, JSON or a SARIF 2.1.0 log, and a fingerprint baseline suppresses known findings. No Google Ads API, OAuth or network, and no changes to the account.
 
@@ -288,7 +288,7 @@ Offline Google Ad Grants policy compliance linter: it reads the CSV exports a pe
 - Reporting: `TextRenderer` writes one plain line per finding, then the counts; `MarkdownRenderer` writes one section per rule in rule id order with what the policy says (`PolicySummary`), why it matters (`WhyItMatters`), the findings, the source URL with the verified date, and the note `the current policy text does not fully confirm this rule; treat it as a risk.` on an unconfirmed rule; `SarifRenderer` writes a SARIF 2.1.0 log whose driver is `adgrants-lint` and whose results carry the finding fingerprint. `Baseline.Write` collects the error and warning fingerprints sorted ordinally, and `Baseline.Apply` removes the listed findings before you render, so a monthly run reports only what is new.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.AdGrantsCompliance (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance/README.md)
 
-### AnointedAutomation.AdGrantsCompliance.Cli 1.0.1
+### AnointedAutomation.AdGrantsCompliance.Cli 1.0.2
 
 The `adgrants-lint` dotnet tool: reads a folder of Google Ads CSV exports, runs the Ad Grants policy rules offline and prints a text, Markdown, JSON or SARIF 2.1.0 report with CI exit codes, a baseline and an options file.
 
@@ -316,7 +316,7 @@ RobotsPolicy policy = new RobotsPolicyBuilder()
 Console.WriteLine(policy.ToText());
 ```
 
-### AnointedAutomation.Deliverability 1.0.1
+### AnointedAutomation.Deliverability 1.0.2
 
 Email deliverability preflight for .NET with AnointedAutomation.Logging and AnointedAutomation.Utility: a typed finding and report, and the `IDnsResolver` contract every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840), the unsubscribe header check per RFC 2369 and RFC 8058 (#841) and the 10DLC campaign preflight (#843) ship now; the other checks ship in the epic's child issues (#837 to #847).
 
@@ -347,7 +347,7 @@ DeliverabilityFinding finding = new DeliverabilityFinding(
 Console.WriteLine(finding); // [Error] spf.record.missing: The domain has no SPF record. (no TXT record at example.com) https://www.rfc-editor.org/rfc/rfc7208#section-3.4
 ```
 
-### AnointedAutomation.Deliverability.Cli 1.0.1
+### AnointedAutomation.Deliverability.Cli 1.0.2
 
 The `anointed-deliverability` dotnet tool for the email deliverability preflight.
 
@@ -429,7 +429,7 @@ app.UseSeoRedirects(options => options.EnforceCanonical = true);
 app.UseMarkdownNegotiation();
 ```
 
-### AnointedAutomation.SEO.Cli 1.2.1
+### AnointedAutomation.SEO.Cli 1.2.2
 
 The `anointed-seo` dotnet tool: audits a local repository offline (route map plus robots, sitemap, llms files, feeds and static HTML) or a URL for agent and search readiness, and prints a scored readable or JSON report.
 
@@ -444,7 +444,7 @@ dotnet tool install --global AnointedAutomation.SEO.Cli
 anointed-seo https://example.com --json --fail-under 80
 ```
 
-### AnointedAutomation.A11yAudit 1.2.1
+### AnointedAutomation.A11yAudit 1.2.2
 
 WCAG 2.2 AA site audit for .NET with no third-party runtime dependency. It crawls a site with guarded fetching, runs forty-six native page rules on each page's HTML and one site rule, imports axe-core JSON for the rendered-only checks, gates CI on the result and writes a plain-language report.
 
@@ -498,7 +498,7 @@ Full-text search in-process, without Lucene.NET or Elasticsearch. In-process ful
 dotnet add package AnointedAutomation.Search
 ```
 
-### AnointedAutomation.APIMiddlewares 6.0.0
+### AnointedAutomation.APIMiddlewares 6.0.1
 
 Pass only the next delegate to EndpointAccessMiddleware. Remove timeout, cleanMem and disposal calls. Request tracking still uses a five-minute window.
 
@@ -598,7 +598,7 @@ string svg = QrRenderer.ToSvg(matrix);
 byte[] png = QrRenderer.ToPng(matrix, moduleSize: 10);
 ```
 
-### AnointedAutomation.Logging 3.0.4
+### AnointedAutomation.Logging 3.0.5
 
 A tiny log record plus a static event you can route to any sink. A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.
 
@@ -621,7 +621,7 @@ LogMessage.MessageSourceSetter = "MyService";
 LogMessage msg = LogMessage.Error("Payment webhook failed");
 ```
 
-### AnointedAutomation.Concepts.Anthropic 3.0.3
+### AnointedAutomation.Concepts.Anthropic 3.0.4
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Claude through the official Anthropic .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed AnthropicTransientException and AnthropicConfigurationException (401/403, missing config), and services.AddAnthropicLanguageModel(section). The core never references it. 1.1.0 also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
 
@@ -643,7 +643,7 @@ using AnointedAutomation.Concepts.Anthropic;
 builder.Services.AddAnthropicLanguageModel(builder.Configuration.GetSection("Anthropic"));
 ```
 
-### AnointedAutomation.Concepts.Gemini 1.0.1
+### AnointedAutomation.Concepts.Gemini 1.0.2
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Gemini through the official Google Gen AI .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed GeminiTransientException and GeminiConfigurationException (401/403, missing config), and services.AddGeminiLanguageModel(section). The core never references it. Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
 
@@ -663,7 +663,7 @@ using AnointedAutomation.Concepts.Gemini;
 builder.Services.AddGeminiLanguageModel(builder.Configuration.GetSection("Gemini"));
 ```
 
-### AnointedAutomation.Concepts.OpenAI 1.0.1
+### AnointedAutomation.Concepts.OpenAI 1.0.2
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with OpenAI through the official OpenAI .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed OpenAITransientException and OpenAIConfigurationException (401/403, missing config), and services.AddOpenAILanguageModel(section). The core never references it. Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
 
@@ -849,7 +849,7 @@ using AnointedAutomation.Mathematics;
 EpistemicLedger ledger = new EpistemicLedger(UniversalLaws.All);
 ```
 
-### AnointedAutomation.Compliance 1.0.3
+### AnointedAutomation.Compliance 1.0.4
 
 Typed results for an open-source compliance readiness audit: a run, its control results, findings and evidence, serialized to JSON, plus app-store readiness audits (Apple App Store, Google Play) with paste-ready privacy drafts. Readiness only, not a certification.
 
@@ -880,7 +880,7 @@ run.Controls.Add(new ControlResult { ControlId = "CC6.1", Title = "Logical acces
 string json = ComplianceJson.Serialize(run);
 ```
 
-### AnointedAutomation.DataMapper 1.0.1
+### AnointedAutomation.DataMapper 1.0.2
 
 
 
@@ -958,7 +958,7 @@ if (result.Success)
 
 ```
 
-### AnointedAutomation.Voice 1.0.0
+### AnointedAutomation.Voice 1.0.1
 
 FrankedContent now exposes CopyContent() and CopyCommitment(). DeviceLink.UriPrefix is read-only.
 
@@ -1013,7 +1013,7 @@ RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "e
 // route.Channel is "sms" and route.Outcome is RouteOutcome.Preferred
 ```
 
-### AnointedAutomation.Objects 6.0.0
+### AnointedAutomation.Objects 6.0.1
 
 AnointedAutomation.Objects supplies AnointedClaims, AnointedLogoutValidationOptions, AnointedSessionCheck and AnointedSessionOutcome in the existing AnointedAutomation.SSO namespace. The ASP.NET Core SSO package forwards these types for existing callers. OWIN references the net472 Objects DLL and forwards the same contracts in AnointedAutomation.SSO.Owin.
 
@@ -1061,7 +1061,7 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => JsonCasingConvention.Configure(o.JsonSerializerOptions));
 ```
 
-### AnointedAutomation.Optimization 1.1.1
+### AnointedAutomation.Optimization 1.1.2
 
 Everyday data helpers: chunking, CSV and DataTable, JSON flattening, safe field reads. Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe BsonDocument field accessors.
 
@@ -1083,7 +1083,7 @@ int n = Roman.RomanToInteger("XLII");     // 42
 foreach (IEnumerable<int> batch in Enumerable.Range(1, 1000).ToChunks(250)) { }
 ```
 
-### AnointedAutomation.Repository.Mongo 6.0.0
+### AnointedAutomation.Repository.Mongo 6.0.1
 
 A thin, consistent Mongo layer: helper, repository base classes, casing and tolerant BSON maps. A MongoDB helper and generic repository base for .NET, with CRUD, paging, aggregation, index management, BSON class maps and casing conventions.
 
@@ -1108,7 +1108,7 @@ HybridCasing.Register("AnointedAutomation", Array.Empty<string>(),
 IMongoHelper mongo = new MongoHelper("mydb", connectionString);
 ```
 
-### AnointedAutomation.Repository.MySql 3.0.3
+### AnointedAutomation.Repository.MySql 3.0.4
 
 Generic EF Core repository for MySQL via Pomelo. A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.
 
@@ -1129,7 +1129,7 @@ GenericRepository<Customer> repo = new GenericRepository<Customer>(dbContext);
 Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
-### AnointedAutomation.Serialization 2.1.0
+### AnointedAutomation.Serialization 2.1.1
 
 One home for naming rules, JSON presets and tolerant converters, shared by the other packages. Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.
 
@@ -1152,7 +1152,7 @@ builder.Services.AddControllers()
 string snake = JsonSerializer.Serialize(payload, JsonPresets.SnakeCase);
 ```
 
-### AnointedAutomation.Shopify 4.0.0
+### AnointedAutomation.Shopify 4.0.1
 
 Shopify REST models without pulling in a whole client library. Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.
 
@@ -1177,7 +1177,7 @@ Customer customer = JsonConvert.DeserializeObject<Customer>(json);
 long? id = customer.Id;
 ```
 
-### AnointedAutomation.SSO 4.0.0
+### AnointedAutomation.SSO 4.0.1
 
 BackchannelLogoutEvent is now a read-only field. Its exact OpenID event key is unchanged.
 
@@ -1194,7 +1194,7 @@ builder.Services.AddAnointedSessionStatus(o => { ... });
 app.MapAnointedBackchannelLogout("/auth/anointed/backchannel-logout", async (logout, httpContext) => { ... });
 ```
 
-### AnointedAutomation.SSO.UI 3.0.0
+### AnointedAutomation.SSO.UI 3.0.1
 
 LogoUrl is now a read-only field. The image URL is unchanged.
 
@@ -1209,7 +1209,7 @@ app.MapAnointedAutomationAuth("/auth/anointed"); // GET start, POST sign-out, GE
 // Razor: <anointed-sign-in start-url="/auth/anointed/start" />  <anointed-sign-out action="/auth/anointed/sign-out" />
 ```
 
-### AnointedAutomation.SSO.Owin 4.0.0
+### AnointedAutomation.SSO.Owin 4.0.1
 
 BackchannelLogoutEvent and LogoUrl are now read-only fields. Replace compile-time uses with runtime comparisons.
 
@@ -1260,7 +1260,7 @@ dotnet new install AnointedAutomation.Templates
 dotnet new anointed-razor -n MyApp   # or anointed-blazor
 ```
 
-### AnointedAutomation.Analyzers 1.2.0
+### AnointedAutomation.Analyzers 1.2.1
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.Analyzers`
@@ -1308,7 +1308,7 @@ ReconciliationResult result = Reconciler.Reconcile(new[] { left }, new[] { right
 MatchedPair pair = result.Matched[0]; // 0.01 difference; per-currency totals balance
 ```
 
-### AnointedAutomation.StateMachines 1.0.1
+### AnointedAutomation.StateMachines 1.0.2
 
 Define states, triggers, guarded transitions and terminal states once, then ask `Fire(currentState, trigger)` for an explicit result. The library never stores or advances state itself. Pure, in-memory, no I/O and no clock reads.
 
@@ -1338,7 +1338,7 @@ TransitionResult<string, string> result = door.Fire("Closed", "Open");
 // result.Outcome is Accepted; result.ResultingState is "Open"
 ```
 
-### AnointedAutomation.Forms 1.0.0
+### AnointedAutomation.Forms 1.0.1
 
 Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.
 
@@ -1430,7 +1430,7 @@ aa-solution MySolution.sln Release
 
 ## JavaScript packages
 
-### @anointedautomation/anointed-seo 1.4.0
+### @anointedautomation/anointed-seo 1.4.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-seo
 - Runtime: Node 20+. No runtime dependencies.

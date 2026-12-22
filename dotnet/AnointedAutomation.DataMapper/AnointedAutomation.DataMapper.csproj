@@ -12,7 +12,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>Map source fields to target schemas with explicit transforms: declare field mappings (source path to target path, with required flags, explicit defaults and converters) and map JSON records, single or batch, into new target records with precise per-field errors; the source is never changed.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <PackageTags>datamapper;json;mapping;transform;etl</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.DataMapper</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

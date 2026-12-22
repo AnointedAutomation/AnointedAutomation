@@ -68,7 +68,7 @@
   "packages": [
     {
       "id": "AnointedAutomation.Deliverability",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "targetFramework": "net10.0",
       "description": "Email deliverability preflight for .NET with AnointedAutomation.Logging and AnointedAutomation.Utility: a typed finding and report, and the IDnsResolver contract every network read goes through, for SPF, DKIM and DMARC checks, List-Unsubscribe and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840) and the unsubscribe header check per RFC 2369 and RFC 8058 (#841) ship now; the other checks ship in the epic's child issues (#837 to #847).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Deliverability",
@@ -138,7 +138,7 @@
     },
     {
       "id": "AnointedAutomation.Deliverability.Cli",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "targetFramework": "net10.0",
       "description": "The anointed-deliverability dotnet tool for the email deliverability preflight: check <domain>, headers <file|-> and sms <registration.json>, with --json and --fail-under.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Deliverability.Cli",
@@ -270,7 +270,7 @@
     },
     {
       "id": "AnointedAutomation.AiUseGuard",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "targetFramework": "net10.0",
       "description": "Prompt-side redaction of PII and sensitive content for .NET, plus a Markdown organization AI-use policy template: pluggable detectors for emails, phone numbers, US Social Security numbers, names (titled or gazetteer) and street addresses, sensitive categories defined as JSON packs (phrases, patterns, a hit threshold and a mask-sentence, mask-paragraph or block action), category-label, reversible placeholder or fixed-block masking with a per-category style and a minimum confidence, deterministic overlap resolution, a separate auditor that writes one HMAC-SHA256 audit entry per masked value and one summary per call to an in-memory or JSON Lines sink, an optional ILanguageModel decorator, and a deterministic policy generator. Detection is heuristic and the mask is not encryption.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.AiUseGuard",
@@ -368,7 +368,7 @@
     },
     {
       "id": "AnointedAutomation.SEO",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "targetFramework": "net10.0",
       "description": "Agent and search readiness for .NET with AnointedAutomation.Logging and AnointedAutomation.Utility: XML sitemaps (images, video, news, hreflang, index splitting, automatic agent-resource entries), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, /.well-known discovery file builders (security.txt per RFC 9116, change-password per the W3C (provisional) and api-catalog per RFC 9727), and a scored audit.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SEO",
@@ -485,7 +485,7 @@
     },
     {
       "id": "AnointedAutomation.SEO.Cli",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "targetFramework": "net10.0",
       "description": "The anointed-seo dotnet tool: audits a local repository offline (route map plus robots, sitemap, llms files, feeds and static HTML) or a URL for agent and search readiness (sitemap, robots and AI policy, llms files, JSON-LD validity, meta checks, Markdown negotiation and feed presence), and prints a scored readable or JSON report.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SEO.Cli",
@@ -509,7 +509,7 @@
     },
     {
       "id": "AnointedAutomation.AdGrantsCompliance",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "targetFramework": "net10.0",
       "description": "Offline Google Ad Grants policy compliance linter: reads the CSV exports a person downloads from Google Ads into an account snapshot and checks the 5 percent account CTR, the Quality Score and single-word keyword rules, geo-targeting, geo.missing (an enabled campaign targets specific locations and not every country), geo.broader-than-service-area (targets stay inside ComplianceOptions.ServiceAreaLocations; with no service area it gives one Info skip), at least 2 ad groups per campaign and 2 ads per ad group, sitelink assets and sitelinks.minimum (at least 2 unique enabled assets, for the account or for each enabled campaign with SitelinksPerCampaign), and the three conversion rules (conversion.none, conversion.zero-month and conversion.non-qualifying), each finding citing its policy page and verified date. The README documents the report and columns to export for each of the eight CSV files, the rules table with its citations, the rule coverage matrix, every ComplianceOptions value and the open questions in the policy text (Quality Score 1-2 versus above 3, 2 ads per ad group, sitelinks per account or per campaign); the test project holds invented accounts (compliant, one per rule id, one boundary per rule id, messy-mixed) and fails when a cited page is more than 180 days older than the release date. No Google Ads API, OAuth or network.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance",
@@ -587,7 +587,7 @@
     },
     {
       "id": "AnointedAutomation.AdGrantsCompliance.Cli",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "targetFramework": "net10.0",
       "description": "The adgrants-lint dotnet tool: checks a folder of Google Ads CSV exports against Google Ad Grants policy and prints a text, Markdown, JSON or SARIF report with CI exit codes, a baseline and an options file.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance.Cli",
@@ -611,7 +611,7 @@
     },
     {
       "id": "AnointedAutomation.A11yAudit",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "targetFramework": "net10.0",
       "description": "WCAG 2.2 AA site audit for .NET with no third-party runtime dependency: forty-six native page rules and one site rule with their WCAG criteria and impact, a WCAG 2.2 coverage table (WcagCoverage, 55 A and AA criteria with a reason each), the rule and finding model (A11yRule, A11yFinding, A11yPageResult, A11ySiteResult), a guarded fetcher and same-host crawler, an axe-core JSON import, plain-language text, Markdown and HTML reports, JSON and SARIF export, a baseline and a CI gate.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.A11yAudit",
@@ -813,7 +813,7 @@
     },
     {
       "id": "AnointedAutomation.Pipelines",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "targetFramework": "net10.0",
       "description": "Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Pipelines",
@@ -957,7 +957,7 @@
     },
     {
       "id": "AnointedAutomation.APIMiddlewares",
-      "version": "6.0.0",
+      "version": "6.0.1",
       "targetFramework": "net10.0",
       "description": "ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and recent request tracking, plus Web Bot Auth verification for signed agent requests.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares",
@@ -1188,7 +1188,7 @@
     },
     {
       "id": "AnointedAutomation.Logging",
-      "version": "3.0.4",
+      "version": "3.0.5",
       "targetFramework": "net10.0;net472",
       "description": "A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Logging",
@@ -1220,7 +1220,7 @@
     },
     {
       "id": "AnointedAutomation.Concepts.Anthropic",
-      "version": "3.0.3",
+      "version": "3.0.4",
       "targetFramework": "net10.0",
       "description": "Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Claude through the official Anthropic .NET SDK.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Concepts.Anthropic",
@@ -1251,7 +1251,7 @@
     },
     {
       "id": "AnointedAutomation.Concepts.Gemini",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "targetFramework": "net10.0",
       "description": "Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Gemini through the official Google Gen AI .NET SDK.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Concepts.Gemini",
@@ -1282,7 +1282,7 @@
     },
     {
       "id": "AnointedAutomation.Concepts.OpenAI",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "targetFramework": "net10.0",
       "description": "Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with OpenAI through the official OpenAI .NET SDK.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Concepts.OpenAI",
@@ -1461,7 +1461,7 @@
     },
     {
       "id": "AnointedAutomation.Compliance",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "targetFramework": "net10.0",
       "description": "Typed results for open-source compliance readiness audits (SOC 2, ISO 27001, HIPAA, GDPR) and app-store readiness audits (Apple App Store, Google Play): runs, control results, findings and evidence, serialized to JSON, plus paste-ready Apple privacy label and Play Data safety drafts. Readiness only, not a certification.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Compliance",
@@ -1521,7 +1521,7 @@
     },
     {
       "id": "AnointedAutomation.DataMapper",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "targetFramework": "net10.0",
       "description": "Map source fields to target schemas with explicit transforms: declare field mappings (source path to target path, with required flags, explicit defaults and converters) and map JSON records, single or batch, into new target records with precise per-field errors; the source is never changed.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.DataMapper",
@@ -1548,7 +1548,7 @@
     },
     {
       "id": "AnointedAutomation.Voice",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client, and an end-to-end encrypted chat relay that moves opaque envelopes between devices (device auth, key bundles, fan-out, offline queues, franking and abuse reports) without ever decrypting.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Voice",
@@ -1624,7 +1624,7 @@
     },
     {
       "id": "AnointedAutomation.Objects",
-      "version": "6.0.0",
+      "version": "6.0.1",
       "targetFramework": "net10.0;net472",
       "description": "The net472 build contains only OWIN SSO contracts. The net10.0 build includes the full model library. Plain POCO models for user accounts, billing and payments, single sign-on identities (Google, Microsoft, Apple, Facebook, Shopify), and standard API response envelopes.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Objects",
@@ -1700,7 +1700,7 @@
     },
     {
       "id": "AnointedAutomation.Optimization",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "targetFramework": "net10.0",
       "description": "Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe BsonDocument field accessors. JsonElement readers live in AnointedAutomation.Serialization.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Optimization",
@@ -1731,7 +1731,7 @@
     },
     {
       "id": "AnointedAutomation.Repository.Mongo",
-      "version": "6.0.0",
+      "version": "6.0.1",
       "targetFramework": "net10.0",
       "description": "A MongoDB helper and generic repository base for .NET, with CRUD, paging, aggregation, index management, BSON class maps and casing conventions.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo",
@@ -1779,7 +1779,7 @@
     },
     {
       "id": "AnointedAutomation.Repository.MySql",
-      "version": "3.0.3",
+      "version": "3.0.4",
       "targetFramework": "net10.0",
       "description": "A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Repository.MySql",
@@ -1810,7 +1810,7 @@
     },
     {
       "id": "AnointedAutomation.Serialization",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "targetFramework": "net10.0",
       "description": "Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Serialization",
@@ -1847,7 +1847,7 @@
     },
     {
       "id": "AnointedAutomation.Shopify",
-      "version": "4.0.0",
+      "version": "4.0.1",
       "targetFramework": "net10.0",
       "description": "Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Shopify",
@@ -1904,7 +1904,7 @@
     },
     {
       "id": "AnointedAutomation.SSO",
-      "version": "4.0.0",
+      "version": "4.0.1",
       "targetFramework": "net10.0",
       "description": "Sign in with Anointed Automation for ASP.NET Core: an OpenID Connect handler preset (authorization code + PKCE S256, verified email only), a back-channel logout endpoint with Logout Token validation and replay protection, and a fail-open session status client.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SSO",
@@ -1928,7 +1928,7 @@
     },
     {
       "id": "AnointedAutomation.SSO.UI",
-      "version": "3.0.0",
+      "version": "3.0.1",
       "targetFramework": "net10.0",
       "description": "Front end for Sign in with Anointed Automation in ASP.NET Core: brand-styled sign-in and sign-out buttons as a Tag Helper (Razor Pages, MVC) and Blazor components, plus MapAnointedAutomationAuth() BFF routes (start, sign-out, user info). Cookie only, no tokens in the browser; sign-out also runs RP-initiated logout when the provider publishes end_session_endpoint.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SSO.UI",
@@ -1955,7 +1955,7 @@
     },
     {
       "id": "AnointedAutomation.SSO.Owin",
-      "version": "4.0.0",
+      "version": "4.0.1",
       "targetFramework": "net472",
       "description": "Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SSO.Owin",
@@ -2033,7 +2033,7 @@
     },
     {
       "id": "AnointedAutomation.Analyzers",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "targetFramework": "netstandard2.0",
       "description": "Roslyn analyzers for the Anointed Automation conventions: AA0001 explicit type instead of var, AA0002 string.Equals with a StringComparison, AA0003 no is constant comparisons, AA0004 no fallback defaults (??, ??=, ?.) except throw expressions and statement-level delegate invocation, AA0005 every catch logs at Warning or higher or rethrows (a typed-result return, an assignment of the exception to a member, a call that passes it to a helper, `Console.Error` in an assembly that matches `aa0005.stderr_assemblies`, and a constant-only catch in `aa0005.no_oracle_namespaces` are compliant), AA0006 no empty catch (Error), AA0007 the Anointed hybrid member casing: a value-type member, and every member of a struct, is camelCase, a reference-type member is PascalCase (Warning, code fix), AA0019 no more than 7 parameters on a method, constructor, local function or delegate unless an equally accessible overload has at most 7 (Error; counts optional and caller-info parameters; skips overrides, interface implementations and generated code; `aa0019.max_parameters`; replaces Sonar S107, and the package ships a global config that sets S107 to none). AA0011 through AA0018 check member grouping and order. AA0001 to AA0003, AA0007 and the ordering rules ship code fixes. Every rule is semantic and configurable through .editorconfig.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Analyzers",
@@ -2063,7 +2063,7 @@
     },
     {
       "id": "AnointedAutomation.GrantKit",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "targetFramework": "net10.0",
       "description": "Offline grant writing kit: a versioned answer bank with topic tags, tag rename and merge, rollback, retire and a lossless schema-versioned JSON import and export, word and character limit trimming, JSON and YAML funder report templates, a program-data mapper with findings, a Candid-aligned organization profile and Markdown, text and JSON renderers. No network calls.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.GrantKit",
@@ -2163,7 +2163,7 @@
     },
     {
       "id": "AnointedAutomation.StateMachines",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "targetFramework": "net10.0",
       "description": "Define states, triggers, guarded transitions and terminal states once, then ask Fire(currentState, trigger) for an explicit result. The library never stores or advances state itself. Pure, in-memory, no I/O and no clock reads.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.StateMachines",
@@ -2190,7 +2190,7 @@
     },
     {
       "id": "AnointedAutomation.Forms",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Forms",
@@ -2478,7 +2478,7 @@
     },
     {
       "id": "@anointedautomation/anointed-seo",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-seo",
