@@ -89,40 +89,109 @@ function validateDonor(donor) {
  * @param {Gift} gift The gift to check.
  */
 function validateGift(gift) {
+  assertRequiredGiftId(gift);
+  assertGiftCurrency(gift);
+  assertGiftKind(gift);
+  assertGiftDate(gift);
+
+  const hasAmount = gift.amountMinor !== null && gift.amountMinor !== undefined;
+  assertAmountValue(gift, hasAmount);
+  assertAmountMatchesKind(gift, hasAmount);
+  assertBenefits(gift);
+}
+
+/**
+ * Requires a non-empty gift id.
+ *
+ * @param {Gift} gift The gift to check.
+ */
+function assertRequiredGiftId(gift) {
   if (typeof gift.id !== "string" || gift.id.trim() === "") {
     throw new TypeError("Gift id is required.");
   }
+}
+
+/**
+ * Requires a 3-letter upper-case ISO 4217 currency code.
+ *
+ * @param {Gift} gift The gift to check.
+ */
+function assertGiftCurrency(gift) {
   if (typeof gift.currency !== "string" || !CURRENCY_PATTERN.test(gift.currency)) {
     throw new TypeError(`Gift ${gift.id} currency must be a 3-letter upper-case ISO 4217 code.`);
   }
+}
+
+/**
+ * Requires a known, non-undetermined gift kind.
+ *
+ * @param {Gift} gift The gift to check.
+ */
+function assertGiftKind(gift) {
   if (gift.kind === GiftKind.None || !GIFT_KINDS.includes(gift.kind)) {
     throw new TypeError(`Gift ${gift.id} kind is required.`);
   }
+}
+
+/**
+ * Requires a real calendar date.
+ *
+ * @param {Gift} gift The gift to check.
+ */
+function assertGiftDate(gift) {
   if (!isCalendarDate(gift.date)) {
     throw new TypeError(`Gift ${gift.id} date must be a YYYY-MM-DD calendar date.`);
   }
+}
 
-  const hasAmount = gift.amountMinor !== null && gift.amountMinor !== undefined;
-  if (hasAmount && !Number.isSafeInteger(gift.amountMinor)) {
+/**
+ * Requires a present amount to be a non-negative safe integer of minor units.
+ *
+ * @param {Gift} gift The gift to check.
+ * @param {boolean} hasAmount Whether amountMinor is present.
+ */
+function assertAmountValue(gift, hasAmount) {
+  if (!hasAmount) {
+    return;
+  }
+  if (!Number.isSafeInteger(gift.amountMinor)) {
     throw new TypeError(`Gift ${gift.id} amountMinor must be an integer number of minor units.`);
   }
-  if (hasAmount && gift.amountMinor < 0) {
+  if (gift.amountMinor < 0) {
     throw new TypeError(`Gift ${gift.id} amountMinor must not be negative.`);
   }
+}
 
+/**
+ * Requires the amount, description and category to match the gift kind.
+ *
+ * @param {Gift} gift The gift to check.
+ * @param {boolean} hasAmount Whether amountMinor is present.
+ */
+function assertAmountMatchesKind(gift, hasAmount) {
   if (isCashType(gift.kind) && !hasAmount) {
     throw new TypeError(`Gift ${gift.id} is a cash-type gift and needs amountMinor.`);
   }
-  if (gift.kind === GiftKind.NonCash && hasAmount) {
+  if (gift.kind !== GiftKind.NonCash) {
+    return;
+  }
+  if (hasAmount) {
     throw new TypeError(`Gift ${gift.id} is non-cash and must not have amountMinor.`);
   }
-  if (gift.kind === GiftKind.NonCash && (typeof gift.description !== "string" || gift.description.trim() === "")) {
+  if (typeof gift.description !== "string" || gift.description.trim() === "") {
     throw new TypeError(`Gift ${gift.id} is non-cash and needs a description.`);
   }
-  if (gift.kind === GiftKind.NonCash && gift.nonCashCategory === NonCashCategory.None) {
+  if (gift.nonCashCategory === NonCashCategory.None) {
     throw new TypeError(`Gift ${gift.id} is non-cash and needs a nonCashCategory.`);
   }
+}
 
+/**
+ * Requires every benefit fair market value to be non-negative when present.
+ *
+ * @param {Gift} gift The gift to check.
+ */
+function assertBenefits(gift) {
   for (const benefit of gift.benefits) {
     const hasValue = benefit.fairMarketValueMinor !== null && benefit.fairMarketValueMinor !== undefined;
     if (hasValue && benefit.fairMarketValueMinor < 0) {

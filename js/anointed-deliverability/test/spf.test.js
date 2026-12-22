@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { checkSpf, DeliverabilityReport, DeliverabilitySeverity } from "../src/index.js";
 import { DnsResult, DnsStatus } from "../src/dns.js";
+import { countOf, dns, required, selectorOf, txt } from "./dns-test-helpers.js";
 import { FakeDnsResolver } from "./fake-resolver.js";
 
 // Covers #838: the SPF check per RFC 7208, answered by the fake resolver so no test touches the network. Each test
@@ -322,23 +323,7 @@ function sampleResolver() {
   return resolver;
 }
 
-function txt(...records) {
-  return new DnsResult(DnsStatus.ok, records);
-}
 
-function dns(...records) {
-  return new DnsResult(DnsStatus.ok, records);
-}
-
-function required(result, code) {
-  const finding = result.findings.find((candidate) => candidate.code === code);
-  assert.ok(finding, `no finding has the code ${code}`);
-  return finding;
-}
-
-function countOf(result, severity) {
-  return result.findings.filter((finding) => finding.severity === severity).length;
-}
 
 function jsonOf(result) {
   const report = new DeliverabilityReport();
