@@ -110,6 +110,11 @@ function landmarkRole(element) {
       return "";
     }
   }
+  return landmarkRoleFromTag(element);
+}
+
+/** The landmark role implied by an element's tag name, or "". */
+function landmarkRoleFromTag(element) {
   const tag = element.tagName;
   if (tag === "main") {
     return "main";
@@ -371,21 +376,33 @@ function buildIndex(document) {
     if (element.tagName === "script") {
       hasScript = true;
     }
-    const id = element.getAttribute("id");
-    if (id !== null && id.length > 0 && !byId.has(id)) {
-      byId.set(id, element);
-    }
-    if (element.tagName === "label") {
-      const target = element.getAttribute("for");
-      if (target !== null) {
-        const trimmed = target.trim();
-        if (trimmed.length > 0 && !labelsByFor.has(trimmed)) {
-          labelsByFor.set(trimmed, element);
-        }
-      }
-    }
+    indexId(byId, element);
+    indexLabel(labelsByFor, element);
   }
   return { byId, labelsByFor, hasScript };
+}
+
+/** Records one element's id in the by-id index when it is present and not yet indexed. */
+function indexId(byId, element) {
+  const id = element.getAttribute("id");
+  if (id !== null && id.length > 0 && !byId.has(id)) {
+    byId.set(id, element);
+  }
+}
+
+/** Records one label element in the for-attribute index when it names a target. */
+function indexLabel(labelsByFor, element) {
+  if (element.tagName !== "label") {
+    return;
+  }
+  const target = element.getAttribute("for");
+  if (target === null) {
+    return;
+  }
+  const trimmed = target.trim();
+  if (trimmed.length > 0 && !labelsByFor.has(trimmed)) {
+    labelsByFor.set(trimmed, element);
+  }
 }
 
 /** The index of a page, built on first use. */
@@ -471,18 +488,33 @@ function nativeName(index, element) {
     return attributeText(element, "alt");
   }
   if (tag === "input") {
-    const type = element.getAttribute("type");
-    const kind = type === null ? "text" : type.trim().toLowerCase();
-    if (kind === "image") {
-      return attributeText(element, "alt");
+    const name = nativeInputName(element);
+    if (name !== null) {
+      return name;
     }
-    if (kind === "submit" || kind === "reset" || kind === "button") {
-      return attributeText(element, "value");
-    }
+    return labelName(index, element);
   }
   if (isFormControl(element)) {
     return labelName(index, element);
   }
+  return nativeContainerName(tag, element);
+}
+
+/** The native name of an input: alt for image inputs, value for submit/reset/button, else null. */
+function nativeInputName(element) {
+  const type = element.getAttribute("type");
+  const kind = type === null ? "text" : type.trim().toLowerCase();
+  if (kind === "image") {
+    return attributeText(element, "alt");
+  }
+  if (kind === "submit" || kind === "reset" || kind === "button") {
+    return attributeText(element, "value");
+  }
+  return null;
+}
+
+/** The native name given by a container element's child, or "". */
+function nativeContainerName(tag, element) {
   if (tag === "svg") {
     return childText(element, "title");
   }
@@ -505,31 +537,10 @@ function nativeName(index, element) {
 function computedName(document, element) {
   const index = documentIndex(document);
   let dynamic = isTemplate(element);
-  const labelledBy = element.getAttribute("aria-labelledby");
-  if (labelledBy !== null && labelledBy.trim().length > 0) {
-    let missing = false;
-    const parts = [];
-    for (const id of labelledBy.split(/\s+/).filter((part) => part.length > 0)) {
-      const target = index.byId.has(id) ? index.byId.get(id) : null;
-      if (target === null) {
-        missing = true;
-        continue;
-      }
-      if (isTemplate(target)) {
-        dynamic = true;
-      }
-      const part = target.textContent();
-      if (part.length > 0) {
-        parts.push(part);
-      }
-    }
-    const named = parts.join(" ");
-    if (named.length > 0) {
-      return { name: named, dynamic };
-    }
-    if (missing && index.hasScript) {
-      dynamic = true;
-    }
+  const labelled = computedNameFromLabelledBy(index, element, dynamic);
+  dynamic = labelled.dynamic;
+  if (labelled.name !== null) {
+    return { name: labelled.name, dynamic };
   }
 
   const ariaLabel = element.getAttribute("aria-label");
@@ -562,6 +573,69 @@ function computedName(document, element) {
   return { name: "", dynamic };
 }
 
+/** The name contributed by aria-labelledby, or null when it names nothing usable. */
+function computedNameFromLabelledBy(index, element, dynamic) {
+  const labelledBy = element.getAttribute("aria-labelledby");
+  if (labelledBy === null || labelledBy.trim().length === 0) {
+    return { name: null, dynamic };
+  }
+  let missing = false;
+  const parts = [];
+  for (const id of labelledBy.split(/\s+/).filter((part) => part.length > 0)) {
+    const target = index.byId.has(id) ? index.byId.get(id) : null;
+    if (target === null) {
+      missing = true;
+      continue;
+    }
+    if (isTemplate(target)) {
+      dynamic = true;
+    }
+    const part = target.textContent();
+    if (part.length > 0) {
+      parts.push(part);
+    }
+  }
+  const named = parts.join(" ");
+  if (named.length > 0) {
+    return { name: named, dynamic };
+  }
+  if (missing && index.hasScript) {
+    dynamic = true;
+  }
+  return { name: null, dynamic };
+}
+
+/** Roles allowed on an anchor that has an href. */
+const LINK_ROLES = ["link", "button", "checkbox", "menuitem", "menuitemcheckbox", "menuitemradio", "option",
+  "radio", "switch", "tab", "treeitem", "none", "presentation"];
+
+/** Roles allowed on each element that takes a fixed role set, keyed by tag name. */
+const TAG_ROLES = new Map([
+  ["button", ["button", "checkbox", "combobox", "link", "menuitem", "menuitemcheckbox", "menuitemradio", "option",
+    "radio", "slider", "switch", "tab"]],
+  ["ul", ["list", "group", "listbox", "menu", "menubar", "none", "presentation", "radiogroup", "tablist",
+    "toolbar", "tree"]],
+  ["ol", ["list", "group", "listbox", "menu", "menubar", "none", "presentation", "radiogroup", "tablist",
+    "toolbar", "tree"]],
+  ["li", ["listitem", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "radio", "tab", "treeitem",
+    "none", "presentation"]],
+  ["nav", ["navigation", "none", "presentation"]],
+  ["main", ["main"]],
+  ["header", ["banner", "group", "none", "presentation"]],
+  ["footer", ["contentinfo", "group", "none", "presentation"]],
+  ["section", ["region", "none", "presentation"]],
+  ["article", ["article", "feed", "main", "none", "presentation", "region"]],
+  ["aside", ["complementary", "feed", "note", "none", "presentation", "region", "search"]],
+  ["table", ["table", "grid", "treegrid", "none", "presentation"]],
+  ["form", ["form", "none", "presentation", "search"]],
+  ["h1", ["heading", "tab", "none", "presentation"]],
+  ["h2", ["heading", "tab", "none", "presentation"]],
+  ["h3", ["heading", "tab", "none", "presentation"]],
+  ["h4", ["heading", "tab", "none", "presentation"]],
+  ["h5", ["heading", "tab", "none", "presentation"]],
+  ["h6", ["heading", "tab", "none", "presentation"]],
+]);
+
 /** The roles an element may take, or null when the element accepts any role. */
 function allowedRoles(element) {
   const tag = element.tagName;
@@ -569,12 +643,7 @@ function allowedRoles(element) {
     if (!element.hasAttribute("href")) {
       return null;
     }
-    return ["link", "button", "checkbox", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "radio",
-      "switch", "tab", "treeitem", "none", "presentation"];
-  }
-  if (tag === "button") {
-    return ["button", "checkbox", "combobox", "link", "menuitem", "menuitemcheckbox", "menuitemradio", "option",
-      "radio", "slider", "switch", "tab"];
+    return LINK_ROLES;
   }
   if (tag === "img") {
     const alt = element.getAttribute("alt");
@@ -586,76 +655,32 @@ function allowedRoles(element) {
   if (tag === "input") {
     return inputRoles(element);
   }
-  if (tag === "ul" || tag === "ol") {
-    return ["list", "group", "listbox", "menu", "menubar", "none", "presentation", "radiogroup", "tablist",
-      "toolbar", "tree"];
-  }
-  if (tag === "li") {
-    return ["listitem", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "radio", "tab", "treeitem",
-      "none", "presentation"];
-  }
-  if (tag === "nav") {
-    return ["navigation", "none", "presentation"];
-  }
-  if (tag === "main") {
-    return ["main"];
-  }
-  if (tag === "header") {
-    return ["banner", "group", "none", "presentation"];
-  }
-  if (tag === "footer") {
-    return ["contentinfo", "group", "none", "presentation"];
-  }
-  if (tag === "section") {
-    return ["region", "none", "presentation"];
-  }
-  if (tag === "article") {
-    return ["article", "feed", "main", "none", "presentation", "region"];
-  }
-  if (tag === "aside") {
-    return ["complementary", "feed", "note", "none", "presentation", "region", "search"];
-  }
-  if (tag === "table") {
-    return ["table", "grid", "treegrid", "none", "presentation"];
-  }
-  if (tag === "form") {
-    return ["form", "none", "presentation", "search"];
-  }
-  if (headingLevel(element) > 0) {
-    return ["heading", "tab", "none", "presentation"];
-  }
-  return null;
+  return TAG_ROLES.get(tag) ?? null;
 }
+
+/** The roles a native input of each type may still take, or null when it accepts any role. */
+const INPUT_ROLES_BY_KIND = new Map([
+  ["checkbox", ["checkbox", "menuitemcheckbox", "option", "switch"]],
+  ["radio", ["menuitemradio", "radio"]],
+  ["range", ["slider"]],
+  ["number", ["spinbutton"]],
+  ["search", ["searchbox"]],
+  ["email", ["combobox", "searchbox", "spinbutton", "textbox"]],
+  ["tel", ["combobox", "searchbox", "spinbutton", "textbox"]],
+  ["url", ["combobox", "searchbox", "spinbutton", "textbox"]],
+  ["text", ["combobox", "searchbox", "spinbutton", "textbox"]],
+  ["button", ["button"]],
+  ["submit", ["button"]],
+  ["reset", ["button"]],
+  ["image", ["button"]],
+  ["hidden", ["none", "presentation"]],
+]);
 
 /** The roles a native input of a type may still take, or null when it accepts any role. */
 function inputRoles(element) {
   const type = element.getAttribute("type");
   const kind = type === null ? "text" : type.trim().toLowerCase();
-  if (kind === "checkbox") {
-    return ["checkbox", "menuitemcheckbox", "option", "switch"];
-  }
-  if (kind === "radio") {
-    return ["menuitemradio", "radio"];
-  }
-  if (kind === "range") {
-    return ["slider"];
-  }
-  if (kind === "number") {
-    return ["spinbutton"];
-  }
-  if (kind === "search") {
-    return ["searchbox"];
-  }
-  if (kind === "email" || kind === "tel" || kind === "url" || kind === "text") {
-    return ["combobox", "searchbox", "spinbutton", "textbox"];
-  }
-  if (kind === "button" || kind === "submit" || kind === "reset" || kind === "image") {
-    return ["button"];
-  }
-  if (kind === "hidden") {
-    return ["none", "presentation"];
-  }
-  return null;
+  return INPUT_ROLES_BY_KIND.get(kind) ?? null;
 }
 
 /** Tells whether a value is a token one attribute allows. */
@@ -663,6 +688,40 @@ function isAriaToken(value, name) {
   const tokens = ARIA_TOKENS.has(name) ? ARIA_TOKENS.get(name) : [];
   return tokens.some((token) => token === value.toLowerCase());
 }
+
+/** Tells whether a boolean-like value fits WAI-ARIA 1.2 for the given kind. */
+function isValidBooleanish(kind, trimmed) {
+  const lowered = trimmed.toLowerCase();
+  if (lowered === "true" || lowered === "false") {
+    return true;
+  }
+  if (kind === "tristate") {
+    return lowered === "mixed";
+  }
+  if (kind === "boolean-undefined") {
+    return lowered === "undefined";
+  }
+  return false;
+}
+
+/** Validators for each WAI-ARIA 1.2 value shape: (trimmed, name, document) => boolean. */
+const ARIA_VALUE_VALIDATORS = new Map([
+  ["boolean", (trimmed, name, document) => isValidBooleanish("boolean", trimmed)],
+  ["tristate", (trimmed, name, document) => isValidBooleanish("tristate", trimmed)],
+  ["boolean-undefined", (trimmed, name, document) => isValidBooleanish("boolean-undefined", trimmed)],
+  ["id-reference", (trimmed, name, document) => !trimmed.includes(" ") && document.getElementById(trimmed) !== null],
+  ["id-reference-list", (trimmed, name, document) => {
+    const ids = trimmed.split(/\s+/).filter((id) => id.length > 0);
+    return ids.length > 0 && ids.every((id) => document.getElementById(id) !== null);
+  }],
+  ["integer", (trimmed) => /^[+-]?\d+$/.test(trimmed)],
+  ["number", (trimmed) => /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(trimmed)],
+  ["token", (trimmed, name) => isAriaToken(trimmed, name)],
+  ["token-list", (trimmed, name, document) => {
+    const parts = trimmed.split(/\s+/).filter((part) => part.length > 0);
+    return parts.length > 0 && parts.every((part) => isAriaToken(part, name));
+  }],
+]);
 
 /** Tells whether a value fits the shape WAI-ARIA 1.2 gives the attribute. */
 function isValidAriaValue(kind, name, value, document) {
@@ -673,40 +732,11 @@ function isValidAriaValue(kind, name, value, document) {
   if (trimmed.length === 0) {
     return false;
   }
-  if (kind === "boolean" || kind === "tristate" || kind === "boolean-undefined") {
-    const lowered = trimmed.toLowerCase();
-    if (lowered === "true" || lowered === "false") {
-      return true;
-    }
-    if (kind === "tristate") {
-      return lowered === "mixed";
-    }
-    if (kind === "boolean-undefined") {
-      return lowered === "undefined";
-    }
+  const validate = ARIA_VALUE_VALIDATORS.get(kind);
+  if (validate === undefined) {
     return false;
   }
-  if (kind === "id-reference") {
-    return !trimmed.includes(" ") && document.getElementById(trimmed) !== null;
-  }
-  if (kind === "id-reference-list") {
-    const ids = trimmed.split(/\s+/).filter((id) => id.length > 0);
-    return ids.length > 0 && ids.every((id) => document.getElementById(id) !== null);
-  }
-  if (kind === "integer") {
-    return /^[+-]?\d+$/.test(trimmed);
-  }
-  if (kind === "number") {
-    return /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(trimmed);
-  }
-  if (kind === "token") {
-    return isAriaToken(trimmed, name);
-  }
-  if (kind === "token-list") {
-    const parts = trimmed.split(/\s+/).filter((part) => part.length > 0);
-    return parts.length > 0 && parts.every((part) => isAriaToken(part, name));
-  }
-  return false;
+  return validate(trimmed, name, document);
 }
 
 /** Tells whether an autocomplete value is on, off or an HTML autofill token sequence. */
