@@ -1435,13 +1435,13 @@ aa-solution MySolution.sln Release
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-seo
 - Runtime: Node 20+. No runtime dependencies.
 
-Agent and search readiness for Node 20+ with no runtime dependencies: sitemaps, robots.txt with AI presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirects, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), Web Bot Auth verification, a scored URL audit and an offline repository code audit. Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test). Key exports: SeoReport, checkMeta, SitemapBuilder, IndexNowClient, JsonLdProduct, RobotsPolicyBuilder, CrawlerBots, handleMarkdown, toAcpJsonLines, toMerchantXml, FeedTarget, verifyWebBotAuth, auditSite, auditRepository. Not on npm yet (checked 2026-12-09): clone the repository and run the audit CLI with `node cli.js` from `js/anointed-seo`. Every caught failure writes one log line at Warning or higher; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console.
+Agent and search readiness for Node 20+ with no runtime dependencies: sitemaps, robots.txt with AI presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirects, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), Web Bot Auth verification, a scored URL audit and an offline repository code audit. Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test). Key exports: SeoReport, checkMeta, SitemapBuilder, IndexNowClient, JsonLdProduct, RobotsPolicyBuilder, CrawlerBots, handleMarkdown, toAcpJsonLines, toMerchantXml, FeedTarget, verifyWebBotAuth, auditSite, auditRepository. Not on npm yet (checked 2026-12-09): clone the repository and run the audit CLI with `node cli.js` from `js/anointed-seo`. Every caught failure writes one log line at Warning or higher; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console. `createLogger(prefix)` builds a sink per kit, and the `./log` subpath exports it so other kits reuse the logger without sharing a sink.
 
 ### @anointedautomation/anointed-a11y-audit 1.2.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit
-- Runtime: Node 20+. One runtime dependency: `@anointedautomation/anointed-seo` (the guarded fetcher and the crawl
-  planner that the crawler reads through).
+- Runtime: Node 20+. One runtime dependency: `@anointedautomation/anointed-seo` 1.4.1 or later (the guarded fetcher
+  and the crawl planner that the crawler reads through, plus its `./log` subpath shared logger).
 - Not on npm yet: clone the repository and import `src/index.js` from `js/anointed-a11y-audit`.
 
 WCAG 2.2 AA audit kit and the npm mirror of `AnointedAutomation.A11yAudit`: the same native rules, the rule and
@@ -1456,7 +1456,8 @@ suite and render byte for byte. Key exports: `A11yRule`, `A11yFinding`, `A11yLev
 `renderReportHtml`, `plainText`, `allPlainText`, `hasPlainText`, `FixEase`, `countSyllables`, `countWords`,
 `fleschKincaidGrade`, `parseBaseline`, `baselineFromSite`, `evaluateGate`, `setLogger`, `resetLogger`, `logWarning`,
 `logError`. Every caught failure writes one log line at Warning or higher, with the id of the call, before it is
-handled. The `anointed-a11y` command writes text, Markdown, HTML, JSON or SARIF and exits 0 on a pass, 1 on a gate
+handled. `A11yFinding` keeps its 12-argument positional constructor and adds static `A11yFinding.fromOptions(options)`.
+The `anointed-a11y` command writes text, Markdown, HTML, JSON or SARIF and exits 0 on a pass, 1 on a gate
 failure and 2 on a bad argument.
 1.1.0 adds the callable command and the score. `parseCliArgs(argv)` reads the flags and `runA11yCli(argv, io)` returns
 the exit code, in the shape of `anointed-seo`'s CLI, and the root `cli.js` is the three-line `bin` that calls it. `CLI_EXIT`

@@ -70,6 +70,21 @@ export class A11yFinding {
     elementText?: string | null,
     headingText?: string | null,
   );
+  /** Builds a finding from one options object with the same fields as the positional constructor. */
+  static fromOptions(options: {
+    ruleId: string;
+    status: A11yStatusValue;
+    impact: A11yImpactValue;
+    pageUrl: string;
+    path: string;
+    snippet: string;
+    message: string;
+    line: number;
+    column: number;
+    source: A11ySourceValue;
+    elementText?: string | null;
+    headingText?: string | null;
+  }): A11yFinding;
   readonly ruleId: string;
   readonly status: A11yStatusValue;
   readonly impact: A11yImpactValue;

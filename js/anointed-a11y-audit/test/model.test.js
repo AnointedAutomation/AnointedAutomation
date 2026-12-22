@@ -40,6 +40,39 @@ test("a long snippet is escaped and cut to 200 characters", () => {
   assert.equal(finding.snippet.includes("<"), false);
 });
 
+// Proves the public positional constructor and the fromOptions factory produce the same finding.
+test("fromOptions builds the same finding as the positional constructor", () => {
+  const positional = new A11yFinding(
+    "img-alt",
+    A11yStatus.Failed,
+    A11yImpact.Serious,
+    "https://example.com/",
+    "html > body > img:nth-of-type(1)",
+    "<img src=\"x\">",
+    "Give the image a short alt text.",
+    1,
+    1,
+    A11ySource.Native,
+    "Logo",
+    "Header",
+  );
+  const fromOptions = A11yFinding.fromOptions({
+    ruleId: "img-alt",
+    status: A11yStatus.Failed,
+    impact: A11yImpact.Serious,
+    pageUrl: "https://example.com/",
+    path: "html > body > img:nth-of-type(1)",
+    snippet: "<img src=\"x\">",
+    message: "Give the image a short alt text.",
+    line: 1,
+    column: 1,
+    source: A11ySource.Native,
+    elementText: "Logo",
+    headingText: "Header",
+  });
+  assert.deepEqual(fromOptions, positional);
+});
+
 test("a finding without an impact throws", () => {
   assert.throws(
     () => new A11yFinding(
@@ -87,18 +120,18 @@ test("enum values equal the .NET values", () => {
 // Proves the finding order is line, then column, then rule id ordinal, so a page result never depends on rule order.
 test("A11yPageResult_UnsortedFindings_SortedByLineThenColumnThenRuleId", () => {
   function finding(ruleId, line, column) {
-    return new A11yFinding(
+    return A11yFinding.fromOptions({
       ruleId,
-      A11yStatus.Failed,
-      A11yImpact.Serious,
-      "https://example.com/",
-      "html > body > img:nth-of-type(1)",
-      "<img src=\"x\">",
-      "Give the image a short alt text.",
+      status: A11yStatus.Failed,
+      impact: A11yImpact.Serious,
+      pageUrl: "https://example.com/",
+      path: "html > body > img:nth-of-type(1)",
+      snippet: "<img src=\"x\">",
+      message: "Give the image a short alt text.",
       line,
       column,
-      A11ySource.Native,
-    );
+      source: A11ySource.Native,
+    });
   }
 
   const late = finding("img-alt", 5, 1);

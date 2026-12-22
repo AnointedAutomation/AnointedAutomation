@@ -342,8 +342,18 @@ function startTag(snippet) {
 
 /** Copies a finding with another source. */
 function withSource(finding, source) {
-  return new A11yFinding(finding.ruleId, finding.status, finding.impact, finding.pageUrl, finding.path,
-    decodeHtml(finding.snippet), finding.message, finding.line, finding.column, source);
+  return A11yFinding.fromOptions({
+    ruleId: finding.ruleId,
+    status: finding.status,
+    impact: finding.impact,
+    pageUrl: finding.pageUrl,
+    path: finding.path,
+    snippet: decodeHtml(finding.snippet),
+    message: finding.message,
+    line: finding.line,
+    column: finding.column,
+    source,
+  });
 }
 
 /** Finds the native finding an axe finding duplicates: same criteria and same element start tag. */

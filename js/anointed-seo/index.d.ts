@@ -614,6 +614,13 @@ export type SeoLogger = (level: SeoLogLevel, id: string, message: string, cause?
 
 /** The prefix of every log line the kit writes. */
 export const LOG_PREFIX: string;
+/** Builds one kit's own log sink: the console writer and the four calls, so kits never share a logger. */
+export function createLogger(prefix: string): {
+  setLogger(logger: SeoLogger): void;
+  resetLogger(): void;
+  logWarning(id: string, message: string, cause?: unknown): void;
+  logError(id: string, message: string, cause?: unknown): void;
+};
 /** Routes the log lines of the kit to another sink. */
 export function setLogger(logger: SeoLogger): void;
 /** Puts the default console logger back. */

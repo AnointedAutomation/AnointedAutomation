@@ -12,12 +12,17 @@
     ".": {
       "types": "./index.d.ts",
       "default": "./src/index.js"
+    },
+    "./log": {
+      "types": "./log.d.ts",
+      "default": "./src/log.js"
     }
   },
   "files": [
     "src",
     "cli.js",
     "index.d.ts",
+    "log.d.ts",
     "README.md"
   ],
   "sideEffects": false,

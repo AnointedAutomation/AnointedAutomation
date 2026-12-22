@@ -359,6 +359,20 @@ class Tokenizer {
     this.index = declarationEnd < 0 ? this.html.length : declarationEnd + 1;
   }
 
+  /** Reads one tag name from position, advancing past its last character. */
+  #readTagName(position) {
+    const nameStart = position.value;
+    while (
+      position.value < this.html.length
+      && !isSpace(this.html[position.value])
+      && this.html[position.value] !== "/"
+      && this.html[position.value] !== ">"
+    ) {
+      position.value++;
+    }
+    return this.html.slice(nameStart, position.value).toLowerCase();
+  }
+
   #readEndTag(tagStart) {
     const position = { value: tagStart + 2 };
     const token = {
@@ -369,16 +383,7 @@ class Tokenizer {
       sourceIndex: tagStart,
     };
     this.#locate(tagStart, token);
-    const nameStart = position.value;
-    while (
-      position.value < this.html.length
-      && !isSpace(this.html[position.value])
-      && this.html[position.value] !== ">"
-      && this.html[position.value] !== "/"
-    ) {
-      position.value++;
-    }
-    token.name = this.html.slice(nameStart, position.value).toLowerCase();
+    token.name = this.#readTagName(position);
     const end = this.html.indexOf(">", position.value);
     this.index = end < 0 ? this.html.length : end + 1;
     return token;
@@ -398,68 +403,8 @@ class Tokenizer {
     };
     this.#locate(tagStart, token);
 
-    const nameStart = position.value;
-    while (
-      position.value < this.html.length
-      && !isSpace(this.html[position.value])
-      && this.html[position.value] !== "/"
-      && this.html[position.value] !== ">"
-    ) {
-      position.value++;
-    }
-    token.name = this.html.slice(nameStart, position.value).toLowerCase();
-
-    while (position.value < this.html.length) {
-      const c = this.html[position.value];
-      if (isSpace(c)) {
-        position.value++;
-        continue;
-      }
-      if (c === ">") {
-        position.value++;
-        break;
-      }
-      if (c === "/") {
-        if (position.value + 1 < this.html.length && this.html[position.value + 1] === ">") {
-          token.selfClosing = true;
-          position.value += 2;
-          break;
-        }
-        position.value++;
-        continue;
-      }
-
-      const attributeStart = position.value;
-      while (
-        position.value < this.html.length
-        && !isSpace(this.html[position.value])
-        && this.html[position.value] !== "="
-        && this.html[position.value] !== ">"
-        && this.html[position.value] !== "/"
-      ) {
-        position.value++;
-      }
-      const attributeName = this.html.slice(attributeStart, position.value);
-      let attributeValue = "";
-
-      const afterName = position.value;
-      while (position.value < this.html.length && isSpace(this.html[position.value])) {
-        position.value++;
-      }
-      if (position.value < this.html.length && this.html[position.value] === "=") {
-        position.value++;
-        while (position.value < this.html.length && isSpace(this.html[position.value])) {
-          position.value++;
-        }
-        attributeValue = this.#readAttributeValue(position);
-      } else {
-        position.value = afterName;
-      }
-
-      if (attributeName.length > 0) {
-        token.attributes.push({ name: attributeName, value: attributeValue });
-      }
-    }
+    token.name = this.#readTagName(position);
+    this.#readAttributes(position, token);
 
     const tagEnd = position.value > tagStart ? position.value : tagStart + 1;
     token.startTagSource = this.html.slice(tagStart, tagEnd);
@@ -469,6 +414,74 @@ class Tokenizer {
       this.rawTextTag = token.name;
     }
     return token;
+  }
+
+  /** Reads the attributes of one start tag, advancing position past its closing ">" or "/>". */
+  #readAttributes(position, token) {
+    while (position.value < this.html.length) {
+      const c = this.html[position.value];
+      if (isSpace(c)) {
+        position.value++;
+        continue;
+      }
+      if (c === ">") {
+        position.value++;
+        return;
+      }
+      if (c === "/") {
+        if (position.value + 1 < this.html.length && this.html[position.value + 1] === ">") {
+          token.selfClosing = true;
+          position.value += 2;
+          return;
+        }
+        position.value++;
+        continue;
+      }
+
+      const attribute = this.#readAttribute(position);
+      if (attribute !== null) {
+        token.attributes.push(attribute);
+      }
+    }
+  }
+
+  /** Reads one attribute at position, advancing past it; returns null when there is no attribute name. */
+  #readAttribute(position) {
+    const attributeName = this.#readAttributeName(position);
+    if (attributeName.length === 0) {
+      return null;
+    }
+
+    const afterName = position.value;
+    while (position.value < this.html.length && isSpace(this.html[position.value])) {
+      position.value++;
+    }
+    let attributeValue = "";
+    if (position.value < this.html.length && this.html[position.value] === "=") {
+      position.value++;
+      while (position.value < this.html.length && isSpace(this.html[position.value])) {
+        position.value++;
+      }
+      attributeValue = this.#readAttributeValue(position);
+    } else {
+      position.value = afterName;
+    }
+    return { name: attributeName, value: attributeValue };
+  }
+
+  /** Reads one attribute name from position, advancing past its last character. */
+  #readAttributeName(position) {
+    const attributeStart = position.value;
+    while (
+      position.value < this.html.length
+      && !isSpace(this.html[position.value])
+      && this.html[position.value] !== "="
+      && this.html[position.value] !== ">"
+      && this.html[position.value] !== "/"
+    ) {
+      position.value++;
+    }
+    return this.html.slice(attributeStart, position.value);
   }
 
   #readAttributeValue(position) {
@@ -597,6 +610,18 @@ class TreeBuilder {
       this.#closeOpenSibling(SIBLING_GROUPS.get(token.name));
     }
 
+    const element = this.#buildElement(token);
+    const parent = this.#current();
+    parent.children.push(element);
+    this.allElements.push(element);
+
+    if (!VOID_TAGS.has(token.name) && !token.selfClosing) {
+      this.openElements.push(element);
+    }
+  }
+
+  /** Builds one element from a start tag, lowering attribute names unless it is foreign content. */
+  #buildElement(token) {
     const foreign = token.name === "svg" || token.name === "math" || this.#insideForeignElement();
     const parent = this.#current();
     const element = new HtmlElement(
@@ -610,13 +635,7 @@ class TreeBuilder {
     for (const attribute of token.attributes) {
       this.#addAttribute(element, foreign ? attribute.name : attribute.name.toLowerCase(), attribute.value);
     }
-
-    parent.children.push(element);
-    this.allElements.push(element);
-
-    if (!VOID_TAGS.has(token.name) && !token.selfClosing) {
-      this.openElements.push(element);
-    }
+    return element;
   }
 
   #addAttribute(element, name, value) {
@@ -632,15 +651,14 @@ class TreeBuilder {
     if (tagName === "html") {
       return;
     }
-    for (let i = this.openElements.length - 1; i >= 1; i--) {
-      if (this.openElements[i].tagName === tagName) {
-        this.openElements.splice(i, this.openElements.length - i);
-        return;
-      }
-    }
+    this.#closeElementByName(tagName);
   }
 
   #closeOpenElement(tagName) {
+    this.#closeElementByName(tagName);
+  }
+
+  #closeElementByName(tagName) {
     for (let i = this.openElements.length - 1; i >= 1; i--) {
       if (this.openElements[i].tagName === tagName) {
         this.openElements.splice(i, this.openElements.length - i);
