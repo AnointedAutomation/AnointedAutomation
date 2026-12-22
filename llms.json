@@ -2483,6 +2483,8 @@
         "ANOINTED_ISSUER",
         "DEFAULT_SCOPE",
         "safeReturnTo",
+        "buildStartUrl",
+        "requireStartUrl",
         "setLogger",
         "resetLogger"
       ],
@@ -2497,7 +2499,9 @@
       "description": "React companion for Sign in with Anointed Automation: an accessible sign-in button and a useAnointedSignIn hook that navigate the browser to the partner server's start route. No secrets client side.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-react",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-sso-react/README.md",
-      "dependencies": [],
+      "dependencies": [
+        "@anointedautomation/sso"
+      ],
       "keyExports": [
         "AnointedSignInButton",
         "useAnointedSignIn",
@@ -2534,7 +2538,9 @@
       "description": "Vue 3 sign-in button and useAnointedSignIn composable that send the browser to the partner server's start route. No secrets client side.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-vue",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-sso-vue/README.md",
-      "dependencies": [],
+      "dependencies": [
+        "@anointedautomation/sso"
+      ],
       "keyExports": [
         "AnointedSignInButton",
         "useAnointedSignIn",

@@ -20,6 +20,9 @@
   "engines": {
     "node": ">=18"
   },
+  "dependencies": {
+    "@anointedautomation/sso": "^0.2.3"
+  },
   "scripts": {
     "pretest": "node scripts/ensure-deps.mjs",
     "test": "node --test test/*.test.js"

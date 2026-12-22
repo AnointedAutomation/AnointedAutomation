@@ -4,7 +4,7 @@
 // @anointedautomation/sso) holds the client secret, builds the PKCE request and redirects to Anointed Automation.
 
 import { useCallback } from "react";
-import { buildStartUrl, requireStartUrl } from "./startUrl.js";
+import { buildStartUrl, requireStartUrl } from "@anointedautomation/sso";
 
 /**
  * @summary    Default navigation: a full page load, because the start route answers with a redirect to another site.

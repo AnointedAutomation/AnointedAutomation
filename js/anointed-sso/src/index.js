@@ -11,6 +11,7 @@ export {
 } from "./client.js";
 export { AnointedSsoError } from "./errors.js";
 export { parseCookieHeader, serializeCookie } from "./cookies.js";
+export { buildStartUrl, requireStartUrl } from "./startUrl.js";
 export { createWebHandlers } from "./adapters/web.js";
 export { createExpressHandlers } from "./adapters/express.js";
 export { setLogger, resetLogger } from "./log.js";
