@@ -282,8 +282,8 @@ function bodyResult(answer, finalUrl, limits) {
  */
 export function createGuardedFetch(options = {}) {
   const limits = {
-    maxBytes: options.maxBytes ?? DEFAULT_MAX_BYTES,
-    timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    maxBytes: options.maxBytes === undefined ? DEFAULT_MAX_BYTES : options.maxBytes,
+    timeoutMs: options.timeoutMs === undefined ? DEFAULT_TIMEOUT_MS : options.timeoutMs,
   };
   if (options.read === undefined) {
     const fetchImpl = options.fetchImpl === undefined ? fetch : options.fetchImpl;
@@ -294,7 +294,7 @@ export function createGuardedFetch(options = {}) {
 
   async function handleRedirect(answer, start, normalized, read, limits) {
     if (!REDIRECT_CODES.has(answer.statusCode)) {
-      return { finalUrl: normalized, answer };
+      return { failure: null, finalUrl: normalized, answer };
     }
     const redirect = resolveRedirectTarget(answer, start, normalized);
     if (redirect.failure !== null) {
@@ -302,7 +302,7 @@ export function createGuardedFetch(options = {}) {
     }
     const second = await readTransportAnswer(read, redirect.targetHref, limits, "The redirect target");
     if (second.failure !== null) {
-      return { failure: failed(normalized, second.failure.failure), finalUrl: null };
+      return { failure: second.failure, finalUrl: null };
     }
     return { failure: null, finalUrl: redirect.targetUrl, answer: second.answer };
   }
@@ -320,6 +320,9 @@ export function createGuardedFetch(options = {}) {
     }
 
     const redirectResult = await handleRedirect(first.answer, start, normalized, read, limits);
+    if (redirectResult.failure !== null) {
+      return redirectResult.failure;
+    }
     return bodyResult(redirectResult.answer, redirectResult.finalUrl, limits);
   };
 }
@@ -361,33 +364,12 @@ function viaSeo(limits, fetchImpl, resolveHostImpl) {
     }
 
     // getOnce never follows a redirect, so the host check below runs before any request goes to the target.
-    let finalUrl = normalized;
-    if (answer.location !== null && answer.location !== undefined) {
-      let target;
-      try {
-        target = new URL(answer.location, start);
-      } catch (error) {
-        logWarning("crawl.createGuardedFetch", `The redirect target '${answer.location}' of ${normalized} is not a URL, so the crawler stopped.`, error);
-        return failed(normalized, `The redirect target '${answer.location}' is not a URL.`);
-      }
-      if (isBlockedAddress(target.hostname)) {
-        return failed(normalized, `The redirect goes to the loopback or private host ${target.hostname}, so the crawler stopped.`);
-      }
-      if (target.hostname.toLowerCase() !== start.hostname.toLowerCase()) {
-        return failed(normalized, `The redirect leaves ${start.hostname} for ${target.hostname}, so the crawler stopped after one hop.`);
-      }
-      finalUrl = normalizeUrl(target.href);
-      try {
-        answer = await fetcher.getOnce(finalUrl);
-      } catch (error) {
-        logWarning("crawl.createGuardedFetch", `The redirect target ${finalUrl} of ${normalized} failed, so the page is a typed failure.`, error);
-        return failed(normalized, `The redirect target failed: ${error.message}`);
-      }
-      problem = seoFailure(answer, target.hostname);
-      if (problem !== null) {
-        return failed(normalized, problem);
-      }
+    const redirectResult = await followRedirect(fetcher, answer, start, normalized);
+    if (redirectResult.failure !== null) {
+      return redirectResult.failure;
     }
+    answer = redirectResult.answer;
+    const finalUrl = redirectResult.finalUrl;
 
     const body = answer.body === null ? "" : answer.body;
     const bytesRead = Buffer.byteLength(body, "utf8");
@@ -405,16 +387,56 @@ function viaSeo(limits, fetchImpl, resolveHostImpl) {
 }
 
 /**
+ * Follows at most one same-host redirect through the guarded fetcher of anointed-seo, keeping this kit's typed result:
+ * a blocked, off-host or failed redirect target is a page failure against the original URL, never a clean page.
+ * @param {{getOnce: Function}} fetcher The guarded transport.
+ * @param {object} answer The answer that carried a Location header.
+ * @param {URL} start The URL the crawl started from.
+ * @param {string} normalized The normalized URL the crawl started from.
+ * @returns {{answer: object, finalUrl: string, failure: object|null}} The followed answer and its final URL, or a failure.
+ */
+async function followRedirect(fetcher, answer, start, normalized) {
+  let finalUrl = normalized;
+  if (answer.location !== null && answer.location !== undefined) {
+    let target;
+    try {
+      target = new URL(answer.location, start);
+    } catch (error) {
+      logWarning("crawl.createGuardedFetch", `The redirect target '${answer.location}' of ${normalized} is not a URL, so the crawler stopped.`, error);
+      return { answer, finalUrl: null, failure: failed(normalized, `The redirect target '${answer.location}' is not a URL.`) };
+    }
+    if (isBlockedAddress(target.hostname)) {
+      return { answer, finalUrl: null, failure: failed(normalized, `The redirect goes to the loopback or private host ${target.hostname}, so the crawler stopped.`) };
+    }
+    if (target.hostname.toLowerCase() !== start.hostname.toLowerCase()) {
+      return { answer, finalUrl: null, failure: failed(normalized, `The redirect leaves ${start.hostname} for ${target.hostname}, so the crawler stopped after one hop.`) };
+    }
+    finalUrl = normalizeUrl(target.href);
+    try {
+      answer = await fetcher.getOnce(finalUrl);
+    } catch (error) {
+      logWarning("crawl.createGuardedFetch", `The redirect target ${finalUrl} of ${normalized} failed, so the page is a typed failure.`, error);
+      return { answer, finalUrl: null, failure: failed(normalized, `The redirect target failed: ${error.message}`) };
+    }
+    const problem = seoFailure(answer, target.hostname);
+    if (problem !== null) {
+      return { answer, finalUrl: null, failure: failed(normalized, problem) };
+    }
+  }
+  return { answer, finalUrl, failure: null };
+}
+
+/**
  * Turns a blocked or failed answer of the guarded fetcher of anointed-seo into a page failure message.
  * @param {object} answer The answer of getOnce or getFollowing.
  * @param {string} host The host that was read.
  * @returns {string|null} The message, or null when the answer carries a status.
  */
 function seoFailure(answer, host) {
-  if (answer.blocked != null) {
+  if (answer.blocked !== null && answer.blocked !== undefined) {
     return `The host ${host} is not a public http or https address, so the crawler will not read it.`;
   }
-  if (answer.error != null) {
+  if (answer.error !== null && answer.error !== undefined) {
     return answer.error;
   }
   return null;
@@ -479,11 +501,17 @@ function robotsMatcher(rules) {
   };
 }
 
+/** Tells whether a user-agent value names this crawler or every crawler. */
+function matchesAgent(value) {
+  return value === "*" || value.toLowerCase().includes(AGENT_NAME);
+}
+
 /** Parses the robots.txt rules of the * group and our own group. */
 function parseRobots(text) {
   const rules = [];
   let applies = false;
   let inAgentBlock = false;
+  let lastLineWasAgent = false;
 
   for (const raw of text.replaceAll("\r\n", "\n").split("\n")) {
     const parsed = parseRobotsLine(raw);
@@ -492,19 +520,20 @@ function parseRobots(text) {
     }
     const { key, value } = parsed;
     if (key === "user-agent") {
-      applies = applies || value === "*" || value.toLowerCase().includes(AGENT_NAME);
+      if (!lastLineWasAgent) {
+        applies = false;
+      }
+      applies = applies || matchesAgent(value);
       inAgentBlock = true;
+      lastLineWasAgent = true;
       continue;
     }
 
+    lastLineWasAgent = false;
     if (!inAgentBlock || !applies) {
       continue;
     }
-    if (key === "disallow" && value.length > 0) {
-      rules.push({ allow: false, path: value });
-    } else if (key === "allow" && value.length > 0) {
-      rules.push({ allow: true, path: value });
-    }
+    recordRobotsRule(rules, key, value);
   }
 
   return robotsMatcher(rules);
@@ -593,14 +622,14 @@ async function waitBeforeNextPage(pages, delayMs, sleep) {
  * @returns {Promise<{pages: object[], pagesSkippedByCap: number, pagesSkippedByRobots: number}>} The pages and the skip counts.
  */
 export async function crawlSite(startUrl, options = {}) {
-  const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
+  const maxPages = options.maxPages === undefined ? DEFAULT_MAX_PAGES : options.maxPages;
   validateMaxPages(maxPages);
 
-  const delayMs = options.delayMs ?? DEFAULT_DELAY_MS;
+  const delayMs = options.delayMs === undefined ? DEFAULT_DELAY_MS : options.delayMs;
   validateDelayMs(delayMs);
 
-  const sleep = options.sleep ?? sleepMs;
-  const fetchOne = options.fetcher ?? createGuardedFetch();
+  const sleep = options.sleep === undefined ? sleepMs : options.sleep;
+  const fetchOne = options.fetcher === undefined ? createGuardedFetch() : options.fetcher;
   const start = normalizeUrl(startUrl);
   const origin = new URL(start).origin;
 
@@ -710,7 +739,7 @@ function htmlPageResult(page, findings) {
  */
 export async function auditSite(startUrl, options = {}) {
   const crawl = await crawlSite(startUrl, options);
-  const imports = options.axeImports ?? [];
+  const imports = options.axeImports === undefined ? [] : options.axeImports;
 
   if (!Array.isArray(imports)) {
     throw new TypeError("The axe imports are a list of axe page results.");

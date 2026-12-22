@@ -158,6 +158,60 @@ test("the guarded fetch refuses a redirect off the host", async () => {
   assert.deepEqual(requested, ["https://example.com/old"]);
 });
 
+// Proves a redirect to a loopback or private host is a typed failure against the original URL: the crawler returns the
+// failure instead of crashing in bodyResult, and never reads the refused target.
+test("the guarded fetch returns a failed redirect to a blocked host", async () => {
+  const requested = [];
+  const read = async (url) => {
+    requested.push(url);
+    if (new URL(url).pathname === "/old") {
+      return { statusCode: 301, contentType: "text/html", body: Buffer.alloc(0), location: "http://127.0.0.1/target" };
+    }
+    return { statusCode: 200, contentType: "text/html", body: Buffer.from("<html></html>"), location: null };
+  };
+  const fetchOne = createGuardedFetch({ read, timeoutMs: 1000 });
+
+  const answer = await fetchOne("https://example.com/old");
+
+  assert.equal(answer.statusCode, null);
+  assert.match(answer.failure, /loopback or private/);
+  assert.deepEqual(requested, ["https://example.com/old"]);
+});
+
+// Proves a redirect target that cannot be read is a typed failure against the target URL instead of a crash: the fetch
+// returns the redirect target's failure rather than reading answer.body of a missing answer.
+test("the guarded fetch returns a failed redirect target instead of crashing", async () => {
+  const read = async (url) => {
+    if (new URL(url).pathname === "/target") {
+      throw new Error("ECONNREFUSED");
+    }
+    return { statusCode: 301, contentType: "text/html", body: Buffer.alloc(0), location: "/target" };
+  };
+  const fetchOne = createGuardedFetch({ read, timeoutMs: 1000 });
+
+  const answer = await fetchOne("https://example.com/old");
+
+  assert.equal(answer.statusCode, null);
+  assert.equal(answer.url, "https://example.com/target");
+  assert.match(answer.failure, /redirect target failed/);
+});
+
+// Proves the crawler resets which agent group applies between user-agent blocks: a later group for another agent cannot
+// leak its disallow rules onto this crawler once its own group has ended.
+test("the crawl resets robots rules between agent groups", async () => {
+  const site = fakeSite({
+    "/": { body: `<html lang="en"><head><title>home</title></head><body><main><a href="/private">P</a><a href="/public">U</a></main></body></html>` },
+    "/robots.txt": { body: "User-agent: anointed-a11y-audit\nDisallow: /private\n\nUser-agent: Googlebot\nDisallow: /\n", contentType: "text/plain" },
+    "/private": { body: page("private") },
+    "/public": { body: page("public") },
+  });
+
+  const outcome = await crawlSite("https://example.com/", { fetcher: site.fetcher });
+
+  assert.deepEqual(outcome.pages.map((entry) => new URL(entry.url).pathname), ["/", "/public"]);
+  assert.equal(outcome.pagesSkippedByRobots, 1);
+});
+
 // Proves the sitemap goes through the crawl planner of anointed-seo: same-origin pages only, once each, in sitemap order.
 test("the crawl plans the sitemap through anointed-seo", async () => {
   const site = fakeSite({
