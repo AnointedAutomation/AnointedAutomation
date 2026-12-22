@@ -637,33 +637,13 @@ export function createAnointedClient(config) {
   async function handleCallback(input) {
     if (!isPlainObject(input)) throw new AnointedSsoError("config", "handleCallback needs { url | query, cookieValue }");
     const redirect = resolveRedirect(input);
-    let params;
-    if (typeof input.url === "string") {
-      params = new URL(input.url, redirect.uri).searchParams;
-    } else if (input.query instanceof URLSearchParams) {
-      params = input.query;
-    } else if (isPlainObject(input.query)) {
-      params = new URLSearchParams(Object.entries(input.query).filter(([, value]) => typeof value === "string"));
-    } else {
-      throw new AnointedSsoError("config", "handleCallback needs url or query");
-    }
-
-    const flow = decodeFlowCookie(input.cookieValue);
-    if (flow === null) throw new AnointedSsoError("flow_missing", "the sign-in flow cookie is missing or malformed");
-    if (!timingSafeEqual(params.get("state"), flow.state)) {
-      throw new AnointedSsoError("state_mismatch", "state does not match the flow cookie");
-    }
-    if (clock() - flow.createdAt > flowTtlSeconds) throw new AnointedSsoError("flow_expired", "the sign-in flow expired");
-    const iss = params.get("iss");
-    if (iss !== null && iss !== issuer) throw new AnointedSsoError("issuer_mismatch", `callback iss ${iss} does not match ${issuer}`);
-    const error = params.get("error");
-    if (error !== null) {
-      const description = params.get("error_description");
-      const message = description === null ? error : `${error}: ${description}`;
-      throw new AnointedSsoError(error === "access_denied" ? "access_denied" : "provider_error", message, { oauthError: error });
-    }
-    const code = params.get("code");
-    if (code === null || code === "") throw new AnointedSsoError("missing_code", "the callback has no code");
+    const params = readCallbackParams(input, redirect);
+    const flow = requireFlow(input.cookieValue);
+    requireMatchingState(params, flow);
+    requireFreshFlow(flow);
+    requireMatchingIssuer(params);
+    requireNoProviderError(params);
+    const code = requireCode(params);
 
     const doc = await discover();
     const raw = await postForm(
@@ -676,6 +656,86 @@ export function createAnointedClient(config) {
     }
     const claims = await validateIdToken(raw.id_token, flow.nonce);
     return { user: userFromClaims(claims), claims, tokens: normalizeTokens(raw), returnTo: flow.returnTo };
+  }
+
+  /**
+   * @summary    Read the callback query from a URL, URLSearchParams or a plain object.
+   * @description
+   *   A URL is resolved against the redirect URI so a path-relative callback works.
+   * @param {{url?: string, query?: unknown}} input
+   * @param {{uri: string}} redirect
+   * @returns {URLSearchParams}
+   * @throws {AnointedSsoError} `config` when neither url nor query is usable.
+   */
+  function readCallbackParams(input, redirect) {
+    if (typeof input.url === "string") return new URL(input.url, redirect.uri).searchParams;
+    if (input.query instanceof URLSearchParams) return input.query;
+    if (isPlainObject(input.query)) {
+      return new URLSearchParams(Object.entries(input.query).filter(([, value]) => typeof value === "string"));
+    }
+    throw new AnointedSsoError("config", "handleCallback needs url or query");
+  }
+
+  /**
+   * @summary    Decode the flow cookie, throwing when it is absent or malformed.
+   * @param {unknown} cookieValue
+   * @returns {{state: string, nonce: string, verifier: string, createdAt: number, returnTo: string | null}}
+   */
+  function requireFlow(cookieValue) {
+    const flow = decodeFlowCookie(cookieValue);
+    if (flow === null) throw new AnointedSsoError("flow_missing", "the sign-in flow cookie is missing or malformed");
+    return flow;
+  }
+
+  /**
+   * @summary    Reject the callback when the state does not match the flow cookie.
+   * @param {URLSearchParams} params
+   * @param {{state: string}} flow
+   */
+  function requireMatchingState(params, flow) {
+    if (!timingSafeEqual(params.get("state"), flow.state)) throw new AnointedSsoError("state_mismatch", "state does not match the flow cookie");
+  }
+
+  /**
+   * @summary    Reject the callback when the flow cookie is too old.
+   * @param {{createdAt: number}} flow
+   */
+  function requireFreshFlow(flow) {
+    if (clock() - flow.createdAt > flowTtlSeconds) throw new AnointedSsoError("flow_expired", "the sign-in flow expired");
+  }
+
+  /**
+   * @summary    Reject the callback when its `iss` does not match the configured issuer.
+   * @param {URLSearchParams} params
+   */
+  function requireMatchingIssuer(params) {
+    const iss = params.get("iss");
+    if (iss !== null && iss !== issuer) throw new AnointedSsoError("issuer_mismatch", `callback iss ${iss} does not match ${issuer}`);
+  }
+
+  /**
+   * @summary    Reject a provider error returned on the callback.
+   * @param {URLSearchParams} params
+   * @throws {AnointedSsoError} `access_denied` or `provider_error`
+   */
+  function requireNoProviderError(params) {
+    const error = params.get("error");
+    if (error !== null) {
+      const description = params.get("error_description");
+      const message = description === null ? error : `${error}: ${description}`;
+      throw new AnointedSsoError(error === "access_denied" ? "access_denied" : "provider_error", message, { oauthError: error });
+    }
+  }
+
+  /**
+   * @summary    Return the authorization code from the callback, throwing when absent.
+   * @param {URLSearchParams} params
+   * @returns {string}
+   */
+  function requireCode(params) {
+    const code = params.get("code");
+    if (code === null || code === "") throw new AnointedSsoError("missing_code", "the callback has no code");
+    return code;
   }
 
   /**
@@ -750,12 +810,27 @@ export function createAnointedClient(config) {
       throw new AnointedSsoError("config", "clientSecret is required to take a new user's password (server only)");
     }
     const url = `${issuer.replace(/\/+$/, "")}/api/oauth/partner-password`;
+    const envelope = await postPartnerPassword(url, { clientId, clientSecret, subject: sub });
+    if (envelope === null) return null;
+    return requirePartnerPassword(envelope, url);
+  }
+
+  /**
+   * @summary    POST to the partner-password endpoint and return the parsed envelope, or null on 404.
+   * @description
+   *   Transport failures, non-2xx responses (except 404) and unparseable 2xx bodies throw `http`.
+   *   A 2xx body that carries no password is left to `requirePartnerPassword` to reject.
+   * @param {string} url
+   * @param {{clientId: string, clientSecret: string, subject: string}} body
+   * @returns {Promise<Record<string, any> | null>}
+   */
+  async function postPartnerPassword(url, body) {
     let response;
     try {
       response = await fetchImpl(url, {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ clientId, clientSecret, subject: sub }),
+        body: JSON.stringify(body),
       });
     } catch (err) {
       logError("client.getPartnerPassword", `The request to ${url} failed, so the call stops.`, err);
@@ -772,7 +847,6 @@ export function createAnointedClient(config) {
     try {
       envelope = JSON.parse(text);
     } catch (err) {
-      // Neither the snippet nor the body is logged: a 2xx body from this endpoint carries the new user's password.
       logError("client.getPartnerPassword", `The response from ${url} is not JSON (${text.length} chars), so the call stops; only the error type is logged because the parse message quotes the body.`, withoutMessage(err));
       // No snippet here: a 2xx body from this endpoint carries the new user's password, even when truncated.
       const type = response.headers.get("content-type");
@@ -781,6 +855,16 @@ export function createAnointedClient(config) {
         cause: err,
       });
     }
+    return envelope;
+  }
+
+  /**
+   * @summary    Extract the new user's password from the partner-password envelope, or throw.
+   * @param {Record<string, any>} envelope
+   * @param {string} url  The endpoint URL, for the error message.
+   * @returns {string}
+   */
+  function requirePartnerPassword(envelope, url) {
     const data = isPlainObject(envelope) ? envelope.Data : undefined;
     const password = isPlainObject(data) ? data.Password : undefined;
     if (typeof password !== "string" || password === "") throw new AnointedSsoError("http", `${url} response has no password`);
@@ -821,26 +905,7 @@ export function createAnointedClient(config) {
   async function verifyLogoutToken(logoutToken, opts = {}) {
     const maxAgeSeconds = opts.maxAgeSeconds === undefined ? 300 : opts.maxAgeSeconds;
     try {
-      const { header, payload } = await verifyWithJwks(logoutToken);
-      if (header.typ !== "logout+jwt") throw new Error("typ is not logout+jwt");
-      if (payload.iss !== issuer) throw new Error(`iss ${String(payload.iss)} does not match ${issuer}`);
-      assertAudience(payload, clientId);
-      const now = clock();
-      if (typeof payload.iat !== "number") throw new Error("iat is missing");
-      if (payload.iat - clockSkewSeconds > now) throw new Error("token was issued in the future");
-      if (now - payload.iat > maxAgeSeconds + clockSkewSeconds) throw new Error("token is too old");
-      if (payload.exp !== undefined && (typeof payload.exp !== "number" || now > payload.exp + clockSkewSeconds)) {
-        throw new Error("token is expired");
-      }
-      if (!isPlainObject(payload.events) || !isPlainObject(payload.events[BACKCHANNEL_LOGOUT_EVENT])) {
-        throw new Error("events does not carry the back-channel logout event");
-      }
-      if (Object.prototype.hasOwnProperty.call(payload, "nonce")) throw new Error("a logout token must not carry a nonce");
-      if (typeof payload.jti !== "string" || payload.jti === "") throw new Error("jti is missing");
-      const sub = stringOrNull(payload.sub);
-      const sid = stringOrNull(payload.sid);
-      if (sub === null && sid === null) throw new Error("neither sub nor sid is present");
-      return { sub, sid, jti: payload.jti, exp: typeof payload.exp === "number" ? payload.exp : null, claims: payload };
+      return validateLogoutTokenClaims(await verifyWithJwks(logoutToken), maxAgeSeconds);
     } catch (err) {
       if (!wasReported(err)) logWarning("client.verifyLogoutToken", "The logout token was rejected, so the call stops.", err);
       if (err instanceof AnointedSsoError) throw err;
@@ -850,6 +915,122 @@ export function createAnointedClient(config) {
         { cause: err },
       );
     }
+  }
+
+  /**
+   * @summary    Validate a verified Logout Token's claims against the back-channel logout spec.
+   * @description
+   *   Checks header typ, iss, aud/azp, iat freshness and age, exp, the back-channel logout event, no nonce,
+   *   jti, and sub or sid. Throws a plain `Error` describing the first failed check; the caller converts it.
+   * @param {{header: Record<string, any>, payload: Record<string, any>}} token
+   * @param {number} maxAgeSeconds  Max age in seconds since issuance.
+   * @returns {{sub: string | null, sid: string | null, jti: string, exp: number | null, claims: Record<string, any>}}
+   * @throws {Error} When any check fails.
+   */
+  function validateLogoutTokenClaims(token, maxAgeSeconds) {
+    const { header, payload } = token;
+    requireLogoutHeader(header);
+    requireLogoutIssuer(payload);
+    assertAudience(payload, clientId);
+    const now = clock();
+    requireRecentIssuedAt(payload, now, maxAgeSeconds);
+    requireExpiryNotPassed(payload, now);
+    requireBackchannelLogoutEvent(payload);
+    requireNoNonce(payload);
+    requireJti(payload);
+    return requireSubjectOrSession(payload);
+  }
+
+  /**
+   * @summary    Require a verified Logout Token's header to carry `typ: logout+jwt`.
+   * @param {{typ: string}} header
+   * @throws {Error} When the header type is not `logout+jwt`.
+   */
+  function requireLogoutHeader(header) {
+    if (header.typ !== "logout+jwt") throw new Error("typ is not logout+jwt");
+  }
+
+  /**
+   * @summary    Require a verified Logout Token's issuer to equal the configured issuer.
+   * @param {{iss: string}} payload
+   * @throws {Error} When the issuer does not match.
+   */
+  function requireLogoutIssuer(payload) {
+    if (payload.iss !== issuer) throw new Error(`iss ${String(payload.iss)} does not match ${issuer}`);
+  }
+
+  /**
+   * @summary    Require a verified Logout Token's `iat` to be present, not in the future, and not too old.
+   * @param {{iat: number}} payload
+   * @param {number} now The current time in seconds.
+   * @param {number} maxAgeSeconds  Max age in seconds since issuance.
+   * @throws {Error} When `iat` is missing, in the future or older than the allowed age.
+   */
+  function requireRecentIssuedAt(payload, now, maxAgeSeconds) {
+    if (typeof payload.iat !== "number") throw new Error("iat is missing");
+    if (payload.iat - clockSkewSeconds > now) throw new Error("token was issued in the future");
+    if (now - payload.iat > maxAgeSeconds + clockSkewSeconds) throw new Error("token is too old");
+  }
+
+  /**
+   * @summary    Require a verified Logout Token's `exp`, when present, not to have passed.
+   * @param {{exp?: number}} payload
+   * @param {number} now The current time in seconds.
+   * @throws {Error} When `exp` is not a number or has passed.
+   */
+  function requireExpiryNotPassed(payload, now) {
+    if (payload.exp !== undefined && (typeof payload.exp !== "number" || now > payload.exp + clockSkewSeconds)) {
+      throw new Error("token is expired");
+    }
+  }
+
+  /**
+   * @summary    Require a verified Logout Token to carry the back-channel logout event.
+   * @param {{events: Record<string, unknown>}} payload
+   * @throws {Error} When the event is missing or not an object.
+   */
+  function requireBackchannelLogoutEvent(payload) {
+    if (!hasBackchannelLogoutEvent(payload.events)) throw new Error("events does not carry the back-channel logout event");
+  }
+
+  /**
+   * @summary    Whether the payload's events object carries the back-channel logout event.
+   * @param {unknown} events
+   * @returns {boolean}
+   */
+  function hasBackchannelLogoutEvent(events) {
+    return isPlainObject(events) && isPlainObject(events[BACKCHANNEL_LOGOUT_EVENT]);
+  }
+
+  /**
+   * @summary    Require a verified Logout Token not to carry a `nonce` claim.
+   * @param {{nonce?: unknown}} payload
+   * @throws {Error} When the claim is present.
+   */
+  function requireNoNonce(payload) {
+    if (Object.prototype.hasOwnProperty.call(payload, "nonce")) throw new Error("a logout token must not carry a nonce");
+  }
+
+  /**
+   * @summary    Require a verified Logout Token to carry a non-empty `jti`.
+   * @param {{jti: string}} payload
+   * @throws {Error} When `jti` is missing or empty.
+   */
+  function requireJti(payload) {
+    if (typeof payload.jti !== "string" || payload.jti === "") throw new Error("jti is missing");
+  }
+
+  /**
+   * @summary    Require a verified Logout Token to carry `sub` or `sid`, and return its normalized claims.
+   * @param {{sub?: unknown, sid?: unknown, jti: string, exp?: number}} payload
+   * @returns {{sub: string | null, sid: string | null, jti: string, exp: number | null, claims: Record<string, any>}}
+   * @throws {Error} When neither `sub` nor `sid` is present.
+   */
+  function requireSubjectOrSession(payload) {
+    const sub = stringOrNull(payload.sub);
+    const sid = stringOrNull(payload.sid);
+    if (sub === null && sid === null) throw new Error("neither sub nor sid is present");
+    return { sub, sid, jti: payload.jti, exp: typeof payload.exp === "number" ? payload.exp : null, claims: payload };
   }
 
   /**

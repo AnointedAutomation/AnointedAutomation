@@ -5,7 +5,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import crypto from "node:crypto";
 import {
   AnointedSsoError,
   BACKCHANNEL_LOGOUT_EVENT,
@@ -14,12 +13,15 @@ import {
   createWebHandlers,
 } from "../src/index.js";
 import { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, startFakeIdp } from "./helpers/fakeIdp.js";
+import { makeLogoutToken } from "./helpers/logoutToken.js";
 
 let idp;
 let client;
+let logoutToken;
 
 before(async () => {
   idp = await startFakeIdp();
+  logoutToken = makeLogoutToken({ idp, issuer: idp.issuer, clientId: CLIENT_ID, event: BACKCHANNEL_LOGOUT_EVENT });
   client = createAnointedClient({ issuer: idp.issuer, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, redirectUri: REDIRECT_URI });
 });
 
@@ -28,35 +30,28 @@ after(async () => {
 });
 
 /**
+ * @summary    A client whose fetch always fails, for provider-unreachable scenarios.
+ * @returns {ReturnType<typeof createAnointedClient>}
+ */
+function brokenClient() {
+  return createAnointedClient({
+    issuer: idp.issuer,
+    clientId: CLIENT_ID,
+    clientSecret: CLIENT_SECRET,
+    redirectUri: REDIRECT_URI,
+    fetch: async () => {
+      throw new TypeError("fetch failed");
+    },
+  });
+}
+
+/**
  * @summary    Every Set-Cookie header on a Response.
  * @param {Headers} headers
  * @returns {string[]}
  */
 function setCookies(headers) {
   return headers.getSetCookie();
-}
-
-/**
- * @summary    A valid Logout Token signed by the fake provider.
- * @param {object} [patch]
- * @returns {string}
- */
-function logoutToken(patch = {}) {
-  const now = Math.floor(Date.now() / 1000);
-  return idp.sign(
-    {
-      iss: idp.issuer,
-      aud: CLIENT_ID,
-      iat: now,
-      exp: now + 120,
-      jti: crypto.randomUUID(),
-      sub: "4kT9xQ2mZ",
-      sid: "grant-1",
-      events: { [BACKCHANNEL_LOGOUT_EVENT]: {} },
-      ...patch,
-    },
-    { typ: "logout+jwt" },
-  );
 }
 
 test("web adapter: start -> provider -> callback signs the user in and clears the flow cookie", async () => {
@@ -122,15 +117,7 @@ test("web adapter: an onSignedIn failure (your database is down) goes to onError
 });
 
 test("web adapter: start failure (provider unreachable) goes to onError", async () => {
-  const broken = createAnointedClient({
-    issuer: idp.issuer,
-    clientId: CLIENT_ID,
-    clientSecret: CLIENT_SECRET,
-    redirectUri: REDIRECT_URI,
-    fetch: async () => {
-      throw new TypeError("fetch failed");
-    },
-  });
+  const broken = brokenClient();
   const handlers = createWebHandlers(broken, { onSignedIn: () => new Response("x"), onError: (err) => new Response(err.code, { status: 502 }) });
   const res = await handlers.start(new Request("http://localhost:3000/auth/anointed/start"));
   assert.equal(res.status, 502);
@@ -321,15 +308,7 @@ function recordingLogger() {
 }
 
 test("web adapter: provider unreachable is logged as an error and answered 502 by default", async () => {
-  const broken = createAnointedClient({
-    issuer: idp.issuer,
-    clientId: CLIENT_ID,
-    clientSecret: CLIENT_SECRET,
-    redirectUri: REDIRECT_URI,
-    fetch: async () => {
-      throw new TypeError("fetch failed");
-    },
-  });
+  const broken = brokenClient();
   const rec = recordingLogger();
   const handlers = createWebHandlers(broken, { onSignedIn: () => new Response("x"), logger: rec.logger });
   const res = await handlers.start(new Request("http://localhost:3000/auth/anointed/start"));
@@ -385,15 +364,7 @@ test("adapters: logger must be a function", () => {
 });
 
 test("express adapter: provider unreachable is logged and answered 502 by default", async () => {
-  const broken = createAnointedClient({
-    issuer: idp.issuer,
-    clientId: CLIENT_ID,
-    clientSecret: CLIENT_SECRET,
-    redirectUri: REDIRECT_URI,
-    fetch: async () => {
-      throw new TypeError("fetch failed");
-    },
-  });
+  const broken = brokenClient();
   const rec = recordingLogger();
   const handlers = createExpressHandlers(broken, { onSignedIn: () => undefined, logger: rec.logger });
   const app = await serve((req, res) => handlers.start(req, res));
