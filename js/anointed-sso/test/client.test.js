@@ -48,6 +48,21 @@ async function startAndAuthorize(client, opts = {}) {
   return { auth, callbackUrl };
 }
 
+/**
+ * @summary    Capture log lines while running a callback and reset the logger afterwards.
+ * @param {(lines: any[]) => Promise<void>} run
+ * @returns {Promise<void>}
+ */
+async function withCapturedLogs(run) {
+  const lines = [];
+  setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
+  try {
+    await run(lines);
+  } finally {
+    resetLogger();
+  }
+}
+
 test("exports the production issuer and the email-only default scope", () => {
   assert.equal(ANOINTED_ISSUER, "https://api.anointedautomation.net/");
   assert.equal(DEFAULT_SCOPE, "openid email");
@@ -290,9 +305,7 @@ test("ID token claim failures surface as id_token_invalid", async () => {
 });
 
 test("invalid id_token logs one warning before rethrow", async () => {
-  const lines = [];
-  setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
-  try {
+  await withCapturedLogs(async (lines) => {
     const client = makeClient(idp);
     idp.state.idTokenTransform = (c) => ({ ...c, nonce: "replayed" });
     const { auth, callbackUrl } = await startAndAuthorize(client);
@@ -304,15 +317,11 @@ test("invalid id_token logs one warning before rethrow", async () => {
     assert.equal(logged[0].level, "warning");
     assert.ok(logged[0].cause instanceof Error);
     assert.equal(lines.length, 1);
-  } finally {
-    resetLogger();
-  }
+  });
 });
 
 test("a malformed logout token is logged once, at the step that found it", async () => {
-  const lines = [];
-  setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
-  try {
+  await withCapturedLogs(async (lines) => {
     const client = makeClient(idp);
 
     await rejectsWith(client.verifyLogoutToken("e30.e30.AAAA"), "logout_token_invalid");
@@ -326,9 +335,7 @@ test("a malformed logout token is logged once, at the step that found it", async
     assert.doesNotMatch(decoded[0].cause.message, /not-base64/);
     assert.equal(lines.filter((line) => line.id === "client.verifyLogoutToken").length, 1);
     assert.equal(lines.filter((line) => line.id === "client.verifyWithJwks").length, 0);
-  } finally {
-    resetLogger();
-  }
+  });
 });
 
 test("a verified email is required by default with the email scope, and an unverified one is never returned", async () => {
