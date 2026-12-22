@@ -196,6 +196,12 @@ function resolveCallback(callback) {
   throw configError("callback must come from httpsCallback or schemeCallback");
 }
 
+/**
+ * @summary    Resolve an https callback into its callback URL and return base.
+ * @param {object} callback  From httpsCallback(...).
+ * @returns {{callbackUrl: string, returnBase: string}}
+ * @throws {AnointedSignInError} config, when the host or path is unusable
+ */
 function resolveHttpsCallback(callback) {
   const { host, path } = callback;
   if (typeof host !== "string" || host === "" || /[/:\s]/.test(host)) throw configError("callback host is not a valid host name");
@@ -204,6 +210,12 @@ function resolveHttpsCallback(callback) {
   return { callbackUrl, returnBase: callbackUrl };
 }
 
+/**
+ * @summary    Resolve a scheme callback into its callback URL and return base.
+ * @param {object} callback  From schemeCallback(...).
+ * @returns {{callbackUrl: string, returnBase: string}}
+ * @throws {AnointedSignInError} config, when the scheme or via is unusable
+ */
 function resolveSchemeCallback(callback) {
   const { scheme, via } = callback;
   if (typeof scheme !== "string" || !/^[A-Za-z][A-Za-z0-9+.-]*$/.test(scheme) || ["http", "https"].includes(scheme.toLowerCase())) {
