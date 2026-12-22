@@ -146,35 +146,12 @@ export function createSignInRequest(options) {
   if (typeof start !== "string" || !/^https:\/\/[^/?#\s]+/.test(start)) throw configError("start URL must be an absolute https URL");
   if (typeof callback !== "object" || callback === null) throw configError("callback is required (httpsCallback or schemeCallback)");
 
-  let callbackUrl;
-  let returnBase;
-  if (callback.kind === "https") {
-    const { host, path } = callback;
-    if (typeof host !== "string" || host === "" || /[/:\s]/.test(host)) throw configError("callback host is not a valid host name");
-    if (typeof path !== "string" || path === "") throw configError("callback path is required");
-    callbackUrl = "https://" + host + (path.startsWith("/") ? path : "/" + path);
-    returnBase = callbackUrl;
-  } else if (callback.kind === "scheme") {
-    const { scheme, via } = callback;
-    if (typeof scheme !== "string" || !/^[A-Za-z][A-Za-z0-9+.-]*$/.test(scheme) || ["http", "https"].includes(scheme.toLowerCase())) {
-      throw configError("callback scheme '" + String(scheme) + "' is not a valid custom scheme");
-    }
-    if (typeof via !== "string" || !/^https:\/\/[^/?#\s]+/.test(via)) throw configError("the scheme callback's via URL must be an absolute https URL");
-    callbackUrl = scheme + "://" + SCHEME_HOST;
-    returnBase = via;
-  } else {
-    throw configError("callback must come from httpsCallback or schemeCallback");
-  }
+  const { callbackUrl, returnBase } = resolveCallback(callback);
 
-  const state = options.state === undefined ? randomState(options.randomBytes) : options.state;
-  if (typeof state !== "string" || state === "") throw configError("state must not be empty");
+  const state = resolveState(options);
 
   const returnTo = returnBase + (returnBase.includes("?") ? "&" : "?") + STATE_ITEM + "=" + encodeURIComponent(state);
-  const startBase = withoutParam(start, "returnTo");
-  const hashAt = startBase.indexOf("#");
-  const hash = hashAt === -1 ? "" : startBase.slice(hashAt);
-  const noHash = hashAt === -1 ? startBase : startBase.slice(0, hashAt);
-  const startUrl = noHash + (noHash.includes("?") ? "&" : "?") + "returnTo=" + encodeURIComponent(returnTo) + hash;
+  const startUrl = attachReturnTo(start, returnTo);
 
   /**
    * @summary    Check a callback URL and return its query items minus the state.
@@ -193,6 +170,73 @@ export function createSignInRequest(options) {
   }
 
   return { startUrl, callbackUrl, returnTo, state, parseCallback };
+}
+
+/**
+ * @summary    Resolve the sign-in state: generate one when unset, otherwise validate the given state.
+ * @param {object} options  The createSignInRequest options.
+ * @returns {string}
+ * @throws {AnointedSignInError} config, when the state is unusable
+ */
+function resolveState(options) {
+  if (options.state === undefined) return randomState(options.randomBytes);
+  if (typeof options.state !== "string" || options.state === "") throw configError("state must not be empty");
+  return options.state;
+}
+
+/**
+ * @summary    Resolve a callback into its callback URL and the base used for `returnTo`.
+ * @param {object} callback  From httpsCallback(...) or schemeCallback(...).
+ * @returns {{callbackUrl: string, returnBase: string}}
+ * @throws {AnointedSignInError} config, when the callback is unusable
+ */
+function resolveCallback(callback) {
+  if (callback.kind === "https") return resolveHttpsCallback(callback);
+  if (callback.kind === "scheme") return resolveSchemeCallback(callback);
+  throw configError("callback must come from httpsCallback or schemeCallback");
+}
+
+/**
+ * @summary    Resolve an https callback into its callback URL and return base.
+ * @param {object} callback  From httpsCallback(...).
+ * @returns {{callbackUrl: string, returnBase: string}}
+ * @throws {AnointedSignInError} config, when the host or path is unusable
+ */
+function resolveHttpsCallback(callback) {
+  const { host, path } = callback;
+  if (typeof host !== "string" || host === "" || /[/:\s]/.test(host)) throw configError("callback host is not a valid host name");
+  if (typeof path !== "string" || path === "") throw configError("callback path is required");
+  const callbackUrl = "https://" + host + (path.startsWith("/") ? path : "/" + path);
+  return { callbackUrl, returnBase: callbackUrl };
+}
+
+/**
+ * @summary    Resolve a scheme callback into its callback URL and return base.
+ * @param {object} callback  From schemeCallback(...).
+ * @returns {{callbackUrl: string, returnBase: string}}
+ * @throws {AnointedSignInError} config, when the scheme or via is unusable
+ */
+function resolveSchemeCallback(callback) {
+  const { scheme, via } = callback;
+  if (typeof scheme !== "string" || !/^[A-Za-z][A-Za-z0-9+.-]*$/.test(scheme) || ["http", "https"].includes(scheme.toLowerCase())) {
+    throw configError("callback scheme '" + String(scheme) + "' is not a valid custom scheme");
+  }
+  if (typeof via !== "string" || !/^https:\/\/[^/?#\s]+/.test(via)) throw configError("the scheme callback's via URL must be an absolute https URL");
+  return { callbackUrl: scheme + "://" + SCHEME_HOST, returnBase: via };
+}
+
+/**
+ * @summary    Attach `returnTo=<encoded returnTo>` to a start URL, replacing any existing returnTo and keeping the hash.
+ * @param {string} start
+ * @param {string} returnTo
+ * @returns {string}
+ */
+function attachReturnTo(start, returnTo) {
+  const startBase = withoutParam(start, "returnTo");
+  const hashAt = startBase.indexOf("#");
+  const hash = hashAt === -1 ? "" : startBase.slice(hashAt);
+  const noHash = hashAt === -1 ? startBase : startBase.slice(0, hashAt);
+  return noHash + (noHash.includes("?") ? "&" : "?") + "returnTo=" + encodeURIComponent(returnTo) + hash;
 }
 
 /**

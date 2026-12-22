@@ -5,3 +5,5 @@
 import { ensureDeps } from "../../scripts/ensure-deps.mjs";
 
 ensureDeps(new URL("..", import.meta.url), "react-dom");
+
+await import("../../anointed-sso/scripts/link-sibling.mjs");

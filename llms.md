@@ -1432,6 +1432,7 @@ names are `src/crawl.js`, `src/axe-import.js`, `src/report-text.js`, `src/report
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso
 - Runtime: Node 18+, Deno (Base44 backend functions), edge runtimes. Zero dependencies. Server only.
 - On npm: `npm install @anointedautomation/sso`.
+- Also exports the shared URL helpers `buildStartUrl` and `requireStartUrl`, used by the React, Vue and SvelteKit kits to build the sign-in start URL.
 
 "Sign in with Anointed Automation": an OpenID Connect client for the issuer `https://api.anointedautomation.net/`
 (authorization code + PKCE S256, state, nonce, RS256 ID tokens validated against the JWKS, RFC 9207 `iss` check,

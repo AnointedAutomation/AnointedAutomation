@@ -15,4 +15,4 @@ if (!existsSync(new URL("../node_modules/svelte/package.json", import.meta.url))
     throw new Error("npm install of the test dependencies failed");
   }
 }
-await import("./link-sibling.mjs");
+await import("../../anointed-sso/scripts/link-sibling.mjs");

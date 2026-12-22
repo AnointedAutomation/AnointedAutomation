@@ -3,4 +3,4 @@
 
 export { AnointedSignInButton, DEFAULT_LABEL, LOGO_URL } from "./AnointedSignInButton.js";
 export { useAnointedSignIn } from "./useAnointedSignIn.js";
-export { buildStartUrl } from "./startUrl.js";
+export { buildStartUrl } from "@anointedautomation/sso";

@@ -221,6 +221,21 @@ export declare function safeReturnTo(
 export declare function parseCookieHeader(header: string | null | undefined): Record<string, string>;
 export declare function serializeCookie(name: string, value: string, options: CookieOptions): string;
 
+/**
+ * Validate the `startUrl` option. Fail fast: there is no default start route.
+ * @throws {Error} when `startUrl` is not a non-empty string
+ */
+export declare function requireStartUrl(startUrl: unknown): string;
+
+/**
+ * Build the URL of the start route with `?returnTo=<target>` when a target is given.
+ * Keeps existing query parameters and any hash. A relative `startUrl` stays relative.
+ * @param startUrl Path or absolute URL of the server's start route.
+ * @param [returnTo] Where to land after sign-in. Omit for none.
+ * @param [returnToParam] Query parameter the server reads. Must match the server's `returnToParam`. Default `returnTo`.
+ */
+export declare function buildStartUrl(startUrl: string, returnTo?: string | null, returnToParam?: string): string;
+
 export interface WebHandlerOptions {
   /**
    * Required by `callback` only (it throws a `config` error without one). Create YOUR session from
