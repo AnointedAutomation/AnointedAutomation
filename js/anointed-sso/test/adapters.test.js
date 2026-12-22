@@ -54,6 +54,21 @@ function setCookies(headers) {
   return headers.getSetCookie();
 }
 
+/**
+ * @summary    POST a body to the back-channel logout handler of the given handlers.
+ * @param {object} handlers
+ * @returns {(body: string) => Promise<Response>}
+ */
+function postBackchannelLogout(handlers) {
+  return (body) =>
+    handlers.backchannelLogout(
+      new Request("http://localhost:3000/auth/anointed/backchannel-logout", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body,
+      }),
+    );
+}
 test("web adapter: start -> provider -> callback signs the user in and clears the flow cookie", async () => {
   const handlers = createWebHandlers(client, {
     onSignedIn: (result) =>
@@ -151,14 +166,7 @@ test("web adapter: back-channel logout answers 200 / 400 / 500 per the spec", as
    * @param {string} body
    * @returns {Promise<Response>}
    */
-  const post = (body) =>
-    handlers.backchannelLogout(
-      new Request("http://localhost:3000/auth/anointed/backchannel-logout", {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body,
-      }),
-    );
+  const post = postBackchannelLogout(handlers);
   assert.equal((await post(`logout_token=${logoutToken()}`)).status, 200);
   assert.equal(ended[0].sub, "4kT9xQ2mZ");
   assert.equal((await post(`logout_token=${logoutToken({ nonce: "n" })}`)).status, 400);
@@ -339,14 +347,7 @@ test("web adapter: back-channel failures are logged (invalid token at warn, onLo
     },
     logger: rec.logger,
   });
-  const post = (body) =>
-    handlers.backchannelLogout(
-      new Request("http://localhost:3000/auth/anointed/backchannel-logout", {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body,
-      }),
-    );
+  const post = postBackchannelLogout(handlers);
   assert.equal((await post(`logout_token=${logoutToken({ nonce: "n" })}`)).status, 400);
   assert.equal(rec.calls[0].level, "warn");
   assert.equal(rec.calls[0].message, "anointed-sso back-channel logout verify failed");

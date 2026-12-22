@@ -17,6 +17,7 @@ import {
 } from "../src/index.js";
 import { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, startFakeIdp } from "./helpers/fakeIdp.js";
 import { makeLogoutToken } from "./helpers/logoutToken.js";
+import { makeClient, rejectsWith } from "./helpers/client.js";
 
 let idp;
 let logoutToken;
@@ -36,35 +37,6 @@ beforeEach(() => {
   idp.state.tokenError = null;
   idp.state.discoveryPatch = {};
 });
-
-/**
- * @summary    A client wired to the fake provider.
- * @param {object} [overrides]
- * @returns {ReturnType<typeof createAnointedClient>}
- */
-function makeClient(overrides = {}) {
-  return createAnointedClient({
-    issuer: idp.issuer,
-    clientId: CLIENT_ID,
-    clientSecret: CLIENT_SECRET,
-    redirectUri: REDIRECT_URI,
-    ...overrides,
-  });
-}
-
-/**
- * @summary    Assert a promise rejects with an AnointedSsoError of the given code.
- * @param {Promise<unknown>} promise
- * @param {string} code
- * @returns {Promise<void>}
- */
-async function rejectsWith(promise, code) {
-  await assert.rejects(promise, (err) => {
-    assert.ok(err instanceof AnointedSsoError, `expected AnointedSsoError, got ${err}`);
-    assert.equal(err.code, code, err.message);
-    return true;
-  });
-}
 
 /**
  * @summary    Run start + browser authorize and return the pieces the callback needs.
@@ -130,7 +102,7 @@ test("config is validated up front (fail fast)", () => {
 });
 
 test("the client never exposes the secret", () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   assert.equal(JSON.stringify(client).includes(CLIENT_SECRET), false);
   assert.equal(Object.values(client).includes(CLIENT_SECRET), false);
   assert.ok(Object.isFrozen(client));
@@ -144,7 +116,7 @@ test("safeReturnTo keeps same-site paths and drops open-redirect shapes", () => 
 });
 
 test("createAuthorizeRequest builds a PKCE S256 authorize URL and an httpOnly flow cookie", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const auth = await client.createAuthorizeRequest({ returnTo: "/account", prompt: "login", loginHint: "jane@example.com" });
   const url = new URL(auth.url);
   assert.equal(`${url.origin}${url.pathname}`, `${idp.issuer}connect/authorize`);
@@ -173,7 +145,7 @@ test("createAuthorizeRequest builds a PKCE S256 authorize URL and an httpOnly fl
 });
 
 test("flow cookie is Secure for an https redirect URI and carries a configured domain", async () => {
-  const client = makeClient({ redirectUri: "https://app.example/cb", cookieDomain: "app.example", cookiePath: "/auth" });
+  const client = makeClient(idp, { redirectUri: "https://app.example/cb", cookieDomain: "app.example", cookiePath: "/auth" });
   const auth = await client.createAuthorizeRequest();
   assert.match(auth.setCookieHeader, /Path=\/auth; Max-Age=600; Domain=app\.example; HttpOnly; Secure; SameSite=Lax$/);
   assert.match(client.clearFlowCookieHeader(), /^aa_sso_flow=; Path=\/auth; Max-Age=0;/);
@@ -181,7 +153,7 @@ test("flow cookie is Secure for an https redirect URI and carries a configured d
 });
 
 test("every authorize request gets fresh state, nonce and verifier", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const a = await client.createAuthorizeRequest();
   const b = await client.createAuthorizeRequest();
   assert.notEqual(a.state, b.state);
@@ -189,7 +161,7 @@ test("every authorize request gets fresh state, nonce and verifier", async () =>
 });
 
 test("unsafe returnTo is dropped from the flow, extraParams cannot override protocol parameters", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const auth = await client.createAuthorizeRequest({ returnTo: "https://evil.example", extraParams: { ui_locales: "es" } });
   assert.equal(client.decodeFlowCookie(auth.cookie.value).returnTo, null);
   assert.equal(new URL(auth.url).searchParams.get("ui_locales"), "es");
@@ -199,7 +171,7 @@ test("unsafe returnTo is dropped from the flow, extraParams cannot override prot
 });
 
 test("full flow: start, authorize, callback returns the verified user, tokens and returnTo", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const { auth, callbackUrl } = await startAndAuthorize(client, { returnTo: "/account" });
   const result = await client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value });
   assert.equal(result.user.sub, "4kT9xQ2mZ");
@@ -223,7 +195,7 @@ test("full flow: start, authorize, callback returns the verified user, tokens an
 });
 
 test("callback accepts a query object or URLSearchParams instead of a URL", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const first = await startAndAuthorize(client);
   const params = new URL(first.callbackUrl).searchParams;
   assert.equal((await client.handleCallback({ query: params, cookieValue: first.auth.cookie.value })).user.sub, "4kT9xQ2mZ");
@@ -235,7 +207,7 @@ test("callback accepts a query object or URLSearchParams instead of a URL", asyn
 });
 
 test("a code can only be redeemed once", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const { auth, callbackUrl } = await startAndAuthorize(client);
   await client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value });
   await assert.rejects(client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value }), (err) => {
@@ -247,7 +219,7 @@ test("a code can only be redeemed once", async () => {
 });
 
 test("state is checked first: missing cookie, foreign cookie and tampered state never reach the token endpoint", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const { auth, callbackUrl } = await startAndAuthorize(client);
   const before = idp.state.tokenRequests.length;
   await rejectsWith(client.handleCallback({ url: callbackUrl, cookieValue: undefined }), "flow_missing");
@@ -267,14 +239,14 @@ test("state is checked first: missing cookie, foreign cookie and tampered state 
 
 test("an expired flow cookie is refused", async () => {
   let now = Math.floor(Date.now() / 1000);
-  const client = makeClient({ now: () => now, flowTtlSeconds: 600 });
+  const client = makeClient(idp, { now: () => now, flowTtlSeconds: 600 });
   const { auth, callbackUrl } = await startAndAuthorize(client);
   now += 601;
   await rejectsWith(client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value }), "flow_expired");
 });
 
 test("provider errors map to access_denied / provider_error after the state check", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const auth = await client.createAuthorizeRequest();
   await rejectsWith(
     client.handleCallback({ url: `${REDIRECT_URI}?error=access_denied&state=${auth.state}`, cookieValue: auth.cookie.value }),
@@ -290,7 +262,7 @@ test("provider errors map to access_denied / provider_error after the state chec
 });
 
 test("an iss parameter naming another issuer is refused (RFC 9207 mix-up defense)", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const { auth, callbackUrl } = await startAndAuthorize(client);
   const url = new URL(callbackUrl);
   url.searchParams.set("iss", "https://evil.example/");
@@ -298,13 +270,13 @@ test("an iss parameter naming another issuer is refused (RFC 9207 mix-up defense
 });
 
 test("a callback without a code is refused", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const auth = await client.createAuthorizeRequest();
   await rejectsWith(client.handleCallback({ url: `${REDIRECT_URI}?state=${auth.state}`, cookieValue: auth.cookie.value }), "missing_code");
 });
 
 test("ID token claim failures surface as id_token_invalid", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const transforms = [
     (c) => ({ ...c, nonce: "replayed" }),
     (c) => ({ ...c, aud: "aa_someone_else" }),
@@ -323,7 +295,7 @@ test("invalid id_token logs one warning before rethrow", async () => {
   const lines = [];
   setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
   try {
-    const client = makeClient();
+    const client = makeClient(idp);
     idp.state.idTokenTransform = (c) => ({ ...c, nonce: "replayed" });
     const { auth, callbackUrl } = await startAndAuthorize(client);
 
@@ -343,7 +315,7 @@ test("a malformed logout token is logged once, at the step that found it", async
   const lines = [];
   setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
   try {
-    const client = makeClient();
+    const client = makeClient(idp);
 
     await rejectsWith(client.verifyLogoutToken("e30.e30.AAAA"), "logout_token_invalid");
     await rejectsWith(client.verifyLogoutToken("not-base64!.e30.AAAA"), "logout_token_invalid");
@@ -363,24 +335,24 @@ test("a malformed logout token is logged once, at the step that found it", async
 
 test("a verified email is required by default with the email scope, and an unverified one is never returned", async () => {
   idp.state.claims = { email: "jane@example.com", email_verified: false };
-  const strict = makeClient();
+  const strict = makeClient(idp);
   const first = await startAndAuthorize(strict);
   await rejectsWith(strict.handleCallback({ url: first.callbackUrl, cookieValue: first.auth.cookie.value }), "email_not_verified");
 
-  const lenient = makeClient({ requireVerifiedEmail: false });
+  const lenient = makeClient(idp, { requireVerifiedEmail: false });
   const second = await startAndAuthorize(lenient);
   const result = await lenient.handleCallback({ url: second.callbackUrl, cookieValue: second.auth.cookie.value });
   assert.equal(result.user.email, null);
   assert.equal(result.user.emailVerified, false);
 
   idp.state.claims = {};
-  const openidOnly = makeClient({ scope: "openid" });
+  const openidOnly = makeClient(idp, { scope: "openid" });
   const third = await startAndAuthorize(openidOnly);
   assert.equal((await openidOnly.handleCallback({ url: third.callbackUrl, cookieValue: third.auth.cookie.value })).user.email, null);
 });
 
 test("token endpoint errors and a missing id_token are token_exchange errors", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   idp.state.tokenError = { status: 429, error: "slow_down" };
   const first = await startAndAuthorize(client);
   await assert.rejects(client.handleCallback({ url: first.callbackUrl, cookieValue: first.auth.cookie.value }), (err) => {
@@ -392,13 +364,13 @@ test("token endpoint errors and a missing id_token are token_exchange errors", a
     if (String(url).endsWith("/connect/token")) return new Response(JSON.stringify({ access_token: "x" }), { status: 200 });
     return fetch(url, init);
   };
-  const noId = makeClient({ fetch: fetchNoIdToken });
+  const noId = makeClient(idp, { fetch: fetchNoIdToken });
   const second = await startAndAuthorize(noId);
   await rejectsWith(noId.handleCallback({ url: second.callbackUrl, cookieValue: second.auth.cookie.value }), "token_exchange");
 });
 
 test("a network failure is a coded error, not a raw TypeError", async () => {
-  const client = makeClient({
+  const client = makeClient(idp, {
     fetch: async () => {
       throw new TypeError("fetch failed");
     },
@@ -408,17 +380,17 @@ test("a network failure is a coded error, not a raw TypeError", async () => {
 
 test("discovery must name the configured issuer exactly and advertise S256", async () => {
   idp.state.discoveryPatch = { issuer: "https://evil.example/" };
-  await rejectsWith(makeClient().discover(), "discovery");
+  await rejectsWith(makeClient(idp).discover(), "discovery");
   idp.state.discoveryPatch = { code_challenge_methods_supported: ["plain"] };
-  await rejectsWith(makeClient().discover(), "discovery");
+  await rejectsWith(makeClient(idp).discover(), "discovery");
   idp.state.discoveryPatch = { token_endpoint: "http://evil.example/token" };
-  await rejectsWith(makeClient().discover(), "discovery");
+  await rejectsWith(makeClient(idp).discover(), "discovery");
   idp.state.discoveryPatch = { jwks_uri: undefined };
-  await rejectsWith(makeClient().discover(), "discovery");
+  await rejectsWith(makeClient(idp).discover(), "discovery");
 });
 
 test("discovery and JWKS are cached, and concurrent callers share one fetch", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const discoveries = idp.state.discoveryFetches;
   const jwks = idp.state.jwksFetches;
   await Promise.all([client.discover(), client.discover(), client.discover()]);
@@ -433,7 +405,7 @@ test("discovery and JWKS are cached, and concurrent callers share one fetch", as
 
 test("cached metadata expires after metadataTtlSeconds", async () => {
   let now = Math.floor(Date.now() / 1000);
-  const client = makeClient({ now: () => now, metadataTtlSeconds: 10 });
+  const client = makeClient(idp, { now: () => now, metadataTtlSeconds: 10 });
   const before = idp.state.discoveryFetches;
   await client.discover();
   now += 11;
@@ -442,7 +414,7 @@ test("cached metadata expires after metadataTtlSeconds", async () => {
 });
 
 test("key rotation: an unknown kid refetches the JWKS once and then verifies", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   await client.getJwks();
   const fetchesBefore = idp.state.jwksFetches;
   idp.rotateKey(`k-${crypto.randomUUID()}`);
@@ -454,7 +426,7 @@ test("key rotation: an unknown kid refetches the JWKS once and then verifies", a
 
 test("forced JWKS refetches are rate limited by JWKS_REFETCH_COOLDOWN_SECONDS", async () => {
   let now = Math.floor(Date.now() / 1000);
-  const client = makeClient({ now: () => now });
+  const client = makeClient(idp, { now: () => now });
   await client.getJwks();
   const before = idp.state.jwksFetches;
   await client.getJwks({ force: true });
@@ -469,7 +441,7 @@ test("forced JWKS refetches are rate limited by JWKS_REFETCH_COOLDOWN_SECONDS", 
 });
 
 test("a token signed by an unpublished key fails after one refetch", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   idp.rotateKey(`k-${crypto.randomUUID()}`, { publish: false });
   const { auth, callbackUrl } = await startAndAuthorize(client);
   await rejectsWith(client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value }), "id_token_invalid");
@@ -477,7 +449,7 @@ test("a token signed by an unpublished key fails after one refetch", async () =>
 });
 
 test("refresh rotates the refresh token, validates the new ID token and enforces expectedSub", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const { auth, callbackUrl } = await startAndAuthorize(client);
   const signedIn = await client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value });
   const refreshed = await client.refresh(signedIn.tokens.refreshToken, { expectedSub: "4kT9xQ2mZ" });
@@ -489,7 +461,7 @@ test("refresh rotates the refresh token, validates the new ID token and enforces
 });
 
 test("revoke posts RFC 7009 parameters with client authentication", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const { auth, callbackUrl } = await startAndAuthorize(client);
   const { tokens } = await client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value });
   await client.revoke(tokens.refreshToken);
@@ -501,7 +473,7 @@ test("revoke posts RFC 7009 parameters with client authentication", async () => 
 });
 
 test("fetchUserInfo returns standard claims for a valid access token", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const { auth, callbackUrl } = await startAndAuthorize(client);
   const { tokens } = await client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value });
   const info = await client.fetchUserInfo(tokens.accessToken);
@@ -511,7 +483,7 @@ test("fetchUserInfo returns standard claims for a valid access token", async () 
 });
 
 test("buildLogoutUrl uses end_session_endpoint and validates the post-logout URI", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const url = new URL(await client.buildLogoutUrl({ idTokenHint: "id.tok.en", postLogoutRedirectUri: "https://app.example/bye", state: "s1" }));
   assert.equal(`${url.origin}${url.pathname}`, `${idp.issuer}connect/logout`);
   assert.equal(url.searchParams.get("client_id"), CLIENT_ID);
@@ -520,20 +492,20 @@ test("buildLogoutUrl uses end_session_endpoint and validates the post-logout URI
   assert.equal(url.searchParams.get("state"), "s1");
   await rejectsWith(client.buildLogoutUrl({ postLogoutRedirectUri: "http://app.example/bye" }), "config");
   idp.state.discoveryPatch = { end_session_endpoint: undefined };
-  await rejectsWith(makeClient().buildLogoutUrl(), "discovery");
+  await rejectsWith(makeClient(idp).buildLogoutUrl(), "discovery");
 });
 
 test("verifyLogoutToken accepts a valid Logout Token", async () => {
-  const result = await makeClient().verifyLogoutToken(logoutToken());
+  const result = await makeClient(idp).verifyLogoutToken(logoutToken());
   assert.equal(result.sub, "4kT9xQ2mZ");
   assert.equal(result.sid, "grant-1");
   assert.equal(typeof result.jti, "string");
-  const sidOnly = await makeClient().verifyLogoutToken(logoutToken({ sub: undefined }));
+  const sidOnly = await makeClient(idp).verifyLogoutToken(logoutToken({ sub: undefined }));
   assert.equal(sidOnly.sub, null);
 });
 
 test("verifyLogoutToken rejects every rule the spec requires", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const now = Math.floor(Date.now() / 1000);
   const bad = [
     logoutToken({}, { typ: "JWT" }),
@@ -556,24 +528,24 @@ test("verifyLogoutToken rejects every rule the spec requires", async () => {
 });
 
 test("takeNewUserPassword returns a new user's password once, then null", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   idp.state.partnerPasswords.set("new-user", "Gen-Pw-7xQ2mZ9kT4abc");
   assert.equal(await client.takeNewUserPassword("new-user"), "Gen-Pw-7xQ2mZ9kT4abc");
   assert.equal(await client.takeNewUserPassword("new-user"), null);
 });
 
 test("takeNewUserPassword is null for a returning user", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   assert.equal(await client.takeNewUserPassword("returning-user"), null);
 });
 
 test("takeNewUserPassword needs the client secret and a sub", async () => {
-  await assert.rejects(makeClient({ clientSecret: undefined }).takeNewUserPassword("x"), (err) => err.code === "config");
-  await assert.rejects(makeClient().takeNewUserPassword(""), (err) => err.code === "config");
+  await assert.rejects(makeClient(idp, { clientSecret: undefined }).takeNewUserPassword("x"), (err) => err.code === "config");
+  await assert.rejects(makeClient(idp).takeNewUserPassword(""), (err) => err.code === "config");
 });
 
 test("takeNewUserPassword surfaces a credential failure as http 401", async () => {
-  const client = makeClient({ clientSecret: "wrong-secret" });
+  const client = makeClient(idp, { clientSecret: "wrong-secret" });
   idp.state.partnerPasswords.set("new-user-2", "Gen-Pw-abc");
   await assert.rejects(client.takeNewUserPassword("new-user-2"), (err) => err.code === "http" && err.status === 401);
 });

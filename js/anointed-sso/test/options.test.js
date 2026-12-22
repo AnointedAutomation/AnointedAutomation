@@ -5,13 +5,12 @@
 import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AnointedSsoError,
-  createAnointedClient,
   createExpressHandlers,
   createWebHandlers,
   safeReturnTo,
 } from "../src/index.js";
 import { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, startFakeIdp } from "./helpers/fakeIdp.js";
+import { makeClient, rejectsWith } from "./helpers/client.js";
 
 const SHOP_CALLBACK = "http://127.0.0.1:4001/auth/anointed/callback";
 const MART_ORIGINS = ["https://www.mart.club", "https://*.mart.club", "http://localhost:3000"];
@@ -31,36 +30,6 @@ beforeEach(() => {
   idp.state.claims = { email: "jane@example.com", email_verified: true, name: "Jane D", preferred_username: "janed" };
   idp.state.tokenError = null;
 });
-
-/**
- * @summary    A client wired to the fake provider.
- * @param {object} [overrides]
- * @returns {ReturnType<typeof createAnointedClient>}
- */
-function makeClient(overrides = {}) {
-  return createAnointedClient({
-    issuer: idp.issuer,
-    clientId: CLIENT_ID,
-    clientSecret: CLIENT_SECRET,
-    redirectUri: REDIRECT_URI,
-    ...overrides,
-  });
-}
-
-/**
- * @summary    Assert a promise rejects with an AnointedSsoError of the given code.
- * @param {Promise<unknown>} promise
- * @param {string} code
- * @returns {Promise<void>}
- */
-async function rejectsWith(promise, code) {
-  await assert.rejects(promise, (err) => {
-    assert.ok(err instanceof AnointedSsoError, `expected AnointedSsoError, got ${err}`);
-    assert.equal(err.code, code, err.message);
-    return true;
-  });
-}
-
 /**
  * @summary    A minimal node:http-style response that records headers.
  * @returns {{res: any, headers: Map<string, any>}}
@@ -74,14 +43,14 @@ function fakeNodeResponse() {
 // 1. returnTo allowlist
 
 test("returnTo: the default stays same-site paths only", () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   assert.equal(client.validateReturnTo("/orders?x=1"), "/orders?x=1");
   assert.equal(client.validateReturnTo("https://www.mart.club/"), null);
   assert.equal(safeReturnTo("https://www.mart.club/"), null);
 });
 
 test("returnTo: allowlisted origins (exact and wildcard) are kept, normalized", () => {
-  const client = makeClient({ allowedReturnOrigins: MART_ORIGINS });
+  const client = makeClient(idp, { allowedReturnOrigins: MART_ORIGINS });
   assert.equal(client.validateReturnTo("https://www.mart.club/cart"), "https://www.mart.club/cart");
   assert.equal(client.validateReturnTo("https://sneazonin.mart.club/products/x?y=1"), "https://sneazonin.mart.club/products/x?y=1");
   assert.equal(client.validateReturnTo("https://a.b.mart.club"), "https://a.b.mart.club/");
@@ -92,7 +61,7 @@ test("returnTo: allowlisted origins (exact and wildcard) are kept, normalized", 
 });
 
 test("returnTo: cross-site, look-alike and dangerous shapes are rejected even with an allowlist", () => {
-  const client = makeClient({ allowedReturnOrigins: MART_ORIGINS });
+  const client = makeClient(idp, { allowedReturnOrigins: MART_ORIGINS });
   const rejected = [
     "https://evil.example/",
     "https://mart.club/", // the bare base is not covered by *.mart.club
@@ -128,7 +97,7 @@ test("returnTo: cross-site, look-alike and dangerous shapes are rejected even wi
 
 test("returnTo: isAllowedReturnTo decides, but never past the https, credentials and scheme rules", () => {
   const seen = [];
-  const client = makeClient({
+  const client = makeClient(idp, {
     isAllowedReturnTo(url) {
       seen.push(url.href);
       return url.hostname === "partner.example" || url.hostname === "localhost";
@@ -144,7 +113,7 @@ test("returnTo: isAllowedReturnTo decides, but never past the https, credentials
 });
 
 test("returnTo: an allowlisted absolute URL rides the flow and comes back from the callback", async () => {
-  const client = makeClient({ allowedReturnOrigins: MART_ORIGINS });
+  const client = makeClient(idp, { allowedReturnOrigins: MART_ORIGINS });
   const auth = await client.createAuthorizeRequest({ returnTo: "https://shop.mart.club/cart" });
   const callbackUrl = await idp.authorize(auth.url);
   const result = await client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value });
@@ -152,12 +121,12 @@ test("returnTo: an allowlisted absolute URL rides the flow and comes back from t
 });
 
 test("returnTo: a cross-site value is dropped at start, and a forged cookie value is dropped at callback", async () => {
-  const client = makeClient({ allowedReturnOrigins: MART_ORIGINS });
+  const client = makeClient(idp, { allowedReturnOrigins: MART_ORIGINS });
   const auth = await client.createAuthorizeRequest({ returnTo: "https://evil.example/" });
   assert.equal(client.decodeFlowCookie(auth.cookie.value).returnTo, null);
 
   // A flow cookie written by a client that trusted more origins is re-validated by this one.
-  const loose = makeClient({ allowedReturnOrigins: ["https://evil.example"] });
+  const loose = makeClient(idp, { allowedReturnOrigins: ["https://evil.example"] });
   const forged = await loose.createAuthorizeRequest({ returnTo: "https://evil.example/" });
   assert.equal(loose.decodeFlowCookie(forged.cookie.value).returnTo, "https://evil.example/");
   assert.equal(client.decodeFlowCookie(forged.cookie.value).returnTo, null);
@@ -167,7 +136,7 @@ test("returnTo: a cross-site value is dropped at start, and a forged cookie valu
 
 test("redirectUri: a function of the request picks the URI per host, used at authorize and at exchange", async () => {
   const requests = [];
-  const client = makeClient({
+  const client = makeClient(idp, {
     redirectUri(request) {
       requests.push(request);
       return `${new URL(request.url).origin}/auth/anointed/callback`;
@@ -190,14 +159,14 @@ test("redirectUri: a function of the request picks the URI per host, used at aut
 });
 
 test("redirectUri: an https per-request URI gets a Secure flow cookie", async () => {
-  const client = makeClient({ redirectUri: () => "https://www.mart.club/api/auth/anointed/callback" });
+  const client = makeClient(idp, { redirectUri: () => "https://www.mart.club/api/auth/anointed/callback" });
   const auth = await client.createAuthorizeRequest();
   assert.equal(auth.cookie.options.secure, true);
   assert.match(auth.setCookieHeader, /; Secure;/);
 });
 
 test("redirectUri: a per-call value overrides the configured one", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const auth = await client.createAuthorizeRequest({ redirectUri: SHOP_CALLBACK });
   assert.equal(new URL(auth.url).searchParams.get("redirect_uri"), SHOP_CALLBACK);
   const callbackUrl = await idp.authorize(auth.url);
@@ -208,7 +177,7 @@ test("redirectUri: a per-call value overrides the configured one", async () => {
 test("redirectUri: non-https, fragment, junk, throwing and non-allowlisted results are rejected before any network call", async () => {
   const allowed = ["https://www.mart.club/api/auth/anointed/callback", "https://shop.mart.club/api/auth/anointed/callback"];
   const hostOf = (request) => `https://${request.headers.get("host")}/api/auth/anointed/callback`;
-  const client = makeClient({ redirectUri: hostOf, allowedRedirectUris: allowed });
+  const client = makeClient(idp, { redirectUri: hostOf, allowedRedirectUris: allowed });
   const req = (host) => new Request("https://placeholder.invalid/start", { headers: { host } });
 
   const ok = await client.createAuthorizeRequest({ request: req("shop.mart.club") });
@@ -224,11 +193,11 @@ test("redirectUri: non-https, fragment, junk, throwing and non-allowlisted resul
   );
   assert.equal(idp.state.tokenRequests.length, 0);
 
-  const open = makeClient({ redirectUri: (r) => r });
+  const open = makeClient(idp, { redirectUri: (r) => r });
   for (const bad of ["http://www.mart.club/cb", "https://www.mart.club/cb#x", "not a url", "", 7, undefined, "javascript:alert(1)"]) {
     await rejectsWith(open.createAuthorizeRequest({ request: bad }), "redirect_uri_rejected");
   }
-  const throwing = makeClient({
+  const throwing = makeClient(idp, {
     redirectUri: () => {
       throw new Error("no host");
     },
@@ -237,14 +206,14 @@ test("redirectUri: non-https, fragment, junk, throwing and non-allowlisted resul
 });
 
 test("redirectUri: a static URI must itself be on allowedRedirectUris", () => {
-  assert.doesNotThrow(() => makeClient({ allowedRedirectUris: [REDIRECT_URI] }));
-  assert.throws(() => makeClient({ allowedRedirectUris: ["https://other.example/cb"] }), (err) => err.code === "config");
+  assert.doesNotThrow(() => makeClient(idp, { allowedRedirectUris: [REDIRECT_URI] }));
+  assert.throws(() => makeClient(idp, { allowedRedirectUris: ["https://other.example/cb"] }), (err) => err.code === "config");
 });
 
 // 3. return parameter name
 
 test("returnToParam: the web start handler reads the configured parameter", async () => {
-  const client = makeClient({ allowedReturnOrigins: MART_ORIGINS });
+  const client = makeClient(idp, { allowedReturnOrigins: MART_ORIGINS });
   const handlers = createWebHandlers(client, { returnToParam: "next" });
   const flowOf = (res) => client.decodeFlowCookie(decodeURIComponent(res.headers.getSetCookie()[0].split(";")[0].split("=")[1]));
 
@@ -258,7 +227,7 @@ test("returnToParam: the web start handler reads the configured parameter", asyn
 
 test("returnToParam: the Express start handler reads the configured parameter and passes req to redirectUri", async () => {
   const seen = [];
-  const client = makeClient({
+  const client = makeClient(idp, {
     redirectUri: (req) => {
       seen.push(req.headers.host);
       return SHOP_CALLBACK;
@@ -276,7 +245,7 @@ test("returnToParam: the Express start handler reads the configured parameter an
 // 4. secret only at the token endpoint
 
 test("clientSecret: start works without it; the exchange, refresh and revoke fail fast with a config error", async () => {
-  const client = makeClient({ clientSecret: undefined });
+  const client = makeClient(idp, { clientSecret: undefined });
   const auth = await client.createAuthorizeRequest({ returnTo: "/x" });
   assert.match(auth.url, /code_challenge_method=S256/);
   const callbackUrl = await idp.authorize(auth.url);
@@ -292,7 +261,7 @@ test("clientSecret: start works without it; the exchange, refresh and revoke fai
 });
 
 test("clientSecret: the state check still runs first on a secret-less client", async () => {
-  const client = makeClient({ clientSecret: undefined });
+  const client = makeClient(idp, { clientSecret: undefined });
   const auth = await client.createAuthorizeRequest();
   await rejectsWith(client.handleCallback({ url: "/cb?code=x&state=forged", cookieValue: auth.cookie.value }), "state_mismatch");
   await rejectsWith(client.handleCallback({ url: "/cb?code=x&state=forged", cookieValue: undefined }), "flow_missing");
@@ -302,7 +271,7 @@ test("clientSecret: the state check still runs first on a secret-less client", a
 
 test("email: user.email is trimmed and lowercase, the raw claim stays on claims.email", async () => {
   idp.state.claims = { email: "  Jane.Doe@Example.COM ", email_verified: true };
-  const client = makeClient();
+  const client = makeClient(idp);
   const auth = await client.createAuthorizeRequest();
   const callbackUrl = await idp.authorize(auth.url);
   const result = await client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value });
@@ -313,7 +282,7 @@ test("email: user.email is trimmed and lowercase, the raw claim stays on claims.
 
 test("email: an unverified mixed-case email is still never returned", async () => {
   idp.state.claims = { email: "Jane@Example.com", email_verified: false };
-  const client = makeClient({ requireVerifiedEmail: false });
+  const client = makeClient(idp, { requireVerifiedEmail: false });
   const auth = await client.createAuthorizeRequest();
   const callbackUrl = await idp.authorize(auth.url);
   const result = await client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value });
@@ -324,7 +293,7 @@ test("email: an unverified mixed-case email is still never returned", async () =
 // 6. start without onSignedIn
 
 test("onSignedIn: start handlers need none; callback without one is a config error", async () => {
-  const client = makeClient();
+  const client = makeClient(idp);
   const web = createWebHandlers(client);
   const res = await web.start(new Request("http://localhost:3000/start"));
   assert.equal(res.status, 302);
