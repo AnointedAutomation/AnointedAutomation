@@ -34,4 +34,4 @@ Review matches before accepting exceptions. A baseline entry records a fingerpri
 
 ## Test
 
-Run `python3 dotnet/quality/test_solution_checks.py` after building Release. The test creates a temporary solution, builds it through the real target, and checks diagnostics and exit codes for copied and distinct declarations.
+Run `python3 dotnet/quality/test_solution_checks.py` after building Release. The test creates a temporary solution, builds it through the real target, and checks diagnostics and exit codes for copied and distinct declarations. The scanner unit tests run with `dotnet test AnointedAutomation.SolutionChecks.Tests`.

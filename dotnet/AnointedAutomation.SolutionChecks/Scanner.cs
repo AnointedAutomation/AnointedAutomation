@@ -38,7 +38,7 @@ internal sealed class Scanner
     {
         SyntaxToken[] tokens = member.DescendantTokens().ToArray();
         if (tokens.Length < 60 && member.Kind() != SyntaxKind.EnumDeclaration && member.Kind() != SyntaxKind.FieldDeclaration) return;
-        if (member is MethodDeclarationSyntax)
+        if (member.Kind() == SyntaxKind.MethodDeclaration)
         {
             // Discard unique shapes before asking Roslyn to bind any names.
             string shape = Fingerprint(tokens, null, identifier);

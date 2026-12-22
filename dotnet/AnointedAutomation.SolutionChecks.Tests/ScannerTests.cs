@@ -25,14 +25,20 @@ public sealed class ScannerTests
                 return result + start * 3;
             }
             """;
-        (string _, string solution) = CreateSolution(new[] { ("A", method), ("B", method) });
+        (string root, string solution) = CreateSolution(new[] { ("A", method), ("B", method) });
+        try
+        {
+            int first = RunAndCapture(solution, "Release", Array.Empty<string>(), out string stdout, out _);
+            Assert.Equal(1, first);
 
-        int first = RunAndCapture(solution, "Release", Array.Empty<string>(), out string stdout, out _);
-        Assert.Equal(1, first);
-
-        string[] baseline = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        int second = RunAndCapture(solution, "Release", baseline, out _, out _);
-        Assert.Equal(0, second);
+            string[] baseline = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            int second = RunAndCapture(solution, "Release", baseline, out _, out _);
+            Assert.Equal(0, second);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -58,9 +64,16 @@ public sealed class ScannerTests
                 return total * 7 + start;
             }
             """;
-        (string _, string solution) = CreateSolution(new[] { ("A", method), ("B", different) });
-        int failures = RunAndCapture(solution, "Release", Array.Empty<string>(), out _, out _);
-        Assert.Equal(0, failures);
+        (string root, string solution) = CreateSolution(new[] { ("A", method), ("B", different) });
+        try
+        {
+            int failures = RunAndCapture(solution, "Release", Array.Empty<string>(), out _, out _);
+            Assert.Equal(0, failures);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -80,9 +93,11 @@ public sealed class ScannerTests
             }
             """;
         string root = Path.Combine(Path.GetTempPath(), "AA solution ScannerTests " + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root);
-        Directory.CreateDirectory(Path.Combine(root, "A"));
-        Directory.CreateDirectory(Path.Combine(root, "B"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            Directory.CreateDirectory(Path.Combine(root, "A"));
+            Directory.CreateDirectory(Path.Combine(root, "B"));
         WriteCsproj(Path.Combine(root, "A", "A.csproj"), "A.cs");
         WriteCsproj(Path.Combine(root, "B", "B.csproj"), "B.g.cs");
         File.WriteAllText(Path.Combine(root, "A", "A.cs"), "class A { " + shared + " }");
@@ -112,6 +127,11 @@ Global
 EndGlobal");
         int failures = RunAndCapture(Path.Combine(root, "Test.sln"), "Release", Array.Empty<string>(), out _, out _);
         Assert.Equal(0, failures);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -139,9 +159,16 @@ EndGlobal");
                 return sum + input * 3;
             }
             """;
-        (string _, string solution) = CreateSolution(new[] { ("A", method), ("B", renamed) });
-        int failures = RunAndCapture(solution, "Release", Array.Empty<string>(), out _, out _);
-        Assert.Equal(1, failures);
+        (string root, string solution) = CreateSolution(new[] { ("A", method), ("B", renamed) });
+        try
+        {
+            int failures = RunAndCapture(solution, "Release", Array.Empty<string>(), out _, out _);
+            Assert.Equal(1, failures);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     private static (string Root, string Solution) CreateSolution(IEnumerable<(string Name, string Source)> projects)
