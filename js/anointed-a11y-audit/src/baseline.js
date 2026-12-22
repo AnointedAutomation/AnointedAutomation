@@ -43,10 +43,23 @@ function keyOf(finding) {
  * @returns {{count: number, keys: Set<string>, contains: (finding: import("./model.js").A11yFinding) => boolean}} The baseline.
  */
 export function parseBaseline(json) {
+  validateBaselineText(json);
+  const data = readBaselineJson(json);
+  const keys = readBaselineEntries(data);
+  return {
+    count: keys.size,
+    keys,
+    contains: (finding) => keys.has(keyOf(finding)),
+  };
+}
+
+function validateBaselineText(json) {
   if (typeof json !== "string" || json.trim() === "") {
     throw new TypeError("A baseline needs its JSON text.");
   }
+}
 
+function readBaselineJson(json) {
   let data;
   try {
     data = JSON.parse(json);
@@ -60,22 +73,24 @@ export function parseBaseline(json) {
   if (!Array.isArray(data.findings)) {
     throw new TypeError("A baseline must carry a findings array.");
   }
+  return data;
+}
 
+function readBaselineEntries(data) {
   const keys = new Set();
   for (const entry of data.findings) {
-    for (const name of ["ruleId", "pageUrl", "path"]) {
-      if (typeof entry[name] !== "string" || entry[name].trim() === "") {
-        throw new TypeError(`A baseline finding needs a ${name}.`);
-      }
-    }
+    validateBaselineEntry(entry);
     keys.add(key(entry.ruleId, entry.pageUrl, entry.path));
   }
+  return keys;
+}
 
-  return {
-    count: keys.size,
-    keys,
-    contains: (finding) => keys.has(keyOf(finding)),
-  };
+function validateBaselineEntry(entry) {
+  for (const name of ["ruleId", "pageUrl", "path"]) {
+    if (typeof entry[name] !== "string" || entry[name].trim() === "") {
+      throw new TypeError(`A baseline finding needs a ${name}.`);
+    }
+  }
 }
 
 /**

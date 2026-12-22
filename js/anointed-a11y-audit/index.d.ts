@@ -258,8 +258,8 @@ export const LOG_PREFIX: string;
 export function setLogger(logger: A11yLogger): void;
 /** Puts the default console logger back. */
 export function resetLogger(): void;
-export function logWarning(id: string, message: string, cause?: unknown): void;
 export function logError(id: string, message: string, cause?: unknown): void;
+export function logWarning(id: string, message: string, cause?: unknown): void;
 
 export function toText(site: SiteResult): string;
 export function toMarkdown(site: SiteResult): string;

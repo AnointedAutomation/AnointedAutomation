@@ -113,68 +113,18 @@ export function parseCliArgs(argv) {
 
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
-    switch (argument) {
-      case "--help":
-      case "-h":
-        options.help = true;
-        break;
-      case "--version":
-        options.version = true;
-        break;
-      case "--list-rules":
-        options.listRules = true;
-        break;
-      case "--format": {
-        const value = next(index, argument);
-        index++;
-        if (!FORMATS.has(value.toLowerCase())) {
-          throw new CliArgumentError(`The option --format takes text, markdown, html, json or sarif, not '${value}'.`);
-        }
-        options.format = value.toLowerCase() === "md" ? "markdown" : value.toLowerCase();
-        break;
-      }
-      case "--output":
-        options.outputPath = next(index, argument);
-        index++;
-        break;
-      case "--fail-under":
-        options.failUnder = number(next(index, argument), argument, 0, MAX_FAIL_UNDER);
-        index++;
-        break;
-      case "--max-pages":
-        options.maxPages = number(next(index, argument), argument, 1, 500);
-        index++;
-        break;
-      case "--delay-ms":
-        options.delayMs = number(next(index, argument), argument, 0, MAX_DELAY_MS);
-        index++;
-        break;
-      case "--url":
-        options.pageUrls.push(next(index, argument));
-        index++;
-        break;
-      case "--axe-results":
-        options.axePaths.push(next(index, argument));
-        index++;
-        break;
-      case "--baseline":
-        options.baselinePath = next(index, argument);
-        index++;
-        break;
-      case "--write-baseline":
-        options.writeBaselinePath = next(index, argument);
-        index++;
-        break;
-      default:
-        if (argument.startsWith("-")) {
-          throw new CliArgumentError(`Unknown option '${argument}'.`);
-        }
-        if (options.siteUrl !== null) {
-          throw new CliArgumentError(`The call names two sites ('${options.siteUrl}' and '${argument}'). Name one, and put extra pages after --url.`);
-        }
-        options.siteUrl = argument;
-        break;
+    const handler = OPTION_HANDLERS[argument];
+    if (handler !== undefined) {
+      index = handler(args, options, next, index, argument);
+      continue;
     }
+    if (argument.startsWith("-")) {
+      throw new CliArgumentError(`Unknown option '${argument}'.`);
+    }
+    if (options.siteUrl !== null) {
+      throw new CliArgumentError(`The call names two sites ('${options.siteUrl}' and '${argument}'). Name one, and put extra pages after --url.`);
+    }
+    options.siteUrl = argument;
   }
 
   if (!options.help && !options.version && !options.listRules && options.siteUrl === null) {
@@ -182,6 +132,59 @@ export function parseCliArgs(argv) {
   }
 
   return options;
+}
+
+const OPTION_HANDLERS = {
+  "--help": flag("help"),
+  "-h": flag("help"),
+  "--version": flag("version"),
+  "--list-rules": flag("listRules"),
+  "--format": handleFormat,
+  "--output": take("outputPath"),
+  "--fail-under": takeNumber("failUnder", 0, MAX_FAIL_UNDER),
+  "--max-pages": takeNumber("maxPages", 1, 500),
+  "--delay-ms": takeNumber("delayMs", 0, MAX_DELAY_MS),
+  "--url": takeItem("pageUrls"),
+  "--axe-results": takeItem("axePaths"),
+  "--baseline": take("baselinePath"),
+  "--write-baseline": take("writeBaselinePath"),
+};
+
+function flag(key) {
+  return (args, options, next, index) => {
+    options[key] = true;
+    return index;
+  };
+}
+
+function take(key) {
+  return (args, options, next, index, argument) => {
+    options[key] = next(index, argument);
+    return index + 1;
+  };
+}
+
+function takeNumber(key, min, max) {
+  return (args, options, next, index, argument) => {
+    options[key] = number(next(index, argument), argument, min, max);
+    return index + 1;
+  };
+}
+
+function takeItem(key) {
+  return (args, options, next, index, argument) => {
+    options[key].push(next(index, argument));
+    return index + 1;
+  };
+}
+
+function handleFormat(args, options, next, index, argument) {
+  const value = next(index, argument);
+  if (!FORMATS.has(value.toLowerCase())) {
+    throw new CliArgumentError(`The option --format takes text, markdown, html, json or sarif, not '${value}'.`);
+  }
+  options.format = value.toLowerCase() === "md" ? "markdown" : value.toLowerCase();
+  return index + 1;
 }
 
 /** Writes every rule of the kit. */
