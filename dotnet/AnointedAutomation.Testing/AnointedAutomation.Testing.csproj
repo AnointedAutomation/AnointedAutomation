@@ -19,4 +19,11 @@
     <InternalsVisibleTo Include="AnointedAutomation.SEO.Cli.Tests" />
     <InternalsVisibleTo Include="AnointedAutomation.SEO.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.assert" Version="2.9.3" />
+    <ProjectReference Include="../AnointedAutomation.Concepts/AnointedAutomation.Concepts.csproj" />
+    <InternalsVisibleTo Include="AnointedAutomation.Voice.Tests" />
+    <InternalsVisibleTo Include="AnointedAutomation.Cryptography.Tests" />
+    <InternalsVisibleTo Include="AnointedAutomation.A11yAudit.Cli.Tests" />
+  </ItemGroup>
 </Project>

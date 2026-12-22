@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
+using static AnointedAutomation.SEO.Llms.WebUrls;
+
 namespace AnointedAutomation.SEO.Robots
 {
     /// <summary>A Content Signal value: <see cref="None"/> means the signal is not stated.</summary>
@@ -362,12 +364,6 @@ namespace AnointedAutomation.SEO.Robots
                 return string.Empty;
             }
             return "Content-Signal: " + string.Join(", ", parts) + "\n";
-        }
-
-        private static bool IsAbsoluteUrl(string value)
-        {
-            return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
 
         private static string SignalValue(ContentSignalValue value)

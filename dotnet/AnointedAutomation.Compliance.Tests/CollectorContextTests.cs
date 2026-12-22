@@ -116,17 +116,7 @@ namespace AnointedAutomation.Compliance.Tests
         {
             CollectorContext context = new CollectorContext(Root);
             List<LogMessage> warnings = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.messageType == MessageType.Warning && e.Log.Message != null
-                    && e.Log.Message.StartsWith(DirectoryReadWarning, StringComparison.Ordinal))
-                {
-                    lock (warnings)
-                    {
-                        warnings.Add(e.Log);
-                    }
-                }
-            };
+            LogMessage.LogAddedEventHandler handler = CaptureWarnings(warnings);
             LogMessage.LogAdded += handler;
             string actual;
             bool found;
@@ -432,17 +422,7 @@ namespace AnointedAutomation.Compliance.Tests
         public void TryMatchFileName_EnumerationThrowsIOException_ReturnsFalseAndLogsOneWarning()
         {
             List<LogMessage> warnings = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.messageType == MessageType.Warning && e.Log.Message != null
-                    && e.Log.Message.StartsWith(DirectoryReadWarning, StringComparison.Ordinal))
-                {
-                    lock (warnings)
-                    {
-                        warnings.Add(e.Log);
-                    }
-                }
-            };
+            LogMessage.LogAddedEventHandler handler = CaptureWarnings(warnings);
             LogMessage.LogAdded += handler;
             string actual;
             bool matched;
@@ -475,17 +455,7 @@ namespace AnointedAutomation.Compliance.Tests
         public void TryMatchFileName_EnumerationThrowsUnauthorizedAccess_ReturnsFalseAndLogsOneWarning()
         {
             List<LogMessage> warnings = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.messageType == MessageType.Warning && e.Log.Message != null
-                    && e.Log.Message.StartsWith(DirectoryReadWarning, StringComparison.Ordinal))
-                {
-                    lock (warnings)
-                    {
-                        warnings.Add(e.Log);
-                    }
-                }
-            };
+            LogMessage.LogAddedEventHandler handler = CaptureWarnings(warnings);
             LogMessage.LogAdded += handler;
             string actual;
             bool matched;
@@ -530,5 +500,20 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.True(matched);
             Assert.Equal(exactCandidate, actual);
         }
+        private static LogMessage.LogAddedEventHandler CaptureWarnings(List<LogMessage> warnings)
+        {
+            return (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Warning && e.Log.Message != null
+                    && e.Log.Message.StartsWith(DirectoryReadWarning, StringComparison.Ordinal))
+                {
+                    lock (warnings)
+                    {
+                        warnings.Add(e.Log);
+                    }
+                }
+            };
+        }
+
     }
 }

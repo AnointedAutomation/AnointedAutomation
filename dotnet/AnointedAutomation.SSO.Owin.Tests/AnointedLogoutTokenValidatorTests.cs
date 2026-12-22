@@ -27,13 +27,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
         }
 
         [Fact]
-        public async Task KeysUnavailable_Throws()
-        {
-            _configuration.Fail = true;
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Validate(Sign(TestKeys.ValidPayload(Now))));
-        }
-
-        [Fact]
         public async Task KnownKid_DoesNotRefresh()
         {
             await Validate(Sign(TestKeys.ValidPayload(Now)));
@@ -54,55 +47,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
                 Assert.NotNull(logText);
                 Assert.DoesNotContain("a.b.c", logText.Split('\n')[0]);
             }
-        }
-
-        [Fact]
-        public void Options_MissingClientId_Throws()
-        {
-            AnointedLogoutValidationOptions options = new AnointedLogoutValidationOptions { Issuer = TestKeys.Issuer };
-            Assert.Throws<InvalidOperationException>(() => new AnointedLogoutTokenValidator(options, _configuration, _clock));
-        }
-
-        [Fact]
-        public async Task Rejects_BadSignature()
-        {
-            TestKeys impostor = new TestKeys("k1");
-            AnointedLogoutValidationResult result = await Validate(impostor.SignRs256(impostor.ValidHeader(), TestKeys.ValidPayload(Now)));
-            Assert.False(result.IsValid);
-        }
-
-        [Fact]
-        public async Task Rejects_IatInFuture()
-        {
-            Dictionary<string, object> payload = TestKeys.ValidPayload(Now.AddMinutes(5));
-            AnointedLogoutValidationResult result = await Validate(Sign(payload));
-            Assert.False(result.IsValid);
-        }
-
-        [Theory]
-        [InlineData("")]
-        [InlineData("not-a-jwt")]
-        [InlineData("a.b.c")]
-        public async Task Rejects_Malformed(string token)
-        {
-            AnointedLogoutValidationResult result = await Validate(token);
-            Assert.False(result.IsValid);
-        }
-
-        [Fact]
-        public async Task Rejects_Rs256HeaderWithEmptySignature()
-        {
-            AnointedLogoutValidationResult result = await Validate(TestKeys.Unsigned(_keys.ValidHeader(), TestKeys.ValidPayload(Now)));
-            Assert.False(result.IsValid);
-        }
-
-        [Fact]
-        public async Task Rejects_WrongAudience()
-        {
-            Dictionary<string, object> payload = TestKeys.ValidPayload(Now);
-            payload["aud"] = "aa_other";
-            AnointedLogoutValidationResult result = await Validate(Sign(payload));
-            Assert.False(result.IsValid);
         }
 
         [Fact]
@@ -130,24 +74,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Assert.Equal("grant-1", logout.Sid);
             Assert.Equal((string)payload["jti"], logout.Jti);
             Assert.Equal(Now.AddMinutes(2), logout.ExpiresAt);
-        }
-
-        [Fact]
-        public async Task Valid_WithinClockSkew()
-        {
-            _clock.Now = Now.AddMinutes(2).AddSeconds(30);
-            AnointedLogoutValidationResult result = await Validate(Sign(TestKeys.ValidPayload(Now)));
-            Assert.True(result.IsValid, result.Error);
-        }
-
-        /// <summary>A validator with the test issuer and client id.</summary>
-        /// <param name="configuration">The key source.</param>
-        /// <param name="clock">The clock.</param>
-        /// <returns>The validator.</returns>
-        internal static AnointedLogoutTokenValidator CreateValidator(FakeConfigurationManager configuration, TimeProvider clock)
-        {
-            AnointedLogoutValidationOptions options = new AnointedLogoutValidationOptions { Issuer = TestKeys.Issuer, ClientId = TestKeys.ClientId };
-            return new AnointedLogoutTokenValidator(options, configuration, clock);
         }
 
         /// <summary>Signs a payload with the valid header.</summary>

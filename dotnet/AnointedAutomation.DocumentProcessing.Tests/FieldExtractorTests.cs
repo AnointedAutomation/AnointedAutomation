@@ -226,12 +226,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         public void Extract_InvalidDecimal_InvalidValueWithLine()
         {
             TextDocument doc = Parse("Name: John\nAge: not-a-number\nEmail: john@example.com");
-            List<FieldDefinition> fields = new List<FieldDefinition>
-            {
-                new FieldDefinition("name", "Name", true, new TextConverter()),
-                new FieldDefinition("age", "Age", true, new DecimalConverter()),
-                new FieldDefinition("email", "Email", false, new TextConverter())
-            };
+            List<FieldDefinition> fields = ContactFields();
 
             ExtractionResult result = FieldExtractor.Extract(doc, fields);
 
@@ -357,12 +352,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         public void Extract_MissingRequired_ProblemOthersStillExtracted()
         {
             TextDocument doc = Parse("Name: John\nEmail: john@example.com");
-            List<FieldDefinition> fields = new List<FieldDefinition>
-            {
-                new FieldDefinition("name", "Name", true, new TextConverter()),
-                new FieldDefinition("age", "Age", true, new DecimalConverter()),
-                new FieldDefinition("email", "Email", false, new TextConverter())
-            };
+            List<FieldDefinition> fields = ContactFields();
 
             ExtractionResult result = FieldExtractor.Extract(doc, fields);
 
@@ -536,6 +526,16 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Equal(3, result.Fields.Count);
         }
+        private static List<FieldDefinition> ContactFields()
+        {
+            return new List<FieldDefinition>
+            {
+                new FieldDefinition("name", "Name", true, new TextConverter()),
+                new FieldDefinition("age", "Age", true, new DecimalConverter()),
+                new FieldDefinition("email", "Email", false, new TextConverter())
+            };
+        }
+
         private static TextDocument Parse(string text) => TextDocument.Parse(text);
     }
 

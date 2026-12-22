@@ -9,6 +9,8 @@ using AnointedAutomation.GrantKit.Templates;
 using AnointedAutomation.GrantKit.Trimming;
 using static AnointedAutomation.Utility.Forms.FieldMessages;
 
+using static AnointedAutomation.GrantKit.Mapping.JsonScalars;
+
 namespace AnointedAutomation.GrantKit.Mapping
 {
     /// <summary>
@@ -424,7 +426,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             List<string> texts = new List<string>(items.Count);
             for (int i = 0; i < items.Count; i++)
             {
-                string? text = ScalarText(items[i]);
+                string? text = StringForm(items[i]);
                 if (text == null)
                 {
                     return null;
@@ -443,7 +445,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return null;
             }
 
-            return ScalarText(values[0]);
+            return StringForm(values[0]);
         }
 
         private static void RequireBankForTagFields(ReportTemplate template, AnswerBank? bank)
@@ -468,22 +470,6 @@ namespace AnointedAutomation.GrantKit.Mapping
                     }
                 }
             }
-        }
-
-        private static string? ScalarText(JsonElement element)
-        {
-            if (element.ValueKind == JsonValueKind.String)
-            {
-                return element.GetString();
-            }
-            if (element.ValueKind == JsonValueKind.Number
-                || element.ValueKind == JsonValueKind.True
-                || element.ValueKind == JsonValueKind.False)
-            {
-                return element.GetRawText();
-            }
-
-            return null;
         }
 
         private static string UnitName(Limit limit)

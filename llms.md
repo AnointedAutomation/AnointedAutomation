@@ -1415,12 +1415,12 @@ Language model options, schema conversion and retry handling for AI providers.
 
 ### AnointedAutomation.SolutionChecks 1.0.0
 
-Standalone `aa-solution` dotnet tool for solution-wide duplicate detection. MSBuild evaluates the solution project graph once per command-line Build or Rebuild, and Roslyn compares declarations across projects and files, reporting cross-project duplicate methods (renamed locals/parameters normalized), exact classes (60+ syntax tokens), enums and constants. Existing per-project Roslyn analyzers keep running inside each project; individual project builds and IDE builds that bypass the solution targets are unchanged. The check runs once after command-line Build or Rebuild, reports both file locations, fails on new matches, and honors an optional baseline file that is never refreshed during the build.
+The aa-solution tool checks evaluated C# sources within and across projects on solution Build and Rebuild. GitHub Actions runs AA0020 on pushes, pull requests and merge groups. Every detected duplicate fails the check. Individual project builds can bypass solution targets.
 
 - Depends on: NuGet Microsoft.Build, Microsoft.Build.Locator, Microsoft.CodeAnalysis.CSharp; AnointedAutomation none
 - Namespaces: `AnointedAutomation.SolutionChecks`
 - Key types: `Program`, `Scanner`
-- Notes: The tool is invoked by `Directory.Solution.targets` through the `CheckSolutionDuplicates` target after `Build`/`Rebuild`, passing the solution path and configuration. Methods and classes require 60+ syntax tokens. Classes, enums and const fields use exact tokens. Generated headers and files ending in `.g.cs`, `.generated.cs` or `.designer.cs` are skipped. Exit code 0 means clean, 1 means duplicates. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SolutionChecks (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SolutionChecks/README.md)
+- Notes: The tool is invoked by `Directory.Solution.targets` through the `CheckSolutionDuplicates` target after `Build`/`Rebuild`, passing the solution path and configuration. Methods require 40 syntax tokens, exact types 60 and four-statement windows 80. Models with at least two properties or positional parameters ignore the type name. Enums and constants use exact tokens. Generated headers and files ending in `.g.cs`, `.generated.cs` or `.designer.cs` are skipped. Exit code 0 means clean, 1 means duplicates. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SolutionChecks (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SolutionChecks/README.md)
 - Target: net10.0.
 
 ```bash

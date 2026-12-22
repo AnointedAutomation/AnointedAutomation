@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 
+using static AnointedAutomation.SEO.Crawling.CrawlUrls;
+
 namespace AnointedAutomation.SEO.Crawling
 {
     /// <summary>
@@ -61,17 +63,6 @@ namespace AnointedAutomation.SEO.Crawling
                 urls.Add(sameOrigin[i]);
             }
             return new CrawlPlan(urls, foreign, sameOrigin.Count - take);
-        }
-
-        private static bool IsAbsoluteHttpUrl(string? url)
-        {
-            Uri? parsed;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out parsed))
-            {
-                return false;
-            }
-            return string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
         }
 
         /// <summary>True when a URL has the scheme, host and port of the site, so it is the same origin.</summary>

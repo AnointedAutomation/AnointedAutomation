@@ -22,7 +22,7 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// The length, in bytes, of a franked message identifier.
         /// </summary>
-        public const int MessageIdLength = 16;
+        public const int MessageIdLength = ChannelCrypto.MessageIdLength;
 
         private static readonly byte[] CommitmentLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Franking.Commitment");
         private static readonly byte[] StampLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Franking.Stamp");

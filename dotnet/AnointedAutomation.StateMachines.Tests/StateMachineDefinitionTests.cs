@@ -3,6 +3,8 @@
 using System;
 using Xunit;
 
+using static AnointedAutomation.StateMachines.Tests.MachineFixtures;
+
 namespace AnointedAutomation.StateMachines.Tests
 {
     /// <summary>
@@ -194,12 +196,6 @@ namespace AnointedAutomation.StateMachines.Tests
                 .AddTransition("close", State.Open, Trigger.Close, State.Closed)
                 .AddTransition("lock", State.Closed, Trigger.Lock, State.Locked)
                 .Build();
-        }
-        private enum State
-        {
-            Closed,
-            Open,
-            Locked
         }
 
         private enum Trigger

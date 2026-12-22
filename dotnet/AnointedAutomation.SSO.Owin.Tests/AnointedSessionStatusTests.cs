@@ -89,70 +89,11 @@ namespace AnointedAutomation.SSO.Owin.Tests
             await Assert.ThrowsAsync<ArgumentException>(() => Create().CheckAsync(" ", true, CancellationToken.None));
         }
 
-        [Fact]
-        public void Options_HttpBaseAddress_Throws()
-        {
-            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = "k", AppName = "a", BaseAddress = new Uri("http://api.test/") };
-            Assert.Throws<InvalidOperationException>(() => options.Validate());
-        }
-
-        [Fact]
-        public async Task Unauthorized_ReExchangesOnce_ThenSucceeds()
-        {
-            int statusCalls = 0;
-            StatusResponder = request =>
-            {
-                statusCalls++;
-                if (statusCalls == 1)
-                {
-                    return FakeHttpHandler.Json(HttpStatusCode.Unauthorized, "{}");
-                }
-                return FakeHttpHandler.Json(HttpStatusCode.OK, "{\"success\":true,\"Data\":{\"active\":false,\"Reason\":\"app_disconnected\"}}");
-            };
-            AnointedSessionCheck check = await Create().CheckAsync("u1", true, CancellationToken.None);
-            Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
-            Assert.Equal(2, _exchanges);
-            Assert.Equal(2, _http.Count(StatusPath));
-            HttpRequestMessage retried = _http.Requests[3];
-            Assert.NotNull(retried.Headers.Authorization);
-            Assert.Equal("tok-2", retried.Headers.Authorization.Parameter);
-        }
-
-        /// <summary>A client over the fake API.</summary>
-        /// <param name="timeout">The per-request timeout.</param>
-        /// <returns>The client.</returns>
-        private AnointedSessionStatusClient Create(TimeSpan timeout)
-        {
-            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions
-            {
-                ApiKey = "partner-key",
-                AppName = "Test App",
-                BaseAddress = new Uri("https://api.test/"),
-                Timeout = timeout,
-            };
-            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
-        }
-
         /// <summary>A client with the default 3 second timeout.</summary>
         /// <returns>The client.</returns>
         private AnointedSessionStatusClient Create()
         {
             return Create(TimeSpan.FromSeconds(3));
-        }
-
-        /// <summary>Routes a fake request.</summary>
-        /// <param name="request">The request.</param>
-        /// <param name="body">The request body.</param>
-        /// <returns>The response.</returns>
-        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string? body)
-        {
-            Assert.NotNull(request.RequestUri);
-            if (request.RequestUri.AbsolutePath.EndsWith(TokenPath, StringComparison.Ordinal))
-            {
-                _exchanges++;
-                return ExchangeResponder();
-            }
-            return StatusResponder(request);
         }
 
         /// <summary>A machine-token response body.</summary>

@@ -84,8 +84,7 @@ internal sealed class Scanner
         const int width = 4;
         for (int start = 0; start + width <= block.Statements.Count; start++)
         {
-            if (block.Statements.Count == width && block.Parent != null && block.Parent.IsKind(SyntaxKind.MethodDeclaration)) continue;
-            SyntaxToken[] tokens = block.Statements.Skip(start).Take(width).SelectMany(statement => statement.DescendantTokens()).ToArray();
+            SyntaxToken[] tokens = Enumerable.Range(start, width).SelectMany(index => block.Statements[index].DescendantTokens()).ToArray();
             if (tokens.Length >= 80) AddCandidate(tokens, method, tokens[0], project, model);
         }
     }
@@ -101,7 +100,7 @@ internal sealed class Scanner
         matches.Add(new Candidate(project, method, location, tokens, model));
     }
 
-    private void AddSite(string hash, string project, SyntaxToken identifier)
+    private void AddSite(string hash, string project, SyntaxToken identifier, Candidate? candidate = null)
     {
         if (!groups.TryGetValue(hash, out List<Site>? sites))
         {
@@ -109,7 +108,9 @@ internal sealed class Scanner
             groups.Add(hash, sites);
         }
         FileLinePositionSpan span = identifier.GetLocation().GetLineSpan();
-        Site site = new(project, span.Path, span.StartLinePosition.Line + 1, identifier.SpanStart, identifier.Text);
+        Site site = new(project, span.Path, span.StartLinePosition.Line + 1, identifier.SpanStart,
+            candidate == null ? identifier.Text : candidate.Identifier.Text, candidate == null ? identifier.Span.End : candidate.Tokens[^1].Span.End,
+            candidate != null && identifier != candidate.Identifier);
         if (!sites.Any(s => files.Comparer.Equals(s.File, site.File) && s.Offset == site.Offset)) sites.Add(site);
     }
 
@@ -121,7 +122,7 @@ internal sealed class Scanner
             foreach (Candidate match in matches)
             {
                 string hash = Fingerprint(match.Tokens, match.Model.Value, match.Identifier);
-                AddSite(hash, match.Project, match.Location);
+                AddSite(hash, match.Project, match.Location, match);
             }
         }
     }
@@ -200,7 +201,7 @@ internal sealed class Scanner
     private int Report()
     {
         HashSet<(string, int)> reported = [];
-        int failures = 0;
+        List<(Site Site, Site Other)> duplicates = [];
         foreach (List<Site> sites in groups.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value))
         {
             if (sites.Count < 2) continue;
@@ -210,9 +211,26 @@ internal sealed class Scanner
             {
                 Site? other = sorted.FirstOrDefault(s => !files.Comparer.Equals(s.File, site.File) || s.Offset != site.Offset);
                 if (other == null || !reported.Add((site.File, site.Offset))) continue;
-                Console.Error.WriteLine($"{site.File}({site.Line}): error AA0020: {site.Member} duplicates {other.Member} at {other.File}({other.Line}) [{site.Project}]");
-                failures++;
+                duplicates.Add((site, other));
             }
+        }
+
+        return WriteDiagnostics(duplicates);
+    }
+
+    private int WriteDiagnostics(List<(Site Site, Site Other)> duplicates)
+    {
+        int failures = 0;
+        Dictionary<string, int> ends = new(files.Comparer);
+        foreach ((Site site, Site other) in duplicates.OrderBy(pair => pair.Site.Offset))
+        {
+            // Merge consecutive overlapping windows into one diagnostic at the first statement.
+            ends.TryGetValue(site.File, out int previousEnd);
+            ends[site.File] = Math.Max(previousEnd, site.End);
+            if (site.Block && site.Offset < previousEnd) continue;
+            string prefix = site.Block ? "block in " : string.Empty;
+            Console.Error.WriteLine($"{site.File}({site.Line}): error AA0020: {prefix}{site.Member} duplicates {other.Member} at {other.File}({other.Line}) [{site.Project}]");
+            failures++;
         }
         Console.WriteLine($"AA0020 duplicate declarations: {failures}");
         return failures == 0 ? 0 : 1;
@@ -220,5 +238,5 @@ internal sealed class Scanner
 
     private sealed record Candidate(string Project, SyntaxToken Identifier, SyntaxToken Location, SyntaxToken[] Tokens, Lazy<SemanticModel> Model);
 
-    private sealed record Site(string Project, string File, int Line, int Offset, string Member);
+    private sealed record Site(string Project, string File, int Line, int Offset, string Member, int End, bool Block);
 }

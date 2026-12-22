@@ -17,36 +17,8 @@ using System.Threading.Tasks;
 
 namespace AnointedAutomation.SSO.Owin.Tests
 {
-    /// <summary>A clock the tests move by hand.</summary>
-    internal sealed class MutableTimeProvider : TimeProvider
-    {
-        /// <summary>Creates the clock at a fixed instant.</summary>
-        /// <param name="now">The starting time.</param>
-        public MutableTimeProvider(DateTimeOffset now)
-        {
-            Now = now;
-        }
-
-        /// <summary>The current time.</summary>
-        public DateTimeOffset Now { get; set; }
-
-        /// <summary>Moves the clock forward.</summary>
-        /// <param name="by">How far.</param>
-        public void Advance(TimeSpan by)
-        {
-            Now = Now + by;
-        }
-
-        /// <summary>Returns <see cref="Now"/>.</summary>
-        /// <returns>The current time.</returns>
-        public override DateTimeOffset GetUtcNow()
-        {
-            return Now;
-        }
-    }
-
     /// <summary>An HTTP handler that answers from a callback and counts calls per path.</summary>
-    internal sealed class FakeHttpHandler : HttpMessageHandler
+    internal sealed partial class FakeHttpHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, string?, Task<HttpResponseMessage>> _respond;
 
@@ -62,32 +34,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
 
         /// <summary>Every request seen, in order.</summary>
         public List<HttpRequestMessage> Requests { get; } = new List<HttpRequestMessage>();
-
-        /// <summary>How many requests hit a path ending with <paramref name="suffix"/>.</summary>
-        /// <param name="suffix">The path suffix.</param>
-        /// <returns>The count.</returns>
-        public int Count(string suffix)
-        {
-            int count = 0;
-            foreach (HttpRequestMessage request in Requests)
-            {
-                if (request.RequestUri != null && request.RequestUri.AbsolutePath.EndsWith(suffix, StringComparison.Ordinal))
-                {
-                    count++;
-                }
-            }
-            return count;
-        }
-
-        /// <summary>A JSON response.</summary>
-        /// <param name="status">The status code.</param>
-        /// <param name="json">The body.</param>
-        /// <returns>The response.</returns>
-        public static Task<HttpResponseMessage> Json(HttpStatusCode status, string json)
-        {
-            HttpResponseMessage response = new HttpResponseMessage(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
-            return Task.FromResult(response);
-        }
 
         /// <summary>Records and answers the request.</summary>
         /// <param name="request">The request.</param>

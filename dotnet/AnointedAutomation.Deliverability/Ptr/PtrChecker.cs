@@ -8,6 +8,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Deliverability.Dns;
 
+using static AnointedAutomation.Deliverability.Dkim.DnsNames;
+
 namespace AnointedAutomation.Deliverability.Ptr
 {
     /// <summary>
@@ -150,19 +152,6 @@ namespace AnointedAutomation.Deliverability.Ptr
                 }
             }
             return false;
-        }
-
-        /// <summary>Trims and removes one trailing dot from a DNS name, which is what a PTR answer carries.</summary>
-        /// <param name="name">The name.</param>
-        /// <returns>The name without one trailing dot.</returns>
-        private static string NormalizeName(string name)
-        {
-            string trimmed = name.Trim();
-            if (trimmed.EndsWith(".", StringComparison.Ordinal))
-            {
-                trimmed = trimmed.Substring(0, trimmed.Length - 1);
-            }
-            return trimmed.ToLowerInvariant();
         }
     }
 }

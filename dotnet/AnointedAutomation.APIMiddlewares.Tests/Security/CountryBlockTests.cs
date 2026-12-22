@@ -304,7 +304,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public async Task RefreshService_LoadsThenSkipsWhenHostBringsOwnLookup()
         {
             CountryBlockOptions options = TwoFileOptions();
-            FakeFetcher fetcher = new FakeFetcher();
+            SecurityFetcherStub fetcher = new SecurityFetcherStub();
             fetcher.Bodies["https://example.invalid/a"] = Stats;
             fetcher.Bodies["https://example.invalid/b"] = Stats;
 
@@ -318,7 +318,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             await service.StopAsync(CancellationToken.None);
             Assert.True(state.HasData);
 
-            FakeFetcher untouched = new FakeFetcher();
+            SecurityFetcherStub untouched = new SecurityFetcherStub();
             CountryDataState other = new CountryDataState();
             CountryDataRefreshService custom = new CountryDataRefreshService(options, other, new CountryDataRefresher(other, untouched, options), new FakeLookup());
             await custom.StartAsync(CancellationToken.None);
@@ -331,7 +331,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             CountryBlockOptions options = TwoFileOptions();
             options.RetryInterval = TimeSpan.FromMilliseconds(30);
-            FakeFetcher fetcher = new FakeFetcher { Throw = new InvalidOperationException("down") };
+            SecurityFetcherStub fetcher = new SecurityFetcherStub { Throw = new InvalidOperationException("down") };
             CountryDataState state = new CountryDataState();
             CountryDataRefreshService service = new CountryDataRefreshService(options, state, new CountryDataRefresher(state, fetcher, options), state);
             await service.StartAsync(CancellationToken.None);
@@ -351,7 +351,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             using (CancellationTokenSource cts = new CancellationTokenSource())
             {
                 await cts.CancelAsync();
-                FakeFetcher fetcher = new FakeFetcher { Throw = new OperationCanceledException(cts.Token) };
+                SecurityFetcherStub fetcher = new SecurityFetcherStub { Throw = new OperationCanceledException(cts.Token) };
                 await Assert.ThrowsAsync<OperationCanceledException>(() => new CountryDataRefresher(state, fetcher, TwoFileOptions()).RefreshAsync(cts.Token));
             }
             Assert.Empty(_logs.Get());
@@ -362,7 +362,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             CountryDataState state = new CountryDataState();
             state.Replace(RirDelegatedCountryLookup.FromStats(new string[] { Stats }));
-            FakeFetcher fetcher = new FakeFetcher { Throw = new InvalidOperationException("down") };
+            SecurityFetcherStub fetcher = new SecurityFetcherStub { Throw = new InvalidOperationException("down") };
             Assert.False(await new CountryDataRefresher(state, fetcher, TwoFileOptions()).RefreshAsync(CancellationToken.None));
             Assert.Equal("DE", state.Lookup(IPAddress.Parse("198.51.100.1")));
             LogMessage log = _logs.Get().Single();
@@ -374,7 +374,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public async Task Refresh_FailureWithNoDataSaysUnknownPolicyApplies()
         {
             CountryDataState state = new CountryDataState();
-            FakeFetcher fetcher = new FakeFetcher { Throw = new InvalidOperationException("down") };
+            SecurityFetcherStub fetcher = new SecurityFetcherStub { Throw = new InvalidOperationException("down") };
             Assert.False(await new CountryDataRefresher(state, fetcher, TwoFileOptions()).RefreshAsync(CancellationToken.None));
             Assert.False(state.HasData);
             Assert.Contains("unknown-country policy", _logs.Get().Single().Message);
@@ -385,7 +385,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             CountryDataState state = new CountryDataState();
             state.Replace(RirDelegatedCountryLookup.FromStats(new string[] { Stats }));
-            FakeFetcher fetcher = new FakeFetcher();
+            SecurityFetcherStub fetcher = new SecurityFetcherStub();
             fetcher.Bodies["https://example.invalid/a"] = "x|AU|ipv4|1.2.3.0|256|20200101|allocated\n";
             fetcher.Bodies["https://example.invalid/b"] = "<html>error page</html>";
             Assert.False(await new CountryDataRefresher(state, fetcher, TwoFileOptions()).RefreshAsync(CancellationToken.None));
@@ -400,7 +400,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             CountryDataState state = new CountryDataState();
             Assert.False(state.HasData);
             Assert.Null(state.Lookup(IPAddress.Parse("198.51.100.1")));
-            FakeFetcher fetcher = new FakeFetcher();
+            SecurityFetcherStub fetcher = new SecurityFetcherStub();
             fetcher.Bodies["https://example.invalid/a"] = Stats;
             fetcher.Bodies["https://example.invalid/b"] = "x|AU|ipv4|1.2.3.0|256|20200101|allocated\n";
             Assert.True(await new CountryDataRefresher(state, fetcher, TwoFileOptions()).RefreshAsync(CancellationToken.None));
@@ -521,23 +521,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             CountryBlockOptions options = Options(CountryBlockMode.Block, UnknownCountryAction.Allow, "DE");
             options.DataUrls = new List<string> { "https://example.invalid/a", "https://example.invalid/b" };
             return options;
-        }
-
-        private sealed class FakeFetcher : ICountryDataFetcher
-        {
-            public int Calls;
-            public Dictionary<string, string> Bodies = new Dictionary<string, string>();
-            public Exception? Throw;
-
-            public Task<string> FetchAsync(string url, CancellationToken cancellationToken)
-            {
-                Calls++;
-                if (Throw != null)
-                {
-                    throw Throw;
-                }
-                return Task.FromResult(Bodies[url]);
-            }
         }
 
         private sealed class FakeLookup : ICountryLookup

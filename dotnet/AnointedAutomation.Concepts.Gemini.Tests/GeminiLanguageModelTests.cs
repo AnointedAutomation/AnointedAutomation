@@ -163,7 +163,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
         {
             (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Success("Sure! Here is my answer: it is wrong."));
 
-            await Assert.ThrowsAsync<InterpretationRejectedException>(() => Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None));
+            await Assert.ThrowsAsync<InterpretationRejectedException>(() => Reasoner(model).Ask(ProviderQueries.AbortionViolatesLove(), CancellationToken.None));
             Assert.Single(handler.Requests);
         }
 
@@ -278,11 +278,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
                 () => TestKit.Error(429, "RESOURCE_EXHAUSTED", "slow down"),
                 () => TestKit.Success(ProviderFixture.ValidReply));
 
-            string reply = await model.Complete("the prompt", CancellationToken.None);
-
-            Assert.Equal(ProviderFixture.ValidReply, reply);
-            Assert.Equal(2, handler.Requests.Count);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.ExceptionType != null && e.Message != null && e.Message.Contains("429", StringComparison.Ordinal));
+            await ProviderFixture.AssertRetrySucceeded(model, handler, logger);
             AssertKeyNeverLogged(logger);
         }
 
@@ -294,7 +290,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
         {
             (GeminiLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Success(ProviderFixture.ValidReply));
 
-            Answer answer = await Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None);
+            Answer answer = await Reasoner(model).Ask(ProviderQueries.AbortionViolatesLove(), CancellationToken.None);
 
             Assert.Equal(TruthValue.True, answer.Truth);
             Assert.Equal(AnswerSource.Language, answer.Provenance.Source);
@@ -358,10 +354,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
             GeminiTransientException failed = await Assert.ThrowsAsync<GeminiTransientException>(() => model.Complete("the prompt", CancellationToken.None));
 
             Assert.Equal(3, failed.Attempts);
-            Assert.NotNull(failed.InnerException);
-            Assert.Equal(3, handler.Requests.Count);
-            Assert.Equal(2, logger.Entries.Count(e => e.messageType == MessageType.Warning));
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, failed.GetType().FullName, StringComparison.Ordinal));
+            ProviderFixture.AssertRetriesExhausted(failed, handler, logger);
             AssertKeyNeverLogged(logger);
         }
 

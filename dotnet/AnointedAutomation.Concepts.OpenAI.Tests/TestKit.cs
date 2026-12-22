@@ -11,18 +11,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning;
 
+using static AnointedAutomation.Testing.Providers.ProviderQueries;
+
 namespace AnointedAutomation.Concepts.OpenAI.Tests
 {
     internal static partial class TestKit
     {
         public const string ApiKey = "sk-openai-test-key-never-logged";
-
-        public static Query AbortionViolatesLove()
-        {
-            return new Query(
-                new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef(CanonFacts.AttributeKind, "Love")),
-                new List<Circumstance>());
-        }
 
         /// <summary>
         /// A recorded Chat Completions error body.

@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
+using static AnointedAutomation.A11yAudit.Report.RuleLookup;
+
 namespace AnointedAutomation.A11yAudit.Report
 {
     /// <summary>
@@ -99,23 +101,6 @@ namespace AnointedAutomation.A11yAudit.Report
                 default:
                     return "note";
             }
-        }
-
-        /// <summary>Finds a rule of the kit by id, or null for an imported axe rule.</summary>
-        /// <param name="ruleId">The rule id.</param>
-        /// <returns>The rule, or null.</returns>
-        private static A11yRule? TryFindRule(string ruleId)
-        {
-            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
-            for (int i = 0; i < rules.Count; i++)
-            {
-                if (string.Equals(rules[i].Id, ruleId, StringComparison.Ordinal))
-                {
-                    return rules[i];
-                }
-            }
-
-            return null;
         }
 
         /// <summary>Writes one SARIF result for a finding.</summary>

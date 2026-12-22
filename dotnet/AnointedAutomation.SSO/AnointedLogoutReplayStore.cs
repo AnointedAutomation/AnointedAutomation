@@ -49,20 +49,6 @@ namespace AnointedAutomation.SSO
             _timeProvider = timeProvider;
         }
 
-        /// <summary>Forgets a jti.</summary>
-        /// <param name="jti">The token id.</param>
-        /// <param name="cancellationToken">Unused; the store is synchronous.</param>
-        /// <returns>A completed task.</returns>
-        public Task RemoveAsync(string jti, CancellationToken cancellationToken)
-        {
-            if (string.IsNullOrEmpty(jti))
-            {
-                throw new ArgumentException("A jti is required.", nameof(jti));
-            }
-            _seen.TryRemove(jti, out DateTimeOffset _);
-            return Task.CompletedTask;
-        }
-
         /// <summary>Drops every entry whose time has passed.</summary>
         /// <param name="now">The current time.</param>
         private void Prune(DateTimeOffset now)

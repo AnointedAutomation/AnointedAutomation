@@ -12,6 +12,20 @@ namespace AnointedAutomation.SSO
 {
     public partial class InMemoryAnointedLogoutReplayStore
     {
+        /// <summary>Forgets a jti.</summary>
+        /// <param name="jti">The token id.</param>
+        /// <param name="cancellationToken">Unused; the store is synchronous.</param>
+        /// <returns>A completed task.</returns>
+        public Task RemoveAsync(string jti, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(jti))
+            {
+                throw new ArgumentException("A jti is required.", nameof(jti));
+            }
+            _seen.TryRemove(jti, out DateTimeOffset _);
+            return Task.CompletedTask;
+        }
+
         /// <summary>Records a jti atomically, replacing an entry that has already expired.</summary>
         /// <param name="jti">The token id.</param>
         /// <param name="rememberUntil">When the entry may be forgotten.</param>

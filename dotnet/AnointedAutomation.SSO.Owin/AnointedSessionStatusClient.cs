@@ -245,7 +245,7 @@ namespace AnointedAutomation.SSO.Owin
     /// The state <see cref="AnointedSessionStatusClient"/> shares across requests (registered as a singleton):
     /// the machine token and the cached answers.
     /// </summary>
-    public class AnointedSessionStatusCache
+    public partial class AnointedSessionStatusCache
     {
         /// <summary>How long one logged fail-open warning covers; the rest in that window are counted, not logged.</summary>
         internal static readonly TimeSpan FailureLogWindow = TimeSpan.FromMinutes(5);
@@ -295,29 +295,6 @@ namespace AnointedAutomation.SSO.Owin
                 }
             }
             _answers[key] = new CachedAnswer(answer, now + lifetime);
-        }
-
-        /// <summary>
-        /// True for the first fail-open failure in a window (log it as a Warning); false for the rest (counted).
-        /// </summary>
-        /// <param name="now">The current time.</param>
-        /// <param name="suppressedBefore">On true: how many failures were not logged in the previous window.</param>
-        /// <returns>True to log at Warning.</returns>
-        internal bool TryStartFailureLogWindow(DateTimeOffset now, out int suppressedBefore)
-        {
-            lock (_failureLogGate)
-            {
-                if (now - _failureLogWindowStart >= FailureLogWindow)
-                {
-                    suppressedBefore = _suppressedFailureLogs;
-                    _suppressedFailureLogs = 0;
-                    _failureLogWindowStart = now;
-                    return true;
-                }
-                _suppressedFailureLogs++;
-                suppressedBefore = 0;
-                return false;
-            }
         }
 
         /// <summary>A cached answer and its expiry.</summary>

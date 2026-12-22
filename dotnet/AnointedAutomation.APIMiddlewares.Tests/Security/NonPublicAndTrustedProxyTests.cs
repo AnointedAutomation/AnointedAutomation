@@ -13,6 +13,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
+using static AnointedAutomation.APIMiddlewares.Tests.Security.ForwardingFixtures;
+
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     /// <summary>
@@ -23,8 +25,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
     [Collection("Sequential")]
     public sealed class NonPublicAndTrustedProxyTests : IDisposable
     {
-        private const string Header = "X-Real-IP";
-        private const string PublicPeer = "203.0.113.7";
 
         public NonPublicAndTrustedProxyTests()
         {

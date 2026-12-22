@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
+using static AnointedAutomation.Compliance.EvidenceFindingLimits;
+
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
@@ -95,11 +97,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class SharedSecretsCollector : AppStoreCollector
     {
-        /// <summary>
-        /// The maximum number of findings one control reports, so a vendored folder of test fixtures cannot flood the
-        /// report. One summary finding follows when the cap is reached.
-        /// </summary>
-        private const int MaxFindings = 25;
 
         /// <summary>
         /// The credential shapes the scan looks for, each with the name used in the finding.

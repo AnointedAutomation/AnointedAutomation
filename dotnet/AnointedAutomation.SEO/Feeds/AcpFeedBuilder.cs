@@ -8,6 +8,8 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 
+using static AnointedAutomation.SEO.Feeds.FeedPrices;
+
 namespace AnointedAutomation.SEO.Feeds
 {
     /// <summary>
@@ -219,16 +221,6 @@ namespace AnointedAutomation.SEO.Feeds
         private static string? Optional(string? value)
         {
             return Blank(value) ? null : value;
-        }
-
-        private static string? PriceText(decimal? amount, string? currency)
-        {
-            if (!amount.HasValue)
-            {
-                return null;
-            }
-            string value = amount.Value.ToString("0.00", CultureInfo.InvariantCulture);
-            return string.IsNullOrWhiteSpace(currency) ? value : value + " " + currency;
         }
 
         private static string TsvCell(object? value)

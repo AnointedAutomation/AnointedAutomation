@@ -16,11 +16,33 @@ namespace AnointedAutomation.SSO.Tests
     public partial class AnointedLogoutTokenValidatorTests
     {
         [Fact]
+        public async Task KeysUnavailable_Throws()
+        {
+            _configuration.Fail = true;
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Validate(Sign(TestKeys.ValidPayload(Now))));
+        }
+
+        [Fact]
+        public void Options_MissingClientId_Throws()
+        {
+            AnointedLogoutValidationOptions options = new AnointedLogoutValidationOptions { Issuer = TestKeys.Issuer };
+            Assert.Throws<InvalidOperationException>(() => new AnointedLogoutTokenValidator(options, _configuration, _clock));
+        }
+
+        [Fact]
         public async Task Rejects_AlgNone()
         {
             Dictionary<string, object> header = _keys.ValidHeader();
             header["alg"] = "none";
             AnointedLogoutValidationResult result = await Validate(TestKeys.Unsigned(header, TestKeys.ValidPayload(Now)));
+            Assert.False(result.IsValid);
+        }
+
+        [Fact]
+        public async Task Rejects_BadSignature()
+        {
+            TestKeys impostor = new TestKeys("k1");
+            AnointedLogoutValidationResult result = await Validate(impostor.SignRs256(impostor.ValidHeader(), TestKeys.ValidPayload(Now)));
             Assert.False(result.IsValid);
         }
 
@@ -59,6 +81,24 @@ namespace AnointedAutomation.SSO.Tests
             AnointedLogoutValidationResult result = await Validate(TestKeys.SignHs256(header, TestKeys.ValidPayload(Now)));
             Assert.False(result.IsValid);
             Assert.Contains("alg", result.Error, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task Rejects_IatInFuture()
+        {
+            Dictionary<string, object> payload = TestKeys.ValidPayload(Now.AddMinutes(5));
+            AnointedLogoutValidationResult result = await Validate(Sign(payload));
+            Assert.False(result.IsValid);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("not-a-jwt")]
+        [InlineData("a.b.c")]
+        public async Task Rejects_Malformed(string token)
+        {
+            AnointedLogoutValidationResult result = await Validate(token);
+            Assert.False(result.IsValid);
         }
 
         [Theory]
@@ -104,6 +144,13 @@ namespace AnointedAutomation.SSO.Tests
         }
 
         [Fact]
+        public async Task Rejects_Rs256HeaderWithEmptySignature()
+        {
+            AnointedLogoutValidationResult result = await Validate(TestKeys.Unsigned(_keys.ValidHeader(), TestKeys.ValidPayload(Now)));
+            Assert.False(result.IsValid);
+        }
+
+        [Fact]
         public async Task Rejects_TamperedPayload()
         {
             string token = Sign(TestKeys.ValidPayload(Now));
@@ -123,6 +170,15 @@ namespace AnointedAutomation.SSO.Tests
             AnointedLogoutValidationResult result = await Validate(Sign(payload));
             Assert.False(result.IsValid);
             Assert.Equal("token is too old", result.Error);
+        }
+
+        [Fact]
+        public async Task Rejects_WrongAudience()
+        {
+            Dictionary<string, object> payload = TestKeys.ValidPayload(Now);
+            payload["aud"] = "aa_other";
+            AnointedLogoutValidationResult result = await Validate(Sign(payload));
+            Assert.False(result.IsValid);
         }
 
         [Theory]
@@ -174,6 +230,24 @@ namespace AnointedAutomation.SSO.Tests
             payload["aud"] = new[] { "someone-else", TestKeys.ClientId };
             AnointedLogoutValidationResult result = await Validate(Sign(payload));
             Assert.True(result.IsValid, result.Error);
+        }
+
+        [Fact]
+        public async Task Valid_WithinClockSkew()
+        {
+            _clock.Now = Now.AddMinutes(2).AddSeconds(30);
+            AnointedLogoutValidationResult result = await Validate(Sign(TestKeys.ValidPayload(Now)));
+            Assert.True(result.IsValid, result.Error);
+        }
+
+        /// <summary>A validator with the test issuer and client id.</summary>
+        /// <param name="configuration">The key source.</param>
+        /// <param name="clock">The clock.</param>
+        /// <returns>The validator.</returns>
+        internal static AnointedLogoutTokenValidator CreateValidator(FakeConfigurationManager configuration, TimeProvider clock)
+        {
+            AnointedLogoutValidationOptions options = new AnointedLogoutValidationOptions { Issuer = TestKeys.Issuer, ClientId = TestKeys.ClientId };
+            return new AnointedLogoutTokenValidator(options, configuration, clock);
         }
     }
 

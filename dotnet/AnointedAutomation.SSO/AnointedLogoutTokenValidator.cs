@@ -81,14 +81,8 @@ namespace AnointedAutomation.SSO
             {
                 return AnointedLogoutValidationResult.Failure("logout_token is not a compact JWS");
             }
-            if (!string.Equals(jwt.Alg, AnointedAutomationDefaults.SigningAlgorithm, StringComparison.Ordinal))
-            {
-                return AnointedLogoutValidationResult.Failure("alg " + jwt.Alg + " is not allowed");
-            }
-            if (!string.Equals(jwt.Typ, AnointedAutomationDefaults.LogoutTokenType, StringComparison.Ordinal))
-            {
-                return AnointedLogoutValidationResult.Failure("typ is not logout+jwt");
-            }
+            AnointedLogoutValidationResult? invalid = ValidateHeader(jwt);
+            if (invalid != null) return invalid;
 
             OpenIdConnectConfiguration configuration = await _configurationManager.GetConfigurationAsync(cancellationToken).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(jwt.Kid) && !HasKey(configuration, jwt.Kid))
@@ -128,14 +122,6 @@ namespace AnointedAutomation.SSO
             return configuration.SigningKeys.Any(key => string.Equals(key.KeyId, kid, StringComparison.Ordinal));
         }
 
-        private static bool HasLogoutEvent(JsonElement payload)
-        {
-            return payload.TryGetProperty("events", out JsonElement events)
-                && events.ValueKind == JsonValueKind.Object
-                && events.TryGetProperty(AnointedAutomationDefaults.BackchannelLogoutEvent, out JsonElement logoutEvent)
-                && logoutEvent.ValueKind == JsonValueKind.Object;
-        }
-
         private static AnointedLogoutValidationResult ReadLogout(JsonElement payload, long exp, string jti)
         {
             string? sub = GetString(payload, "sub");
@@ -151,27 +137,6 @@ namespace AnointedAutomation.SSO
                 Jti = jti,
                 ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(exp),
             });
-        }
-
-        /// <summary>Parses a compact JWS, or returns null when it is malformed.</summary>
-        /// <param name="logoutToken">The raw token.</param>
-        /// <returns>The parsed token or null.</returns>
-        private JsonWebToken? ReadToken(string logoutToken)
-        {
-            if (!_handler.CanReadToken(logoutToken))
-            {
-                return null;
-            }
-            try
-            {
-                return _handler.ReadJsonWebToken(logoutToken);
-            }
-            catch (ArgumentException ex)
-            {
-                // SecurityTokenMalformedException derives from ArgumentException. The token itself is never logged.
-                LogMessage.Warning("Anointed logout token is malformed and was rejected.", ex);
-                return null;
-            }
         }
     }
 }

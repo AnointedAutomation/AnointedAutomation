@@ -11,19 +11,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning;
 
+using AnointedAutomation.Testing.Providers;
+using static AnointedAutomation.Testing.Providers.ProviderQueries;
+
 namespace AnointedAutomation.Concepts.Anthropic.Tests
 {
     internal static partial class TestKit
     {
         public const string ApiKey = "sk-ant-test-key-never-logged";
         public const string ModelId = "claude-opus-5-5";
-
-        public static Query AbortionViolatesLove()
-        {
-            return new Query(
-                new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef(CanonFacts.AttributeKind, "Love")),
-                new List<Circumstance>());
-        }
 
         /// <summary>
         /// A recorded Messages API error body.

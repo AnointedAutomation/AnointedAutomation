@@ -13,6 +13,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 
+using static AnointedAutomation.SEO.Crawling.CrawlUrls;
+
 namespace AnointedAutomation.SEO.Crawling
 {
     /// <summary>
@@ -243,17 +245,6 @@ namespace AnointedAutomation.SEO.Crawling
             {
                 gate.Release();
             }
-        }
-
-        private static bool IsAbsoluteHttpUrl(string? url)
-        {
-            Uri? parsed;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out parsed))
-            {
-                return false;
-            }
-            return string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
         }
 
         private static bool IsRedirect(int statusCode)

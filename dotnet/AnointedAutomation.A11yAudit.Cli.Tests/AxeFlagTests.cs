@@ -10,6 +10,9 @@ using AnointedAutomation.A11yAudit.Cli;
 using AnointedAutomation.A11yAudit.Crawl;
 using Xunit;
 
+using static AnointedAutomation.A11yAudit.Cli.Tests.CrawlFixtures;
+using static AnointedAutomation.Testing.AxeFixtures;
+
 namespace AnointedAutomation.A11yAudit.Cli.Tests
 {
     /// <summary>
@@ -68,38 +71,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
 
                 Assert.True(found, "The JSON report has no imported axe/color-contrast finding.");
             }
-        }
-
-        /// <summary>Finds one axe fixture in the test output.</summary>
-        /// <param name="name">The fixture file name.</param>
-        /// <returns>The path.</returns>
-        /// <exception cref="InvalidOperationException">The build did not copy the fixture.</exception>
-        private static string Fixture(string name)
-        {
-            string path = Path.Combine(AppContext.BaseDirectory, "fixtures", "axe", name);
-            if (!File.Exists(path))
-            {
-                throw new InvalidOperationException("The axe fixture was not copied to the test output: " + path);
-            }
-
-            return path;
-        }
-
-        /// <summary>Answers every path with one page, so a CLI test never touches the network.</summary>
-        /// <param name="html">The page body of the site.</param>
-        /// <returns>The transport.</returns>
-        private static CrawlHttpHandler Handler(string html)
-        {
-            return (Uri uri, CancellationToken cancellationToken) =>
-            {
-                if (string.Equals(uri.AbsolutePath, "/robots.txt", StringComparison.Ordinal)
-                    || string.Equals(uri.AbsolutePath, "/sitemap.xml", StringComparison.Ordinal))
-                {
-                    return Task.FromResult(new CrawlHttpResponse(404, "text/plain", Array.Empty<byte>(), null));
-                }
-
-                return Task.FromResult(new CrawlHttpResponse(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), null));
-            };
         }
     }
 }

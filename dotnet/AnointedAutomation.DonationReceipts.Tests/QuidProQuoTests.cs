@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using AnointedAutomation.DonationReceipts.Rules;
 using Xunit;
 
+using static AnointedAutomation.DonationReceipts.Tests.GiftFixtures;
+
 namespace AnointedAutomation.DonationReceipts.Tests
 {
     /// <summary>
@@ -172,17 +174,6 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.False(result.DisclosureRequired);
             Assert.Equal(0L, result.BenefitValueMinor);
             Assert.Equal(10000L, result.DeductibleMinor);
-        }
-        private static Gift CashGift(long amountMinor, IReadOnlyList<GiftBenefit> benefits)
-        {
-            return new Gift(
-                "gift-1",
-                "donor-1",
-                new DateOnly(2026, 12, 1),
-                (GiftKind.Cash, amountMinor, "USD"),
-                (null, NonCashCategory.None),
-                null,
-                benefits);
         }
 
         private static List<GiftBenefit> Ticket(long valueMinor)

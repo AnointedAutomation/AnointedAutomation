@@ -11,6 +11,9 @@ using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 using AnointedAutomation.Serialization.SystemTextJson;
 
+using static AnointedAutomation.Serialization.SystemTextJson.PropertyNames;
+using static AnointedAutomation.Serialization.Wire.WireSegments;
+
 namespace AnointedAutomation.Serialization.Wire
 {
     /// <summary>
@@ -22,7 +25,6 @@ namespace AnointedAutomation.Serialization.Wire
     /// </summary>
     public static class WireBoundary
     {
-        private const string ArrayElement = "[]";
         private const string Escape = "~";
 
         private static readonly Regex DateString = new Regex(
@@ -188,13 +190,6 @@ namespace AnointedAutomation.Serialization.Wire
 
         private static string EscapePointer(string key) =>
             key.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
-
-        private static bool HasExplicitName(JsonPropertyInfo property)
-        {
-            ICustomAttributeProvider? provider = property.AttributeProvider;
-            return provider != null
-                && provider.GetCustomAttributes(typeof(JsonPropertyNameAttribute), inherit: true).Length > 0;
-        }
 
         private static JsonNode InboundNode(WireProfile profile, JsonNode node, List<string> vendorPath, string pointer, List<WireKeyException> exceptions)
         {

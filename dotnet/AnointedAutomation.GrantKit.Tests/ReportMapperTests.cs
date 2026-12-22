@@ -10,6 +10,7 @@ using AnointedAutomation.GrantKit.Templates;
 using AnointedAutomation.GrantKit.Trimming;
 using Xunit;
 
+
 namespace AnointedAutomation.GrantKit.Tests
 {
     /// <summary>
@@ -58,7 +59,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
             MappedReport report = MapFixture(programData: ProgramData, bank: Bank(store), options: Options());
 
-            MappedField mission = Field(report, "mission");
+            MappedField mission = ReportFields.Field(report, "mission");
             Assert.Equal("The first mission.", mission.Text);
             Assert.Equal("mission-a", mission.AnswerId);
             MappingFinding finding = Assert.Single(report.Findings);
@@ -81,7 +82,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 Bank(store),
                 Options());
 
-            MappedField mission = Field(report, "mission");
+            MappedField mission = ReportFields.Field(report, "mission");
 
             Assert.Equal("mission", mission.AnswerId);
             Assert.Equal(1, mission.answerVersion);
@@ -119,7 +120,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 null,
                 Options());
 
-            Assert.Equal("61.5", Field(report, "share").Text);
+            Assert.Equal("61.5", ReportFields.Field(report, "share").Text);
             Assert.Empty(report.Findings);
         }
 
@@ -193,8 +194,8 @@ namespace AnointedAutomation.GrantKit.Tests
 
             MappedReport report = ReportMapper.Map(Template(fields), fixture.RootElement, null, Options());
 
-            Assert.Equal("Youth, Seniors", Field(report, "programs").Text);
-            Assert.Equal("40", Field(report, "youth-participants").Text);
+            Assert.Equal("Youth, Seniors", ReportFields.Field(report, "programs").Text);
+            Assert.Equal("40", ReportFields.Field(report, "youth-participants").Text);
             Assert.Empty(report.Findings);
         }
 
@@ -218,11 +219,11 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal(FindingSeverity.Error, finding.severity);
             Assert.Equal("evaluation", finding.FieldId);
             Assert.Equal("evaluation.method", finding.Path);
-            Assert.Equal("65", Field(report, "total-participants").Text);
-            Assert.Equal("2", Field(report, "program-count").Text);
-            Assert.Equal("12,000.50 USD", Field(report, "youth-budget").Text);
-            Assert.Equal("We feed our neighbors.", Field(report, "mission").Text);
-            Assert.Null(Field(report, "evaluation").Text);
+            Assert.Equal("65", ReportFields.Field(report, "total-participants").Text);
+            Assert.Equal("2", ReportFields.Field(report, "program-count").Text);
+            Assert.Equal("12,000.50 USD", ReportFields.Field(report, "youth-budget").Text);
+            Assert.Equal("We feed our neighbors.", ReportFields.Field(report, "mission").Text);
+            Assert.Null(ReportFields.Field(report, "evaluation").Text);
         }
 
         /// <summary>Proves a map with no findings reports no findings and still fills every field.</summary>
@@ -238,7 +239,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 Options());
 
             Assert.Empty(report.Findings);
-            Assert.Equal("Grace Table", Field(report, "name").Text);
+            Assert.Equal("Grace Table", ReportFields.Field(report, "name").Text);
         }
 
         /// <summary>Proves program data that is not a JSON object is refused before any field is mapped.</summary>
@@ -291,7 +292,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
             Assert.Equal(FindingSeverity.Warning, finding.severity);
             Assert.Equal("organization.website", finding.Path);
-            Assert.Null(Field(report, "website").Text);
+            Assert.Null(ReportFields.Field(report, "website").Text);
         }
 
         /// <summary>
@@ -328,7 +329,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 limitWords: 3,
                 programData: "{ \"outcomes\": \"We feed hungry neighbors every Saturday\" }");
 
-            Assert.Equal("We feed hungry neighbors every Saturday", Field(report, "outcomes").Text);
+            Assert.Equal("We feed hungry neighbors every Saturday", ReportFields.Field(report, "outcomes").Text);
             MappingFinding finding = Assert.Single(report.Findings);
             Assert.Equal(FindingCodes.OverLimit, finding.Code);
             Assert.Equal(FindingSeverity.Warning, finding.severity);
@@ -388,7 +389,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
             MappedReport report = MapFixture(programData: ProgramData, bank: Bank(store), options: Options());
 
-            Assert.Equal("We feed our neighbors.", Field(report, "mission").Text);
+            Assert.Equal("We feed our neighbors.", ReportFields.Field(report, "mission").Text);
             MappingFinding finding = Assert.Single(report.Findings);
             Assert.Equal(FindingCodes.StaleAnswer, finding.Code);
             Assert.Equal(FindingSeverity.Warning, finding.severity);
@@ -407,7 +408,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 null,
                 Options());
 
-            Assert.Null(Field(report, "total").Text);
+            Assert.Null(ReportFields.Field(report, "total").Text);
             MappingFinding finding = Assert.Single(report.Findings);
             Assert.Equal(FindingCodes.MissingRequired, finding.Code);
             Assert.Equal(FindingSeverity.Error, finding.severity);
@@ -432,7 +433,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 Bank(store),
                 Options());
 
-            Assert.Equal(answer, Field(report, "mission").Text);
+            Assert.Equal(answer, ReportFields.Field(report, "mission").Text);
             MappingFinding finding = Assert.Single(report.Findings);
             Assert.Equal(FindingCodes.OverLimit, finding.Code);
             Assert.Equal(FindingSeverity.Error, finding.severity);
@@ -455,9 +456,9 @@ namespace AnointedAutomation.GrantKit.Tests
 
             MappedReport report = ReportMapper.Map(Template(fields), fixture.RootElement, null, Options());
 
-            Assert.Equal("65", Field(report, "participants").Text);
-            Assert.Equal("2", Field(report, "program-count").Text);
-            Assert.Equal("20000.75", Field(report, "budget").Text);
+            Assert.Equal("65", ReportFields.Field(report, "participants").Text);
+            Assert.Equal("2", ReportFields.Field(report, "program-count").Text);
+            Assert.Equal("20000.75", ReportFields.Field(report, "budget").Text);
             Assert.Empty(report.Findings);
         }
 
@@ -473,9 +474,9 @@ namespace AnointedAutomation.GrantKit.Tests
 
             MappedReport report = MapFixture(programData: ProgramData, bank: Bank(store), options: Options());
 
-            Assert.Equal("65", Field(report, "total-participants").Text);
-            Assert.Equal("2", Field(report, "program-count").Text);
-            Assert.Equal("12,000.50 USD", Field(report, "youth-budget").Text);
+            Assert.Equal("65", ReportFields.Field(report, "total-participants").Text);
+            Assert.Equal("2", ReportFields.Field(report, "program-count").Text);
+            Assert.Equal("12,000.50 USD", ReportFields.Field(report, "youth-budget").Text);
             Assert.Empty(report.Findings);
         }
 
@@ -492,7 +493,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 null,
                 Options());
 
-            Assert.Null(Field(report, "total").Text);
+            Assert.Null(ReportFields.Field(report, "total").Text);
             MappingFinding finding = Assert.Single(report.Findings);
             Assert.Equal(FindingCodes.TypeMismatch, finding.Code);
             Assert.Equal(FindingSeverity.Error, finding.severity);
@@ -563,19 +564,6 @@ namespace AnointedAutomation.GrantKit.Tests
                 + " { \"id\": \"main\", \"title\": \"Main\", \"fields\": [ { \"id\": \"mission\", \"label\": \"Mission\","
                 + " \"type\": \"text\", \"required\": true, \"bankTag\": \"mission\"" + limit + " } ] } ] }";
             return TemplateLoader.FromJson(json);
-        }
-
-        private static MappedField Field(MappedReport report, string id)
-        {
-            for (int i = 0; i < report.Fields.Count; i++)
-            {
-                if (string.Equals(report.Fields[i].FieldId, id, StringComparison.Ordinal))
-                {
-                    return report.Fields[i];
-                }
-            }
-
-            throw new InvalidOperationException("The report has no field '" + id + "'.");
         }
 
         private static TemplateField Field(
@@ -674,7 +662,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
         private static string TextOf(MappedReport report, string id)
         {
-            MappedField field = Field(report, id);
+            MappedField field = ReportFields.Field(report, id);
             if (field.Text == null)
             {
                 throw new InvalidOperationException("The report field '" + id + "' has no text.");

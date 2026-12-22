@@ -8,6 +8,8 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 
+using static AnointedAutomation.Deliverability.Dns.DnsLimits;
+
 namespace AnointedAutomation.Deliverability.Dns
 {
     /// <summary>
@@ -40,7 +42,6 @@ namespace AnointedAutomation.Deliverability.Dns
     internal sealed class DnsSystemTransport : IDnsTransport
     {
         private const int DnsPort = 53;
-        private const int MaxTcpResponseSize = 65535;
 
         /// <summary>Sends the query over TCP with its two byte length prefix.</summary>
         /// <param name="server">The server to ask.</param>

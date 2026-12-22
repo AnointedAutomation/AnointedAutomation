@@ -12,6 +12,8 @@ using AnointedAutomation.Deliverability.Dmarc;
 using AnointedAutomation.Deliverability.Ptr;
 using AnointedAutomation.Deliverability.Unsubscribe;
 
+using static AnointedAutomation.Deliverability.Dkim.DkimKeySizes;
+
 namespace AnointedAutomation.Deliverability.Readiness
 {
     /// <summary>
@@ -24,7 +26,6 @@ namespace AnointedAutomation.Deliverability.Readiness
     {
         private const string DkimCheck = "dkim-valid";
         private const string DmarcCheck = "dmarc-published";
-        private const int Ed25519KeyBits = 256;
 
         private const string FailedCode = "readiness.requirement-failed";
         private const string Gmail = "gmail";

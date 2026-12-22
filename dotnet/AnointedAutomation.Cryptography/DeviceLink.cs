@@ -6,6 +6,8 @@ using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 
+using static AnointedAutomation.Cryptography.AesGcm256;
+
 namespace AnointedAutomation.Cryptography
 {
     /// <summary>
@@ -18,9 +20,7 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// The only format byte this library writes.
         /// </summary>
-        public const byte Format = 0x01;
-
-        private const int KeyLength = 32;
+        public const byte Format = WireFormats.DeviceLink;
         private const int LinkNonceLength = 16;
 
         /// <summary>
@@ -32,8 +32,6 @@ namespace AnointedAutomation.Cryptography
         /// The longest URI <see cref="TryParseUri"/> accepts.
         /// </summary>
         public const int MaximumUriLength = 512;
-
-        private const int NonceLength = 12;
 
         /// <summary>
         /// The number of seconds a link request stays valid.

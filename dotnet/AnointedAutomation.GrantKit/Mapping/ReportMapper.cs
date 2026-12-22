@@ -10,6 +10,9 @@ using AnointedAutomation.GrantKit.Trimming;
 
 using static AnointedAutomation.Utility.Forms.FieldMessages;
 
+using static AnointedAutomation.GrantKit.Bank.AnswerTags;
+using static AnointedAutomation.GrantKit.Mapping.ProfilePaths;
+
 namespace AnointedAutomation.GrantKit.Mapping
 {
     /// <summary>
@@ -21,8 +24,6 @@ namespace AnointedAutomation.GrantKit.Mapping
     {
 
         private const string ProfilePrefix = "profile.";
-
-        private const string ProfileRoot = "profile";
 
         private readonly int staleAfterDays;
         private readonly IAnswerBankStore bank;
@@ -200,19 +201,6 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
 
             return best;
-        }
-
-        private static bool HasTag(Answer answer, string tag)
-        {
-            for (int i = 0; i < answer.Tags.Count; i++)
-            {
-                if (string.Equals(answer.Tags[i], tag, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private static bool IsProfilePath(string path)

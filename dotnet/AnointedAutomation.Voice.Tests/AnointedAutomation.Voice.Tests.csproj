@@ -27,4 +27,7 @@
     <ProjectReference Include="..\AnointedAutomation.Voice\AnointedAutomation.Voice.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
+  </ItemGroup>
 </Project>

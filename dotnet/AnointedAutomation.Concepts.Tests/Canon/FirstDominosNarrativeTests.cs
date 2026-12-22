@@ -39,8 +39,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Order commands that heretics and false teachers who corrupt the doctrine of the Lord and
             // His apostles be rejected. (1 Covenant I: against false teaching and heresy)
             // Deceit and rebellion against the truth, sowing division among the faithful.
-            OracleHarness.Sin(OracleHarness.Witness("false teachers corrupt the apostolic doctrine and lead the flock astray",
-                new Deceit(), new FalseWitness(), new Rebellion(), new SowingDiscord(), new Blasphemy()));
+            ClergyAssertions.CondemnFalseTeaching();
         }
 
         [Fact]
@@ -119,8 +118,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Order forbids the clergy from drunkenness, fornication, and filthy living, and commands
             // the deposing of such. (1 Covenant I: the discipline of the clergy)
             // Debauchery defiling the holy office: drunkenness, immorality, and impurity.
-            OracleHarness.Sin(OracleHarness.Witness("a clergyman given to drunkenness and fornication defiles his office",
-                new Drunkenness(), new SexualImmorality(), new Debauchery(), new Impurity(), new Defilement()));
+            ClergyAssertions.CondemnImmorality();
         }
 
         [Fact]

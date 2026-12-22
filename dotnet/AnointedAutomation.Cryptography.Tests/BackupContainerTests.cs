@@ -7,6 +7,8 @@ using System.Text.Json;
 using AnointedAutomation.Cryptography;
 using Xunit;
 
+using static AnointedAutomation.Testing.ByteFixtures;
+
 namespace AnointedAutomation.Cryptography.Tests
 {
     /// <summary>Proves the STREAM backup container round trips every size and refuses truncation, tampering and reordering.</summary>
@@ -244,17 +246,6 @@ namespace AnointedAutomation.Cryptography.Tests
             // Assert
             Assert.Equal(BackupOpenError.AuthFailed, error);
             Assert.Equal(0, destination.Length);
-        }
-
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
         }
 
         private static BackupOpenError OpenWithKey(byte[] sealedBackup, out byte[] plaintext)

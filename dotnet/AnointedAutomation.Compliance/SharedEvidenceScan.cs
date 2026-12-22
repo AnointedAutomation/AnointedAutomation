@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
+using static AnointedAutomation.Compliance.ScanFileNames;
+
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
@@ -13,11 +15,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class SharedEvidenceScan
     {
-        /// <summary>
-        /// The suffix a sample C# source file carries in this repository, so a fixture never sits in a checkout as a
-        /// real <c>.cs</c> file that the library logging guard would read.
-        /// </summary>
-        private const string CsTextSuffix = ".cs.txt";
 
         /// <summary>
         /// The extensions counted as source code, so a document is never mistaken for an implementation.
@@ -174,30 +171,7 @@ namespace AnointedAutomation.Compliance
         /// <exception cref="InvalidOperationException">The checkout has more files than <see cref="ScanOptions.MaxScannedFiles"/> allows.</exception>
         public static SharedEvidenceScan Load(CollectorContext context)
         {
-            if (context == null)
-            {
-                throw new ArgumentNullException(nameof(context));
-            }
-
-            List<ScannedFile> files = new List<ScannedFile>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string path in context.FindFilesWithExtensions(ScannedExtensions))
-            {
-                if (!seen.Add(path))
-                {
-                    continue;
-                }
-
-                if (seen.Count > context.Options.MaxScannedFiles)
-                {
-                    throw ScanLimit.Exceeded(context);
-                }
-
-                if (context.IsScannable(path))
-                {
-                    files.Add(new ScannedFile(path, context));
-                }
-            }
+            List<ScannedFile> files = ScanFindings.LoadFiles(context, ScannedExtensions);
 
             return new SharedEvidenceScan(context, files, DataInventoryParser.Parse(files));
         }

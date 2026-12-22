@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
+using static AnointedAutomation.Utility.Text.TextSegments;
+
 namespace AnointedAutomation.Serialization.Wire
 {
     /// <summary>
@@ -194,15 +196,6 @@ namespace AnointedAutomation.Serialization.Wire
             }
 
             builder.Append(word);
-        }
-
-        private static void Flush(List<string> words, StringBuilder current)
-        {
-            if (current.Length > 0)
-            {
-                words.Add(current.ToString());
-                current.Clear();
-            }
         }
 
         private static bool IsAsciiDigit(char c) => c >= '0' && c <= '9';

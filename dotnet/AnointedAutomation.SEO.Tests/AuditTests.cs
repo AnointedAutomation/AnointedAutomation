@@ -454,7 +454,7 @@ namespace AnointedAutomation.SEO.Tests
 
             protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
             {
-                return Task.FromResult<Stream>(new CountingStream(_bytes, _url, _read));
+                return Task.FromResult<Stream>(new CountingStream(_bytes, count => _read[_url] = count));
             }
 
             protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
@@ -485,74 +485,6 @@ namespace AnointedAutomation.SEO.Tests
                 string url = request.RequestUri == null ? string.Empty : request.RequestUri.ToString();
                 CountingContent content = new CountingContent(new string('x', _size), url, Read);
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request });
-            }
-        }
-
-        private sealed class CountingStream : Stream
-        {
-            private readonly byte[] _bytes;
-            private readonly Dictionary<string, int> _read;
-            private readonly string _url;
-            private int _position;
-
-            internal CountingStream(byte[] bytes, string url, Dictionary<string, int> read)
-            {
-                _bytes = bytes;
-                _url = url;
-                _read = read;
-            }
-
-            public override bool CanRead { get { return true; } }
-
-            public override bool CanSeek { get { return false; } }
-
-            public override bool CanWrite { get { return false; } }
-
-            public override long Length { get { throw new NotSupportedException(); } }
-
-            public override long Position { get { throw new NotSupportedException(); } set { throw new NotSupportedException(); } }
-
-            public override void Flush()
-            {
-            }
-
-            public override int Read(byte[] buffer, int offset, int count)
-            {
-                return ReadCore(buffer.AsSpan(offset, count));
-            }
-
-            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-            {
-                return Task.FromResult(ReadCore(buffer.AsSpan(offset, count)));
-            }
-
-            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-            {
-                return new ValueTask<int>(ReadCore(buffer.Span));
-            }
-
-            public override long Seek(long offset, SeekOrigin origin)
-            {
-                throw new NotSupportedException();
-            }
-
-            public override void SetLength(long value)
-            {
-                throw new NotSupportedException();
-            }
-
-            public override void Write(byte[] buffer, int offset, int count)
-            {
-                throw new NotSupportedException();
-            }
-
-            private int ReadCore(Span<byte> buffer)
-            {
-                int count = Math.Min(buffer.Length, _bytes.Length - _position);
-                _bytes.AsSpan(_position, count).CopyTo(buffer);
-                _position += count;
-                _read[_url] = _position;
-                return count;
             }
         }
 

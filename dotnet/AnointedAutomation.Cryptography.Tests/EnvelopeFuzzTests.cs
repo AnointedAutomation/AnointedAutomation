@@ -6,6 +6,8 @@ using System.Linq;
 using System.Text;
 using Xunit;
 
+using static AnointedAutomation.Testing.ByteFixtures;
+
 namespace AnointedAutomation.Cryptography.Tests
 {
     /// <summary>
@@ -138,17 +140,6 @@ namespace AnointedAutomation.Cryptography.Tests
                 mutated[position] ^= 0x01;
                 Assert.False(RecoveryBackup.TryOpen("password", mutated, out _));
             }
-        }
-
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
         }
     }
 }

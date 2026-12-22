@@ -13,6 +13,8 @@ using AnointedAutomation.SEO.Crawling;
 using AnointedAutomation.SEO.Meta;
 using AnointedAutomation.SEO.Sitemaps;
 
+using static AnointedAutomation.SEO.Audit.AuditUrls;
+
 namespace AnointedAutomation.SEO.Audit
 {
     /// <summary>One resource the audit fetched, and what came back.</summary>
@@ -247,7 +249,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <exception cref="ArgumentOutOfRangeException">A byte cap in <paramref name="options"/> is not positive.</exception>
         public static async Task<SeoAuditResult> CheckAsync(string url, SeoAuditOptions? options = null, CancellationToken cancellationToken = default)
         {
-            if (!IsAbsoluteHttpUrl(url))
+            if (!IsHttpUrl(url))
             {
                 throw new ArgumentException("The audit needs an absolute http or https URL.", nameof(url));
             }
@@ -325,7 +327,7 @@ namespace AnointedAutomation.SEO.Audit
             PageAuditOptions pages,
             CancellationToken cancellationToken = default)
         {
-            if (!IsAbsoluteHttpUrl(siteUrl))
+            if (!IsHttpUrl(siteUrl))
             {
                 throw new ArgumentException("The audit needs an absolute http or https URL.", nameof(siteUrl));
             }
@@ -846,12 +848,6 @@ namespace AnointedAutomation.SEO.Audit
             return ChildSitemapAnswer.Read(answer.Body);
         }
 
-        private static bool IsAbsoluteHttpUrl(string? url)
-        {
-            return Uri.TryCreate(url, UriKind.Absolute, out Uri? parsed)
-                && (string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
-        }
-
         private static string Origin(string url)
         {
             Uri parsed = new Uri(url);
@@ -977,7 +973,7 @@ namespace AnointedAutomation.SEO.Audit
             }
             for (int i = 0; i < pages.Urls.Count; i++)
             {
-                if (!IsAbsoluteHttpUrl(pages.Urls[i]))
+                if (!IsHttpUrl(pages.Urls[i]))
                 {
                     throw new ArgumentException("Every page URL must be an absolute http or https URL: " + pages.Urls[i], nameof(pages));
                 }

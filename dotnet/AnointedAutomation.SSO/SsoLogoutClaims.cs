@@ -7,6 +7,8 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Text.Json;
 
+using AnointedAutomation.Logging;
+
 #if NETFRAMEWORK
 namespace AnointedAutomation.SSO.Owin
 #else
@@ -15,6 +17,7 @@ namespace AnointedAutomation.SSO
 {
     public partial class AnointedLogoutTokenValidator
     {
+
         /// <summary>Reads a non-empty string claim.</summary>
         /// <param name="payload">The token payload.</param>
         /// <param name="name">The exact claim name.</param>
@@ -31,6 +34,35 @@ namespace AnointedAutomation.SSO
                 return null;
             }
             return value;
+        }
+
+        private static bool HasLogoutEvent(JsonElement payload)
+        {
+            return payload.TryGetProperty("events", out JsonElement events)
+                && events.ValueKind == JsonValueKind.Object
+                && events.TryGetProperty(AnointedAutomationDefaults.BackchannelLogoutEvent, out JsonElement logoutEvent)
+                && logoutEvent.ValueKind == JsonValueKind.Object;
+        }
+
+        /// <summary>Parses a compact JWS, or returns null when it is malformed.</summary>
+        /// <param name="logoutToken">The raw token.</param>
+        /// <returns>The parsed token or null.</returns>
+        private JsonWebToken? ReadToken(string logoutToken)
+        {
+            if (!_handler.CanReadToken(logoutToken))
+            {
+                return null;
+            }
+            try
+            {
+                return _handler.ReadJsonWebToken(logoutToken);
+            }
+            catch (ArgumentException ex)
+            {
+                // SecurityTokenMalformedException derives from ArgumentException. The token itself is never logged.
+                LogMessage.Warning("Anointed logout token is malformed and was rejected.", ex);
+                return null;
+            }
         }
 
         /// <summary>Reads a numeric claim as whole seconds.</summary>
@@ -104,6 +136,19 @@ namespace AnointedAutomation.SSO
                 }
                 return ReadLogout(payload, exp, jti);
             }
+        }
+        private static AnointedLogoutValidationResult? ValidateHeader(JsonWebToken jwt)
+        {
+            if (!string.Equals(jwt.Alg, AnointedAutomationDefaults.SigningAlgorithm, StringComparison.Ordinal))
+            {
+                return AnointedLogoutValidationResult.Failure("alg " + jwt.Alg + " is not allowed");
+            }
+            if (!string.Equals(jwt.Typ, AnointedAutomationDefaults.LogoutTokenType, StringComparison.Ordinal))
+            {
+                return AnointedLogoutValidationResult.Failure("typ is not logout+jwt");
+            }
+
+            return null;
         }
     }
 }

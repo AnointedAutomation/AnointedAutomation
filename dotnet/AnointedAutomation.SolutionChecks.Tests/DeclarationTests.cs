@@ -25,6 +25,28 @@ public sealed class DeclarationTests
         """;
 
     [Fact]
+    public void CopiedStatementsWithDifferentSurroundingsFail()
+    {
+        const string body = """
+            class Example {
+                int Compute(int x) {
+                    int total = 0;
+                    total += (x * x + 10) / (x + 2) + (x - 3) * 7;
+                    total += (x * x + 11) / (x + 3) + (x - 4) * 8;
+                    total += (x * x + 12) / (x + 4) + (x - 5) * 9;
+                    total += (x * x + 13) / (x + 5) + (x - 6) * 10;
+                    return total;
+                }
+            }
+            """;
+        Scanner scanner = new Scanner();
+        string copy = body.Replace("total = 0", "total = 7").Replace("return total", "return total * 2").Replace("total", "result");
+        scanner.AddSource("A", "A.cs", body, CSharpParseOptions.Default);
+        scanner.AddSource("B", "B.cs", copy, CSharpParseOptions.Default);
+        Assert.Equal(1, scanner.Check());
+    }
+
+    [Fact]
     public void CopiesWithRenamedLocalsAndParametersFail()
     {
         string copy = Source.Replace("Example", "Another").Replace("Calculate", "Sum")
@@ -45,10 +67,31 @@ public sealed class DeclarationTests
     }
 
     [Fact]
-    public void SharedPathsAndSameProjectPass()
+    public void SharedPathsPassAndSameProjectCopiesFail()
     {
         Assert.Equal(0, Compare("B", "A.cs", Source));
-        Assert.Equal(0, Compare("A", "B.cs", Source));
+        Assert.Equal(1, Compare("A", "B.cs", Source));
+    }
+
+    [Fact]
+    public void SmallMethodsInOneFileFail()
+    {
+        const string method = "int Sum(int x) { int total = x + 1; total += x * 2; total -= x / 3; total *= x + 4; total += x * 5; return total + x; }";
+        Scanner scanner = new Scanner();
+        string copy = method.Replace("Sum", "Calculate").Replace("total", "result");
+        scanner.AddSource("A", "A.cs", "class A {" + method + copy + "}", CSharpParseOptions.Default);
+        Assert.Equal(1, scanner.Check());
+    }
+
+    [Theory]
+    [InlineData("record Name(int X, int Y);")]
+    [InlineData("struct Name { public int X { get; set; } public int Y { get; set; } }")]
+    public void TypesWithMatchingPropertiesFail(string declaration)
+    {
+        Scanner scanner = new Scanner();
+        scanner.AddSource("A", "A.cs", "namespace A; " + declaration, CSharpParseOptions.Default);
+        scanner.AddSource("B", "B.cs", "namespace B; " + declaration.Replace("Name", "Copy"), CSharpParseOptions.Default);
+        Assert.Equal(1, scanner.Check());
     }
 
     private static int Compare(string project, string file, string code)

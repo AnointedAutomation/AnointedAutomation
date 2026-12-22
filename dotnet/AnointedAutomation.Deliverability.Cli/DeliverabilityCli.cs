@@ -22,6 +22,8 @@ using AnointedAutomation.Logging;
 
 using static AnointedAutomation.Utility.CommandLine.ExitCodes;
 
+using static AnointedAutomation.Utility.CommandLine.CommandArguments;
+
 namespace AnointedAutomation.Deliverability.Cli
 {
     /// <summary>The command a run carries out. <see cref="None"/> is the undetermined value and a run never dispatches it.</summary>
@@ -522,22 +524,6 @@ namespace AnointedAutomation.Deliverability.Cli
             await LogAsync(error, cause, exception).ConfigureAwait(false);
             await error.WriteLineAsync(cause).ConfigureAwait(false);
             return new CliRunResult(UsageError, cause);
-        }
-
-        /// <summary>Reads the value of an option.</summary>
-        /// <param name="args">The command line.</param>
-        /// <param name="index">The option's index; advanced past the value.</param>
-        /// <param name="option">The option name, for the message.</param>
-        /// <returns>The value.</returns>
-        /// <exception cref="ArgumentException">The option has no value.</exception>
-        private static string Next(string[] args, ref int index, string option)
-        {
-            if (index + 1 >= args.Length)
-            {
-                throw new ArgumentException(option + " needs a value.");
-            }
-            index++;
-            return args[index];
         }
 
         private static void ParseCommand(DeliverabilityCliOptions options, string[] args, ref int i)

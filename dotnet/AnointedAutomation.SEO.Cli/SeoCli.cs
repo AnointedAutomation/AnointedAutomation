@@ -14,6 +14,8 @@ using AnointedAutomation.SEO.Audit;
 
 using static AnointedAutomation.Utility.CommandLine.ExitCodes;
 
+using static AnointedAutomation.Utility.CommandLine.CommandArguments;
+
 namespace AnointedAutomation.SEO.Cli
 {
     /// <summary>The parsed command line.</summary>
@@ -294,16 +296,6 @@ namespace AnointedAutomation.SEO.Cli
                 }
             }
             return false;
-        }
-
-        private static string Next(string[] args, ref int index, string option)
-        {
-            if (index + 1 >= args.Length)
-            {
-                throw new ArgumentException(option + " needs a value.");
-            }
-            index++;
-            return args[index];
         }
 
         private static int ParseConcurrency(string value)

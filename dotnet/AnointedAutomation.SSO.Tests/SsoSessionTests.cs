@@ -20,9 +20,12 @@ namespace AnointedAutomation.SSO.Tests
 {
     public partial class AnointedSessionStatusClientTests
     {
+
         private const string StatusPath = "/api/session-status";
 
         private const string TokenPath = "/api/auth/machine-token";
+
+        private readonly string _partnerKey = Guid.NewGuid().ToString("N");
 
         [Fact]
         public async Task Answers_CachedFiveMinutesPerUserAndGrant()
@@ -75,7 +78,7 @@ namespace AnointedAutomation.SSO.Tests
             Assert.NotNull(exchangeBody);
             using (JsonDocument body = JsonDocument.Parse(exchangeBody))
             {
-                Assert.Equal("partner-key", body.RootElement.GetProperty("apiKey").GetString());
+                Assert.Equal(_partnerKey, body.RootElement.GetProperty("apiKey").GetString());
                 Assert.Equal("Test App", body.RootElement.GetProperty("name").GetString());
             }
             Uri? statusUri = _http.Requests[1].RequestUri;
@@ -212,12 +215,40 @@ namespace AnointedAutomation.SSO.Tests
         }
 
         [Fact]
+        public void Options_HttpBaseAddress_Throws()
+        {
+            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = _partnerKey, AppName = "a", BaseAddress = new Uri("http://api.test/") };
+            Assert.Throws<InvalidOperationException>(() => options.Validate());
+        }
+
+        [Fact]
         public async Task Parses_CaseInsensitively()
         {
             StatusResponder = request => FakeHttpHandler.Json(HttpStatusCode.OK, "{\"SUCCESS\":true,\"data\":{\"Active\":false,\"reason\":\"signin_off\"}}");
             AnointedSessionCheck check = await Create().CheckAsync("u1", true, CancellationToken.None);
             Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
             Assert.Equal("signin_off", check.Reason);
+        }
+        [Fact]
+        public async Task Unauthorized_ReExchangesOnce_ThenSucceeds()
+        {
+            int statusCalls = 0;
+            StatusResponder = request =>
+            {
+                statusCalls++;
+                if (statusCalls == 1)
+                {
+                    return FakeHttpHandler.Json(HttpStatusCode.Unauthorized, "{}");
+                }
+                return FakeHttpHandler.Json(HttpStatusCode.OK, "{\"success\":true,\"Data\":{\"active\":false,\"Reason\":\"app_disconnected\"}}");
+            };
+            AnointedSessionCheck check = await Create().CheckAsync("u1", true, CancellationToken.None);
+            Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
+            Assert.Equal(2, _exchanges);
+            Assert.Equal(2, _http.Count(StatusPath));
+            System.Net.Http.Headers.AuthenticationHeaderValue? retryAuth = _http.Requests[3].Headers.Authorization;
+            Assert.NotNull(retryAuth);
+            Assert.Equal("tok-2", retryAuth.Parameter);
         }
 
         [Fact]
@@ -228,6 +259,36 @@ namespace AnointedAutomation.SSO.Tests
             Assert.Equal(AnointedSessionOutcome.Unknown, check.Outcome);
             Assert.Equal(2, _exchanges);
             Assert.Equal(2, _http.Count(StatusPath));
+        }
+
+        /// <summary>A client over the fake API.</summary>
+        /// <param name="timeout">The per-request timeout.</param>
+        /// <returns>The client.</returns>
+        private AnointedSessionStatusClient Create(TimeSpan timeout)
+        {
+            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions
+            {
+                ApiKey = _partnerKey,
+                AppName = "Test App",
+                BaseAddress = new Uri("https://api.test/"),
+                Timeout = timeout,
+            };
+            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
+        }
+
+        /// <summary>Routes a fake request.</summary>
+        /// <param name="request">The request.</param>
+        /// <param name="body">The request body.</param>
+        /// <returns>The response.</returns>
+        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string? body)
+        {
+            Assert.NotNull(request.RequestUri);
+            if (request.RequestUri.AbsolutePath.EndsWith(TokenPath, StringComparison.Ordinal))
+            {
+                _exchanges++;
+                return ExchangeResponder();
+            }
+            return StatusResponder(request);
         }
     }
 

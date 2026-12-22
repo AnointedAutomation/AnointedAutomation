@@ -161,27 +161,7 @@ namespace AnointedAutomation.Concepts.Tests
             ConscienceJudge judge = new ConscienceJudge(model, new InMemoryJudgmentStore(), ConscienceKit.Owner(), TimeSpan.FromMilliseconds(50));
             ConscienceAction action = Subject();
 
-            List<LogMessage> warnings = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.messageType == MessageType.Warning
-                    && e.Log.Message != null
-                    && e.Log.Message.StartsWith("Conscience judgment timed out for action ", StringComparison.Ordinal))
-                {
-                    warnings.Add(e.Log);
-                }
-            };
-            LogMessage.LogAdded += handler;
-            try
-            {
-                await Assert.ThrowsAsync<OperationCanceledException>(() => judge.Judge(action, CancellationToken.None));
-            }
-            finally
-            {
-                LogMessage.LogAdded -= handler;
-            }
-
-            Assert.Single(warnings);
+            await AssertTimeoutWarning(judge, action);
 
             model.Release();
 
@@ -283,27 +263,7 @@ namespace AnointedAutomation.Concepts.Tests
             ConscienceJudge judge = new ConscienceJudge(model, store, ConscienceKit.Owner(), TimeSpan.FromMilliseconds(50));
             ConscienceAction action = Subject();
 
-            List<LogMessage> warnings = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.messageType == MessageType.Warning
-                    && e.Log.Message != null
-                    && e.Log.Message.StartsWith("Conscience judgment timed out for action ", StringComparison.Ordinal))
-                {
-                    warnings.Add(e.Log);
-                }
-            };
-            LogMessage.LogAdded += handler;
-            try
-            {
-                await Assert.ThrowsAsync<OperationCanceledException>(() => judge.Judge(action, CancellationToken.None));
-            }
-            finally
-            {
-                LogMessage.LogAdded -= handler;
-            }
-
-            Assert.Single(warnings);
+            await AssertTimeoutWarning(judge, action);
 
             store.Release();
 
@@ -367,27 +327,7 @@ namespace AnointedAutomation.Concepts.Tests
             ConscienceJudge judge = new ConscienceJudge(model, store, ConscienceKit.Owner(), TimeSpan.FromMilliseconds(50));
             ConscienceAction action = Subject();
 
-            List<LogMessage> warnings = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.messageType == MessageType.Warning
-                    && e.Log.Message != null
-                    && e.Log.Message.StartsWith("Conscience judgment timed out for action ", StringComparison.Ordinal))
-                {
-                    warnings.Add(e.Log);
-                }
-            };
-            LogMessage.LogAdded += handler;
-            try
-            {
-                await Assert.ThrowsAsync<OperationCanceledException>(() => judge.Judge(action, CancellationToken.None));
-            }
-            finally
-            {
-                LogMessage.LogAdded -= handler;
-            }
-
-            Assert.Single(warnings);
+            await AssertTimeoutWarning(judge, action);
 
             store.Release();
 
@@ -458,6 +398,31 @@ namespace AnointedAutomation.Concepts.Tests
             {
                 Assert.Contains(ConscienceCharter.Get(CharterFacetId.IsKind).Sins[i], result.Sins);
             }
+        }
+
+        private static async Task AssertTimeoutWarning(ConscienceJudge judge, ConscienceAction action)
+        {
+            List<LogMessage> warnings = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Warning
+                    && e.Log.Message != null
+                    && e.Log.Message.StartsWith("Conscience judgment timed out for action ", StringComparison.Ordinal))
+                {
+                    warnings.Add(e.Log);
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                await Assert.ThrowsAsync<OperationCanceledException>(() => judge.Judge(action, CancellationToken.None));
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.Single(warnings);
         }
 
         private static ConscienceJudge Judge(ConscienceKit.FakeStructuredModel model, IJudgmentStore store)

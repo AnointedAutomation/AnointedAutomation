@@ -19,6 +19,32 @@ namespace AnointedAutomation.SSO.Owin
 namespace AnointedAutomation.SSO
 #endif
 {
+    public partial class AnointedSessionStatusCache
+    {
+        /// <summary>
+        /// True for the first fail-open failure in a window (log it as a Warning); false for the rest (counted).
+        /// </summary>
+        /// <param name="now">The current time.</param>
+        /// <param name="suppressedBefore">On true: how many failures were not logged in the previous window.</param>
+        /// <returns>True to log at Warning.</returns>
+        internal bool TryStartFailureLogWindow(DateTimeOffset now, out int suppressedBefore)
+        {
+            lock (_failureLogGate)
+            {
+                if (now - _failureLogWindowStart >= FailureLogWindow)
+                {
+                    suppressedBefore = _suppressedFailureLogs;
+                    _suppressedFailureLogs = 0;
+                    _failureLogWindowStart = now;
+                    return true;
+                }
+                _suppressedFailureLogs++;
+                suppressedBefore = 0;
+                return false;
+            }
+        }
+    }
+
     public partial class AnointedSessionStatusClient
     {
         /// <summary>

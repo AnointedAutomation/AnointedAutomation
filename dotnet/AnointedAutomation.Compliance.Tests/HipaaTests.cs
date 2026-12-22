@@ -19,7 +19,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void Audit_ReturnsOneResultPerCatalogControl()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
 
             ComplianceRun run = HipaaAuditor.Audit(new CollectorContext(root.Path), "1.0.0");
@@ -37,7 +37,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void AutomaticLogoff_FailsWhenNoSessionExpires()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Startup.cs.txt", "public class Startup\n{\n    public void Configure(IServiceCollection services)\n    {\n        services.AddAuthentication(\"Cookies\");\n    }\n}\n");
 
             ControlResult control = Find(root, "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF");
@@ -54,11 +54,11 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void AutomaticLogoff_PassesOnAnIdleTimeoutAndIgnoresASessionlessService()
         {
-            using TempRoot expiring = new TempRoot();
+            using AuditTempRoot expiring = new AuditTempRoot();
             expiring.Write("src/Startup.cs.txt", "public class Startup\n{\n    public void Configure(IServiceCollection services)\n    {\n        services.AddSession(options => options.IdleTimeout = TimeSpan.FromMinutes(15));\n    }\n}\n");
             Assert.Equal(ControlStatus.Pass, Find(expiring, "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF").status);
 
-            using TempRoot stateless = new TempRoot();
+            using AuditTempRoot stateless = new AuditTempRoot();
             stateless.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
             Assert.Equal(ControlStatus.NotApplicable, Find(stateless, "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF").status);
         }
@@ -70,7 +70,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void Integrity_FailsOnAStoreWithoutAnIntegrityCheck()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Data.cs.txt", "public class AppDbContext : DbContext\n{\n    public DbSet<Patient> Patients { get; set; }\n}\n");
 
             ControlResult control = Find(root, "HIPAA-164.312(c)(1)-INTEGRITY");
@@ -88,11 +88,11 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void Integrity_PassesOnAHashAndIgnoresAStorelessService()
         {
-            using TempRoot signed = new TempRoot();
+            using AuditTempRoot signed = new AuditTempRoot();
             signed.Write("src/Records.cs.txt", "public class Records\n{\n    public string Hash(string value)\n    {\n        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));\n    }\n}\n");
             Assert.Equal(ControlStatus.Pass, Find(signed, "HIPAA-164.312(c)(1)-INTEGRITY").status);
 
-            using TempRoot stateless = new TempRoot();
+            using AuditTempRoot stateless = new AuditTempRoot();
             stateless.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
             Assert.Equal(ControlStatus.NotApplicable, Find(stateless, "HIPAA-164.312(c)(1)-INTEGRITY").status);
         }
@@ -104,7 +104,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void MinimumNecessary_FailsOnASelectStarPatientQuery()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Search.cs.txt", "public class Search\n{\n    public string All(string term)\n    {\n        return database.ExecuteQuery(\"select * from patients where name = '\" + term + \"'\");\n    }\n}\n");
 
             ControlResult control = Find(root, "HIPAA-164.502(b)-MINIMUM-NECESSARY");
@@ -121,11 +121,11 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void MinimumNecessary_PassesOnNamedColumnsAndIgnoresAQueryFreeService()
         {
-            using TempRoot projecting = new TempRoot();
+            using AuditTempRoot projecting = new AuditTempRoot();
             projecting.Write("src/Records.cs.txt", "public class Records\n{\n    public string Find(string id)\n    {\n        return database.ExecuteQuery(\"select id, name from patient_records where id = @id\");\n    }\n}\n");
             Assert.Equal(ControlStatus.Pass, Find(projecting, "HIPAA-164.502(b)-MINIMUM-NECESSARY").status);
 
-            using TempRoot plain = new TempRoot();
+            using AuditTempRoot plain = new AuditTempRoot();
             plain.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
             Assert.Equal(ControlStatus.NotApplicable, Find(plain, "HIPAA-164.502(b)-MINIMUM-NECESSARY").status);
         }
@@ -137,7 +137,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void PersonAuthentication_FailsWhenNothingVerifiesACredential()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Startup.cs.txt", "public class Startup\n{\n    public void Configure(IServiceCollection services)\n    {\n        services.AddAuthentication(\"Cookies\");\n    }\n}\n");
 
             ControlResult control = Find(root, "HIPAA-164.312(d)-PERSON-AUTHENTICATION");
@@ -155,11 +155,11 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void PersonAuthentication_PassesOnSecondFactorAndIgnoresAStatelessService()
         {
-            using TempRoot verified = new TempRoot();
+            using AuditTempRoot verified = new AuditTempRoot();
             verified.Write("src/Startup.cs.txt", "public class Startup\n{\n    public void Configure(IServiceCollection services)\n    {\n        services.AddAuthentication(\"Bearer\");\n        services.AddMfa(options => options.RequireTotp = true);\n    }\n}\n");
             Assert.Equal(ControlStatus.Pass, Find(verified, "HIPAA-164.312(d)-PERSON-AUTHENTICATION").status);
 
-            using TempRoot stateless = new TempRoot();
+            using AuditTempRoot stateless = new AuditTempRoot();
             stateless.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
             Assert.Equal(ControlStatus.NotApplicable, Find(stateless, "HIPAA-164.312(d)-PERSON-AUTHENTICATION").status);
         }
@@ -171,7 +171,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void PhiInLogs_FailsOnAPlaceholderThatCarriesPhi()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Audit.cs.txt", "public class PatientAudit\n{\n    public void Record(PatientRecord record)\n    {\n        logger.LogInformation(\"patient {Ssn}\", record.Ssn);\n    }\n}\n");
 
             ControlResult control = Find(root, "HIPAA-164.312(b)-PHI-IN-LOGS");
@@ -189,7 +189,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void PhiInLogs_IgnoresTestHarnesses()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
             root.Write("tests/PatientTests.cs.txt", "public class PatientTests\n{\n    public void Record(PatientRecord record)\n    {\n        logger.LogInformation(\"patient {Ssn}\", record.Ssn);\n    }\n}\n");
 
@@ -206,7 +206,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void PhiInLogs_PassesWhenTheLogNamesNoPhiField()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Audit.cs.txt", "public class Audit\n{\n    public void Record(string actor)\n    {\n        logger.LogInformation(\"records read by {Actor}\", actor);\n    }\n}\n");
 
             Assert.Equal(ControlStatus.Pass, Find(root, "HIPAA-164.312(b)-PHI-IN-LOGS").status);
@@ -219,7 +219,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void PhiSchemas_FailsOnAnUnprotectedField()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/PatientRecord.cs.txt", "public class PatientRecord\n{\n    public string Ssn { get; set; }\n}\n");
 
             ControlResult control = Find(root, "HIPAA-PHI-SCHEMAS");
@@ -237,11 +237,11 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void PhiSchemas_PassesOnAProtectedFieldAndIgnoresAPhiFreeModel()
         {
-            using TempRoot protectedRoot = new TempRoot();
+            using AuditTempRoot protectedRoot = new AuditTempRoot();
             protectedRoot.Write("src/PatientRecord.cs.txt", "public class PatientRecord\n{\n    [ProtectedPersonalData]\n    public string Ssn { get; set; }\n}\n");
             Assert.Equal(ControlStatus.Pass, Find(protectedRoot, "HIPAA-PHI-SCHEMAS").status);
 
-            using TempRoot plain = new TempRoot();
+            using AuditTempRoot plain = new AuditTempRoot();
             plain.Write("src/Order.cs.txt", "public class Order\n{\n    public string Reference { get; set; }\n}\n");
             Assert.Equal(ControlStatus.NotApplicable, Find(plain, "HIPAA-PHI-SCHEMAS").status);
         }
@@ -253,7 +253,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void RestoreTest_NeedsHumanEvidenceAndRecordsTheDocument()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
             root.Write("docs/restore.md", "The restore test runs after every backup change.\n");
 
@@ -273,7 +273,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void UniqueUserIds_FailsOnASharedAccount()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Settings.cs.txt", "public class Settings\n{\n    private const string ConnectionString = \"Server=db;User ID=sa;Password=x;\";\n}\n");
 
             ControlResult control = Find(root, "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS");
@@ -293,7 +293,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void UniqueUserIds_PassesOnAnIndividualIdentity()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Session.cs.txt", "public class Session\n{\n    public string UserId { get; set; }\n}\n");
 
             Assert.Equal(ControlStatus.Pass, Find(root, "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS").status);
@@ -305,7 +305,7 @@ namespace AnointedAutomation.Compliance.Tests
         /// <param name="root">The throwaway checkout.</param>
         /// <param name="controlId">The control id.</param>
         /// <returns>The control result.</returns>
-        private static ControlResult Find(TempRoot root, string controlId)
+        private static ControlResult Find(AuditTempRoot root, string controlId)
         {
             ComplianceRun run = HipaaAuditor.Audit(new CollectorContext(root.Path), "1.0.0");
             foreach (ControlResult control in run.Controls)
@@ -319,47 +319,5 @@ namespace AnointedAutomation.Compliance.Tests
             throw new InvalidOperationException("The run has no control " + controlId + ".");
         }
 
-        /// <summary>
-        /// A throwaway checkout root, removed when the test finishes.
-        /// </summary>
-        private sealed class TempRoot : IDisposable
-        {
-            /// <summary>
-            /// Creates the root.
-            /// </summary>
-            public TempRoot()
-            {
-                Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aa-hipaa-" + Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(Path);
-            }
-
-            /// <summary>
-            /// The root path.
-            /// </summary>
-            public string Path { get; }
-
-            /// <summary>
-            /// Removes the root.
-            /// </summary>
-            public void Dispose()
-            {
-                if (Directory.Exists(Path))
-                {
-                    Directory.Delete(Path, true);
-                }
-            }
-
-            /// <summary>
-            /// Writes a file under the root, creating its directory.
-            /// </summary>
-            /// <param name="relativePath">The file path relative to the root.</param>
-            /// <param name="text">The contents.</param>
-            public void Write(string relativePath, string text)
-            {
-                string path = System.IO.Path.Combine(Path, relativePath);
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-                File.WriteAllText(path, text);
-            }
-        }
     }
 }

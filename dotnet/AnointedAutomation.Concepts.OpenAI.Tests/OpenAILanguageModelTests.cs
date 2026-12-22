@@ -188,7 +188,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             (OpenAILanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Success("Sure! Here is my answer: it is wrong."));
 
             // Act
-            Task ask = Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None);
+            Task ask = Reasoner(model).Ask(ProviderQueries.AbortionViolatesLove(), CancellationToken.None);
 
             // Assert
             await Assert.ThrowsAsync<InterpretationRejectedException>(() => ask);
@@ -308,12 +308,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
                 () => TestKit.Success(ProviderFixture.ValidReply));
 
             // Act
-            string reply = await model.Complete("the prompt", CancellationToken.None);
-
-            // Assert
-            Assert.Equal(ProviderFixture.ValidReply, reply);
-            Assert.Equal(2, handler.Requests.Count);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.ExceptionType != null && e.Message != null && e.Message.Contains("429", StringComparison.Ordinal));
+            await ProviderFixture.AssertRetrySucceeded(model, handler, logger);
             AssertKeyNeverLogged(logger);
         }
 
@@ -397,7 +392,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             (OpenAILanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Success(ProviderFixture.ValidReply));
 
             // Act
-            Answer answer = await Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None);
+            Answer answer = await Reasoner(model).Ask(ProviderQueries.AbortionViolatesLove(), CancellationToken.None);
 
             // Assert
             Assert.Equal(TruthValue.True, answer.Truth);
@@ -470,10 +465,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
 
             // Assert
             Assert.Equal(3, failed.Attempts);
-            Assert.NotNull(failed.InnerException);
-            Assert.Equal(3, handler.Requests.Count);
-            Assert.Equal(2, logger.Entries.Count(e => e.messageType == MessageType.Warning));
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, failed.GetType().FullName, StringComparison.Ordinal));
+            ProviderFixture.AssertRetriesExhausted(failed, handler, logger);
             AssertKeyNeverLogged(logger);
         }
 

@@ -13,6 +13,8 @@ using System.Threading.Tasks;
 using AnointedAutomation.SEO.Audit;
 using Xunit;
 
+using static AnointedAutomation.SEO.Tests.PageFixtures;
+
 namespace AnointedAutomation.SEO.Tests
 {
     /// <summary>
@@ -23,7 +25,6 @@ namespace AnointedAutomation.SEO.Tests
     {
 
         private const string Description = "A description that is long enough to be complete: pricing, documentation and the API reference for Example.";
-        private const string Origin = "https://example.com";
 
         private static string LongTitle
         {
@@ -34,15 +35,7 @@ namespace AnointedAutomation.SEO.Tests
         [Fact]
         public async Task Cap25Of60_Fetches25SkipsAndCaps()
         {
-            List<string> urls = new List<string>();
-            Handler handler = Site();
-            for (int i = 0; i < 60; i++)
-            {
-                string url = Origin + "/page-" + i;
-                urls.Add(url);
-                handler.Add(url, Page("A complete page title for page number " + i, Description, url));
-            }
-            handler.AddSitemap(Sitemap(urls.ToArray()));
+            Handler handler = LargeSite();
 
             SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
                 Origin + "/", Options(handler, options => options.CheckLinks = false),
@@ -66,15 +59,7 @@ namespace AnointedAutomation.SEO.Tests
         [Fact]
         public async Task Cap25Of60_WithLinkIntegrity_RequestsOnly25Pages()
         {
-            List<string> urls = new List<string>();
-            Handler handler = Site();
-            for (int i = 0; i < 60; i++)
-            {
-                string url = Origin + "/page-" + i;
-                urls.Add(url);
-                handler.Add(url, Page("A complete page title for page number " + i, Description, url));
-            }
-            handler.AddSitemap(Sitemap(urls.ToArray()));
+            Handler handler = LargeSite();
 
             SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
                 Origin + "/", Options(handler), new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = 25 });
@@ -419,6 +404,20 @@ namespace AnointedAutomation.SEO.Tests
             }
         }
 
+        private static Handler LargeSite()
+        {
+            List<string> urls = new List<string>();
+            Handler handler = Site();
+            for (int i = 0; i < 60; i++)
+            {
+                string url = Origin + "/page-" + i;
+                urls.Add(url);
+                handler.Add(url, Page("A complete page title for page number " + i, Description, url));
+            }
+            handler.AddSitemap(Sitemap(urls.ToArray()));
+            return handler;
+        }
+
         private static SeoAuditOptions Options(Handler handler, Action<SeoAuditOptions>? configure = null)
         {
             SeoAuditOptions options = new SeoAuditOptions
@@ -476,17 +475,6 @@ namespace AnointedAutomation.SEO.Tests
             return handler;
         }
 
-        private static string Sitemap(params string[] urls)
-        {
-            StringBuilder xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
-            for (int i = 0; i < urls.Length; i++)
-            {
-                xml.Append("<url><loc>").Append(urls[i]).Append("</loc></url>");
-            }
-            xml.Append("</urlset>");
-            return xml.ToString();
-        }
-
         private static PageAuditOptions SitemapPages(params string[] urls)
         {
             return new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = urls.Length };
@@ -507,7 +495,7 @@ namespace AnointedAutomation.SEO.Tests
             protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
             {
                 Read = 0;
-                return Task.FromResult<Stream>(new CountingStream(_bytes));
+                return Task.FromResult<Stream>(new CountingStream(_bytes, count => CountingContent.Read = count));
             }
 
             protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
@@ -519,70 +507,6 @@ namespace AnointedAutomation.SEO.Tests
             {
                 length = _bytes.Length;
                 return true;
-            }
-        }
-
-        private sealed class CountingStream : Stream
-        {
-            private readonly byte[] _bytes;
-            private int _position;
-
-            internal CountingStream(byte[] bytes)
-            {
-                _bytes = bytes;
-            }
-
-            public override bool CanRead { get { return true; } }
-
-            public override bool CanSeek { get { return false; } }
-
-            public override bool CanWrite { get { return false; } }
-
-            public override long Length { get { throw new NotSupportedException(); } }
-
-            public override long Position { get { throw new NotSupportedException(); } set { throw new NotSupportedException(); } }
-
-            public override void Flush()
-            {
-            }
-
-            public override int Read(byte[] buffer, int offset, int count)
-            {
-                return ReadCore(buffer.AsSpan(offset, count));
-            }
-
-            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-            {
-                return Task.FromResult(ReadCore(buffer.AsSpan(offset, count)));
-            }
-
-            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-            {
-                return new ValueTask<int>(ReadCore(buffer.Span));
-            }
-
-            public override long Seek(long offset, SeekOrigin origin)
-            {
-                throw new NotSupportedException();
-            }
-
-            public override void SetLength(long value)
-            {
-                throw new NotSupportedException();
-            }
-
-            public override void Write(byte[] buffer, int offset, int count)
-            {
-                throw new NotSupportedException();
-            }
-
-            private int ReadCore(Span<byte> buffer)
-            {
-                int count = Math.Min(buffer.Length, _bytes.Length - _position);
-                _bytes.AsSpan(_position, count).CopyTo(buffer);
-                _position += count;
-                CountingContent.Read = _position;
-                return count;
             }
         }
 

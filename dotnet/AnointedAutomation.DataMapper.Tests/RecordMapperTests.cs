@@ -283,11 +283,7 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.True(result.Success);
             Assert.NotNull(result.Target);
             JsonArray lines = result.Target["lines"]!.AsArray();
-            Assert.Equal(2, lines.Count);
-            Assert.Equal("A1", lines[0]!["code"]!.GetValue<string>());
-            Assert.Equal(3, lines[0]!["quantity"]!.GetValue<int>());
-            Assert.Equal("B2", lines[1]!["code"]!.GetValue<string>());
-            Assert.Equal(1, lines[1]!["quantity"]!.GetValue<int>());
+            AssertMappedLines(lines);
         }
 
         /// <summary>
@@ -460,12 +456,17 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.Equal("Alice", result.Target["fullName"]!.GetValue<string>());
             Assert.Equal("alice@example.com", result.Target["contact"]!["email"]!.GetValue<string>());
             JsonArray lines = result.Target["lines"]!.AsArray();
+            AssertMappedLines(lines);
+            Assert.Equal("2026-01-15T10:30:00Z", result.Target["createdAt"]!.GetValue<string>());
+        }
+
+        private static void AssertMappedLines(JsonArray lines)
+        {
             Assert.Equal(2, lines.Count);
             Assert.Equal("A1", lines[0]!["code"]!.GetValue<string>());
             Assert.Equal(3, lines[0]!["quantity"]!.GetValue<int>());
             Assert.Equal("B2", lines[1]!["code"]!.GetValue<string>());
             Assert.Equal(1, lines[1]!["quantity"]!.GetValue<int>());
-            Assert.Equal("2026-01-15T10:30:00Z", result.Target["createdAt"]!.GetValue<string>());
         }
 
         private sealed class FailingConverter : IValueConverter
