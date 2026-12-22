@@ -2398,7 +2398,7 @@
     },
     {
       "id": "@anointedautomation/anointed-a11y-audit",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-a11y-audit",
