@@ -178,7 +178,7 @@ test("the guarded fetch returns a failed redirect to a blocked host", async () =
   assert.deepEqual(requested, ["https://example.com/old"]);
 });
 
-// Proves a redirect target that cannot be read is a typed failure against the target URL instead of a crash: the fetch
+// Proves a redirect target that cannot be read is a typed failure against the original URL instead of a crash: the fetch
 // returns the redirect target's failure rather than reading answer.body of a missing answer.
 test("the guarded fetch returns a failed redirect target instead of crashing", async () => {
   const read = async (url) => {
@@ -192,7 +192,7 @@ test("the guarded fetch returns a failed redirect target instead of crashing", a
   const answer = await fetchOne("https://example.com/old");
 
   assert.equal(answer.statusCode, null);
-  assert.equal(answer.url, "https://example.com/target");
+  assert.equal(answer.url, "https://example.com/old");
   assert.match(answer.failure, /redirect target failed/);
 });
 

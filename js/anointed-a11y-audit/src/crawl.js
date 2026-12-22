@@ -302,7 +302,7 @@ export function createGuardedFetch(options = {}) {
     }
     const second = await readTransportAnswer(read, redirect.targetHref, limits, "The redirect target");
     if (second.failure !== null) {
-      return { failure: second.failure, finalUrl: null };
+      return { failure: failed(normalized, second.failure.failure), finalUrl: null };
     }
     return { failure: null, finalUrl: redirect.targetUrl, answer: second.answer };
   }
