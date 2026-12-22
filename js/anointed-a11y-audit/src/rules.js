@@ -14,6 +14,7 @@ const LABELLED_INPUT_TYPES = new Set([
 
 const LANDMARK_ROLES = new Set(["banner", "complementary", "contentinfo", "form", "main", "navigation", "region", "search"]);
 const SCOPE_VALUES = new Set(["row", "col", "rowgroup", "colgroup"]);
+const FORM_CONTROL_TAGS = new Set(["input", "select", "textarea"]);
 const REFERENCE_ATTRIBUTES = ["for", "aria-labelledby", "aria-describedby", "aria-controls", "headers"];
 const HELP_WORDS = ["help", "contact", "support", "faq", "mailto:", "tel:"];
 const LIST_CHILD_TAGS = new Set(["li", "script", "template"]);
@@ -1008,21 +1009,42 @@ function isLanguageTag(value) {
   return parts[0].length === 2 || parts[0].length === 3;
 }
 
-/** Tells whether a cell is a target a person must hit. */
-function isTarget(element) {
+/** Tells whether a link or an area is a target a person must hit. */
+function isLinkTarget(element) {
   const tag = element.tagName;
-  if ((tag === "a" || tag === "area") && element.hasAttribute("href")) {
-    return true;
-  }
-  if (tag === "button" || tag === "select" || tag === "textarea" || tag === "summary") {
-    return true;
-  }
-  if (tag === "input") {
-    const type = element.getAttribute("type");
-    return type === null || type.trim().toLowerCase() !== "hidden";
-  }
+  return (tag === "a" || tag === "area") && element.hasAttribute("href");
+}
+
+/** Tells whether an element is a plain target control. */
+function isPlainTarget(element) {
+  const tag = element.tagName;
+  return tag === "button" || tag === "select" || tag === "textarea" || tag === "summary";
+}
+
+/** Tells whether an input is a target: every type except hidden. */
+function isInputTarget(element) {
+  const type = element.getAttribute("type");
+  return type === null || type.trim().toLowerCase() !== "hidden";
+}
+
+/** Tells whether a role makes an element a target. */
+function isRoleTarget(element) {
   const role = element.getAttribute("role");
   return role !== null && ["button", "link"].includes(role.trim().toLowerCase());
+}
+
+/** Tells whether a cell is a target a person must hit. */
+function isTarget(element) {
+  if (isLinkTarget(element)) {
+    return true;
+  }
+  if (isPlainTarget(element)) {
+    return true;
+  }
+  if (element.tagName === "input") {
+    return isInputTarget(element);
+  }
+  return isRoleTarget(element);
 }
 
 /** One page rule: its metadata and the check over one parsed page. */
@@ -1051,6 +1073,137 @@ class PageRule {
 /** Builds a page rule. */
 function pageRule(metadata, check) {
   return new PageRule(metadata, check);
+}
+
+/** Tells whether a rule-checking loop should skip an element: hidden or without a role. */
+function auditSkip(element) {
+  return isHidden(element) || roleOf(element).length === 0;
+}
+
+/** Tells whether a checkbox role on an input already states its state through its type. */
+function checkboxNeedsNoAriaChecked(element) {
+  return element.tagName === "input"
+    && (element.getAttribute("type") ?? "").trim().toLowerCase() === "checkbox";
+}
+
+/** Checks every aria attribute of every visible element and reports the ones a predicate flags. */
+function findBadAriaAttributes(document, context, ruleValue, isBad, messageFor) {
+  const findings = [];
+  for (const element of document.allElements) {
+    if (isHidden(element)) {
+      continue;
+    }
+    for (const attribute of element.attributes) {
+      const name = attribute.name.toLowerCase();
+      if (!name.startsWith("aria-") || !isBad(name, attribute, document)) {
+        continue;
+      }
+      findings.push(finding(ruleValue, A11yStatus.Failed, context, element, messageFor(name, attribute)));
+    }
+  }
+  return findings;
+}
+
+/** Tells whether an element should be skipped when counting focusable targets. */
+function isNotFocusableOrHidden(element) {
+  return !isFocusable(element) || isHidden(element);
+}
+
+/** Tells whether an element links to an id or name that exists on this page. */
+function linksToPageTarget(element, document) {
+  const href = element.getAttribute("href");
+  if (href === null) {
+    return false;
+  }
+  const target = href.trim();
+  return target.length > 1 && target.startsWith("#") && hasIdOrName(document, target.slice(1));
+}
+
+/** Tells whether a page exposes a main landmark, visible or not. */
+function pageHasMainLandmark(document) {
+  return document.allElements.some((element) => !isHidden(element) && landmarkRole(element) === "main");
+}
+
+/** Tells whether a meta element names the viewport. */
+function isViewportMeta(meta) {
+  return (meta.getAttribute("name") ?? "").trim().toLowerCase() === "viewport";
+}
+
+/** Tells whether user-scalable=no or 0 blocks zoom. */
+function userScalableBlocksZoom(value) {
+  const lowered = value.toLowerCase();
+  return lowered === "no" || lowered === "0";
+}
+
+/** Tells whether maximum-scale caps zoom below the 2 WCAG requires. */
+function maximumScaleTooSmall(value) {
+  const scale = Number.parseFloat(value);
+  if (Number.isNaN(scale)) {
+    return false;
+  }
+  return scale < SMALLEST_MAXIMUM_SCALE;
+}
+
+/** Builds the viewport finding for one attribute pair, or null when there is none. */
+function viewportFinding(meta, context, key, value) {
+  if (key === "user-scalable") {
+    if (!userScalableBlocksZoom(value)) {
+      return null;
+    }
+    return finding(metaViewport, A11yStatus.Failed, context, meta,
+      `The viewport tag blocks zoom with user-scalable=${value}, so a person who needs larger text cannot enlarge it. Remove user-scalable.`);
+  }
+  if (key !== "maximum-scale") {
+    return null;
+  }
+  if (!maximumScaleTooSmall(value)) {
+    return null;
+  }
+  return finding(metaViewport, A11yStatus.Failed, context, meta,
+    `The viewport tag caps zoom at maximum-scale=${value}, below the 2 WCAG requires. Remove maximum-scale or raise it to 2 or more.`);
+}
+
+/** Tells whether an element has no visible text of its own. */
+function isOwnTextEmpty(element) {
+  return element.ownText.trim() === "";
+}
+
+/** Tells whether an element carries no reportable text: hidden or a non-text tag. */
+function isNonTextElement(element) {
+  return isHidden(element) || ["script", "style", "title", "head", "noscript"].includes(element.tagName);
+}
+
+/** Tells whether an anchor links to a spot on this same page. */
+function isAnchorToPage(element) {
+  if (element.tagName !== "a") {
+    return false;
+  }
+  const href = element.getAttribute("href");
+  return href !== null && href.trim().length > 1 && href.trim().startsWith("#");
+}
+
+/** Tells whether the text of an element sits outside every landmark. */
+function textOutsideLandmarks(element) {
+  let current = element;
+  while (current !== null) {
+    if (current.tagName === "body" || current.tagName === "html") {
+      return true;
+    }
+    if (landmarkRole(current) !== "") {
+      return false;
+    }
+    current = current.parent;
+  }
+  return false;
+}
+
+/** The dedup key of one form control: its autocomplete value, else its accessible name. */
+function controlKey(document, element) {
+  const autocomplete = element.getAttribute("autocomplete");
+  if (autocomplete !== null && autocomplete.trim().length > 0) {
+    return autocomplete.trim().toLowerCase();
+  }
+  return accessibleName(document, element).toLowerCase();
 }
 
 /** Every page rule of the kit, sorted by id. */
@@ -1122,20 +1275,17 @@ export const pageRules = Object.freeze([
   pageRule(ariaRequiredAttr, (document, context) => {
     const findings = [];
     for (const element of document.allElements) {
-      if (isHidden(element)) {
+      if (auditSkip(element)) {
         continue;
       }
       const role = roleOf(element);
       if (role.length === 0) {
         continue;
       }
-      if (role === "checkbox" && element.tagName === "input") {
-        const type = element.getAttribute("type");
-        if (type !== null && type.trim().toLowerCase() === "checkbox") {
-          continue;
-        }
+      if (role === "checkbox" && checkboxNeedsNoAriaChecked(element)) {
+        continue;
       }
-      const required = ARIA_REQUIRED.has(role) ? ARIA_REQUIRED.get(role) : [];
+      const required = ARIA_REQUIRED.get(role) ?? [];
       for (const name of required) {
         if (element.hasAttribute(name)) {
           continue;
@@ -1147,45 +1297,16 @@ export const pageRules = Object.freeze([
     return findings;
   }),
 
-  pageRule(ariaValidAttr, (document, context) => {
-    const findings = [];
-    for (const element of document.allElements) {
-      if (isHidden(element)) {
-        continue;
-      }
-      for (const attribute of element.attributes) {
-        const name = attribute.name.toLowerCase();
-        if (!name.startsWith("aria-") || ARIA_KINDS.has(name)) {
-          continue;
-        }
-        findings.push(finding(ariaValidAttr, A11yStatus.Failed, context, element,
-          `The attribute "${name}" is not a WAI-ARIA 1.2 attribute, so a screen reader ignores it. Remove it or use the real name.`));
-      }
-    }
-    return findings;
-  }),
+  pageRule(ariaValidAttr, (document, context) => findBadAriaAttributes(
+    document, context, ariaValidAttr,
+    (name) => !ARIA_KINDS.has(name),
+    (name) => `The attribute "${name}" is not a WAI-ARIA 1.2 attribute, so a screen reader ignores it. Remove it or use the real name.`)),
 
-  pageRule(ariaValidAttrValue, (document, context) => {
-    const findings = [];
-    for (const element of document.allElements) {
-      if (isHidden(element)) {
-        continue;
-      }
-      for (const attribute of element.attributes) {
-        const name = attribute.name.toLowerCase();
-        if (!name.startsWith("aria-") || !ARIA_KINDS.has(name)) {
-          continue;
-        }
-        const value = attribute.value;
-        if (isValidAriaValue(ARIA_KINDS.get(name), name, value, document)) {
-          continue;
-        }
-        findings.push(finding(ariaValidAttrValue, A11yStatus.Failed, context, element,
-          `The value "${value.trim()}" is not allowed for ${name}. A screen reader misreads the element, so use a value its type allows.`));
-      }
-    }
-    return findings;
-  }),
+  pageRule(ariaValidAttrValue, (document, context) => findBadAriaAttributes(
+    document, context, ariaValidAttrValue,
+    (name, attribute, page) => ARIA_KINDS.has(name)
+      && !isValidAriaValue(ARIA_KINDS.get(name), name, attribute.value, page),
+    (name, attribute) => `The value "${attribute.value.trim()}" is not allowed for ${name}. A screen reader misreads the element, so use a value its type allows.`)),
 
   pageRule(autocompleteValid, (document, context) => document.allElements
     .filter((element) => (element.tagName === "input" || element.tagName === "select" || element.tagName === "textarea")
@@ -1212,7 +1333,7 @@ export const pageRules = Object.freeze([
   pageRule(bypass, (document, context) => {
     let focusable = 0;
     for (const element of document.allElements) {
-      if (!isFocusable(element) || isHidden(element)) {
+      if (isNotFocusableOrHidden(element)) {
         continue;
       }
       if (landmarkRole(element) === "main") {
@@ -1222,17 +1343,11 @@ export const pageRules = Object.freeze([
       if (focusable > FOCUSABLE_SEARCH_LIMIT) {
         break;
       }
-      const href = element.getAttribute("href");
-      if (href === null) {
-        continue;
-      }
-      const target = href.trim();
-      if (target.length > 1 && target.startsWith("#") && hasIdOrName(document, target.slice(1))) {
+      if (linksToPageTarget(element, document)) {
         return [];
       }
     }
-    const hasMain = document.allElements.some((element) => !isHidden(element) && landmarkRole(element) === "main");
-    if (hasMain) {
+    if (pageHasMainLandmark(document)) {
       return [];
     }
     return [finding(bypass, A11yStatus.Failed, context, bodyOrRoot(document),
@@ -1514,7 +1629,7 @@ export const pageRules = Object.freeze([
   pageRule(metaViewport, (document, context) => {
     const findings = [];
     for (const meta of elements(document, "meta")) {
-      if ((meta.getAttribute("name") ?? "").trim().toLowerCase() !== "viewport") {
+      if (!isViewportMeta(meta)) {
         continue;
       }
       const content = meta.getAttribute("content");
@@ -1526,25 +1641,9 @@ export const pageRules = Object.freeze([
         if (pair.length < 2) {
           continue;
         }
-        const key = pair[0].trim().toLowerCase();
-        const value = pair[1].trim();
-        if (key === "user-scalable") {
-          if (value.toLowerCase() === "no" || value === "0") {
-            findings.push(finding(metaViewport, A11yStatus.Failed, context, meta,
-              `The viewport tag blocks zoom with user-scalable=${value}, so a person who needs larger text cannot enlarge it. Remove user-scalable.`));
-          }
-          continue;
-        }
-        if (key !== "maximum-scale") {
-          continue;
-        }
-        const scale = Number.parseFloat(value);
-        if (Number.isNaN(scale)) {
-          continue;
-        }
-        if (scale < SMALLEST_MAXIMUM_SCALE) {
-          findings.push(finding(metaViewport, A11yStatus.Failed, context, meta,
-            `The viewport tag caps zoom at maximum-scale=${value}, below the 2 WCAG requires. Remove maximum-scale or raise it to 2 or more.`));
+        const issue = viewportFinding(meta, context, pair[0].trim().toLowerCase(), pair[1].trim());
+        if (issue !== null) {
+          findings.push(issue);
         }
       }
     }
@@ -1598,30 +1697,16 @@ export const pageRules = Object.freeze([
 
   pageRule(region, (document, context) => {
     for (const element of document.allElements) {
-      if (element.ownText.trim() === "") {
+      if (isOwnTextEmpty(element)) {
         continue;
       }
-      if (isHidden(element) || ["script", "style", "title", "head", "noscript"].includes(element.tagName)) {
+      if (isNonTextElement(element)) {
         continue;
       }
-      const href = element.tagName === "a" ? element.getAttribute("href") : null;
-      if (href !== null && href.trim().length > 1 && href.trim().startsWith("#")) {
+      if (isAnchorToPage(element)) {
         continue;
       }
-      let current = element;
-      let outside = false;
-      while (current !== null) {
-        if (current.tagName === "body" || current.tagName === "html") {
-          outside = true;
-          break;
-        }
-        if (landmarkRole(current) !== "") {
-          outside = false;
-          break;
-        }
-        current = current.parent;
-      }
-      if (!outside) {
+      if (!textOutsideLandmarks(element)) {
         continue;
       }
       return [finding(region, A11yStatus.NeedsReview, context, element,
@@ -1635,21 +1720,18 @@ export const pageRules = Object.freeze([
     for (const form of elements(document, "form")) {
       const seen = new Set();
       for (const element of subtree(form)) {
-        if (!["input", "select", "textarea"].includes(element.tagName)) {
+        if (!FORM_CONTROL_TAGS.has(element.tagName)) {
           continue;
         }
-        const autocomplete = element.getAttribute("autocomplete");
-        const key = autocomplete !== null && autocomplete.trim().length > 0
-          ? autocomplete.trim().toLowerCase()
-          : accessibleName(document, element).toLowerCase();
-        if (key.length === 0 || !seen.has(key)) {
-          if (key.length > 0) {
-            seen.add(key);
-          }
+        const key = controlKey(document, element);
+        if (key.length > 0 && seen.has(key)) {
+          findings.push(finding(redundantEntry, A11yStatus.NeedsReview, context, element,
+            `This form asks for "${key}" a second time. Check that a person does not have to type it again, or fill it in for them.`));
           continue;
         }
-        findings.push(finding(redundantEntry, A11yStatus.NeedsReview, context, element,
-          `This form asks for "${key}" a second time. Check that a person does not have to type it again, or fill it in for them.`));
+        if (key.length > 0) {
+          seen.add(key);
+        }
       }
     }
     return findings;
