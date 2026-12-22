@@ -2,6 +2,7 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)ProviderCompletion.cs" Link="Concepts.Providers/ProviderCompletion.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ProviderOptions.cs" Link="Concepts.Providers/ProviderOptions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ProviderOptionsValidator.cs" Link="Concepts.Providers/ProviderOptionsValidator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ReplySchemaFormat.cs" Link="Concepts.Providers/ReplySchemaFormat.cs" Condition="'$(MSBuildProjectName)' == 'AnointedAutomation.Concepts.Gemini' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Concepts.OpenAI'" />
     <Compile Include="$(MSBuildThisFileDirectory)RetryAfterRecorder.cs" Link="Concepts.Providers/RetryAfterRecorder.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SchemaKeywords.cs" Link="Concepts.Providers/SchemaKeywords.cs" />

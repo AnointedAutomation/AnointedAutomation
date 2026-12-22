@@ -110,7 +110,7 @@ namespace AnointedAutomation.SSO.Tests
             LogStoreCapture logger = LogStoreCapture.Start();
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions
             {
-                ApiKey = "partner-key",
+                ApiKey = Guid.NewGuid().ToString("N"),
                 AppName = "Test App",
                 BaseAddress = new Uri("https://api.test/"),
                 Timeout = TimeSpan.FromSeconds(3),

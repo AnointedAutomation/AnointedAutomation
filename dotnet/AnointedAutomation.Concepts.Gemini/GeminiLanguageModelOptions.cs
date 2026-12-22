@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.Concepts.Providers;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 
@@ -61,6 +62,12 @@ namespace AnointedAutomation.Concepts.Gemini
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public int TimeoutSeconds { get; set; }
+
+        /// <summary>Lists invalid settings without exposing the API key.</summary>
+        public IReadOnlyList<string> Problems()
+        {
+            return ProviderOptionsValidator.Problems(ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds);
+        }
 
         /// <summary>
         /// Throws <see cref="GeminiConfigurationException"/> naming every problem when the options are not usable.
