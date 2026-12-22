@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "@vue/server-renderer";
 import { AnointedSignInButton, DEFAULT_LABEL, buildStartUrl, useAnointedSignIn } from "../src/index.js";
+import { assertBuildStartUrl, assertLabelClassAndDisabled, exerciseSignIn } from "../../scripts/testAssertions.mjs";
 
 const START = "/api/auth/anointed/start";
 
@@ -29,10 +30,7 @@ test("button renders an accessible <button> with the default label and logo", as
 
 test("button honors label, class (drops inline look) and disabled", async () => {
   const html = await renderRoot(() => h(AnointedSignInButton, { startUrl: START, label: "Continue", class: "my-btn", disabled: true }));
-  assert.ok(html.includes(">Continue<"));
-  assert.ok(html.includes('class="my-btn"'));
-  assert.ok(!html.includes("border-radius"));
-  assert.match(html, /disabled/);
+  assertLabelClassAndDisabled(html, "Continue", "my-btn");
 });
 
 test("button fails fast without startUrl", async () => {
@@ -75,9 +73,7 @@ async function captureComposable(options) {
 test("composable signIn navigates to the start route, with and without returnTo", async () => {
   const visited = [];
   const { signIn } = await captureComposable({ startUrl: START, navigate: (url) => visited.push(url) });
-  signIn();
-  signIn("/orders?tab=open");
-  assert.deepEqual(visited, [START, `${START}?returnTo=%2Forders%3Ftab%3Dopen`]);
+  exerciseSignIn(signIn, visited, START);
 });
 
 test("composable honors returnToParam and validates its options", async () => {
@@ -91,8 +87,5 @@ test("composable honors returnToParam and validates its options", async () => {
 });
 
 test("buildStartUrl keeps existing query and hash, and rejects bad input", () => {
-  assert.equal(buildStartUrl("https://api.example/start?x=1#h", "/p"), "https://api.example/start?x=1&returnTo=%2Fp#h");
-  assert.equal(buildStartUrl(START, null), START);
-  assert.throws(() => buildStartUrl(START, 5), /returnTo must be a string/);
-  assert.throws(() => buildStartUrl(START, "/p", ""), /returnToParam/);
+  assertBuildStartUrl(buildStartUrl, START);
 });

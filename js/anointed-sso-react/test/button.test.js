@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { AnointedSignInButton, DEFAULT_LABEL, buildStartUrl, useAnointedSignIn } from "../src/index.js";
+import { assertBuildStartUrl, assertLabelClassAndDisabled, exerciseSignIn } from "../../scripts/testAssertions.mjs";
 
 const START = "/api/auth/anointed/start";
 
@@ -19,10 +20,7 @@ test("button renders an accessible <button> with the default label and logo", ()
 
 test("button honors label, className (drops inline look) and disabled", () => {
   const html = renderToString(createElement(AnointedSignInButton, { startUrl: START, label: "Continue", className: "my-btn", disabled: true }));
-  assert.ok(html.includes(">Continue<"));
-  assert.ok(html.includes('class="my-btn"'));
-  assert.ok(!html.includes("border-radius"));
-  assert.match(html, /disabled/);
+  assertLabelClassAndDisabled(html, "Continue", "my-btn");
 });
 
 test("button and hook fail fast without startUrl", () => {
@@ -48,9 +46,7 @@ function captureHook(options) {
 test("hook signIn navigates to the start route, with and without returnTo", () => {
   const visited = [];
   const { signIn } = captureHook({ startUrl: START, navigate: (url) => visited.push(url) });
-  signIn();
-  signIn("/orders?tab=open");
-  assert.deepEqual(visited, [START, `${START}?returnTo=%2Forders%3Ftab%3Dopen`]);
+  exerciseSignIn(signIn, visited, START);
 });
 
 test("hook honors returnToParam and validates its options", () => {
@@ -64,8 +60,5 @@ test("hook honors returnToParam and validates its options", () => {
 });
 
 test("buildStartUrl keeps existing query and hash, and rejects bad input", () => {
-  assert.equal(buildStartUrl("https://api.example/start?x=1#h", "/p"), "https://api.example/start?x=1&returnTo=%2Fp#h");
-  assert.equal(buildStartUrl(START, null), START);
-  assert.throws(() => buildStartUrl(START, 5), /returnTo must be a string/);
-  assert.throws(() => buildStartUrl(START, "/p", ""), /returnToParam/);
+  assertBuildStartUrl(buildStartUrl, START);
 });
