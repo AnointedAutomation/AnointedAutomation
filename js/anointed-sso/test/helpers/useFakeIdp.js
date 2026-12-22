@@ -13,7 +13,7 @@ const CLAIMS = {
 
 /**
  * @summary    Creates an isolated fake-provider lifecycle kit for one test file.
- * @returns {{start: () => Promise<object>, close: () => Promise<void>, reset: () => void, get idp: () => object}}
+ * @returns {{start: () => Promise<object>, close: () => Promise<void>, reset: () => void}}
  */
 export function useFakeIdp() {
   let idp;
@@ -28,9 +28,6 @@ export function useFakeIdp() {
     reset() {
       idp.state.claims = { ...CLAIMS };
       idp.state.tokenError = null;
-    },
-    get idp() {
-      return idp;
     },
   };
 }
