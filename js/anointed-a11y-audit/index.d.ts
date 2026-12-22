@@ -248,18 +248,19 @@ export function parseAxeResults(json: string, sourceName: string): AxePageResult
 export function mergeAxeResults(site: SiteResult, imports: AxePageResults[]): SiteResult;
 
 /** The level of a log line: Warning or Error, never lower. */
-export type A11yLogLevel = "warning" | "error";
+export type A11yLogLevel = import("@anointedautomation/anointed-seo").SeoLogLevel;
 
 /** The sink of the kit's log lines, called before a caught failure is returned, rethrown or handled. */
-export type A11yLogger = (level: A11yLogLevel, id: string, message: string, cause?: unknown) => void;
+export type A11yLogger = import("@anointedautomation/anointed-seo").SeoLogger;
 
+/** The prefix of every log line the kit writes. */
 export const LOG_PREFIX: string;
 /** Routes the log lines of the kit to another sink. */
 export function setLogger(logger: A11yLogger): void;
 /** Puts the default console logger back. */
 export function resetLogger(): void;
-export function logError(id: string, message: string, cause?: unknown): void;
 export function logWarning(id: string, message: string, cause?: unknown): void;
+export function logError(id: string, message: string, cause?: unknown): void;
 
 export function toText(site: SiteResult): string;
 export function toMarkdown(site: SiteResult): string;

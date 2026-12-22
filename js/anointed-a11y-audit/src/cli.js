@@ -134,7 +134,7 @@ export function parseCliArgs(argv) {
   return options;
 }
 
-const OPTION_HANDLERS = {
+const OPTION_HANDLERS = Object.assign(Object.create(null), {
   "--help": flag("help"),
   "-h": flag("help"),
   "--version": flag("version"),
@@ -148,7 +148,7 @@ const OPTION_HANDLERS = {
   "--axe-results": takeItem("axePaths"),
   "--baseline": take("baselinePath"),
   "--write-baseline": take("writeBaselinePath"),
-};
+});
 
 function flag(key) {
   return (args, options, next, index) => {
