@@ -14,6 +14,7 @@ const LABELLED_INPUT_TYPES = new Set([
 
 const LANDMARK_ROLES = new Set(["banner", "complementary", "contentinfo", "form", "main", "navigation", "region", "search"]);
 const SCOPE_VALUES = new Set(["row", "col", "rowgroup", "colgroup"]);
+const FORM_CONTROL_TAGS = new Set(["input", "select", "textarea"]);
 const REFERENCE_ATTRIBUTES = ["for", "aria-labelledby", "aria-describedby", "aria-controls", "headers"];
 const HELP_WORDS = ["help", "contact", "support", "faq", "mailto:", "tel:"];
 const LIST_CHILD_TAGS = new Set(["li", "script", "template"]);
@@ -109,6 +110,11 @@ function landmarkRole(element) {
       return "";
     }
   }
+  return landmarkRoleFromTag(element);
+}
+
+/** The landmark role implied by an element's tag name, or "". */
+function landmarkRoleFromTag(element) {
   const tag = element.tagName;
   if (tag === "main") {
     return "main";
@@ -370,21 +376,33 @@ function buildIndex(document) {
     if (element.tagName === "script") {
       hasScript = true;
     }
-    const id = element.getAttribute("id");
-    if (id !== null && id.length > 0 && !byId.has(id)) {
-      byId.set(id, element);
-    }
-    if (element.tagName === "label") {
-      const target = element.getAttribute("for");
-      if (target !== null) {
-        const trimmed = target.trim();
-        if (trimmed.length > 0 && !labelsByFor.has(trimmed)) {
-          labelsByFor.set(trimmed, element);
-        }
-      }
-    }
+    indexId(byId, element);
+    indexLabel(labelsByFor, element);
   }
   return { byId, labelsByFor, hasScript };
+}
+
+/** Records one element's id in the by-id index when it is present and not yet indexed. */
+function indexId(byId, element) {
+  const id = element.getAttribute("id");
+  if (id !== null && id.length > 0 && !byId.has(id)) {
+    byId.set(id, element);
+  }
+}
+
+/** Records one label element in the for-attribute index when it names a target. */
+function indexLabel(labelsByFor, element) {
+  if (element.tagName !== "label") {
+    return;
+  }
+  const target = element.getAttribute("for");
+  if (target === null) {
+    return;
+  }
+  const trimmed = target.trim();
+  if (trimmed.length > 0 && !labelsByFor.has(trimmed)) {
+    labelsByFor.set(trimmed, element);
+  }
 }
 
 /** The index of a page, built on first use. */
@@ -470,18 +488,33 @@ function nativeName(index, element) {
     return attributeText(element, "alt");
   }
   if (tag === "input") {
-    const type = element.getAttribute("type");
-    const kind = type === null ? "text" : type.trim().toLowerCase();
-    if (kind === "image") {
-      return attributeText(element, "alt");
+    const name = nativeInputName(element);
+    if (name !== null) {
+      return name;
     }
-    if (kind === "submit" || kind === "reset" || kind === "button") {
-      return attributeText(element, "value");
-    }
+    return labelName(index, element);
   }
   if (isFormControl(element)) {
     return labelName(index, element);
   }
+  return nativeContainerName(tag, element);
+}
+
+/** The native name of an input: alt for image inputs, value for submit/reset/button, else null. */
+function nativeInputName(element) {
+  const type = element.getAttribute("type");
+  const kind = type === null ? "text" : type.trim().toLowerCase();
+  if (kind === "image") {
+    return attributeText(element, "alt");
+  }
+  if (kind === "submit" || kind === "reset" || kind === "button") {
+    return attributeText(element, "value");
+  }
+  return null;
+}
+
+/** The native name given by a container element's child, or "". */
+function nativeContainerName(tag, element) {
   if (tag === "svg") {
     return childText(element, "title");
   }
@@ -504,31 +537,10 @@ function nativeName(index, element) {
 function computedName(document, element) {
   const index = documentIndex(document);
   let dynamic = isTemplate(element);
-  const labelledBy = element.getAttribute("aria-labelledby");
-  if (labelledBy !== null && labelledBy.trim().length > 0) {
-    let missing = false;
-    const parts = [];
-    for (const id of labelledBy.split(/\s+/).filter((part) => part.length > 0)) {
-      const target = index.byId.has(id) ? index.byId.get(id) : null;
-      if (target === null) {
-        missing = true;
-        continue;
-      }
-      if (isTemplate(target)) {
-        dynamic = true;
-      }
-      const part = target.textContent();
-      if (part.length > 0) {
-        parts.push(part);
-      }
-    }
-    const named = parts.join(" ");
-    if (named.length > 0) {
-      return { name: named, dynamic };
-    }
-    if (missing && index.hasScript) {
-      dynamic = true;
-    }
+  const labelled = computedNameFromLabelledBy(index, element, dynamic);
+  dynamic = labelled.dynamic;
+  if (labelled.name !== null) {
+    return { name: labelled.name, dynamic };
   }
 
   const ariaLabel = element.getAttribute("aria-label");
@@ -561,6 +573,76 @@ function computedName(document, element) {
   return { name: "", dynamic };
 }
 
+/** Collects the usable text parts contributed by each id in an aria-labelledby list. */
+function collectLabelledByParts(index, labelledBy, dynamic) {
+  let missing = false;
+  const parts = [];
+  for (const id of labelledBy.split(/\s+/).filter((part) => part.length > 0)) {
+    const target = index.byId.has(id) ? index.byId.get(id) : null;
+    if (target === null) {
+      missing = true;
+      continue;
+    }
+    if (isTemplate(target)) {
+      dynamic = true;
+    }
+    const part = target.textContent();
+    if (part.length > 0) {
+      parts.push(part);
+    }
+  }
+  return { parts, missing, dynamic };
+}
+
+/** The name contributed by aria-labelledby, or null when it names nothing usable. */
+function computedNameFromLabelledBy(index, element, dynamic) {
+  const labelledBy = element.getAttribute("aria-labelledby");
+  if (labelledBy === null || labelledBy.trim().length === 0) {
+    return { name: null, dynamic };
+  }
+  const { parts, missing, dynamic: collectedDynamic } = collectLabelledByParts(index, labelledBy, dynamic);
+  dynamic = collectedDynamic;
+  const named = parts.join(" ");
+  if (named.length > 0) {
+    return { name: named, dynamic };
+  }
+  if (missing && index.hasScript) {
+    dynamic = true;
+  }
+  return { name: null, dynamic };
+}
+
+/** Roles allowed on an anchor that has an href. */
+const LINK_ROLES = ["link", "button", "checkbox", "menuitem", "menuitemcheckbox", "menuitemradio", "option",
+  "radio", "switch", "tab", "treeitem", "none", "presentation"];
+
+/** Roles allowed on each element that takes a fixed role set, keyed by tag name. */
+const TAG_ROLES = new Map([
+  ["button", ["button", "checkbox", "combobox", "link", "menuitem", "menuitemcheckbox", "menuitemradio", "option",
+    "radio", "slider", "switch", "tab"]],
+  ["ul", ["list", "group", "listbox", "menu", "menubar", "none", "presentation", "radiogroup", "tablist",
+    "toolbar", "tree"]],
+  ["ol", ["list", "group", "listbox", "menu", "menubar", "none", "presentation", "radiogroup", "tablist",
+    "toolbar", "tree"]],
+  ["li", ["listitem", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "radio", "tab", "treeitem",
+    "none", "presentation"]],
+  ["nav", ["navigation", "none", "presentation"]],
+  ["main", ["main"]],
+  ["header", ["banner", "group", "none", "presentation"]],
+  ["footer", ["contentinfo", "group", "none", "presentation"]],
+  ["section", ["region", "none", "presentation"]],
+  ["article", ["article", "feed", "main", "none", "presentation", "region"]],
+  ["aside", ["complementary", "feed", "note", "none", "presentation", "region", "search"]],
+  ["table", ["table", "grid", "treegrid", "none", "presentation"]],
+  ["form", ["form", "none", "presentation", "search"]],
+  ["h1", ["heading", "tab", "none", "presentation"]],
+  ["h2", ["heading", "tab", "none", "presentation"]],
+  ["h3", ["heading", "tab", "none", "presentation"]],
+  ["h4", ["heading", "tab", "none", "presentation"]],
+  ["h5", ["heading", "tab", "none", "presentation"]],
+  ["h6", ["heading", "tab", "none", "presentation"]],
+]);
+
 /** The roles an element may take, or null when the element accepts any role. */
 function allowedRoles(element) {
   const tag = element.tagName;
@@ -568,12 +650,7 @@ function allowedRoles(element) {
     if (!element.hasAttribute("href")) {
       return null;
     }
-    return ["link", "button", "checkbox", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "radio",
-      "switch", "tab", "treeitem", "none", "presentation"];
-  }
-  if (tag === "button") {
-    return ["button", "checkbox", "combobox", "link", "menuitem", "menuitemcheckbox", "menuitemradio", "option",
-      "radio", "slider", "switch", "tab"];
+    return LINK_ROLES;
   }
   if (tag === "img") {
     const alt = element.getAttribute("alt");
@@ -585,76 +662,32 @@ function allowedRoles(element) {
   if (tag === "input") {
     return inputRoles(element);
   }
-  if (tag === "ul" || tag === "ol") {
-    return ["list", "group", "listbox", "menu", "menubar", "none", "presentation", "radiogroup", "tablist",
-      "toolbar", "tree"];
-  }
-  if (tag === "li") {
-    return ["listitem", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "radio", "tab", "treeitem",
-      "none", "presentation"];
-  }
-  if (tag === "nav") {
-    return ["navigation", "none", "presentation"];
-  }
-  if (tag === "main") {
-    return ["main"];
-  }
-  if (tag === "header") {
-    return ["banner", "group", "none", "presentation"];
-  }
-  if (tag === "footer") {
-    return ["contentinfo", "group", "none", "presentation"];
-  }
-  if (tag === "section") {
-    return ["region", "none", "presentation"];
-  }
-  if (tag === "article") {
-    return ["article", "feed", "main", "none", "presentation", "region"];
-  }
-  if (tag === "aside") {
-    return ["complementary", "feed", "note", "none", "presentation", "region", "search"];
-  }
-  if (tag === "table") {
-    return ["table", "grid", "treegrid", "none", "presentation"];
-  }
-  if (tag === "form") {
-    return ["form", "none", "presentation", "search"];
-  }
-  if (headingLevel(element) > 0) {
-    return ["heading", "tab", "none", "presentation"];
-  }
-  return null;
+  return TAG_ROLES.get(tag) ?? null;
 }
+
+/** The roles a native input of each type may still take, or null when it accepts any role. */
+const INPUT_ROLES_BY_KIND = new Map([
+  ["checkbox", ["checkbox", "menuitemcheckbox", "option", "switch"]],
+  ["radio", ["menuitemradio", "radio"]],
+  ["range", ["slider"]],
+  ["number", ["spinbutton"]],
+  ["search", ["searchbox"]],
+  ["email", ["combobox", "searchbox", "spinbutton", "textbox"]],
+  ["tel", ["combobox", "searchbox", "spinbutton", "textbox"]],
+  ["url", ["combobox", "searchbox", "spinbutton", "textbox"]],
+  ["text", ["combobox", "searchbox", "spinbutton", "textbox"]],
+  ["button", ["button"]],
+  ["submit", ["button"]],
+  ["reset", ["button"]],
+  ["image", ["button"]],
+  ["hidden", ["none", "presentation"]],
+]);
 
 /** The roles a native input of a type may still take, or null when it accepts any role. */
 function inputRoles(element) {
   const type = element.getAttribute("type");
   const kind = type === null ? "text" : type.trim().toLowerCase();
-  if (kind === "checkbox") {
-    return ["checkbox", "menuitemcheckbox", "option", "switch"];
-  }
-  if (kind === "radio") {
-    return ["menuitemradio", "radio"];
-  }
-  if (kind === "range") {
-    return ["slider"];
-  }
-  if (kind === "number") {
-    return ["spinbutton"];
-  }
-  if (kind === "search") {
-    return ["searchbox"];
-  }
-  if (kind === "email" || kind === "tel" || kind === "url" || kind === "text") {
-    return ["combobox", "searchbox", "spinbutton", "textbox"];
-  }
-  if (kind === "button" || kind === "submit" || kind === "reset" || kind === "image") {
-    return ["button"];
-  }
-  if (kind === "hidden") {
-    return ["none", "presentation"];
-  }
-  return null;
+  return INPUT_ROLES_BY_KIND.get(kind) ?? null;
 }
 
 /** Tells whether a value is a token one attribute allows. */
@@ -662,6 +695,40 @@ function isAriaToken(value, name) {
   const tokens = ARIA_TOKENS.has(name) ? ARIA_TOKENS.get(name) : [];
   return tokens.some((token) => token === value.toLowerCase());
 }
+
+/** Tells whether a boolean-like value fits WAI-ARIA 1.2 for the given kind. */
+function isValidBooleanish(kind, trimmed) {
+  const lowered = trimmed.toLowerCase();
+  if (lowered === "true" || lowered === "false") {
+    return true;
+  }
+  if (kind === "tristate") {
+    return lowered === "mixed";
+  }
+  if (kind === "boolean-undefined") {
+    return lowered === "undefined";
+  }
+  return false;
+}
+
+/** Validators for each WAI-ARIA 1.2 value shape: (trimmed, name, document) => boolean. */
+const ARIA_VALUE_VALIDATORS = new Map([
+  ["boolean", (trimmed, name, document) => isValidBooleanish("boolean", trimmed)],
+  ["tristate", (trimmed, name, document) => isValidBooleanish("tristate", trimmed)],
+  ["boolean-undefined", (trimmed, name, document) => isValidBooleanish("boolean-undefined", trimmed)],
+  ["id-reference", (trimmed, name, document) => !trimmed.includes(" ") && document.getElementById(trimmed) !== null],
+  ["id-reference-list", (trimmed, name, document) => {
+    const ids = trimmed.split(/\s+/).filter((id) => id.length > 0);
+    return ids.length > 0 && ids.every((id) => document.getElementById(id) !== null);
+  }],
+  ["integer", (trimmed) => /^[+-]?\d+$/.test(trimmed)],
+  ["number", (trimmed) => /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(trimmed)],
+  ["token", (trimmed, name) => isAriaToken(trimmed, name)],
+  ["token-list", (trimmed, name, document) => {
+    const parts = trimmed.split(/\s+/).filter((part) => part.length > 0);
+    return parts.length > 0 && parts.every((part) => isAriaToken(part, name));
+  }],
+]);
 
 /** Tells whether a value fits the shape WAI-ARIA 1.2 gives the attribute. */
 function isValidAriaValue(kind, name, value, document) {
@@ -672,40 +739,11 @@ function isValidAriaValue(kind, name, value, document) {
   if (trimmed.length === 0) {
     return false;
   }
-  if (kind === "boolean" || kind === "tristate" || kind === "boolean-undefined") {
-    const lowered = trimmed.toLowerCase();
-    if (lowered === "true" || lowered === "false") {
-      return true;
-    }
-    if (kind === "tristate") {
-      return lowered === "mixed";
-    }
-    if (kind === "boolean-undefined") {
-      return lowered === "undefined";
-    }
+  const validate = ARIA_VALUE_VALIDATORS.get(kind);
+  if (validate === undefined) {
     return false;
   }
-  if (kind === "id-reference") {
-    return !trimmed.includes(" ") && document.getElementById(trimmed) !== null;
-  }
-  if (kind === "id-reference-list") {
-    const ids = trimmed.split(/\s+/).filter((id) => id.length > 0);
-    return ids.length > 0 && ids.every((id) => document.getElementById(id) !== null);
-  }
-  if (kind === "integer") {
-    return /^[+-]?\d+$/.test(trimmed);
-  }
-  if (kind === "number") {
-    return /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(trimmed);
-  }
-  if (kind === "token") {
-    return isAriaToken(trimmed, name);
-  }
-  if (kind === "token-list") {
-    const parts = trimmed.split(/\s+/).filter((part) => part.length > 0);
-    return parts.length > 0 && parts.every((part) => isAriaToken(part, name));
-  }
-  return false;
+  return validate(trimmed, name, document);
 }
 
 /** Tells whether an autocomplete value is on, off or an HTML autofill token sequence. */
@@ -718,13 +756,7 @@ function isAutocompleteValid(value) {
   if (parts.length === 0) {
     return false;
   }
-  let index = 0;
-  if (parts[index].startsWith("section-") && parts[index].length > "section-".length) {
-    index++;
-  }
-  if (index < parts.length && (parts[index] === "shipping" || parts[index] === "billing")) {
-    index++;
-  }
+  let index = skipAutocompletePrefix(parts, 0);
   if (index < parts.length && CONTACT_TOKENS.has(parts[index])) {
     if (index + 1 >= parts.length || !CONTACT_FIELD_NAMES.has(parts[index + 1])) {
       return false;
@@ -759,19 +791,10 @@ function isReachable(element) {
     if (/^[+-]?\d+$/.test(trimmed) && Number.parseInt(trimmed, 10) < 0) {
       return false;
     }
-  } else {
-    const tag = element.tagName;
-    let focusable = tag === "button" || tag === "input" || tag === "select" || tag === "textarea"
-      || tag === "summary";
-    if (tag === "a" || tag === "area") {
-      focusable = element.hasAttribute("href");
-    }
-    if (!focusable) {
-      return false;
-    }
+  } else if (!isKeyboardFocusable(element)) {
+    return false;
   }
-  const type = element.getAttribute("type");
-  if (type !== null && element.tagName === "input" && type.trim().toLowerCase() === "hidden") {
+  if (isHiddenInput(element)) {
     return false;
   }
   return true;
@@ -1008,21 +1031,42 @@ function isLanguageTag(value) {
   return parts[0].length === 2 || parts[0].length === 3;
 }
 
-/** Tells whether a cell is a target a person must hit. */
-function isTarget(element) {
+/** Tells whether a link or an area is a target a person must hit. */
+function isLinkTarget(element) {
   const tag = element.tagName;
-  if ((tag === "a" || tag === "area") && element.hasAttribute("href")) {
-    return true;
-  }
-  if (tag === "button" || tag === "select" || tag === "textarea" || tag === "summary") {
-    return true;
-  }
-  if (tag === "input") {
-    const type = element.getAttribute("type");
-    return type === null || type.trim().toLowerCase() !== "hidden";
-  }
+  return (tag === "a" || tag === "area") && element.hasAttribute("href");
+}
+
+/** Tells whether an element is a plain target control. */
+function isPlainTarget(element) {
+  const tag = element.tagName;
+  return tag === "button" || tag === "select" || tag === "textarea" || tag === "summary";
+}
+
+/** Tells whether an input is a target: every type except hidden. */
+function isInputTarget(element) {
+  const type = element.getAttribute("type");
+  return type === null || type.trim().toLowerCase() !== "hidden";
+}
+
+/** Tells whether a role makes an element a target. */
+function isRoleTarget(element) {
   const role = element.getAttribute("role");
   return role !== null && ["button", "link"].includes(role.trim().toLowerCase());
+}
+
+/** Tells whether a cell is a target a person must hit. */
+function isTarget(element) {
+  if (isLinkTarget(element)) {
+    return true;
+  }
+  if (isPlainTarget(element)) {
+    return true;
+  }
+  if (element.tagName === "input") {
+    return isInputTarget(element);
+  }
+  return isRoleTarget(element);
 }
 
 /** One page rule: its metadata and the check over one parsed page. */
@@ -1051,6 +1095,235 @@ class PageRule {
 /** Builds a page rule. */
 function pageRule(metadata, check) {
   return new PageRule(metadata, check);
+}
+
+/** Tells whether a rule-checking loop should skip an element: hidden or without a role. */
+function auditSkip(element) {
+  return isHidden(element) || roleOf(element).length === 0;
+}
+
+/** Tells whether a checkbox role on an input already states its state through its type. */
+function checkboxNeedsNoAriaChecked(element) {
+  return element.tagName === "input"
+    && (element.getAttribute("type") ?? "").trim().toLowerCase() === "checkbox";
+}
+
+/** Checks every aria attribute of every visible element and reports the ones a predicate flags. */
+function findBadAriaAttributes(document, context, ruleValue, isBad, messageFor) {
+  const findings = [];
+  for (const element of document.allElements) {
+    if (isHidden(element)) {
+      continue;
+    }
+    for (const attribute of element.attributes) {
+      const name = attribute.name.toLowerCase();
+      if (!name.startsWith("aria-") || !isBad(name, attribute, document)) {
+        continue;
+      }
+      findings.push(finding(ruleValue, A11yStatus.Failed, context, element, messageFor(name, attribute)));
+    }
+  }
+  return findings;
+}
+
+/** Tells whether an element should be skipped when counting focusable targets. */
+function isNotFocusableOrHidden(element) {
+  return !isFocusable(element) || isHidden(element);
+}
+
+/** Tells whether an element links to an id or name that exists on this page. */
+function linksToPageTarget(element, document) {
+  const href = element.getAttribute("href");
+  if (href === null) {
+    return false;
+  }
+  const target = href.trim();
+  return target.length > 1 && target.startsWith("#") && hasIdOrName(document, target.slice(1));
+}
+
+/** Tells whether a page exposes a main landmark, visible or not. */
+function pageHasMainLandmark(document) {
+  return document.allElements.some((element) => !isHidden(element) && landmarkRole(element) === "main");
+}
+
+/** Tells whether a meta element names the viewport. */
+function isViewportMeta(meta) {
+  return (meta.getAttribute("name") ?? "").trim().toLowerCase() === "viewport";
+}
+
+/** Tells whether user-scalable=no or 0 blocks zoom. */
+function userScalableBlocksZoom(value) {
+  const lowered = value.toLowerCase();
+  return lowered === "no" || lowered === "0";
+}
+
+/** Tells whether maximum-scale caps zoom below the 2 WCAG requires. */
+function maximumScaleTooSmall(value) {
+  const scale = Number.parseFloat(value);
+  if (Number.isNaN(scale)) {
+    return false;
+  }
+  return scale < SMALLEST_MAXIMUM_SCALE;
+}
+
+/** Builds the viewport finding for one attribute pair, or null when there is none. */
+function viewportFinding(meta, context, key, value) {
+  if (key === "user-scalable") {
+    if (!userScalableBlocksZoom(value)) {
+      return null;
+    }
+    return finding(metaViewport, A11yStatus.Failed, context, meta,
+      `The viewport tag blocks zoom with user-scalable=${value}, so a person who needs larger text cannot enlarge it. Remove user-scalable.`);
+  }
+  if (key !== "maximum-scale") {
+    return null;
+  }
+  if (!maximumScaleTooSmall(value)) {
+    return null;
+  }
+  return finding(metaViewport, A11yStatus.Failed, context, meta,
+    `The viewport tag caps zoom at maximum-scale=${value}, below the 2 WCAG requires. Remove maximum-scale or raise it to 2 or more.`);
+}
+
+/** Tells whether an element has no visible text of its own. */
+function isOwnTextEmpty(element) {
+  return element.ownText.trim() === "";
+}
+
+/** Tells whether an element carries no reportable text: hidden or a non-text tag. */
+function isNonTextElement(element) {
+  return isHidden(element) || ["script", "style", "title", "head", "noscript"].includes(element.tagName);
+}
+
+/** Tells whether an anchor links to a spot on this same page. */
+function isAnchorToPage(element) {
+  if (element.tagName !== "a") {
+    return false;
+  }
+  const href = element.getAttribute("href");
+  return href !== null && href.trim().length > 1 && href.trim().startsWith("#");
+}
+
+/** Tells whether the text of an element sits outside every landmark. */
+function textOutsideLandmarks(element) {
+  let current = element;
+  while (current !== null) {
+    if (current.tagName === "body" || current.tagName === "html") {
+      return true;
+    }
+    if (landmarkRole(current) !== "") {
+      return false;
+    }
+    current = current.parent;
+  }
+  return false;
+}
+
+/** The dedup key of one form control: its autocomplete value, else its accessible name. */
+function controlKey(document, element) {
+  const autocomplete = element.getAttribute("autocomplete");
+  if (autocomplete !== null && autocomplete.trim().length > 0) {
+    return autocomplete.trim().toLowerCase();
+  }
+  return accessibleName(document, element).toLowerCase();
+}
+
+/** Skips an optional "section-" prefix token and an optional "shipping"/"billing" token. */
+function skipAutocompletePrefix(parts, index) {
+  if (parts[index].startsWith("section-") && parts[index].length > "section-".length) {
+    index++;
+  }
+  if (index < parts.length && (parts[index] === "shipping" || parts[index] === "billing")) {
+    index++;
+  }
+  return index;
+}
+
+/** Tells whether an element is keyboard-focusable when it has no explicit tabindex. */
+function isKeyboardFocusable(element) {
+  const tag = element.tagName;
+  let focusable = tag === "button" || tag === "input" || tag === "select" || tag === "textarea"
+    || tag === "summary";
+  if (tag === "a" || tag === "area") {
+    focusable = element.hasAttribute("href");
+  }
+  return focusable;
+}
+
+/** Tells whether an input is a hidden input, which is never reachable by keyboard. */
+function isHiddenInput(element) {
+  const type = element.getAttribute("type");
+  return type !== null && element.tagName === "input" && type.trim().toLowerCase() === "hidden";
+}
+
+/** Builds the target-size finding for one element, or undefined when it passes. */
+function targetSizeFinding(element, context) {
+  const style = element.getAttribute("style");
+  const width = styleValue(style, "width");
+  const height = styleValue(style, "height");
+  const widthPixels = pixelValue(width);
+  const heightPixels = pixelValue(height);
+  if (widthPixels !== null && widthPixels < SMALLEST_TARGET) {
+    return finding(targetSize, A11yStatus.Failed, context, element,
+      `This target is ${widthPixels} pixels wide, below the 24 WCAG requires. Make it at least 24 by 24 pixels.`);
+  }
+  if (heightPixels !== null && heightPixels < SMALLEST_TARGET) {
+    return finding(targetSize, A11yStatus.Failed, context, element,
+      `This target is ${heightPixels} pixels tall, below the 24 WCAG requires. Make it at least 24 by 24 pixels.`);
+  }
+  if (hasOtherUnit(width) || hasOtherUnit(height)) {
+    return finding(targetSize, A11yStatus.NeedsReview, context, element,
+      "This target is sized in a unit HTML cannot measure here. Check that it is at least 24 by 24 CSS pixels once the stylesheet applies.");
+  }
+  if (widthPixels !== null || heightPixels !== null) {
+    return undefined;
+  }
+  if (hasAdjacentLinksWithoutSize(element.parent)) {
+    return finding(targetSize, A11yStatus.NeedsReview, context, element,
+      "This link sits in a row of links with no inline size. Check that each one is at least 24 by 24 CSS pixels.");
+  }
+  return undefined;
+}
+
+/** Tells whether a parent holds an adjacent row of links with no inline size. */
+function hasAdjacentLinksWithoutSize(parent) {
+  if (parent === null || !["li", "ul", "ol", "menu"].includes(parent.tagName)) {
+    return false;
+  }
+  const links = subtree(parent).filter((entry) => entry.tagName === "a" && entry.hasAttribute("href")).length;
+  return links >= ADJACENT_LINK_COUNT;
+}
+
+/** Splits a table's cells into rows, in document order. */
+function tableRows(table) {
+  const rows = [];
+  let current = [];
+  for (const element of subtree(table)) {
+    if (element.tagName === "tr") {
+      if (current.length > 0) {
+        rows.push(current);
+      }
+      current = [];
+    } else if (element.tagName === "td" || element.tagName === "th") {
+      current.push(element);
+    }
+  }
+  if (current.length > 0) {
+    rows.push(current);
+  }
+  return rows;
+}
+
+/** Tells whether a header cell has a data cell in its row or its column. */
+function headerCellHasDataCell(rows, r, c) {
+  for (let rr = 0; rr < rows.length; rr++) {
+    for (let cc = 0; cc < rows[rr].length; cc++) {
+      if (rows[rr][cc].tagName === "td" && (rr === r || cc === c)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /** Every page rule of the kit, sorted by id. */
@@ -1122,20 +1395,14 @@ export const pageRules = Object.freeze([
   pageRule(ariaRequiredAttr, (document, context) => {
     const findings = [];
     for (const element of document.allElements) {
-      if (isHidden(element)) {
+      if (auditSkip(element)) {
         continue;
       }
       const role = roleOf(element);
-      if (role.length === 0) {
+      if (role === "checkbox" && checkboxNeedsNoAriaChecked(element)) {
         continue;
       }
-      if (role === "checkbox" && element.tagName === "input") {
-        const type = element.getAttribute("type");
-        if (type !== null && type.trim().toLowerCase() === "checkbox") {
-          continue;
-        }
-      }
-      const required = ARIA_REQUIRED.has(role) ? ARIA_REQUIRED.get(role) : [];
+      const required = ARIA_REQUIRED.get(role) ?? [];
       for (const name of required) {
         if (element.hasAttribute(name)) {
           continue;
@@ -1147,45 +1414,16 @@ export const pageRules = Object.freeze([
     return findings;
   }),
 
-  pageRule(ariaValidAttr, (document, context) => {
-    const findings = [];
-    for (const element of document.allElements) {
-      if (isHidden(element)) {
-        continue;
-      }
-      for (const attribute of element.attributes) {
-        const name = attribute.name.toLowerCase();
-        if (!name.startsWith("aria-") || ARIA_KINDS.has(name)) {
-          continue;
-        }
-        findings.push(finding(ariaValidAttr, A11yStatus.Failed, context, element,
-          `The attribute "${name}" is not a WAI-ARIA 1.2 attribute, so a screen reader ignores it. Remove it or use the real name.`));
-      }
-    }
-    return findings;
-  }),
+  pageRule(ariaValidAttr, (document, context) => findBadAriaAttributes(
+    document, context, ariaValidAttr,
+    (name) => !ARIA_KINDS.has(name),
+    (name) => `The attribute "${name}" is not a WAI-ARIA 1.2 attribute, so a screen reader ignores it. Remove it or use the real name.`)),
 
-  pageRule(ariaValidAttrValue, (document, context) => {
-    const findings = [];
-    for (const element of document.allElements) {
-      if (isHidden(element)) {
-        continue;
-      }
-      for (const attribute of element.attributes) {
-        const name = attribute.name.toLowerCase();
-        if (!name.startsWith("aria-") || !ARIA_KINDS.has(name)) {
-          continue;
-        }
-        const value = attribute.value;
-        if (isValidAriaValue(ARIA_KINDS.get(name), name, value, document)) {
-          continue;
-        }
-        findings.push(finding(ariaValidAttrValue, A11yStatus.Failed, context, element,
-          `The value "${value.trim()}" is not allowed for ${name}. A screen reader misreads the element, so use a value its type allows.`));
-      }
-    }
-    return findings;
-  }),
+  pageRule(ariaValidAttrValue, (document, context) => findBadAriaAttributes(
+    document, context, ariaValidAttrValue,
+    (name, attribute, page) => ARIA_KINDS.has(name)
+      && !isValidAriaValue(ARIA_KINDS.get(name), name, attribute.value, page),
+    (name, attribute) => `The value "${attribute.value.trim()}" is not allowed for ${name}. A screen reader misreads the element, so use a value its type allows.`)),
 
   pageRule(autocompleteValid, (document, context) => document.allElements
     .filter((element) => (element.tagName === "input" || element.tagName === "select" || element.tagName === "textarea")
@@ -1212,7 +1450,7 @@ export const pageRules = Object.freeze([
   pageRule(bypass, (document, context) => {
     let focusable = 0;
     for (const element of document.allElements) {
-      if (!isFocusable(element) || isHidden(element)) {
+      if (isNotFocusableOrHidden(element)) {
         continue;
       }
       if (landmarkRole(element) === "main") {
@@ -1222,17 +1460,11 @@ export const pageRules = Object.freeze([
       if (focusable > FOCUSABLE_SEARCH_LIMIT) {
         break;
       }
-      const href = element.getAttribute("href");
-      if (href === null) {
-        continue;
-      }
-      const target = href.trim();
-      if (target.length > 1 && target.startsWith("#") && hasIdOrName(document, target.slice(1))) {
+      if (linksToPageTarget(element, document)) {
         return [];
       }
     }
-    const hasMain = document.allElements.some((element) => !isHidden(element) && landmarkRole(element) === "main");
-    if (hasMain) {
+    if (pageHasMainLandmark(document)) {
       return [];
     }
     return [finding(bypass, A11yStatus.Failed, context, bodyOrRoot(document),
@@ -1514,7 +1746,7 @@ export const pageRules = Object.freeze([
   pageRule(metaViewport, (document, context) => {
     const findings = [];
     for (const meta of elements(document, "meta")) {
-      if ((meta.getAttribute("name") ?? "").trim().toLowerCase() !== "viewport") {
+      if (!isViewportMeta(meta)) {
         continue;
       }
       const content = meta.getAttribute("content");
@@ -1526,25 +1758,9 @@ export const pageRules = Object.freeze([
         if (pair.length < 2) {
           continue;
         }
-        const key = pair[0].trim().toLowerCase();
-        const value = pair[1].trim();
-        if (key === "user-scalable") {
-          if (value.toLowerCase() === "no" || value === "0") {
-            findings.push(finding(metaViewport, A11yStatus.Failed, context, meta,
-              `The viewport tag blocks zoom with user-scalable=${value}, so a person who needs larger text cannot enlarge it. Remove user-scalable.`));
-          }
-          continue;
-        }
-        if (key !== "maximum-scale") {
-          continue;
-        }
-        const scale = Number.parseFloat(value);
-        if (Number.isNaN(scale)) {
-          continue;
-        }
-        if (scale < SMALLEST_MAXIMUM_SCALE) {
-          findings.push(finding(metaViewport, A11yStatus.Failed, context, meta,
-            `The viewport tag caps zoom at maximum-scale=${value}, below the 2 WCAG requires. Remove maximum-scale or raise it to 2 or more.`));
+        const issue = viewportFinding(meta, context, pair[0].trim().toLowerCase(), pair[1].trim());
+        if (issue !== null) {
+          findings.push(issue);
         }
       }
     }
@@ -1598,30 +1814,16 @@ export const pageRules = Object.freeze([
 
   pageRule(region, (document, context) => {
     for (const element of document.allElements) {
-      if (element.ownText.trim() === "") {
+      if (isOwnTextEmpty(element)) {
         continue;
       }
-      if (isHidden(element) || ["script", "style", "title", "head", "noscript"].includes(element.tagName)) {
+      if (isNonTextElement(element)) {
         continue;
       }
-      const href = element.tagName === "a" ? element.getAttribute("href") : null;
-      if (href !== null && href.trim().length > 1 && href.trim().startsWith("#")) {
+      if (isAnchorToPage(element)) {
         continue;
       }
-      let current = element;
-      let outside = false;
-      while (current !== null) {
-        if (current.tagName === "body" || current.tagName === "html") {
-          outside = true;
-          break;
-        }
-        if (landmarkRole(current) !== "") {
-          outside = false;
-          break;
-        }
-        current = current.parent;
-      }
-      if (!outside) {
+      if (!textOutsideLandmarks(element)) {
         continue;
       }
       return [finding(region, A11yStatus.NeedsReview, context, element,
@@ -1635,21 +1837,18 @@ export const pageRules = Object.freeze([
     for (const form of elements(document, "form")) {
       const seen = new Set();
       for (const element of subtree(form)) {
-        if (!["input", "select", "textarea"].includes(element.tagName)) {
+        if (!FORM_CONTROL_TAGS.has(element.tagName)) {
           continue;
         }
-        const autocomplete = element.getAttribute("autocomplete");
-        const key = autocomplete !== null && autocomplete.trim().length > 0
-          ? autocomplete.trim().toLowerCase()
-          : accessibleName(document, element).toLowerCase();
-        if (key.length === 0 || !seen.has(key)) {
-          if (key.length > 0) {
-            seen.add(key);
-          }
+        const key = controlKey(document, element);
+        if (key.length > 0 && seen.has(key)) {
+          findings.push(finding(redundantEntry, A11yStatus.NeedsReview, context, element,
+            `This form asks for "${key}" a second time. Check that a person does not have to type it again, or fill it in for them.`));
           continue;
         }
-        findings.push(finding(redundantEntry, A11yStatus.NeedsReview, context, element,
-          `This form asks for "${key}" a second time. Check that a person does not have to type it again, or fill it in for them.`));
+        if (key.length > 0) {
+          seen.add(key);
+        }
       }
     }
     return findings;
@@ -1714,37 +1913,9 @@ export const pageRules = Object.freeze([
       if (!isTarget(element) || isHidden(element)) {
         continue;
       }
-      const style = element.getAttribute("style");
-      const width = styleValue(style, "width");
-      const height = styleValue(style, "height");
-      const widthPixels = pixelValue(width);
-      const heightPixels = pixelValue(height);
-      if (widthPixels !== null && widthPixels < SMALLEST_TARGET) {
-        findings.push(finding(targetSize, A11yStatus.Failed, context, element,
-          `This target is ${widthPixels} pixels wide, below the 24 WCAG requires. Make it at least 24 by 24 pixels.`));
-        continue;
-      }
-      if (heightPixels !== null && heightPixels < SMALLEST_TARGET) {
-        findings.push(finding(targetSize, A11yStatus.Failed, context, element,
-          `This target is ${heightPixels} pixels tall, below the 24 WCAG requires. Make it at least 24 by 24 pixels.`));
-        continue;
-      }
-      if (hasOtherUnit(width) || hasOtherUnit(height)) {
-        findings.push(finding(targetSize, A11yStatus.NeedsReview, context, element,
-          "This target is sized in a unit HTML cannot measure here. Check that it is at least 24 by 24 CSS pixels once the stylesheet applies."));
-        continue;
-      }
-      if (widthPixels !== null || heightPixels !== null) {
-        continue;
-      }
-      const parent = element.parent;
-      if (parent === null || !["li", "ul", "ol", "menu"].includes(parent.tagName)) {
-        continue;
-      }
-      const links = subtree(parent).filter((entry) => entry.tagName === "a" && entry.hasAttribute("href")).length;
-      if (links >= ADJACENT_LINK_COUNT) {
-        findings.push(finding(targetSize, A11yStatus.NeedsReview, context, element,
-          "This link sits in a row of links with no inline size. Check that each one is at least 24 by 24 CSS pixels."));
+      const result = targetSizeFinding(element, context);
+      if (result !== undefined) {
+        findings.push(result);
       }
     }
     return findings;
@@ -1779,35 +1950,13 @@ export const pageRules = Object.freeze([
   pageRule(thHasDataCells, (document, context) => {
     const findings = [];
     for (const table of elements(document, "table")) {
-      const rows = [];
-      let current = [];
-      for (const element of subtree(table)) {
-        if (element.tagName === "tr") {
-          if (current.length > 0) {
-            rows.push(current);
-          }
-          current = [];
-        } else if (element.tagName === "td" || element.tagName === "th") {
-          current.push(element);
-        }
-      }
-      if (current.length > 0) {
-        rows.push(current);
-      }
+      const rows = tableRows(table);
       for (let r = 0; r < rows.length; r++) {
         for (let c = 0; c < rows[r].length; c++) {
           if (rows[r][c].tagName !== "th") {
             continue;
           }
-          let hasData = false;
-          for (let rr = 0; rr < rows.length; rr++) {
-            for (let cc = 0; cc < rows[rr].length; cc++) {
-              if (rows[rr][cc].tagName === "td" && (rr === r || cc === c)) {
-                hasData = true;
-              }
-            }
-          }
-          if (!hasData) {
+          if (!headerCellHasDataCell(rows, r, c)) {
             findings.push(finding(thHasDataCells, A11yStatus.Failed, context, rows[r][c],
               "This header cell has no data cell in its row or its column, so a screen reader reads a header that heads nothing."));
           }
