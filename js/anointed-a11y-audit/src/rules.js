@@ -1279,9 +1279,6 @@ export const pageRules = Object.freeze([
         continue;
       }
       const role = roleOf(element);
-      if (role.length === 0) {
-        continue;
-      }
       if (role === "checkbox" && checkboxNeedsNoAriaChecked(element)) {
         continue;
       }
