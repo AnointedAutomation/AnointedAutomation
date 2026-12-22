@@ -756,13 +756,7 @@ function isAutocompleteValid(value) {
   if (parts.length === 0) {
     return false;
   }
-  let index = 0;
-  if (parts[index].startsWith("section-") && parts[index].length > "section-".length) {
-    index++;
-  }
-  if (index < parts.length && (parts[index] === "shipping" || parts[index] === "billing")) {
-    index++;
-  }
+  let index = skipAutocompletePrefix(parts, 0);
   if (index < parts.length && CONTACT_TOKENS.has(parts[index])) {
     if (index + 1 >= parts.length || !CONTACT_FIELD_NAMES.has(parts[index + 1])) {
       return false;
@@ -797,19 +791,10 @@ function isReachable(element) {
     if (/^[+-]?\d+$/.test(trimmed) && Number.parseInt(trimmed, 10) < 0) {
       return false;
     }
-  } else {
-    const tag = element.tagName;
-    let focusable = tag === "button" || tag === "input" || tag === "select" || tag === "textarea"
-      || tag === "summary";
-    if (tag === "a" || tag === "area") {
-      focusable = element.hasAttribute("href");
-    }
-    if (!focusable) {
-      return false;
-    }
+  } else if (!isKeyboardFocusable(element)) {
+    return false;
   }
-  const type = element.getAttribute("type");
-  if (type !== null && element.tagName === "input" && type.trim().toLowerCase() === "hidden") {
+  if (isHiddenInput(element)) {
     return false;
   }
   return true;
@@ -1241,6 +1226,104 @@ function controlKey(document, element) {
     return autocomplete.trim().toLowerCase();
   }
   return accessibleName(document, element).toLowerCase();
+}
+
+/** Skips an optional "section-" prefix token and an optional "shipping"/"billing" token. */
+function skipAutocompletePrefix(parts, index) {
+  if (parts[index].startsWith("section-") && parts[index].length > "section-".length) {
+    index++;
+  }
+  if (index < parts.length && (parts[index] === "shipping" || parts[index] === "billing")) {
+    index++;
+  }
+  return index;
+}
+
+/** Tells whether an element is keyboard-focusable when it has no explicit tabindex. */
+function isKeyboardFocusable(element) {
+  const tag = element.tagName;
+  let focusable = tag === "button" || tag === "input" || tag === "select" || tag === "textarea"
+    || tag === "summary";
+  if (tag === "a" || tag === "area") {
+    focusable = element.hasAttribute("href");
+  }
+  return focusable;
+}
+
+/** Tells whether an input is a hidden input, which is never reachable by keyboard. */
+function isHiddenInput(element) {
+  const type = element.getAttribute("type");
+  return type !== null && element.tagName === "input" && type.trim().toLowerCase() === "hidden";
+}
+
+/** Builds the target-size finding for one element, or undefined when it passes. */
+function targetSizeFinding(element, context) {
+  const style = element.getAttribute("style");
+  const width = styleValue(style, "width");
+  const height = styleValue(style, "height");
+  const widthPixels = pixelValue(width);
+  const heightPixels = pixelValue(height);
+  if (widthPixels !== null && widthPixels < SMALLEST_TARGET) {
+    return finding(targetSize, A11yStatus.Failed, context, element,
+      `This target is ${widthPixels} pixels wide, below the 24 WCAG requires. Make it at least 24 by 24 pixels.`);
+  }
+  if (heightPixels !== null && heightPixels < SMALLEST_TARGET) {
+    return finding(targetSize, A11yStatus.Failed, context, element,
+      `This target is ${heightPixels} pixels tall, below the 24 WCAG requires. Make it at least 24 by 24 pixels.`);
+  }
+  if (hasOtherUnit(width) || hasOtherUnit(height)) {
+    return finding(targetSize, A11yStatus.NeedsReview, context, element,
+      "This target is sized in a unit HTML cannot measure here. Check that it is at least 24 by 24 CSS pixels once the stylesheet applies.");
+  }
+  if (widthPixels !== null || heightPixels !== null) {
+    return undefined;
+  }
+  if (hasAdjacentLinksWithoutSize(element.parent)) {
+    return finding(targetSize, A11yStatus.NeedsReview, context, element,
+      "This link sits in a row of links with no inline size. Check that each one is at least 24 by 24 CSS pixels.");
+  }
+  return undefined;
+}
+
+/** Tells whether a parent holds an adjacent row of links with no inline size. */
+function hasAdjacentLinksWithoutSize(parent) {
+  if (parent === null || !["li", "ul", "ol", "menu"].includes(parent.tagName)) {
+    return false;
+  }
+  const links = subtree(parent).filter((entry) => entry.tagName === "a" && entry.hasAttribute("href")).length;
+  return links >= ADJACENT_LINK_COUNT;
+}
+
+/** Splits a table's cells into rows, in document order. */
+function tableRows(table) {
+  const rows = [];
+  let current = [];
+  for (const element of subtree(table)) {
+    if (element.tagName === "tr") {
+      if (current.length > 0) {
+        rows.push(current);
+      }
+      current = [];
+    } else if (element.tagName === "td" || element.tagName === "th") {
+      current.push(element);
+    }
+  }
+  if (current.length > 0) {
+    rows.push(current);
+  }
+  return rows;
+}
+
+/** Tells whether a header cell has a data cell in its row or its column. */
+function headerCellHasDataCell(rows, r, c) {
+  for (let rr = 0; rr < rows.length; rr++) {
+    for (let cc = 0; cc < rows[rr].length; cc++) {
+      if (rows[rr][cc].tagName === "td" && (rr === r || cc === c)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /** Every page rule of the kit, sorted by id. */
@@ -1830,37 +1913,9 @@ export const pageRules = Object.freeze([
       if (!isTarget(element) || isHidden(element)) {
         continue;
       }
-      const style = element.getAttribute("style");
-      const width = styleValue(style, "width");
-      const height = styleValue(style, "height");
-      const widthPixels = pixelValue(width);
-      const heightPixels = pixelValue(height);
-      if (widthPixels !== null && widthPixels < SMALLEST_TARGET) {
-        findings.push(finding(targetSize, A11yStatus.Failed, context, element,
-          `This target is ${widthPixels} pixels wide, below the 24 WCAG requires. Make it at least 24 by 24 pixels.`));
-        continue;
-      }
-      if (heightPixels !== null && heightPixels < SMALLEST_TARGET) {
-        findings.push(finding(targetSize, A11yStatus.Failed, context, element,
-          `This target is ${heightPixels} pixels tall, below the 24 WCAG requires. Make it at least 24 by 24 pixels.`));
-        continue;
-      }
-      if (hasOtherUnit(width) || hasOtherUnit(height)) {
-        findings.push(finding(targetSize, A11yStatus.NeedsReview, context, element,
-          "This target is sized in a unit HTML cannot measure here. Check that it is at least 24 by 24 CSS pixels once the stylesheet applies."));
-        continue;
-      }
-      if (widthPixels !== null || heightPixels !== null) {
-        continue;
-      }
-      const parent = element.parent;
-      if (parent === null || !["li", "ul", "ol", "menu"].includes(parent.tagName)) {
-        continue;
-      }
-      const links = subtree(parent).filter((entry) => entry.tagName === "a" && entry.hasAttribute("href")).length;
-      if (links >= ADJACENT_LINK_COUNT) {
-        findings.push(finding(targetSize, A11yStatus.NeedsReview, context, element,
-          "This link sits in a row of links with no inline size. Check that each one is at least 24 by 24 CSS pixels."));
+      const result = targetSizeFinding(element, context);
+      if (result !== undefined) {
+        findings.push(result);
       }
     }
     return findings;
@@ -1895,35 +1950,13 @@ export const pageRules = Object.freeze([
   pageRule(thHasDataCells, (document, context) => {
     const findings = [];
     for (const table of elements(document, "table")) {
-      const rows = [];
-      let current = [];
-      for (const element of subtree(table)) {
-        if (element.tagName === "tr") {
-          if (current.length > 0) {
-            rows.push(current);
-          }
-          current = [];
-        } else if (element.tagName === "td" || element.tagName === "th") {
-          current.push(element);
-        }
-      }
-      if (current.length > 0) {
-        rows.push(current);
-      }
+      const rows = tableRows(table);
       for (let r = 0; r < rows.length; r++) {
         for (let c = 0; c < rows[r].length; c++) {
           if (rows[r][c].tagName !== "th") {
             continue;
           }
-          let hasData = false;
-          for (let rr = 0; rr < rows.length; rr++) {
-            for (let cc = 0; cc < rows[rr].length; cc++) {
-              if (rows[rr][cc].tagName === "td" && (rr === r || cc === c)) {
-                hasData = true;
-              }
-            }
-          }
-          if (!hasData) {
+          if (!headerCellHasDataCell(rows, r, c)) {
             findings.push(finding(thHasDataCells, A11yStatus.Failed, context, rows[r][c],
               "This header cell has no data cell in its row or its column, so a screen reader reads a header that heads nothing."));
           }
