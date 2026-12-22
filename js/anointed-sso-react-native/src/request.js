@@ -148,8 +148,7 @@ export function createSignInRequest(options) {
 
   const { callbackUrl, returnBase } = resolveCallback(callback);
 
-  const state = options.state === undefined ? randomState(options.randomBytes) : options.state;
-  if (typeof state !== "string" || state === "") throw configError("state must not be empty");
+  const state = resolveState(options);
 
   const returnTo = returnBase + (returnBase.includes("?") ? "&" : "?") + STATE_ITEM + "=" + encodeURIComponent(state);
   const startUrl = attachReturnTo(start, returnTo);
@@ -174,28 +173,44 @@ export function createSignInRequest(options) {
 }
 
 /**
+ * @summary    Resolve the sign-in state: generate one when unset, otherwise validate the given state.
+ * @param {object} options  The createSignInRequest options.
+ * @returns {string}
+ * @throws {AnointedSignInError} config, when the state is unusable
+ */
+function resolveState(options) {
+  if (options.state === undefined) return randomState(options.randomBytes);
+  if (typeof options.state !== "string" || options.state === "") throw configError("state must not be empty");
+  return options.state;
+}
+
+/**
  * @summary    Resolve a callback into its callback URL and the base used for `returnTo`.
  * @param {object} callback  From httpsCallback(...) or schemeCallback(...).
  * @returns {{callbackUrl: string, returnBase: string}}
  * @throws {AnointedSignInError} config, when the callback is unusable
  */
 function resolveCallback(callback) {
-  if (callback.kind === "https") {
-    const { host, path } = callback;
-    if (typeof host !== "string" || host === "" || /[/:\s]/.test(host)) throw configError("callback host is not a valid host name");
-    if (typeof path !== "string" || path === "") throw configError("callback path is required");
-    const callbackUrl = "https://" + host + (path.startsWith("/") ? path : "/" + path);
-    return { callbackUrl, returnBase: callbackUrl };
-  }
-  if (callback.kind === "scheme") {
-    const { scheme, via } = callback;
-    if (typeof scheme !== "string" || !/^[A-Za-z][A-Za-z0-9+.-]*$/.test(scheme) || ["http", "https"].includes(scheme.toLowerCase())) {
-      throw configError("callback scheme '" + String(scheme) + "' is not a valid custom scheme");
-    }
-    if (typeof via !== "string" || !/^https:\/\/[^/?#\s]+/.test(via)) throw configError("the scheme callback's via URL must be an absolute https URL");
-    return { callbackUrl: scheme + "://" + SCHEME_HOST, returnBase: via };
-  }
+  if (callback.kind === "https") return resolveHttpsCallback(callback);
+  if (callback.kind === "scheme") return resolveSchemeCallback(callback);
   throw configError("callback must come from httpsCallback or schemeCallback");
+}
+
+function resolveHttpsCallback(callback) {
+  const { host, path } = callback;
+  if (typeof host !== "string" || host === "" || /[/:\s]/.test(host)) throw configError("callback host is not a valid host name");
+  if (typeof path !== "string" || path === "") throw configError("callback path is required");
+  const callbackUrl = "https://" + host + (path.startsWith("/") ? path : "/" + path);
+  return { callbackUrl, returnBase: callbackUrl };
+}
+
+function resolveSchemeCallback(callback) {
+  const { scheme, via } = callback;
+  if (typeof scheme !== "string" || !/^[A-Za-z][A-Za-z0-9+.-]*$/.test(scheme) || ["http", "https"].includes(scheme.toLowerCase())) {
+    throw configError("callback scheme '" + String(scheme) + "' is not a valid custom scheme");
+  }
+  if (typeof via !== "string" || !/^https:\/\/[^/?#\s]+/.test(via)) throw configError("the scheme callback's via URL must be an absolute https URL");
+  return { callbackUrl: scheme + "://" + SCHEME_HOST, returnBase: via };
 }
 
 /**
