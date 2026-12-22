@@ -1462,7 +1462,7 @@ app.get("/auth/anointed/callback", anointed.callback);
 `createWebHandlers` gives the same `start` / `callback` / `backchannelLogout` as `Request -> Response` handlers
 for Next.js App Router, Base44 and Workers. Failures are `AnointedSsoError` with a stable `code`. Every caught failure writes one log line at Warning or higher, and a rejected token is logged once; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console.
 
-### @anointedautomation/sso-react 0.1.3
+### @anointedautomation/sso-react 0.1.4
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-react
 - Runtime: browser and SSR, peer dependency react >=18. No secrets, no OIDC logic. On npm: `npm install @anointedautomation/sso-react`.
@@ -1498,21 +1498,21 @@ const anointed = createAnointedRouteHandlers({
 // .../backchannel-logout/route.js:          export const POST = anointed.backchannelLogout; (needs onLogout)
 ```
 
-### @anointedautomation/sso-vue 0.1.4
+### @anointedautomation/sso-vue 0.1.5
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-vue
 - Runtime: Vue 3 (browser). On npm: `npm install @anointedautomation/sso-vue`.
 
 Vue 3 sign-in button and useAnointedSignIn composable that send the browser to the partner server's start route. No secrets client side. Key exports: `AnointedSignInButton`, `useAnointedSignIn`, `buildStartUrl`.
 
-### @anointedautomation/sso-nuxt 0.1.2
+### @anointedautomation/sso-nuxt 0.1.3
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-nuxt
 - Runtime: Nuxt 3 and 4 (Nitro/h3 server). Depends on @anointedautomation/sso. On npm: `npm install @anointedautomation/sso-nuxt`.
 
 Nuxt server routes (start, callback, logout, back-channel logout) built on @anointedautomation/sso. Server only. Key exports: `createAnointedEventHandlers`, `redirectTo`.
 
-### @anointedautomation/sso-angular 0.1.8
+### @anointedautomation/sso-angular 0.1.9
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-angular
 - Runtime: Angular 17+ (browser). On npm: `npm install @anointedautomation/sso-angular`.
