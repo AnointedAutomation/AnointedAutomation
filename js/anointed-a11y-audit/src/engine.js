@@ -144,16 +144,7 @@ export function auditPages(siteUrl, pages) {
     pagesSkippedByRobots: 0,
     needsReviewCount: allFindings.filter((finding) => finding.status === A11yStatus.NeedsReview).length,
     failedByImpact: failedByImpact(allFindings),
-    pages: results.map((page) => ({
-      url: page.url,
-      finalUrl: page.finalUrl,
-      statusCode: page.statusCode,
-      contentType: page.contentType,
-      bytesRead: page.bytesRead,
-      truncated: page.truncated,
-      failure: page.failure,
-      findings: page.findings,
-    })),
+    pages: results.map(({ context: _context, ...page }) => page),
     siteFindings,
     findings: allFindings,
   };
