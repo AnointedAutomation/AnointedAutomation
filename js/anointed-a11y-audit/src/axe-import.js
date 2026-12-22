@@ -158,65 +158,78 @@ function helpUrl(rule, criteria) {
 }
 
 /** Reads one violations or incomplete array and turns its nodes into findings. */
-function readRules(rules, status, url, index, sourceName, findings, importedRules, rulesById) {
+function readRules(rules, status, ctx) {
   for (const rule of rules) {
-    if (rule === null || typeof rule !== "object" || Array.isArray(rule)) {
-      throw new AxeImportError(`${sourceName}: result ${index} holds a rule that is not a JSON object.`);
+    const read = readRule(rule, ctx.sourceName, ctx.index);
+    const ruleId = `axe/${read.id}`;
+    if (!ctx.rulesById.has(ruleId)) {
+      const registered = importedRule(ruleId, read.criteria, read.level, read.impact, read.help, helpUrl(rule, read.criteria));
+      ctx.rulesById.set(ruleId, registered);
+      ctx.importedRules.push(registered);
     }
-    const id = readString(rule, "id");
-    if (id === null || id.trim() === "") {
-      throw new AxeImportError(`${sourceName}: result ${index} has a rule with no 'id' string.`);
-    }
-
-    const tags = readTags(rule);
-    const criteria = readCriteria(tags);
-    const level = readLevel(tags);
-    let impact = parseImpact(rule.impact);
-    let noImpact = false;
-    if (impact === A11yImpact.None) {
-      const known = RULE_TEXTS.get(id);
-      if (known !== undefined) {
-        impact = known[1];
-      } else {
-        impact = A11yImpact.Minor;
-        noImpact = true;
-      }
-    }
-
-    let help;
-    const known = RULE_TEXTS.get(id);
-    if (known !== undefined) {
-      help = known[0];
-    } else if (typeof rule.help === "string" && rule.help.trim() !== "") {
-      help = `${rule.help} (from axe-core)`;
-    } else {
-      help = `The axe rule '${id}' reported a problem on this element.`;
-    }
-
-    const ruleId = `axe/${id}`;
-    if (!rulesById.has(ruleId)) {
-      const registered = importedRule(ruleId, criteria, level, impact, help, helpUrl(rule, criteria));
-      rulesById.set(ruleId, registered);
-      importedRules.push(registered);
-    }
-
     for (const node of Array.isArray(rule.nodes) ? rule.nodes : []) {
-      if (node === null || typeof node !== "object" || Array.isArray(node)) {
-        throw new AxeImportError(`${sourceName}: result ${index} holds a node that is not a JSON object.`);
-      }
-      if (typeof node.html !== "string" || node.html.trim() === "") {
-        throw new AxeImportError(`${sourceName}: the axe node of '${id}' in result ${index} has no 'html' string.`);
-      }
-      const path = readTarget(node);
-      if (path === "") {
-        throw new AxeImportError(`${sourceName}: the axe node of '${id}' in result ${index} has no 'target' selector.`);
-      }
-
-      const summary = firstLine(node.failureSummary);
-      const message = (summary === "" ? help : summary) + (noImpact ? " (axe gave no impact)" : "");
-      findings.push(new A11yFinding(ruleId, status, impact, url, path, node.html, message, 1, 1, A11ySource.Axe));
+      ctx.findings.push(readNode(node, ruleId, status, ctx, read));
     }
   }
+}
+
+/** Reads one axe rule into the fields the import needs. */
+function readRule(rule, sourceName, index) {
+  if (rule === null || typeof rule !== "object" || Array.isArray(rule)) {
+    throw new AxeImportError(`${sourceName}: result ${index} holds a rule that is not a JSON object.`);
+  }
+  const id = readString(rule, "id");
+  if (id === null || id.trim() === "") {
+    throw new AxeImportError(`${sourceName}: result ${index} has a rule with no 'id' string.`);
+  }
+  const tags = readTags(rule);
+  const criteria = readCriteria(tags);
+  const level = readLevel(tags);
+  const impactInfo = ruleImpact(rule, id);
+  const help = ruleHelp(rule, id);
+  return { id, criteria, level, impact: impactInfo.impact, noImpact: impactInfo.noImpact, help };
+}
+
+/** The impact of one imported axe rule: its own, else the known default, else Minor. */
+function ruleImpact(rule, id) {
+  const impact = parseImpact(rule.impact);
+  if (impact !== A11yImpact.None) {
+    return { impact, noImpact: false };
+  }
+  const known = RULE_TEXTS.get(id);
+  if (known !== undefined) {
+    return { impact: known[1], noImpact: false };
+  }
+  return { impact: A11yImpact.Minor, noImpact: true };
+}
+
+/** The help text of one imported axe rule: our text, else axe's, else a default. */
+function ruleHelp(rule, id) {
+  const known = RULE_TEXTS.get(id);
+  if (known !== undefined) {
+    return known[0];
+  }
+  if (typeof rule.help === "string" && rule.help.trim() !== "") {
+    return `${rule.help} (from axe-core)`;
+  }
+  return `The axe rule '${id}' reported a problem on this element.`;
+}
+
+/** Reads one axe node into a finding; throws when the node has no html or target. */
+function readNode(node, ruleId, status, ctx, read) {
+  if (node === null || typeof node !== "object" || Array.isArray(node)) {
+    throw new AxeImportError(`${ctx.sourceName}: result ${ctx.index} holds a node that is not a JSON object.`);
+  }
+  if (typeof node.html !== "string" || node.html.trim() === "") {
+    throw new AxeImportError(`${ctx.sourceName}: the axe node of '${ruleId.slice(4)}' in result ${ctx.index} has no 'html' string.`);
+  }
+  const path = readTarget(node);
+  if (path === "") {
+    throw new AxeImportError(`${ctx.sourceName}: the axe node of '${ruleId.slice(4)}' in result ${ctx.index} has no 'target' selector.`);
+  }
+  const summary = firstLine(node.failureSummary);
+  const message = (summary === "" ? read.help : summary) + (read.noImpact ? " (axe gave no impact)" : "");
+  return new A11yFinding(ruleId, status, read.impact, ctx.url, path, node.html, message, 1, 1, A11ySource.Axe);
 }
 
 /** Reads one result object of the file. */
@@ -224,7 +237,16 @@ function readResult(result, index, sourceName) {
   if (result === null || typeof result !== "object" || Array.isArray(result)) {
     throw new AxeImportError(`${sourceName}: result ${index} is not a JSON object.`);
   }
+  const url = readResultUrl(result, index, sourceName);
+  readResultArrays(result, index, sourceName);
+  const ctx = { url, index, sourceName, findings: [], importedRules: [], rulesById: new Map() };
+  readRules(result.violations, A11yStatus.Failed, ctx);
+  readRules(result.incomplete, A11yStatus.NeedsReview, ctx);
+  return { url, findings: ctx.findings, importedRules: ctx.importedRules };
+}
 
+/** Reads and validates the page URL of one axe result. */
+function readResultUrl(result, index, sourceName) {
   const url = readString(result, "url");
   if (url === null || url.trim() === "") {
     throw new AxeImportError(`${sourceName}: result ${index} has no 'url' string.`);
@@ -239,19 +261,16 @@ function readResult(result, index, sourceName) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new AxeImportError(`${sourceName}: result ${index} has the URL '${url}', which is not an http or https URL.`);
   }
+  return url;
+}
 
+/** Checks the violations and incomplete arrays of one result exist. */
+function readResultArrays(result, index, sourceName) {
   for (const name of ["violations", "incomplete"]) {
     if (!Array.isArray(result[name])) {
       throw new AxeImportError(`${sourceName}: result ${index} has no '${name}' array.`);
     }
   }
-
-  const findings = [];
-  const importedRules = [];
-  const rulesById = new Map();
-  readRules(result.violations, A11yStatus.Failed, url, index, sourceName, findings, importedRules, rulesById);
-  readRules(result.incomplete, A11yStatus.NeedsReview, url, index, sourceName, findings, importedRules, rulesById);
-  return { url, findings, importedRules };
 }
 
 /**
@@ -362,58 +381,14 @@ function findMatch(findings, axeFinding, axeCriteria, nativeCriteria) {
  * @returns {object} A new site result with the merged pages and the imported rules.
  */
 export function mergeAxeResults(site, imports) {
-  if (site === null || typeof site !== "object" || !Array.isArray(site.pages)) {
-    throw new TypeError("A merge needs a site result.");
-  }
-  if (!Array.isArray(imports)) {
-    throw new TypeError("A merge needs a list of axe page results.");
-  }
-
-  const nativeCriteria = new Map();
-  for (const rule of ruleRegistry.allRules()) {
-    nativeCriteria.set(rule.id, rule.criteria);
-  }
-
+  validateMergeInputs(site, imports);
+  const nativeCriteria = nativeCriteriaMap();
   const importedRules = Array.isArray(site.importedRules) ? [...site.importedRules] : [];
   const importedIds = new Set(importedRules.map((rule) => rule.id));
   const pages = site.pages.map((page) => ({ ...page, findings: [...page.findings] }));
-
   for (const axePage of imports) {
-    const axeCriteria = new Map(axePage.importedRules.map((rule) => [rule.id, rule.criteria]));
-    for (const rule of axePage.importedRules) {
-      if (!importedIds.has(rule.id)) {
-        importedIds.add(rule.id);
-        importedRules.push(rule);
-      }
-    }
-
-    const key = pageKey(axePage.url);
-    const pageIndex = pages.findIndex((page) => pageKey(page.url) === key);
-    if (pageIndex < 0) {
-      pages.push({
-        url: axePage.url,
-        finalUrl: axePage.url,
-        statusCode: null,
-        contentType: null,
-        bytesRead: 0,
-        truncated: false,
-        failure: null,
-        findings: [...axePage.findings],
-      });
-      continue;
-    }
-
-    const findings = pages[pageIndex].findings;
-    for (const axeFinding of axePage.findings) {
-      const match = findMatch(findings, axeFinding, axeCriteria, nativeCriteria);
-      if (match < 0) {
-        findings.push(axeFinding);
-      } else if (findings[match].source !== A11ySource.Both) {
-        findings[match] = withSource(findings[match], A11ySource.Both);
-      }
-    }
+    mergeAxePage(axePage, pages, nativeCriteria, importedRules, importedIds);
   }
-
   const siteFindings = Array.isArray(site.siteFindings) ? site.siteFindings : [];
   const all = [...pages.flatMap((page) => page.findings), ...siteFindings];
   return {
@@ -425,4 +400,63 @@ export function mergeAxeResults(site, imports) {
     failedByImpact: failedByImpact(all),
     importedRules,
   };
+}
+
+function validateMergeInputs(site, imports) {
+  if (site === null || typeof site !== "object" || !Array.isArray(site.pages)) {
+    throw new TypeError("A merge needs a site result.");
+  }
+  if (!Array.isArray(imports)) {
+    throw new TypeError("A merge needs a list of axe page results.");
+  }
+}
+
+function nativeCriteriaMap() {
+  const nativeCriteria = new Map();
+  for (const rule of ruleRegistry.allRules()) {
+    nativeCriteria.set(rule.id, rule.criteria);
+  }
+  return nativeCriteria;
+}
+
+function importRule(rule, importedRules, importedIds) {
+  if (!importedIds.has(rule.id)) {
+    importedIds.add(rule.id);
+    importedRules.push(rule);
+  }
+}
+
+function newAxePage(axePage) {
+  return {
+    url: axePage.url,
+    finalUrl: axePage.url,
+    statusCode: null,
+    contentType: null,
+    bytesRead: 0,
+    truncated: false,
+    failure: null,
+    findings: [...axePage.findings],
+  };
+}
+
+function mergeAxePage(axePage, pages, nativeCriteria, importedRules, importedIds) {
+  const axeCriteria = new Map(axePage.importedRules.map((rule) => [rule.id, rule.criteria]));
+  for (const rule of axePage.importedRules) {
+    importRule(rule, importedRules, importedIds);
+  }
+  const key = pageKey(axePage.url);
+  const pageIndex = pages.findIndex((page) => pageKey(page.url) === key);
+  if (pageIndex < 0) {
+    pages.push(newAxePage(axePage));
+    return;
+  }
+  const findings = pages[pageIndex].findings;
+  for (const axeFinding of axePage.findings) {
+    const match = findMatch(findings, axeFinding, axeCriteria, nativeCriteria);
+    if (match < 0) {
+      findings.push(axeFinding);
+    } else if (findings[match].source !== A11ySource.Both) {
+      findings[match] = withSource(findings[match], A11ySource.Both);
+    }
+  }
 }
