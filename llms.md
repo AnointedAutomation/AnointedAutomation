@@ -1533,7 +1533,7 @@ SvelteKit start, callback, logout and back-channel logout handlers (handle hook 
 
 React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app. Key exports: `AnointedSignInButton`, `useAnointedSignIn`, `createAnointedSignIn`, `createExpoOpener`, `createLinkingOpener`. Required: call `setLogger(sink)` with a sink that sends to your backend before `createAnointedSignIn`, `createExpoOpener` or `createLinkingOpener`, which refuse to run without one (the kit never prints to a device console); `resetLogger()` removes the sink.
 
-### @anointedautomation/anointed-deliverability 1.0.1
+### @anointedautomation/anointed-deliverability 1.0.2
 
 - Readme: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-deliverability/README.md
 - Fix guide: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md
@@ -1555,7 +1555,7 @@ const finding = new DeliverabilityFinding(
 );
 ```
 
-### @anointedautomation/anointed-donation-receipts 1.0.0
+### @anointedautomation/anointed-donation-receipts 1.0.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-donation-receipts
 - Runtime: Node 20+. Zero dependencies.

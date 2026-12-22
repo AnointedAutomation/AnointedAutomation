@@ -1,6 +1,6 @@
 {
   "name": "@anointedautomation/anointed-donation-receipts",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Donation receipt rules for Node 20+, with no runtime dependencies: the $250 written-acknowledgment rule, the IRS Publication 1771 statements, the $75 quid pro quo disclosure and deductible split, non-cash receipts, household grouping, year-end statements and HTML and text templates, with the same findings and output as the .NET package.",
   "type": "module",
   "main": "./src/index.js",

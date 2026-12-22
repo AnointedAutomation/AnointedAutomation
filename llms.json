@@ -2254,7 +2254,7 @@
   "jsPackages": [
     {
       "id": "@anointedautomation/anointed-deliverability",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-deliverability",
@@ -2300,7 +2300,7 @@
     },
     {
       "id": "@anointedautomation/anointed-donation-receipts",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-donation-receipts",
