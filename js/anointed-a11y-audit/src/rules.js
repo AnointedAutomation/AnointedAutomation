@@ -573,12 +573,8 @@ function computedName(document, element) {
   return { name: "", dynamic };
 }
 
-/** The name contributed by aria-labelledby, or null when it names nothing usable. */
-function computedNameFromLabelledBy(index, element, dynamic) {
-  const labelledBy = element.getAttribute("aria-labelledby");
-  if (labelledBy === null || labelledBy.trim().length === 0) {
-    return { name: null, dynamic };
-  }
+/** Collects the usable text parts contributed by each id in an aria-labelledby list. */
+function collectLabelledByParts(index, labelledBy, dynamic) {
   let missing = false;
   const parts = [];
   for (const id of labelledBy.split(/\s+/).filter((part) => part.length > 0)) {
@@ -595,6 +591,17 @@ function computedNameFromLabelledBy(index, element, dynamic) {
       parts.push(part);
     }
   }
+  return { parts, missing, dynamic };
+}
+
+/** The name contributed by aria-labelledby, or null when it names nothing usable. */
+function computedNameFromLabelledBy(index, element, dynamic) {
+  const labelledBy = element.getAttribute("aria-labelledby");
+  if (labelledBy === null || labelledBy.trim().length === 0) {
+    return { name: null, dynamic };
+  }
+  const { parts, missing, dynamic: collectedDynamic } = collectLabelledByParts(index, labelledBy, dynamic);
+  dynamic = collectedDynamic;
   const named = parts.join(" ");
   if (named.length > 0) {
     return { name: named, dynamic };
