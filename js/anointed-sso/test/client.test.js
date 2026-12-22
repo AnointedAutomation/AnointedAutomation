@@ -16,11 +16,14 @@ import {
   setLogger,
 } from "../src/index.js";
 import { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, startFakeIdp } from "./helpers/fakeIdp.js";
+import { makeLogoutToken } from "./helpers/logoutToken.js";
 
 let idp;
+let logoutToken;
 
 before(async () => {
   idp = await startFakeIdp();
+  logoutToken = makeLogoutToken({ idp, issuer: idp.issuer, clientId: CLIENT_ID, event: BACKCHANNEL_LOGOUT_EVENT });
 });
 
 after(async () => {
@@ -519,30 +522,6 @@ test("buildLogoutUrl uses end_session_endpoint and validates the post-logout URI
   idp.state.discoveryPatch = { end_session_endpoint: undefined };
   await rejectsWith(makeClient().buildLogoutUrl(), "discovery");
 });
-
-/**
- * @summary    A valid back-channel Logout Token for the fake provider, with optional overrides.
- * @param {object} [patch]
- * @param {object} [header]
- * @returns {string}
- */
-function logoutToken(patch = {}, header = { typ: "logout+jwt" }) {
-  const now = Math.floor(Date.now() / 1000);
-  return idp.sign(
-    {
-      iss: idp.issuer,
-      aud: CLIENT_ID,
-      iat: now,
-      exp: now + 120,
-      jti: crypto.randomUUID(),
-      sub: "4kT9xQ2mZ",
-      sid: "grant-1",
-      events: { [BACKCHANNEL_LOGOUT_EVENT]: {} },
-      ...patch,
-    },
-    header,
-  );
-}
 
 test("verifyLogoutToken accepts a valid Logout Token", async () => {
   const result = await makeClient().verifyLogoutToken(logoutToken());

@@ -9,6 +9,7 @@ import { logError, logWarning } from "./log.js";
 
 const MAX_RETURN_TO_LENGTH = 2048;
 const UNSAFE_CHARS = /[\u0000- \u007f\\]/;
+const WILDCARD_ORIGIN = /^(https?):\/\/\*\.(.+)$/i;
 const WILDCARD_PLACEHOLDER = "wildcard-placeholder.";
 
 /**
@@ -46,11 +47,24 @@ function compileOrigin(entry) {
   if (typeof entry !== "string" || entry.trim() === "") {
     throw new AnointedSsoError("config", "allowedReturnOrigins entries must be non-empty strings");
   }
-  const wildcard = /^(https?):\/\/\*\.(.+)$/i.exec(entry);
-  const parseable = wildcard === null ? entry : `${wildcard[1]}://${WILDCARD_PLACEHOLDER}${wildcard[2]}`;
+  const wildcard = WILDCARD_ORIGIN.exec(entry);
+  const origin = wildcard === null ? entry : `${wildcard[1]}://${WILDCARD_PLACEHOLDER}${wildcard[2]}`;
+  const url = parseOriginUrl(origin, entry);
+  requireSecureOrigin(url, entry, wildcard === null);
+  if (wildcard === null) return { protocol: url.protocol, host: url.hostname, suffix: null, port: url.port };
+  return compileWildcard(url, entry);
+}
+
+/**
+ * @summary    Parse an `allowedReturnOrigins` entry as a bare origin URL, or throw a `config` error.
+ * @param {string} origin  The entry, with a wildcard placeholder substituted when it is a wildcard.
+ * @param {string} entry   The original entry, for error messages.
+ * @returns {URL}
+ */
+function parseOriginUrl(origin, entry) {
   let url;
   try {
-    url = new URL(parseable);
+    url = new URL(origin);
   } catch (err) {
     logError("returnTo.compileOrigin", `allowedReturnOrigins entry ${entry} is not a URL origin, so the configuration is rejected.`, err);
     throw new AnointedSsoError("config", `allowedReturnOrigins entry ${entry} is not a URL origin`, { cause: err });
@@ -58,10 +72,28 @@ function compileOrigin(entry) {
   if (url.username !== "" || url.password !== "" || url.pathname !== "/" || url.search !== "" || url.hash !== "") {
     throw new AnointedSsoError("config", `allowedReturnOrigins entry ${entry} must be a bare origin`);
   }
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && wildcard === null && isLoopbackHost(url.hostname))) {
+  return url;
+}
+
+/**
+ * @summary    Require an `allowedReturnOrigins` URL to use https, or http only for a loopback host.
+ * @param {URL} url
+ * @param {string} entry  The original entry, for error messages.
+ * @param {boolean} allowHttpLoopback  Whether http is allowed (never for wildcard entries).
+ */
+function requireSecureOrigin(url, entry, allowHttpLoopback) {
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && allowHttpLoopback && isLoopbackHost(url.hostname))) {
     throw new AnointedSsoError("config", `allowedReturnOrigins entry ${entry} must use https (http only for localhost)`);
   }
-  if (wildcard === null) return { protocol: url.protocol, host: url.hostname, suffix: null, port: url.port };
+}
+
+/**
+ * @summary    Compile a wildcard `allowedReturnOrigins` entry into a matcher.
+ * @param {URL} url  The wildcard entry parsed as a URL (host holds `wildcard-placeholder.<base>`).
+ * @param {string} entry  The original entry, for error messages.
+ * @returns {{protocol: string, host: null, suffix: string, port: string}}
+ */
+function compileWildcard(url, entry) {
   const base = url.hostname.slice(WILDCARD_PLACEHOLDER.length);
   if (!base.includes(".") || base.startsWith(".") || base.includes("*")) {
     throw new AnointedSsoError("config", `allowedReturnOrigins wildcard ${entry} must name a domain like *.example.com`);
@@ -100,23 +132,79 @@ export function createReturnToValidator(options = {}) {
     });
   }
 
-  return function validateReturnTo(value) {
-    const relative = safeRelativePath(value);
-    if (relative !== null || !absoluteAllowed) return relative;
-    if (typeof value !== "string" || value.length > MAX_RETURN_TO_LENGTH || UNSAFE_CHARS.test(value)) return null;
-    // Only an explicit http(s) scheme: rejects "//host", "javascript:", "data:" and every other scheme.
-    if (!/^https?:\/\/[^/]/i.test(value)) return null;
-    let url;
+  /**
+   * @summary    Whether a value may be an absolute return target (in length, safe chars, http(s) scheme).
+   * @description
+   *   Rejects non-strings, oversized values, unsafe characters and non-http(s) schemes such as "//host",
+   *   "javascript:" and "data:".
+   * @param {unknown} value
+   * @returns {boolean}
+   */
+  function isAbsoluteReturnCandidate(value) {
+    return typeof value === "string"
+      && value.length <= MAX_RETURN_TO_LENGTH
+      && !UNSAFE_CHARS.test(value)
+      && /^https?:\/\/[^/]/i.test(value);
+  }
+
+  /**
+   * @summary    Parse a return target as a URL, or null when it does not parse.
+   * @param {string} value
+   * @returns {URL | null}
+   */
+  function parseReturnUrl(value) {
     try {
-      url = new URL(value);
+      return new URL(value);
     } catch (err) {
       logWarning("returnTo.validateReturnTo", "A return target did not parse as a URL, so it is refused.", err);
       return null;
     }
-    if (url.username !== "" || url.password !== "") return null;
-    if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopbackHost(url.hostname))) return null;
-    if (originListed(url)) return url.href;
+  }
+
+  /**
+   * @summary    Whether a return URL carries user credentials.
+   * @param {URL} url
+   * @returns {boolean}
+   */
+  function hasReturnCredentials(url) {
+    return url.username !== "" || url.password !== "";
+  }
+
+  /**
+   * @summary    Whether a return URL uses a secure scheme (https, or http only on a loopback host).
+   * @param {URL} url
+   * @returns {boolean}
+   */
+  function isSecureReturnUrl(url) {
+    return url.protocol === "https:" || (url.protocol === "http:" && isLoopbackHost(url.hostname));
+  }
+
+  /**
+   * @summary    Whether a parsed return URL should be refused (missing, credentials, insecure scheme).
+   * @param {URL | null} url
+   * @returns {boolean}
+   */
+  function shouldRefuseReturnUrl(url) {
+    return url === null || hasReturnCredentials(url) || !isSecureReturnUrl(url);
+  }
+
+  /**
+   * @summary    Approve a return URL via the custom predicate, or null.
+   * @param {URL} url
+   * @returns {string | null}
+   */
+  function approveReturnUrl(url) {
     if (isAllowedReturnTo !== undefined && isAllowedReturnTo(new URL(url.href)) === true) return url.href;
     return null;
+  }
+
+  return function validateReturnTo(value) {
+    const relative = safeRelativePath(value);
+    if (relative !== null || !absoluteAllowed) return relative;
+    if (!isAbsoluteReturnCandidate(value)) return null;
+    const url = parseReturnUrl(value);
+    if (shouldRefuseReturnUrl(url)) return null;
+    if (originListed(url)) return url.href;
+    return approveReturnUrl(url);
   };
 }
