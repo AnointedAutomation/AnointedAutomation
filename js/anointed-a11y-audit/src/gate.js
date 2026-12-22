@@ -39,29 +39,30 @@ export function evaluateGate(site, failUnder, baseline) {
   validateGateInput(site, failUnder);
 
   const pagesRead = countReadPages(site.pages);
-  let failed = 0;
-  let newFailed = 0;
-  let acceptedByBaseline = 0;
-  for (const finding of allFindings(site)) {
-    if (finding.status !== A11yStatus.Failed) {
-      continue;
-    }
-    failed++;
-    if (isBaselineAccepted(baseline, finding)) {
-      acceptedByBaseline++;
-      continue;
-    }
-    newFailed++;
-  }
+  const findings = allFindings(site).reduce(
+    (acc, finding) => {
+      if (finding.status !== A11yStatus.Failed) {
+        return acc;
+      }
+      acc.failed++;
+      if (!isBaselineAccepted(baseline, finding)) {
+        acc.newFailed++;
+      } else {
+        acc.acceptedByBaseline++;
+      }
+      return acc;
+    },
+    { failed: 0, newFailed: 0, acceptedByBaseline: 0 },
+  );
 
   return {
-    failed,
-    newFailed,
-    acceptedByBaseline,
+    failed: findings.failed,
+    newFailed: findings.newFailed,
+    acceptedByBaseline: findings.acceptedByBaseline,
     needsReview: site.needsReviewCount,
     failUnder,
     pagesRead,
     readNothing: pagesRead === 0,
-    passed: pagesRead > 0 && newFailed <= failUnder,
+    passed: pagesRead > 0 && findings.newFailed <= failUnder,
   };
 }

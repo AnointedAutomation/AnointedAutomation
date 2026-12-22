@@ -292,6 +292,21 @@ export function createGuardedFetch(options = {}) {
   }
   const read = options.read;
 
+  async function handleRedirect(answer, start, normalized, read, limits) {
+    if (!REDIRECT_CODES.has(answer.statusCode)) {
+      return { finalUrl: normalized, answer };
+    }
+    const redirect = resolveRedirectTarget(answer, start, normalized);
+    if (redirect.failure !== null) {
+      return { failure: redirect.failure, finalUrl: null };
+    }
+    const second = await readTransportAnswer(read, redirect.targetHref, limits, "The redirect target");
+    if (second.failure !== null) {
+      return { failure: failed(normalized, second.failure.failure), finalUrl: null };
+    }
+    return { failure: null, finalUrl: redirect.targetUrl, answer: second.answer };
+  }
+
   return async function fetchOne(url) {
     const normalized = normalizeUrl(url);
     const start = parseStart(normalized, url);
@@ -304,22 +319,8 @@ export function createGuardedFetch(options = {}) {
       return first.failure;
     }
 
-    let answer = first.answer;
-    let finalUrl = normalized;
-    if (REDIRECT_CODES.has(answer.statusCode)) {
-      const redirect = resolveRedirectTarget(answer, start, normalized);
-      if (redirect.failure !== null) {
-        return redirect.failure;
-      }
-      finalUrl = redirect.targetUrl;
-      const second = await readTransportAnswer(read, redirect.targetHref, limits, "The redirect target");
-      if (second.failure !== null) {
-        return failed(normalized, second.failure.failure);
-      }
-      answer = second.answer;
-    }
-
-    return bodyResult(answer, finalUrl, limits);
+    const redirectResult = await handleRedirect(first.answer, start, normalized, read, limits);
+    return bodyResult(redirectResult.answer, redirectResult.finalUrl, limits);
   };
 }
 
@@ -410,10 +411,10 @@ function viaSeo(limits, fetchImpl, resolveHostImpl) {
  * @returns {string|null} The message, or null when the answer carries a status.
  */
 function seoFailure(answer, host) {
-  if (answer.blocked !== null && answer.blocked !== undefined) {
+  if (answer.blocked != null) {
     return `The host ${host} is not a public http or https address, so the crawler will not read it.`;
   }
-  if (answer.error !== null && answer.error !== undefined) {
+  if (answer.error != null) {
     return answer.error;
   }
   return null;
@@ -465,7 +466,10 @@ function robotsMatcher(rules) {
     let best = -1;
     let allowed = true;
     for (const rule of rules) {
-      if (!pathAndQuery.startsWith(rule.path) || rule.path.length <= best) {
+      if (rule.path.length <= best) {
+        continue;
+      }
+      if (!pathAndQuery.startsWith(rule.path)) {
         continue;
       }
       best = rule.path.length;
@@ -480,7 +484,6 @@ function parseRobots(text) {
   const rules = [];
   let applies = false;
   let inAgentBlock = false;
-  let lastLineWasAgent = false;
 
   for (const raw of text.replaceAll("\r\n", "\n").split("\n")) {
     const parsed = parseRobotsLine(raw);
@@ -489,20 +492,19 @@ function parseRobots(text) {
     }
     const { key, value } = parsed;
     if (key === "user-agent") {
-      if (!lastLineWasAgent) {
-        applies = false;
-      }
       applies = applies || value === "*" || value.toLowerCase().includes(AGENT_NAME);
       inAgentBlock = true;
-      lastLineWasAgent = true;
       continue;
     }
 
-    lastLineWasAgent = false;
     if (!inAgentBlock || !applies) {
       continue;
     }
-    recordRobotsRule(rules, key, value);
+    if (key === "disallow" && value.length > 0) {
+      rules.push({ allow: false, path: value });
+    } else if (key === "allow" && value.length > 0) {
+      rules.push({ allow: true, path: value });
+    }
   }
 
   return robotsMatcher(rules);
@@ -602,6 +604,14 @@ export async function crawlSite(startUrl, options = {}) {
   const start = normalizeUrl(startUrl);
   const origin = new URL(start).origin;
 
+  const named = normalizeNamedPageUrls(start, options.pageUrls);
+  const sitemapUrls = (options.useSitemap === true || options.useSitemap === undefined)
+    ? await loadSitemapUrls(start, origin, fetchOne)
+    : [];
+  // The planner of anointed-seo (#850) keeps same-origin pages only, one of each, in the order they were read, and cuts
+  // the plan at the page cap.
+  const plan = planCrawl(start, [start, ...named, ...sitemapUrls], maxPages);
+
   const queue = [];
   const queued = new Set();
   const enqueue = (url) => {
@@ -610,14 +620,6 @@ export async function crawlSite(startUrl, options = {}) {
       queue.push(url);
     }
   };
-
-  const named = normalizeNamedPageUrls(start, options.pageUrls);
-  const sitemapUrls = (options.useSitemap === true || options.useSitemap === undefined)
-    ? await loadSitemapUrls(start, origin, fetchOne)
-    : [];
-  // The planner of anointed-seo (#850) keeps same-origin pages only, one of each, in the order they were read, and cuts
-  // the plan at the page cap.
-  const plan = planCrawl(start, [start, ...named, ...sitemapUrls], maxPages);
   for (const planned of plan.urls) {
     enqueue(planned);
   }
@@ -629,33 +631,37 @@ export async function crawlSite(startUrl, options = {}) {
   let pagesSkippedByCap = plan.skippedByCap;
   let pagesSkippedByRobots = 0;
 
-  while (queue.length > 0) {
-    const url = queue.shift();
-    if (visited.has(url)) {
-      continue;
-    }
-    visited.add(url);
+  const processQueue = async () => {
+    while (queue.length > 0) {
+      const url = queue.shift();
+      if (visited.has(url)) {
+        continue;
+      }
+      visited.add(url);
 
-    const uri = new URL(url);
-    if (!isAllowed(`${uri.pathname}${uri.search}`)) {
-      pagesSkippedByRobots++;
-      continue;
-    }
-    if (pages.length >= maxPages) {
-      pagesSkippedByCap += queue.length + 1;
-      break;
-    }
+      const uri = new URL(url);
+      if (!isAllowed(`${uri.pathname}${uri.search}`)) {
+        pagesSkippedByRobots++;
+        continue;
+      }
+      if (pages.length >= maxPages) {
+        pagesSkippedByCap += queue.length + 1;
+        break;
+      }
 
-    await waitBeforeNextPage(pages, delayMs, sleep);
+      await waitBeforeNextPage(pages, delayMs, sleep);
 
-    const page = await fetchOne(url);
-    pages.push(page);
-    if (!isHtml(page) || page.body.length === 0) {
-      continue;
+      const page = await fetchOne(url);
+      pages.push(page);
+      if (!isHtml(page) || page.body.length === 0) {
+        continue;
+      }
+
+      enqueueLinks(parseHtml(page.body), url, enqueue);
     }
+  };
 
-    enqueueLinks(parseHtml(page.body), url, enqueue);
-  }
+  await processQueue();
 
   return { pages, pagesSkippedByCap, pagesSkippedByRobots };
 }
@@ -704,7 +710,8 @@ function htmlPageResult(page, findings) {
  */
 export async function auditSite(startUrl, options = {}) {
   const crawl = await crawlSite(startUrl, options);
-  const imports = options.axeImports === undefined ? [] : options.axeImports;
+  const imports = options.axeImports ?? [];
+
   if (!Array.isArray(imports)) {
     throw new TypeError("The axe imports are a list of axe page results.");
   }
@@ -747,5 +754,8 @@ export async function auditSite(startUrl, options = {}) {
     importedRules: [],
   };
 
-  return imports.length === 0 ? site : mergeAxeResults(site, imports);
+  if (imports.length > 0) {
+    return mergeAxeResults(site, imports);
+  }
+  return site;
 }

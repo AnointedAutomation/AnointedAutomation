@@ -288,21 +288,27 @@ class Tokenizer {
   /** @returns {object} The next token, or { kind: "eof" } at the end. */
   next() {
     for (;;) {
-      if (this.#atEof()) {
-        return { kind: "eof" };
-      }
-      const tagStart = this.html.indexOf("<", this.index);
-      if (tagStart < 0) {
-        return this.#restAsText();
-      }
-      if (tagStart > this.index) {
-        return this.#textUntil(tagStart);
-      }
-      const token = this.#tokenAtLessThan(tagStart);
+      const token = this.#nextToken();
       if (token !== null) {
         return token;
       }
     }
+  }
+
+  /** @returns {object|null} The next token, or null when the loop should continue. */
+  #nextToken() {
+    if (this.#atEof()) {
+      return { kind: "eof" };
+    }
+    const tagStart = this.html.indexOf("<", this.index);
+    if (tagStart < 0) {
+      return this.#restAsText();
+    }
+    if (tagStart > this.index) {
+      return this.#textUntil(tagStart);
+    }
+    const token = this.#tokenAtLessThan(tagStart);
+    return token;
   }
 
   #atEof() {
