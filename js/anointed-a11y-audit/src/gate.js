@@ -11,6 +11,23 @@ import { A11yStatus } from "./model.js";
 
 export { BASELINE_VERSION, baselineFromFindings, baselineFromSite, parseBaseline } from "./baseline.js";
 
+function validateGateInput(site, failUnder) {
+  if (!Number.isInteger(failUnder) || failUnder < 0) {
+    throw new TypeError("fail-under cannot be negative.");
+  }
+  if (site === null || typeof site !== "object" || !Array.isArray(site.pages)) {
+    throw new TypeError("The gate needs the site result with its pages.");
+  }
+}
+
+function countReadPages(pages) {
+  return pages.filter((page) => page.failure === null || page.failure === undefined).length;
+}
+
+function isBaselineAccepted(baseline, finding) {
+  return baseline !== null && baseline !== undefined && baseline.contains(finding);
+}
+
 /**
  * Decides whether a run passes the gate.
  * @param {object} site The site result.
@@ -19,15 +36,9 @@ export { BASELINE_VERSION, baselineFromFindings, baselineFromSite, parseBaseline
  * @returns {{failed: number, newFailed: number, acceptedByBaseline: number, needsReview: number, failUnder: number, pagesRead: number, readNothing: boolean, passed: boolean}} The decision.
  */
 export function evaluateGate(site, failUnder, baseline) {
-  if (!Number.isInteger(failUnder) || failUnder < 0) {
-    throw new TypeError("fail-under cannot be negative.");
-  }
-  if (site === null || typeof site !== "object" || !Array.isArray(site.pages)) {
-    throw new TypeError("The gate needs the site result with its pages.");
-  }
+  validateGateInput(site, failUnder);
 
-  const pagesRead = site.pages.filter((page) => page.failure === null || page.failure === undefined).length;
-
+  const pagesRead = countReadPages(site.pages);
   let failed = 0;
   let newFailed = 0;
   let acceptedByBaseline = 0;
@@ -36,7 +47,7 @@ export function evaluateGate(site, failUnder, baseline) {
       continue;
     }
     failed++;
-    if (baseline !== null && baseline !== undefined && baseline.contains(finding)) {
+    if (isBaselineAccepted(baseline, finding)) {
       acceptedByBaseline++;
       continue;
     }

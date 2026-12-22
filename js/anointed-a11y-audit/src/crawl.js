@@ -213,6 +213,78 @@ function validateAnswer(answer, url) {
  * @param {{read?: Function, fetchImpl?: Function, resolveHost?: Function, maxBytes?: number, timeoutMs?: number}} [options] The transport, its resolver and the limits.
  * @returns {(url: string) => Promise<{url: string, finalUrl: string|null, statusCode: number|null, contentType: string|null, body: string, bytesRead: number, truncated: boolean, failure: string|null}>} The fetcher.
  */
+const REDIRECT_CODES = new Set([301, 302, 303, 307, 308]);
+
+function parseStart(normalized, original) {
+  try {
+    return new URL(normalized);
+  } catch (error) {
+    logError("crawl.createGuardedFetch", `The URL '${original}' is not an absolute URL, so the read cannot start.`, error);
+    throw new TypeError(`The URL '${original}' is not an absolute URL.`);
+  }
+}
+
+function blockedHostFailure(normalized, host) {
+  return failed(normalized, `The host ${host} is a loopback or private address, so the crawler will not read it.`);
+}
+
+async function readTransportAnswer(read, url, limits, failurePrefix) {
+  try {
+    const answer = await read(url, limits);
+    validateAnswer(answer, url);
+    return { answer, failure: null };
+  } catch (error) {
+    if (error instanceof TypeError && error.message.startsWith("The transport answered")) {
+      throw error;
+    }
+    logWarning("crawl.createGuardedFetch", `${failurePrefix} ${url} failed, so the page is a typed failure.`, error);
+    const detail = failurePrefix === "The redirect target" ? `The redirect target failed: ${error.message}` : `The request failed: ${error.message}`;
+    return { answer: null, failure: failed(url, detail) };
+  }
+}
+
+function resolveRedirectTarget(answer, start, normalized) {
+  if (answer.location === null || answer.location === undefined) {
+    return { targetUrl: null, failure: failed(normalized, `The page redirected (HTTP ${answer.statusCode}) without a Location header.`) };
+  }
+  let target;
+  try {
+    target = new URL(answer.location, start);
+  } catch (error) {
+    logWarning("crawl.createGuardedFetch", `The redirect target '${answer.location}' of ${normalized} is not a URL, so the crawler stopped.`, error);
+    return { targetUrl: null, failure: failed(normalized, `The redirect target '${answer.location}' is not a URL.`) };
+  }
+  if (isBlockedAddress(target.hostname)) {
+    return { targetUrl: null, failure: failed(normalized, `The redirect goes to the loopback or private host ${target.hostname}, so the crawler stopped.`) };
+  }
+  if (target.hostname.toLowerCase() !== start.hostname.toLowerCase()) {
+    return { targetUrl: null, failure: failed(normalized, `The redirect leaves ${start.hostname} for ${target.hostname}, so the crawler stopped after one hop.`) };
+  }
+  return { targetUrl: normalizeUrl(target.href), failure: null };
+}
+
+function bodyResult(answer, finalUrl, limits) {
+  const body = answer.body;
+  const truncated = body.length > limits.maxBytes;
+  const bytes = truncated ? body.subarray(0, limits.maxBytes) : body;
+  return {
+    url: finalUrl,
+    finalUrl,
+    statusCode: answer.statusCode,
+    contentType: answer.contentType,
+    body: bytes.toString("utf8"),
+    bytesRead: bytes.length,
+    truncated,
+    failure: answer.statusCode >= 200 && answer.statusCode <= 299 ? null : `The page answered HTTP ${answer.statusCode}.`,
+  };
+}
+
+/**
+ * Builds the guarded fetcher: it refuses a loopback or private host, follows one same-host redirect, caps the body and
+ * turns a failure into a typed result instead of a throw.
+ * @param {{read?: Function, fetchImpl?: Function, resolveHost?: Function, maxBytes?: number, timeoutMs?: number}} [options] The transport, its resolver and the limits.
+ * @returns {(url: string) => Promise<{url: string, finalUrl: string|null, statusCode: number|null, contentType: string|null, body: string, bytesRead: number, truncated: boolean, failure: string|null}>} The fetcher.
+ */
 export function createGuardedFetch(options = {}) {
   const limits = {
     maxBytes: options.maxBytes ?? DEFAULT_MAX_BYTES,
@@ -227,78 +299,35 @@ export function createGuardedFetch(options = {}) {
 
   return async function fetchOne(url) {
     const normalized = normalizeUrl(url);
-    let start;
-    try {
-      start = new URL(normalized);
-    } catch (error) {
-      logError("crawl.createGuardedFetch", `The URL '${url}' is not an absolute URL, so the read cannot start.`, error);
-      throw new TypeError(`The URL '${url}' is not an absolute URL.`);
-    }
+    const start = parseStart(normalized, url);
     if (isBlockedAddress(start.hostname)) {
-      return failed(normalized, `The host ${start.hostname} is a loopback or private address, so the crawler will not read it.`);
+      return blockedHostFailure(normalized, start.hostname);
     }
 
-    let answer;
-    try {
-      answer = await read(normalized, limits);
-    } catch (error) {
-      logWarning("crawl.createGuardedFetch", `The request for ${normalized} failed, so the page is a typed failure.`, error);
-      return failed(normalized, `The request failed: ${error.message}`);
+    const first = await readTransportAnswer(read, normalized, limits, "The request for");
+    if (first.failure !== null) {
+      return first.failure;
     }
-    validateAnswer(answer, normalized);
 
+    let answer = first.answer;
     let finalUrl = normalized;
-    if ([301, 302, 303, 307, 308].includes(answer.statusCode)) {
-      if (answer.location === null || answer.location === undefined) {
-        return failed(normalized, `The page redirected (HTTP ${answer.statusCode}) without a Location header.`);
+    if (REDIRECT_CODES.has(answer.statusCode)) {
+      const redirect = resolveRedirectTarget(answer, start, normalized);
+      if (redirect.failure !== null) {
+        return redirect.failure;
       }
-      let target;
-      try {
-        target = new URL(answer.location, start);
-      } catch (error) {
-        logWarning("crawl.createGuardedFetch", `The redirect target '${answer.location}' of ${normalized} is not a URL, so the crawler stopped.`, error);
-        return failed(normalized, `The redirect target '${answer.location}' is not a URL.`);
+      finalUrl = redirect.targetUrl;
+      const second = await readTransportAnswer(read, finalUrl, limits, "The redirect target");
+      if (second.failure !== null) {
+        return second.failure;
       }
-      if (isBlockedAddress(target.hostname)) {
-        return failed(normalized, `The redirect goes to the loopback or private host ${target.hostname}, so the crawler stopped.`);
-      }
-      if (target.hostname.toLowerCase() !== start.hostname.toLowerCase()) {
-        return failed(normalized, `The redirect leaves ${start.hostname} for ${target.hostname}, so the crawler stopped after one hop.`);
-      }
-      try {
-        answer = await read(target.href, limits);
-      } catch (error) {
-        logWarning("crawl.createGuardedFetch", `The redirect target ${target.href} of ${normalized} failed, so the page is a typed failure.`, error);
-        return failed(normalized, `The redirect target failed: ${error.message}`);
-      }
-      validateAnswer(answer, target.href);
-      finalUrl = normalizeUrl(target.href);
+      answer = second.answer;
     }
 
-    const body = answer.body;
-    const truncated = body.length > limits.maxBytes;
-    const bytes = truncated ? body.subarray(0, limits.maxBytes) : body;
-    return {
-      url: finalUrl,
-      finalUrl,
-      statusCode: answer.statusCode,
-      contentType: answer.contentType,
-      body: bytes.toString("utf8"),
-      bytesRead: bytes.length,
-      truncated,
-      failure: answer.statusCode >= 200 && answer.statusCode <= 299 ? null : `The page answered HTTP ${answer.statusCode}.`,
-    };
+    return bodyResult(answer, finalUrl, limits);
   };
 }
 
-/**
- * Builds the fetcher over the guarded transport of anointed-seo, keeping this kit's same-host redirect rule and its
- * typed result: a block, a failed request or a redirect off the host is a page failure, never a clean page.
- * @param {{maxBytes: number, timeoutMs: number}} limits The byte cap and the timeout.
- * @param {Function} fetchImpl The transport below the guard.
- * @param {Function} resolveHostImpl The host resolver.
- * @returns {(url: string) => Promise<{url: string, finalUrl: string|null, statusCode: number|null, contentType: string|null, body: string, bytesRead: number, truncated: boolean, failure: string|null}>} The fetcher.
- */
 function viaSeo(limits, fetchImpl, resolveHostImpl) {
   const fetcher = seoTransport(limits, fetchImpl, resolveHostImpl);
 
@@ -404,6 +433,45 @@ function isHtml(page) {
   return page.body.trimStart().startsWith("<");
 }
 
+/** Reads one robots.txt line as a key and value, or null when it is not a rule line. */
+function parseRobotsLine(raw) {
+  const line = raw.split("#")[0].trim();
+  if (line === "") {
+    return null;
+  }
+  const colon = line.indexOf(":");
+  if (colon <= 0) {
+    return null;
+  }
+  return {
+    key: line.slice(0, colon).trim().toLowerCase(),
+    value: line.slice(colon + 1).trim(),
+  };
+}
+
+function recordRobotsRule(rules, key, value) {
+  if (key === "disallow" && value.length > 0) {
+    rules.push({ allow: false, path: value });
+  } else if (key === "allow" && value.length > 0) {
+    rules.push({ allow: true, path: value });
+  }
+}
+
+function robotsMatcher(rules) {
+  return (pathAndQuery) => {
+    let best = -1;
+    let allowed = true;
+    for (const rule of rules) {
+      if (!pathAndQuery.startsWith(rule.path) || rule.path.length <= best) {
+        continue;
+      }
+      best = rule.path.length;
+      allowed = rule.allow;
+    }
+    return allowed;
+  };
+}
+
 /** Parses the robots.txt rules of the * group and our own group. */
 function parseRobots(text) {
   const rules = [];
@@ -412,17 +480,11 @@ function parseRobots(text) {
   let lastLineWasAgent = false;
 
   for (const raw of text.replaceAll("\r\n", "\n").split("\n")) {
-    const line = raw.split("#")[0].trim();
-    if (line === "") {
+    const parsed = parseRobotsLine(raw);
+    if (parsed === null) {
       continue;
     }
-    const colon = line.indexOf(":");
-    if (colon <= 0) {
-      continue;
-    }
-    const key = line.slice(0, colon).trim().toLowerCase();
-    const value = line.slice(colon + 1).trim();
-
+    const { key, value } = parsed;
     if (key === "user-agent") {
       if (!lastLineWasAgent) {
         applies = false;
@@ -437,27 +499,85 @@ function parseRobots(text) {
     if (!inAgentBlock || !applies) {
       continue;
     }
-    if (key === "disallow" && value.length > 0) {
-      rules.push({ allow: false, path: value });
-    } else if (key === "allow" && value.length > 0) {
-      rules.push({ allow: true, path: value });
-    }
+    recordRobotsRule(rules, key, value);
   }
 
-  return (pathAndQuery) => {
-    let best = -1;
-    let allowed = true;
-    for (const rule of rules) {
-      if (!pathAndQuery.startsWith(rule.path)) {
-        continue;
-      }
-      if (rule.path.length > best) {
-        best = rule.path.length;
-        allowed = rule.allow;
-      }
+  return robotsMatcher(rules);
+}
+
+function validateMaxPages(maxPages) {
+  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > MAX_PAGE_CEILING) {
+    throw new TypeError(`The page cap must be between 1 and ${MAX_PAGE_CEILING}.`);
+  }
+}
+
+function validateDelayMs(delayMs) {
+  if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > MAX_DELAY_MS) {
+    throw new RangeError(`The delay must be between 0 and ${MAX_DELAY_MS} milliseconds.`);
+  }
+}
+
+function normalizeNamedPageUrls(start, pageUrls) {
+  const namedInput = pageUrls === undefined ? [] : pageUrls;
+  if (!Array.isArray(namedInput) || namedInput.some((named) => typeof named !== "string" || named.trim() === "")) {
+    throw new TypeError("The pages to audit are a list of URLs, and each one is a non-empty string.");
+  }
+
+  const named = [];
+  for (const candidate of namedInput) {
+    const resolved = resolveLink(start, candidate);
+    if (resolved !== null) {
+      named.push(resolved);
+      continue;
     }
-    return allowed;
-  };
+    if (/^https?:\/\//i.test(candidate)) {
+      named.push(normalizeUrl(candidate));
+    }
+  }
+  return named;
+}
+
+async function loadSitemapUrls(start, origin, fetchOne) {
+  const sitemap = await fetchOne(`${origin}/sitemap.xml`);
+  if (sitemap.failure !== null || sitemap.body.length === 0) {
+    return [];
+  }
+  try {
+    return readSitemapUrls(sitemap.body);
+  } catch (error) {
+    logWarning("crawl.crawlSite", `The sitemap of ${start} is not a sitemap this crawler can read, so it left it out.`, error);
+    return [];
+  }
+}
+
+async function loadRobotsMatcher(origin, fetchOne) {
+  const robots = await fetchOne(`${origin}/robots.txt`);
+  if (robots.failure === null && robots.body.length > 0) {
+    return parseRobots(robots.body);
+  }
+  return () => true;
+}
+
+function enqueueLinks(document, url, enqueue) {
+  for (const element of document.allElements) {
+    if (element.tagName !== "a") {
+      continue;
+    }
+    const href = element.getAttribute("href");
+    if (href === null) {
+      continue;
+    }
+    const link = resolveLink(url, href);
+    if (link !== null) {
+      enqueue(link);
+    }
+  }
+}
+
+async function waitBeforeNextPage(pages, delayMs, sleep) {
+  if (pages.length > 0 && delayMs > 0) {
+    await sleep(delayMs);
+  }
 }
 
 /**
@@ -469,24 +589,18 @@ function parseRobots(text) {
  */
 export async function crawlSite(startUrl, options = {}) {
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
-  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > MAX_PAGE_CEILING) {
-    throw new TypeError(`The page cap must be between 1 and ${MAX_PAGE_CEILING}.`);
-  }
+  validateMaxPages(maxPages);
 
   const delayMs = options.delayMs ?? DEFAULT_DELAY_MS;
-  if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > MAX_DELAY_MS) {
-    throw new RangeError(`The delay must be between 0 and ${MAX_DELAY_MS} milliseconds.`);
-  }
+  validateDelayMs(delayMs);
 
   const sleep = options.sleep ?? sleepMs;
   const fetchOne = options.fetcher ?? createGuardedFetch();
   const start = normalizeUrl(startUrl);
-  const startUri = new URL(start);
-  const origin = startUri.origin;
+  const origin = new URL(start).origin;
 
   const queue = [];
   const queued = new Set();
-
   const enqueue = (url) => {
     if (!queued.has(url)) {
       queued.add(url);
@@ -494,36 +608,8 @@ export async function crawlSite(startUrl, options = {}) {
     }
   };
 
-  const pageUrls = options.pageUrls === undefined ? [] : options.pageUrls;
-  if (!Array.isArray(pageUrls) || pageUrls.some((named) => typeof named !== "string" || named.trim() === "")) {
-    throw new TypeError("The pages to audit are a list of URLs, and each one is a non-empty string.");
-  }
-
-  const named = [];
-  for (const candidate of pageUrls) {
-    const resolved = resolveLink(start, candidate);
-    if (resolved !== null) {
-      named.push(resolved);
-      continue;
-    }
-    if (/^https?:\/\//i.test(candidate)) {
-      named.push(normalizeUrl(candidate));
-    }
-  }
-
-  let sitemapUrls = [];
-  if (options.useSitemap === true || options.useSitemap === undefined) {
-    const sitemap = await fetchOne(`${origin}/sitemap.xml`);
-    if (sitemap.failure === null && sitemap.body.length > 0) {
-      try {
-        sitemapUrls = readSitemapUrls(sitemap.body);
-      } catch (error) {
-        logWarning("crawl.crawlSite", `The sitemap of ${start} is not a sitemap this crawler can read, so it left it out.`, error);
-        sitemapUrls = [];
-      }
-    }
-  }
-
+  const named = normalizeNamedPageUrls(start, options.pageUrls);
+  const sitemapUrls = options.useSitemap === false ? [] : await loadSitemapUrls(start, origin, fetchOne);
   // The planner of anointed-seo (#850) keeps same-origin pages only, one of each, in the order they were read, and cuts
   // the plan at the page cap.
   const plan = planCrawl(start, [start, ...named, ...sitemapUrls], maxPages);
@@ -531,13 +617,7 @@ export async function crawlSite(startUrl, options = {}) {
     enqueue(planned);
   }
 
-  let isAllowed = () => true;
-  if (options.respectRobots !== false) {
-    const robots = await fetchOne(`${origin}/robots.txt`);
-    if (robots.failure === null && robots.body.length > 0) {
-      isAllowed = parseRobots(robots.body);
-    }
-  }
+  const isAllowed = options.respectRobots === false ? () => true : await loadRobotsMatcher(origin, fetchOne);
 
   const pages = [];
   const visited = new Set();
@@ -561,9 +641,7 @@ export async function crawlSite(startUrl, options = {}) {
       break;
     }
 
-    if (pages.length > 0 && delayMs > 0) {
-      await sleep(delayMs);
-    }
+    await waitBeforeNextPage(pages, delayMs, sleep);
 
     const page = await fetchOne(url);
     pages.push(page);
@@ -571,23 +649,51 @@ export async function crawlSite(startUrl, options = {}) {
       continue;
     }
 
-    const document = parseHtml(page.body);
-    for (const element of document.allElements) {
-      if (element.tagName !== "a") {
-        continue;
-      }
-      const href = element.getAttribute("href");
-      if (href === null) {
-        continue;
-      }
-      const link = resolveLink(url, href);
-      if (link !== null) {
-        enqueue(link);
-      }
-    }
+    enqueueLinks(parseHtml(page.body), url, enqueue);
   }
 
   return { pages, pagesSkippedByCap, pagesSkippedByRobots };
+}
+
+function nonHtmlPageResult(page) {
+  return {
+    url: page.url,
+    finalUrl: page.finalUrl,
+    statusCode: page.statusCode,
+    contentType: page.contentType,
+    bytesRead: page.bytesRead,
+    truncated: page.truncated,
+    failure: page.failure ?? "The page is not HTML, so no rule could read it.",
+    findings: [],
+  };
+}
+
+function truncatedPageFinding(pageUrl) {
+  return {
+    ruleId: "page-truncated",
+    status: A11yStatus.NeedsReview,
+    impact: A11yImpact.Minor,
+    pageUrl,
+    path: "html > body",
+    snippet: "&lt;body&gt;",
+    message: "The page was longer than the byte cap, so the rules read only its first part. Raise the byte cap to check the rest.",
+    line: 1,
+    column: 1,
+    source: A11ySource.Native,
+  };
+}
+
+function htmlPageResult(page, findings) {
+  return {
+    url: page.url,
+    finalUrl: page.finalUrl,
+    statusCode: page.statusCode,
+    contentType: page.contentType,
+    bytesRead: page.bytesRead,
+    truncated: page.truncated,
+    failure: null,
+    findings,
+  };
 }
 
 /**
@@ -609,47 +715,17 @@ export async function auditSite(startUrl, options = {}) {
 
   for (const page of crawl.pages) {
     if (!isHtml(page)) {
-      results.push({
-        url: page.url,
-        finalUrl: page.finalUrl,
-        statusCode: page.statusCode,
-        contentType: page.contentType,
-        bytesRead: page.bytesRead,
-        truncated: page.truncated,
-        failure: page.failure ?? "The page is not HTML, so no rule could read it.",
-        findings: [],
-      });
+      results.push(nonHtmlPageResult(page));
       continue;
     }
 
     const context = { pageUrl: page.finalUrl ?? page.url, truncated: page.truncated };
     const findings = evaluatePage(page.body, context);
-
-    results.push({
-      url: page.url,
-      finalUrl: page.finalUrl,
-      statusCode: page.statusCode,
-      contentType: page.contentType,
-      bytesRead: page.bytesRead,
-      truncated: page.truncated,
-      failure: null,
-      findings,
-    });
+    results.push(htmlPageResult(page, findings));
     parsedForSite.push({ context, html: page.body });
 
     if (page.truncated) {
-      siteFindings.push({
-        ruleId: "page-truncated",
-        status: A11yStatus.NeedsReview,
-        impact: A11yImpact.Minor,
-        pageUrl: context.pageUrl,
-        path: "html > body",
-        snippet: "&lt;body&gt;",
-        message: "The page was longer than the byte cap, so the rules read only its first part. Raise the byte cap to check the rest.",
-        line: 1,
-        column: 1,
-        source: A11ySource.Native,
-      });
+      siteFindings.push(truncatedPageFinding(context.pageUrl));
     }
   }
 

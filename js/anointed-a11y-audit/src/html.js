@@ -288,53 +288,69 @@ class Tokenizer {
   /** @returns {object} The next token, or { kind: "eof" } at the end. */
   next() {
     for (;;) {
-      if (this.rawTextTag !== null && !this.#skipRawText()) {
+      if (this.#atEof()) {
         return { kind: "eof" };
       }
-      if (this.index >= this.html.length) {
-        return { kind: "eof" };
-      }
-
       const tagStart = this.html.indexOf("<", this.index);
       if (tagStart < 0) {
-        const rest = decodeEntities(this.html.slice(this.index));
-        this.index = this.html.length;
-        return { kind: "text", text: rest };
+        return this.#restAsText();
       }
       if (tagStart > this.index) {
-        const run = decodeEntities(this.html.slice(this.index, tagStart));
-        this.index = tagStart;
-        return { kind: "text", text: run };
+        return this.#textUntil(tagStart);
       }
-
-      if (this.lower.startsWith("<!--", tagStart)) {
-        const commentEnd = this.html.indexOf("-->", tagStart + 4);
-        if (commentEnd < 0) {
-          this.index = this.html.length;
-          return { kind: "eof" };
-        }
-        this.index = commentEnd + 3;
-        continue;
+      const token = this.#tokenAtLessThan(tagStart);
+      if (token !== null) {
+        return token;
       }
-      if (this.lower.startsWith("<!", tagStart) || this.lower.startsWith("<?", tagStart)) {
-        const declarationEnd = this.html.indexOf(">", tagStart + 2);
-        if (declarationEnd < 0) {
-          this.index = this.html.length;
-          return { kind: "eof" };
-        }
-        this.index = declarationEnd + 1;
-        continue;
-      }
-      if (tagStart + 1 < this.html.length && this.html[tagStart + 1] === "/") {
-        return this.#readEndTag(tagStart);
-      }
-      if (tagStart + 1 < this.html.length && isNameStart(this.html[tagStart + 1])) {
-        return this.#readStartTag(tagStart);
-      }
-
-      this.index = tagStart + 1;
-      return { kind: "text", text: "<" };
     }
+  }
+
+  #atEof() {
+    if (this.rawTextTag !== null && !this.#skipRawText()) {
+      return true;
+    }
+    return this.index >= this.html.length;
+  }
+
+  #restAsText() {
+    const rest = decodeEntities(this.html.slice(this.index));
+    this.index = this.html.length;
+    return { kind: "text", text: rest };
+  }
+
+  #textUntil(tagStart) {
+    const run = decodeEntities(this.html.slice(this.index, tagStart));
+    this.index = tagStart;
+    return { kind: "text", text: run };
+  }
+
+  #tokenAtLessThan(tagStart) {
+    if (this.lower.startsWith("<!--", tagStart)) {
+      this.#skipComment(tagStart);
+      return null;
+    }
+    if (this.lower.startsWith("<!", tagStart) || this.lower.startsWith("<?", tagStart)) {
+      this.#skipDeclaration(tagStart);
+      return null;
+    }
+    if (tagStart + 1 < this.html.length && this.html[tagStart + 1] === "/") {
+      return this.#readEndTag(tagStart);
+    }
+    if (tagStart + 1 < this.html.length && isNameStart(this.html[tagStart + 1])) {
+      return this.#readStartTag(tagStart);
+    }
+    this.index = tagStart + 1;
+    return { kind: "text", text: "<" };
+  }
+
+  #skipComment(tagStart) {
+    const commentEnd = this.html.indexOf("-->", tagStart + 4);
+    this.index = commentEnd < 0 ? this.html.length : commentEnd + 3;
+  }
+
+  #skipDeclaration(tagStart) {
+    const declarationEnd = this.html.indexOf(">", tagStart + 2);
+    this.index = declarationEnd < 0 ? this.html.length : declarationEnd + 1;
   }
 
   #readEndTag(tagStart) {
