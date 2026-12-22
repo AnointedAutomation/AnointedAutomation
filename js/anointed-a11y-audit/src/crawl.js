@@ -207,12 +207,6 @@ function validateAnswer(answer, url) {
   }
 }
 
-/**
- * Builds the guarded fetcher: it refuses a loopback or private host, follows one same-host redirect, caps the body and
- * turns a failure into a typed result instead of a throw.
- * @param {{read?: Function, fetchImpl?: Function, resolveHost?: Function, maxBytes?: number, timeoutMs?: number}} [options] The transport, its resolver and the limits.
- * @returns {(url: string) => Promise<{url: string, finalUrl: string|null, statusCode: number|null, contentType: string|null, body: string, bytesRead: number, truncated: boolean, failure: string|null}>} The fetcher.
- */
 const REDIRECT_CODES = new Set([301, 302, 303, 307, 308]);
 
 function parseStart(normalized, original) {
@@ -235,6 +229,7 @@ async function readTransportAnswer(read, url, limits, failurePrefix) {
     return { answer, failure: null };
   } catch (error) {
     if (error instanceof TypeError && error.message.startsWith("The transport answered")) {
+      logError("crawl.createGuardedFetch", `The transport answered '${url}' with a malformed answer, so the read fails.`, error);
       throw error;
     }
     logWarning("crawl.createGuardedFetch", `${failurePrefix} ${url} failed, so the page is a typed failure.`, error);
@@ -260,7 +255,7 @@ function resolveRedirectTarget(answer, start, normalized) {
   if (target.hostname.toLowerCase() !== start.hostname.toLowerCase()) {
     return { targetUrl: null, failure: failed(normalized, `The redirect leaves ${start.hostname} for ${target.hostname}, so the crawler stopped after one hop.`) };
   }
-  return { targetUrl: normalizeUrl(target.href), failure: null };
+  return { targetUrl: normalizeUrl(target.href), targetHref: target.href, failure: null };
 }
 
 function bodyResult(answer, finalUrl, limits) {
@@ -317,9 +312,9 @@ export function createGuardedFetch(options = {}) {
         return redirect.failure;
       }
       finalUrl = redirect.targetUrl;
-      const second = await readTransportAnswer(read, finalUrl, limits, "The redirect target");
+      const second = await readTransportAnswer(read, redirect.targetHref, limits, "The redirect target");
       if (second.failure !== null) {
-        return second.failure;
+        return failed(normalized, second.failure.failure);
       }
       answer = second.answer;
     }
@@ -328,6 +323,14 @@ export function createGuardedFetch(options = {}) {
   };
 }
 
+/**
+ * Builds the fetcher over the guarded transport of anointed-seo, keeping this kit's same-host redirect rule and its
+ * typed result: a block, a failed request or a redirect off the host is a page failure, never a clean page.
+ * @param {{maxBytes: number, timeoutMs: number}} limits The byte cap and the timeout.
+ * @param {Function} fetchImpl The transport below the guard.
+ * @param {Function} resolveHostImpl The host resolver.
+ * @returns {(url: string) => Promise<{url: string, finalUrl: string|null, statusCode: number|null, contentType: string|null, body: string, bytesRead: number, truncated: boolean, failure: string|null}>} The fetcher.
+ */
 function viaSeo(limits, fetchImpl, resolveHostImpl) {
   const fetcher = seoTransport(limits, fetchImpl, resolveHostImpl);
 
@@ -609,7 +612,9 @@ export async function crawlSite(startUrl, options = {}) {
   };
 
   const named = normalizeNamedPageUrls(start, options.pageUrls);
-  const sitemapUrls = options.useSitemap === false ? [] : await loadSitemapUrls(start, origin, fetchOne);
+  const sitemapUrls = (options.useSitemap === true || options.useSitemap === undefined)
+    ? await loadSitemapUrls(start, origin, fetchOne)
+    : [];
   // The planner of anointed-seo (#850) keeps same-origin pages only, one of each, in the order they were read, and cuts
   // the plan at the page cap.
   const plan = planCrawl(start, [start, ...named, ...sitemapUrls], maxPages);
@@ -655,7 +660,7 @@ export async function crawlSite(startUrl, options = {}) {
   return { pages, pagesSkippedByCap, pagesSkippedByRobots };
 }
 
-function nonHtmlPageResult(page) {
+function pageResult(page, failure, findings) {
   return {
     url: page.url,
     finalUrl: page.finalUrl,
@@ -663,9 +668,13 @@ function nonHtmlPageResult(page) {
     contentType: page.contentType,
     bytesRead: page.bytesRead,
     truncated: page.truncated,
-    failure: page.failure ?? "The page is not HTML, so no rule could read it.",
-    findings: [],
+    failure,
+    findings,
   };
+}
+
+function nonHtmlPageResult(page) {
+  return pageResult(page, page.failure ?? "The page is not HTML, so no rule could read it.", []);
 }
 
 function truncatedPageFinding(pageUrl) {
@@ -684,16 +693,7 @@ function truncatedPageFinding(pageUrl) {
 }
 
 function htmlPageResult(page, findings) {
-  return {
-    url: page.url,
-    finalUrl: page.finalUrl,
-    statusCode: page.statusCode,
-    contentType: page.contentType,
-    bytesRead: page.bytesRead,
-    truncated: page.truncated,
-    failure: null,
-    findings,
-  };
+  return pageResult(page, null, findings);
 }
 
 /**
