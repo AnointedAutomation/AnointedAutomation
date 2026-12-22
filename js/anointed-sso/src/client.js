@@ -933,50 +933,99 @@ export function createAnointedClient(config) {
     requireLogoutIssuer(payload);
     assertAudience(payload, clientId);
     const now = clock();
-    requireRecentIssuedAt(payload, now, clockSkewSeconds, maxAgeSeconds);
-    requireExpiryNotPassed(payload, now, clockSkewSeconds);
+    requireRecentIssuedAt(payload, now, maxAgeSeconds);
+    requireExpiryNotPassed(payload, now);
     requireBackchannelLogoutEvent(payload);
     requireNoNonce(payload);
     requireJti(payload);
     return requireSubjectOrSession(payload);
   }
 
+  /**
+   * @summary    Require a verified Logout Token's header to carry `typ: logout+jwt`.
+   * @param {{typ: string}} header
+   * @throws {Error} When the header type is not `logout+jwt`.
+   */
   function requireLogoutHeader(header) {
     if (header.typ !== "logout+jwt") throw new Error("typ is not logout+jwt");
   }
 
+  /**
+   * @summary    Require a verified Logout Token's issuer to equal the configured issuer.
+   * @param {{iss: string}} payload
+   * @throws {Error} When the issuer does not match.
+   */
   function requireLogoutIssuer(payload) {
     if (payload.iss !== issuer) throw new Error(`iss ${String(payload.iss)} does not match ${issuer}`);
   }
 
-  function requireRecentIssuedAt(payload, now, clockSkewSeconds, maxAgeSeconds) {
+  /**
+   * @summary    Require a verified Logout Token's `iat` to be present, not in the future, and not too old.
+   * @param {{iat: number}} payload
+   * @param {number} now The current time in seconds.
+   * @param {number} maxAgeSeconds  Max age in seconds since issuance.
+   * @throws {Error} When `iat` is missing, in the future or older than the allowed age.
+   */
+  function requireRecentIssuedAt(payload, now, maxAgeSeconds) {
     if (typeof payload.iat !== "number") throw new Error("iat is missing");
     if (payload.iat - clockSkewSeconds > now) throw new Error("token was issued in the future");
     if (now - payload.iat > maxAgeSeconds + clockSkewSeconds) throw new Error("token is too old");
   }
 
-  function requireExpiryNotPassed(payload, now, clockSkewSeconds) {
+  /**
+   * @summary    Require a verified Logout Token's `exp`, when present, not to have passed.
+   * @param {{exp?: number}} payload
+   * @param {number} now The current time in seconds.
+   * @throws {Error} When `exp` is not a number or has passed.
+   */
+  function requireExpiryNotPassed(payload, now) {
     if (payload.exp !== undefined && (typeof payload.exp !== "number" || now > payload.exp + clockSkewSeconds)) {
       throw new Error("token is expired");
     }
   }
 
+  /**
+   * @summary    Require a verified Logout Token to carry the back-channel logout event.
+   * @param {{events: Record<string, unknown>}} payload
+   * @throws {Error} When the event is missing or not an object.
+   */
   function requireBackchannelLogoutEvent(payload) {
     if (!hasBackchannelLogoutEvent(payload.events)) throw new Error("events does not carry the back-channel logout event");
   }
 
+  /**
+   * @summary    Whether the payload's events object carries the back-channel logout event.
+   * @param {unknown} events
+   * @returns {boolean}
+   */
   function hasBackchannelLogoutEvent(events) {
     return isPlainObject(events) && isPlainObject(events[BACKCHANNEL_LOGOUT_EVENT]);
   }
 
+  /**
+   * @summary    Require a verified Logout Token not to carry a `nonce` claim.
+   * @param {{nonce?: unknown}} payload
+   * @throws {Error} When the claim is present.
+   */
   function requireNoNonce(payload) {
     if (Object.prototype.hasOwnProperty.call(payload, "nonce")) throw new Error("a logout token must not carry a nonce");
   }
 
+  /**
+   * @summary    Require a verified Logout Token to carry a non-empty `jti`.
+   * @param {{jti: string}} payload
+   * @throws {Error} When `jti` is missing or empty.
+   */
   function requireJti(payload) {
     if (typeof payload.jti !== "string" || payload.jti === "") throw new Error("jti is missing");
   }
 
+  /**
+   * @summary    Require a verified Logout Token to carry `sub` or `sid`, and return its normalized claims.
+   * @param {{sub?: unknown, sid?: unknown, jti: string, exp?: number}} payload
+   * @returns {{sub: string | null, sid: string | null, jti: string, exp: number | null, claims: Record<string, any>}}
+   * @throws {Error} When neither `sub` nor `sid` is present.
+   */
   function requireSubjectOrSession(payload) {
     const sub = stringOrNull(payload.sub);
     const sid = stringOrNull(payload.sid);

@@ -33,7 +33,7 @@ export function parseCookieHeader(header) {
 /**
  * @summary    Parse one `Cookie` header part into a name and value, or null when it is not a cookie.
  * @description
-   The first `=` splits name from value; an empty name is not a cookie. Surrounding quotes are stripped.
+ *   The first `=` splits name from value; an empty name is not a cookie. Surrounding quotes are stripped.
  * @param {string} part
  * @returns {{name: string, value: string} | null}
  */
