@@ -1427,7 +1427,7 @@ are split into `src/report-text.js`, `src/report-md.js` and `src/report-html.js`
 names are `src/crawl.js`, `src/axe-import.js`, `src/report-text.js`, `src/report-md.js`, `src/report-html.js`,
 `src/baseline.js`, `src/score.js`, `src/sarif.js` and `src/cli.js`.
 
-### @anointedautomation/sso 0.3.0
+### @anointedautomation/sso 0.3.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso
 - Runtime: Node 18+, Deno (Base44 backend functions), edge runtimes. Zero dependencies. Server only.

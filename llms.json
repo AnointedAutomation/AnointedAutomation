@@ -2467,7 +2467,7 @@
     },
     {
       "id": "@anointedautomation/sso",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "runtime": "Node 18+, Deno (Base44), edge runtimes",
       "published": true,
       "install": "npm install @anointedautomation/sso",
