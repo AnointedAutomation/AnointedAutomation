@@ -262,3 +262,6 @@ jobs:
 
       - name: Test the package-list guard
         run: .github/scripts/test-check-package-lists.sh
+
+      - name: Test npm release failure isolation with a fake registry
+        run: .github/scripts/test-npm-publish.sh
