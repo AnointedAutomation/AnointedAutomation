@@ -1,0 +1,22 @@
+{
+  "name": "Require AA0020 solution duplicates",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/develop", "refs/heads/master"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "required_status_checks": [
+          { "context": "AA0020 solution duplicates", "integration_id": 15368 }
+        ]
+      }
+    }
+  ]
+}

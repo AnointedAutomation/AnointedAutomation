@@ -55,20 +55,50 @@ internal sealed class Scanner
     private void Add(MemberDeclarationSyntax member, SyntaxToken identifier, string project, Lazy<SemanticModel> model)
     {
         SyntaxToken[] tokens = member.DescendantTokens().ToArray();
-        if (tokens.Length < 60 && !member.IsKind(SyntaxKind.EnumDeclaration) && !member.IsKind(SyntaxKind.FieldDeclaration)) return;
+        MethodDeclarationSyntax? method = member as MethodDeclarationSyntax;
+        if (method != null && method.Body != null)
+        {
+            foreach (BlockSyntax block in method.Body.DescendantNodesAndSelf().OfType<BlockSyntax>())
+            {
+                AddBlocks(block, identifier, project, model);
+            }
+        }
+        TypeDeclarationSyntax? type = member as TypeDeclarationSyntax;
+        if (type != null && IsModel(type))
+        {
+            // Model identity comes from its declaration and properties, independent of the type name.
+            AddSite(Fingerprint(tokens, null, default, identifier), project, identifier);
+        }
+        if (IsBelowThreshold(member, tokens.Length)) return;
         if (member.IsKind(SyntaxKind.MethodDeclaration))
         {
-            // Discard unique shapes before asking Roslyn to bind any names.
-            string shape = Fingerprint(tokens, null, identifier);
-            if (!candidates.TryGetValue(shape, out List<Candidate>? matches))
-            {
-                matches = [];
-                candidates.Add(shape, matches);
-            }
-            matches.Add(new Candidate(project, identifier, member, model));
+            AddCandidate(tokens, identifier, identifier, project, model);
             return;
         }
         AddSite(Fingerprint(tokens, null, default), project, identifier);
+    }
+
+    private void AddBlocks(BlockSyntax block, SyntaxToken method, string project, Lazy<SemanticModel> model)
+    {
+        // The whole method is already covered. Windows catch copied runs with different surrounding code.
+        const int width = 4;
+        for (int start = 0; start + width <= block.Statements.Count; start++)
+        {
+            if (block.Statements.Count == width && block.Parent != null && block.Parent.IsKind(SyntaxKind.MethodDeclaration)) continue;
+            SyntaxToken[] tokens = block.Statements.Skip(start).Take(width).SelectMany(statement => statement.DescendantTokens()).ToArray();
+            if (tokens.Length >= 80) AddCandidate(tokens, method, tokens[0], project, model);
+        }
+    }
+
+    private void AddCandidate(SyntaxToken[] tokens, SyntaxToken method, SyntaxToken location, string project, Lazy<SemanticModel> model)
+    {
+        string shape = Fingerprint(tokens, null, method);
+        if (!candidates.TryGetValue(shape, out List<Candidate>? matches))
+        {
+            matches = [];
+            candidates.Add(shape, matches);
+        }
+        matches.Add(new Candidate(project, method, location, tokens, model));
     }
 
     private void AddSite(string hash, string project, SyntaxToken identifier)
@@ -79,31 +109,31 @@ internal sealed class Scanner
             groups.Add(hash, sites);
         }
         FileLinePositionSpan span = identifier.GetLocation().GetLineSpan();
-        Site site = new(project, span.Path, span.StartLinePosition.Line + 1, identifier.Text);
-        if (!sites.Contains(site)) sites.Add(site);
+        Site site = new(project, span.Path, span.StartLinePosition.Line + 1, identifier.SpanStart, identifier.Text);
+        if (!sites.Any(s => files.Comparer.Equals(s.File, site.File) && s.Offset == site.Offset)) sites.Add(site);
     }
 
     private void CompareCandidates()
     {
         foreach (List<Candidate> matches in candidates.Values)
         {
-            if (matches.All(m => string.Equals(m.Project, matches[0].Project, StringComparison.Ordinal))) continue;
+            if (matches.Count < 2) continue;
             foreach (Candidate match in matches)
             {
-                string hash = Fingerprint(match.Method.DescendantTokens(), match.Model.Value, match.Identifier);
-                AddSite(hash, match.Project, match.Identifier);
+                string hash = Fingerprint(match.Tokens, match.Model.Value, match.Identifier);
+                AddSite(hash, match.Project, match.Location);
             }
         }
     }
 
-    private static string Fingerprint(IEnumerable<SyntaxToken> tokens, SemanticModel? model, SyntaxToken identifier)
+    private static string Fingerprint(IEnumerable<SyntaxToken> tokens, SemanticModel? model, SyntaxToken identifier, SyntaxToken modelName = default)
     {
         Dictionary<ISymbol, int> names = new(SymbolEqualityComparer.Default);
         StringBuilder text = new();
 
         foreach (SyntaxToken token in tokens)
         {
-            string value = token.Text;
+            string value = token == modelName ? "#model" : token.Text;
             if (identifier != default && token.IsKind(SyntaxKind.IdentifierToken))
                 value = model == null ? "#" : Normalize(token, identifier, model, names);
             text.Append(value.Length).Append(':').Append(value);
@@ -116,11 +146,22 @@ internal sealed class Scanner
         return member switch
         {
             MethodDeclarationSyntax m when m.Body != null || m.ExpressionBody != null => m.Identifier,
-            ClassDeclarationSyntax c => c.Identifier,
+            TypeDeclarationSyntax c when !c.IsKind(SyntaxKind.InterfaceDeclaration) => c.Identifier,
             EnumDeclarationSyntax e => e.Identifier,
             FieldDeclarationSyntax field when field.Modifiers.Any(SyntaxKind.ConstKeyword) => field.Declaration.Variables.First().Identifier,
             _ => default
         };
+    }
+
+    private static bool IsBelowThreshold(MemberDeclarationSyntax member, int length)
+    {
+        return length < (member.IsKind(SyntaxKind.MethodDeclaration) ? 40 : 60) && !member.IsKind(SyntaxKind.EnumDeclaration) && !member.IsKind(SyntaxKind.FieldDeclaration);
+    }
+
+    private static bool IsModel(TypeDeclarationSyntax type)
+    {
+        if (type.ParameterList != null && type.ParameterList.Parameters.Count >= 2 && type.Members.Count == 0) return true;
+        return type.Members.Count >= 2 && type.Members.All(member => member.IsKind(SyntaxKind.PropertyDeclaration));
     }
 
     private static string Normalize(SyntaxToken token, SyntaxToken identifier, SemanticModel model, Dictionary<ISymbol, int> names)
@@ -158,6 +199,7 @@ internal sealed class Scanner
 
     private int Report()
     {
+        HashSet<(string, int)> reported = [];
         int failures = 0;
         foreach (List<Site> sites in groups.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value))
         {
@@ -166,9 +208,8 @@ internal sealed class Scanner
                 .ThenBy(s => s.File, StringComparer.Ordinal).ThenBy(s => s.Line).ToArray();
             foreach (Site site in sorted)
             {
-                Site? other = sorted.FirstOrDefault(s => !string.Equals(s.Project, site.Project, StringComparison.Ordinal)
-                    && !files.Comparer.Equals(s.File, site.File));
-                if (other == null) continue;
+                Site? other = sorted.FirstOrDefault(s => !files.Comparer.Equals(s.File, site.File) || s.Offset != site.Offset);
+                if (other == null || !reported.Add((site.File, site.Offset))) continue;
                 Console.Error.WriteLine($"{site.File}({site.Line}): error AA0020: {site.Member} duplicates {other.Member} at {other.File}({other.Line}) [{site.Project}]");
                 failures++;
             }
@@ -177,7 +218,7 @@ internal sealed class Scanner
         return failures == 0 ? 0 : 1;
     }
 
-    private sealed record Candidate(string Project, SyntaxToken Identifier, MemberDeclarationSyntax Method, Lazy<SemanticModel> Model);
+    private sealed record Candidate(string Project, SyntaxToken Identifier, SyntaxToken Location, SyntaxToken[] Tokens, Lazy<SemanticModel> Model);
 
-    private sealed record Site(string Project, string File, int Line, string Member);
+    private sealed record Site(string Project, string File, int Line, int Offset, string Member);
 }
