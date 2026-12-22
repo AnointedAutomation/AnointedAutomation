@@ -1015,6 +1015,8 @@ RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "e
 
 ### AnointedAutomation.Objects 6.0.0
 
+AnointedAutomation.Objects supplies AnointedClaims, AnointedLogoutValidationOptions, AnointedSessionCheck and AnointedSessionOutcome in the existing AnointedAutomation.SSO namespace. The ASP.NET Core SSO package forwards these types for existing callers. OWIN compiles the same sources under AnointedAutomation.SSO.Owin for .NET Framework.
+
 Use Sso for User.SSO, access PayeeInfo properties and use the converter in AnointedAutomation.Serialization.Newtonsoft.
 
 Shared account, billing and response models so APIs and clients agree on shape. Plain POCO models for user accounts, billing and payments, single sign-on identities (Google, Microsoft, Apple, Facebook, Shopify), and standard API response envelopes.
@@ -1180,7 +1182,7 @@ long? id = customer.Id;
 BackchannelLogoutEvent is now a read-only field. Its exact OpenID event key is unchanged.
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO
-- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.Bcl.Cryptography, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging.
+- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.Bcl.Cryptography, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging, AnointedAutomation.Objects.
 - Breaking in 2.0.0: logs only through `LogMessage`; the `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors no longer take an `ILogger<T>`, and `AddAnointedAutomation` / `AddAnointedSessionStatus` no longer call `AddLogging()`.
 - Breaking in 3.0.0: compiled with nullable reference types enabled; `AnointedLogout.Jti` is `required`; `AnointedLogout.Sub` and `Sid`, `AnointedLogoutValidationResult.Logout` and `Error`, `GetAnointedEmail`, `GetAnointedSessionId` and `AnointedSessionCheck.Reason` are nullable; config-bound options such as `AnointedAutomationOptions.ClientId` and `ClientSecret` and `AnointedSessionStatusOptions.ApiKey` are `string?` (`Validate()` still rejects a missing value). See the package CHANGELOG.md.
 

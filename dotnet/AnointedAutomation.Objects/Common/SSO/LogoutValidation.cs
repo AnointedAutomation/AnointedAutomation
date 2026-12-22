@@ -10,7 +10,7 @@ namespace AnointedAutomation.SSO
 {
     /// <summary>
     /// What a Logout Token must satisfy. Built for you by <c>UseAnointedAutomation</c>; construct it yourself only
-    /// when using <see cref="AnointedLogoutTokenValidator"/> directly.
+    /// when using <c>AnointedLogoutTokenValidator</c> directly.
     /// </summary>
     public class AnointedLogoutValidationOptions
     {

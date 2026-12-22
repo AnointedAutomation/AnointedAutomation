@@ -1631,9 +1631,14 @@
         "AnointedAutomation.Objects.Billing",
         "AnointedAutomation.Objects.Common",
         "AnointedAutomation.Objects.Google",
-        "AnointedAutomation.Objects.Apple"
+        "AnointedAutomation.Objects.Apple",
+        "AnointedAutomation.SSO"
       ],
       "keyTypes": [
+        "AnointedClaims",
+        "AnointedLogoutValidationOptions",
+        "AnointedSessionCheck",
+        "AnointedSessionOutcome",
         "User",
         "UserEmail",
         "UserEmailSource",
@@ -1894,7 +1899,8 @@
           "Microsoft.IdentityModel.Protocols.OpenIdConnect"
         ],
         "anointed": [
-          "AnointedAutomation.Logging"
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Objects"
         ]
       },
       "keyNamespaces": [

@@ -6,6 +6,10 @@ Plain C# models shared across AnointedAutomation services: user accounts and pro
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Objects.svg)](https://www.nuget.org/packages/AnointedAutomation.Objects) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.Objects.svg)](https://www.nuget.org/packages/AnointedAutomation.Objects)
 
+## Shared SSO contracts
+
+AnointedAutomation.Objects supplies AnointedClaims, AnointedLogoutValidationOptions, AnointedSessionCheck and AnointedSessionOutcome in the existing AnointedAutomation.SSO namespace. The ASP.NET Core SSO package forwards these types for existing callers. OWIN compiles the same sources under AnointedAutomation.SSO.Owin for .NET Framework.
+
 ## Installation
 
 ```bash
