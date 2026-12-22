@@ -2587,7 +2587,7 @@
     },
     {
       "id": "@anointedautomation/sso-sveltekit",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "runtime": "SvelteKit 2 + Svelte 5",
       "published": true,
       "description": "SvelteKit start, callback, logout and back-channel logout handlers (handle hook or +server.js) built on @anointedautomation/sso, plus a sign-in button (./client).",
@@ -2607,7 +2607,7 @@
     },
     {
       "id": "@anointedautomation/sso-react-native",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "runtime": "React Native / Expo",
       "published": true,
       "description": "React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app. Required: call `setLogger(sink)` with a sink that sends to your backend before `createAnointedSignIn`, `createExpoOpener` or `createLinkingOpener`, which refuse to run without one (the kit never prints to a device console); `resetLogger()` removes the sink.",

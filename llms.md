@@ -1520,14 +1520,14 @@ Nuxt server routes (start, callback, logout, back-channel logout) built on @anoi
 
 Angular standalone sign-in button, AnointedSignInService and provideAnointedSignIn() that send the browser to the partner server's start route. No secrets client side. Key exports: `AnointedSignInButtonComponent`, `AnointedSignInService`, `provideAnointedSignIn`, `buildStartUrl`.
 
-### @anointedautomation/sso-sveltekit 0.1.1
+### @anointedautomation/sso-sveltekit 0.1.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-sveltekit
 - Runtime: SvelteKit 2 + Svelte 5. Depends on @anointedautomation/sso. On npm: `npm install @anointedautomation/sso-sveltekit`.
 
 SvelteKit start, callback, logout and back-channel logout handlers (handle hook or +server.js) built on @anointedautomation/sso, plus a sign-in button (./client). Key exports: `createAnointedHandle`, `createAnointedHandlers`, `redirectTo`, `AnointedSignInButton`.
 
-### @anointedautomation/sso-react-native 0.2.0
+### @anointedautomation/sso-react-native 0.2.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-react-native
 - Runtime: React Native / Expo. On npm: `npm install @anointedautomation/sso-react-native`.
