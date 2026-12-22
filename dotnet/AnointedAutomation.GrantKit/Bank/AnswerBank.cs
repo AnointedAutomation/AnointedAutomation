@@ -8,6 +8,8 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using AnointedAutomation.GrantKit.Trimming;
 
+using static AnointedAutomation.GrantKit.Bank.AnswerTags;
+
 namespace AnointedAutomation.GrantKit.Bank
 {
     /// <summary>
@@ -441,19 +443,6 @@ namespace AnointedAutomation.GrantKit.Bank
         private static int CompareById(Answer left, Answer right)
         {
             return string.CompareOrdinal(left.Id, right.Id);
-        }
-
-        private static bool HasTag(Answer answer, string tag)
-        {
-            for (int i = 0; i < answer.Tags.Count; i++)
-            {
-                if (string.Equals(answer.Tags[i], tag, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private HashSet<string> ReplaceTag(string source, string target)

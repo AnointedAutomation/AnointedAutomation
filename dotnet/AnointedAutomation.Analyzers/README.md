@@ -2,6 +2,8 @@
 
 Jesus is King ✝️
 
+For cross-project duplicate detection, see [AnointedAutomation.SolutionChecks](../AnointedAutomation.SolutionChecks/README.md). The AA0020 check runs once per command-line solution build.
+
 Roslyn analyzers for the Anointed Automation conventions. The package installs as a development dependency: its
 assemblies go to `analyzers/dotnet/cs`, so it adds no reference and no `lib/` folder to your project.
 

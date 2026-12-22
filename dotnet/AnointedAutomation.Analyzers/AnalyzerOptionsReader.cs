@@ -8,6 +8,8 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
+using static AnointedAutomation.Analyzers.AnalyzerPropertyKeys;
+
 namespace AnointedAutomation.Analyzers
 {
     /// <summary>
@@ -21,8 +23,6 @@ namespace AnointedAutomation.Analyzers
     /// </remarks>
     public sealed class AnalyzerOptionsReader
     {
-
-        private const string IsTestProjectKey = "build_property.IsTestProject";
         // A semicolon starts a comment in an .editorconfig value, so a comma is the separator that survives there.
         private static readonly char[] ListSeparators = { ';', ',' };
         private readonly List<Diagnostic> diagnostics = new List<Diagnostic>();

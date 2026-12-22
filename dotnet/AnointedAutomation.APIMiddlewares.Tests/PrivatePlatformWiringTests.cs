@@ -6,6 +6,8 @@ using System.IO;
 using System.Linq;
 using Xunit;
 
+using static AnointedAutomation.APIMiddlewares.Tests.RepositoryPaths;
+
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     /// <summary>
@@ -98,20 +100,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 }
             }
             return offenders;
-        }
-
-        private static string RepoRoot()
-        {
-            DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "llms.json")))
-            {
-                dir = dir.Parent;
-            }
-            if (dir == null)
-            {
-                throw new InvalidOperationException("llms.json not found above " + AppContext.BaseDirectory + ".");
-            }
-            return dir.FullName;
         }
 
         /// <summary>Every file the public tree ships as documentation or source, without build output.</summary>

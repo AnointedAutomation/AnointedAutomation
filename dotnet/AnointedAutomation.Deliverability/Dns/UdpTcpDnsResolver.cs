@@ -12,6 +12,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 
+using static AnointedAutomation.Deliverability.Dns.DnsLimits;
+
 namespace AnointedAutomation.Deliverability.Dns
 {
     /// <summary>
@@ -22,7 +24,6 @@ namespace AnointedAutomation.Deliverability.Dns
     /// </summary>
     public sealed class UdpTcpDnsResolver : IDnsResolver
     {
-        private const int MaxTcpResponseSize = 65535;
         private const int MaxUdpResponseSize = 4096;
 
         private static int _instanceCount;

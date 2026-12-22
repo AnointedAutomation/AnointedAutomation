@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Anthropic
     /// </summary>
     internal static class ReplySchemaFormat
     {
-        internal static readonly string[] UnsupportedKeywords = { "minimum", "maximum", "minLength" };
+        internal static readonly string[] UnsupportedKeywords = Providers.ReplySchemaFormat.UnsupportedKeywords;
 
         internal static Dictionary<string, JsonElement> Create()
         {
@@ -33,7 +33,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             JsonNode parsed = JsonNode.Parse(replySchema)
                 ?? throw new System.ArgumentException("The reply schema is JSON null, not an object.", nameof(replySchema));
             JsonObject root = parsed.AsObject();
-            Strip(root);
+            Providers.ReplySchemaFormat.Strip(root);
             Dictionary<string, JsonElement> schema = new Dictionary<string, JsonElement>();
             foreach (KeyValuePair<string, JsonNode?> property in root)
             {
@@ -41,34 +41,6 @@ namespace AnointedAutomation.Concepts.Anthropic
             }
 
             return schema;
-        }
-
-        private static void Strip(JsonNode node)
-        {
-            JsonObject? obj = node as JsonObject;
-            if (obj != null)
-            {
-                foreach (string keyword in UnsupportedKeywords)
-                {
-                    obj.Remove(keyword);
-                }
-
-                foreach (JsonNode child in obj.Select(p => p.Value).OfType<JsonNode>().ToList())
-                {
-                    Strip(child);
-                }
-
-                return;
-            }
-
-            JsonArray? array = node as JsonArray;
-            if (array != null)
-            {
-                foreach (JsonNode child in array.OfType<JsonNode>().ToList())
-                {
-                    Strip(child);
-                }
-            }
         }
     }
 }

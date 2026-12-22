@@ -39,19 +39,10 @@ namespace AnointedAutomation.Voice.Tests
 
             return payload.ToArray();
         }
+
         internal static X509Certificate2 CreateCertificate()
         {
-            using (RSA rsa = RSA.Create(2048))
-            {
-                CertificateRequest request = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-                SubjectAlternativeNameBuilder san = new SubjectAlternativeNameBuilder();
-                san.AddDnsName("localhost");
-                request.CertificateExtensions.Add(san.Build());
-                using (X509Certificate2 created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1)))
-                {
-                    return X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pkcs12), null);
-                }
-            }
+            return VoiceFixtures.CreateCertificate();
         }
 
         internal static X509Certificate2 CreateEcdsaCertificate()
@@ -71,13 +62,7 @@ namespace AnointedAutomation.Voice.Tests
 
         internal static byte[] Fill(byte value, int length)
         {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
+            return AnointedAutomation.Testing.ByteFixtures.Fill(value, length);
         }
 
         /// <summary>Seals a message and returns its commitment, with the franking key in <paramref name="frankingKey"/>.</summary>

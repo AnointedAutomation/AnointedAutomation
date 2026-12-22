@@ -4,49 +4,16 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+using static AnointedAutomation.Compliance.FrameworkDefinitions;
+
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
     /// One control in a SOC 2, ISO/IEC 27001 or HIPAA readiness catalog: what it checks, the criterion it maps to and
     /// how to fix it.
     /// </summary>
-    public sealed class FrameworkControlDefinition
+    public sealed class FrameworkControlDefinition : ControlDefinition
     {
-        /// <summary>
-        /// The stable id of the control, which is also the rule id of its findings.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [Newtonsoft.Json.JsonProperty(Order = 0)]
-        public string Id { get; set; } = string.Empty;
-
-        /// <summary>
-        /// True when the control always reports <see cref="ControlStatus.NeedsHumanEvidence"/>, because no code can
-        /// prove a policy, a training record, a contract or physical security.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        [Newtonsoft.Json.JsonProperty(Order = 4)]
-        public bool NeedsHumanEvidence { get; set; }
-
-        /// <summary>
-        /// What the owner must change when the control fails.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [Newtonsoft.Json.JsonProperty(Order = 3)]
-        public string Remediation { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The framework criterion or clause the control maps to.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [Newtonsoft.Json.JsonProperty(Order = 2)]
-        public string Requirement { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The human readable title of the control.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [Newtonsoft.Json.JsonProperty(Order = 1)]
-        public string Title { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -107,27 +74,6 @@ namespace AnointedAutomation.Compliance
                 Control("SOC2-CC1-HR-ONBOARDING", "Access is granted and removed through HR onboarding and offboarding", "TSC CC1.4 and CC6.2 competence and access removal", "Attach the onboarding and offboarding checklist, the access grant for each hire and the revocation for each leaver.", true),
                 Control("SOC2-CC1-BOARD-OVERSIGHT", "The board or an equivalent body oversees the security program", "TSC CC1.2 board oversight", "Attach the board or owner meeting minutes that record security oversight and the management review.", true),
                 Control("SOC2-CC2-TRAINING", "Personnel are trained on their security responsibilities", "TSC CC1.4 and CC2.2 competence and training", "Attach the security awareness training record for the current period.", true)
-            };
-        }
-
-        /// <summary>
-        /// Builds one control definition.
-        /// </summary>
-        /// <param name="id">The control id.</param>
-        /// <param name="title">The title.</param>
-        /// <param name="requirement">The criterion.</param>
-        /// <param name="remediation">How to fix a failure.</param>
-        /// <param name="needsHumanEvidence">Whether the control always needs a document or attestation.</param>
-        /// <returns>The definition.</returns>
-        private static FrameworkControlDefinition Control(string id, string title, string requirement, string remediation, bool needsHumanEvidence = false)
-        {
-            return new FrameworkControlDefinition
-            {
-                Id = id,
-                Title = title,
-                Requirement = requirement,
-                Remediation = remediation,
-                NeedsHumanEvidence = needsHumanEvidence
             };
         }
     }
@@ -198,27 +144,6 @@ namespace AnointedAutomation.Compliance
                 Control("ISO27001-A.8.32-CHANGE-MANAGEMENT", "Changes are tested and reviewed before they are released", "Annex A 8.32 change management", "Test every change in CI and require a review through CODEOWNERS or the repository host's review setting.")
             };
         }
-
-        /// <summary>
-        /// Builds one control definition.
-        /// </summary>
-        /// <param name="id">The control id.</param>
-        /// <param name="title">The title.</param>
-        /// <param name="requirement">The clause.</param>
-        /// <param name="remediation">How to fix a failure.</param>
-        /// <param name="needsHumanEvidence">Whether the control always needs a document or attestation.</param>
-        /// <returns>The definition.</returns>
-        private static FrameworkControlDefinition Control(string id, string title, string requirement, string remediation, bool needsHumanEvidence = false)
-        {
-            return new FrameworkControlDefinition
-            {
-                Id = id,
-                Title = title,
-                Requirement = requirement,
-                Remediation = remediation,
-                NeedsHumanEvidence = needsHumanEvidence
-            };
-        }
     }
 
     /// <summary>
@@ -274,27 +199,6 @@ namespace AnointedAutomation.Compliance
                 Control("HIPAA-PHI-SCHEMAS", "PHI fields in schemas and models are identified and protected", "45 CFR 164.312(a)(1) access control and 164.514(b) de-identification", "Mark every PHI field in a schema or model as sensitive and protect it with encryption, masking or log exclusion."),
                 Control("HIPAA-164.502(b)-MINIMUM-NECESSARY", "Queries read only the PHI a task needs", "45 CFR 164.502(b) and 164.514(d) minimum necessary", "Select the columns the task needs instead of every column of a PHI table."),
                 Control("HIPAA-164.308(a)(7)(ii)(D)-RESTORE-TEST", "Backups are restored and tested", "45 CFR 164.308(a)(7)(ii)(D) testing and revision procedures", "Attach the restore test record and the disaster recovery plan.", true)
-            };
-        }
-
-        /// <summary>
-        /// Builds one control definition.
-        /// </summary>
-        /// <param name="id">The control id.</param>
-        /// <param name="title">The title.</param>
-        /// <param name="requirement">The rule.</param>
-        /// <param name="remediation">How to fix a failure.</param>
-        /// <param name="needsHumanEvidence">Whether the control always needs a document or attestation.</param>
-        /// <returns>The definition.</returns>
-        private static FrameworkControlDefinition Control(string id, string title, string requirement, string remediation, bool needsHumanEvidence = false)
-        {
-            return new FrameworkControlDefinition
-            {
-                Id = id,
-                Title = title,
-                Requirement = requirement,
-                Remediation = remediation,
-                NeedsHumanEvidence = needsHumanEvidence
             };
         }
     }

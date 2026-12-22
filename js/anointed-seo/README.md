@@ -77,7 +77,7 @@ Applebot, YandexBot, Baiduspider) and disallows every AI crawler, training and A
 Google-Extended, CCBot, OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User and the rest of `CrawlerBots.Ai`),
 adds `User-agent: *` with `Disallow: /`, and states `Content-Signal: search=yes, ai-input=no, ai-train=no`.
 `blockTrainingBots()`, `allowSearchAndCitationBots()` and `noteUserTriggeredFetchers()` are opt-in presets only.
-`CrawlerBots` holds the same entries as the .NET kit's shared crawler catalog (`dotnet/Shared/CrawlerCatalog.cs`, also
+`CrawlerBots` holds the same entries as the .NET kit's shared crawler catalog (`dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs`, also
 the source of APIMiddlewares' verified good crawlers); `test/crawler-catalog-parity.test.js` fails when they drift.
 
 ## Markdown for agents

@@ -1,0 +1,9 @@
+<Project>
+  <!-- A solution target runs once, after all C# projects (including the tool) have built. -->
+  <Target Name="CheckSolutionDuplicates" AfterTargets="Build;Rebuild">
+    <PropertyGroup>
+      <_SolutionScanner>$(MSBuildThisFileDirectory)AnointedAutomation.SolutionChecks/bin/$(Configuration)/net10.0/AnointedAutomation.SolutionChecks.dll</_SolutionScanner>
+    </PropertyGroup>
+    <Exec Command="dotnet &quot;$(_SolutionScanner)&quot; &quot;$(SolutionPath)&quot; &quot;$(Configuration)&quot;" />
+  </Target>
+</Project>

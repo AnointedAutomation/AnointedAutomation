@@ -7,6 +7,7 @@ using AnointedAutomation.APIMiddleware.BotDefense;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware.Utility;
 using AnointedAutomation.Logging;
+using AnointedAutomation.Logging.Buffers;
 using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Concurrent;
@@ -19,10 +20,8 @@ namespace AnointedAutomation.APIMiddleware
     /// <summary>
     /// Middleware for blocking blacklisted IP addresses from accessing the API.
     /// </summary>
-    public class IPBlacklistMiddleware
+    public class IPBlacklistMiddleware : BufferedLogSource
     {
-        /// <summary>The most log messages kept in the in-memory buffer; older ones are dropped first.</summary>
-        public const int MaxBufferedLogs = 1000;
 
         /// <summary>The <see cref="HttpContext.Items"/> key set when this library middleware answered 403 itself, so a tracker upstream does not count its own block as a failed attempt.</summary>
         internal const string SelfProducedForbiddenKey = "AnointedAutomation.APIMiddleware.SelfProduced403";
@@ -51,21 +50,14 @@ namespace AnointedAutomation.APIMiddleware
         public static event EventHandler? LogCleared;
 
         /// <summary>
-        /// Adds a log message to the middleware logs. The buffer keeps at most <see cref="MaxBufferedLogs"/> messages
+        /// Adds a log message to the middleware logs. The buffer keeps at most <see cref="BufferedLogSource.MaxBufferedLogs"/> messages
         /// (oldest dropped first); every message also reaches <see cref="LogMessage.LogAdded"/> when it is created.
         /// </summary>
         /// <param name="logMessage">The log message to add.</param>
         public static void AddLog(LogMessage logMessage)
         {
             ArgumentNullException.ThrowIfNull(logMessage);
-            middlewareLogs.Enqueue(logMessage);
-            while (middlewareLogs.Count > MaxBufferedLogs)
-            {
-                if (!middlewareLogs.TryDequeue(out LogMessage? _))
-                {
-                    break;
-                }
-            }
+            AppendLog(middlewareLogs, logMessage);
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
 

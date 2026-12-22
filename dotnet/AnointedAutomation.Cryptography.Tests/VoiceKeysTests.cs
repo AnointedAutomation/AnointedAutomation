@@ -5,6 +5,8 @@ using System.Text.Json;
 using AnointedAutomation.Cryptography;
 using Xunit;
 
+using static AnointedAutomation.Testing.ByteFixtures;
+
 namespace AnointedAutomation.Cryptography.Tests
 {
     /// <summary>Proves the voice channel key derivation: epoch binding, channel binding and the committed vector.</summary>
@@ -77,17 +79,6 @@ namespace AnointedAutomation.Cryptography.Tests
 
             // Assert
             Assert.Equal(expected, actual);
-        }
-
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
         }
     }
 }

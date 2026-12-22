@@ -392,7 +392,7 @@ namespace AnointedAutomation.Logging
         /// <returns>A LogMessage instance with MessageType.Informational.</returns>
         public static LogMessage Informational(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Informational, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return Info(message, callerMemberName, callerFilePath, callerLineNumber);
         }
 
         /// <summary>
@@ -406,7 +406,7 @@ namespace AnointedAutomation.Logging
         /// <returns>A LogMessage instance with MessageType.Informational.</returns>
         public static LogMessage Informational(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(id, MessageType.Informational, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return Info(id, message, callerMemberName, callerFilePath, callerLineNumber);
         }
 
         /// <summary>

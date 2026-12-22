@@ -4,6 +4,8 @@ using System;
 using System.Text;
 using System.Text.Json.Nodes;
 
+using static AnointedAutomation.Testing.ByteFixtures;
+
 namespace AnointedAutomation.Cryptography.Tests
 {
     /// <summary>
@@ -120,17 +122,6 @@ namespace AnointedAutomation.Cryptography.Tests
             }
 
             return device;
-        }
-
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
         }
 
         private static byte[] Sequence(byte start, int length)

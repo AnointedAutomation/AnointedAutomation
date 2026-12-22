@@ -32,16 +32,12 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="..\Shared\HostGuard.cs" Link="Shared\HostGuard.cs" />
-    <Compile Include="..\Shared\CrawlerCatalog.cs" Link="Shared\CrawlerCatalog.cs" />
-  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="AnointedAutomation.APIMiddlewares.Tests" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\ExceptionPolicy.cs" Link="Shared\ExceptionPolicy.cs" />
+    <ProjectReference Include="../AnointedAutomation.WebCrawling/AnointedAutomation.WebCrawling.csproj" />
   </ItemGroup>
 </Project>

@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 
+using static AnointedAutomation.A11yAudit.Report.RuleLookup;
+
 namespace AnointedAutomation.A11yAudit
 {
     /// <summary>
@@ -278,7 +280,7 @@ namespace AnointedAutomation.A11yAudit
         /// <returns>The developer line, without its label.</returns>
         private static string DeveloperLine(A11yFinding finding)
         {
-            A11yRule? rule = FindRule(finding.RuleId);
+            A11yRule? rule = TryFindRule(finding.RuleId);
             if (rule == null)
             {
                 return finding.RuleId + ", " + finding.Path;
@@ -314,23 +316,6 @@ namespace AnointedAutomation.A11yAudit
             }
 
             return count;
-        }
-
-        /// <summary>Finds a registered rule, or null when the id is not a native rule.</summary>
-        /// <param name="ruleId">The rule id.</param>
-        /// <returns>The rule, or null.</returns>
-        private static A11yRule? FindRule(string ruleId)
-        {
-            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
-            for (int i = 0; i < rules.Count; i++)
-            {
-                if (string.Equals(rules[i].Id, ruleId, StringComparison.Ordinal))
-                {
-                    return rules[i];
-                }
-            }
-
-            return null;
         }
 
         /// <summary>Groups the failed findings by rule id, over the pages and the site findings.</summary>

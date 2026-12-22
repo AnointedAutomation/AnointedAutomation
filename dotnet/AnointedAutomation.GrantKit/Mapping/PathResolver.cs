@@ -5,6 +5,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 
+using static AnointedAutomation.GrantKit.Mapping.JsonScalars;
+using static AnointedAutomation.GrantKit.Mapping.ProfilePaths;
+
 namespace AnointedAutomation.GrantKit.Mapping
 {
     /// <summary>
@@ -20,7 +23,6 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public static class PathResolver
     {
-        private const string ProfileRoot = "profile";
 
         private static readonly IReadOnlyList<JsonElement> NoValues =
             Array.AsReadOnly(new JsonElement[0]);
@@ -129,25 +131,6 @@ namespace AnointedAutomation.GrantKit.Mapping
                     output.Add(item);
                 }
             }
-        }
-
-        /// <summary>The text a filter compares: the decoded string value, or the raw number or boolean text.</summary>
-        /// <param name="element">The element.</param>
-        /// <returns>The text, or null for an object, an array or null.</returns>
-        private static string? StringForm(JsonElement element)
-        {
-            if (element.ValueKind == JsonValueKind.String)
-            {
-                return element.GetString();
-            }
-            if (element.ValueKind == JsonValueKind.Number
-                || element.ValueKind == JsonValueKind.True
-                || element.ValueKind == JsonValueKind.False)
-            {
-                return element.GetRawText();
-            }
-
-            return null;
         }
 
         private static void Take(JsonElement element, DataPathSegment segment, List<JsonElement> output)

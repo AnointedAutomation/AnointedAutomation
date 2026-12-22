@@ -7,12 +7,13 @@ using System.Threading.Tasks;
 using AnointedAutomation.Cryptography;
 using Xunit;
 
+using static AnointedAutomation.Cryptography.Tests.ChannelTestTime;
+
 namespace AnointedAutomation.Cryptography.Tests
 {
     /// <summary>Proves the replay ledger's capacity, 30 day expiry, thread safety and serialization.</summary>
     public class ReplayLedgerTests
     {
-        private const long Day = 86400;
 
         /// <summary>Proves an entry claimed at t is refused at t plus 30 days and accepted one second later.</summary>
         [Fact]

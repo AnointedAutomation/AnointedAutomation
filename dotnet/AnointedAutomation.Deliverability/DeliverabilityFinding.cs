@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 
+using static AnointedAutomation.Deliverability.ReportSerialization;
+
 namespace AnointedAutomation.Deliverability
 {
     /// <summary>
@@ -246,24 +248,6 @@ namespace AnointedAutomation.Deliverability
                 return "warning";
             }
             return "info";
-        }
-
-        private sealed class FindingJson
-        {
-            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-            public string Code { get; set; } = string.Empty;
-
-            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-            public string DocUrl { get; set; } = string.Empty;
-
-            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-            public string Evidence { get; set; } = string.Empty;
-
-            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-            public string Message { get; set; } = string.Empty;
-
-            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-            public string Severity { get; set; } = string.Empty;
         }
 
         private sealed class ReportJson

@@ -8,6 +8,8 @@ using System.Text;
 using System.Text.Json;
 using Xunit;
 
+using static AnointedAutomation.Testing.ByteFixtures;
+
 namespace AnointedAutomation.Cryptography.Tests
 {
     /// <summary>
@@ -365,17 +367,6 @@ namespace AnointedAutomation.Cryptography.Tests
             }
 
             return offset;
-        }
-
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
         }
 
         private static int WrappedKeyOffset(byte[] envelope, int entryNumber)

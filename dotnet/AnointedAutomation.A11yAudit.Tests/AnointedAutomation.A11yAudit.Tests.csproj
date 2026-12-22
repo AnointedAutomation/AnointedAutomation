@@ -40,4 +40,7 @@
     <Content Include="..\..\js\anointed-a11y-audit\test\fixtures\expected.json" Link="fixtures\expected.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
+  </ItemGroup>
 </Project>

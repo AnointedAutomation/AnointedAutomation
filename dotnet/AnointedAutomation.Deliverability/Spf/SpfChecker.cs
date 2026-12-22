@@ -9,6 +9,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Deliverability.Dns;
 
+using static AnointedAutomation.Deliverability.Dkim.DnsNames;
+
 namespace AnointedAutomation.Deliverability.Spf
 {
     /// <summary>
@@ -150,19 +152,6 @@ namespace AnointedAutomation.Deliverability.Spf
                 + " SPF records, and RFC 7208 allows one, so receivers return permerror.",
                 string.Join(" | ", ordered),
                 "4.5");
-        }
-
-        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
-        /// <param name="name">The name.</param>
-        /// <returns>The normalized name.</returns>
-        private static string NormalizeName(string name)
-        {
-            string trimmed = name.Trim();
-            if (trimmed.EndsWith(".", StringComparison.Ordinal))
-            {
-                trimmed = trimmed.Substring(0, trimmed.Length - 1);
-            }
-            return trimmed.ToLowerInvariant();
         }
 
         /// <summary>Keeps the TXT records that are SPF records, trimmed, in answer order.</summary>

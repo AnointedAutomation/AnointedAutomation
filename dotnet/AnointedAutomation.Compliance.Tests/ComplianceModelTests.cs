@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using Xunit;
 
+using static AnointedAutomation.Compliance.Tests.ComplianceFixtures;
+
 namespace AnointedAutomation.Compliance.Tests
 {
     /// <summary>
@@ -274,23 +276,6 @@ namespace AnointedAutomation.Compliance.Tests
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => run.Validate());
 
             Assert.Equal("The run has no framework.", exception.Message);
-        }
-
-        /// <summary>
-        /// Builds a minimal run that validates.
-        /// </summary>
-        /// <returns>A valid run with no controls.</returns>
-        private static ComplianceRun ValidRun()
-        {
-            return new ComplianceRun
-            {
-                Id = "run-1",
-                framework = ComplianceFramework.Soc2,
-                startedAt = new DateTimeOffset(2026, 12, 7, 11, 0, 0, TimeSpan.Zero),
-                finishedAt = new DateTimeOffset(2026, 12, 7, 11, 5, 0, TimeSpan.Zero),
-                RootPath = "/repo",
-                ToolVersion = "1.0.0"
-            };
         }
     }
 }

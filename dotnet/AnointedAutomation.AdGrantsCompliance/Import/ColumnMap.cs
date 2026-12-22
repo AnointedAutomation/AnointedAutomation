@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 
+using static AnointedAutomation.AdGrantsCompliance.Import.ColumnNames;
+
 namespace AnointedAutomation.AdGrantsCompliance.Import
 {
     /// <summary>
@@ -14,10 +16,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
     /// </summary>
     public static class ColumnMap
     {
-        private const string AdGroupColumn = "Ad group";
-        private const string CampaignColumn = "Campaign";
-        private const string ClicksColumn = "Clicks";
-        private const string ImpressionsColumn = "Impr.";
         private const string StatusColumn = "Status";
 
         private static readonly IReadOnlyDictionary<string, string> AdColumns = Map(

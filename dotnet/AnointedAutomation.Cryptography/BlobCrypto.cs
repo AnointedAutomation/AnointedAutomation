@@ -4,6 +4,8 @@ using System;
 using System.Security.Cryptography;
 using AnointedAutomation.Logging;
 
+using static AnointedAutomation.Cryptography.AesGcm256;
+
 namespace AnointedAutomation.Cryptography
 {
     /// <summary>
@@ -15,7 +17,6 @@ namespace AnointedAutomation.Cryptography
         /// The largest blob that can be sealed, so the sealed length stays below <see cref="int.MaxValue"/>.
         /// </summary>
         public const int MaximumBlobLength = int.MaxValue - 64;
-        private const int NonceLength = AesGcm256.NonceLength;
 
         /// <summary>
         /// The nonce length in bytes at the start of a sealed blob.
@@ -26,8 +27,6 @@ namespace AnointedAutomation.Cryptography
         /// The overhead in bytes that sealing adds to a blob: the nonce and the tag.
         /// </summary>
         public const int SealedOverhead = NonceLength + TagLength;
-
-        private const int TagLength = AesGcm256.TagLength;
 
         /// <summary>
         /// Generates a fresh random 32 byte blob key.
@@ -158,22 +157,17 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// The only format byte this library writes.
         /// </summary>
-        public const byte Format = 0x01;
+        public const byte Format = WireFormats.Blob;
 
         private const int HeaderLength = 1 + SaltLength + NonceLength;
-
-        private const int KeyLength = AesGcm256.KeyLength;
         /// <summary>
         /// The largest backup that can be sealed.
         /// </summary>
         public const int MaximumBackupLength = int.MaxValue - 64;
-        private const int NonceLength = AesGcm256.NonceLength;
         /// <summary>
         /// The salt length in bytes.
         /// </summary>
-        public const int SaltLength = 16;
-
-        private const int TagLength = AesGcm256.TagLength;
+        public const int SaltLength = BackupContainer.SaltLength;
 
         /// <summary>
         /// Seals a recovery backup: format byte, random salt, random nonce, ciphertext and tag.

@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 
+using static AnointedAutomation.AdGrantsCompliance.Import.ColumnNames;
+
 namespace AnointedAutomation.AdGrantsCompliance.Import
 {
     /// <summary>
@@ -17,10 +19,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
     /// </summary>
     public static class SnapshotBuilder
     {
-        private const string AdGroupColumn = "Ad group";
-        private const string CampaignColumn = "Campaign";
-        private const string ClicksColumn = "Clicks";
-        private const string ImpressionsColumn = "Impr.";
 
         private static readonly ReportType[] ReportOrder =
         {
@@ -173,7 +171,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                     break;
             }
         }
-
 
         private static ConversionTracking BuildTracking(List<ConversionAction> conversionActions)
         {

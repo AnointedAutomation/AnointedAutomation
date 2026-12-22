@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-Agent and search readiness for .NET, with one runtime dependency, AnointedAutomation.Logging (every failure it handles is logged through it). Every checker reports through the same machine readable
+Agent and search readiness for .NET, using AnointedAutomation.Logging, AnointedAutomation.Utility and AnointedAutomation.WebCrawling (every failure it handles is logged through it). Every checker reports through the same machine readable
 result type (`SeoFinding` / `SeoReport`), so one report can carry sitemap, robots, llms, structured data and meta findings
 together and be scored once.
 
@@ -99,8 +99,7 @@ crawling; `PointAgentsTo` writes that as a comment because robots.txt has no sta
 site that wants a different policy; none of them is the default.
 
 The bot list (`CrawlerBots`: `SearchEngines`, `Ai`, `Training`, `Search`, `UserFetchers`) is built from the one crawler
-catalog shared with AnointedAutomation.APIMiddlewares (`dotnet/Shared/CrawlerCatalog.cs`, compiled into both packages as
-a linked source file), so the robots policy and APIMiddlewares' verified good crawlers come from one list. The JS kit
+catalog shared with AnointedAutomation.APIMiddlewares (`dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs`, compiled into AnointedAutomation.WebCrawling.dll), so the robots policy and APIMiddlewares' verified good crawlers come from one list. The JS kit
 mirrors it and a parity test keeps the two equal. Content Signals follows the current draft vocabulary; IETF AIPREF
 (https://ietf.org/blog/ai-pref-progress) is tracked for the standard `Content-Signal`/preference vocabulary as it is
 finalized.

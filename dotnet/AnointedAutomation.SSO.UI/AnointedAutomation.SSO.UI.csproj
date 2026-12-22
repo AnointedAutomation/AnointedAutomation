@@ -38,6 +38,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="../Shared/SignInValues.resx" Link="SignInValues.resx" LogicalName="SignInValues.resources" />
+    <EmbeddedResource Include="../AnointedAutomation.SSO/SignInValues.resx" Link="SignInValues.resx" LogicalName="SignInValues.resources" />
   </ItemGroup>
 </Project>

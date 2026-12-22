@@ -11,6 +11,8 @@ using AnointedAutomation.A11yAudit.Cli;
 using AnointedAutomation.A11yAudit.Crawl;
 using Xunit;
 
+using static AnointedAutomation.A11yAudit.Cli.Tests.CrawlFixtures;
+
 namespace AnointedAutomation.A11yAudit.Cli.Tests
 {
     /// <summary>
@@ -19,9 +21,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
     /// </summary>
     public class ProgramTests
     {
-        /// <summary>A page that fails two rules: an image with no alt text and a form field with no label.</summary>
-        private const string BrokenPage =
-            "<html lang=\"en\"><head><title>Broken</title></head><body><main><img src=\"a.png\"><form><input type=\"text\" name=\"n\"></form></main></body></html>";
 
         /// <summary>A page that fails no rule.</summary>
         private const string GoodPage =
@@ -421,32 +420,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
         {
             return (Uri uri, CancellationToken cancellationToken) =>
                 Task.FromResult(new CrawlHttpResponse(503, "text/plain", Array.Empty<byte>(), null));
-        }
-
-        /// <summary>Answers every path with one page, so a CLI test never touches the network.</summary>
-        /// <param name="html">The page body of the site.</param>
-        /// <returns>The transport.</returns>
-        private static CrawlHttpHandler Handler(string html)
-        {
-            return (Uri uri, CancellationToken cancellationToken) =>
-            {
-                if (string.Equals(uri.AbsolutePath, "/robots.txt", StringComparison.Ordinal)
-                    || string.Equals(uri.AbsolutePath, "/sitemap.xml", StringComparison.Ordinal))
-                {
-                    return Task.FromResult(new CrawlHttpResponse(404, "text/plain", Array.Empty<byte>(), null));
-                }
-
-                return Task.FromResult(new CrawlHttpResponse(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), null));
-            };
-        }
-
-        /// <summary>Creates an empty temporary directory for a test's files.</summary>
-        /// <returns>The directory path.</returns>
-        private static string NewDirectory()
-        {
-            string directory = Path.Combine(Path.GetTempPath(), "a11y-cli-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            return directory;
         }
 
         /// <summary>

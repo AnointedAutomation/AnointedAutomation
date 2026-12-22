@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.APIMiddleware.Security;
-using AnointedAutomation.Shared;
+using AnointedAutomation.WebCrawling;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense
 {
@@ -296,7 +296,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         /// <summary>
         /// The crawlers allowed by default, verified by reverse DNS: the search engines of the shared crawler catalog
-        /// (<c>dotnet/Shared/CrawlerCatalog.cs</c>, the same list the AnointedAutomation.SEO robots.txt policy uses), so
+        /// (<c>dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs</c>, the same list the AnointedAutomation.SEO robots.txt policy uses), so
         /// Googlebot, Bingbot, Applebot, YandexBot and Baiduspider. AI crawlers are never good crawlers here: the owner
         /// decision on #698 points AI agents to the API or MCP server instead.
         /// </summary>

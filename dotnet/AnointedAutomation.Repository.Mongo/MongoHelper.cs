@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 using AnointedAutomation.Logging;
+using AnointedAutomation.Logging.Buffers;
 
 //Stewarded by Alexander Fields
 using MongoDB.Bson;
@@ -23,10 +24,8 @@ namespace AnointedAutomation.Repository.Mongo
     /// <summary>
     /// Helper class for MongoDB operations. Set the MongoDB Instance before using this class.
     /// </summary>
-    public class MongoHelper : IMongoHelper
+    public class MongoHelper : BufferedLogSource, IMongoHelper
     {
-        /// <summary>The most log messages kept in the in-memory buffer; older ones are dropped first.</summary>
-        public const int MaxBufferedLogs = 1000;
 
         /// <summary>The most write models sent in one bulk write round trip by <see cref="BulkWriteAsync{T}"/>.</summary>
         public const int MaxBulkWriteBatch = 1000;
@@ -1171,20 +1170,13 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Adds a log message to the MongoDB operation logs. The buffer keeps at most <see cref="MaxBufferedLogs"/>
+        /// Adds a log message to the MongoDB operation logs. The buffer keeps at most <see cref="BufferedLogSource.MaxBufferedLogs"/>
         /// messages (oldest dropped first); every message also reaches <see cref="LogMessage.LogAdded"/> when created.
         /// </summary>
         /// <param name="logMessage">The log message to add.</param>
         protected static void AddLog(LogMessage logMessage)
         {
-            mongoLogs.Enqueue(logMessage);
-            while (mongoLogs.Count > MaxBufferedLogs)
-            {
-                if (!mongoLogs.TryDequeue(out _))
-                {
-                    break;
-                }
-            }
+            AppendLog(mongoLogs, logMessage);
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
 

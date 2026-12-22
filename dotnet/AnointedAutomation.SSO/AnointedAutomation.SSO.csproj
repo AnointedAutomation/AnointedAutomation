@@ -34,6 +34,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Objects/AnointedAutomation.Objects.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
   </ItemGroup>
 
@@ -46,9 +47,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\ExceptionPolicy.cs" Link="Shared\ExceptionPolicy.cs" />
-  </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="../Shared/SignInValues.resx" Link="SignInValues.resx" LogicalName="SignInValues.resources" />
+    <EmbeddedResource Update="SignInValues.resx" LogicalName="SignInValues.resources" />
   </ItemGroup>
 </Project>

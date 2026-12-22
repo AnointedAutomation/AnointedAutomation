@@ -56,6 +56,10 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Units](https://www.nuget.org/packages/AnointedAutomation.Units/) (typed quantities with explicit units for length, mass, duration and temperature: conversion, dimension checks, absolute temperature versus temperature difference and derived dimensions through multiplication and division)
 - [AnointedAutomation.Firecrawl](https://www.nuget.org/packages/AnointedAutomation.Firecrawl/) (typed Firecrawl v2 client for product extraction and team credit usage: strict response validation, per-request timeout, Retry-After reporting and no automatic retries)
 - [AnointedAutomation.RulesEngine](https://www.nuget.org/packages/AnointedAutomation.RulesEngine/) (evaluate typed conditions against supplied facts with three-valued logic, ordered evaluated expression ids and missing-fact, null-fact and type-mismatch problems)
+- [AnointedAutomation.Utility](https://www.nuget.org/packages/AnointedAutomation.Utility/) (Command exit codes, field validation messages and regex execution with timeout logging.)
+- [AnointedAutomation.WebCrawling](https://www.nuget.org/packages/AnointedAutomation.WebCrawling/) (Crawler identities and guarded outbound HTTP connections for SEO and middleware.)
+- [AnointedAutomation.Concepts.Providers](https://www.nuget.org/packages/AnointedAutomation.Concepts.Providers/) (Language model options, schema conversion and retry handling for AI providers.)
+- [AnointedAutomation.SolutionChecks](https://www.nuget.org/packages/AnointedAutomation.SolutionChecks/) (standalone `aa-solution` dotnet tool that checks C# duplicates within and across projects once per solution build; publish after the analyzers it reports against)
 
 `AnointedAutomation.Objects.Mongo` still exists on NuGet.org but no longer lives in this repository and is not
 published from it.

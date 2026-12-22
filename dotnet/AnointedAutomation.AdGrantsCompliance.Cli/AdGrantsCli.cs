@@ -9,6 +9,8 @@ using AnointedAutomation.AdGrantsCompliance.Import;
 using AnointedAutomation.AdGrantsCompliance.Reporting;
 using AnointedAutomation.Logging;
 
+using static AnointedAutomation.Utility.CommandLine.ExitCodes;
+
 namespace AnointedAutomation.AdGrantsCompliance.Cli
 {
     /// <summary>The parsed command line of the tool.</summary>
@@ -78,9 +80,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
             "\n" +
             "Exit codes: 0 pass, 1 findings at or above the threshold, 2 invalid arguments, an\n" +
             "unreadable file or an export that cannot be read.\n";
-
-        /// <summary>The exit code of invalid arguments or a file that cannot be read.</summary>
-        internal const int UsageError = 2;
 
         /// <summary>The reports the tool reads, in the order it reads them.</summary>
         private static readonly ReportType[] ReportOrder =

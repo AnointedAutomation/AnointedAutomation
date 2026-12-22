@@ -22,6 +22,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
 
+using static AnointedAutomation.APIMiddlewares.Tests.Security.ForwardingFixtures;
+
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     /// <summary>
@@ -34,7 +36,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
     {
         private const string Client = "71.236.11.10";
         private const string Edge = "89.222.1.7";
-        private const string Header = "X-Real-IP";
 
         private static readonly IpNetworkList Proxies = IpNetworkList.Parse(new string[] { "89.222.0.0/16" });
 

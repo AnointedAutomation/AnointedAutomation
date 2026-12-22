@@ -22,6 +22,8 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Threading.Tasks;
 
+using static AnointedAutomation.SSO.UI.Tests.CookieHeaders;
+
 namespace AnointedAutomation.SSO.UI.Tests
 {
     public class AuthEndpointTests : IAsyncLifetime
@@ -194,11 +196,6 @@ namespace AnointedAutomation.SSO.UI.Tests
         {
             JsonElement user = await UserAsync(null);
             Assert.False(user.GetProperty("isAuthenticated").GetBoolean());
-        }
-
-        private static string Cookies(HttpResponseMessage response)
-        {
-            return string.Join("; ", response.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]));
         }
 
         private async Task<string> SignInAsync()

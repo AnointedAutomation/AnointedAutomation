@@ -3,6 +3,8 @@
 using System;
 using System.Text.RegularExpressions;
 
+using static AnointedAutomation.Compliance.EvidenceFindingLimits;
+
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
@@ -334,10 +336,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class HipaaPhiInLogsCollector : SharedCollector
     {
-        /// <summary>
-        /// The maximum number of findings one control reports.
-        /// </summary>
-        private const int MaxFindings = 25;
 
         /// <summary>
         /// Creates the collector.
@@ -396,10 +394,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class HipaaPhiSchemaCollector : SharedCollector
     {
-        /// <summary>
-        /// The maximum number of findings one control reports.
-        /// </summary>
-        private const int MaxFindings = 25;
 
         /// <summary>
         /// Creates the collector.

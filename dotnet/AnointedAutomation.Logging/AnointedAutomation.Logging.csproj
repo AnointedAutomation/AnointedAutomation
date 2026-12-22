@@ -52,6 +52,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\ExceptionPolicy.cs" Link="Shared\ExceptionPolicy.cs" />
+    <InternalsVisibleTo Include="AnointedAutomation.APIMiddlewares" />
+    <InternalsVisibleTo Include="AnointedAutomation.Compliance" />
+    <InternalsVisibleTo Include="AnointedAutomation.Optimization" />
+    <InternalsVisibleTo Include="AnointedAutomation.Pipelines" />
+    <InternalsVisibleTo Include="AnointedAutomation.Repository.Mongo" />
+    <InternalsVisibleTo Include="AnointedAutomation.SEO" />
+    <InternalsVisibleTo Include="AnointedAutomation.SSO" />
+    <InternalsVisibleTo Include="AnointedAutomation.SSO.Owin" />
+    <InternalsVisibleTo Include="AnointedAutomation.StateMachines" />
+    <InternalsVisibleTo Include="AnointedAutomation.Voice" />
   </ItemGroup>
 </Project>

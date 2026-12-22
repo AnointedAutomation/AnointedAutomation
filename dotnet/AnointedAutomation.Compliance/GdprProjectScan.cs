@@ -6,6 +6,8 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 
+using static AnointedAutomation.Compliance.ScanFileNames;
+
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
@@ -97,13 +99,8 @@ namespace AnointedAutomation.Compliance
     /// The checkout as the GDPR audit sees it: the text files, the personal data fields the code handles and the
     /// entries of the data inventory. Reading the checkout once keeps every control looking at the same code.
     /// </summary>
-    internal sealed class GdprProjectScan
+    internal sealed class GdprProjectScan : ProjectScan
     {
-        /// <summary>
-        /// The suffix a sample C# source file carries in this repository, so a fixture never sits in a checkout as a
-        /// real <c>.cs</c> file that the library logging guard would read.
-        /// </summary>
-        private const string CsTextSuffix = ".cs.txt";
 
         /// <summary>
         /// The extensions counted as source files, so a document cannot be mistaken for a logging or retention
@@ -209,40 +206,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Builds a finding at the first file that carries a token, or at the whole checkout when no file does.
-        /// </summary>
-        /// <param name="ruleId">The rule id.</param>
-        /// <param name="severity">The severity.</param>
-        /// <param name="message">What is wrong.</param>
-        /// <param name="remediation">How to fix it.</param>
-        /// <param name="token">The token whose file and line the finding should name, or null.</param>
-        /// <returns>The finding.</returns>
-        public Finding FindingAt(string ruleId, FindingSeverity severity, string message, string remediation, string? token)
-        {
-            Finding finding = new Finding
-            {
-                RuleId = ruleId,
-                severity = severity,
-                Message = message,
-                Remediation = remediation,
-                FilePath = string.Empty,
-                line = 0
-            };
-
-            if (token != null)
-            {
-                ScannedFile? file = FirstFileContaining(token);
-                if (file != null)
-                {
-                    finding.FilePath = file.Path;
-                    finding.line = file.LineOf(token);
-                }
-            }
-
-            return finding;
-        }
-
-        /// <summary>
         /// Finds the first source file that contains a token, ignoring case.
         /// </summary>
         /// <param name="token">The token to look for.</param>
@@ -257,7 +220,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="token">The token to look for.</param>
         /// <returns>The file, or null when no file contains the token.</returns>
-        public ScannedFile? FirstFileContaining(string token)
+        public override ScannedFile? FirstFileContaining(string token)
         {
             return Files.FirstOrDefault(file => file.Contains(token));
         }
@@ -271,30 +234,7 @@ namespace AnointedAutomation.Compliance
         /// <exception cref="InvalidOperationException">The checkout has more files than <see cref="ScanOptions.MaxScannedFiles"/> allows.</exception>
         public static GdprProjectScan Load(CollectorContext context)
         {
-            if (context == null)
-            {
-                throw new ArgumentNullException(nameof(context));
-            }
-
-            List<ScannedFile> files = new List<ScannedFile>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string path in context.FindFilesWithExtensions(ScannedExtensions))
-            {
-                if (!seen.Add(path))
-                {
-                    continue;
-                }
-
-                if (seen.Count > context.Options.MaxScannedFiles)
-                {
-                    throw ScanLimit.Exceeded(context);
-                }
-
-                if (context.IsScannable(path))
-                {
-                    files.Add(new ScannedFile(path, context));
-                }
-            }
+            List<ScannedFile> files = ScanFindings.LoadFiles(context, ScannedExtensions);
 
             List<PersonalDataEntry> inventory = DataInventoryParser.Parse(files);
             List<DetectedField> detectedFields = DetectFields(files);

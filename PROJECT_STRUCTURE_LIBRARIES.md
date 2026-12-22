@@ -5,6 +5,31 @@
 ## Solution Overview
 The AnointedAutomation solution contains 11 core libraries targeting .NET 8.0/net10.0, each focusing on specific functionality areas. All libraries are designed as NuGet packages with MIT licensing. All code is fully documented with XML documentation.
 
+## Library boundaries
+
+Each consumer references the owning project and loads its DLL. Production libraries are packaged separately. The test-support library is excluded from NuGet.
+
+| Assembly | Responsibility |
+| --- | --- |
+| AnointedAutomation.Objects | Account, billing, API envelope and identity models. The net472 build contains only the OWIN SSO contracts. |
+| AnointedAutomation.Utility | CLI exit codes, field diagnostics and regex timeout handling |
+| AnointedAutomation.WebCrawling | Crawler catalog and outbound host validation |
+| AnointedAutomation.Concepts.Providers | Provider options, schema conversion and retry handling |
+| AnointedAutomation.Logging | Bounded log queues and exception recovery policy |
+| AnointedAutomation.Testing | Test fixtures, HTTP response recording and assertion helpers |
+
+### AnointedAutomation.Utility
+
+The CLI tools use `ExitCodes` for consistent process results. `RegexExecution` logs timeouts through Logging and propagates the exception. Forms and GrantKit reuse field validation messages. Tests live in `AnointedAutomation.Utility.Tests`.
+
+### AnointedAutomation.WebCrawling
+
+SEO and APIMiddlewares reference the same crawler catalog and host validation code. `HostGuard` checks both host names and resolved addresses. Tests live in `AnointedAutomation.WebCrawling.Tests`.
+
+### AnointedAutomation.Concepts.Providers
+
+Anthropic, Gemini and OpenAI use `ProviderOptions` for validation and a common recorder for Retry-After headers. Provider-specific transports and configuration exceptions remain in each adapter. Tests live in `AnointedAutomation.Concepts.Providers.Tests` and the adapter test projects.
+
 ## Library Details
 
 ### 1. AnointedAutomation.Enums v0.0.1
@@ -907,6 +932,13 @@ Pure, in-memory form schemas and validation: define text, number, boolean, date 
 
 - Key types: `FormSchema`, `FormField`, `FormValidator`, `FormValidationResult`, `FieldError`, `FormErrorCodes`, `FieldKind`, `FormSchemaException`
 - Tests: `AnointedAutomation.Forms.Tests`.
+- README.md: usage and reference.
+
+### 56. AnointedAutomation.SolutionChecks v1.0.0 (`dotnet/AnointedAutomation.SolutionChecks/`)
+The aa-solution tool checks evaluated C# sources within and across projects on solution Build and Rebuild. GitHub Actions runs AA0020 on pushes, pull requests and merge groups. Every detected duplicate fails the check. Individual project builds can bypass solution targets.
+
+- Key types: `Program`, `Scanner`
+- Tests: `AnointedAutomation.SolutionChecks.Tests`.
 - README.md: usage and reference.
 
 ## JavaScript Packages (`js/`)

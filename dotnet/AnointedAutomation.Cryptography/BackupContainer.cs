@@ -7,6 +7,8 @@ using System.Security.Cryptography;
 using System.Text;
 using AnointedAutomation.Logging;
 
+using static AnointedAutomation.Cryptography.AesGcm256;
+
 namespace AnointedAutomation.Cryptography
 {
     /// <summary>
@@ -25,7 +27,7 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// The only format byte this library writes.
         /// </summary>
-        public const byte Format = 0x01;
+        public const byte Format = WireFormats.Backup;
 
         /// <summary>
         /// The header length in bytes: magic, format, flags, salt, nonce prefix and segment size.
@@ -36,8 +38,6 @@ namespace AnointedAutomation.Cryptography
         /// The flag bit that says the key was given directly instead of derived from a password.
         /// </summary>
         public const byte KeyGivenFlag = 0x01;
-
-        private const int KeyLength = AesGcm256.KeyLength;
 
         /// <summary>
         /// The four magic bytes at the start of a backup.
@@ -53,8 +53,6 @@ namespace AnointedAutomation.Cryptography
         /// The smallest segment size a reader accepts.
         /// </summary>
         public const uint MinimumSegmentSize = 4096;
-
-        private const int NonceLength = AesGcm256.NonceLength;
 
         /// <summary>
         /// The nonce prefix length in bytes.
@@ -388,7 +386,6 @@ namespace AnointedAutomation.Cryptography
             }
             return (authenticated, last);
         }
-
 
         private static BackupOpenError OpenSegments(Stream source, Stream destination, byte[] header, byte[] key, byte[] cipherBuffer, byte[] plainBuffer)
         {

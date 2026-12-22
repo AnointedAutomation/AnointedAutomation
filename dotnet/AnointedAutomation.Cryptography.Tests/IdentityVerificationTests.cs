@@ -6,6 +6,8 @@ using System.Text.Json;
 using AnointedAutomation.Cryptography;
 using Xunit;
 
+using static AnointedAutomation.Testing.ByteFixtures;
+
 namespace AnointedAutomation.Cryptography.Tests
 {
     /// <summary>Proves safety numbers are symmetric and change with either key, and contact codes format and check correctly.</summary>
@@ -173,16 +175,6 @@ namespace AnointedAutomation.Cryptography.Tests
             // Assert
             Assert.Equal(71, forward.Length);
             Assert.Equal(forward, reverse);
-        }
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
         }
 
         private static byte[] PublicKeyFromSeed(byte seed)

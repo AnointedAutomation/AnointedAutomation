@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
 
+using static AnointedAutomation.Cryptography.AesGcm256;
+
 namespace AnointedAutomation.Cryptography
 {
     /// <summary>
@@ -267,10 +269,8 @@ namespace AnointedAutomation.Cryptography
         public const int MaxRecipients = 64;
 
         private const int MaxWrapperBytes = IdentityKeyLength + 1 + 255 + 1 + IdentityText.MaximumDeviceIdLength + 1 + 255 + 4 + MaxContentBytes;
-        private const int NonceLength = AesGcm256.NonceLength;
         private const byte OneTimePrekeyFlag = 0x01;
         private const int SignatureLength = Ed25519.SignatureLength;
-        private const int TagLength = AesGcm256.TagLength;
         private const int WrappedKeyLength = ContentKeyLength + TagLength;
 
         private static readonly byte[] SignatureLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Envelope.Signature");

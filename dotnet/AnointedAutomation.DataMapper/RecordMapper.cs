@@ -241,40 +241,14 @@ namespace AnointedAutomation.DataMapper
                     return PathLookup.Error(ShapeMismatchCode, "Unexpected array segment '" + segment.Name + "[]' before '" + arraySegment.Name + "[]'.");
                 }
 
-                if (current == null)
-                {
-                    return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + segment.Name + "' but found null.");
-                }
-
-                if (current is not JsonObject currentObject)
-                {
-                    return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + segment.Name + ButFound + DescribeKind(current) + ".");
-                }
-
-                JsonNode? next;
-                if (!currentObject.TryGetPropertyValue(segment.Name, out next))
-                {
-                    return PathLookup.Absent();
-                }
+                PathLookup? failure = ReadProperty(current, segment, out JsonNode? next);
+                if (failure.HasValue) return failure.Value;
 
                 current = next;
             }
 
-            if (current == null)
-            {
-                return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + arraySegment.Name + "' but found null.");
-            }
-
-            if (current is not JsonObject parent)
-            {
-                return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + arraySegment.Name + ButFound + DescribeKind(current) + ".");
-            }
-
-            JsonNode? arrayNode;
-            if (!parent.TryGetPropertyValue(arraySegment.Name, out arrayNode))
-            {
-                return PathLookup.Absent();
-            }
+            PathLookup? arrayFailure = ReadProperty(current, arraySegment, out JsonNode? arrayNode);
+            if (arrayFailure.HasValue) return arrayFailure.Value;
 
             if (arrayNode is JsonArray array)
             {
@@ -296,21 +270,8 @@ namespace AnointedAutomation.DataMapper
                     return PathLookup.Error(ShapeMismatchCode, "Unexpected array segment '" + segment.Name + "[]' in scalar path '" + segments.OriginalPath + "'.");
                 }
 
-                if (current == null)
-                {
-                    return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + segment.Name + "' but found null.");
-                }
-
-                if (current is not JsonObject currentObject)
-                {
-                    return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + segment.Name + ButFound + DescribeKind(current) + ".");
-                }
-
-                JsonNode? next;
-                if (!currentObject.TryGetPropertyValue(segment.Name, out next))
-                {
-                    return PathLookup.Absent();
-                }
+                PathLookup? failure = ReadProperty(current, segment, out JsonNode? next);
+                if (failure.HasValue) return failure.Value;
 
                 current = next;
             }
@@ -532,6 +493,28 @@ namespace AnointedAutomation.DataMapper
         private static MapError MissingRequiredError(int? rowIndex, DataMap.ParsedMapping mapping, int? elementIndex)
         {
             return new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, MissingCode, AppendElementIndex(RequiredField + mapping.SourceSegments.OriginalPath + "' is absent.", elementIndex));
+        }
+
+        private static PathLookup? ReadProperty(JsonNode? current, DataMap.PathSegment segment, out JsonNode? next)
+        {
+            next = null;
+            if (current == null)
+            {
+                return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + segment.Name + "' but found null.");
+            }
+
+            JsonObject? currentObject = current as JsonObject;
+            if (currentObject == null)
+            {
+                return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + segment.Name + ButFound + DescribeKind(current) + ".");
+            }
+
+
+            if (!currentObject.TryGetPropertyValue(segment.Name, out next))
+            {
+                return PathLookup.Absent();
+            }
+            return null;
         }
 
         private static void SetValueAtPath(JsonObject root, DataMap.PathSegments segments, JsonNode? value, DataMap.ParsedMapping mapping, int? rowIndex, int? elementIndex, List<MapError> errors)

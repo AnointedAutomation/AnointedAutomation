@@ -5,6 +5,7 @@
 // Stewarded by Alexander Fields
 
 using AnointedAutomation.Logging;
+using AnointedAutomation.Logging.Buffers;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Concurrent;
@@ -19,10 +20,8 @@ namespace AnointedAutomation.Repository.MySql
     /// Helper class for MySQL operations using Entity Framework Core.
     /// Provides generic CRUD operations and connection management.
     /// </summary>
-    public class MySqlHelper : IMySqlHelper
+    public class MySqlHelper : BufferedLogSource, IMySqlHelper
     {
-        /// <summary>The most log messages kept in the in-memory buffer; older ones are dropped first.</summary>
-        public const int MaxBufferedLogs = 1000;
 
         private static readonly ConcurrentQueue<LogMessage> mysqlLogs = new ConcurrentQueue<LogMessage>();
 
@@ -396,14 +395,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         protected static void AddLog(LogMessage logMessage)
         {
-            mysqlLogs.Enqueue(logMessage);
-            while (mysqlLogs.Count > MaxBufferedLogs)
-            {
-                if (!mysqlLogs.TryDequeue(out _))
-                {
-                    break;
-                }
-            }
+            AppendLog(mysqlLogs, logMessage);
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
 

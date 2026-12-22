@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
+using static AnointedAutomation.SEO.Llms.WebUrls;
+
 namespace AnointedAutomation.SEO.Llms
 {
     /// <summary>
@@ -228,12 +230,6 @@ namespace AnointedAutomation.SEO.Llms
                 report.Add(new SeoFinding("llms.links.empty", SeoSeverity.Warning, "The model lists no pages at all."));
             }
             return report;
-        }
-
-        private static bool IsAbsoluteUrl(string value)
-        {
-            return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
 
         private static int ValidateSection(LlmsSection section, SeoReport report)

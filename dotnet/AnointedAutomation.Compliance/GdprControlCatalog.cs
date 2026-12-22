@@ -9,43 +9,8 @@ namespace AnointedAutomation.Compliance
     /// <summary>
     /// One control in the GDPR readiness catalog: what it checks, the article it maps to and how to fix it.
     /// </summary>
-    public sealed class GdprControlDefinition
+    public sealed class GdprControlDefinition : ControlDefinition
     {
-        /// <summary>
-        /// The stable id of the control, which is also the rule id of its findings.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [Newtonsoft.Json.JsonProperty(Order = 0)]
-        public string Id { get; set; } = string.Empty;
-
-        /// <summary>
-        /// True when the control reports <see cref="ControlStatus.NeedsHumanEvidence"/> and asks a person for a document
-        /// or attestation that code cannot prove.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        [Newtonsoft.Json.JsonProperty(Order = 4)]
-        public bool NeedsHumanEvidence { get; set; }
-
-        /// <summary>
-        /// What the owner must change when the control fails.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [Newtonsoft.Json.JsonProperty(Order = 3)]
-        public string Remediation { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The GDPR article or requirement the control maps to.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [Newtonsoft.Json.JsonProperty(Order = 2)]
-        public string Requirement { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The human readable title of the control.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [Newtonsoft.Json.JsonProperty(Order = 1)]
-        public string Title { get; set; } = string.Empty;
     }
 
     /// <summary>

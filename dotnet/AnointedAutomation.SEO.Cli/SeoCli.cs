@@ -12,6 +12,10 @@ using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 using AnointedAutomation.SEO.Audit;
 
+using static AnointedAutomation.Utility.CommandLine.ExitCodes;
+
+using static AnointedAutomation.Utility.CommandLine.CommandArguments;
+
 namespace AnointedAutomation.SEO.Cli
 {
     /// <summary>The parsed command line.</summary>
@@ -57,8 +61,6 @@ namespace AnointedAutomation.SEO.Cli
     /// </summary>
     internal static class SeoCli
     {
-        internal const int Failed = 1;
-        internal const int Passed = 0;
 
         internal const string Usage =
             """
@@ -99,7 +101,6 @@ namespace AnointedAutomation.SEO.Cli
               2  the arguments were invalid
 
             """;
-        internal const int UsageError = 2;
 
         /// <summary>Parses the command line.</summary>
         /// <param name="args">The command line, without the executable name.</param>
@@ -295,16 +296,6 @@ namespace AnointedAutomation.SEO.Cli
                 }
             }
             return false;
-        }
-
-        private static string Next(string[] args, ref int index, string option)
-        {
-            if (index + 1 >= args.Length)
-            {
-                throw new ArgumentException(option + " needs a value.");
-            }
-            index++;
-            return args[index];
         }
 
         private static int ParseConcurrency(string value)

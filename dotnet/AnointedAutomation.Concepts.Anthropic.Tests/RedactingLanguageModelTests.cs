@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.Testing.Providers;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,13 +24,13 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Fact]
         public async Task Complete_SendsTheMaskedPromptThroughTheAnthropicAdapter()
         {
-            RecordedHandler handler = new RecordedHandler(() => TestKit.Message(TestKit.ValidReply));
+            RecordedHandler handler = new RecordedHandler(() => TestKit.Message(ProviderFixture.ValidReply));
             AnthropicLanguageModel inner = new AnthropicLanguageModel(handler, TestKit.Options());
             ILanguageModel guarded = Guard(inner);
 
             string reply = await guarded.Complete("Mail mary@example.org the notes.", CancellationToken.None);
 
-            Assert.Equal(TestKit.ValidReply, reply);
+            Assert.Equal(ProviderFixture.ValidReply, reply);
             Assert.Single(handler.Bodies);
             Assert.Contains("[REDACTED:email]", handler.Bodies[0], StringComparison.Ordinal);
             Assert.DoesNotContain("mary@example.org", handler.Bodies[0], StringComparison.Ordinal);
@@ -39,7 +40,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Fact]
         public void Name_IsTheAnthropicAdapterName()
         {
-            RecordedHandler handler = new RecordedHandler(() => TestKit.Message(TestKit.ValidReply));
+            RecordedHandler handler = new RecordedHandler(() => TestKit.Message(ProviderFixture.ValidReply));
             AnthropicLanguageModel inner = new AnthropicLanguageModel(handler, TestKit.Options());
 
             ILanguageModel guarded = Guard(inner);

@@ -6,9 +6,9 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { CrawlerBots, CrawlerCategory } from "../src/robots.js";
 
-// The .NET kit and APIMiddlewares share one crawler catalog (dotnet/Shared/CrawlerCatalog.cs). The JS kit cannot
+// The .NET kit and APIMiddlewares share one crawler catalog (dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs). The JS kit cannot
 // load C#, so it keeps its own copy and this test reads the .NET file so the two cannot drift (#698).
-const CATALOG_PATH = fileURLToPath(new URL("../../../dotnet/Shared/CrawlerCatalog.cs", import.meta.url));
+const CATALOG_PATH = fileURLToPath(new URL("../../../dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs", import.meta.url));
 
 const KIND_TO_CATEGORY = Object.freeze({
   SearchEngine: CrawlerCategory.SearchEngine,

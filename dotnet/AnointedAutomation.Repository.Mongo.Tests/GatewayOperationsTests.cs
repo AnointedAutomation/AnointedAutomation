@@ -545,10 +545,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             WriteConcern? applied = null;
             collection.Setup(c => c.WithWriteConcern(It.IsAny<WriteConcern>())).Callback<WriteConcern>(w => applied = w).Returns(scoped.Object);
             scoped.Setup(c => c.InsertOneAsync(It.IsAny<TestDoc>(), It.IsAny<InsertOneOptions>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-            Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
-            database.Setup(d => d.GetCollection<TestDoc>("docs", It.IsAny<MongoCollectionSettings>())).Returns(collection.Object);
-            Mock<IMongoHelper> mock = new Mock<IMongoHelper> { CallBase = true };
-            mock.SetupGet(h => h.Database).Returns(database.Object);
+            Mock<IMongoHelper> mock = InsertHelper(collection);
 
             bool inserted = await mock.Object.TryInsertAsync("docs", Doc("a", 1), new MongoDurabilityPolicy(MongoWriteConcernMode.W1, true), CancellationToken.None);
 
@@ -568,10 +565,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             collection.SetupGet(c => c.Settings).Returns(new MongoCollectionSettings());
             collection.SetupGet(c => c.CollectionNamespace).Returns(new CollectionNamespace("db", "docs"));
             collection.Setup(c => c.InsertOneAsync(It.IsAny<TestDoc>(), It.IsAny<InsertOneOptions>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-            Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
-            database.Setup(d => d.GetCollection<TestDoc>("docs", It.IsAny<MongoCollectionSettings>())).Returns(collection.Object);
-            Mock<IMongoHelper> mock = new Mock<IMongoHelper> { CallBase = true };
-            mock.SetupGet(h => h.Database).Returns(database.Object);
+            Mock<IMongoHelper> mock = InsertHelper(collection);
 
             await mock.Object.TryInsertAsync("docs", Doc("a", 1), MongoDurabilityPolicy.Default, CancellationToken.None);
 
@@ -688,6 +682,15 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(1), new DnsEndPoint("localhost", 27017)));
             return new MongoCommandException(connection, "index conflict", new BsonDocument("createIndexes", "c"),
                 new BsonDocument { { "ok", 0 }, { "code", 85 }, { "codeName", "IndexOptionsConflict" } });
+        }
+
+        private static Mock<IMongoHelper> InsertHelper(Mock<IMongoCollection<TestDoc>> collection)
+        {
+            Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
+            database.Setup(d => d.GetCollection<TestDoc>("docs", It.IsAny<MongoCollectionSettings>())).Returns(collection.Object);
+            Mock<IMongoHelper> mock = new Mock<IMongoHelper> { CallBase = true };
+            mock.SetupGet(h => h.Database).Returns(database.Object);
+            return mock;
         }
 
         private static string NewCollection() => "o_" + Guid.NewGuid().ToString("N");

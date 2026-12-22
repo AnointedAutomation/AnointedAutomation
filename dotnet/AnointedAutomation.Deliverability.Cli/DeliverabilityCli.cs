@@ -20,6 +20,10 @@ using AnointedAutomation.Deliverability.TenDlc;
 using AnointedAutomation.Deliverability.Unsubscribe;
 using AnointedAutomation.Logging;
 
+using static AnointedAutomation.Utility.CommandLine.ExitCodes;
+
+using static AnointedAutomation.Utility.CommandLine.CommandArguments;
+
 namespace AnointedAutomation.Deliverability.Cli
 {
     /// <summary>The command a run carries out. <see cref="None"/> is the undetermined value and a run never dispatches it.</summary>
@@ -110,11 +114,6 @@ namespace AnointedAutomation.Deliverability.Cli
         private const string DefaultFix = "Follow the linked document and run the check again.";
         private const int ErrorPenalty = 20;
 
-        /// <summary>The exit code of a check that failed.</summary>
-        internal const int Failed = 1;
-        /// <summary>The exit code of a check that passed.</summary>
-        internal const int Passed = 0;
-
         private const int StartScore = 100;
 
         /// <summary>The help text.</summary>
@@ -153,9 +152,6 @@ namespace AnointedAutomation.Deliverability.Cli
               2  the arguments were invalid
 
             """;
-
-        /// <summary>The exit code of an invalid command line.</summary>
-        internal const int UsageError = 2;
         private const int WarningPenalty = 5;
 
         private static readonly Dictionary<string, string> Fixes = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -528,22 +524,6 @@ namespace AnointedAutomation.Deliverability.Cli
             await LogAsync(error, cause, exception).ConfigureAwait(false);
             await error.WriteLineAsync(cause).ConfigureAwait(false);
             return new CliRunResult(UsageError, cause);
-        }
-
-        /// <summary>Reads the value of an option.</summary>
-        /// <param name="args">The command line.</param>
-        /// <param name="index">The option's index; advanced past the value.</param>
-        /// <param name="option">The option name, for the message.</param>
-        /// <returns>The value.</returns>
-        /// <exception cref="ArgumentException">The option has no value.</exception>
-        private static string Next(string[] args, ref int index, string option)
-        {
-            if (index + 1 >= args.Length)
-            {
-                throw new ArgumentException(option + " needs a value.");
-            }
-            index++;
-            return args[index];
         }
 
         private static void ParseCommand(DeliverabilityCliOptions options, string[] args, ref int i)

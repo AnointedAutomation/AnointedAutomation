@@ -52,17 +52,7 @@ namespace AnointedAutomation.Compliance.Tests
             string prefix = "ComplianceCli.Run: the baseline '" + baseline + "' could not be read.";
 
             List<LogMessage> errors = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.messageType == MessageType.Error && e.Log.Message != null
-                    && e.Log.Message.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    lock (errors)
-                    {
-                        errors.Add(e.Log);
-                    }
-                }
-            };
+            LogMessage.LogAddedEventHandler handler = CaptureErrors(errors, prefix);
             LogMessage.LogAdded += handler;
             int exitCode;
             try
@@ -264,17 +254,7 @@ namespace AnointedAutomation.Compliance.Tests
             string prefix = "ComplianceCli.Run: a report or baseline file";
 
             List<LogMessage> errors = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.messageType == MessageType.Error && e.Log.Message != null
-                    && e.Log.Message.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    lock (errors)
-                    {
-                        errors.Add(e.Log);
-                    }
-                }
-            };
+            LogMessage.LogAddedEventHandler handler = CaptureErrors(errors, prefix);
             LogMessage.LogAdded += handler;
             int exitCode;
             try
@@ -386,6 +366,21 @@ namespace AnointedAutomation.Compliance.Tests
                 new[] { "run", "--framework", "soc2", "--path", ".", "--update-baseline" }, out _, out _));
             Assert.False(ComplianceCommand.TryParse(
                 new[] { "audit", "--framework", "soc2" }, out _, out _));
+        }
+
+        private static LogMessage.LogAddedEventHandler CaptureErrors(List<LogMessage> errors, string prefix)
+        {
+            return (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Error && e.Log.Message != null
+                    && e.Log.Message.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    lock (errors)
+                    {
+                        errors.Add(e.Log);
+                    }
+                }
+            };
         }
 
         /// <summary>

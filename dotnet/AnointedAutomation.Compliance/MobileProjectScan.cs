@@ -550,7 +550,7 @@ namespace AnointedAutomation.Compliance
     /// The one scan both store profiles share: the text files, the parsed Apple property lists and the parsed Android
     /// manifests. Reading the checkout once keeps the Apple and Google runs looking at exactly the same code.
     /// </summary>
-    internal sealed class MobileProjectScan
+    internal sealed class MobileProjectScan : ProjectScan
     {
         /// <summary>
         /// The extensions counted as source files, so a manifest or a document cannot be mistaken for a permission use.
@@ -719,40 +719,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Builds a finding at the first file that carries a token, or at the whole checkout when no file does.
-        /// </summary>
-        /// <param name="ruleId">The rule id.</param>
-        /// <param name="severity">The severity.</param>
-        /// <param name="message">What is wrong.</param>
-        /// <param name="remediation">How to fix it.</param>
-        /// <param name="token">The token whose file and line the finding should name, or null.</param>
-        /// <returns>The finding.</returns>
-        public Finding FindingAt(string ruleId, FindingSeverity severity, string message, string remediation, string? token)
-        {
-            Finding finding = new Finding
-            {
-                RuleId = ruleId,
-                severity = severity,
-                Message = message,
-                Remediation = remediation,
-                FilePath = string.Empty,
-                line = 0
-            };
-
-            if (token != null)
-            {
-                ScannedFile? file = FirstFileContaining(token);
-                if (file != null)
-                {
-                    finding.FilePath = file.Path;
-                    finding.line = file.LineOf(token);
-                }
-            }
-
-            return finding;
-        }
-
-        /// <summary>
         /// Finds the first source code file containing a token.
         /// </summary>
         /// <param name="token">The token to look for.</param>
@@ -786,7 +752,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="token">The token to look for.</param>
         /// <returns>The file, or null when no file contains the token.</returns>
-        public ScannedFile? FirstFileContaining(string token)
+        public override ScannedFile? FirstFileContaining(string token)
         {
             return Files.FirstOrDefault(file => file.Contains(token));
         }

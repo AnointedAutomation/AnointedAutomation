@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using AnointedAutomation.A11yAudit.Html;
 
+using static AnointedAutomation.A11yAudit.Rules.FormElements;
+
 namespace AnointedAutomation.A11yAudit.Rules
 {
     /// <summary>WCAG 2.2.1: a page must not reload itself on a timer short of twenty hours.</summary>
@@ -624,16 +626,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             return AccessibleName.Compute(document, element).Name.ToLowerInvariant();
-        }
-
-        /// <summary>Tells whether an element is a form field.</summary>
-        /// <param name="element">The element to read.</param>
-        /// <returns>True for an input, a select and a textarea.</returns>
-        private static bool IsField(HtmlElement element)
-        {
-            return string.Equals(element.TagName, "input", StringComparison.Ordinal)
-                || string.Equals(element.TagName, "select", StringComparison.Ordinal)
-                || string.Equals(element.TagName, "textarea", StringComparison.Ordinal);
         }
     }
 

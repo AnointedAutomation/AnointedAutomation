@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.Testing.Providers;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -10,24 +11,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning;
 
+using static AnointedAutomation.Testing.Providers.ProviderQueries;
+
 namespace AnointedAutomation.Concepts.OpenAI.Tests
 {
-    internal static class TestKit
+    internal static partial class TestKit
     {
         public const string ApiKey = "sk-openai-test-key-never-logged";
-        public const string ModelId = "test-model";
-
-        public const string ValidReply =
-            "{\"classification\":[{\"kind\":\"Sin\",\"id\":\"Abortion\"}],\"truth\":\"true\",\"confidence\":0.9,"
-            + "\"explanation\":\"Taking an unborn life sheds innocent blood, which God's love forbids.\","
-            + "\"scripture\":[\"Jeremiah 1:5\"],\"sinIds\":[\"Abortion\"],\"assertions\":[]}";
-
-        public static Query AbortionViolatesLove()
-        {
-            return new Query(
-                new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef(CanonFacts.AttributeKind, "Love")),
-                new List<Circumstance>());
-        }
 
         /// <summary>
         /// A recorded Chat Completions error body.
@@ -46,7 +36,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             return new OpenAILanguageModelOptions
             {
                 ApiKey = ApiKey,
-                Model = ModelId,
+                Model = ProviderFixture.ModelId,
                 MaxTokens = 4096,
                 TimeoutSeconds = 30,
                 MaxAttempts = 3,
@@ -77,7 +67,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
                 id = "chatcmpl-1",
                 @object = "chat.completion",
                 created = 1,
-                model = ModelId,
+                model = ProviderFixture.ModelId,
                 choices = new object[]
                 {
                     new
@@ -98,54 +88,6 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/json"),
             };
-        }
-    }
-
-    /// <summary>
-    /// Replays recorded responses in order and records every request. Never touches the network; an unexpected
-    /// extra call fails the test.
-    /// </summary>
-    internal sealed class RecordedHandler : HttpMessageHandler
-    {
-        private readonly Queue<Func<CancellationToken, Task<HttpResponseMessage>>> responses = new Queue<Func<CancellationToken, Task<HttpResponseMessage>>>();
-
-        public RecordedHandler(params Func<HttpResponseMessage>[] responses)
-        {
-            foreach (Func<HttpResponseMessage> response in responses)
-            {
-                this.responses.Enqueue(_ => Task.FromResult(response()));
-            }
-        }
-
-        public List<string> Bodies { get; } = new List<string>();
-
-        public List<HttpRequestMessage> Requests { get; } = new List<HttpRequestMessage>();
-
-        /// <summary>
-        /// A handler whose steps may throw or wait (for network failures and timeouts).
-        /// </summary>
-        public static RecordedHandler Steps(params Func<CancellationToken, Task<HttpResponseMessage>>[] steps)
-        {
-            RecordedHandler handler = new RecordedHandler();
-            foreach (Func<CancellationToken, Task<HttpResponseMessage>> step in steps)
-            {
-                handler.responses.Enqueue(step);
-            }
-
-            return handler;
-        }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Requests.Add(request);
-            HttpContent content = request.Content ?? throw new InvalidOperationException("The adapter sent a request without a body.");
-            Bodies.Add(await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
-            if (responses.Count == 0)
-            {
-                throw new InvalidOperationException("No recorded response left: the adapter made an unexpected call.");
-            }
-
-            return await responses.Dequeue()(cancellationToken).ConfigureAwait(false);
         }
     }
 }

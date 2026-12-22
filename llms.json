@@ -70,14 +70,17 @@
       "id": "AnointedAutomation.Deliverability",
       "version": "1.0.1",
       "targetFramework": "net10.0",
-      "description": "Email deliverability preflight for .NET with one runtime dependency, AnointedAutomation.Logging: a typed finding and report, and the IDnsResolver contract every network read goes through, for SPF, DKIM and DMARC checks, List-Unsubscribe and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840) and the unsubscribe header check per RFC 2369 and RFC 8058 (#841) ship now; the other checks ship in the epic's child issues (#837 to #847).",
+      "description": "Email deliverability preflight for .NET with AnointedAutomation.Logging and AnointedAutomation.Utility: a typed finding and report, and the IDnsResolver contract every network read goes through, for SPF, DKIM and DMARC checks, List-Unsubscribe and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840) and the unsubscribe header check per RFC 2369 and RFC 8058 (#841) ship now; the other checks ship in the epic's child issues (#837 to #847).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Deliverability",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability/README.md",
       "fixGuide": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md",
       "dependencies": {
         "nuget": [],
-        "anointed": []
+        "anointed": [
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Utility"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.Deliverability",
@@ -146,7 +149,8 @@
         "nuget": [],
         "anointed": [
           "AnointedAutomation.Deliverability",
-          "AnointedAutomation.Logging"
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Utility"
         ]
       },
       "keyNamespaces": [
@@ -366,13 +370,17 @@
       "id": "AnointedAutomation.SEO",
       "version": "1.4.0",
       "targetFramework": "net10.0",
-      "description": "Agent and search readiness for .NET with one runtime dependency, AnointedAutomation.Logging: XML sitemaps (images, video, news, hreflang, index splitting, automatic agent-resource entries), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, /.well-known discovery file builders (security.txt per RFC 9116, change-password per the W3C (provisional) and api-catalog per RFC 9727), and a scored audit.",
+      "description": "Agent and search readiness for .NET with AnointedAutomation.Logging and AnointedAutomation.Utility: XML sitemaps (images, video, news, hreflang, index splitting, automatic agent-resource entries), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, /.well-known discovery file builders (security.txt per RFC 9116, change-password per the W3C (provisional) and api-catalog per RFC 9727), and a scored audit.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SEO",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO/README.md",
       "dependencies": {
         "nuget": [],
-        "anointed": []
+        "anointed": [
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Utility",
+          "AnointedAutomation.WebCrawling"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.SEO",
@@ -440,7 +448,7 @@
         "SitemapBuilder.ProtocolMaxUrls",
         "SitemapBuilder.ProtocolMaxBytes"
       ],
-      "notes": "Since 1.4.0 the WellKnown namespace builds and checks the /.well-known discovery files: SecurityTxtBuilder and SecurityTxt (RFC 9116, LF output with a trailing LF, Validate(text, now) reporting wellknown.security.*), ChangePasswordRedirect (W3C, provisional in IANA, 302, 303 or 307 only) and ApiCatalogBuilder and ApiCatalog (RFC 9727 linkset, HTML-free compact JSON, wellknown.api-catalog.*), with WellKnownPaths holding the paths and content types; the same API and finding codes exist in @anointedautomation/anointed-seo, held equal by a golden parity test. Since 1.1.0 the live audit checks every sitemap URL and canonical target for status, redirects and redirect or canonical loops (audit.sitemap-url.*, audit.canonical.*, audit.redirect-canonical-loop, audit.links.capped), tuned with SeoAuditOptions.MaxUrls, Concurrency and CheckLinks. Since 1.2.0 SeoAudit.CheckPagesAsync audits the sitemap's pages or an explicit list (PageAuditOptions: Source, Urls, MaxPages 25, Concurrency 4) and returns SitePageAuditResult with per-page entries and a summary; a page on another host is audit.page.foreign-host, a redirect is audit.page.redirected, a non-200 page is audit.page.unreachable and the cap adds audit.pages.capped. Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. RepositoryAudit.Check maps local page and API routes from Next.js, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions and audits robots, sitemap, llms, feeds and static HTML with no network. The sitemap builder adds every enabled agent resource automatically and enforces the news extension limits; UseIndexNowKey serves the key file. Product feeds use FeedTarget: AcpFeedBuilder renders OpenAI's flat ChatGPT upload schema (JSONL or TSV, one row per variant) and MerchantFeedBuilder renders Google Merchant RSS 2.0; AcpFeedBuilder is not the nested ACP Product resource. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box). SeoAuditOptions.MaxSitemapBytes defaults to the 50 MB protocol limit (SitemapBuilder.ProtocolMaxBytes); a file over its cap is reported as audit.file.over_cap and not validated, and AuditResource.Failure carries why a request failed. robots.txt default (owner decision on #698): RobotsPolicyBuilder.SearchEnginesOnly() allows only search engines (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider) and disallows every AI crawler, training and AI search alike (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, Meta-ExternalAgent, OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User, Claude-User, Perplexity-User), adds User-agent: * Disallow: / and Content-Signal: search=yes, ai-input=no, ai-train=no; PointAgentsTo(url) adds a comment sending AI agents to the API or MCP server. BlockTrainingBots, AllowSearchAndCitationBots and NoteUserTriggeredFetchers are opt-in only. CrawlerBots (SearchEngines, Ai, Training, Search, UserFetchers) is built from the one crawler catalog shared with AnointedAutomation.APIMiddlewares (dotnet/Shared/CrawlerCatalog.cs, a linked source file), whose search engines are BotDefenseOptions.DefaultGoodCrawlers()."
+      "notes": "Since 1.4.0 the WellKnown namespace builds and checks the /.well-known discovery files: SecurityTxtBuilder and SecurityTxt (RFC 9116, LF output with a trailing LF, Validate(text, now) reporting wellknown.security.*), ChangePasswordRedirect (W3C, provisional in IANA, 302, 303 or 307 only) and ApiCatalogBuilder and ApiCatalog (RFC 9727 linkset, HTML-free compact JSON, wellknown.api-catalog.*), with WellKnownPaths holding the paths and content types; the same API and finding codes exist in @anointedautomation/anointed-seo, held equal by a golden parity test. Since 1.1.0 the live audit checks every sitemap URL and canonical target for status, redirects and redirect or canonical loops (audit.sitemap-url.*, audit.canonical.*, audit.redirect-canonical-loop, audit.links.capped), tuned with SeoAuditOptions.MaxUrls, Concurrency and CheckLinks. Since 1.2.0 SeoAudit.CheckPagesAsync audits the sitemap's pages or an explicit list (PageAuditOptions: Source, Urls, MaxPages 25, Concurrency 4) and returns SitePageAuditResult with per-page entries and a summary; a page on another host is audit.page.foreign-host, a redirect is audit.page.redirected, a non-200 page is audit.page.unreachable and the cap adds audit.pages.capped. Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. RepositoryAudit.Check maps local page and API routes from Next.js, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions and audits robots, sitemap, llms, feeds and static HTML with no network. The sitemap builder adds every enabled agent resource automatically and enforces the news extension limits; UseIndexNowKey serves the key file. Product feeds use FeedTarget: AcpFeedBuilder renders OpenAI's flat ChatGPT upload schema (JSONL or TSV, one row per variant) and MerchantFeedBuilder renders Google Merchant RSS 2.0; AcpFeedBuilder is not the nested ACP Product resource. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box). SeoAuditOptions.MaxSitemapBytes defaults to the 50 MB protocol limit (SitemapBuilder.ProtocolMaxBytes); a file over its cap is reported as audit.file.over_cap and not validated, and AuditResource.Failure carries why a request failed. robots.txt default (owner decision on #698): RobotsPolicyBuilder.SearchEnginesOnly() allows only search engines (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider) and disallows every AI crawler, training and AI search alike (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, Meta-ExternalAgent, OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User, Claude-User, Perplexity-User), adds User-agent: * Disallow: / and Content-Signal: search=yes, ai-input=no, ai-train=no; PointAgentsTo(url) adds a comment sending AI agents to the API or MCP server. BlockTrainingBots, AllowSearchAndCitationBots and NoteUserTriggeredFetchers are opt-in only. CrawlerBots (SearchEngines, Ai, Training, Search, UserFetchers) is built from the one crawler catalog shared with AnointedAutomation.APIMiddlewares (dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs, compiled into AnointedAutomation.WebCrawling.dll), whose search engines are BotDefenseOptions.DefaultGoodCrawlers()."
     },
     {
       "id": "AnointedAutomation.SEO.AspNetCore",
@@ -486,7 +494,9 @@
       "dependencies": {
         "nuget": [],
         "anointed": [
-          "AnointedAutomation.SEO"
+          "AnointedAutomation.SEO",
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Utility"
         ]
       },
       "keyNamespaces": [
@@ -587,7 +597,8 @@
         "nuget": [],
         "anointed": [
           "AnointedAutomation.AdGrantsCompliance",
-          "AnointedAutomation.Logging"
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Utility"
         ]
       },
       "keyNamespaces": [
@@ -957,7 +968,8 @@
           "Microsoft.AspNetCore.App (framework reference)"
         ],
         "anointed": [
-          "AnointedAutomation.Logging"
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.WebCrawling"
         ]
       },
       "keyNamespaces": [
@@ -1012,7 +1024,7 @@
         "ApiKeyAttribute",
         "IPBlacklist"
       ],
-      "notes": "DataSubjectAccessHandler.HandleAsync requires an authenticated issuer-qualified sub, a positive timeout and a host-authorized tenant-scoped export provider. Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed. Opt-in client IP header for hosts whose edge overwrites one (for example X-Real-IP): services.AddClientIpHeader(\"X-Real-IP\") or ClientIpOptions.ClientIpHeader makes the blacklist, tracker, BotDefense, form guard, allowlist and country block read only that header (never X-Forwarded-For); a missing or malformed header logs a throttled Warning and uses the socket peer; unset keeps the old behavior. Breaking in 3.0.0: compiled with nullable reference types enabled; BanRecord.Ip and Reason and GoodCrawler.Name and UserAgentFragment and RouteRateLimit.PathPrefix are required; IBanStore.GetBanAsync returns Task<BanRecord?> and ICountryLookup.Lookup returns string?; ClientIpResolver.Resolve returns IPAddress?; config-bound options such as InvalidEndpointTrackerOptions.AuthCookieName, FormBotGuardOptions.SigningKey and CaptchaOptions.SecretKey are string? (Validate() still rejects a missing value); null arguments throw ArgumentNullException up front. See the package CHANGELOG.md. 3.1.0: opt-in BotDefenseOptions.TrustedCaller (Func<HttpContext, Task<string?>>, code only) returns the id of a caller that authenticated successfully; a trusted caller is never banned by BotDefense, InvalidEndpointTrackerMiddleware or IPBlacklistMiddleware (existing bans not enforced with a Warning log, honeypot hit answers 404 with no ban or zip bomb, failures not counted); a throwing hook fails closed; runs at most once per request. Breaking in 4.0.0: requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage members, e.Log) through IPBlacklistMiddleware.LogAdded and GetLogs(). 4.1.0: X-Forwarded-For is trusted only from the proxies listed with services.AddTrustedProxies (or, when that is unset, ForwardedHeadersOptions.KnownProxies/KnownIPNetworks from DI, whose built-in loopback defaults do not count), and then the right-most untrusted hop is used; loopback, private, link-local and unspecified addresses are never banned (IPBlacklist.ReplaceAll drops such entries from a shared list too), resolve to 198.51.100.255, and are never what a trusted proxy's forwarded claim names (the socket peer is); a forwarded or client IP header claiming such an address is ignored and logged as a possible spoofing probe. 4.2.0 (additive): Web Bot Auth verification for signed agent requests (WebBotAuthVerifier, WebBotAuthOptions, WebBotAuthResult, IWebBotAuthSignatureVerifier, WebBotAuthCrawlerVerifier, WebBotAuthServiceCollectionExtensions); the signature must cover @authority and @target-uri, carry the web-bot-auth tag and a created parameter; ECDSA P-256/P-384/P-521 and RSA verify in the box, EdDSA needs a host verifier. GoodCrawler.SignatureAgentOrigins lists the Web Bot Auth origins allowed to claim a good crawler; empty means none, so an unlisted origin never passes. WebBotAuthOptions.AllowPrivateHosts (off by default) and ResolveHost govern the guarded key-directory fetch, and HttpWebBotAuthKeyDirectoryClient.CreateHttpClient builds that guarded client; the client refuses private or unresolvable hosts and redirects, caps the body, and records LastFailure. BotDefenseOptions.DefaultGoodCrawlers() is built from the crawler catalog shared with AnointedAutomation.SEO (dotnet/Shared/CrawlerCatalog.cs): its search engines, the same five as before; AI crawlers are never default good crawlers. Pass only the next delegate to EndpointAccessMiddleware. Remove timeout, cleanMem and disposal calls. Request tracking still uses a five-minute window."
+      "notes": "DataSubjectAccessHandler.HandleAsync requires an authenticated issuer-qualified sub, a positive timeout and a host-authorized tenant-scoped export provider. Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed. Opt-in client IP header for hosts whose edge overwrites one (for example X-Real-IP): services.AddClientIpHeader(\"X-Real-IP\") or ClientIpOptions.ClientIpHeader makes the blacklist, tracker, BotDefense, form guard, allowlist and country block read only that header (never X-Forwarded-For); a missing or malformed header logs a throttled Warning and uses the socket peer; unset keeps the old behavior. Breaking in 3.0.0: compiled with nullable reference types enabled; BanRecord.Ip and Reason and GoodCrawler.Name and UserAgentFragment and RouteRateLimit.PathPrefix are required; IBanStore.GetBanAsync returns Task<BanRecord?> and ICountryLookup.Lookup returns string?; ClientIpResolver.Resolve returns IPAddress?; config-bound options such as InvalidEndpointTrackerOptions.AuthCookieName, FormBotGuardOptions.SigningKey and CaptchaOptions.SecretKey are string? (Validate() still rejects a missing value); null arguments throw ArgumentNullException up front. See the package CHANGELOG.md. 3.1.0: opt-in BotDefenseOptions.TrustedCaller (Func<HttpContext, Task<string?>>, code only) returns the id of a caller that authenticated successfully; a trusted caller is never banned by BotDefense, InvalidEndpointTrackerMiddleware or IPBlacklistMiddleware (existing bans not enforced with a Warning log, honeypot hit answers 404 with no ban or zip bomb, failures not counted); a throwing hook fails closed; runs at most once per request. Breaking in 4.0.0: requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage members, e.Log) through IPBlacklistMiddleware.LogAdded and GetLogs(). 4.1.0: X-Forwarded-For is trusted only from the proxies listed with services.AddTrustedProxies (or, when that is unset, ForwardedHeadersOptions.KnownProxies/KnownIPNetworks from DI, whose built-in loopback defaults do not count), and then the right-most untrusted hop is used; loopback, private, link-local and unspecified addresses are never banned (IPBlacklist.ReplaceAll drops such entries from a shared list too), resolve to 198.51.100.255, and are never what a trusted proxy's forwarded claim names (the socket peer is); a forwarded or client IP header claiming such an address is ignored and logged as a possible spoofing probe. 4.2.0 (additive): Web Bot Auth verification for signed agent requests (WebBotAuthVerifier, WebBotAuthOptions, WebBotAuthResult, IWebBotAuthSignatureVerifier, WebBotAuthCrawlerVerifier, WebBotAuthServiceCollectionExtensions); the signature must cover @authority and @target-uri, carry the web-bot-auth tag and a created parameter; ECDSA P-256/P-384/P-521 and RSA verify in the box, EdDSA needs a host verifier. GoodCrawler.SignatureAgentOrigins lists the Web Bot Auth origins allowed to claim a good crawler; empty means none, so an unlisted origin never passes. WebBotAuthOptions.AllowPrivateHosts (off by default) and ResolveHost govern the guarded key-directory fetch, and HttpWebBotAuthKeyDirectoryClient.CreateHttpClient builds that guarded client; the client refuses private or unresolvable hosts and redirects, caps the body, and records LastFailure. BotDefenseOptions.DefaultGoodCrawlers() is built from the crawler catalog shared with AnointedAutomation.SEO (dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs): its search engines, the same five as before; AI crawlers are never default good crawlers. Pass only the next delegate to EndpointAccessMiddleware. Remove timeout, cleanMem and disposal calls. Request tracking still uses a five-minute window."
     },
     {
       "id": "AnointedAutomation.Concepts",
@@ -1221,7 +1233,8 @@
           "Microsoft.Extensions.Http"
         ],
         "anointed": [
-          "AnointedAutomation.Concepts"
+          "AnointedAutomation.Concepts",
+          "AnointedAutomation.Concepts.Providers"
         ]
       },
       "keyNamespaces": [
@@ -1251,7 +1264,8 @@
           "Microsoft.Extensions.Http"
         ],
         "anointed": [
-          "AnointedAutomation.Concepts"
+          "AnointedAutomation.Concepts",
+          "AnointedAutomation.Concepts.Providers"
         ]
       },
       "keyNamespaces": [
@@ -1281,7 +1295,8 @@
           "Microsoft.Extensions.Http"
         ],
         "anointed": [
-          "AnointedAutomation.Concepts"
+          "AnointedAutomation.Concepts",
+          "AnointedAutomation.Concepts.Providers"
         ]
       },
       "keyNamespaces": [
@@ -1457,7 +1472,8 @@
           "Newtonsoft.Json 13.0.4"
         ],
         "anointed": [
-          "AnointedAutomation.Logging"
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Utility"
         ]
       },
       "keyNamespaces": [
@@ -1609,8 +1625,8 @@
     {
       "id": "AnointedAutomation.Objects",
       "version": "6.0.0",
-      "targetFramework": "net10.0",
-      "description": "Plain POCO models for user accounts, billing and payments, single sign-on identities (Google, Microsoft, Apple, Facebook, Shopify), and standard API response envelopes.",
+      "targetFramework": "net10.0;net472",
+      "description": "The net472 build contains only OWIN SSO contracts. The net10.0 build includes the full model library. Plain POCO models for user accounts, billing and payments, single sign-on identities (Google, Microsoft, Apple, Facebook, Shopify), and standard API response envelopes.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Objects",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Objects",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Objects/README.md",
@@ -1631,9 +1647,14 @@
         "AnointedAutomation.Objects.Billing",
         "AnointedAutomation.Objects.Common",
         "AnointedAutomation.Objects.Google",
-        "AnointedAutomation.Objects.Apple"
+        "AnointedAutomation.Objects.Apple",
+        "AnointedAutomation.SSO"
       ],
       "keyTypes": [
+        "AnointedClaims",
+        "AnointedLogoutValidationOptions",
+        "AnointedSessionCheck",
+        "AnointedSessionOutcome",
         "User",
         "UserEmail",
         "UserEmailSource",
@@ -1691,7 +1712,8 @@
         ],
         "anointed": [
           "AnointedAutomation.Logging",
-          "AnointedAutomation.Serialization"
+          "AnointedAutomation.Serialization",
+          "AnointedAutomation.Utility"
         ]
       },
       "keyNamespaces": [
@@ -1836,8 +1858,9 @@
           "Newtonsoft.Json 13.0.4"
         ],
         "anointed": [
+          "AnointedAutomation.Logging",
           "AnointedAutomation.Serialization",
-          "AnointedAutomation.Logging"
+          "AnointedAutomation.Utility"
         ]
       },
       "keyNamespaces": [
@@ -1894,7 +1917,8 @@
           "Microsoft.IdentityModel.Protocols.OpenIdConnect"
         ],
         "anointed": [
-          "AnointedAutomation.Logging"
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Objects"
         ]
       },
       "keyNamespaces": [
@@ -1948,6 +1972,7 @@
           "System.Text.Json"
         ],
         "anointed": [
+          "AnointedAutomation.Objects",
           "AnointedAutomation.Logging"
         ]
       },
@@ -2046,7 +2071,9 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.GrantKit/README.md",
       "dependencies": {
         "nuget": [],
-        "anointed": []
+        "anointed": [
+          "AnointedAutomation.Utility"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.GrantKit",
@@ -2171,7 +2198,9 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Forms/README.md",
       "dependencies": {
         "nuget": [],
-        "anointed": []
+        "anointed": [
+          "AnointedAutomation.Utility"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.Forms"
@@ -2222,6 +2251,96 @@
         "FailureKind"
       ],
       "notes": "The identity of a delivery is the ordinal pair (source, delivery id). WebhookIntake.Validate(delivery, validator) checks the required fields first (a non-blank source and delivery id, a non-empty payload) and only then calls IPayloadValidator.IsAuthentic with the original ReadOnlyMemory byte; it answers Rejected with the finding codes blank-source, blank-delivery-id, empty-payload, not-authentic or validator-error, never throws on delivery data, and a validator that throws is logged at Warning with the source and delivery id only, never the payload or the headers. DuplicateClassifier.Classify(delivery, prior, maxAge) returns Expired when the sent-at timestamp is known and received-at minus sent-at is over maxAge, else Duplicate for a ReceiptState on the same identity, else New, and throws ArgumentException when the prior receipt names another source or id. RetryPlanner.Plan(policy, failedAttempt, kind) gives up with reason permanent or exhausted, or returns RetryAfter with delay min(maxDelay, baseDelay times two to the failedAttempt minus one) ticks (the capped-exponential-backoff algorithm in AnointedAutomation.Algorithms) and reason transient. Callers must atomically claim (source, delivery id) in their own store, for example with a unique index insert, before processing an accepted delivery. Invalid input throws ArgumentNullException, ArgumentException or ArgumentOutOfRangeException."
+    },
+    {
+      "id": "AnointedAutomation.Utility",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Command exit codes, field validation messages and regex execution with timeout logging.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Utility",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Utility",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Utility/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation",
+        "AnointedAutomation.Utility.CommandLine"
+      ],
+      "keyTypes": [
+        "ExitCodes",
+        "RegexExecution"
+      ]
+    },
+    {
+      "id": "AnointedAutomation.WebCrawling",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Crawler identities and guarded outbound HTTP connections for SEO and middleware.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.WebCrawling",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.WebCrawling",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.WebCrawling/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.WebCrawling"
+      ],
+      "keyTypes": [
+        "HostGuard"
+      ]
+    },
+    {
+      "id": "AnointedAutomation.Concepts.Providers",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Language model options, schema conversion and retry handling for AI providers.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Concepts.Providers",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Concepts.Providers",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Concepts.Providers/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Concepts"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Concepts.Providers"
+      ],
+      "keyTypes": [
+        "ProviderOptions"
+      ]
+    },
+    {
+      "id": "AnointedAutomation.SolutionChecks",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "The aa-solution tool checks evaluated C# sources within and across projects on solution Build and Rebuild. GitHub Actions runs AA0020 on pushes, pull requests and merge groups. Every detected duplicate fails the check. Individual project builds can bypass solution targets.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.SolutionChecks",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SolutionChecks",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SolutionChecks/README.md",
+      "dependencies": {
+        "nuget": [
+          "Microsoft.Build",
+          "Microsoft.Build.Locator",
+          "Microsoft.CodeAnalysis.CSharp"
+        ],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.SolutionChecks"
+      ],
+      "keyTypes": [
+        "Program",
+        "Scanner"
+      ],
+      "notes": "The tool runs the AA0020 gate once per command-line solution Build or Rebuild through Directory.Solution.targets, passing the solution path and configuration. Methods require 40 syntax tokens, exact types 60 and four-statement windows 80. Models with at least two properties or positional parameters ignore the type name. Enums and constants use exact tokens. Generated headers and files ending in .g.cs, .generated.cs or .designer.cs are skipped. Exit code 0 means clean, 1 means duplicates."
     }
   ],
   "support": {

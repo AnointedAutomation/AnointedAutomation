@@ -97,10 +97,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             using TestDbContext context = CreateInMemoryContext();
-            GenericRepository<TestEntity> repository = new GenericRepository<TestEntity>(context);
-            await repository.AddAsync(new TestEntity { Name = "Test1", Description = "Desc1", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = "Test2", Description = "Desc2", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = "Test3", Description = "Desc3", CreatedAt = DateTime.Now });
+            GenericRepository<TestEntity> repository = await SeedAsync(context, "Test1", "Test2", "Test3");
 
             // Act
             int result = await repository.CountAsync();
@@ -114,10 +111,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             using TestDbContext context = CreateInMemoryContext();
-            GenericRepository<TestEntity> repository = new GenericRepository<TestEntity>(context);
-            await repository.AddAsync(new TestEntity { Name = "Alpha", Description = "Desc1", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = "Beta", Description = "Desc2", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = "Alpha2", Description = "Desc3", CreatedAt = DateTime.Now });
+            GenericRepository<TestEntity> repository = await SeedAsync(context, "Alpha", "Beta", "Alpha2");
 
             // Act
             int result = await repository.CountAsync(e => e.Name != null && e.Name.StartsWith("Alpha"));
@@ -231,10 +225,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             using TestDbContext context = CreateInMemoryContext();
-            GenericRepository<TestEntity> repository = new GenericRepository<TestEntity>(context);
-            await repository.AddAsync(new TestEntity { Name = "Alpha", Description = "Desc1", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = "Beta", Description = "Desc2", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = "Alpha2", Description = "Desc3", CreatedAt = DateTime.Now });
+            GenericRepository<TestEntity> repository = await SeedAsync(context, "Alpha", "Beta", "Alpha2");
 
             // Act
             IEnumerable<TestEntity> result = await repository.FindAsync(e => e.Name != null && e.Name.StartsWith("Alpha"));
@@ -266,10 +257,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             using TestDbContext context = CreateInMemoryContext();
-            GenericRepository<TestEntity> repository = new GenericRepository<TestEntity>(context);
-            await repository.AddAsync(new TestEntity { Name = "Test1", Description = "Desc1", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = "Test2", Description = "Desc2", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = "Test3", Description = "Desc3", CreatedAt = DateTime.Now });
+            GenericRepository<TestEntity> repository = await SeedAsync(context, "Test1", "Test2", "Test3");
 
             // Act
             IEnumerable<TestEntity> result = await repository.GetAllAsync();
@@ -340,6 +328,15 @@ namespace AnointedAutomation.Repository.MySql.Tests
                 .Options;
 
             return new TestDbContext(options);
+        }
+
+        private static async Task<GenericRepository<TestEntity>> SeedAsync(TestDbContext context, string first, string second, string third)
+        {
+            GenericRepository<TestEntity> repository = new GenericRepository<TestEntity>(context);
+            await repository.AddAsync(new TestEntity { Name = first, Description = "Desc1", CreatedAt = DateTime.Now });
+            await repository.AddAsync(new TestEntity { Name = second, Description = "Desc2", CreatedAt = DateTime.Now });
+            await repository.AddAsync(new TestEntity { Name = third, Description = "Desc3", CreatedAt = DateTime.Now });
+            return repository;
         }
     }
 
@@ -786,11 +783,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public async Task CountAsync_ShouldReturnFilteredCount_WhenPredicateProvided()
         {
             // Arrange
-            MySqlHelper helper = new MySqlHelper();
-            helper.Database = CreateInMemoryContext();
-            await helper.CreateAsync(new TestEntity { Name = "Alpha", Description = "Desc1", CreatedAt = DateTime.Now });
-            await helper.CreateAsync(new TestEntity { Name = "Beta", Description = "Desc2", CreatedAt = DateTime.Now });
-            await helper.CreateAsync(new TestEntity { Name = "Alpha2", Description = "Desc3", CreatedAt = DateTime.Now });
+            MySqlHelper helper = await SeedAsync("Alpha", "Beta", "Alpha2");
 
             // Act
             int result = await helper.CountAsync<TestEntity>(e => e.Name != null && e.Name.StartsWith("Alpha"));
@@ -803,11 +796,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public async Task CountAsync_ShouldReturnTotalCount_WhenNoPredicateProvided()
         {
             // Arrange
-            MySqlHelper helper = new MySqlHelper();
-            helper.Database = CreateInMemoryContext();
-            await helper.CreateAsync(new TestEntity { Name = "Test1", Description = "Desc1", CreatedAt = DateTime.Now });
-            await helper.CreateAsync(new TestEntity { Name = "Test2", Description = "Desc2", CreatedAt = DateTime.Now });
-            await helper.CreateAsync(new TestEntity { Name = "Test3", Description = "Desc3", CreatedAt = DateTime.Now });
+            MySqlHelper helper = await SeedAsync("Test1", "Test2", "Test3");
 
             // Act
             int result = await helper.CountAsync<TestEntity>();
@@ -986,11 +975,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public async Task GetAllAsync_ShouldReturnAllEntities()
         {
             // Arrange
-            MySqlHelper helper = new MySqlHelper();
-            helper.Database = CreateInMemoryContext();
-            await helper.CreateAsync(new TestEntity { Name = "Test1", Description = "Desc1", CreatedAt = DateTime.Now });
-            await helper.CreateAsync(new TestEntity { Name = "Test2", Description = "Desc2", CreatedAt = DateTime.Now });
-            await helper.CreateAsync(new TestEntity { Name = "Test3", Description = "Desc3", CreatedAt = DateTime.Now });
+            MySqlHelper helper = await SeedAsync("Test1", "Test2", "Test3");
 
             // Act
             List<TestEntity> result = await helper.GetAllAsync<TestEntity>();
@@ -1090,11 +1075,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public async Task GetFilteredAsync_ShouldReturnMatchingEntities()
         {
             // Arrange
-            MySqlHelper helper = new MySqlHelper();
-            helper.Database = CreateInMemoryContext();
-            await helper.CreateAsync(new TestEntity { Name = "Alpha", Description = "Desc1", CreatedAt = DateTime.Now });
-            await helper.CreateAsync(new TestEntity { Name = "Beta", Description = "Desc2", CreatedAt = DateTime.Now });
-            await helper.CreateAsync(new TestEntity { Name = "Alpha2", Description = "Desc3", CreatedAt = DateTime.Now });
+            MySqlHelper helper = await SeedAsync("Alpha", "Beta", "Alpha2");
 
             // Act
             List<TestEntity> result = await helper.GetFilteredAsync<TestEntity>(e => e.Name != null && e.Name.StartsWith("Alpha"));
@@ -1186,6 +1167,16 @@ namespace AnointedAutomation.Repository.MySql.Tests
 
             return new TestDbContext(options);
         }
+
+        private static async Task<MySqlHelper> SeedAsync(string first, string second, string third)
+        {
+            MySqlHelper helper = new MySqlHelper();
+            helper.Database = CreateInMemoryContext();
+            await helper.CreateAsync(new TestEntity { Name = first, Description = "Desc1", CreatedAt = DateTime.Now });
+            await helper.CreateAsync(new TestEntity { Name = second, Description = "Desc2", CreatedAt = DateTime.Now });
+            await helper.CreateAsync(new TestEntity { Name = third, Description = "Desc3", CreatedAt = DateTime.Now });
+            return helper;
+        }
     }
 
     /// <summary>
@@ -1193,19 +1184,6 @@ namespace AnointedAutomation.Repository.MySql.Tests
     /// </summary>
     public class MySqlHelperFactoryAdditionalTests
     {
-
-        [Fact]
-        public void ClearCache_AllowsNewInstanceCreation()
-        {
-            // Arrange
-            MySqlHelperFactory factory = new MySqlHelperFactory();
-
-            // Act - Verify ClearCache does not throw
-            Exception ex = Record.Exception(() => factory.ClearCache());
-
-            // Assert - Method should complete without exception
-            Assert.Null(ex);
-        }
 
         [Fact]
         public void ClearCache_RemovesAllCachedInstances()
