@@ -1336,6 +1336,19 @@ TransitionResult<string, string> result = door.Fire("Closed", "Open");
 // result.Outcome is Accepted; result.ResultingState is "Open"
 ```
 
+### AnointedAutomation.Analyzers.Cli 1.0.0
+
+- Depends on: NuGet Microsoft.Build.Locator 1.8.1, Microsoft.CodeAnalysis.CSharp.Workspaces 5.12.0, Microsoft.CodeAnalysis.Workspaces.MSBuild 5.12.0; AnointedAutomation AnointedAutomation.Analyzers
+- Namespaces: none public (a dotnet tool)
+- Key types: `anointed-analyze`
+- Notes: `anointed-analyze <solution.sln|solution.slnx|project.csproj>` runs AA0001 to AA0007 over every C# project and accepts `--rules AA0001,AA0007`, `--severity warning|error`, `--baseline <file>`, `--write-baseline <file>`, `--json <file>`, `--sarif <file>` and repeatable `--exclude <glob>`. Exit codes: 0 no findings or no new findings against a baseline, 1 findings, 2 usage or report error, 3 loading failure.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Analyzers.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers.Cli/README.md)
+
+```bash
+dotnet tool install -g AnointedAutomation.Analyzers.Cli
+anointed-analyze path/to/MySolution.sln
+```
+
 ### AnointedAutomation.Forms 1.0.0
 
 Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.

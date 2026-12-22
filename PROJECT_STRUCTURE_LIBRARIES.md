@@ -909,6 +909,12 @@ Pure, in-memory form schemas and validation: define text, number, boolean, date 
 - Tests: `AnointedAutomation.Forms.Tests`.
 - README.md: usage and reference.
 
+### 56. AnointedAutomation.Analyzers.Cli v1.0.0 (`dotnet/AnointedAutomation.Analyzers.Cli/`)
+The `anointed-analyze` dotnet tool: runs the AnointedAutomation.Analyzers rules over any solution or project, filters findings, writes JSON, SARIF 2.1.0 and baseline files, and returns an exit code for CI.
+
+- Tests: `AnointedAutomation.Analyzers.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
