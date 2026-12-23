@@ -623,14 +623,17 @@ function buildPageSummary(pages, bodies, skipped) {
   };
 }
 
-function validatePagesOptions(options) {
-  const pages = options.pages;
+function validatePagesSource(pages) {
   if (!pages || typeof pages !== "object") {
     throw new TypeError("auditPages() needs options.pages.");
   }
   if (pages.source !== "sitemap" && pages.source !== "list") {
     throw new TypeError("auditPages() pages.source must be \"sitemap\" or \"list\".");
   }
+  return pages;
+}
+
+function validatePageLimits(pages) {
   const maxPages = pages.maxPages === undefined ? 25 : pages.maxPages;
   if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 500) {
     throw new RangeError("auditPages() pages.maxPages must be a whole number from 1 to 500.");
@@ -639,19 +642,26 @@ function validatePagesOptions(options) {
   if (!Number.isInteger(pageConcurrency) || pageConcurrency < 1 || pageConcurrency > 16) {
     throw new RangeError("auditPages() pages.concurrency must be a whole number from 1 to 16.");
   }
-  let listed = [];
-  if (pages.source === "list") {
-    if (!Array.isArray(pages.urls) || pages.urls.length === 0) {
-      throw new TypeError("auditPages() list mode needs pages.urls with at least one URL.");
-    }
-    for (const value of pages.urls) {
-      if (typeof value !== "string" || !isAbsoluteHttpUrl(value)) {
-        throw new TypeError(`auditPages() page URLs must be absolute http or https URLs: ${value}`);
-      }
-    }
-    listed = [...new Set(pages.urls)];
+  return { maxPages, pageConcurrency };
+}
+
+function validatePageList(pages) {
+  if (!Array.isArray(pages.urls) || pages.urls.length === 0) {
+    throw new TypeError("auditPages() list mode needs pages.urls with at least one URL.");
   }
-  return { pages, maxPages, pageConcurrency, listed };
+  for (const value of pages.urls) {
+    if (typeof value !== "string" || !isAbsoluteHttpUrl(value)) {
+      throw new TypeError(`auditPages() page URLs must be absolute http or https URLs: ${value}`);
+    }
+  }
+  return [...new Set(pages.urls)];
+}
+
+function validatePagesOptions(options) {
+  const pages = validatePagesSource(options.pages);
+  const limits = validatePageLimits(pages);
+  const listed = pages.source === "list" ? validatePageList(pages) : [];
+  return { pages, ...limits, listed };
 }
 
 function pageFailureFinding(answer, url) {
@@ -667,6 +677,24 @@ function pageFailureFinding(answer, url) {
   return null;
 }
 
+function addPageFindings(pageReport, answer, url, finalUrl, failure) {
+  if (failure) {
+    pageReport.add(failure);
+  }
+  if (answer.redirectCount > 0 && finalUrl !== url) {
+    pageReport.add(new SeoFinding("audit.page.redirected", SeoSeverity.Info, `The page redirected to ${finalUrl}.`, url));
+  }
+  if (failure || answer.statusCode !== 200) {
+    return null;
+  }
+  pageReport.addRange(checkMeta(answer.body, url));
+  if (answer.xRobotsTag) {
+    checkXRibots([answer.xRobotsTag], url, pageReport);
+  }
+  checkJsonLd(answer.body, url, pageReport);
+  return answer.body;
+}
+
 async function fetchPageEntry(ctx, url) {
   const answer = await ctx.fetchPage(url, null, ctx.settings.maxPageBytes);
   const pageReport = new SeoReport();
@@ -675,21 +703,7 @@ async function fetchPageEntry(ctx, url) {
     throw new TypeError(`The page ${url} was fetched without a final URL.`);
   }
   const failure = pageFailureFinding(answer, url);
-  if (failure) {
-    pageReport.add(failure);
-  }
-  if (answer.redirectCount > 0 && finalUrl !== url) {
-    pageReport.add(new SeoFinding("audit.page.redirected", SeoSeverity.Info, `The page redirected to ${finalUrl}.`, url));
-  }
-  let body = null;
-  if (!failure && answer.statusCode === 200) {
-    pageReport.addRange(checkMeta(answer.body, url));
-    if (answer.xRobotsTag) {
-      checkXRibots([answer.xRobotsTag], url, pageReport);
-    }
-    checkJsonLd(answer.body, url, pageReport);
-    body = answer.body;
-  }
+  const body = addPageFindings(pageReport, answer, url, finalUrl, failure);
   const statusCode = failure && (answer.blocked || answer.error) ? null : answer.statusCode;
   return { entry: new PageAuditEntry(url, finalUrl, statusCode, answer.redirectCount, pageReport.score, pageReport.findings), body };
 }
@@ -712,6 +726,19 @@ async function collectPageEntries(ctx, urls, pageConcurrency) {
   };
   await Promise.all(Array.from({ length: Math.min(pageConcurrency, urls.length) }, () => worker()));
   return { entries, bodies };
+}
+
+async function checkPageLinks(ctx, sitemapXml, plan, getSitemap) {
+  if (plan.urls.length === 0 || !ctx.settings.checkLinks || ctx.settings.maxUrls <= 0) {
+    return;
+  }
+  await checkLinkIntegrity(
+    ctx.getOnce,
+    ctx.origin,
+    sitemapXml,
+    { ...ctx.settings, urls: plan.urls, fetchSitemap: getSitemap, isBlocked: (target) => ctx.fetcher.isBlocked(target) },
+    ctx.report,
+  );
 }
 
 /**
@@ -770,15 +797,7 @@ export async function auditPages(siteUrl, options = {}) {
     ctx.report.add(new SeoFinding("audit.pages.capped", SeoSeverity.Info, `Audited ${take} of ${take + plan.skippedByCap} page URLs; ${plan.skippedByCap} were skipped because MaxPages is ${pageOptions.maxPages}.`));
   }
 
-  if (take > 0 && ctx.settings.checkLinks && ctx.settings.maxUrls > 0) {
-    await checkLinkIntegrity(
-      ctx.getOnce,
-      ctx.origin,
-      sitemapXml,
-      { ...ctx.settings, urls: plan.urls, fetchSitemap: getSitemap, isBlocked: (target) => ctx.fetcher.isBlocked(target) },
-      ctx.report,
-    );
-  }
+  await checkPageLinks(ctx, sitemapXml, plan, getSitemap);
 
   const { entries, bodies } = await collectPageEntries(ctx, plan.urls, pageOptions.pageConcurrency);
   const summary = buildPageSummary(entries, bodies, plan.skippedByCap);
