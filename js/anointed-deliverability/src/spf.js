@@ -1136,15 +1136,41 @@ function transformerProblem(body) {
     return "a macro transformer does not start with a macro letter";
   }
   for (let i = 1; i < body.length; i++) {
-    const c = body[i];
-    const numbered = c >= "0" && c <= "9";
-    const delimiter = c === "." || c === "-" || c === "+" || c === "," || c === "/" || c === "_" || c === "=";
-    const reversed = c === "r" || c === "R";
-    if (!numbered && !delimiter && !reversed && !isMacroLetter(c)) {
-      return `a macro transformer has the character ${c}`;
+    if (!isTransformerCharacter(body[i])) {
+      return `a macro transformer has the character ${body[i]}`;
     }
   }
   return null;
+}
+
+/**
+ * Tells whether the character may follow the first letter of a macro transformer.
+ *
+ * @param {string} c The character.
+ * @returns {boolean} True for a digit, a delimiter, a reversed marker or a macro letter.
+ */
+function isTransformerCharacter(c) {
+  return isDigit(c) || isTransformerDelimiter(c) || c === "r" || c === "R" || isMacroLetter(c);
+}
+
+/**
+ * Tells whether the character is a decimal digit.
+ *
+ * @param {string} c The character.
+ * @returns {boolean} True for 0 through 9.
+ */
+function isDigit(c) {
+  return c >= "0" && c <= "9";
+}
+
+/**
+ * Tells whether the character is a transformer delimiter.
+ *
+ * @param {string} c The character.
+ * @returns {boolean} True for . - + , / _ or =.
+ */
+function isTransformerDelimiter(c) {
+  return ".-+,/_=".includes(c);
 }
 
 /**
@@ -1209,44 +1235,93 @@ function isIpv4(value) {
  * @returns {number[]|null} The groups, or null when the text is not an IPv6 address.
  */
 function parseIpv6(value) {
-  if (!/^[0-9a-fA-F:.]+$/.test(value) || value.indexOf(":") < 0) {
+  let groups = value;
+  if (!isIpv6Text(groups)) {
+    groups = null;
+  }
+  if (groups !== null) {
+    groups = expandEmbeddedIpv4(groups);
+  }
+  if (groups !== null) {
+    groups = splitIpv6Groups(groups);
+  }
+  if (groups !== null) {
+    groups = parseIpv6Groups(groups);
+  }
+  return groups;
+}
+
+/**
+ * Tells whether the text holds only IPv6 characters and at least one colon.
+ *
+ * @param {string} value The text.
+ * @returns {boolean} True when the text can be an IPv6 address.
+ */
+function isIpv6Text(value) {
+  return /^[0-9a-fA-F:.]+$/.test(value) && value.indexOf(":") >= 0;
+}
+
+/**
+ * Replaces an embedded dotted-quad IPv4 tail with its two hexadecimal groups.
+ *
+ * @param {string} value The text.
+ * @returns {string|null} The text with the tail expanded, or null when the tail is not an IPv4 address.
+ */
+function expandEmbeddedIpv4(value) {
+  const lastColon = value.lastIndexOf(":");
+  const tail = value.slice(lastColon + 1);
+  if (tail.indexOf(".") < 0) {
+    return value;
+  }
+  if (!isIpv4(tail)) {
     return null;
   }
+  const octets = tail.split(".").map((octet) => Number.parseInt(octet, 10));
+  const high = ((octets[0] << 8) | octets[1]).toString(16);
+  const low = ((octets[2] << 8) | octets[3]).toString(16);
+  return `${value.slice(0, lastColon + 1)}${high}:${low}`;
+}
 
-  let text = value;
-  const lastColon = text.lastIndexOf(":");
-  const tail = text.slice(lastColon + 1);
-  if (tail.indexOf(".") >= 0) {
-    if (!isIpv4(tail)) {
-      return null;
-    }
-    const octets = tail.split(".").map((octet) => Number.parseInt(octet, 10));
-    const high = ((octets[0] << 8) | octets[1]).toString(16);
-    const low = ((octets[2] << 8) | octets[3]).toString(16);
-    text = `${text.slice(0, lastColon + 1)}${high}:${low}`;
-  }
-
+/**
+ * Splits an IPv6 text into its eight textual groups, expanding `::`.
+ *
+ * @param {string} text The text.
+ * @returns {string[]|null} The eight groups, or null when the text has too few or too many groups.
+ */
+function splitIpv6Groups(text) {
   const parts = text.split("::");
   if (parts.length > 2) {
     return null;
   }
-  const head = parts[0] === "" ? [] : parts[0].split(":");
-  const rest = parts.length === 2 ? (parts[1] === "" ? [] : parts[1].split(":")) : null;
-
-  let groups;
-  if (rest === null) {
-    if (head.length !== 8) {
-      return null;
-    }
-    groups = head;
-  } else {
-    const missing = 8 - head.length - rest.length;
-    if (missing < 1) {
-      return null;
-    }
-    groups = [...head, ...new Array(missing).fill("0"), ...rest];
+  const head = splitGroupsPart(parts[0]);
+  if (parts.length === 1) {
+    return head.length === 8 ? head : null;
   }
+  const rest = splitGroupsPart(parts[1]);
+  const missing = 8 - head.length - rest.length;
+  if (missing < 1) {
+    return null;
+  }
+  return [...head, ...new Array(missing).fill("0"), ...rest];
+}
 
+/**
+ * Splits one side of an IPv6 address into its colon-separated groups.
+ *
+ * @param {string} part One side of the `::` compression.
+ * @returns {string[]} The groups, empty for an empty side.
+ */
+function splitGroupsPart(part) {
+  return part === "" ? [] : part.split(":");
+}
+
+/**
+ * Parses the textual IPv6 groups as numbers.
+ *
+ * @param {string[]} groups The eight groups.
+ * @returns {number[]|null} The numbers, or null when a group has an invalid form.
+ */
+function parseIpv6Groups(groups) {
   const numbers = [];
   for (const group of groups) {
     if (!/^[0-9a-fA-F]{1,4}$/.test(group)) {
