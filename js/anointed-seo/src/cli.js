@@ -351,6 +351,8 @@ function parseTimeout(value) {
 
 async function runAudit(target, pageMode, options, io, stderr) {
   const resolveHost = io.resolveHost ?? resolveWithDns;
+  // Without an injected fetch the audit connects through the guarded resolver, so a host cannot rebind to a
+  // private address between the check and the connection.
   const fetchImpl = io.fetch ?? (await createGuardedFetch(resolveHost, options.allowPrivateHosts));
   const timedFetch = buildTimedFetch(fetchImpl, options);
   const pageUrls = readPageUrls(options, stderr);

@@ -666,27 +666,6 @@ function buildPageSummary(pages, bodies, skipped) {
   };
 }
 
-/**
- * Audits a site's pages from its sitemap or an explicit list, with the per-page meta, head and canonical checks, a page
- * cap and a summary. The site-wide files are checked once, exactly as auditSite().
- *
- * @param {string} siteUrl Absolute http or https site URL.
- * @param {{
- *   pages: {source: "sitemap"|"list", urls?: string[], maxPages?: number, concurrency?: number},
- *   fetch?: typeof fetch,
- *   paths?: Partial<typeof AUDIT_DEFAULT_PATHS>,
- *   checkMarkdown?: boolean,
- *   resolveHost?: (host: string) => Promise<string[]|null>,
- *   allowPrivateHosts?: boolean,
- *   maxPageBytes?: number,
- *   maxFileBytes?: number,
- *   maxRedirects?: number,
- *   maxUrls?: number,
- *   concurrency?: number,
- *   checkLinks?: boolean,
- * }} [options]
- * @returns {Promise<SitePageAuditResult>}
- */
 function requireRange(value, min, max, message) {
   if (!Number.isInteger(value) || value < min || value > max) {
     throw new RangeError(message);
@@ -887,6 +866,27 @@ async function auditPageList(plan, take, pageConcurrency, settings, fetchPage) {
   return { entries, bodies };
 }
 
+/**
+ * Audits a site's pages from its sitemap or an explicit list, with the per-page meta, head and canonical checks, a page
+ * cap and a summary. The site-wide files are checked once, exactly as auditSite().
+ *
+ * @param {string} siteUrl Absolute http or https site URL.
+ * @param {{
+ *   pages: {source: "sitemap"|"list", urls?: string[], maxPages?: number, concurrency?: number},
+ *   fetch?: typeof fetch,
+ *   paths?: Partial<typeof AUDIT_DEFAULT_PATHS>,
+ *   checkMarkdown?: boolean,
+ *   resolveHost?: (host: string) => Promise<string[]|null>,
+ *   allowPrivateHosts?: boolean,
+ *   maxPageBytes?: number,
+ *   maxFileBytes?: number,
+ *   maxRedirects?: number,
+ *   maxUrls?: number,
+ *   concurrency?: number,
+ *   checkLinks?: boolean,
+ * }} [options]
+ * @returns {Promise<SitePageAuditResult>}
+ */
 export async function auditPages(siteUrl, options = {}) {
   const { pages, maxPages, pageConcurrency, listed, concurrency, maxUrls } = validatePagesArguments(
     siteUrl,
