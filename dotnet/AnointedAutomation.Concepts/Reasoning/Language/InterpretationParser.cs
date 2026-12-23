@@ -87,25 +87,17 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             }
             catch (JsonException ex)
             {
-                InterpretationRejectedException rejected = FromJson(ex, reply);
-                rejected.Logged = true;
-                LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
-                throw rejected;
+                throw LogRejected(FromJson(ex, reply), context, reply);
             }
-            catch (FormatException)
+            catch (Exception ex) when (ex is FormatException || ex is ArgumentOutOfRangeException)
             {
-                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.InvalidReference, "reply", reply);
-                rejected.Logged = true;
-                LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
-                throw rejected;
-            }
-            catch (ArgumentOutOfRangeException ex)
-            {
-                string field = string.IsNullOrEmpty(ex.ParamName) ? "reply" : ex.ParamName;
-                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.OutOfRange, field, reply);
-                rejected.Logged = true;
-                LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
-                throw rejected;
+                throw LogRejected(
+                    new InterpretationRejectedException(
+                        ex is FormatException ? RejectionCode.InvalidReference : RejectionCode.OutOfRange,
+                        ex is ArgumentOutOfRangeException range && !string.IsNullOrEmpty(range.ParamName) ? range.ParamName : "reply",
+                        reply),
+                    context,
+                    reply);
             }
         }
 
@@ -120,15 +112,16 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             return rejected;
         }
 
-        internal static void LogRejected(InterpretationRejectedException rejected, RejectionContext context, string reply)
+        internal static InterpretationRejectedException LogRejected(InterpretationRejectedException rejected, RejectionContext context, string reply)
         {
             if (rejected.Logged)
             {
-                return;
+                return rejected;
             }
 
             rejected.Logged = true;
             LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
+            return rejected;
         }
 
         internal static ScriptureReference ReadReference(string text, string field, string reply, RejectionContext context)
@@ -137,19 +130,15 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             {
                 return ScriptureReference.Parse(text);
             }
-            catch (FormatException)
+            catch (Exception ex) when (ex is FormatException || ex is ArgumentOutOfRangeException)
             {
-                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.InvalidReference, field, reply);
-                rejected.Logged = true;
-                LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
-                throw rejected;
-            }
-            catch (ArgumentOutOfRangeException)
-            {
-                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.OutOfRange, field, reply);
-                rejected.Logged = true;
-                LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
-                throw rejected;
+                throw LogRejected(
+                    new InterpretationRejectedException(
+                        ex is FormatException ? RejectionCode.InvalidReference : RejectionCode.OutOfRange,
+                        field,
+                        reply),
+                    context,
+                    reply);
             }
         }
 

@@ -36,7 +36,7 @@ namespace AnointedAutomation.Analyzers.Cli
                 {
                     LogMessage.Warning("anointed-analyze: the run was cancelled.", ex);
                     await Console.Error.WriteLineAsync("Cancelled.").ConfigureAwait(false);
-                    return AnalyzerCli.AnalyzerFindingsExitCode;
+                    return AnalyzerCli.FindingsExitCode;
                 }
                 finally
                 {

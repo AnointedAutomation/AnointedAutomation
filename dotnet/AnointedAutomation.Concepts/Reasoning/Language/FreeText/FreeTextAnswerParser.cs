@@ -5,7 +5,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
 {
@@ -14,7 +13,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
     /// (malformed JSON, a missing, extra or duplicate field, a verdict or language outside its list, a confidence outside
     /// 0..1, a blank answer or word field, or a verse that does not parse or does not exist) rejects the whole reply with
     /// <see cref="InterpretationRejectedException"/>, logged once at Error through LogMessage with the rejection code,
-    /// field, position and reply length. A reply is never patched.
+    /// field, position and reply length. A reply is never patched. Logged through <see cref="InterpretationParser.LogRejected"/>.
     /// </summary>
     public static class FreeTextAnswerParser
     {
@@ -47,25 +46,17 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
             }
             catch (JsonException ex)
             {
-                InterpretationRejectedException rejected = InterpretationParser.FromJson(ex, reply);
-                rejected.Logged = true;
-                LogMessage.Error(InterpretationParser.RejectionMessage(rejected, context, reply), rejected);
-                throw rejected;
+                throw InterpretationParser.LogRejected(InterpretationParser.FromJson(ex, reply), context, reply);
             }
-            catch (FormatException)
+            catch (Exception ex) when (ex is FormatException || ex is ArgumentOutOfRangeException)
             {
-                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.InvalidReference, "reply", reply);
-                rejected.Logged = true;
-                LogMessage.Error(InterpretationParser.RejectionMessage(rejected, context, reply), rejected);
-                throw rejected;
-            }
-            catch (ArgumentOutOfRangeException ex)
-            {
-                string field = string.IsNullOrEmpty(ex.ParamName) ? "reply" : ex.ParamName;
-                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.OutOfRange, field, reply);
-                rejected.Logged = true;
-                LogMessage.Error(InterpretationParser.RejectionMessage(rejected, context, reply), rejected);
-                throw rejected;
+                throw InterpretationParser.LogRejected(
+                    new InterpretationRejectedException(
+                        ex is FormatException ? RejectionCode.InvalidReference : RejectionCode.OutOfRange,
+                        ex is ArgumentOutOfRangeException range && !string.IsNullOrEmpty(range.ParamName) ? range.ParamName : "reply",
+                        reply),
+                    context,
+                    reply);
             }
         }
 
