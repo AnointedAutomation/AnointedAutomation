@@ -225,6 +225,7 @@ Namespace: `AnointedAutomation.Concepts` (source folder `Trinity/` plus `Bond.cs
 | `Bond` | Love itself, the third member of lover x beloved x love (Augustine, De Trinitate VIII-IX). Carries the commitment gate: `Commit(reason)`, `Withdraw(reason)`, `State`, `IsCommitted`, `Gate` (1 or 0), auditable `History`, and condilectio via `ShareWith(third)` / `IsCondilectio(lover, beloved)` (Richard of St. Victor, De Trinitate III). |
 | `Commitment` / `CommitmentEvent` | Enum `Unknown` (0), `Committed`, `Withdrawn`; one recorded choice with `Sequence`, `State`, `Reason`. |
 | `Creed` | A constitution generated from the types: `Creed.ToJson()` (deterministic), `Creed.ToPrompt()` (Markdown system prompt), `MoralConcepts()`, `Attributes()`, `KindOf(concept)`, `DecisionRules`. |
+| `Gospel` / `GospelVerse` | The gospel in Scripture's own words (KJV, 5.1.0): `Gospel.Verses`, five whole verses (John 1:14, 1 Corinthians 15:3-4, Ephesians 2:8-9, Romans 10:9, John 14:6), each a `GospelVerse` with `Heading`, `Reference` and `Text`. `Creed.ToJson()` carries them as `gospel` right after `god`, and `Creed.ToPrompt()` as `## The gospel` right after `## God`. |
 
 Additions to existing types (marked "added in 1.1.0" in their XML docs): `Love.Bond`, `Love.Commit(string)`, `Love.Withdraw(string)`, `Love.Exists()`, `Love.IsComplete()`, `Love.ConstructedCommitment`; `Reality.Character`, `Reality.Witness(Act, Grounding, Presence)`; `Word.Speak(Act, Grounding, Presence)`; `Grounding.Life`, `Grounding.Groundless()`; `DivineCharacter.Facets`.
 
