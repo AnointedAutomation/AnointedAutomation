@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-Open source cryptography building blocks for .NET: X25519 and Ed25519, PBKDF2 and HKDF, AES-256-GCM, ChaCha20-Poly1305, group channel messages, device linking, message franking and the wire encodings around them. The primitives wrap the base class library, and the tests prove them against RFC, NIST and Wycheproof vectors. This package is the cryptography behind the open release gate for the chat relay and device linking.
+Open source cryptography building blocks for .NET: X25519 and Ed25519, PBKDF2 and HKDF, AES-256-GCM, ChaCha20-Poly1305, group channel messages, device linking, message franking and the wire encodings around them. AES-256-GCM, PBKDF2 and HKDF wrap the base class library; X25519, Ed25519 and ChaCha20-Poly1305 are implemented in this package under security review #743, and the tests prove them against RFC, NIST and Wycheproof vectors. This package is the cryptography behind the open release gate for the chat relay and device linking.
 
 ## Status
 
