@@ -3,9 +3,8 @@
 /**
  * Shared contract for markReported/wasReported: only objects can be marked, and an unmarked or non-object value reads
  * as not yet logged. Kept in one place so the sso and react-native kits do not duplicate the scenario.
- * @param {import("node:assert/strict").Assertions} assert The node:test assertions.
- * @param {(error: unknown) => unknown} markReported The markReported function under test.
- * @param {(error: unknown) => boolean} wasReported The wasReported function under test.
+ * @param {{assert, markReported, wasReported}} options The node:test assertions and the markReported/wasReported
+ * functions under test.
  * @returns {void}
  */
 export function assertMarkReportedContract({ assert, markReported, wasReported }) {
