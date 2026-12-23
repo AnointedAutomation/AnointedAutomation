@@ -501,36 +501,44 @@ function validateParameters(parameters) {
   }
   rejectUnknownFields(parameters, PARAMETER_FIELDS, "parameter");
 
-  const minDescriptionLength = requireIntegerAtLeast(
+  let minDescriptionLength;
+  let minSamples;
+  let maxSamples;
+  let shortenerHosts;
+  let marketingKeywords;
+  let optOutPattern;
+  let optOut;
+
+  minDescriptionLength = requireIntegerAtLeast(
     parameters,
     "minDescriptionLength",
     1,
     "The 10DLC rules table needs minDescriptionLength of 1 or more.",
   );
-  const minSamples = requireIntegerAtLeast(
+  minSamples = requireIntegerAtLeast(
     parameters,
     "minSamples",
     1,
     "The 10DLC rules table needs minSamples of 1 or more.",
   );
-  const maxSamples = requireIntegerAtLeast(
+  maxSamples = requireIntegerAtLeast(
     parameters,
     "maxSamples",
     minSamples,
     "The 10DLC rules table needs maxSamples of at least minSamples.",
   );
-  const shortenerHosts = requireCleanList(
+  shortenerHosts = requireCleanList(
     parameters,
     "shortenerHosts",
     "The 10DLC rules table needs at least one shortener host.",
   );
-  const marketingKeywords = requireCleanList(
+  marketingKeywords = requireCleanList(
     parameters,
     "marketingKeywords",
     "The 10DLC rules table needs at least one marketing keyword.",
   );
-  const optOutPattern = requireOptOutPattern(parameters.optOutPattern);
-  const optOut = compileOptOutPattern(optOutPattern);
+  optOutPattern = requireOptOutPattern(parameters.optOutPattern);
+  optOut = compileOptOutPattern(optOutPattern);
 
   return Object.freeze({
     minDescriptionLength,

@@ -1235,18 +1235,20 @@ function isIpv4(value) {
  * @returns {number[]|null} The groups, or null when the text is not an IPv6 address.
  */
 function parseIpv6(value) {
-  if (!isIpv6Text(value)) {
-    return null;
+  let groups = value;
+  if (!isIpv6Text(groups)) {
+    groups = null;
   }
-  const expanded = expandEmbeddedIpv4(value);
-  if (expanded === null) {
-    return null;
+  if (groups !== null) {
+    groups = expandEmbeddedIpv4(groups);
   }
-  const groups = splitIpv6Groups(expanded);
-  if (groups === null) {
-    return null;
+  if (groups !== null) {
+    groups = splitIpv6Groups(groups);
   }
-  return parseIpv6Groups(groups);
+  if (groups !== null) {
+    groups = parseIpv6Groups(groups);
+  }
+  return groups;
 }
 
 /**

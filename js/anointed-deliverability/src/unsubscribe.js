@@ -109,8 +109,8 @@ function parseHeaderLine(line) {
  *   string.
  */
 export function checkUnsubscribeHeaders(headers, kind) {
-  const pairs = normalizeHeaderPairs(headers);
-  requireMessageKind(kind);
+  const pairs = normalizeHeaderInput(headers);
+  assertMessageKind(kind);
 
   const { unsubscribeHeaders, postHeaders, dkimHeaders } = collectHeaders(pairs);
   const report = new DeliverabilityReport();
@@ -149,6 +149,23 @@ function normalizeHeaderPairs(headers) {
 }
 
 /**
+ * Normalizes the input to a list of header name and value pairs.
+ *
+ * @param {string|Array<[string, string]>} headers The header block text or the pairs.
+ * @returns {Array<[string, string]>} The pairs.
+ * @throws {TypeError} The input is neither a string nor a list.
+ */
+function normalizeHeaderInput(headers) {
+  if (typeof headers === "string") {
+    return parseHeaderBlock(headers);
+  }
+  if (Array.isArray(headers)) {
+    return headers;
+  }
+  throw new TypeError("The headers are a header block string or a list of name and value pairs.");
+}
+
+/**
  * Rejects a message kind other than marketing or transactional.
  *
  * @param {"marketing"|"transactional"} kind The message kind.
@@ -156,6 +173,22 @@ function normalizeHeaderPairs(headers) {
  * @throws {TypeError} The kind is missing, `none` or another value.
  */
 function requireMessageKind(kind) {
+  if (Object.hasOwn(MessageKind, "None") && kind === MessageKind.None) {
+    throw new TypeError("A message kind of marketing or transactional is required.");
+  }
+  if (kind !== MessageKind.Marketing && kind !== MessageKind.Transactional) {
+    throw new TypeError("A message kind of marketing or transactional is required.");
+  }
+}
+
+/**
+ * Asserts that the message kind is marketing or transactional.
+ *
+ * @param {"marketing"|"transactional"} kind The message kind.
+ * @returns {void}
+ * @throws {TypeError} The kind is missing, `none` or another value.
+ */
+function assertMessageKind(kind) {
   if (Object.hasOwn(MessageKind, "None") && kind === MessageKind.None) {
     throw new TypeError("A message kind of marketing or transactional is required.");
   }
