@@ -197,12 +197,23 @@ namespace AnointedAutomation.A11yAudit.Html
             _ownText.Append(text);
         }
 
-        /// <summary>Removes one child; used when a synthesized element adopts the top-level content.</summary>
-        /// <param name="child">The child to remove.</param>
-        internal void RemoveChild(HtmlElement child)
+    /// <summary>Removes one child; used when a synthesized element adopts the top-level content.</summary>
+    /// <param name="child">The child to remove.</param>
+    internal void RemoveChild(HtmlElement child)
+    {
+        _children.Remove(child);
+    }
+
+    /// <summary>Replaces the children with the given elements, in order; only the parser calls this.</summary>
+    /// <param name="children">The new children.</param>
+    internal void SetChildren(List<HtmlElement> children)
+    {
+        _children.Clear();
+        for (int i = 0; i < children.Count; i++)
         {
-            _children.Remove(child);
+            _children.Add(children[i]);
         }
+    }
 
         /// <summary>Appends text with every whitespace run turned into one space and no leading space.</summary>
         /// <param name="text">The builder so far.</param>

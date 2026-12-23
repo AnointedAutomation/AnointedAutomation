@@ -109,32 +109,33 @@ namespace AnointedAutomation.A11yAudit.Html
         /// <summary>Moves the top-level elements of the root into a synthesized head or body.</summary>
         /// <param name="target">The synthesized element.</param>
         /// <param name="headOnly">True to move only head-only elements; false to move every element but the head.</param>
-        private void AdoptTopLevelChildren(HtmlElement target, bool headOnly)
+    private void AdoptTopLevelChildren(HtmlElement target, bool headOnly)
+    {
+        List<HtmlElement> children = new List<HtmlElement>(_root.Children);
+        List<HtmlElement> stay = new List<HtmlElement>();
+        List<HtmlElement> moved = new List<HtmlElement>();
+        for (int i = 0; i < children.Count; i++)
         {
-            // One pass over the children: removing one at a time is quadratic on a page with many top-level elements.
-            List<HtmlElement> children = new List<HtmlElement>(_root.Children);
-            List<HtmlElement> moved = new List<HtmlElement>();
-            for (int i = 0; i < children.Count; i++)
+            HtmlElement child = children[i];
+            bool isHead = HeadTags.Contains(child.TagName);
+            if (ReferenceEquals(child, target)
+                || string.Equals(child.TagName, "head", StringComparison.Ordinal)
+                || (headOnly ? !isHead : isHead))
             {
-                HtmlElement child = children[i];
-                bool isHead = HeadTags.Contains(child.TagName);
-                if (ReferenceEquals(child, target)
-                    || string.Equals(child.TagName, "head", StringComparison.Ordinal)
-                    || (headOnly ? !isHead : isHead))
-                {
-                    continue;
-                }
-
-                moved.Add(child);
+                stay.Add(child);
+                continue;
             }
 
-            for (int i = 0; i < moved.Count; i++)
-            {
-                _root.RemoveChild(moved[i]);
-                moved[i].Parent = target;
-                target.AddChild(moved[i]);
-            }
+            moved.Add(child);
         }
+
+        _root.SetChildren(stay);
+        for (int i = 0; i < moved.Count; i++)
+        {
+            moved[i].Parent = target;
+            target.AddChild(moved[i]);
+        }
+    }
 
         /// <summary>Closes the nearest open element with a tag, and every element opened after it; an unmatched end tag is ignored.</summary>
         /// <param name="tagName">The lower-case end tag name.</param>
