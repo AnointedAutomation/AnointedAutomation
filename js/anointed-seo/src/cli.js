@@ -55,6 +55,29 @@ Exit codes:
 
 `;
 
+const FLAG_HANDLERS = {
+  "-h": (options) => { options.help = true; },
+  "--help": (options) => { options.help = true; },
+  "--version": (options) => { options.version = true; },
+  "--json": (options) => { options.json = true; },
+  "--quiet": (options) => { options.quiet = true; },
+  "--no-markdown": (options) => { options.checkMarkdown = false; },
+  "--no-links": (options) => { options.checkLinks = false; },
+  "--pages": (options) => { options.pages = true; },
+  "--allow-private-hosts": (options) => { options.allowPrivateHosts = true; },
+};
+
+const VALUE_HANDLERS = {
+  "--max-urls": (options, value) => { options.maxUrls = parseMaxUrls(value); },
+  "--page-url": (options, value) => { options.pageUrls.push(parsePageUrl(value)); },
+  "--url-file": (options, value) => { options.urlFile = parseUrlFile(value); },
+  "--max-pages": (options, value) => { options.maxPages = parseMaxPages(value); },
+  "--concurrency": (options, value) => { options.concurrency = parseConcurrency(value); },
+  "--user-agent": (options, value) => { options.userAgent = parseUserAgent(value); },
+  "--fail-under": (options, value) => { options.failUnder = parseScore(value); },
+  "--timeout": (options, value) => { options.timeoutMs = parseTimeout(value); },
+};
+
 /**
  * Parses the command line.
  *
@@ -87,58 +110,29 @@ export function parseCliArgs(argv) {
   }
   for (let i = 0; i < args.length; i += 1) {
     const argument = args[i];
-    if (argument === "-h" || argument === "--help") {
-      options.help = true;
-    } else if (argument === "--version") {
-      options.version = true;
-    } else if (argument === "--json") {
-      options.json = true;
-    } else if (argument === "--quiet") {
-      options.quiet = true;
-    } else if (argument === "--no-markdown") {
-      options.checkMarkdown = false;
-    } else if (argument === "--no-links") {
-      options.checkLinks = false;
-    } else if (argument === "--max-urls") {
-      options.maxUrls = parseMaxUrls(nextValue(args, i, argument));
+    if (Object.hasOwn(FLAG_HANDLERS, argument)) {
+      FLAG_HANDLERS[argument](options);
+    } else if (Object.hasOwn(VALUE_HANDLERS, argument)) {
+      VALUE_HANDLERS[argument](options, nextValue(args, i, argument));
       i += 1;
-    } else if (argument === "--pages") {
-      options.pages = true;
-    } else if (argument === "--page-url") {
-      options.pageUrls.push(parsePageUrl(nextValue(args, i, argument)));
-      i += 1;
-    } else if (argument === "--url-file") {
-      options.urlFile = parseUrlFile(nextValue(args, i, argument));
-      i += 1;
-    } else if (argument === "--max-pages") {
-      options.maxPages = parseMaxPages(nextValue(args, i, argument));
-      i += 1;
-    } else if (argument === "--concurrency") {
-      options.concurrency = parseConcurrency(nextValue(args, i, argument));
-      i += 1;
-    } else if (argument === "--allow-private-hosts") {
-      options.allowPrivateHosts = true;
-    } else if (argument === "--user-agent") {
-      options.userAgent = parseUserAgent(nextValue(args, i, argument));
-      i += 1;
-    } else if (argument === "--fail-under") {
-      options.failUnder = parseScore(nextValue(args, i, argument));
-      i += 1;
-    } else if (argument === "--timeout") {
-      options.timeoutMs = parseTimeout(nextValue(args, i, argument));
-      i += 1;
-    } else if (argument.startsWith("-")) {
-      throw new TypeError(`Unknown option: ${argument}.`);
-    } else if (options.target !== null) {
-      throw new TypeError("Only one directory or URL can be audited at a time.");
     } else {
-      options.target = argument;
+      applyTarget(options, argument);
     }
   }
   if (options.pages && (options.pageUrls.length > 0 || options.urlFile !== null)) {
     throw new TypeError("--pages cannot be combined with --page-url or --url-file.");
   }
   return options;
+}
+
+function applyTarget(options, argument) {
+  if (argument.startsWith("-")) {
+    throw new TypeError(`Unknown option: ${argument}.`);
+  }
+  if (options.target !== null) {
+    throw new TypeError("Only one directory or URL can be audited at a time.");
+  }
+  options.target = argument;
 }
 
 /**
@@ -152,30 +146,58 @@ export async function runSeoCli(argv, io = {}) {
   const stdout = io.stdout ?? process.stdout;
   const stderr = io.stderr ?? process.stderr;
 
+  const invocation = parseInvocation(argv, stdout, stderr);
+  if (invocation.exitCode !== undefined) {
+    return invocation.exitCode;
+  }
+  const { options } = invocation;
+  const pageMode = isPageMode(options);
+
+  const target = await runTargetAudit(options, pageMode, io, stderr);
+  if (target.exitCode !== undefined) {
+    return target.exitCode;
+  }
+  const result = target.result;
+  writeResult(stdout, options, result);
+  return isPassing(result, options, pageMode) ? CLI_EXIT.Passed : CLI_EXIT.Failed;
+}
+
+function isPageMode(options) {
+  return options.pages || options.pageUrls.length > 0 || options.urlFile !== null;
+}
+
+function writeResult(stdout, options, result) {
+  if (options.quiet) {
+    return;
+  }
+  stdout.write(options.json ? `${result.toJson()}\n` : result.toText());
+}
+
+function parseInvocation(argv, stdout, stderr) {
   let options;
   try {
     options = parseCliArgs(argv);
   } catch (error) {
     logError("cli.runSeoCli", "The command line arguments are not valid, so the tool stops with exit code 2.", error);
     stderr.write(`${error.message}\n\n${CLI_USAGE}`);
-    return CLI_EXIT.Usage;
+    return { options: null, exitCode: CLI_EXIT.Usage };
   }
-
   if (options.help) {
     stdout.write(CLI_USAGE);
-    return CLI_EXIT.Passed;
+    return { options, exitCode: CLI_EXIT.Passed };
   }
   if (options.version) {
     stdout.write(`${PACKAGE_VERSION}\n`);
-    return CLI_EXIT.Passed;
+    return { options, exitCode: CLI_EXIT.Passed };
   }
   if (options.target === null) {
     stderr.write(`A directory or URL is required.\n\n${CLI_USAGE}`);
-    return CLI_EXIT.Usage;
+    return { options, exitCode: CLI_EXIT.Usage };
   }
+  return { options, exitCode: undefined };
+}
 
-  const pageMode = options.pages || options.pageUrls.length > 0 || options.urlFile !== null;
-
+async function runTargetAudit(options, pageMode, io, stderr) {
   let isDirectory = false;
   try {
     isDirectory = statSync(options.target).isDirectory();
@@ -185,109 +207,51 @@ export async function runSeoCli(argv, io = {}) {
   }
   if (isDirectory && pageMode) {
     stderr.write("Page flags apply only to URL audits.\n");
-    return CLI_EXIT.Usage;
+    return { exitCode: CLI_EXIT.Usage };
   }
-
-  let result;
   if (isDirectory) {
-    try {
-      result = auditRepository(options.target);
-    } catch (error) {
-      logError("cli.runSeoCli", `The repository audit of ${options.target} failed, so the tool stops with exit code 2.`, error);
-      stderr.write(`${error.message}\n`);
-      return CLI_EXIT.Usage;
-    }
-  } else if (!/^https?:\/\//i.test(options.target)) {
+    return auditDirectory(options.target, stderr);
+  }
+  if (!/^https?:\/\//i.test(options.target)) {
     const suggestion = httpsSuggestion(options.target);
     stderr.write(
       suggestion
         ? `Did you mean ${suggestion}?\n\n${CLI_USAGE}`
         : `The directory does not exist: ${options.target}.\n\n${CLI_USAGE}`,
     );
-    return CLI_EXIT.Usage;
-  } else {
-    const resolveHost = io.resolveHost ?? resolveWithDns;
-    // Without an injected fetch the audit connects through the guarded resolver, so a host cannot rebind to a
-    // private address between the check and the connection.
-    const fetchImpl = io.fetch ?? (await createGuardedFetch(resolveHost, options.allowPrivateHosts));
-    // A chosen User-Agent must survive every hop, including through the platform fetch an --allow-private-hosts
-    // audit falls back to, so it is set here rather than left to the transport.
-    const agentFetch = options.userAgent
-      ? (url, init = {}) => fetchImpl(url, { ...init, headers: withUserAgent(init.headers, options.userAgent) })
-      : fetchImpl;
-    const timedFetch = (url, init = {}) => agentFetch(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs) });
-    const pageUrls = [...options.pageUrls];
-    if (options.urlFile !== null) {
-      let text;
-      try {
-        text = readFileSync(options.urlFile, "utf8");
-      } catch (error) {
-        logError("cli.runSeoCli", `The URL file ${options.urlFile} could not be read, so the tool stops with exit code 2.`, error);
-        stderr.write(`${error.message}\n`);
-        return CLI_EXIT.Usage;
-      }
-      for (const line of text.split(/\r?\n/)) {
-        const trimmed = line.trim();
-        if (trimmed === "" || trimmed.startsWith("#")) {
-          continue;
-        }
-        pageUrls.push(trimmed);
-      }
-    }
-    try {
-      if (pageMode) {
-        result = await auditPages(options.target, {
-          fetch: timedFetch,
-          checkMarkdown: options.checkMarkdown,
-          checkLinks: options.checkLinks,
-          maxUrls: options.maxUrls,
-          concurrency: options.concurrency,
-          allowPrivateHosts: options.allowPrivateHosts,
-          resolveHost,
-          pages: {
-            source: options.pages ? "sitemap" : "list",
-            urls: options.pages ? undefined : pageUrls,
-            maxPages: options.maxPages,
-            concurrency: options.concurrency,
-          },
-        });
-      } else {
-        result = await auditSite(options.target, {
-          fetch: timedFetch,
-          checkMarkdown: options.checkMarkdown,
-          checkLinks: options.checkLinks,
-          maxUrls: options.maxUrls,
-          concurrency: options.concurrency,
-          allowPrivateHosts: options.allowPrivateHosts,
-          resolveHost,
-        });
-      }
-    } catch (error) {
-      logError("cli.runSeoCli", `The audit of ${options.target} failed, so the tool stops.`, error);
-      if (error instanceof TypeError) {
-        stderr.write(`${error.message}\n`);
-        return CLI_EXIT.Usage;
-      }
-      stderr.write(`The audit failed: ${error.message}\n`);
-      return CLI_EXIT.Failed;
-    }
+    return { exitCode: CLI_EXIT.Usage };
   }
+  return runAudit(options.target, pageMode, options, io, stderr);
+}
 
-  let passed;
+function auditDirectory(target, stderr) {
+  try {
+    return { result: auditRepository(target) };
+  } catch (error) {
+    logError("cli.runSeoCli", `The repository audit of ${target} failed, so the tool stops with exit code 2.`, error);
+    stderr.write(`${error.message}\n`);
+    return { exitCode: CLI_EXIT.Usage };
+  }
+}
+
+function isPassing(result, options, pageMode) {
   if (pageMode) {
-    const hasErrors = result.findings.some((finding) => finding.severity === "error")
-      || result.pages.some((page) => page.findings.some((finding) => finding.severity === "error"));
-    passed = !hasErrors
-      && (options.failUnder === null
-        || (result.score >= options.failUnder
-          && (result.summary.pageScoreMin === null || result.summary.pageScoreMin >= options.failUnder)));
-  } else {
-    passed = result.report.passed && (options.failUnder === null || result.report.score >= options.failUnder);
+    return pagesPass(result, options);
   }
-  if (!options.quiet) {
-    stdout.write(options.json ? `${result.toJson()}\n` : result.toText());
+  return result.report.passed && (options.failUnder === null || result.report.score >= options.failUnder);
+}
+
+function pagesPass(result, options) {
+  const hasErrors = result.findings.some((finding) => finding.severity === "error")
+    || result.pages.some((page) => page.findings.some((finding) => finding.severity === "error"));
+  if (hasErrors) {
+    return false;
   }
-  return passed ? CLI_EXIT.Passed : CLI_EXIT.Failed;
+  if (options.failUnder === null) {
+    return true;
+  }
+  const minimum = result.summary.pageScoreMin;
+  return result.score >= options.failUnder && (minimum === null || minimum >= options.failUnder);
 }
 
 /** A bare host name with an optional port: what a mistyped URL looks like when it carries no scheme. */
@@ -385,3 +349,91 @@ function parseTimeout(value) {
   return Math.round(seconds * 1000);
 }
 
+async function runAudit(target, pageMode, options, io, stderr) {
+  const resolveHost = io.resolveHost ?? resolveWithDns;
+  const fetchImpl = io.fetch ?? (await createGuardedFetch(resolveHost, options.allowPrivateHosts));
+  const timedFetch = buildTimedFetch(fetchImpl, options);
+  const pageUrls = readPageUrls(options, stderr);
+  if (pageUrls.exitCode !== undefined) {
+    return { exitCode: pageUrls.exitCode };
+  }
+  try {
+    const result = pageMode
+      ? await auditPages(target, buildPagesOptions(options, pageUrls.urls, timedFetch, resolveHost))
+      : await auditSite(target, buildSiteOptions(options, timedFetch, resolveHost));
+    return { result };
+  } catch (error) {
+    return reportAuditError(target, error, stderr);
+  }
+}
+
+function buildTimedFetch(fetchImpl, options) {
+  // A chosen User-Agent must survive every hop, including through the platform fetch an --allow-private-hosts
+  // audit falls back to, so it is set here rather than left to the transport.
+  const agentFetch = options.userAgent
+    ? (url, init = {}) => fetchImpl(url, { ...init, headers: withUserAgent(init.headers, options.userAgent) })
+    : fetchImpl;
+  return (url, init = {}) => agentFetch(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs) });
+}
+
+function readPageUrls(options, stderr) {
+  const pageUrls = [...options.pageUrls];
+  if (options.urlFile === null) {
+    return { urls: pageUrls, exitCode: undefined };
+  }
+  let text;
+  try {
+    text = readFileSync(options.urlFile, "utf8");
+  } catch (error) {
+    logError("cli.runSeoCli", `The URL file ${options.urlFile} could not be read, so the tool stops with exit code 2.`, error);
+    stderr.write(`${error.message}\n`);
+    return { urls: pageUrls, exitCode: CLI_EXIT.Usage };
+  }
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed !== "" && !trimmed.startsWith("#")) {
+      pageUrls.push(trimmed);
+    }
+  }
+  return { urls: pageUrls, exitCode: undefined };
+}
+
+function buildPagesOptions(options, pageUrls, timedFetch, resolveHost) {
+  return {
+    fetch: timedFetch,
+    checkMarkdown: options.checkMarkdown,
+    checkLinks: options.checkLinks,
+    maxUrls: options.maxUrls,
+    concurrency: options.concurrency,
+    allowPrivateHosts: options.allowPrivateHosts,
+    resolveHost,
+    pages: {
+      source: options.pages ? "sitemap" : "list",
+      urls: options.pages ? undefined : pageUrls,
+      maxPages: options.maxPages,
+      concurrency: options.concurrency,
+    },
+  };
+}
+
+function buildSiteOptions(options, timedFetch, resolveHost) {
+  return {
+    fetch: timedFetch,
+    checkMarkdown: options.checkMarkdown,
+    checkLinks: options.checkLinks,
+    maxUrls: options.maxUrls,
+    concurrency: options.concurrency,
+    allowPrivateHosts: options.allowPrivateHosts,
+    resolveHost,
+  };
+}
+
+function reportAuditError(target, error, stderr) {
+  logError("cli.runSeoCli", `The audit of ${target} failed, so the tool stops.`, error);
+  if (error instanceof TypeError) {
+    stderr.write(`${error.message}\n`);
+    return { exitCode: CLI_EXIT.Usage };
+  }
+  stderr.write(`The audit failed: ${error.message}\n`);
+  return { exitCode: CLI_EXIT.Failed };
+}

@@ -449,6 +449,45 @@ function findingsJson(findings) {
   }));
 }
 
+function countSeverities(findings) {
+  const counts = { error: 0, warning: 0, info: 0 };
+  for (const finding of findings) {
+    if (finding.severity === SeoSeverity.Error) {
+      counts.error += 1;
+    } else if (finding.severity === SeoSeverity.Warning) {
+      counts.warning += 1;
+    } else if (finding.severity === SeoSeverity.Info) {
+      counts.info += 1;
+    }
+  }
+  return counts;
+}
+
+function formatPageLines(page) {
+  const counts = countSeverities(page.findings);
+  const status = page.statusCode === null ? "-" : page.statusCode;
+  return [
+    `  ${page.score} ${status} ${page.url} ${counts.error}/${counts.warning}/${counts.info}`,
+    ...page.findings.map((finding) => `    ${finding.toString()}`),
+  ];
+}
+
+function formatSummaryLines(summary) {
+  const lines = [
+    "Summary:",
+    `  Pages audited: ${summary.pagesAudited} (skipped by cap: ${summary.pagesSkippedByCap}, failed: ${summary.pagesFailed})`,
+    `  Findings: ${summary.errors} errors, ${summary.warnings} warnings, ${summary.info} info`,
+    `  Page score average: ${summary.pageScoreAverage === null ? "none" : summary.pageScoreAverage.toFixed(1)}, minimum: ${summary.pageScoreMin === null ? "none" : summary.pageScoreMin}`,
+    "  Worst pages:",
+    ...summary.worstPages.map((page) => `    ${page.score} ${page.url}`),
+    "  Top findings:",
+    ...summary.topFindingCodes.map((entry) => `    ${entry.count} ${entry.code}`),
+    "  Cross-page findings:",
+    ...summary.crossPageFindings.map((finding) => `    ${finding.toString()}`),
+  ];
+  return lines;
+}
+
 /** The multi-page answer: the site-wide report, one entry per page, and the run summary. */
 export class SitePageAuditResult {
   constructor(url, report, pages, summary) {
@@ -467,51 +506,13 @@ export class SitePageAuditResult {
   }
 
   toText() {
-    const summary = this.summary;
     const lines = [
       `SEO audit ${this.url}: ${this.report.score}/100 (${this.report.passed ? "passed" : "failed"})`,
       ...this.report.findings.map((finding) => finding.toString()),
       "Pages:",
+      ...this.pages.flatMap(formatPageLines),
+      ...formatSummaryLines(this.summary),
     ];
-    for (const page of this.pages) {
-      const counts = { error: 0, warning: 0, info: 0 };
-      for (const finding of page.findings) {
-        if (finding.severity === SeoSeverity.Error) {
-          counts.error += 1;
-        } else if (finding.severity === SeoSeverity.Warning) {
-          counts.warning += 1;
-        } else if (finding.severity === SeoSeverity.Info) {
-          counts.info += 1;
-        }
-      }
-      const status = page.statusCode === null ? "-" : page.statusCode;
-      lines.push(`  ${page.score} ${status} ${page.url} ${counts.error}/${counts.warning}/${counts.info}`);
-      for (const finding of page.findings) {
-        lines.push(`    ${finding.toString()}`);
-      }
-    }
-    lines.push("Summary:");
-    lines.push(
-      `  Pages audited: ${summary.pagesAudited} (skipped by cap: ${summary.pagesSkippedByCap}, failed: ${summary.pagesFailed})`,
-    );
-    lines.push(
-      `  Findings: ${summary.errors} errors, ${summary.warnings} warnings, ${summary.info} info`,
-    );
-    lines.push(
-      `  Page score average: ${summary.pageScoreAverage === null ? "none" : summary.pageScoreAverage.toFixed(1)}, minimum: ${summary.pageScoreMin === null ? "none" : summary.pageScoreMin}`,
-    );
-    lines.push("  Worst pages:");
-    for (const page of summary.worstPages) {
-      lines.push(`    ${page.score} ${page.url}`);
-    }
-    lines.push("  Top findings:");
-    for (const entry of summary.topFindingCodes) {
-      lines.push(`    ${entry.count} ${entry.code}`);
-    }
-    lines.push("  Cross-page findings:");
-    for (const finding of summary.crossPageFindings) {
-      lines.push(`    ${finding.toString()}`);
-    }
     return `${lines.join("\n")}\n`;
   }
 
@@ -552,95 +553,116 @@ export class SitePageAuditResult {
   }
 }
 
-function buildPageSummary(pages, bodies, skipped) {
+function summarizePageFindings(pages) {
+  let failed = 0;
   let errors = 0;
   let warnings = 0;
   let info = 0;
-  let failed = 0;
   const codes = new Map();
   for (const page of pages) {
     if (page.statusCode !== 200) {
       failed += 1;
     }
+    const counts = countSeverities(page.findings);
+    errors += counts.error;
+    warnings += counts.warning;
+    info += counts.info;
     for (const finding of page.findings) {
-      if (finding.severity === SeoSeverity.Error) {
-        errors += 1;
-      } else if (finding.severity === SeoSeverity.Warning) {
-        warnings += 1;
-      } else if (finding.severity === SeoSeverity.Info) {
-        info += 1;
-      }
       codes.set(finding.code, (codes.get(finding.code) ?? 0) + 1);
     }
   }
+  return { failed, errors, warnings, info, codes };
+}
 
-  const topFindingCodes = [...codes.entries()]
-    .map(([code, count]) => ({ code, count }))
-    .sort((left, right) => {
-      if (right.count !== left.count) {
-        return right.count - left.count;
-      }
-      return left.code < right.code ? -1 : left.code > right.code ? 1 : 0;
-    })
-    .slice(0, 10);
-
-  const worstPages = pages
-    .map((page) => ({ url: page.url, score: page.score }))
-    .sort((left, right) => {
-      if (left.score !== right.score) {
-        return left.score - right.score;
-      }
-      return left.url < right.url ? -1 : left.url > right.url ? 1 : 0;
-    })
-    .slice(0, 5);
-
-  let pageScoreAverage = null;
-  let pageScoreMin = null;
-  if (pages.length > 0) {
-    let total = 0;
-    let low = pages[0].score;
-    for (const page of pages) {
-      total += page.score;
-      if (page.score < low) {
-        low = page.score;
-      }
-    }
-    pageScoreAverage = Math.round((total / pages.length) * 10) / 10;
-    pageScoreMin = low;
+function compareCodeCounts(left, right) {
+  if (right.count !== left.count) {
+    return right.count - left.count;
   }
+  return left.code < right.code ? -1 : left.code > right.code ? 1 : 0;
+}
 
+function comparePageScores(left, right) {
+  if (left.score !== right.score) {
+    return left.score - right.score;
+  }
+  return left.url < right.url ? -1 : left.url > right.url ? 1 : 0;
+}
+
+function topFindingCodes(codes) {
+  return [...codes.entries()]
+    .map(([code, count]) => ({ code, count }))
+    .sort(compareCodeCounts)
+    .slice(0, 10);
+}
+
+function worstPages(pages) {
+  return pages
+    .map((page) => ({ url: page.url, score: page.score }))
+    .sort(comparePageScores)
+    .slice(0, 5);
+}
+
+function pageScoreStats(pages) {
+  if (pages.length === 0) {
+    return { pageScoreAverage: null, pageScoreMin: null };
+  }
+  let total = 0;
+  let low = pages[0].score;
+  for (const page of pages) {
+    total += page.score;
+    if (page.score < low) {
+      low = page.score;
+    }
+  }
+  return {
+    pageScoreAverage: Math.round((total / pages.length) * 10) / 10,
+    pageScoreMin: low,
+  };
+}
+
+function metaPagesFrom(pages, bodies) {
   const metaPages = [];
   for (let index = 0; index < pages.length; index += 1) {
     if (typeof bodies[index] === "string") {
       metaPages.push({ url: pages[index].url, html: bodies[index] });
     }
   }
-  const crossReport = checkMetaPages(metaPages);
-  const seenCross = new Set();
-  const crossPageFindings = crossReport.findings.filter((finding) => {
-    if (!CROSS_PAGE_CODES.has(finding.code)) {
-      return false;
-    }
-    const key = `${finding.code}\n${finding.message}`;
-    if (seenCross.has(key)) {
-      return false;
-    }
-    seenCross.add(key);
-    return true;
-  });
+  return metaPages;
+}
 
+function keepCrossFinding(finding, seen) {
+  if (!CROSS_PAGE_CODES.has(finding.code)) {
+    return false;
+  }
+  const key = `${finding.code}\n${finding.message}`;
+  if (seen.has(key)) {
+    return false;
+  }
+  seen.add(key);
+  return true;
+}
+
+function crossPageFindings(pages, bodies) {
+  const crossReport = checkMetaPages(metaPagesFrom(pages, bodies));
+  const seen = new Set();
+  return crossReport.findings.filter((finding) => keepCrossFinding(finding, seen));
+}
+
+function buildPageSummary(pages, bodies, skipped) {
+  const totals = summarizePageFindings(pages);
+  const scores = pageScoreStats(pages);
   return {
     pagesAudited: pages.length,
     pagesSkippedByCap: skipped,
-    pagesFailed: failed,
-    errors,
-    warnings,
-    info,
-    topFindingCodes,
-    worstPages,
-    pageScoreAverage,
-    pageScoreMin,
-    crossPageFindings,
+    pagesFailed: totals.failed,
+    errors: totals.errors,
+    warnings: totals.warnings,
+    info: totals.info,
+    topFindingCodes: topFindingCodes(totals.codes),
+    worstPages: worstPages(pages),
+    pageScoreAverage: scores.pageScoreAverage,
+    pageScoreMin: scores.pageScoreMin,
+    crossPageFindings: crossPageFindings(pages, bodies),
   };
 }
 
@@ -665,7 +687,25 @@ function buildPageSummary(pages, bodies, skipped) {
  * }} [options]
  * @returns {Promise<SitePageAuditResult>}
  */
-export async function auditPages(siteUrl, options = {}) {
+function requireRange(value, min, max, message) {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new RangeError(message);
+  }
+}
+
+function validatePageList(pages) {
+  if (!Array.isArray(pages.urls) || pages.urls.length === 0) {
+    throw new TypeError("auditPages() list mode needs pages.urls with at least one URL.");
+  }
+  for (const value of pages.urls) {
+    if (typeof value !== "string" || !isAbsoluteHttpUrl(value)) {
+      throw new TypeError(`auditPages() page URLs must be absolute http or https URLs: ${value}`);
+    }
+  }
+  return [...new Set(pages.urls)];
+}
+
+function validatePagesSource(siteUrl, options) {
   if (!isAbsoluteHttpUrl(siteUrl)) {
     throw new TypeError("auditPages() needs an absolute http or https URL.");
   }
@@ -676,35 +716,182 @@ export async function auditPages(siteUrl, options = {}) {
   if (pages.source !== "sitemap" && pages.source !== "list") {
     throw new TypeError("auditPages() pages.source must be \"sitemap\" or \"list\".");
   }
-  const maxPages = pages.maxPages === undefined ? 25 : pages.maxPages;
-  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 500) {
-    throw new RangeError("auditPages() pages.maxPages must be a whole number from 1 to 500.");
-  }
-  const pageConcurrency = pages.concurrency === undefined ? 4 : pages.concurrency;
-  if (!Number.isInteger(pageConcurrency) || pageConcurrency < 1 || pageConcurrency > 16) {
-    throw new RangeError("auditPages() pages.concurrency must be a whole number from 1 to 16.");
-  }
-  let listed = [];
-  if (pages.source === "list") {
-    if (!Array.isArray(pages.urls) || pages.urls.length === 0) {
-      throw new TypeError("auditPages() list mode needs pages.urls with at least one URL.");
-    }
-    for (const value of pages.urls) {
-      if (typeof value !== "string" || !isAbsoluteHttpUrl(value)) {
-        throw new TypeError(`auditPages() page URLs must be absolute http or https URLs: ${value}`);
-      }
-    }
-    listed = [...new Set(pages.urls)];
-  }
+  return pages;
+}
 
+function validatePageLimits(pages) {
+  const maxPages = pages.maxPages === undefined ? 25 : pages.maxPages;
+  requireRange(maxPages, 1, 500, "auditPages() pages.maxPages must be a whole number from 1 to 500.");
+  const pageConcurrency = pages.concurrency === undefined ? 4 : pages.concurrency;
+  requireRange(pageConcurrency, 1, 16, "auditPages() pages.concurrency must be a whole number from 1 to 16.");
+  return { maxPages, pageConcurrency };
+}
+
+function validateRunLimits(options) {
   const concurrency = options.concurrency === undefined ? DEFAULT_CONCURRENCY : options.concurrency;
-  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) {
-    throw new RangeError("auditPages() concurrency must be a whole number from 1 to 16.");
-  }
+  requireRange(concurrency, 1, 16, "auditPages() concurrency must be a whole number from 1 to 16.");
   const maxUrls = options.maxUrls === undefined ? DEFAULT_MAX_URLS : options.maxUrls;
   if (!Number.isInteger(maxUrls) || maxUrls < 0) {
     throw new RangeError("auditPages() maxUrls must be a whole number that is 0 or more.");
   }
+  return { concurrency, maxUrls };
+}
+
+function validatePagesArguments(siteUrl, options) {
+  const pages = validatePagesSource(siteUrl, options);
+  const pageLimits = validatePageLimits(pages);
+  const listed = pages.source === "list" ? validatePageList(pages) : [];
+  const runLimits = validateRunLimits(options);
+  return {
+    pages,
+    maxPages: pageLimits.maxPages,
+    pageConcurrency: pageLimits.pageConcurrency,
+    listed,
+    concurrency: runLimits.concurrency,
+    maxUrls: runLimits.maxUrls,
+  };
+}
+
+async function collectPageCandidates(pages, listed, sitemapXml, origin, settings, getSitemap, report) {
+  if (pages.source === "list") {
+    return listed;
+  }
+  if (sitemapXml === null) {
+    return [];
+  }
+  return await collectPageUrls(
+    origin,
+    sitemapXml,
+    { ...settings, fetchSitemap: getSitemap },
+    report,
+  );
+}
+
+function reportForeignHostPages(report, pages, plan) {
+  if (pages.source !== "list") {
+    return;
+  }
+  for (const url of plan.foreignHostUrls) {
+    report.add(
+      new SeoFinding(
+        "audit.page.foreign-host",
+        SeoSeverity.Warning,
+        `The page URL ${url} is on another host, so the audit did not fetch it.`,
+        url,
+      ),
+    );
+  }
+}
+
+function reportCappedPages(report, plan, maxPages) {
+  const skipped = plan.skippedByCap;
+  if (skipped === 0) {
+    return;
+  }
+  const take = plan.urls.length;
+  report.add(
+    new SeoFinding(
+      "audit.pages.capped",
+      SeoSeverity.Info,
+      `Audited ${take} of ${take + skipped} page URLs; ${skipped} were skipped because MaxPages is ${maxPages}.`,
+    ),
+  );
+}
+
+async function checkPlannedPageLinks(plan, settings, sitemapXml, report, context) {
+  const { getOnceCached, origin, getSitemap, fetcher } = context;
+  if (!(plan.urls.length > 0 && settings.checkLinks && settings.maxUrls > 0)) {
+    return;
+  }
+  await checkLinkIntegrity(
+    getOnceCached,
+    origin,
+    sitemapXml,
+    {
+      ...settings,
+      urls: plan.urls,
+      fetchSitemap: getSitemap,
+      isBlocked: (target) => fetcher.isBlocked(target),
+    },
+    report,
+  );
+}
+
+function recordPageFetchFailure(answer, url, pageReport) {
+  if (answer.blocked) {
+    pageReport.add(
+      answer.resolutionFailed ? failedFinding(url, answer.error) : blockedFinding(answer.blocked, answer.error),
+    );
+    return null;
+  }
+  if (answer.error) {
+    pageReport.add(
+      new SeoFinding("audit.page.unreachable", SeoSeverity.Error, `The audited page could not be fetched: ${answer.error}`, url),
+    );
+    return null;
+  }
+  if (answer.statusCode !== 200) {
+    pageReport.add(
+      new SeoFinding("audit.page.unreachable", SeoSeverity.Error, `The audited page answered ${answer.statusCode}.`, url),
+    );
+  }
+  return answer.statusCode;
+}
+
+async function auditOnePage(url, index, entries, bodies, settings, fetchPage) {
+  const answer = await fetchPage(url, null, settings.maxPageBytes);
+  const pageReport = new SeoReport();
+  const finalUrl = answer.finalUrl;
+  if (finalUrl === null) {
+    throw new TypeError(`The page ${url} was fetched without a final URL.`);
+  }
+  const statusCode = recordPageFetchFailure(answer, url, pageReport);
+  if (answer.redirectCount > 0 && finalUrl !== url) {
+    pageReport.add(
+      new SeoFinding("audit.page.redirected", SeoSeverity.Info, `The page redirected to ${finalUrl}.`, url),
+    );
+  }
+  if (statusCode === 200) {
+    pageReport.addRange(checkMeta(answer.body, url));
+    if (answer.xRobotsTag) {
+      checkXRibots([answer.xRobotsTag], url, pageReport);
+    }
+    checkJsonLd(answer.body, url, pageReport);
+    bodies[index] = answer.body;
+  }
+  entries[index] = new PageAuditEntry(
+    url,
+    finalUrl,
+    statusCode,
+    answer.redirectCount,
+    pageReport.score,
+    pageReport.findings,
+  );
+}
+
+async function auditPageList(plan, take, pageConcurrency, settings, fetchPage) {
+  const entries = new Array(take);
+  const bodies = new Array(take);
+  let next = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = next;
+      next += 1;
+      if (index >= take) {
+        return;
+      }
+      await auditOnePage(plan.urls[index], index, entries, bodies, settings, fetchPage);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(pageConcurrency, take) }, () => worker()));
+  return { entries, bodies };
+}
+
+export async function auditPages(siteUrl, options = {}) {
+  const { pages, maxPages, pageConcurrency, listed, concurrency, maxUrls } = validatePagesArguments(
+    siteUrl,
+    options,
+  );
   const paths = { ...AUDIT_DEFAULT_PATHS, ...(options.paths || {}) };
   const settings = {
     resolveHost: options.resolveHost ?? resolveWithDns,
@@ -746,117 +933,24 @@ export async function auditPages(siteUrl, options = {}) {
     false,
   );
 
-  let collected = [];
-  if (pages.source === "list") {
-    collected = listed;
-  } else if (sitemapXml !== null) {
-    collected = await collectPageUrls(
-      origin,
-      sitemapXml,
-      { ...settings, fetchSitemap: getSitemap },
-      report,
-    );
-  }
-
+  const collected = await collectPageCandidates(pages, listed, sitemapXml, origin, settings, getSitemap, report);
   const plan = planCrawl(siteUrl, collected, maxPages);
-  if (pages.source === "list") {
-    for (const url of plan.foreignHostUrls) {
-      report.add(
-        new SeoFinding(
-          "audit.page.foreign-host",
-          SeoSeverity.Warning,
-          `The page URL ${url} is on another host, so the audit did not fetch it.`,
-          url,
-        ),
-      );
-    }
-  }
+  reportForeignHostPages(report, pages, plan);
+  reportCappedPages(report, plan, maxPages);
+  await checkPlannedPageLinks(plan, settings, sitemapXml, report, {
+    getOnceCached,
+    origin,
+    getSitemap,
+    fetcher,
+  });
 
-  const skipped = plan.skippedByCap;
-  const take = plan.urls.length;
-  if (skipped > 0) {
-    report.add(
-      new SeoFinding(
-        "audit.pages.capped",
-        SeoSeverity.Info,
-        `Audited ${take} of ${take + skipped} page URLs; ${skipped} were skipped because MaxPages is ${maxPages}.`,
-      ),
-    );
-  }
-
-  if (take > 0 && settings.checkLinks && settings.maxUrls > 0) {
-    await checkLinkIntegrity(
-      getOnceCached,
-      origin,
-      sitemapXml,
-      {
-        ...settings,
-        urls: plan.urls,
-        fetchSitemap: getSitemap,
-        isBlocked: (target) => fetcher.isBlocked(target),
-      },
-      report,
-    );
-  }
-
-  const entries = new Array(take);
-  const bodies = new Array(take);
-  let next = 0;
-  const worker = async () => {
-    for (;;) {
-      const index = next;
-      next += 1;
-      if (index >= take) {
-        return;
-      }
-      const url = plan.urls[index];
-      const answer = await fetchPage(url, null, settings.maxPageBytes);
-      const pageReport = new SeoReport();
-      const finalUrl = answer.finalUrl;
-      if (finalUrl === null) {
-        throw new TypeError(`The page ${url} was fetched without a final URL.`);
-      }
-      let statusCode = answer.statusCode;
-      if (answer.blocked) {
-        statusCode = null;
-        pageReport.add(
-          answer.resolutionFailed ? failedFinding(url, answer.error) : blockedFinding(answer.blocked, answer.error),
-        );
-      } else if (answer.error) {
-        statusCode = null;
-        pageReport.add(
-          new SeoFinding("audit.page.unreachable", SeoSeverity.Error, `The audited page could not be fetched: ${answer.error}`, url),
-        );
-      } else if (answer.statusCode !== 200) {
-        pageReport.add(
-          new SeoFinding("audit.page.unreachable", SeoSeverity.Error, `The audited page answered ${answer.statusCode}.`, url),
-        );
-      }
-      if (answer.redirectCount > 0 && finalUrl !== url) {
-        pageReport.add(
-          new SeoFinding("audit.page.redirected", SeoSeverity.Info, `The page redirected to ${finalUrl}.`, url),
-        );
-      }
-      if (statusCode === 200) {
-        pageReport.addRange(checkMeta(answer.body, url));
-        if (answer.xRobotsTag) {
-          checkXRibots([answer.xRobotsTag], url, pageReport);
-        }
-        checkJsonLd(answer.body, url, pageReport);
-        bodies[index] = answer.body;
-      }
-      entries[index] = new PageAuditEntry(
-        url,
-        finalUrl,
-        statusCode,
-        answer.redirectCount,
-        pageReport.score,
-        pageReport.findings,
-      );
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(pageConcurrency, take) }, () => worker()));
-
-  const summary = buildPageSummary(entries, bodies, skipped);
+  const { entries, bodies } = await auditPageList(
+    plan,
+    plan.urls.length,
+    pageConcurrency,
+    settings,
+    fetchPage,
+  );
+  const summary = buildPageSummary(entries, bodies, plan.skippedByCap);
   return new SitePageAuditResult(siteUrl, report, entries, summary);
 }
