@@ -5,6 +5,9 @@ import { DeliverabilityFinding, DeliverabilityReport, DeliverabilitySeverity } f
 const UNSUBSCRIBE_NAME = "List-Unsubscribe";
 const POST_NAME = "List-Unsubscribe-Post";
 const DKIM_NAME = "DKIM-Signature";
+const UNSUBSCRIBE_NAME_LOWER = UNSUBSCRIBE_NAME.toLowerCase();
+const POST_NAME_LOWER = POST_NAME.toLowerCase();
+const DKIM_NAME_LOWER = DKIM_NAME.toLowerCase();
 const POST_TOKEN = "List-Unsubscribe=One-Click";
 const RFC2369 = "https://www.rfc-editor.org/rfc/rfc2369#section-3.2";
 const RFC8058_POST = "https://www.rfc-editor.org/rfc/rfc8058#section-3.1";
@@ -35,61 +38,50 @@ export function parseHeaderBlock(raw) {
   }
 
   const headers = [];
-  let name = null;
-  let value = "";
+  let current = null;
+
   for (const rawLine of raw.split("\n")) {
     const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
     if (line.length === 0) {
       break;
     }
+
     if (isContinuationLine(line)) {
-      value = appendContinuation(name, value, line);
+      if (current === null) {
+        throw new TypeError("A header block cannot start with a continuation line.");
+      }
+      current[1] += ` ${line.trim()}`;
       continue;
     }
-    if (name !== null) {
-      headers.push([name, value.trim()]);
+
+    if (current !== null) {
+      headers.push([current[0], current[1].trim()]);
     }
-    ({ name, value } = parseHeaderLine(line));
+    current = parseHeaderLine(line);
   }
 
-  if (name !== null) {
-    headers.push([name, value.trim()]);
+  if (current !== null) {
+    headers.push([current[0], current[1].trim()]);
   }
   return headers;
 }
 
 /**
- * Tells whether a header line continues the previous value.
+ * Tells whether the line starts with a folded-line space or tab.
  *
- * @param {string} line The unfolded line.
- * @returns {boolean} True when the line is a continuation.
+ * @param {string} line The line without its line ending.
+ * @returns {boolean} True for a continuation line.
  */
 function isContinuationLine(line) {
   return line[0] === " " || line[0] === "\t";
 }
 
 /**
- * Appends a folded continuation line to the current header value.
+ * Reads one header line into its trimmed name and value.
  *
- * @param {string | null} name The current header name.
- * @param {string} value The current header value.
- * @param {string} line The continuation line.
- * @returns {string} The updated value.
- * @throws {TypeError} The block starts with a continuation line.
- */
-function appendContinuation(name, value, line) {
-  if (name === null) {
-    throw new TypeError("A header block cannot start with a continuation line.");
-  }
-  return `${value} ${line.trim()}`;
-}
-
-/**
- * Parses one header name and value line.
- *
- * @param {string} line The header line.
- * @returns {{name: string, value: string}} The parsed header.
- * @throws {TypeError} The line is not a valid header.
+ * @param {string} line The line without its line ending.
+ * @returns {[string, string]} The name and the trimmed value.
+ * @throws {TypeError} The line has no colon or no name.
  */
 function parseHeaderLine(line) {
   const colon = line.indexOf(":");
@@ -100,7 +92,7 @@ function parseHeaderLine(line) {
   if (name.length === 0) {
     throw new TypeError("The header block has a header with no name.");
   }
-  return { name, value: line.slice(colon + 1).trim() };
+  return [name, line.slice(colon + 1).trim()];
 }
 
 /**
@@ -117,33 +109,36 @@ function parseHeaderLine(line) {
  *   string.
  */
 export function checkUnsubscribeHeaders(headers, kind) {
-  const pairs = normalizeHeaderInput(headers);
-  assertMessageKind(kind);
-  const grouped = collectHeaders(pairs);
+  const pairs = normalizeHeaderPairs(headers);
+  requireMessageKind(kind);
+
+  const { unsubscribeHeaders, postHeaders, dkimHeaders } = collectHeaders(pairs);
   const report = new DeliverabilityReport();
   const uris = [];
+  const hasUnsubscribe = unsubscribeHeaders.length > 0;
+  const hasPost = postHeaders.length > 0;
 
-  if (kind === MessageKind.Transactional && grouped.unsubscribeHeaders.length === 0 && grouped.postHeaders.length === 0) {
+  if (kind === MessageKind.Transactional && !hasUnsubscribe && !hasPost) {
     return result(uris, false, report.findings);
   }
 
-  addDuplicateUnsubscribeFinding(grouped.unsubscribeHeaders, report);
-  evaluateUnsubscribeHeaders(grouped.unsubscribeHeaders, grouped.postHeaders.length > 0, kind, uris, report);
-  evaluatePostHeader(grouped.postHeaders, kind, report);
-  evaluateSignature(grouped.dkimHeaders, kind, report);
+  addDuplicateHeaderFinding(report, unsubscribeHeaders);
+  addUnsubscribeFindings(report, unsubscribeHeaders, uris, kind, hasPost);
+  addPostFindings(report, postHeaders, kind);
+  addSignatureFindings(report, dkimHeaders, kind);
 
   const ready = kind === MessageKind.Marketing && report.errorCount === 0;
   return result(uris, ready, report.findings);
 }
 
 /**
- * Normalizes the input to a list of header name and value pairs.
+ * Reads the header input as name and value pairs.
  *
- * @param {string|Array<[string, string]>} headers The header block text, or the name and value pairs.
- * @returns {Array<[string, string]>} The header pairs.
- * @throws {TypeError} The headers are not a string or a pair list.
+ * @param {string|Array<[string, string]>} headers The header block text or the pairs.
+ * @returns {Array<[string, string]>} The pairs.
+ * @throws {TypeError} The input is neither a string nor a list.
  */
-function normalizeHeaderInput(headers) {
+function normalizeHeaderPairs(headers) {
   if (typeof headers === "string") {
     return parseHeaderBlock(headers);
   }
@@ -154,13 +149,13 @@ function normalizeHeaderInput(headers) {
 }
 
 /**
- * Rejects an unknown or undetermined message kind.
+ * Rejects a message kind other than marketing or transactional.
  *
- * @param {string} kind The message kind.
+ * @param {"marketing"|"transactional"} kind The message kind.
  * @returns {void}
- * @throws {TypeError} The kind is missing, unknown or `none`.
+ * @throws {TypeError} The kind is missing, `none` or another value.
  */
-function assertMessageKind(kind) {
+function requireMessageKind(kind) {
   if (Object.hasOwn(MessageKind, "None") && kind === MessageKind.None) {
     throw new TypeError("A message kind of marketing or transactional is required.");
   }
@@ -170,33 +165,37 @@ function assertMessageKind(kind) {
 }
 
 /**
- * Groups the header pairs by the three names this check reads.
+ * Splits the header pairs into the unsubscribe, post and signature values.
  *
- * @param {Array<[string, string]>} pairs The header pairs.
- * @returns {{unsubscribeHeaders: string[], postHeaders: string[], dkimHeaders: string[]}} The grouped values.
- * @throws {TypeError} A pair or a name or value is not the expected type.
+ * @param {Array<[string, string]>} pairs The name and value pairs.
+ * @returns {{unsubscribeHeaders: string[], postHeaders: string[], dkimHeaders: string[]}} The values by header kind.
+ * @throws {TypeError} A pair is malformed, or a name or value is not a string.
  */
 function collectHeaders(pairs) {
   const unsubscribeHeaders = [];
   const postHeaders = [];
   const dkimHeaders = [];
   for (const pair of pairs) {
-    addHeaderValue(pair, unsubscribeHeaders, postHeaders, dkimHeaders);
+    const [name, value] = readHeaderPair(pair);
+    if (name === UNSUBSCRIBE_NAME_LOWER) {
+      unsubscribeHeaders.push(value);
+    } else if (name === POST_NAME_LOWER) {
+      postHeaders.push(value);
+    } else if (name === DKIM_NAME_LOWER) {
+      dkimHeaders.push(value);
+    }
   }
   return { unsubscribeHeaders, postHeaders, dkimHeaders };
 }
 
 /**
- * Validates one header pair and adds its value to the matching group.
+ * Validates one header pair and lower-cases its name.
  *
- * @param {unknown} pair The header pair.
- * @param {string[]} unsubscribeHeaders The List-Unsubscribe values.
- * @param {string[]} postHeaders The List-Unsubscribe-Post values.
- * @param {string[]} dkimHeaders The DKIM-Signature values.
- * @returns {void}
- * @throws {TypeError} The pair is malformed.
+ * @param {unknown} pair The candidate pair.
+ * @returns {[string, string]} The lower-cased name and the value.
+ * @throws {TypeError} The pair is malformed, or its name or value is not a string.
  */
-function addHeaderValue(pair, unsubscribeHeaders, postHeaders, dkimHeaders) {
+function readHeaderPair(pair) {
   if (!Array.isArray(pair) || pair.length !== 2) {
     throw new TypeError("Every header is a [name, value] pair.");
   }
@@ -208,29 +207,17 @@ function addHeaderValue(pair, unsubscribeHeaders, postHeaders, dkimHeaders) {
   if (typeof value !== "string") {
     throw new TypeError("A header value must be a string.");
   }
-
-  const lower = name.toLowerCase();
-  if (lower === UNSUBSCRIBE_NAME.toLowerCase()) {
-    unsubscribeHeaders.push(value);
-    return;
-  }
-  if (lower === POST_NAME.toLowerCase()) {
-    postHeaders.push(value);
-    return;
-  }
-  if (lower === DKIM_NAME.toLowerCase()) {
-    dkimHeaders.push(value);
-  }
+  return [name.toLowerCase(), value];
 }
 
 /**
- * Reports a duplicate List-Unsubscribe header.
+ * Adds the duplicate List-Unsubscribe header finding when there is more than one.
  *
- * @param {string[]} unsubscribeHeaders The List-Unsubscribe values.
  * @param {DeliverabilityReport} report The report.
+ * @param {string[]} unsubscribeHeaders The List-Unsubscribe values.
  * @returns {void}
  */
-function addDuplicateUnsubscribeFinding(unsubscribeHeaders, report) {
+function addDuplicateHeaderFinding(report, unsubscribeHeaders) {
   if (unsubscribeHeaders.length <= 1) {
     return;
   }
@@ -246,35 +233,36 @@ function addDuplicateUnsubscribeFinding(unsubscribeHeaders, report) {
 }
 
 /**
- * Evaluates the List-Unsubscribe header values and collects their URIs.
+ * Adds the findings about the List-Unsubscribe headers and their URIs.
  *
- * @param {string[]} unsubscribeHeaders The List-Unsubscribe values.
- * @param {boolean} hasPost Whether a post header is present.
- * @param {"marketing"|"transactional"} kind The message kind.
- * @param {string[]} uris The URI list to fill.
  * @param {DeliverabilityReport} report The report.
+ * @param {string[]} unsubscribeHeaders The List-Unsubscribe values.
+ * @param {string[]} uris The list the parsed URIs are added to.
+ * @param {"marketing"|"transactional"} kind The message kind.
+ * @param {boolean} hasPost Whether a List-Unsubscribe-Post header is present.
  * @returns {void}
  */
-function evaluateUnsubscribeHeaders(unsubscribeHeaders, hasPost, kind, uris, report) {
+function addUnsubscribeFindings(report, unsubscribeHeaders, uris, kind, hasPost) {
   if (unsubscribeHeaders.length === 0) {
-    addMissingUnsubscribeFinding(hasPost, kind, report);
+    addMissingUnsubscribeFinding(report, kind, hasPost);
     return;
   }
   for (const header of unsubscribeHeaders) {
     parseUris(header, uris, report);
   }
-  addUriFindings(uris, unsubscribeHeaders, report);
+  const { httpsUris, httpUris } = splitUris(uris);
+  addUriFindings(report, unsubscribeHeaders, uris, httpsUris, httpUris);
 }
 
 /**
- * Reports a missing List-Unsubscribe header.
+ * Adds the finding for a message with no List-Unsubscribe header.
  *
- * @param {boolean} hasPost Whether a post header is present.
- * @param {"marketing"|"transactional"} kind The message kind.
  * @param {DeliverabilityReport} report The report.
+ * @param {"marketing"|"transactional"} kind The message kind.
+ * @param {boolean} hasPost Whether a List-Unsubscribe-Post header is present.
  * @returns {void}
  */
-function addMissingUnsubscribeFinding(hasPost, kind, report) {
+function addMissingUnsubscribeFinding(report, kind, hasPost) {
   if (kind === MessageKind.Marketing) {
     report.add(
       finding(
@@ -301,17 +289,38 @@ function addMissingUnsubscribeFinding(hasPost, kind, report) {
 }
 
 /**
- * Reports URI-scheme findings for the parsed unsubscribe URIs.
+ * Splits the parsed URIs into the https and http ones.
  *
  * @param {string[]} uris The parsed URIs.
- * @param {string[]} unsubscribeHeaders The raw header values.
+ * @returns {{httpsUris: string[], httpUris: string[]}} The URIs by scheme.
+ */
+function splitUris(uris) {
+  const httpsUris = [];
+  const httpUris = [];
+  for (const uri of uris) {
+    const lower = uri.toLowerCase();
+    if (lower.startsWith("https:")) {
+      httpsUris.push(uri);
+      continue;
+    }
+    if (lower.startsWith("http:")) {
+      httpUris.push(uri);
+    }
+  }
+  return { httpsUris, httpUris };
+}
+
+/**
+ * Adds the findings about the URI schemes and their count.
+ *
  * @param {DeliverabilityReport} report The report.
+ * @param {string[]} unsubscribeHeaders The List-Unsubscribe values.
+ * @param {string[]} uris The parsed URIs.
+ * @param {string[]} httpsUris The https URIs.
+ * @param {string[]} httpUris The http URIs.
  * @returns {void}
  */
-function addUriFindings(uris, unsubscribeHeaders, report) {
-  const httpsUris = uris.filter((uri) => uri.toLowerCase().startsWith("https:"));
-  const httpUris = uris.filter((uri) => uri.toLowerCase().startsWith("http:"));
-
+function addUriFindings(report, unsubscribeHeaders, uris, httpsUris, httpUris) {
   if (httpsUris.length === 0) {
     report.add(
       finding(
@@ -348,14 +357,14 @@ function addUriFindings(uris, unsubscribeHeaders, report) {
 }
 
 /**
- * Reports a missing or invalid List-Unsubscribe-Post header.
+ * Adds the findings about the List-Unsubscribe-Post headers.
  *
+ * @param {DeliverabilityReport} report The report.
  * @param {string[]} postHeaders The List-Unsubscribe-Post values.
  * @param {"marketing"|"transactional"} kind The message kind.
- * @param {DeliverabilityReport} report The report.
  * @returns {void}
  */
-function evaluatePostHeader(postHeaders, kind, report) {
+function addPostFindings(report, postHeaders, kind) {
   if (postHeaders.length === 0) {
     if (kind === MessageKind.Marketing) {
       report.add(
@@ -370,7 +379,6 @@ function evaluatePostHeader(postHeaders, kind, report) {
     }
     return;
   }
-
   for (const header of postHeaders) {
     const value = header.trim();
     if (value === POST_TOKEN) {
@@ -385,20 +393,21 @@ function evaluatePostHeader(postHeaders, kind, report) {
         RFC8058_POST,
       ),
     );
-    return;
+    break;
   }
 }
 
 /**
- * Reports whether a DKIM signature covers both unsubscribe headers.
+ * Adds the finding about the DKIM-Signature headers and whether they cover the unsubscribe headers.
  *
+ * @param {DeliverabilityReport} report The report.
  * @param {string[]} dkimHeaders The DKIM-Signature values.
  * @param {"marketing"|"transactional"} kind The message kind.
- * @param {DeliverabilityReport} report The report.
  * @returns {void}
  */
-function evaluateSignature(dkimHeaders, kind, report) {
-  if (dkimHeaders.some(coversUnsubscribeHeaders)) {
+function addSignatureFindings(report, dkimHeaders, kind) {
+  const covering = dkimHeaders.some((signature) => coversUnsubscribeHeaders(signature));
+  if (covering) {
     report.add(
       finding(
         "unsub.signature-not-verified",
@@ -410,7 +419,6 @@ function evaluateSignature(dkimHeaders, kind, report) {
     );
     return;
   }
-
   if (dkimHeaders.length === 0 && kind === MessageKind.Marketing) {
     report.add(
       finding(
@@ -423,7 +431,6 @@ function evaluateSignature(dkimHeaders, kind, report) {
     );
     return;
   }
-
   report.add(notSigned(dkimHeaders, kind));
 }
 
@@ -523,52 +530,34 @@ function notSigned(dkimHeaders, kind) {
  */
 function coversUnsubscribeHeaders(signature) {
   for (const part of signature.split(";")) {
-    const value = hTagValue(part);
-    if (value !== null && listsBothUnsubscribeHeaders(value)) {
+    const tag = part.trim();
+    const equals = tag.indexOf("=");
+    if (equals <= 0) {
+      continue;
+    }
+    // RFC 6376 section 3.2 allows folding whitespace around the '=', so "h =" names the same tag as "h=".
+    const tagName = tag.slice(0, equals).trim();
+    if (tagName.toLowerCase() !== "h") {
+      continue;
+    }
+
+    let unsubscribe = false;
+    let post = false;
+    for (const rawName of tag.slice(equals + 1).split(":")) {
+      const name = rawName.trim().toLowerCase();
+      if (name === "list-unsubscribe") {
+        unsubscribe = true;
+        continue;
+      }
+      if (name === "list-unsubscribe-post") {
+        post = true;
+      }
+    }
+    if (unsubscribe && post) {
       return true;
     }
   }
   return false;
-}
-
-/**
- * Returns the value of an `h=` tag, or null for any other tag.
- *
- * @param {string} part One semicolon-delimited DKIM-Signature tag.
- * @returns {string | null} The tag value when the tag is `h`, otherwise null.
- */
-function hTagValue(part) {
-  const tag = part.trim();
-  const equals = tag.indexOf("=");
-  if (equals <= 0) {
-    return null;
-  }
-  // RFC 6376 section 3.2 allows folding whitespace around the '=', so "h =" names the same tag as "h=".
-  const tagName = tag.slice(0, equals).trim();
-  if (tagName.toLowerCase() !== "h") {
-    return null;
-  }
-  return tag.slice(equals + 1);
-}
-
-/**
- * Tells whether an `h=` tag value names both unsubscribe headers.
- *
- * @param {string} value The `h=` tag value.
- * @returns {boolean} True when both header names are present.
- */
-function listsBothUnsubscribeHeaders(value) {
-  let unsubscribe = false;
-  let post = false;
-  for (const rawName of value.split(":")) {
-    const name = rawName.trim().toLowerCase();
-    if (name === "list-unsubscribe") {
-      unsubscribe = true;
-    } else if (name === "list-unsubscribe-post") {
-      post = true;
-    }
-  }
-  return unsubscribe && post;
 }
 
 /**

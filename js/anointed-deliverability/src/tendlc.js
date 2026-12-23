@@ -165,19 +165,52 @@ const REQUIRED_REGISTRATION_FIELDS = Object.freeze([
  *   required field, or names no use case or opt-in method.
  */
 export function loadCampaignRegistration(json) {
+  const parsed = parseCampaignRegistrationJson(json);
+  validateRegistrationShape(parsed);
+  validateRegistrationFieldTypes(parsed);
+  validateRegistrationEnums(parsed);
+  return Object.freeze({ ...parsed });
+}
+
+/**
+ * Checks that a value is a plain JSON object.
+ *
+ * @param {unknown} value The candidate value.
+ * @returns {boolean} True when it is non-null, an object and not an array.
+ */
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Parses the campaign registration JSON text.
+ *
+ * @param {string} json The JSON text.
+ * @returns {unknown} The parsed value.
+ * @throws {TypeError} The text is missing or is not valid JSON.
+ */
+function parseCampaignRegistrationJson(json) {
   if (typeof json !== "string" || json.trim() === "") {
     throw new TypeError("Campaign registration JSON is required.");
   }
 
-  let parsed;
   try {
-    parsed = JSON.parse(json);
+    return JSON.parse(json);
   } catch (error) {
     logWarning("The campaign registration JSON is not valid JSON.", error);
     throw new TypeError(`The campaign registration JSON is not valid JSON: ${error.message}`, { cause: error });
   }
+}
 
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+/**
+ * Checks the registration object, its unknown fields and its required fields.
+ *
+ * @param {unknown} parsed The parsed registration.
+ * @returns {void}
+ * @throws {TypeError} The value is not an object, names an unknown field or leaves out a required field.
+ */
+function validateRegistrationShape(parsed) {
+  if (!isPlainObject(parsed)) {
     throw new TypeError("The campaign registration JSON holds no registration.");
   }
   for (const name of Object.keys(parsed)) {
@@ -190,13 +223,20 @@ export function loadCampaignRegistration(json) {
       throw new TypeError(`The campaign registration JSON needs ${name}.`);
     }
   }
+}
 
-  // A type mismatch throws, the way System.Text.Json throws for the .NET loader: a string "false" is not a boolean,
-  // so a draft never loads on data the checks would read wrong.
-  requireString(parsed, "brandLegalName");
-  requireString(parsed, "description");
-  requireString(parsed, "useCase");
-  requireString(parsed, "optInMethod");
+/**
+ * Checks the registration field types, the way System.Text.Json does for the .NET loader: a string "false" is not a
+ * boolean, so a draft never loads on data the checks would read wrong.
+ *
+ * @param {object} parsed The parsed registration.
+ * @returns {void}
+ * @throws {TypeError} A field has the wrong type.
+ */
+function validateRegistrationFieldTypes(parsed) {
+  for (const name of ["brandLegalName", "description", "useCase", "optInMethod"]) {
+    requireString(parsed, name);
+  }
   for (const name of ["ein", "optInEvidence", "helpResponse", "messageFrequency", "privacyPolicyUrl", "privacyPolicyText", "termsUrl"]) {
     optionalString(parsed, name);
   }
@@ -206,15 +246,22 @@ export function loadCampaignRegistration(json) {
   for (const name of ["messagesContainLinks", "messagesContainPhoneNumbers", "ageGatedContent", "prohibitedContent"]) {
     requireBoolean(parsed, name);
   }
+}
 
+/**
+ * Checks that the registration names known use case and opt-in method members.
+ *
+ * @param {object} parsed The parsed registration.
+ * @returns {void}
+ * @throws {TypeError} The use case or opt-in method names no member.
+ */
+function validateRegistrationEnums(parsed) {
   if (!Object.values(CampaignUseCase).includes(parsed.useCase)) {
     throw new TypeError(`The campaign registration JSON names no campaign use case: ${parsed.useCase}.`);
   }
   if (!Object.values(OptInMethod).includes(parsed.optInMethod)) {
     throw new TypeError(`The campaign registration JSON names no opt-in method: ${parsed.optInMethod}.`);
   }
-
-  return Object.freeze({ ...parsed });
 }
 
 /**
@@ -314,66 +361,131 @@ function loadTable(options) {
  * @throws {TypeError} A parameter is missing or out of range, or a rule is unknown or incomplete.
  */
 function validateTable(table) {
-  if (table === null || typeof table !== "object" || Array.isArray(table)) {
+  if (!isPlainObject(table)) {
     throw new TypeError("The 10DLC rules table must be a JSON object.");
   }
-  for (const name of Object.keys(table)) {
-    if (!TABLE_FIELDS.includes(name)) {
-      throw new TypeError(`The 10DLC rules table has the unknown field ${name}.`);
-    }
-  }
+  rejectUnknownFields(table, TABLE_FIELDS, "field");
 
   const parameters = validateParameters(table.parameters);
-  if (!Array.isArray(table.rules) || table.rules.length === 0) {
+  const rules = validateRules(table.rules);
+  return Object.freeze({ parameters, rules: Object.freeze(rules) });
+}
+
+/**
+ * Rejects any field name that is not in the allowed list.
+ *
+ * @param {object} object The object whose keys are checked.
+ * @param {readonly string[]} allowed The allowed field names.
+ * @param {string} label The noun used in the error message.
+ * @returns {void}
+ * @throws {TypeError} An unknown field is present.
+ */
+function rejectUnknownFields(object, allowed, label) {
+  for (const name of Object.keys(object)) {
+    if (!allowed.includes(name)) {
+      throw new TypeError(`The 10DLC rules table has the unknown ${label} ${name}.`);
+    }
+  }
+}
+
+/**
+ * Validates the rule entries of a table.
+ *
+ * @param {unknown} value The parsed rules.
+ * @returns {readonly object[]} The frozen rules.
+ * @throws {TypeError} The rules are missing, empty or invalid.
+ */
+function validateRules(value) {
+  if (!Array.isArray(value) || value.length === 0) {
     throw new TypeError("The 10DLC rules table lists no rules.");
   }
-
   const rules = [];
   const seen = new Set();
-  for (const file of table.rules) {
-    if (file === null || typeof file !== "object" || Array.isArray(file)) {
-      throw new TypeError("A 10DLC rule in the table must be an object.");
-    }
-    for (const name of Object.keys(file)) {
-      if (!RULE_FIELDS.includes(name)) {
-        throw new TypeError(`The 10DLC rules table has the unknown rule field ${name}.`);
-      }
-    }
-
-    if (typeof file.code !== "string" || file.code.trim() === "") {
-      throw new TypeError("A 10DLC rule in the table has no code.");
-    }
-    const code = file.code.trim();
-    if (seen.has(code)) {
-      throw new TypeError(`The 10DLC rules table lists ${code} twice.`);
-    }
-    seen.add(code);
-    if (!Object.hasOwn(EVALUATORS, code)) {
-      throw new TypeError(`The 10DLC rules table names ${code}, which has no check in this package.`);
-    }
-    if (typeof file.enabled !== "boolean") {
-      throw new TypeError(`The 10DLC rule ${code} must say whether it is enabled.`);
-    }
-    if (typeof file.source !== "string" || file.source.trim() === "") {
-      throw new TypeError(`The 10DLC rule ${code} must name its source.`);
-    }
-    const lastVerified = typeof file.lastVerified === "string" ? file.lastVerified.trim() : "";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(lastVerified) || Number.isNaN(Date.parse(`${lastVerified}T00:00:00Z`))) {
-      throw new TypeError(`The 10DLC rule ${code} must carry lastVerified as yyyy-MM-dd.`);
-    }
-
-    rules.push(
-      Object.freeze({
-        code,
-        severity: parseSeverity(file.severity, code),
-        enabled: file.enabled,
-        source: file.source.trim(),
-        lastVerified,
-      }),
-    );
+  for (const file of value) {
+    rules.push(validateRule(file, seen));
   }
+  return rules;
+}
 
-  return Object.freeze({ parameters, rules: Object.freeze(rules) });
+/**
+ * Validates one rule entry and freezes it.
+ *
+ * @param {unknown} file The parsed rule.
+ * @param {Set<string>} seen The codes already listed.
+ * @returns {object} The frozen rule.
+ * @throws {TypeError} The rule has an unknown field, a missing code, a duplicate code, no check or an invalid value.
+ */
+function validateRule(file, seen) {
+  if (!isPlainObject(file)) {
+    throw new TypeError("A 10DLC rule in the table must be an object.");
+  }
+  rejectUnknownFields(file, RULE_FIELDS, "rule field");
+
+  const code = requireRuleCode(file);
+  if (seen.has(code)) {
+    throw new TypeError(`The 10DLC rules table lists ${code} twice.`);
+  }
+  seen.add(code);
+  if (!Object.hasOwn(EVALUATORS, code)) {
+    throw new TypeError(`The 10DLC rules table names ${code}, which has no check in this package.`);
+  }
+  const lastVerified = validateRuleDetails(file, code);
+
+  return Object.freeze({
+    code,
+    severity: parseSeverity(file.severity, code),
+    enabled: file.enabled,
+    source: file.source.trim(),
+    lastVerified,
+  });
+}
+
+/**
+ * Reads the non-empty rule code.
+ *
+ * @param {object} file The parsed rule.
+ * @returns {string} The trimmed code.
+ * @throws {TypeError} The code is missing or blank.
+ */
+function requireRuleCode(file) {
+  if (typeof file.code !== "string" || file.code.trim() === "") {
+    throw new TypeError("A 10DLC rule in the table has no code.");
+  }
+  return file.code.trim();
+}
+
+/**
+ * Checks the rule's enabled flag, source and lastVerified date.
+ *
+ * @param {object} file The parsed rule.
+ * @param {string} code The rule code, for the error message.
+ * @returns {string} The trimmed lastVerified date.
+ * @throws {TypeError} A rule detail is missing or out of range.
+ */
+function validateRuleDetails(file, code) {
+  if (typeof file.enabled !== "boolean") {
+    throw new TypeError(`The 10DLC rule ${code} must say whether it is enabled.`);
+  }
+  if (typeof file.source !== "string" || file.source.trim() === "") {
+    throw new TypeError(`The 10DLC rule ${code} must name its source.`);
+  }
+  return requireLastVerified(file, code);
+}
+
+/**
+ * Reads the lastVerified date of a rule.
+ *
+ * @param {object} file The parsed rule.
+ * @param {string} code The rule code, for the error message.
+ * @returns {string} The trimmed yyyy-MM-dd date.
+ * @throws {TypeError} The date is missing or not a real yyyy-MM-dd date.
+ */
+function requireLastVerified(file, code) {
+  const lastVerified = typeof file.lastVerified === "string" ? file.lastVerified.trim() : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(lastVerified) || Number.isNaN(Date.parse(`${lastVerified}T00:00:00Z`))) {
+    throw new TypeError(`The 10DLC rule ${code} must carry lastVerified as yyyy-MM-dd.`);
+  }
+  return lastVerified;
 }
 
 /**
@@ -384,50 +496,41 @@ function validateTable(table) {
  * @throws {TypeError} A parameter is missing or out of range.
  */
 function validateParameters(parameters) {
-  if (parameters === null || typeof parameters !== "object" || Array.isArray(parameters)) {
+  if (!isPlainObject(parameters)) {
     throw new TypeError("The 10DLC rules table has no parameters.");
   }
-  for (const name of Object.keys(parameters)) {
-    if (!PARAMETER_FIELDS.includes(name)) {
-      throw new TypeError(`The 10DLC rules table has the unknown parameter ${name}.`);
-    }
-  }
+  rejectUnknownFields(parameters, PARAMETER_FIELDS, "parameter");
 
-  const minDescriptionLength = parameters.minDescriptionLength;
-  if (!Number.isInteger(minDescriptionLength) || minDescriptionLength < 1) {
-    throw new TypeError("The 10DLC rules table needs minDescriptionLength of 1 or more.");
-  }
-  const minSamples = parameters.minSamples;
-  if (!Number.isInteger(minSamples) || minSamples < 1) {
-    throw new TypeError("The 10DLC rules table needs minSamples of 1 or more.");
-  }
-  const maxSamples = parameters.maxSamples;
-  if (!Number.isInteger(maxSamples) || maxSamples < minSamples) {
-    throw new TypeError("The 10DLC rules table needs maxSamples of at least minSamples.");
-  }
-
-  const shortenerHosts = cleanList(parameters.shortenerHosts);
-  if (shortenerHosts.length === 0) {
-    throw new TypeError("The 10DLC rules table needs at least one shortener host.");
-  }
-  const marketingKeywords = cleanList(parameters.marketingKeywords);
-  if (marketingKeywords.length === 0) {
-    throw new TypeError("The 10DLC rules table needs at least one marketing keyword.");
-  }
-  if (typeof parameters.optOutPattern !== "string" || parameters.optOutPattern.trim() === "") {
-    throw new TypeError("The 10DLC rules table needs an optOutPattern.");
-  }
-
-  let optOut;
-  try {
-    optOut = new RegExp(parameters.optOutPattern.trim(), "i");
-  } catch (error) {
-    logWarning("The 10DLC rules table has an optOutPattern that is not a valid regular expression.", error);
-    throw new TypeError(
-      `The 10DLC rules table has an optOutPattern that is not a valid regular expression: ${error.message}`,
-      { cause: error },
-    );
-  }
+  const minDescriptionLength = requireIntegerAtLeast(
+    parameters,
+    "minDescriptionLength",
+    1,
+    "The 10DLC rules table needs minDescriptionLength of 1 or more.",
+  );
+  const minSamples = requireIntegerAtLeast(
+    parameters,
+    "minSamples",
+    1,
+    "The 10DLC rules table needs minSamples of 1 or more.",
+  );
+  const maxSamples = requireIntegerAtLeast(
+    parameters,
+    "maxSamples",
+    minSamples,
+    "The 10DLC rules table needs maxSamples of at least minSamples.",
+  );
+  const shortenerHosts = requireCleanList(
+    parameters,
+    "shortenerHosts",
+    "The 10DLC rules table needs at least one shortener host.",
+  );
+  const marketingKeywords = requireCleanList(
+    parameters,
+    "marketingKeywords",
+    "The 10DLC rules table needs at least one marketing keyword.",
+  );
+  const optOutPattern = requireOptOutPattern(parameters.optOutPattern);
+  const optOut = compileOptOutPattern(optOutPattern);
 
   return Object.freeze({
     minDescriptionLength,
@@ -435,9 +538,77 @@ function validateParameters(parameters) {
     maxSamples,
     shortenerHosts: Object.freeze(shortenerHosts),
     marketingKeywords: Object.freeze(marketingKeywords),
-    optOutPattern: parameters.optOutPattern.trim(),
+    optOutPattern,
     optOut,
   });
+}
+
+/**
+ * Reads an integer parameter and checks it is at least a minimum.
+ *
+ * @param {object} parameters The parsed parameters.
+ * @param {string} name The parameter name.
+ * @param {number} minimum The smallest allowed value.
+ * @param {string} message The error message.
+ * @returns {number} The value.
+ * @throws {TypeError} The value is not an integer or is below the minimum.
+ */
+function requireIntegerAtLeast(parameters, name, minimum, message) {
+  const value = parameters[name];
+  if (!Number.isInteger(value) || value < minimum) {
+    throw new TypeError(message);
+  }
+  return value;
+}
+
+/**
+ * Reads and cleans a string list parameter, requiring at least one entry.
+ *
+ * @param {object} parameters The parsed parameters.
+ * @param {string} name The parameter name.
+ * @param {string} message The error message.
+ * @returns {string[]} The cleaned entries.
+ * @throws {TypeError} The list is missing or empty after cleaning.
+ */
+function requireCleanList(parameters, name, message) {
+  const entries = cleanList(parameters[name]);
+  if (entries.length === 0) {
+    throw new TypeError(message);
+  }
+  return entries;
+}
+
+/**
+ * Reads the non-empty opt-out pattern text.
+ *
+ * @param {unknown} value The pattern value.
+ * @returns {string} The trimmed pattern.
+ * @throws {TypeError} The pattern is missing or blank.
+ */
+function requireOptOutPattern(value) {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new TypeError("The 10DLC rules table needs an optOutPattern.");
+  }
+  return value.trim();
+}
+
+/**
+ * Compiles the opt-out pattern case-insensitively.
+ *
+ * @param {string} pattern The trimmed pattern.
+ * @returns {RegExp} The compiled expression.
+ * @throws {TypeError} The text is not a valid regular expression.
+ */
+function compileOptOutPattern(pattern) {
+  try {
+    return new RegExp(pattern, "i");
+  } catch (error) {
+    logWarning("The 10DLC rules table has an optOutPattern that is not a valid regular expression.", error);
+    throw new TypeError(
+      `The 10DLC rules table has an optOutPattern that is not a valid regular expression: ${error.message}`,
+      { cause: error },
+    );
+  }
 }
 
 /**
