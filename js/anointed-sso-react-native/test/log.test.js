@@ -6,6 +6,7 @@ import { markReported, resetLogger, setLogger, wasReported } from "../src/log.js
 import { createAnointedSignIn } from "../src/signIn.js";
 import { createLinkingOpener } from "../src/openers.js";
 import { httpsCallback } from "../src/request.js";
+import { assertMarkReportedContract } from "../../anointed-sso/test/mark-reported-test-helpers.js";
 
 const START = "https://api.yourapp.com/auth/anointed/start";
 
@@ -50,11 +51,6 @@ test("signIn_presentationFailure_logsErrorThenThrows", async () => {
 
 /** Proves only objects can be marked, and an unmarked or null value reads as not yet logged. */
 test("markReported_marksObjectsOnly", () => {
-  const error = new Error("x");
-  assert.equal(wasReported(error), false);
   assert.equal(wasReported(null), false);
-  assert.equal(markReported(error), error);
-  assert.equal(wasReported(error), true);
-  assert.equal(markReported("text"), "text");
-  assert.equal(wasReported("text"), false);
+  assertMarkReportedContract({ assert, markReported, wasReported });
 });
