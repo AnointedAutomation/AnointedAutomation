@@ -122,9 +122,10 @@ namespace AnointedAutomation.Analyzers.Cli
                 return findings;
             }
 
-            AnalyzerOptions options = new AnalyzerOptions(ImmutableArray<AdditionalText>.Empty, project.Options);
+            AnalyzerOptions configurationOptions =
+                new AnalyzerOptions(ImmutableArray<AdditionalText>.Empty, project.Options);
             CompilationWithAnalyzersOptions analyzerOptions = new CompilationWithAnalyzersOptions(
-                options,
+                configurationOptions,
                 onAnalyzerException: null,
                 concurrentAnalysis: true,
                 logAnalyzerExecutionTime: false);
