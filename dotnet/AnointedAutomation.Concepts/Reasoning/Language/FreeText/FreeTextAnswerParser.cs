@@ -5,7 +5,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
 {
@@ -13,10 +12,15 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
     /// Strictly parses a reply to a free-text question. Any deviation from <see cref="FreeTextPromptComposer.ReplySchema"/>
     /// (malformed JSON, a missing, extra or duplicate field, a verdict or language outside its list, a confidence outside
     /// 0..1, a blank answer or word field, or a verse that does not parse or does not exist) rejects the whole reply with
-    /// <see cref="InterpretationRejectedException"/>, logged in full at Error through LogMessage. A reply is never patched.
+    /// <see cref="InterpretationRejectedException"/>, logged once at Error through LogMessage with the rejection code,
+    /// field, position and reply length. A reply is never patched.
     /// </summary>
     public static class FreeTextAnswerParser
     {
+        private const string ConfidenceField = "confidence";
+        private const string PromptLabel = "prompt";
+        private const string ReplyKind = "Free-text";
+
         private static readonly string[] RootFields = { "answer", "verdict", "confidence", "scripture", "originalLanguageWords" };
         private static readonly string[] WordFields = { "language", "lemma", "transliteration", "gloss", "reference" };
 
@@ -30,47 +34,41 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         /// <exception cref="InterpretationRejectedException">The reply is not a valid answer.</exception>
         public static FreeTextAnswer Parse(string reply, string promptId, string model)
         {
+            RejectionContext context = new RejectionContext(ReplyKind, PromptLabel, promptId, model);
             try
             {
-                return ParseStrict(reply, promptId, model);
+                return ParseStrict(reply, promptId, model, context);
             }
             catch (InterpretationRejectedException ex)
             {
-                LogRejected(ex, promptId, model);
+                InterpretationParser.LogRejected(ex, context, reply, ex);
                 throw;
             }
             catch (JsonException ex)
             {
-                throw LogRejection("malformed JSON: " + ex.Message, reply, ex, promptId, model);
+                InterpretationRejectedException rejected = InterpretationParser.FromJson(ex, reply);
+                InterpretationParser.LogRejected(rejected, context, reply, ex);
+                throw rejected;
             }
             catch (FormatException ex)
             {
-                throw LogRejection("invalid value: " + ex.Message, reply, ex, promptId, model);
+                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.InvalidReference, "reply", reply);
+                InterpretationParser.LogRejected(rejected, context, reply, ex);
+                throw rejected;
             }
             catch (ArgumentException ex)
             {
-                throw LogRejection("value out of range: " + ex.Message, reply, ex, promptId, model);
+                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.OutOfRange, "reply", reply);
+                InterpretationParser.LogRejected(rejected, context, reply, ex);
+                throw rejected;
             }
         }
 
-        private static InterpretationRejectedException LogRejected(InterpretationRejectedException rejected, string promptId, string model)
-        {
-            LogMessage.Error(
-                "Free-text reply rejected for prompt " + promptId + " from model " + model + ": " + rejected.Reason + ". Reply: " + rejected.Reply,
-                rejected);
-            return rejected;
-        }
-
-        private static InterpretationRejectedException LogRejection(string reason, string reply, Exception inner, string promptId, string model)
-        {
-            return LogRejected(new InterpretationRejectedException(reason, reply, inner), promptId, model);
-        }
-
-        private static FreeTextAnswer ParseStrict(string reply, string promptId, string model)
+        private static FreeTextAnswer ParseStrict(string reply, string promptId, string model, RejectionContext context)
         {
             if (string.IsNullOrWhiteSpace(reply))
             {
-                throw new InterpretationRejectedException("the reply is empty.", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.EmptyReply, "reply", reply);
             }
 
             using (JsonDocument document = JsonDocument.Parse(reply))
@@ -79,19 +77,25 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
                 InterpretationParser.RequireExactFields(root, "reply", RootFields, reply);
 
                 string answer = RequireNonBlank(root, "answer", reply);
-                TruthValue verdict = InterpretationParser.ReadTruth(InterpretationParser.RequireString(root, "verdict", reply), reply);
+                TruthValue verdict = InterpretationParser.ReadTruth(InterpretationParser.RequireString(root, "verdict", reply), "verdict", reply);
 
-                JsonElement confidenceElement = root.GetProperty("confidence");
+                JsonElement confidenceElement = root.GetProperty(ConfidenceField);
                 if (confidenceElement.ValueKind != JsonValueKind.Number || !confidenceElement.TryGetDouble(out double confidence)
-                    || !double.IsFinite(confidence) || confidence < 0.0 || confidence > 1.0)
+                    || !double.IsFinite(confidence))
                 {
-                    throw new InterpretationRejectedException("confidence must be a number from 0 to 1, got " + confidenceElement.GetRawText() + ".", reply, null);
+                    throw new InterpretationRejectedException(RejectionCode.InvalidNumber, ConfidenceField, reply);
+                }
+
+                if (confidence < 0.0 || confidence > 1.0)
+                {
+                    throw new InterpretationRejectedException(RejectionCode.OutOfRange, ConfidenceField, reply);
                 }
 
                 List<ScriptureReference> scripture = new List<ScriptureReference>();
                 foreach (JsonElement item in InterpretationParser.RequireArray(root, "scripture", reply).EnumerateArray())
                 {
-                    scripture.Add(ScriptureReference.Parse(InterpretationParser.RequireStringValue(item, "scripture item", reply)));
+                    string text = InterpretationParser.RequireStringValue(item, "scripture item", reply);
+                    scripture.Add(InterpretationParser.ReadReference(text, "scripture", reply, context));
                 }
 
                 List<OriginalLanguageWord> words = new List<OriginalLanguageWord>();
@@ -103,7 +107,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
                         RequireNonBlank(item, "lemma", reply),
                         RequireNonBlank(item, "transliteration", reply),
                         RequireNonBlank(item, "gloss", reply),
-                        ScriptureReference.Parse(RequireNonBlank(item, "reference", reply))));
+                        InterpretationParser.ReadReference(RequireNonBlank(item, "reference", reply), "reference", reply, context)));
                 }
 
                 return new FreeTextAnswer(answer, verdict, confidence, scripture, words, promptId, model);
@@ -127,7 +131,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
                 return OriginalLanguage.Greek;
             }
 
-            throw new InterpretationRejectedException("language must be hebrew, aramaic or greek, got '" + text + "'.", reply, null);
+            throw new InterpretationRejectedException(RejectionCode.InvalidChoice, "language", reply);
         }
 
         private static string RequireNonBlank(JsonElement element, string field, string reply)
@@ -135,7 +139,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
             string value = InterpretationParser.RequireString(element, field, reply);
             if (string.IsNullOrWhiteSpace(value))
             {
-                throw new InterpretationRejectedException(field + " is blank.", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.BlankField, field, reply);
             }
 
             return value;

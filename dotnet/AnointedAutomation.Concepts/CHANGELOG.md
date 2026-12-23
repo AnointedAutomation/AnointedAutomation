@@ -1,5 +1,13 @@
 # Changelog: AnointedAutomation.Concepts
 
+## 5.2.0
+Rejected replies no longer put model text into logs or exceptions. `InterpretationRejectedException.Reason` wording changed: it is now built only from the rejection code and a schema field name, never raw values.
+
+- New `RejectionCode` enum (`Unknown = 0`, `EmptyReply = 1`, `MalformedJson = 2`, `WrongFields = 3`, `InvalidChoice = 4`, `InvalidNumber = 5`, `BlankField = 6`, `InvalidReference = 7`, `OutOfRange = 8`).
+- New `InterpretationRejectedException(RejectionCode code, string field, string reply)` constructor and `Code`, `Field` and `Position` (`ReplyPosition`, line and byte numbers for malformed JSON) properties. `Reason` and `Message` are built only from the code and field. No inner exception is attached. The old constructor stays for outside callers and sets `Unknown`; nothing in this library uses it any more.
+- `Reply` stays on the exception for deliberate local inspection; its XML comment says it may hold private text and must not be logged. `ToString()` does not include it.
+- `InterpretationParser`, `FreeTextAnswerParser` and `ConscienceReplyParser` log each rejection once at Error with code, field, position, prompt id or action id, model and reply length. Validation is unchanged.
+
 ## 5.1.0
 Adds the gospel to the creed, in Scripture's own words (King James Version, public domain). Additive; no existing creed content changes.
 

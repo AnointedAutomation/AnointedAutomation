@@ -61,25 +61,37 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language.FreeText
         }
 
         [Theory]
-        [InlineData("{", "malformed JSON")]
-        [InlineData("", "the reply is empty")]
-        [InlineData("{\"answer\":\"a\",\"verdict\":\"maybe\",\"confidence\":0.5,\"scripture\":[],\"originalLanguageWords\":[]}", "truth must be")]
-        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":1.5,\"scripture\":[],\"originalLanguageWords\":[]}", "confidence must be")]
-        [InlineData("{\"answer\":\" \",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[],\"originalLanguageWords\":[]}", "answer is blank")]
-        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[],\"originalLanguageWords\":[],\"mood\":1}", "unknown field 'mood'")]
-        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[]}", "missing field 'originalLanguageWords'")]
-        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[\"John 99:1\"],\"originalLanguageWords\":[]}", "John has 21 chapters")]
-        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[],\"originalLanguageWords\":[{\"language\":\"latin\",\"lemma\":\"x\",\"transliteration\":\"x\",\"gloss\":\"x\",\"reference\":\"John 3:16\"}]}", "language must be")]
-        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[],\"originalLanguageWords\":[{\"language\":\"hebrew\",\"lemma\":\"\",\"transliteration\":\"x\",\"gloss\":\"x\",\"reference\":\"Genesis 1:1\"}]}", "lemma is blank")]
-        public void Parse_BadReply_RejectedAndLoggedAtError(string reply, string expectedReason)
+        [InlineData("{", RejectionCode.MalformedJson, "reply")]
+        [InlineData("", RejectionCode.EmptyReply, "reply")]
+        [InlineData("{\"answer\":\"a\",\"verdict\":\"maybe\",\"confidence\":0.5,\"scripture\":[],\"originalLanguageWords\":[]}", RejectionCode.InvalidChoice, "verdict")]
+        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":1.5,\"scripture\":[],\"originalLanguageWords\":[]}", RejectionCode.OutOfRange, "confidence")]
+        [InlineData("{\"answer\":\" \",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[],\"originalLanguageWords\":[]}", RejectionCode.BlankField, "answer")]
+        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[],\"originalLanguageWords\":[],\"mood\":1}", RejectionCode.WrongFields, "reply")]
+        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[]}", RejectionCode.WrongFields, "originalLanguageWords")]
+        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[\"John 99:1\"],\"originalLanguageWords\":[]}", RejectionCode.OutOfRange, "scripture")]
+        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[],\"originalLanguageWords\":[{\"language\":\"latin\",\"lemma\":\"x\",\"transliteration\":\"x\",\"gloss\":\"x\",\"reference\":\"John 3:16\"}]}", RejectionCode.InvalidChoice, "language")]
+        [InlineData("{\"answer\":\"a\",\"verdict\":\"unknown\",\"confidence\":0.5,\"scripture\":[],\"originalLanguageWords\":[{\"language\":\"hebrew\",\"lemma\":\"\",\"transliteration\":\"x\",\"gloss\":\"x\",\"reference\":\"Genesis 1:1\"}]}", RejectionCode.BlankField, "lemma")]
+        public void Parse_BadReply_RejectedAndLoggedAtError(string reply, RejectionCode expectedCode, string expectedField)
         {
             using LogStoreCapture capture = LogStoreCapture.Start();
 
             InterpretationRejectedException rejected = Assert.Throws<InterpretationRejectedException>(() => FreeTextAnswerParser.Parse(reply, "freetext-1", LanguageKit.ModelName));
 
-            Assert.Contains(expectedReason, rejected.Reason, StringComparison.Ordinal);
+            Assert.Equal(expectedCode, rejected.Code);
+            Assert.Equal(expectedField, rejected.Field);
+            if (reply.Length > 0)
+            {
+                Assert.DoesNotContain(reply, rejected.Message, StringComparison.Ordinal);
+            }
+
             Assert.Equal(reply, rejected.Reply);
-            Assert.True(capture.Contains(MessageType.Error, "Free-text reply rejected for prompt freetext-1"));
+            var entry = Assert.Single(capture.Entries);
+            Assert.Equal(MessageType.Error, entry.messageType);
+            Assert.Contains("Free-text reply rejected for prompt freetext-1", entry.Message, StringComparison.Ordinal);
+            if (reply.Length > 0)
+            {
+                Assert.DoesNotContain(reply, entry.Message, StringComparison.Ordinal);
+            }
         }
 
         [Fact]

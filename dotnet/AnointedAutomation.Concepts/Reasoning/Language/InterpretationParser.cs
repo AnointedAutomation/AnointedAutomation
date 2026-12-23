@@ -10,15 +10,41 @@ using AnointedAutomation.Logging;
 namespace AnointedAutomation.Concepts.Reasoning.Language
 {
     /// <summary>
+    /// The safe log context for a rejected reply: what kind of reply, the id label and value, and the model.
+    /// </summary>
+    internal sealed class RejectionContext
+    {
+        public RejectionContext(string kind, string ownerLabel, string owner, string model)
+        {
+            Kind = kind;
+            OwnerLabel = ownerLabel;
+            Owner = owner;
+            Model = model;
+        }
+
+        public string Kind { get; }
+
+        public string Model { get; }
+
+        public string Owner { get; }
+
+        public string OwnerLabel { get; }
+    }
+
+    /// <summary>
     /// Strictly parses a language model reply into an <see cref="Interpretation"/>. Any deviation
     /// from <see cref="PromptComposer.ReplySchema"/> (malformed JSON, a missing, extra or duplicate
     /// field, a truth outside true/false/unknown, a confidence outside 0..1, a scripture reference
     /// that does not parse or is out of chapter bounds, or a SinId not in <see cref="SinCatalog"/>)
-    /// rejects the whole reply with <see cref="InterpretationRejectedException"/>, logged in full. A reply is
-    /// never patched.
+    /// rejects the whole reply with <see cref="InterpretationRejectedException"/>, logged once at
+    /// Error with the rejection code, field, position and reply length. A reply is never patched.
     /// </summary>
     public static class InterpretationParser
     {
+        private const string ConfidenceField = "confidence";
+        private const string LanguageOwnerLabel = "prompt";
+        private const string LanguageReplyKind = "Language";
+
         private static readonly string[] AssertionFields = { "subject", "relation", "object" };
 
         private static readonly string[] ConceptFields = { "kind", "id" };
@@ -49,30 +75,85 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         /// <exception cref="InterpretationRejectedException">The reply is not a valid interpretation.</exception>
         public static Interpretation Parse(string reply, string promptId, string model)
         {
+            RejectionContext context = new RejectionContext(LanguageReplyKind, LanguageOwnerLabel, promptId, model);
             try
             {
-                return ParseStrict(reply);
+                return ParseStrict(reply, context);
             }
             catch (InterpretationRejectedException ex)
             {
-                LogMessage.Error($"Language reply rejected for prompt {promptId} from model {model}: {ex.Reason}. Reply: {reply}", ex);
+                LogRejected(ex, context, reply, ex);
                 throw;
             }
             catch (JsonException ex)
             {
-                throw LogRejection("malformed JSON: " + ex.Message, reply, ex, promptId, model);
+                InterpretationRejectedException rejected = FromJson(ex, reply);
+                LogRejected(rejected, context, reply, ex);
+                throw rejected;
             }
             catch (FormatException ex)
             {
-                throw LogRejection("invalid value: " + ex.Message, reply, ex, promptId, model);
+                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.InvalidReference, "reply", reply);
+                LogRejected(rejected, context, reply, ex);
+                throw rejected;
             }
             catch (ArgumentException ex)
             {
-                throw LogRejection("value out of range: " + ex.Message, reply, ex, promptId, model);
+                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.OutOfRange, "reply", reply);
+                LogRejected(rejected, context, reply, ex);
+                throw rejected;
             }
         }
 
-        internal static TruthValue ReadTruth(string text, string reply)
+        internal static InterpretationRejectedException FromJson(JsonException exception, string reply)
+        {
+            InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.MalformedJson, "reply", reply);
+            if (exception.LineNumber.HasValue && exception.BytePositionInLine.HasValue)
+            {
+                rejected.Position = new ReplyPosition(exception.LineNumber.Value, exception.BytePositionInLine.Value);
+            }
+
+            return rejected;
+        }
+
+        internal static void LogRejected(InterpretationRejectedException rejected, RejectionContext context, string reply, Exception? caught = null)
+        {
+            _ = caught;
+            if (rejected.Logged)
+            {
+                return;
+            }
+
+            rejected.Logged = true;
+            int replyLength = reply == null ? 0 : reply.Length;
+            LogMessage.Error(
+                context.Kind + " reply rejected for " + context.OwnerLabel + " " + context.Owner +
+                ": code=" + rejected.Code + ", field=" + rejected.Field + ", position=" + FormatPosition(rejected.Position) +
+                ", model=" + context.Model + ", replyLength=" + replyLength + ".",
+                rejected);
+        }
+
+        internal static ScriptureReference ReadReference(string text, string field, string reply, RejectionContext context)
+        {
+            try
+            {
+                return ScriptureReference.Parse(text);
+            }
+            catch (FormatException ex)
+            {
+                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.InvalidReference, field, reply);
+                LogRejected(rejected, context, reply, ex);
+                throw rejected;
+            }
+            catch (ArgumentOutOfRangeException ex)
+            {
+                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.OutOfRange, field, reply);
+                LogRejected(rejected, context, reply, ex);
+                throw rejected;
+            }
+        }
+
+        internal static TruthValue ReadTruth(string text, string field, string reply)
         {
             if (text.Equals("true", StringComparison.Ordinal))
             {
@@ -89,7 +170,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
                 return TruthValue.Unknown;
             }
 
-            throw new InterpretationRejectedException("truth must be \"true\", \"false\" or \"unknown\", got \"" + text + "\".", reply, null);
+            throw new InterpretationRejectedException(RejectionCode.InvalidChoice, field, reply);
         }
 
         internal static JsonElement RequireArray(JsonElement element, string field, string reply)
@@ -97,7 +178,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             JsonElement value = element.GetProperty(field);
             if (value.ValueKind != JsonValueKind.Array)
             {
-                throw new InterpretationRejectedException(field + " must be an array.", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.WrongFields, field, reply);
             }
 
             return value;
@@ -110,7 +191,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         {
             if (element.ValueKind != JsonValueKind.Object)
             {
-                throw new InterpretationRejectedException(where + " must be a JSON object.", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.WrongFields, where, reply);
             }
 
             HashSet<string> allowed = new HashSet<string>(fields, StringComparer.Ordinal);
@@ -119,19 +200,19 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             {
                 if (!allowed.Contains(propertyName))
                 {
-                    throw new InterpretationRejectedException(where + " has unknown field '" + propertyName + "'.", reply, null);
+                    throw new InterpretationRejectedException(RejectionCode.WrongFields, where, reply);
                 }
 
                 if (!seen.Add(propertyName))
                 {
-                    throw new InterpretationRejectedException(where + " repeats field '" + propertyName + "'.", reply, null);
+                    throw new InterpretationRejectedException(RejectionCode.WrongFields, propertyName, reply);
                 }
             }
 
             string? field = fields.FirstOrDefault(field => !seen.Contains(field));
             if (!ReferenceEquals(field, null))
             {
-                throw new InterpretationRejectedException(where + " is missing field '" + field + "'.", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.WrongFields, field, reply);
             }
         }
 
@@ -145,7 +226,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             string? text = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
             if (text == null)
             {
-                throw new InterpretationRejectedException(where + " must be a string.", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.WrongFields, where, reply);
             }
 
             return text;
@@ -175,21 +256,21 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             return true;
         }
 
-        /// <summary>
-        /// Builds, logs and returns a rejection that wraps a lower-level parse error.
-        /// </summary>
-        private static InterpretationRejectedException LogRejection(string reason, string reply, Exception inner, string promptId, string model)
+        private static string FormatPosition(ReplyPosition? position)
         {
-            InterpretationRejectedException rejected = new InterpretationRejectedException(reason, reply, inner);
-            LogMessage.Error($"Language reply rejected for prompt {promptId} from model {model}: {reason}. Reply: {reply}", rejected);
-            return rejected;
+            if (!position.HasValue)
+            {
+                return "none";
+            }
+
+            return position.Value.Line + ":" + position.Value.BytePosition;
         }
 
-        private static Interpretation ParseStrict(string reply)
+        private static Interpretation ParseStrict(string reply, RejectionContext context)
         {
             if (string.IsNullOrWhiteSpace(reply))
             {
-                throw new InterpretationRejectedException("the reply is empty.", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.EmptyReply, "reply", reply);
             }
 
             using (JsonDocument document = JsonDocument.Parse(reply))
@@ -203,26 +284,27 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
                     classification.Add(ReadConcept(item, "classification item", reply));
                 }
 
-                TruthValue truth = ReadTruth(RequireString(root, "truth", reply), reply);
+                TruthValue truth = ReadTruth(RequireString(root, "truth", reply), "truth", reply);
 
                 double confidence = ReadConfidence(root, reply);
 
                 string explanation = RequireString(root, "explanation", reply);
                 if (string.IsNullOrWhiteSpace(explanation))
                 {
-                    throw new InterpretationRejectedException("explanation is blank.", reply, null);
+                    throw new InterpretationRejectedException(RejectionCode.BlankField, "explanation", reply);
                 }
 
                 List<ScriptureReference> scripture = new List<ScriptureReference>();
                 foreach (JsonElement item in RequireArray(root, "scripture", reply).EnumerateArray())
                 {
-                    scripture.Add(ScriptureReference.Parse(RequireStringValue(item, "scripture item", reply)));
+                    string text = RequireStringValue(item, "scripture item", reply);
+                    scripture.Add(ReadReference(text, "scripture", reply, context));
                 }
 
                 List<SinId> sinIds = new List<SinId>();
                 foreach (JsonElement item in RequireArray(root, "sinIds", reply).EnumerateArray())
                 {
-                    sinIds.Add(ReadSin(RequireStringValue(item, "sinIds item", reply), reply));
+                    sinIds.Add(ReadSin(RequireStringValue(item, "sinIds item", reply), "sinIds", reply));
                 }
 
                 List<Assertion> assertions = new List<Assertion>();
@@ -244,19 +326,24 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             RequireExactFields(element, where, ConceptFields, reply);
             string kind = RequireString(element, "kind", reply);
             string id = RequireString(element, "id", reply);
-            if (string.IsNullOrWhiteSpace(kind) || string.IsNullOrWhiteSpace(id))
+            if (string.IsNullOrWhiteSpace(kind))
             {
-                throw new InterpretationRejectedException(where + " needs a kind and an id.", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.BlankField, where + " kind", reply);
+            }
+
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                throw new InterpretationRejectedException(RejectionCode.BlankField, where + " id", reply);
             }
 
             if (!KnownKinds.Contains(kind))
             {
-                throw new InterpretationRejectedException(where + " has unknown kind '" + kind + "'.", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.InvalidChoice, where + " kind", reply);
             }
 
             if (kind.Equals(ConceptRef.SinKind, StringComparison.Ordinal))
             {
-                return ConceptRef.Of(ReadSin(id, reply));
+                return ConceptRef.Of(ReadSin(id, where + " id", reply));
             }
 
             return new ConceptRef(kind, id);
@@ -264,12 +351,18 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
 
         private static double ReadConfidence(JsonElement root, string reply)
         {
-            JsonElement confidenceElement = root.GetProperty("confidence");
+            JsonElement confidenceElement = root.GetProperty(ConfidenceField);
             if (confidenceElement.ValueKind != JsonValueKind.Number || !confidenceElement.TryGetDouble(out double confidence)
-                || !double.IsFinite(confidence) || confidence < 0.0 || confidence > 1.0)
+                || !double.IsFinite(confidence))
             {
-                throw new InterpretationRejectedException("confidence must be a number from 0 to 1, got " + confidenceElement.GetRawText() + ".", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.InvalidNumber, ConfidenceField, reply);
             }
+
+            if (confidence < 0.0 || confidence > 1.0)
+            {
+                throw new InterpretationRejectedException(RejectionCode.OutOfRange, ConfidenceField, reply);
+            }
+
             return confidence;
         }
 
@@ -278,17 +371,17 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             if (string.IsNullOrEmpty(name) || !char.IsLetter(name[0]) || !Enum.TryParse(name, false, out RelationKind relation)
                 || !relation.ToString().Equals(name, StringComparison.Ordinal) || relation == RelationKind.None)
             {
-                throw new InterpretationRejectedException("'" + name + "' is not a relation kind.", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.InvalidChoice, "relation", reply);
             }
 
             return relation;
         }
 
-        private static SinId ReadSin(string name, string reply)
+        private static SinId ReadSin(string name, string field, string reply)
         {
             if (!TryCataloguedSin(name, out SinId sin))
             {
-                throw new InterpretationRejectedException("'" + name + "' is not a SinId in the sin catalog.", reply, null);
+                throw new InterpretationRejectedException(RejectionCode.InvalidChoice, field, reply);
             }
 
             return sin;
