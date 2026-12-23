@@ -48,10 +48,11 @@ test("signIn_presentationFailure_logsErrorThenThrows", async () => {
   assert.equal(lines[0].cause, failure);
 });
 
-/** Proves only objects can be marked, and an unmarked error reads as not yet logged. */
+/** Proves only objects can be marked, and an unmarked or null value reads as not yet logged. */
 test("markReported_marksObjectsOnly", () => {
   const error = new Error("x");
   assert.equal(wasReported(error), false);
+  assert.equal(wasReported(null), false);
   assert.equal(markReported(error), error);
   assert.equal(wasReported(error), true);
   assert.equal(markReported("text"), "text");

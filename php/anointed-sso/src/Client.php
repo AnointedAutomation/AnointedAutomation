@@ -54,10 +54,19 @@ final class Client
     public function discover(bool $force = false): array
     {
         $key = 'anointed_sso.discovery.' . md5($this->config->issuer);
-        if (!$force && ($hit = $this->cache->get($key)) !== null) {
+        $hit = $this->cache->get($key);
+        if ($hit !== null && !$force) {
             return $hit;
         }
         $doc = $this->requestJson('GET', rtrim($this->config->issuer, '/') . '/.well-known/openid-configuration', ['Accept' => 'application/json'], null, 'discovery');
+        $this->assertDiscoveryDocument($doc);
+        $this->cache->set($key, $doc, $this->config->metadataTtlSeconds);
+        return $doc;
+    }
+
+    /** @param mixed $doc */
+    private function assertDiscoveryDocument(mixed $doc): void
+    {
         if (!is_array($doc)) {
             throw new AnointedSsoException('discovery', 'discovery document is not a JSON object');
         }
@@ -65,17 +74,27 @@ final class Client
             throw new AnointedSsoException('discovery', 'discovery issuer does not match ' . $this->config->issuer);
         }
         foreach (['authorization_endpoint', 'token_endpoint', 'jwks_uri'] as $name) {
-            if (!isset($doc[$name]) || !is_string($doc[$name])) {
-                throw new AnointedSsoException('discovery', "discovery document has no {$name}");
-            }
-            SsoConfig::assertSecureUrl($doc[$name], $name, 'discovery');
+            $this->assertDiscoveryUrl($doc, $name);
         }
-        if (isset($doc['code_challenge_methods_supported']) && is_array($doc['code_challenge_methods_supported'])
-            && !in_array('S256', $doc['code_challenge_methods_supported'], true)) {
+        $this->assertPkceS256Supported($doc);
+    }
+
+    /** @param array<string, mixed> $doc */
+    private function assertDiscoveryUrl(array $doc, string $name): void
+    {
+        if (!isset($doc[$name]) || !is_string($doc[$name])) {
+            throw new AnointedSsoException('discovery', "discovery document has no {$name}");
+        }
+        SsoConfig::assertSecureUrl($doc[$name], $name, 'discovery');
+    }
+
+    /** @param array<string, mixed> $doc */
+    private function assertPkceS256Supported(array $doc): void
+    {
+        $methods = $doc['code_challenge_methods_supported'] ?? null;
+        if (is_array($methods) && !in_array('S256', $methods, true)) {
             throw new AnointedSsoException('discovery', 'provider does not advertise PKCE S256');
         }
-        $this->cache->set($key, $doc, $this->config->metadataTtlSeconds);
-        return $doc;
     }
 
     /**
@@ -88,20 +107,11 @@ final class Client
     {
         $key = 'anointed_sso.jwks.' . md5($this->config->issuer);
         $hit = $this->cache->get($key);
-        if (!$force && $hit !== null) {
+        if ($hit !== null && (!$force || $this->jwksRefetchIsCoolingDown($key))) {
             return $hit;
         }
         if ($force) {
-            // The forced-at time lives in the shared cache, not on this object, so the cooldown holds across
-            // requests and workers (PHP-FPM builds a new Client per request).
-            $forcedKey = $key . '.forced_at';
-            $now = ($this->clock)();
-            $forced = $this->cache->get($forcedKey);
-            if ($hit !== null && $forced !== null && isset($forced['at']) && is_int($forced['at'])
-                && $now - $forced['at'] < self::JWKS_REFETCH_COOLDOWN_SECONDS) {
-                return $hit;
-            }
-            $this->cache->set($forcedKey, ['at' => $now], self::JWKS_REFETCH_COOLDOWN_SECONDS);
+            $this->markJwksRefetched($key);
         }
         $jwks = $this->requestJson('GET', (string) $this->discover()['jwks_uri'], ['Accept' => 'application/json'], null, 'http');
         if (!is_array($jwks) || !isset($jwks['keys']) || !is_array($jwks['keys'])) {
@@ -109,6 +119,21 @@ final class Client
         }
         $this->cache->set($key, $jwks, $this->config->metadataTtlSeconds);
         return $jwks;
+    }
+
+    private function jwksRefetchIsCoolingDown(string $key): bool
+    {
+        // The forced-at time lives in the shared cache, not on this object, so the cooldown holds across
+        // requests and workers (PHP-FPM builds a new Client per request).
+        $forced = $this->cache->get($key . '.forced_at');
+        $now = ($this->clock)();
+        return $forced !== null && isset($forced['at']) && is_int($forced['at'])
+            && $now - $forced['at'] < self::JWKS_REFETCH_COOLDOWN_SECONDS;
+    }
+
+    private function markJwksRefetched(string $key): void
+    {
+        $this->cache->set($key . '.forced_at', ['at' => ($this->clock)()], self::JWKS_REFETCH_COOLDOWN_SECONDS);
     }
 
     /**
@@ -181,30 +206,7 @@ final class Client
     public function handleCallback(array $query, ?string $cookieValue, ?string $redirectUri = null): SignInResult
     {
         $redirect = $this->resolveRedirectUri($redirectUri);
-        $flow = $this->decodeFlowCookie($cookieValue);
-        if ($flow === null) {
-            throw new AnointedSsoException('flow_missing', 'the sign-in flow cookie is missing or malformed');
-        }
-        $param = static fn (string $name): ?string => isset($query[$name]) && is_string($query[$name]) ? $query[$name] : null;
-        if (!Base64Url::equals($param('state'), $flow['state'])) {
-            throw new AnointedSsoException('state_mismatch', 'state does not match the flow cookie');
-        }
-        if (($this->clock)() - $flow['createdAt'] > $this->config->flowTtlSeconds) {
-            throw new AnointedSsoException('flow_expired', 'the sign-in flow expired');
-        }
-        $iss = $param('iss');
-        if ($iss !== null && $iss !== $this->config->issuer) {
-            throw new AnointedSsoException('issuer_mismatch', "callback iss {$iss} does not match " . $this->config->issuer);
-        }
-        $error = $param('error');
-        if ($error !== null) {
-            $description = $param('error_description');
-            throw new AnointedSsoException($error === 'access_denied' ? 'access_denied' : 'provider_error', $description === null ? $error : "{$error}: {$description}", null, $error);
-        }
-        $code = $param('code');
-        if ($code === null || $code === '') {
-            throw new AnointedSsoException('missing_code', 'the callback has no code');
-        }
+        [$code, $flow] = $this->parseAndValidateCallbackParameters($query, $cookieValue);
 
         $raw = $this->postForm((string) $this->discover()['token_endpoint'], [
             'grant_type' => 'authorization_code',
@@ -219,6 +221,68 @@ final class Client
         return new SignInResult($this->userFromClaims($claims), $claims, $this->tokens($raw), $flow['returnTo']);
     }
 
+    /** @return array{state: string, nonce: string, verifier: string, createdAt: int, returnTo: ?string} */
+    private function requireFlow(?string $cookieValue): array
+    {
+        $flow = $this->decodeFlowCookie($cookieValue);
+        if ($flow === null) {
+            throw new AnointedSsoException('flow_missing', 'the sign-in flow cookie is missing or malformed');
+        }
+        return $flow;
+    }
+
+    /** @param array $query @param string|null $cookieValue @return array{code: string, flow: array{state: string, nonce: string, verifier: string, createdAt: int, returnTo: ?string}} */
+    private function parseAndValidateCallbackParameters(array $query, ?string $cookieValue): array
+    {
+        $flow = $this->requireFlow($cookieValue);
+        $param = static fn (string $name): ?string => isset($query[$name]) && is_string($query[$name]) ? $query[$name] : null;
+        $this->assertMatchingState($param('state'), $flow['state']);
+        $this->assertFlowNotExpired($flow['createdAt']);
+        $this->assertCallbackIssuer($param('iss'));
+        $this->assertNoProviderError($param('error'), $param('error_description'));
+        $code = $this->requireCode($param('code'));
+        return ['code' => $code, 'flow' => $flow];
+    }
+    /** @param string|null $state @param string $expected */
+    private function assertMatchingState(?string $state, string $expected): void
+    {
+        if (!Base64Url::equals($state, $expected)) {
+            throw new AnointedSsoException('state_mismatch', 'state does not match the flow cookie');
+        }
+    }
+
+    private function assertFlowNotExpired(int $createdAt): void
+    {
+        if (($this->clock)() - $createdAt > $this->config->flowTtlSeconds) {
+            throw new AnointedSsoException('flow_expired', 'the sign-in flow expired');
+        }
+    }
+
+    private function assertCallbackIssuer(?string $iss): void
+    {
+        if ($iss !== null && $iss !== $this->config->issuer) {
+            throw new AnointedSsoException('issuer_mismatch', "callback iss {$iss} does not match " . $this->config->issuer);
+        }
+    }
+
+    private function assertNoProviderError(?string $error, ?string $description): void
+    {
+        if ($error === null) {
+            return;
+        }
+        $code = $error === 'access_denied' ? 'access_denied' : 'provider_error';
+        $message = $description === null ? $error : "{$error}: {$description}";
+        throw new AnointedSsoException($code, $message, null, $error);
+    }
+
+    private function requireCode(?string $code): string
+    {
+        if ($code === null || $code === '') {
+            throw new AnointedSsoException('missing_code', 'the callback has no code');
+        }
+        return $code;
+    }
+
     /**
      * @return array{state: string, nonce: string, verifier: string, createdAt: int, returnTo: ?string}|null
      */
@@ -227,20 +291,49 @@ final class Client
         if ($value === null || $value === '') {
             return null;
         }
+        $body = $this->decodeFlowCookieBody($value);
+        if ($body === null) {
+            return null;
+        }
+        if (!$this->isValidFlowBody($body)) {
+            return null;
+        }
+        return [
+            'state' => $body['s'],
+            'nonce' => $body['n'],
+            'verifier' => $body['v'],
+            'createdAt' => $body['t'],
+            'returnTo' => $this->config->returnTo->validate($body['r'] ?? null),
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function decodeFlowCookieBody(string $value): ?array
+    {
         try {
             $body = Base64Url::decodeJson($value);
+            return is_array($body) ? $body : null;
         } catch (Throwable $e) {
             $this->logger->warning('The flow cookie is not base64url JSON, so it is treated as missing.', ['exception' => $e]);
             return null;
         }
-        if (!isset($body['s'], $body['n'], $body['v'], $body['t']) || !is_string($body['s']) || !is_string($body['n'])
-            || !is_string($body['v']) || !is_int($body['t']) || $body['s'] === '' || $body['n'] === '' || $body['v'] === '') {
-            return null;
+    }
+
+    /** @param array<string, mixed> $body */
+    private function isValidFlowBody(array $body): bool
+    {
+        return $this->hasRequiredFlowStrings($body) && isset($body['t']) && is_int($body['t']);
+    }
+
+    /** @param array<string, mixed> $body */
+    private function hasRequiredFlowStrings(array $body): bool
+    {
+        foreach (['s', 'n', 'v'] as $name) {
+            if (!isset($body[$name]) || !is_string($body[$name]) || $body[$name] === '') {
+                return false;
+            }
         }
-        return [
-            'state' => $body['s'], 'nonce' => $body['n'], 'verifier' => $body['v'], 'createdAt' => $body['t'],
-            'returnTo' => $this->config->returnTo->validate($body['r'] ?? null),
-        ];
+        return true;
     }
 
     /**
@@ -322,51 +415,91 @@ final class Client
      */
     public function verifyLogoutToken(string $logoutToken, int $maxAgeSeconds = 300): LogoutToken
     {
+        $header = null;
+        $payload = null;
         try {
-            [$header, $p] = $this->verifyWithJwks($logoutToken);
-            if (($header['typ'] ?? null) !== 'logout+jwt') {
-                throw new \UnexpectedValueException('typ is not logout+jwt');
-            }
-            if (($p['iss'] ?? null) !== $this->config->issuer) {
-                throw new \UnexpectedValueException('iss does not match');
-            }
-            $this->assertAudience($p);
-            $now = ($this->clock)();
-            $skew = $this->config->clockSkewSeconds;
-            if (!isset($p['iat']) || !is_int($p['iat'])) {
-                throw new \UnexpectedValueException('iat is missing');
-            }
-            if ($p['iat'] - $skew > $now) {
-                throw new \UnexpectedValueException('token was issued in the future');
-            }
-            if ($now - $p['iat'] > $maxAgeSeconds + $skew) {
-                throw new \UnexpectedValueException('token is too old');
-            }
-            if (isset($p['exp']) && (!is_int($p['exp']) || $now > $p['exp'] + $skew)) {
-                throw new \UnexpectedValueException('token is expired');
-            }
-            $events = $p['events'] ?? null;
-            if (!is_array($events) || !isset($events[SsoConfig::BACKCHANNEL_LOGOUT_EVENT]) || !is_array($events[SsoConfig::BACKCHANNEL_LOGOUT_EVENT])) {
-                throw new \UnexpectedValueException('events does not carry the back-channel logout event');
-            }
-            if (array_key_exists('nonce', $p)) {
-                throw new \UnexpectedValueException('a logout token must not carry a nonce');
-            }
-            if (!isset($p['jti']) || !is_string($p['jti']) || $p['jti'] === '') {
-                throw new \UnexpectedValueException('jti is missing');
-            }
-            $sub = self::stringOrNull($p['sub'] ?? null);
-            $sid = self::stringOrNull($p['sid'] ?? null);
-            if ($sub === null && $sid === null) {
-                throw new \UnexpectedValueException('neither sub nor sid is present');
-            }
-            return new LogoutToken($sub, $sid, $p['jti'], isset($p['exp']) ? $p['exp'] : null, $p);
+            [$header, $payload] = $this->verifyWithJwks($logoutToken);
+            $this->assertLogoutHeader($header);
+            $this->assertIssuer($payload);
+            $this->assertAudience($payload);
+            $this->assertLogoutTimes($payload, $maxAgeSeconds);
+            $this->assertLogoutEvent($payload);
+            $this->assertLogoutSubject($payload);
         } catch (Throwable $e) {
             $this->logger->error('The logout token was rejected, so the call stops.', ['exception' => $e]);
             if ($e instanceof AnointedSsoException) {
                 throw $e;
             }
             throw new AnointedSsoException('logout_token_invalid', 'logout token rejected: ' . $e->getMessage(), null, null, $e);
+        }
+        return new LogoutToken(
+            self::stringOrNull($payload['sub'] ?? null),
+            self::stringOrNull($payload['sid'] ?? null),
+            $payload['jti'],
+            isset($payload['exp']) && is_int($payload['exp']) ? $payload['exp'] : null,
+            $payload,
+        );
+    }
+
+    /** @param array<string, mixed> $header */
+    private function assertLogoutHeader(array $header): void
+    {
+        if (($header['typ'] ?? null) !== 'logout+jwt') {
+            throw new \UnexpectedValueException('typ is not logout+jwt');
+        }
+    }
+
+    /** @param array<string, mixed> $claims */
+    private function assertIssuer(array $claims): void
+    {
+        if (($claims['iss'] ?? null) !== $this->config->issuer) {
+            throw new \UnexpectedValueException('iss does not match');
+        }
+    }
+
+    /** @param array<string, mixed> $claims */
+    private function assertLogoutTimes(array $claims, int $maxAgeSeconds): void
+    {
+        $now = ($this->clock)();
+        $skew = $this->config->clockSkewSeconds;
+        $iat = $claims['iat'] ?? null;
+        if (!is_int($iat)) {
+            throw new \UnexpectedValueException('iat is missing');
+        }
+        if ($iat - $skew > $now) {
+            throw new \UnexpectedValueException('token was issued in the future');
+        }
+        if ($now - $iat > $maxAgeSeconds + $skew) {
+            throw new \UnexpectedValueException('token is too old');
+        }
+        if (isset($claims['exp']) && (!is_int($claims['exp']) || $now > $claims['exp'] + $skew)) {
+            throw new \UnexpectedValueException('token is expired');
+        }
+    }
+
+    /** @param array<string, mixed> $claims */
+    private function assertLogoutEvent(array $claims): void
+    {
+        $events = $claims['events'] ?? null;
+        $hasEvent = is_array($events) && isset($events[SsoConfig::BACKCHANNEL_LOGOUT_EVENT]) && is_array($events[SsoConfig::BACKCHANNEL_LOGOUT_EVENT]);
+        if (!$hasEvent) {
+            throw new \UnexpectedValueException('events does not carry the back-channel logout event');
+        }
+        if (array_key_exists('nonce', $claims)) {
+            throw new \UnexpectedValueException('a logout token must not carry a nonce');
+        }
+        if (!isset($claims['jti']) || !is_string($claims['jti']) || $claims['jti'] === '') {
+            throw new \UnexpectedValueException('jti is missing');
+        }
+    }
+
+    /** @param array<string, mixed> $claims */
+    private function assertLogoutSubject(array $claims): void
+    {
+        $sub = self::stringOrNull($claims['sub'] ?? null);
+        $sid = self::stringOrNull($claims['sid'] ?? null);
+        if ($sub === null && $sid === null) {
+            throw new \UnexpectedValueException('neither sub nor sid is present');
         }
     }
 
@@ -389,39 +522,59 @@ final class Client
      */
     private function validateIdToken(string $idToken, ?string $nonce): array
     {
+        $claims = null;
         try {
             [, $c] = $this->verifyWithJwks($idToken);
-            if (($c['iss'] ?? null) !== $this->config->issuer) {
-                throw new \UnexpectedValueException('iss does not match');
-            }
+            $this->assertIssuer($c);
             $this->assertAudience($c);
-            $now = ($this->clock)();
-            $skew = $this->config->clockSkewSeconds;
-            if (!isset($c['exp']) || !is_int($c['exp'])) {
-                throw new \UnexpectedValueException('exp is missing');
-            }
-            if ($now > $c['exp'] + $skew) {
-                throw new \UnexpectedValueException('token is expired');
-            }
-            if (!isset($c['iat']) || !is_int($c['iat'])) {
-                throw new \UnexpectedValueException('iat is missing');
-            }
-            if ($c['iat'] - $skew > $now) {
-                throw new \UnexpectedValueException('token was issued in the future');
-            }
-            if ($nonce !== null && !Base64Url::equals($c['nonce'] ?? null, $nonce)) {
-                throw new \UnexpectedValueException('nonce does not match');
-            }
-            if (!isset($c['sub']) || !is_string($c['sub']) || $c['sub'] === '') {
-                throw new \UnexpectedValueException('sub is missing');
-            }
-            return $c;
+            $this->assertIdTokenTimes($c);
+            $this->assertNonce($c, $nonce);
+            $this->assertSubject($c);
+            $claims = $c;
         } catch (Throwable $e) {
             $this->logger->error('The id_token was rejected, so the call stops.', ['exception' => $e]);
             if ($e instanceof AnointedSsoException) {
                 throw $e;
             }
             throw new AnointedSsoException('id_token_invalid', 'id_token rejected: ' . $e->getMessage(), null, null, $e);
+        }
+        return $claims;
+    }
+
+    /** @param array<string, mixed> $claims */
+    private function assertIdTokenTimes(array $claims): void
+    {
+        $now = ($this->clock)();
+        $skew = $this->config->clockSkewSeconds;
+        $exp = $claims['exp'] ?? null;
+        if (!is_int($exp)) {
+            throw new \UnexpectedValueException('exp is missing');
+        }
+        if ($now > $exp + $skew) {
+            throw new \UnexpectedValueException('token is expired');
+        }
+        $iat = $claims['iat'] ?? null;
+        if (!is_int($iat)) {
+            throw new \UnexpectedValueException('iat is missing');
+        }
+        if ($iat - $skew > $now) {
+            throw new \UnexpectedValueException('token was issued in the future');
+        }
+    }
+
+    /** @param array<string, mixed> $claims */
+    private function assertNonce(array $claims, ?string $nonce): void
+    {
+        if ($nonce !== null && !Base64Url::equals($claims['nonce'] ?? null, $nonce)) {
+            throw new \UnexpectedValueException('nonce does not match');
+        }
+    }
+
+    /** @param array<string, mixed> $claims */
+    private function assertSubject(array $claims): void
+    {
+        if (!isset($claims['sub']) || !is_string($claims['sub']) || $claims['sub'] === '') {
+            throw new \UnexpectedValueException('sub is missing');
         }
     }
 
