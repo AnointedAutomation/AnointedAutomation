@@ -204,19 +204,6 @@ namespace AnointedAutomation.A11yAudit.Html
             _children.Remove(child);
         }
 
-        /// <summary>Removes several children in one pass; used when a synthesized element adopts the top-level content.</summary>
-        /// <param name="children">The children to remove.</param>
-        internal void RemoveChildren(IReadOnlyList<HtmlElement> children)
-        {
-            if (children.Count == 0)
-            {
-                return;
-            }
-
-            HashSet<HtmlElement> set = new HashSet<HtmlElement>(children);
-            _children.RemoveAll(child => set.Contains(child));
-        }
-
         /// <summary>Appends text with every whitespace run turned into one space and no leading space.</summary>
         /// <param name="text">The builder so far.</param>
         /// <param name="value">The text to append.</param>
