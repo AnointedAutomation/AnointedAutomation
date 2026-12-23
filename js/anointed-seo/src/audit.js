@@ -276,41 +276,17 @@ async function checkSite(ctx, options) {
   return sitemapXml;
 }
 
-/**
- * Fetches a page and the agent facing files beside it, runs every checker that applies and returns one scored report.
- *
- * Every target is checked before it is requested: literal loopback, private, link-local and multicast addresses are
- * refused, host names are resolved and refused when any answer is private, and each redirect is checked the same way.
- * Bodies are read only up to the byte limits, so an oversized answer is never buffered whole. A page whose host cannot
- * be resolved ends the audit with one `audit.page.unreachable` finding, because every path on that host fails alike.
- *
- * @param {string} url Absolute http or https URL of the page to audit.
- * @param {{
- *   fetch?: typeof fetch,
- *   paths?: Partial<typeof AUDIT_DEFAULT_PATHS>,
- *   checkMarkdown?: boolean,
- *   resolveHost?: (host: string) => Promise<string[]|null>,
- *   allowPrivateHosts?: boolean,
- *   maxPageBytes?: number,
- *   maxFileBytes?: number,
- *   maxRedirects?: number,
- *   maxUrls?: number,
- *   concurrency?: number,
- *   checkLinks?: boolean,
- * }} [options]
- * @returns {Promise<SeoAuditResult>}
- */
 function validateSiteOptions(name, options) {
   if (options.resolveHost !== undefined && typeof options.resolveHost !== "function") {
     throw new TypeError(`${name}() resolveHost must be a function.`);
   }
-  const concurrency = options.concurrency === undefined ? DEFAULT_CONCURRENCY : options.concurrency;
-  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) {
-    throw new RangeError(`${name}() concurrency must be a whole number from 1 to 16.`);
-  }
   const maxUrls = options.maxUrls === undefined ? DEFAULT_MAX_URLS : options.maxUrls;
   if (!Number.isInteger(maxUrls) || maxUrls < 0) {
     throw new RangeError(`${name}() maxUrls must be a whole number that is 0 or more.`);
+  }
+  const concurrency = options.concurrency === undefined ? DEFAULT_CONCURRENCY : options.concurrency;
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) {
+    throw new RangeError(`${name}() concurrency must be a whole number from 1 to 16.`);
   }
   return { concurrency, maxUrls };
 }
@@ -379,6 +355,30 @@ function checkPageAnswer(report, page, url) {
   checkJsonLd(page.body, url, report);
 }
 
+/**
+ * Fetches a page and the agent facing files beside it, runs every checker that applies and returns one scored report.
+ *
+ * Every target is checked before it is requested: literal loopback, private, link-local and multicast addresses are
+ * refused, host names are resolved and refused when any answer is private, and each redirect is checked the same way.
+ * Bodies are read only up to the byte limits, so an oversized answer is never buffered whole. A page whose host cannot
+ * be resolved ends the audit with one `audit.page.unreachable` finding, because every path on that host fails alike.
+ *
+ * @param {string} url Absolute http or https URL of the page to audit.
+ * @param {{
+ *   fetch?: typeof fetch,
+ *   paths?: Partial<typeof AUDIT_DEFAULT_PATHS>,
+ *   checkMarkdown?: boolean,
+ *   resolveHost?: (host: string) => Promise<string[]|null>,
+ *   allowPrivateHosts?: boolean,
+ *   maxPageBytes?: number,
+ *   maxFileBytes?: number,
+ *   maxRedirects?: number,
+ *   maxUrls?: number,
+ *   concurrency?: number,
+ *   checkLinks?: boolean,
+ * }} [options]
+ * @returns {Promise<SeoAuditResult>}
+ */
 export async function auditSite(url, options = {}) {
   const ctx = await createContext(url, options, "auditSite", false);
   const page = await ctx.fetcher.get(url, null, ctx.settings.maxPageBytes);
@@ -612,27 +612,6 @@ function buildPageSummary(pages, bodies, skipped) {
   };
 }
 
-/**
- * Audits a site's pages from its sitemap or an explicit list, with the per-page meta, head and canonical checks, a page
- * cap and a summary. The site-wide files are checked once, exactly as auditSite().
- *
- * @param {string} siteUrl Absolute http or https site URL.
- * @param {{
- *   pages: {source: "sitemap"|"list", urls?: string[], maxPages?: number, concurrency?: number},
- *   fetch?: typeof fetch,
- *   paths?: Partial<typeof AUDIT_DEFAULT_PATHS>,
- *   checkMarkdown?: boolean,
- *   resolveHost?: (host: string) => Promise<string[]|null>,
- *   allowPrivateHosts?: boolean,
- *   maxPageBytes?: number,
- *   maxFileBytes?: number,
- *   maxRedirects?: number,
- *   maxUrls?: number,
- *   concurrency?: number,
- *   checkLinks?: boolean,
- * }} [options]
- * @returns {Promise<SitePageAuditResult>}
- */
 function validatePagesOptions(options) {
   const pages = options.pages;
   if (!pages || typeof pages !== "object") {
@@ -724,7 +703,31 @@ async function collectPageEntries(ctx, urls, pageConcurrency) {
   return { entries, bodies };
 }
 
+/**
+ * Audits a site's pages from its sitemap or an explicit list, with the per-page meta, head and canonical checks, a page
+ * cap and a summary. The site-wide files are checked once, exactly as auditSite().
+ *
+ * @param {string} siteUrl Absolute http or https site URL.
+ * @param {{
+ *   pages: {source: "sitemap"|"list", urls?: string[], maxPages?: number, concurrency?: number},
+ *   fetch?: typeof fetch,
+ *   paths?: Partial<typeof AUDIT_DEFAULT_PATHS>,
+ *   checkMarkdown?: boolean,
+ *   resolveHost?: (host: string) => Promise<string[]|null>,
+ *   allowPrivateHosts?: boolean,
+ *   maxPageBytes?: number,
+ *   maxFileBytes?: number,
+ *   maxRedirects?: number,
+ *   maxUrls?: number,
+ *   concurrency?: number,
+ *   checkLinks?: boolean,
+ * }} [options]
+ * @returns {Promise<SitePageAuditResult>}
+ */
 export async function auditPages(siteUrl, options = {}) {
+  if (!isAbsoluteHttpUrl(siteUrl)) {
+    throw new TypeError("auditPages() needs an absolute http or https URL.");
+  }
   const pageOptions = validatePagesOptions(options);
   const ctx = await createContext(siteUrl, options, "auditPages", true);
   const getSitemap = (child) => getChildSitemap(ctx.fetchPage, child, ctx.settings);

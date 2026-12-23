@@ -40,10 +40,6 @@ export class SeoFinding {
   toString() {
     return `[${this.severity}] ${this.code}: ${this.message}${this.page ? ` (${this.page})` : ""}`;
   }
-
-  toJSON() {
-    return findingJson(this, false);
-  }
 }
 
 export function findingJson(finding, includePageAlways = true) {
