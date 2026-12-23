@@ -79,37 +79,37 @@ namespace DeliverabilityExample
         };
 
         /// <inheritdoc />
-        public Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct = default)
+        public Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct)
         {
             return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
         }
 
         /// <inheritdoc />
-        public Task<DnsResult> QueryAAsync(string name, CancellationToken ct = default)
+        public Task<DnsResult> QueryAAsync(string name, CancellationToken ct)
         {
             return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
         }
 
         /// <inheritdoc />
-        public Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct = default)
+        public Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct)
         {
             return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
         }
 
         /// <inheritdoc />
-        public Task<DnsResult> QueryMxAsync(string name, CancellationToken ct = default)
+        public Task<DnsResult> QueryMxAsync(string name, CancellationToken ct)
         {
             return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
         }
 
         /// <inheritdoc />
-        public Task<DnsResult> QueryPtrAsync(string ipAddress, CancellationToken ct = default)
+        public Task<DnsResult> QueryPtrAsync(string ipAddress, CancellationToken ct)
         {
             return Task.FromResult(new DnsResult(DnsStatus.NxDomain, Array.Empty<string>()));
         }
 
         /// <inheritdoc />
-        public Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct = default)
+        public Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct)
         {
             if (string.Equals(name, "example.org", StringComparison.Ordinal))
             {
