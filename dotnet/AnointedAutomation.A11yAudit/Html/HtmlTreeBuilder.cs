@@ -128,9 +128,9 @@ namespace AnointedAutomation.A11yAudit.Html
                 moved.Add(child);
             }
 
+            _root.RemoveChildren(moved);
             for (int i = 0; i < moved.Count; i++)
             {
-                _root.RemoveChild(moved[i]);
                 moved[i].Parent = target;
                 target.AddChild(moved[i]);
             }
