@@ -132,23 +132,6 @@ export function checkUnsubscribeHeaders(headers, kind) {
 }
 
 /**
- * Reads the header input as name and value pairs.
- *
- * @param {string|Array<[string, string]>} headers The header block text or the pairs.
- * @returns {Array<[string, string]>} The pairs.
- * @throws {TypeError} The input is neither a string nor a list.
- */
-function normalizeHeaderPairs(headers) {
-  if (typeof headers === "string") {
-    return parseHeaderBlock(headers);
-  }
-  if (Array.isArray(headers)) {
-    return headers;
-  }
-  throw new TypeError("The headers are a header block string or a list of name and value pairs.");
-}
-
-/**
  * Normalizes the input to a list of header name and value pairs.
  *
  * @param {string|Array<[string, string]>} headers The header block text or the pairs.
@@ -163,22 +146,6 @@ function normalizeHeaderInput(headers) {
     return headers;
   }
   throw new TypeError("The headers are a header block string or a list of name and value pairs.");
-}
-
-/**
- * Rejects a message kind other than marketing or transactional.
- *
- * @param {"marketing"|"transactional"} kind The message kind.
- * @returns {void}
- * @throws {TypeError} The kind is missing, `none` or another value.
- */
-function requireMessageKind(kind) {
-  if (Object.hasOwn(MessageKind, "None") && kind === MessageKind.None) {
-    throw new TypeError("A message kind of marketing or transactional is required.");
-  }
-  if (kind !== MessageKind.Marketing && kind !== MessageKind.Transactional) {
-    throw new TypeError("A message kind of marketing or transactional is required.");
-  }
 }
 
 /**
@@ -563,34 +530,52 @@ function notSigned(dkimHeaders, kind) {
  */
 function coversUnsubscribeHeaders(signature) {
   for (const part of signature.split(";")) {
-    const tag = part.trim();
-    const equals = tag.indexOf("=");
-    if (equals <= 0) {
-      continue;
-    }
-    // RFC 6376 section 3.2 allows folding whitespace around the '=', so "h =" names the same tag as "h=".
-    const tagName = tag.slice(0, equals).trim();
-    if (tagName.toLowerCase() !== "h") {
-      continue;
-    }
-
-    let unsubscribe = false;
-    let post = false;
-    for (const rawName of tag.slice(equals + 1).split(":")) {
-      const name = rawName.trim().toLowerCase();
-      if (name === "list-unsubscribe") {
-        unsubscribe = true;
-        continue;
-      }
-      if (name === "list-unsubscribe-post") {
-        post = true;
-      }
-    }
-    if (unsubscribe && post) {
+    const value = hTagValue(part);
+    if (value !== null && listsBothUnsubscribeHeaders(value)) {
       return true;
     }
   }
   return false;
+}
+
+/**
+ * Returns the value of an `h=` tag, or null for any other tag.
+ *
+ * @param {string} part One semicolon-delimited DKIM-Signature tag.
+ * @returns {string | null} The tag value when the tag is `h`, otherwise null.
+ */
+function hTagValue(part) {
+  const tag = part.trim();
+  const equals = tag.indexOf("=");
+  if (equals <= 0) {
+    return null;
+  }
+  // RFC 6376 section 3.2 allows folding whitespace around the '=', so "h =" names the same tag as "h=".
+  const tagName = tag.slice(0, equals).trim();
+  if (tagName.toLowerCase() !== "h") {
+    return null;
+  }
+  return tag.slice(equals + 1);
+}
+
+/**
+ * Tells whether an `h=` tag value names both unsubscribe headers.
+ *
+ * @param {string} value The `h=` tag value.
+ * @returns {boolean} True when both header names are present.
+ */
+function listsBothUnsubscribeHeaders(value) {
+  let unsubscribe = false;
+  let post = false;
+  for (const rawName of value.split(":")) {
+    const name = rawName.trim().toLowerCase();
+    if (name === "list-unsubscribe") {
+      unsubscribe = true;
+    } else if (name === "list-unsubscribe-post") {
+      post = true;
+    }
+  }
+  return unsubscribe && post;
 }
 
 /**
