@@ -1651,19 +1651,19 @@ Server-side OpenID Connect kit (code + PKCE) for Python with Django, FastAPI/Sta
 
 ## PHP package
 
-### anointedautomation/sso 0.1.5
+### anointedautomation/sso 0.1.6
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/php/anointed-sso
-- Runtime: PHP 8.1+, Laravel optional. Install: `composer require anointedautomation/sso` (on Packagist, 0.1.5; versions come from repo git tags shared with the Swift package; manifest is the root composer.json).
+- Runtime: PHP 8.1+, Laravel optional. Install: `composer require anointedautomation/sso` (on Packagist, 0.1.6; versions come from repo git tags shared with the Swift package; manifest is the root composer.json).
 
 Sign in with Anointed Automation for PHP and Laravel: code + PKCE S256, ID token verification, logout and back-channel logout. Key classes: `Client`, `SsoConfig`, `BackchannelLogoutHandler`, `AnointedSsoServiceProvider` (Laravel). `Client` takes a PSR-3 `LoggerInterface` as its second constructor argument (`new Client($config, $logger, ...)`) and `SessionStatusClient` as its third (`new SessionStatusClient($apiKey, $appName, $logger, ...)`); the Laravel service provider passes the container's logger.
 
 ## Swift package
 
-### AnointedSSO 0.1.5
+### AnointedSSO 0.1.6
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/swift/AnointedSSO
-- Install: Swift Package Manager (git tag 0.1.5), `https://github.com/AnointedAutomation/AnointedAutomation`, product `AnointedSSO`. iOS 15+, macOS 12+. Zero dependencies.
+- Install: Swift Package Manager (git tag 0.1.6), `https://github.com/AnointedAutomation/AnointedAutomation`, product `AnointedSSO`. iOS 15+, macOS 12+. Zero dependencies.
 - The app never holds the client secret: `AnointedSignIn` opens the partner's own server start route (`@anointedautomation/sso`) in `ASWebAuthenticationSession`; the server finishes OIDC and redirects to the app's callback, carrying the `aa_state` the package checks.
 - Callbacks: `.https(host:path:)` (universal link, iOS 17.4+) or `.scheme(name, via:)` (an https server route that forwards the query to `name://anointed-sign-in`).
 

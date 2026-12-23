@@ -2795,13 +2795,13 @@
   "swiftPackages": [
     {
       "id": "AnointedSSO",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "runtime": "iOS 15+, macOS 12+ (Swift Package Manager)",
       "published": true,
       "description": "Sign in with Anointed Automation for iOS and macOS apps: opens the partner's own server start route in ASWebAuthenticationSession; the server (using @anointedautomation/sso) keeps the client secret and redirects back. State check and SwiftUI button included.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/swift/AnointedSSO",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/swift/AnointedSSO/README.md",
-      "install": "https://github.com/AnointedAutomation/AnointedAutomation (git tag 0.1.5, product AnointedSSO)",
+      "install": "https://github.com/AnointedAutomation/AnointedAutomation (git tag 0.1.6, product AnointedSSO)",
       "dependencies": [],
       "keyExports": [
         "AnointedSignIn",
@@ -2850,7 +2850,7 @@
         "AnointedSsoServiceProvider"
       ],
       "registry": "Packagist",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "install": "composer require anointedautomation/sso"
     }
   ]
