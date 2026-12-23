@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
 {
@@ -41,25 +42,29 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
             }
             catch (InterpretationRejectedException ex)
             {
-                InterpretationParser.LogRejected(ex, context, reply, ex);
+                InterpretationParser.LogRejected(ex, context, reply);
                 throw;
             }
             catch (JsonException ex)
             {
                 InterpretationRejectedException rejected = InterpretationParser.FromJson(ex, reply);
-                InterpretationParser.LogRejected(rejected, context, reply, ex);
+                rejected.Logged = true;
+                LogMessage.Error(InterpretationParser.RejectionMessage(rejected, context, reply), rejected);
                 throw rejected;
             }
-            catch (FormatException ex)
+            catch (FormatException)
             {
                 InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.InvalidReference, "reply", reply);
-                InterpretationParser.LogRejected(rejected, context, reply, ex);
+                rejected.Logged = true;
+                LogMessage.Error(InterpretationParser.RejectionMessage(rejected, context, reply), rejected);
                 throw rejected;
             }
-            catch (ArgumentException ex)
+            catch (ArgumentOutOfRangeException ex)
             {
-                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.OutOfRange, "reply", reply);
-                InterpretationParser.LogRejected(rejected, context, reply, ex);
+                string field = string.IsNullOrEmpty(ex.ParamName) ? "reply" : ex.ParamName;
+                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.OutOfRange, field, reply);
+                rejected.Logged = true;
+                LogMessage.Error(InterpretationParser.RejectionMessage(rejected, context, reply), rejected);
                 throw rejected;
             }
         }

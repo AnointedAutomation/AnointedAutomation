@@ -82,25 +82,29 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             }
             catch (InterpretationRejectedException ex)
             {
-                LogRejected(ex, context, reply, ex);
+                LogRejected(ex, context, reply);
                 throw;
             }
             catch (JsonException ex)
             {
                 InterpretationRejectedException rejected = FromJson(ex, reply);
-                LogRejected(rejected, context, reply, ex);
+                rejected.Logged = true;
+                LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
                 throw rejected;
             }
-            catch (FormatException ex)
+            catch (FormatException)
             {
                 InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.InvalidReference, "reply", reply);
-                LogRejected(rejected, context, reply, ex);
+                rejected.Logged = true;
+                LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
                 throw rejected;
             }
-            catch (ArgumentException ex)
+            catch (ArgumentOutOfRangeException ex)
             {
-                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.OutOfRange, "reply", reply);
-                LogRejected(rejected, context, reply, ex);
+                string field = string.IsNullOrEmpty(ex.ParamName) ? "reply" : ex.ParamName;
+                InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.OutOfRange, field, reply);
+                rejected.Logged = true;
+                LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
                 throw rejected;
             }
         }
@@ -116,21 +120,15 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             return rejected;
         }
 
-        internal static void LogRejected(InterpretationRejectedException rejected, RejectionContext context, string reply, Exception? caught = null)
+        internal static void LogRejected(InterpretationRejectedException rejected, RejectionContext context, string reply)
         {
-            _ = caught;
             if (rejected.Logged)
             {
                 return;
             }
 
             rejected.Logged = true;
-            int replyLength = reply == null ? 0 : reply.Length;
-            LogMessage.Error(
-                context.Kind + " reply rejected for " + context.OwnerLabel + " " + context.Owner +
-                ": code=" + rejected.Code + ", field=" + rejected.Field + ", position=" + FormatPosition(rejected.Position) +
-                ", model=" + context.Model + ", replyLength=" + replyLength + ".",
-                rejected);
+            LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
         }
 
         internal static ScriptureReference ReadReference(string text, string field, string reply, RejectionContext context)
@@ -139,16 +137,18 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             {
                 return ScriptureReference.Parse(text);
             }
-            catch (FormatException ex)
+            catch (FormatException)
             {
                 InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.InvalidReference, field, reply);
-                LogRejected(rejected, context, reply, ex);
+                rejected.Logged = true;
+                LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
                 throw rejected;
             }
-            catch (ArgumentOutOfRangeException ex)
+            catch (ArgumentOutOfRangeException)
             {
                 InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.OutOfRange, field, reply);
-                LogRejected(rejected, context, reply, ex);
+                rejected.Logged = true;
+                LogMessage.Error(RejectionMessage(rejected, context, reply), rejected);
                 throw rejected;
             }
         }
@@ -171,6 +171,14 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             }
 
             throw new InterpretationRejectedException(RejectionCode.InvalidChoice, field, reply);
+        }
+
+        internal static string RejectionMessage(InterpretationRejectedException rejected, RejectionContext context, string reply)
+        {
+            int replyLength = reply == null ? 0 : reply.Length;
+            return context.Kind + " reply rejected for " + context.OwnerLabel + " " + context.Owner +
+                ": code=" + rejected.Code + ", field=" + rejected.Field + ", position=" + FormatPosition(rejected.Position) +
+                ", model=" + context.Model + ", replyLength=" + replyLength + ".";
         }
 
         internal static JsonElement RequireArray(JsonElement element, string field, string reply)

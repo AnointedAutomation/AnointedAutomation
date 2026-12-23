@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using AnointedAutomation.Concepts.Reasoning.Language;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Concepts.Conscience
 {
@@ -73,13 +74,14 @@ namespace AnointedAutomation.Concepts.Conscience
             }
             catch (InterpretationRejectedException exception)
             {
-                InterpretationParser.LogRejected(exception, context, reply, exception);
+                InterpretationParser.LogRejected(exception, context, reply);
                 throw;
             }
             catch (JsonException exception)
             {
                 InterpretationRejectedException rejected = InterpretationParser.FromJson(exception, reply);
-                InterpretationParser.LogRejected(rejected, context, reply, exception);
+                rejected.Logged = true;
+                LogMessage.Error(InterpretationParser.RejectionMessage(rejected, context, reply), rejected);
                 throw rejected;
             }
         }

@@ -30,4 +30,8 @@
 		<ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<InternalsVisibleTo Include="AnointedAutomation.Concepts.Tests" />
+	</ItemGroup>
+
 </Project>

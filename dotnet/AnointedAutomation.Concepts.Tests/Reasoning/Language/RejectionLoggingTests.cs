@@ -28,6 +28,22 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
 
         private static readonly ConscienceAction Subject = ConscienceKit.Action(id: ActionId, traits: new[] { "ReadsOwnData" });
 
+        public static IEnumerable<object[]> ConscienceRejectionCodes
+        {
+            get
+            {
+                yield return new object[] { RejectionCode.Unknown, "reply" };
+                yield return new object[] { RejectionCode.EmptyReply, "reply" };
+                yield return new object[] { RejectionCode.MalformedJson, "reply" };
+                yield return new object[] { RejectionCode.WrongFields, "reply" };
+                yield return new object[] { RejectionCode.InvalidChoice, "facets id" };
+                yield return new object[] { RejectionCode.InvalidNumber, "confidence" };
+                yield return new object[] { RejectionCode.BlankField, "uncertainty" };
+                yield return new object[] { RejectionCode.InvalidReference, "scripture" };
+                yield return new object[] { RejectionCode.OutOfRange, "confidence" };
+            }
+        }
+
         public static IEnumerable<object[]> PrivateTextCases
         {
             get
@@ -141,6 +157,38 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             {
                 Assert.DoesNotContain(Marker, entry.Properties, StringComparison.Ordinal);
             }
+        }
+
+        /// <summary>
+        /// Proves that the Conscience rejection logger never logs private text for any RejectionCode,
+        /// including the number and reference codes its schema does not produce from a reply.
+        /// </summary>
+        [Theory]
+        [MemberData(nameof(ConscienceRejectionCodes))]
+        public void NoPrivateTextInLogs_ConscienceEveryRejectionCode(RejectionCode code, string field)
+        {
+            using LogStoreCapture capture = LogStoreCapture.Start();
+            string reply = ConscienceKit.Reply(summary: "rest " + Marker);
+            InterpretationRejectedException rejected = new InterpretationRejectedException(code, field, reply);
+            RejectionContext context = new RejectionContext("Conscience", "action", ActionId, ConscienceKit.ModelName);
+
+            InterpretationParser.LogRejected(rejected, context, reply);
+
+            Assert.DoesNotContain(Marker, rejected.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(Marker, rejected.Reason, StringComparison.Ordinal);
+            Assert.Null(rejected.InnerException);
+            Assert.DoesNotContain(Marker, rejected.ToString(), StringComparison.Ordinal);
+
+            LogMessage entry = Assert.Single(capture.Entries);
+            Assert.Equal(MessageType.Error, entry.messageType);
+            Assert.Equal(rejected.GetType().FullName, entry.ExceptionType);
+            string entryMessage = entry.Message ?? throw new InvalidOperationException("The log entry has no message.");
+            Assert.DoesNotContain(Marker, entryMessage, StringComparison.Ordinal);
+            Assert.Contains("code=" + code, entryMessage, StringComparison.Ordinal);
+            Assert.Contains("field=" + field, entryMessage, StringComparison.Ordinal);
+            Assert.Contains("replyLength=" + reply.Length, entryMessage, StringComparison.Ordinal);
+            Assert.Contains("model=" + ConscienceKit.ModelName, entryMessage, StringComparison.Ordinal);
+            Assert.Contains("action " + ActionId, entryMessage, StringComparison.Ordinal);
         }
 
         /// <summary>Proves that the reply stays available on the exception for deliberate local inspection.</summary>
