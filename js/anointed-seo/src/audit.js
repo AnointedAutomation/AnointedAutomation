@@ -729,6 +729,14 @@ export async function auditPages(siteUrl, options = {}) {
     throw new TypeError("auditPages() needs an absolute http or https URL.");
   }
   const pageOptions = validatePagesOptions(options);
+  const concurrency = options.concurrency === undefined ? DEFAULT_CONCURRENCY : options.concurrency;
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) {
+    throw new RangeError("auditPages() concurrency must be a whole number from 1 to 16.");
+  }
+  const maxUrls = options.maxUrls === undefined ? DEFAULT_MAX_URLS : options.maxUrls;
+  if (!Number.isInteger(maxUrls) || maxUrls < 0) {
+    throw new RangeError("auditPages() maxUrls must be a whole number that is 0 or more.");
+  }
   const ctx = await createContext(siteUrl, options, "auditPages", true);
   const getSitemap = (child) => getChildSitemap(ctx.fetchPage, child, ctx.settings);
 
