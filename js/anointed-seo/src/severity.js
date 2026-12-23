@@ -40,6 +40,33 @@ export class SeoFinding {
   toString() {
     return `[${this.severity}] ${this.code}: ${this.message}${this.page ? ` (${this.page})` : ""}`;
   }
+
+  toJSON() {
+    return findingJson(this, false);
+  }
+}
+
+export function findingJson(finding, includePageAlways = true) {
+  const base = {
+    code: finding.code,
+    severity: finding.severity,
+    message: finding.message,
+  };
+  if (includePageAlways) {
+    return { ...base, page: finding.page ?? null };
+  }
+  return finding.page ? { ...base, page: finding.page } : base;
+}
+
+export function reportJson(report) {
+  return {
+    passed: report.passed,
+    score: report.score,
+    errors: report.errorCount,
+    warnings: report.warningCount,
+    info: report.infoCount,
+    findings: report.findings.map((finding) => findingJson(finding, false)),
+  };
 }
 
 const COST = { [SeoSeverity.Error]: 25, [SeoSeverity.Warning]: 8, [SeoSeverity.Info]: 1 };
