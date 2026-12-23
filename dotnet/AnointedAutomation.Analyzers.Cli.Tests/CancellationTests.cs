@@ -70,14 +70,16 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                     fastProject.Load("Fixture")
                 };
                 List<string> failures = new List<string>();
+                AnalysisOptions options = new AnalysisOptions(
+                    Array.Empty<GlobPattern>(),
+                    fastProject.Root,
+                    DiagnosticSeverity.Warning,
+                    TimeSpan.FromSeconds(1));
 
                 List<Finding> findings = await AnalysisEngine.RunAsync(
                     projects,
                     ImmutableArray.Create<DiagnosticAnalyzer>(new SlowAnalyzer()),
-                    Array.Empty<GlobPattern>(),
-                    fastProject.Root,
-                    DiagnosticSeverity.Warning,
-                    TimeSpan.FromSeconds(1),
+                    options,
                     failures,
                     CancellationToken.None);
 

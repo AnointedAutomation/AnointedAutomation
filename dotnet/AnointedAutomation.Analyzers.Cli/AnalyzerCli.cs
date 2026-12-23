@@ -166,13 +166,15 @@ namespace AnointedAutomation.Analyzers.Cli
             }
 
             List<string> analysisFailures = new List<string>();
-            List<Finding> findings = await AnalysisEngine.RunAsync(
-                loaded.Projects,
-                analyzers,
+            AnalysisOptions options = new AnalysisOptions(
                 excludes,
                 root,
                 command.MinimumSeverity,
-                AnalysisEngine.DefaultProjectTimeout,
+                AnalysisEngine.DefaultProjectTimeout);
+            List<Finding> findings = await AnalysisEngine.RunAsync(
+                loaded.Projects,
+                analyzers,
+                options,
                 analysisFailures,
                 cancellationToken).ConfigureAwait(false);
             await WriteAnalysisFailuresAsync(error, analysisFailures, cancellationToken).ConfigureAwait(false);

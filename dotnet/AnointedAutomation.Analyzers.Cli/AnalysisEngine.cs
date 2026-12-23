@@ -29,20 +29,14 @@ namespace AnointedAutomation.Analyzers.Cli
         /// </summary>
         /// <param name="projects">The loaded projects.</param>
         /// <param name="analyzers">The selected analyzers.</param>
-        /// <param name="excludes">The exclude globs.</param>
-        /// <param name="root">The repository root the relative paths are counted from.</param>
-        /// <param name="minimumSeverity">The lowest severity to keep.</param>
-        /// <param name="projectTimeout">How long one project may take to analyze.</param>
+        /// <param name="options">The run settings.</param>
         /// <param name="failures">Where a project that could not be analyzed goes.</param>
         /// <param name="cancellationToken">The token that stops the run.</param>
         /// <returns>The findings, sorted by rule, path, line and column.</returns>
         public static async Task<List<Finding>> RunAsync(
             IReadOnlyList<LoadedProject> projects,
             ImmutableArray<DiagnosticAnalyzer> analyzers,
-            IReadOnlyList<GlobPattern> excludes,
-            string root,
-            DiagnosticSeverity minimumSeverity,
-            TimeSpan projectTimeout,
+            AnalysisOptions options,
             List<string> failures,
             CancellationToken cancellationToken)
         {
@@ -52,11 +46,11 @@ namespace AnointedAutomation.Analyzers.Cli
                 cancellationToken.ThrowIfCancellationRequested();
                 using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                 {
-                    timeout.CancelAfter(projectTimeout);
+                    timeout.CancelAfter(options.projectTimeout);
                     try
                     {
                         findings.AddRange(
-                            await AnalyzeAsync(project, analyzers, excludes, root, minimumSeverity, timeout.Token)
+                            await AnalyzeAsync(project, analyzers, options, timeout.Token)
                                 .ConfigureAwait(false));
                     }
                     catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -113,17 +107,13 @@ namespace AnointedAutomation.Analyzers.Cli
         /// </summary>
         /// <param name="project">The project.</param>
         /// <param name="analyzers">The selected analyzers.</param>
-        /// <param name="excludes">The exclude globs.</param>
-        /// <param name="root">The repository root.</param>
-        /// <param name="minimumSeverity">The lowest severity to keep.</param>
+        /// <param name="options">The run settings.</param>
         /// <param name="cancellationToken">The token that stops the analysis.</param>
         /// <returns>The findings of the project.</returns>
         private static async Task<List<Finding>> AnalyzeAsync(
             LoadedProject project,
             ImmutableArray<DiagnosticAnalyzer> analyzers,
-            IReadOnlyList<GlobPattern> excludes,
-            string root,
-            DiagnosticSeverity minimumSeverity,
+            AnalysisOptions options,
             CancellationToken cancellationToken)
         {
             List<Finding> findings = new List<Finding>();
@@ -144,18 +134,18 @@ namespace AnointedAutomation.Analyzers.Cli
                 await withAnalyzers.GetAnalyzerDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
             foreach (Diagnostic diagnostic in diagnostics)
             {
-                Finding? finding = ToFinding(diagnostic, root, project.Options);
+                Finding? finding = ToFinding(diagnostic, options.Root, project.Options);
                 if (finding == null)
                 {
                     continue;
                 }
 
-                if (finding.severity < minimumSeverity)
+                if (finding.severity < options.minimumSeverity)
                 {
                     continue;
                 }
 
-                if (IsExcluded(finding.Path, excludes))
+                if (IsExcluded(finding.Path, options.Excludes))
                 {
                     continue;
                 }
