@@ -29,6 +29,7 @@ namespace AnointedAutomation.Cryptography.Tests
             ["Own/safety-number.json"] = "AnointedAutomation.Cryptography.Tests.IdentityVerificationTests",
             ["Own/voice-key.json"] = "AnointedAutomation.Cryptography.Tests.VoiceKeysTests",
             ["Wycheproof/aes_gcm_test.json"] = "AnointedAutomation.Cryptography.Tests.WycheproofTests",
+            ["Wycheproof/chacha20_poly1305_test.json"] = "AnointedAutomation.Cryptography.Tests.WycheproofPrimitiveTests",
             ["Wycheproof/ed25519_test.json"] = "AnointedAutomation.Cryptography.Tests.WycheproofTests",
             ["Wycheproof/hkdf_sha256_test.json"] = "AnointedAutomation.Cryptography.Tests.WycheproofTests",
             ["Wycheproof/pbkdf2_hmacsha256_test.json"] = "AnointedAutomation.Cryptography.Tests.WycheproofTests",

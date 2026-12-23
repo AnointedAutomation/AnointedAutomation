@@ -63,7 +63,7 @@
     "name": "AnointedAutomation.Cryptography",
     "status": "Unpublished pending security review #743",
     "readme": "dotnet/AnointedAutomation.Cryptography/README.md",
-    "notes": "ChannelKeyring.RunCleanupAsync(TimeSpan interval, CancellationToken cancellationToken) runs opt-in periodic pruning of in-memory keys. Hosts own cancellation and persistence."
+    "notes": "ChannelKeyring.RunCleanupAsync(TimeSpan interval, CancellationToken cancellationToken) runs opt-in periodic pruning of in-memory keys. Hosts own cancellation and persistence. Public primitives: ChaCha20, Poly1305, ChaChaPolyAead (RFC 8439 ChaCha20-Poly1305 AEAD) and CryptoBytes (hex, base64url, constant-time compare and zeroing helpers)."
   }],
   "packages": [
     {
