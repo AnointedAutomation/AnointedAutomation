@@ -1,6 +1,6 @@
 # Wycheproof test vectors
 
-The six `*_test.json` files in this folder are unmodified copies of the Project Wycheproof test vectors, downloaded once
+The original six `*_test.json` files in this folder are unmodified copies of the Project Wycheproof test vectors, downloaded once
 from the source repository and committed. Tests never fetch them at run time.
 
 - Source: https://github.com/C2SP/wycheproof
@@ -12,8 +12,13 @@ from the source repository and committed. Tests never fetch them at run time.
 - License: Apache License 2.0. The full license text is in `LICENSE-APACHE-2.0.txt` in this folder, as redistribution of
   these files requires.
 
-This notice covers only these six data files. The AnointedAutomation source code in this repository is MIT licensed, like
+This notice covers all seven data files below. The AnointedAutomation source code in this repository is MIT licensed, like
 the rest of the repository.
+
+The additional `chacha20_poly1305_test.json` is the unmodified Wycheproof file from the source repository above
+(https://github.com/C2SP/wycheproof), sharing the Apache 2.0 license. It is byte-for-byte identical to the upstream
+file at the same revision as the other six files (commit `c0cfeee0654850a5f407628a00381e6e685227cd`,
+folder `testvectors_v1/`).
 
 ## Verification policy
 
