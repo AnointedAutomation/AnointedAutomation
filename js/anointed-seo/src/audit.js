@@ -276,19 +276,30 @@ async function checkSite(ctx, options) {
   return sitemapXml;
 }
 
-function validateSiteOptions(name, options) {
-  if (options.resolveHost !== undefined && typeof options.resolveHost !== "function") {
-    throw new TypeError(`${name}() resolveHost must be a function.`);
-  }
+function checkMaxUrls(name, options) {
   const maxUrls = options.maxUrls === undefined ? DEFAULT_MAX_URLS : options.maxUrls;
   if (!Number.isInteger(maxUrls) || maxUrls < 0) {
     throw new RangeError(`${name}() maxUrls must be a whole number that is 0 or more.`);
   }
+  return maxUrls;
+}
+
+function checkConcurrency(name, options) {
   const concurrency = options.concurrency === undefined ? DEFAULT_CONCURRENCY : options.concurrency;
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) {
     throw new RangeError(`${name}() concurrency must be a whole number from 1 to 16.`);
   }
-  return { concurrency, maxUrls };
+  return concurrency;
+}
+
+function validateSiteOptions(name, options, concurrencyFirst) {
+  if (options.resolveHost !== undefined && typeof options.resolveHost !== "function") {
+    throw new TypeError(`${name}() resolveHost must be a function.`);
+  }
+  if (concurrencyFirst) {
+    return { concurrency: checkConcurrency(name, options), maxUrls: checkMaxUrls(name, options) };
+  }
+  return { maxUrls: checkMaxUrls(name, options), concurrency: checkConcurrency(name, options) };
 }
 
 function buildSettings(options, limits) {
@@ -304,11 +315,11 @@ function buildSettings(options, limits) {
   };
 }
 
-async function createContext(siteUrl, options, name, following) {
+async function createContext(siteUrl, options, name, following, concurrencyFirst) {
   if (!isAbsoluteHttpUrl(siteUrl)) {
     throw new TypeError(`${name}() needs an absolute http or https URL.`);
   }
-  const limits = validateSiteOptions(name, options);
+  const limits = validateSiteOptions(name, options, concurrencyFirst);
   const settings = buildSettings(options, limits);
   const paths = { ...AUDIT_DEFAULT_PATHS, ...(options.paths || {}) };
   const fetchImpl = options.fetch ?? (await createGuardedFetch(settings.resolveHost, settings.allowPrivateHosts));
@@ -729,15 +740,7 @@ export async function auditPages(siteUrl, options = {}) {
     throw new TypeError("auditPages() needs an absolute http or https URL.");
   }
   const pageOptions = validatePagesOptions(options);
-  const concurrency = options.concurrency === undefined ? DEFAULT_CONCURRENCY : options.concurrency;
-  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) {
-    throw new RangeError("auditPages() concurrency must be a whole number from 1 to 16.");
-  }
-  const maxUrls = options.maxUrls === undefined ? DEFAULT_MAX_URLS : options.maxUrls;
-  if (!Number.isInteger(maxUrls) || maxUrls < 0) {
-    throw new RangeError("auditPages() maxUrls must be a whole number that is 0 or more.");
-  }
-  const ctx = await createContext(siteUrl, options, "auditPages", true);
+  const ctx = await createContext(siteUrl, options, "auditPages", true, true);
   const getSitemap = (child) => getChildSitemap(ctx.fetchPage, child, ctx.settings);
 
   const sitemapXml = await checkSite(ctx, {
