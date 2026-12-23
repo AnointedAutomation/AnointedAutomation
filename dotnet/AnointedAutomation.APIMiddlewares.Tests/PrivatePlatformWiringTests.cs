@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 using Xunit;
 
 using static AnointedAutomation.APIMiddlewares.Tests.RepositoryPaths;
@@ -144,6 +145,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             }
             catch (OperationCanceledException ex)
             {
+                LogMessage.Warning("PrivatePlatformWiringTests: git ls-files timed out.", ex);
                 if (!process.HasExited)
                 {
                     process.Kill(true);

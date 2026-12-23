@@ -941,6 +941,13 @@ The aa-solution tool checks evaluated C# sources within and across projects on s
 - Tests: `AnointedAutomation.SolutionChecks.Tests`.
 - README.md: usage and reference.
 
+### 57. AnointedAutomation.Analyzers.Cli v1.0.0 (dotnet/AnointedAutomation.Analyzers.Cli/)
+The `anointed-analyze` dotnet tool (PackAsTool, ToolCommandName `anointed-analyze`). Runs the AnointedAutomation.Analyzers rules (AA0001 to AA0007) over any .sln, .slnx or .csproj locally, prints one summary line per rule, writes JSON and SARIF 2.1.0, and gates on new findings with a baseline. Nothing is sent anywhere and no analyzer package is added to the target.
+
+- Key types: `AnalyzerCli`, `AnalysisEngine`, `AnalyzeCommand`, `AnalyzerCatalog`, `MsBuildProjectLoader`, `ProjectOptionsProvider`, `Finding`, `Baseline`, `GlobPattern`, `SarifReport`, `JsonReport`, `IProjectLoader`
+- Tests: `AnointedAutomation.Analyzers.Cli.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

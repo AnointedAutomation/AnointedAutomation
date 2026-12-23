@@ -1282,6 +1282,20 @@ dotnet add package AnointedAutomation.Analyzers
 anointed_automation.sample_option = first;second
 ```
 
+### AnointedAutomation.Analyzers.Cli 1.0.0
+
+- Depends on: NuGet `Microsoft.CodeAnalysis.Workspaces.MSBuild`, `Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.Build.Locator` (and the MSBuild assemblies, compile only); AnointedAutomation `AnointedAutomation.Analyzers`
+- Namespaces: `AnointedAutomation.Analyzers.Cli`
+- Key types: `AnalyzerCli`, `AnalyzeCommand`, `AnalysisEngine`, `AnalyzerCatalog`, `MsBuildProjectLoader`, `ProjectOptionsProvider`, `Baseline`, `JsonReport`, `SarifReport`, `GlobPattern`, `Finding`
+- Notes: The `anointed-analyze` dotnet tool runs the AA rules over any solution or project on this machine without adding the analyzer package to it: it loads the target with `MSBuildWorkspace`, runs the analyzers the package ships (a project reference, so a new rule arrives without tool code), honors the repository `.editorconfig` (including `dotnet_diagnostic.*.severity` and `aa0001.allow_in_tests`), drops generated code and `--exclude` globs, and prints one summary line per rule plus the top 20 files. `--json` writes `[{ruleId, severity, path, line, column, message}]`, `--sarif` writes SARIF 2.1.0, `--write-baseline` records the current findings keyed by rule, path and message without line numbers, and `--baseline` reports and fails only on findings the file does not hold. Exit codes: 0 no (new) findings, 1 findings, 2 usage error, 3 no project loaded. It runs no workflow, deliberately: GitHub minutes cost money.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Analyzers.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers.Cli/README.md)
+- Target: net10.0.
+
+```bash
+dotnet tool install -g AnointedAutomation.Analyzers.Cli
+anointed-analyze ../MySolution.sln --baseline analyzers.baseline.json --sarif analyzers.sarif
+```
+
 ### AnointedAutomation.Reconciliation 1.0.1
 
 Match two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.
