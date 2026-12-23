@@ -13,7 +13,7 @@ const llmsJson = JSON.parse(readFileSync(fileURLToPath(new URL("../../../llms.js
 // Proves the npm manifest keeps the skeleton contract: the anointed-deliverability bin, no dependencies, the Node 20
 // floor and the test script the issue fixes.
 test("package.json keeps the skeleton contract", () => {
-  assert.equal(packageJson.bin["anointed-deliverability"], "./cli.js");
+  assert.equal(packageJson.bin["anointed-deliverability"], "cli.js");
   assert.equal(packageJson.dependencies, undefined);
   assert.equal(packageJson.engines.node, ">=20");
   assert.equal(packageJson.scripts.test, "node --test test/*.test.js");

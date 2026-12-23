@@ -6,7 +6,7 @@
   "main": "./src/index.js",
   "types": "./index.d.ts",
   "bin": {
-    "anointed-deliverability": "./cli.js"
+    "anointed-deliverability": "cli.js"
   },
   "exports": {
     ".": {
