@@ -41,7 +41,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
     /// </summary>
     public static class InterpretationParser
     {
-        private const string ConfidenceField = "confidence";
+        private const string ConfidenceFieldName = "confidence";
         private const string LanguageOwnerLabel = "prompt";
         private const string LanguageReplyKind = "Language";
 
@@ -351,16 +351,16 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
 
         private static double ReadConfidence(JsonElement root, string reply)
         {
-            JsonElement confidenceElement = root.GetProperty(ConfidenceField);
+            JsonElement confidenceElement = root.GetProperty(ConfidenceFieldName);
             if (confidenceElement.ValueKind != JsonValueKind.Number || !confidenceElement.TryGetDouble(out double confidence)
                 || !double.IsFinite(confidence))
             {
-                throw new InterpretationRejectedException(RejectionCode.InvalidNumber, ConfidenceField, reply);
+                throw new InterpretationRejectedException(RejectionCode.InvalidNumber, ConfidenceFieldName, reply);
             }
 
             if (confidence < 0.0 || confidence > 1.0)
             {
-                throw new InterpretationRejectedException(RejectionCode.OutOfRange, ConfidenceField, reply);
+                throw new InterpretationRejectedException(RejectionCode.OutOfRange, ConfidenceFieldName, reply);
             }
 
             return confidence;

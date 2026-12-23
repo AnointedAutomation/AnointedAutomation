@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
     /// </summary>
     public static class FreeTextAnswerParser
     {
-        private const string ConfidenceField = "confidence";
+        private const string FreeTextConfidenceField = "confidence";
         private const string PromptLabel = "prompt";
         private const string ReplyKind = "Free-text";
 
@@ -79,16 +79,16 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
                 string answer = RequireNonBlank(root, "answer", reply);
                 TruthValue verdict = InterpretationParser.ReadTruth(InterpretationParser.RequireString(root, "verdict", reply), "verdict", reply);
 
-                JsonElement confidenceElement = root.GetProperty(ConfidenceField);
+                JsonElement confidenceElement = root.GetProperty(FreeTextConfidenceField);
                 if (confidenceElement.ValueKind != JsonValueKind.Number || !confidenceElement.TryGetDouble(out double confidence)
                     || !double.IsFinite(confidence))
                 {
-                    throw new InterpretationRejectedException(RejectionCode.InvalidNumber, ConfidenceField, reply);
+                    throw new InterpretationRejectedException(RejectionCode.InvalidNumber, FreeTextConfidenceField, reply);
                 }
 
                 if (confidence < 0.0 || confidence > 1.0)
                 {
-                    throw new InterpretationRejectedException(RejectionCode.OutOfRange, ConfidenceField, reply);
+                    throw new InterpretationRejectedException(RejectionCode.OutOfRange, FreeTextConfidenceField, reply);
                 }
 
                 List<ScriptureReference> scripture = new List<ScriptureReference>();
