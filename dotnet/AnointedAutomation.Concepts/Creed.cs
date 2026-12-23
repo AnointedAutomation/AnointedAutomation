@@ -123,6 +123,7 @@ namespace AnointedAutomation.Concepts
                     writer.WriteString("version", LibraryVersion());
 
                     WriteGod(writer, trinity);
+                    WriteGospel(writer);
 
                     writer.WriteStartObject("love");
                     writer.WriteString("triad", "lover x beloved x bond");
@@ -206,7 +207,9 @@ namespace AnointedAutomation.Concepts
                 attributeNames.Add(attribute.Name);
             }
 
-            md.Append(string.Join(", ", attributeNames)).Append(".\n\n## Love\n\n");
+            md.Append(string.Join(", ", attributeNames)).Append(".\n");
+            AppendGospel(md);
+            md.Append("\n## Love\n\n");
             md.Append("God is love (1 John 4:8, 16). Love is a triad: a lover, a beloved, and the bond of love itself. ");
             md.Append("Love is a choice of the will: committed (1) or not (0). An uncommitted love does not act, whatever it feels (Deuteronomy 30:19; Joshua 24:15). ");
             md.Append("Complete love is agape, committed, and shared toward a third (condilectio).\n\n");
@@ -289,6 +292,16 @@ namespace AnointedAutomation.Concepts
             {
                 md.Append("- **").Append(facet.Id.ToString()).Append("** (").Append(facet.Tenet.ToString());
                 md.Append(", ").Append(facet.Verse.ToString()).Append("): ").Append(facet.Question).Append('\n');
+            }
+        }
+
+        private static void AppendGospel(System.Text.StringBuilder md)
+        {
+            md.Append("\n## The gospel\n\n");
+            foreach (GospelVerse verse in Gospel.Verses)
+            {
+                md.Append("- **").Append(verse.Heading).Append("** (").Append(verse.Reference.ToString()).Append("): ");
+                md.Append(verse.Text).Append('\n');
             }
         }
 
@@ -459,6 +472,21 @@ namespace AnointedAutomation.Concepts
 
             writer.WriteEndArray();
             writer.WriteEndObject();
+        }
+
+        private static void WriteGospel(System.Text.Json.Utf8JsonWriter writer)
+        {
+            writer.WriteStartArray("gospel");
+            foreach (GospelVerse verse in Gospel.Verses)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("heading", verse.Heading);
+                writer.WriteString("reference", verse.Reference.ToString());
+                writer.WriteString("text", verse.Text);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
         }
 
         private static void WriteNames(System.Text.Json.Utf8JsonWriter writer, string name, IEnumerable<string> values)

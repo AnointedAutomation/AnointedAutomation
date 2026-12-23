@@ -522,7 +522,7 @@ app.UseMiddleware<InvalidEndpointTrackerMiddleware>(trackerOptions); // InvalidE
 app.UseMiddleware<ApiKeyAuthMiddleware>("X-Api-Key", expectedKey, "/api");
 ```
 
-### AnointedAutomation.Concepts 5.0.0
+### AnointedAutomation.Concepts 5.1.0
 
 Use IBehaviorNode and IConcept, call both parsers statically, remove parser constructor arguments from reasoners and catch InterpretationRejectedException.
 
@@ -530,6 +530,7 @@ Theological concepts modeled as code, including a claim consistency engine. Mode
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.Logging
 - 5.0.0 requires named inputs for ConscienceResult (ConscienceEvidence), InterpretationEntry (InterpretationExchange) and VirtueEntry (VirtueTerms). Recompile callers and update constructor bindings.
+- 5.1.0 (additive) adds the gospel in Scripture's own words (KJV): `Gospel.Verses`, five `GospelVerse` values (`Heading`, `Reference`, `Text`: John 1:14, 1 Corinthians 15:3-4, Ephesians 2:8-9, Romans 10:9, John 14:6). `Creed.ToJson()` gains a `gospel` array after `god` and `Creed.ToPrompt()` a `## The gospel` section after `## God`.
 - Breaking in 3.0.0: logs only through AnointedAutomation.Logging (`LogMessage`); `InterpretationParser.Parse` is now static. Subscribe to `LogMessage.LogAdded` to route the rejection logs.
 - Breaking in 4.0.0: compiled with nullable reference types enabled; Love, Agape, SacrificialLove and SelfSeekingLove take and expose string? Lover and Beloved, Bond.Third and the LoveAction members are string?, BehaviorResult.Action is LoveAction? and Situation.Description is string?; IInterpretationStore.Find and FindByQuery return Task<InterpretationEntry?> (implementers must change their signatures) and HybridResult.Entry is nullable; CanonFacts.TryGetFact, TryGetConcept and TryGetAttribute and SinCatalog.TryGet use [NotNullWhen(true)] out T?; InterpretationRejectedException takes Exception? inner; new SinEntry.RequiredCategory. See the package CHANGELOG.md.
 - 4.1.0 adds the virtue catalog: `VirtueCatalog` holds 59 Scripture-referenced virtues (the nine fruits of the Spirit first, with Greek and Hebrew terms), each with a stable `VirtueId`, a `VirtueCategory` and typed Scripture references; `VirtueCatalog.Concept(VirtueId)` returns the existing `MoralConcept` (`VirtueId.Love` is the `Love` triad and points to `Love.Agape()`), `SinEntry.OpposingVirtues` maps each sin to its opposing virtues, and `Creed.ToJson()` / `Creed.ToPrompt()` export the catalog.
