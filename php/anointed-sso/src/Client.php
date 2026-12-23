@@ -206,7 +206,9 @@ final class Client
     public function handleCallback(array $query, ?string $cookieValue, ?string $redirectUri = null): SignInResult
     {
         $redirect = $this->resolveRedirectUri($redirectUri);
-        [$code, $flow] = $this->parseAndValidateCallbackParameters($query, $cookieValue);
+        $callback = $this->parseAndValidateCallbackParameters($query, $cookieValue);
+        $code = $callback['code'];
+        $flow = $callback['flow'];
 
         $raw = $this->postForm((string) $this->discover()['token_endpoint'], [
             'grant_type' => 'authorization_code',
@@ -231,7 +233,11 @@ final class Client
         return $flow;
     }
 
-    /** @param array $query @param string|null $cookieValue @return array{code: string, flow: array{state: string, nonce: string, verifier: string, createdAt: int, returnTo: ?string}} */
+    /**
+     * @param array<string, mixed> $query
+     * @param string|null $cookieValue
+     * @return array{code: string, flow: array{state: string, nonce: string, verifier: string, createdAt: int, returnTo: ?string}}
+     */
     private function parseAndValidateCallbackParameters(array $query, ?string $cookieValue): array
     {
         $flow = $this->requireFlow($cookieValue);
