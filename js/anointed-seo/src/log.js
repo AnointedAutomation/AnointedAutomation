@@ -9,69 +9,50 @@
 /** The prefix of every log line the kit writes. */
 export const LOG_PREFIX = "anointed-seo";
 
-/**
- * Writes one log line to the console at the given level.
- * @param {"warning"|"error"} level The level of the line.
- * @param {string} id The id of the call that failed, for example "crawl.createGuardedFetch".
- * @param {string} message What failed, in plain words.
- * @param {unknown} [cause] The caught value, when there is one.
- * @returns {void}
- */
-function consoleLogger(level, id, message, cause) {
-  const line = `${LOG_PREFIX} ${level} ${id}: ${message}`;
-  let text = line;
-  if (cause !== undefined) {
-    const detail = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
-    text = `${line} (${detail})`;
+/** Formats the caught value of one log line, or "" when there is none. */
+function formatCause(cause) {
+  if (cause === undefined) {
+    return "";
   }
-  if (level === "error") {
-    console.error(text);
-  } else {
-    console.warn(text);
-  }
-}
-
-let activeLogger = consoleLogger;
-
-/**
- * Routes the log lines of the kit to another sink, for example a file or the logger of the app.
- * @param {(level: "warning"|"error", id: string, message: string, cause: unknown) => void} logger The sink.
- * @returns {void}
- * @throws {TypeError} The logger is not a function.
- */
-export function setLogger(logger) {
-  if (typeof logger !== "function") {
-    throw new TypeError("A logger is a function (level, id, message, cause).");
-  }
-  activeLogger = logger;
+  const detail = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
+  return ` (${detail})`;
 }
 
 /**
- * Puts the default console logger back.
- * @returns {void}
+ * Builds the sink of one kit's log lines: the console writer and the calls the kit uses to write at Warning or
+ * higher. Every sink has its own active logger, so one kit never changes another kit's sink.
+ * @param {string} prefix The prefix of every log line, for example "anointed-seo".
+ * @returns {object} The sink: setLogger, resetLogger, logWarning and logError.
  */
-export function resetLogger() {
-  activeLogger = consoleLogger;
+export function createLogger(prefix) {
+  const writeConsole = (level, id, message, cause) => {
+    const text = `${prefix} ${level} ${id}: ${message}${formatCause(cause)}`;
+    if (level === "error") {
+      console.error(text);
+    } else {
+      console.warn(text);
+    }
+  };
+  let sink = writeConsole;
+  return {
+    setLogger(logger) {
+      if (typeof logger !== "function") {
+        throw new TypeError("A logger is a function (level, id, message, cause).");
+      }
+      sink = logger;
+    },
+    resetLogger() {
+      sink = writeConsole;
+    },
+    logWarning(id, message, cause) {
+      sink("warning", id, message, cause);
+    },
+    logError(id, message, cause) {
+      sink("error", id, message, cause);
+    },
+  };
 }
 
-/**
- * Logs a failure the kit recovers from, such as a page that did not answer or a link it skipped.
- * @param {string} id The id of the call that failed.
- * @param {string} message What failed.
- * @param {unknown} [cause] The caught value, when there is one.
- * @returns {void}
- */
-export function logWarning(id, message, cause) {
-  activeLogger("warning", id, message, cause);
-}
+const { setLogger, resetLogger, logWarning, logError } = createLogger(LOG_PREFIX);
 
-/**
- * Logs a failure that stops the call, before the kit rethrows it or returns a failure.
- * @param {string} id The id of the call that failed.
- * @param {string} message What failed.
- * @param {unknown} [cause] The caught value, when there is one.
- * @returns {void}
- */
-export function logError(id, message, cause) {
-  activeLogger("error", id, message, cause);
-}
+export { setLogger, resetLogger, logWarning, logError };

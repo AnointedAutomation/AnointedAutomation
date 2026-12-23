@@ -29,7 +29,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@anointedautomation/anointed-seo": "^1.0.0"
+    "@anointedautomation/anointed-seo": "^1.4.1"
   },
   "keywords": [
     "anointed-automation",

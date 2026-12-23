@@ -32,8 +32,18 @@ function rule(id, criteria, level, impact, help, helpUrl) {
 /** Turns a rule, a status and one element into a finding. */
 function finding(ruleValue, status, context, element, message) {
   const snippet = element.startTagSource.length > 0 ? element.startTagSource : `<${element.tagName}>`;
-  return new A11yFinding(ruleValue.id, status, ruleValue.impact, context.pageUrl, element.path, snippet, message,
-    element.line, element.column, A11ySource.Native);
+  return A11yFinding.fromOptions({
+    ruleId: ruleValue.id,
+    status,
+    impact: ruleValue.impact,
+    pageUrl: context.pageUrl,
+    path: element.path,
+    snippet,
+    message,
+    line: element.line,
+    column: element.column,
+    source: A11ySource.Native,
+  });
 }
 
 /** Tells whether an element or an ancestor is hidden from everyone. */
