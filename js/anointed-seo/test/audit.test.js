@@ -482,3 +482,15 @@ test("a body that cannot be read is reported with the error message", async () =
   assert.ok(finding);
   assert.match(finding.message, /stream reset/);
 });
+
+/** Proves auditSite checks maxUrls before concurrency, so the first invalid option wins and both stay distinct. */
+test("ValidationOrder_MaxUrlsBeforeConcurrency", async () => {
+  await assert.rejects(
+    () => audit("https://example.com/", { maxUrls: -1, concurrency: 0 }),
+    /maxUrls must be a whole number that is 0 or more/,
+  );
+  await assert.rejects(
+    () => audit("https://example.com/", { maxUrls: 50, concurrency: 0 }),
+    /concurrency must be a whole number from 1 to 16/,
+  );
+});

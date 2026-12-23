@@ -1,6 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
+import { SeoFinding, SeoReport, SeoSeverity, reportJson } from "./severity.js";
 import { canonicalizeUrl } from "./redirects.js";
 
 const TAG_PATTERN = /<\s*(meta|link)\b([^>]*)>/gi;
@@ -417,19 +417,7 @@ export function metaReportToJson(report) {
   if (!(report instanceof SeoReport)) {
     throw new TypeError("metaReportToJson() takes a SeoReport.");
   }
-  return JSON.stringify({
-    passed: report.passed,
-    score: report.score,
-    errors: report.errorCount,
-    warnings: report.warningCount,
-    info: report.infoCount,
-    findings: report.findings.map((finding) => ({
-      code: finding.code,
-      severity: finding.severity,
-      message: finding.message,
-      ...(finding.page ? { page: finding.page } : {}),
-    })),
-  });
+  return JSON.stringify(reportJson(report));
 }
 
 /**

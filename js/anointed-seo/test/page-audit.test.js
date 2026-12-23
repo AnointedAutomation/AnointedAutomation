@@ -435,3 +435,16 @@ test("auditSiteToText_Unchanged", async () => {
 
   assert.equal(result.toText(), expected);
 });
+
+/** Proves auditPages checks concurrency before maxUrls and still validates both, so the first invalid option wins. */
+test("ValidationOrder_ConcurrencyBeforeMaxUrls", async () => {
+  const list = { source: "list", urls: [`${ORIGIN}/`] };
+  await assert.rejects(
+    () => auditPages(`${ORIGIN}/`, { resolveHost: PUBLIC_RESOLVER, pages: list, concurrency: 0, maxUrls: -1 }),
+    /concurrency must be a whole number from 1 to 16/,
+  );
+  await assert.rejects(
+    () => auditPages(`${ORIGIN}/`, { resolveHost: PUBLIC_RESOLVER, pages: list, concurrency: 4, maxUrls: -1 }),
+    /maxUrls must be a whole number that is 0 or more/,
+  );
+});
