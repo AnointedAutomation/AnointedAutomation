@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { logError, logWarning, resetLogger, setLogger } from "../src/log.js";
+import { createLogger } from "../src/index.js";
 
 /** Proves the sink receives the level, id, message and cause of a warning and of an error. */
 test("setLogger_routesWarningAndError", () => {
@@ -21,6 +22,12 @@ test("setLogger_routesWarningAndError", () => {
 /** Proves a sink that is not a function is refused. */
 test("setLogger_rejectsNonFunction", () => {
   assert.throws(() => setLogger("console"), TypeError);
+});
+
+/** Proves the package root exports createLogger, as index.d.ts and llms.txt declare. */
+test("rootEntry_exportsCreateLogger", () => {
+  assert.equal(typeof createLogger, "function");
+  assert.equal(typeof createLogger("probe").logWarning, "function");
 });
 
 /** Proves resetLogger puts the console sink back, so the next warning reaches console.warn once. */

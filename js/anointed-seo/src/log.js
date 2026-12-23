@@ -9,12 +9,6 @@
 /** The prefix of every log line the kit writes. */
 export const LOG_PREFIX = "anointed-seo";
 
-/**
- * Builds the sink of one kit's log lines: the console writer and the calls the kit uses to write at Warning or
- * higher. Every sink has its own active logger, so one kit never changes another kit's sink.
- * @param {string} prefix The prefix of every log line, for example "anointed-seo".
- * @returns {object} The sink: setLogger, resetLogger, logWarning and logError.
- */
 /** Formats the caught value of one log line, or "" when there is none. */
 function formatCause(cause) {
   if (cause === undefined) {
@@ -24,6 +18,12 @@ function formatCause(cause) {
   return ` (${detail})`;
 }
 
+/**
+ * Builds the sink of one kit's log lines: the console writer and the calls the kit uses to write at Warning or
+ * higher. Every sink has its own active logger, so one kit never changes another kit's sink.
+ * @param {string} prefix The prefix of every log line, for example "anointed-seo".
+ * @returns {object} The sink: setLogger, resetLogger, logWarning and logError.
+ */
 export function createLogger(prefix) {
   const writeConsole = (level, id, message, cause) => {
     const text = `${prefix} ${level} ${id}: ${message}${formatCause(cause)}`;
