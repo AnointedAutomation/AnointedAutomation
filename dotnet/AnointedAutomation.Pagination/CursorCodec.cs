@@ -28,6 +28,11 @@ namespace AnointedAutomation.Pagination
             where TSortKey : IComparable<TSortKey>
             where TId : IComparable<TId>
         {
+            if (expectedDirection == SortDirection.None)
+            {
+                throw new ArgumentOutOfRangeException(nameof(expectedDirection), expectedDirection, "The expected cursor direction must not be None.");
+            }
+
             if (token == null)
             {
                 throw new ArgumentNullException(nameof(token), "The cursor token must not be null.");

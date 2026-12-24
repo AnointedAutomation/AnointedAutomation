@@ -40,6 +40,19 @@ namespace AnointedAutomation.Pagination.Tests
         }
 
         /// <summary>
+        /// Proves that decoding with SortDirection.None as the expected direction is refused at once and names the parameter.
+        /// </summary>
+        [Fact]
+        public void Decode_NoneExpectedDirection_Throws()
+        {
+            KeysetCursor<int, int> original = new KeysetCursor<int, int>(sortKey: 1, id: 2, direction: SortDirection.Ascending);
+            string token = CursorCodec.Encode(original);
+            ArgumentOutOfRangeException error = Assert.Throws<ArgumentOutOfRangeException>(
+                () => CursorCodec.Decode<int, int>(token, SortDirection.None));
+            Assert.Equal("expectedDirection", error.ParamName);
+        }
+
+        /// <summary>
         /// Proves that a token that is not base64url throws CursorFormatException.
         /// </summary>
         [Fact]

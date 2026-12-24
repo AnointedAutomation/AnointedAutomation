@@ -25,6 +25,11 @@ namespace AnointedAutomation.Pagination
         /// <exception cref="ArgumentNullException"><paramref name="sortKey"/> or <paramref name="id"/> is null.</exception>
         public KeysetCursor(TSortKey sortKey, TId id, SortDirection direction)
         {
+            if (direction == SortDirection.None)
+            {
+                throw new ArgumentOutOfRangeException(nameof(direction), direction, "The cursor direction must not be None.");
+            }
+
             if (object.ReferenceEquals(sortKey, null))
             {
                 throw new ArgumentNullException(nameof(sortKey), "The cursor sort key must not be null.");

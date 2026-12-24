@@ -76,7 +76,7 @@ Namespace: `AnointedAutomation.Pagination`.
 
 | Type | Kind | Purpose |
 |---|---|---|
-| `SortDirection` | enum | `Ascending = 0`, `Descending = 1`. Shared with `AnointedAutomation.Enums`. |
+| `SortDirection` | enum | `None = 0`, `Ascending = 1`, `Descending = 2`; `None` is rejected wherever a direction is read. Shared with `AnointedAutomation.Enums`. |
 | `OffsetPageRequest` | sealed class | `pageNumber` (1-based, >= 1), `pageSize` (1..maxPageSize), `maxPageSize` (>= 1); computes `Offset` as `(long)(pageNumber - 1) * pageSize` with no overflow; `Limit` equals `PageSize`. |
 | `OffsetPage<T>` | sealed class | `Create(request, items, totalItems)` validates and builds a page; `Items`, `PageNumber`, `PageSize`, `TotalItems`, `TotalPages`, `HasNextPage`, `HasPreviousPage`. |
 | `KeysetCursor<TSortKey, TId>` | sealed class | A boundary of `(sort key, id, direction)`; `TSortKey : IComparable<TSortKey>`, `TId : IComparable<TId>`. |

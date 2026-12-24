@@ -69,6 +69,11 @@ namespace AnointedAutomation.Pagination
             where TSortKey : IComparable<TSortKey>
             where TId : IComparable<TId>
         {
+            if (direction == SortDirection.None)
+            {
+                throw new ArgumentOutOfRangeException(nameof(direction), direction, "The sort direction must not be None.");
+            }
+
             ValidatePageArguments(orderedSource, sortKey, id, pageSize);
 
             List<T> items = new List<T>();

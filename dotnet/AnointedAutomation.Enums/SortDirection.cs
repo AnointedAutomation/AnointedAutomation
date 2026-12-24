@@ -8,12 +8,16 @@ namespace AnointedAutomation.Enums
     public enum SortDirection
     {
         /// <summary>
+        /// No sort direction has been determined; not a valid page or cursor direction.
+        /// </summary>
+        None = 0,
+        /// <summary>
         /// Records are sorted from lowest to highest sort key.
         /// </summary>
-        Ascending = 0,
+        Ascending = 1,
         /// <summary>
         /// Records are sorted from highest to lowest sort key.
         /// </summary>
-        Descending = 1
+        Descending = 2
     }
 }

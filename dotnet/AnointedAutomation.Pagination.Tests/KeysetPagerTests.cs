@@ -64,6 +64,24 @@ namespace AnointedAutomation.Pagination.Tests
         }
 
         /// <summary>
+        /// Proves that a page request with SortDirection.None is refused at once and names the parameter.
+        /// </summary>
+        [Fact]
+        public void Page_NoneDirection_Throws()
+        {
+            List<Record> source = new List<Record> { new Record(1, 1) };
+            ArgumentOutOfRangeException error = Assert.Throws<ArgumentOutOfRangeException>(
+                () => KeysetPager.Page(
+                    orderedSource: source,
+                    sortKey: record => record.Key,
+                    id: record => record.Id,
+                    after: null,
+                    pageSize: 10,
+                    direction: SortDirection.None));
+            Assert.Equal("direction", error.ParamName);
+        }
+
+        /// <summary>
         /// Proves that an out-of-order source throws InvalidOperationException.
         /// </summary>
         [Fact]
