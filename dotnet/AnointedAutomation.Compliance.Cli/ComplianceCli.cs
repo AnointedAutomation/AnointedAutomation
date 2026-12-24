@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using AnointedAutomation.Compliance;
 using AnointedAutomation.Logging;
+using AnointedAutomation.Utility.CommandLine;
+using static AnointedAutomation.Utility.CommandLine.ExitCodes;
 
 namespace AnointedAutomation.Compliance.Cli
 {
@@ -15,19 +17,9 @@ namespace AnointedAutomation.Compliance.Cli
     internal static class ComplianceCli
     {
         /// <summary>
-        /// The exit code of a run that met its failure rule.
-        /// </summary>
-        public const int FindingsExitCode = 1;
-
-        /// <summary>
         /// The version the tool reports in every run.
         /// </summary>
-        public const string ToolVersion = "1.0.0";
-
-        /// <summary>
-        /// The exit code of a usage error.
-        /// </summary>
-        public const int UsageExitCode = 2;
+        public const string ComplianceToolVersion = "1.0.0";
 
         /// <summary>
         /// Runs the command.
@@ -52,13 +44,13 @@ namespace AnointedAutomation.Compliance.Cli
             {
                 error.WriteLine(usageError);
                 error.WriteLine(Usage());
-                return UsageExitCode;
+                return UsageError;
             }
 
             if (!Directory.Exists(command.Path))
             {
                 error.WriteLine("The audit path does not exist: " + command.Path);
-                return UsageExitCode;
+                return UsageError;
             }
 
             return Execute(command, output, error);
@@ -77,13 +69,13 @@ namespace AnointedAutomation.Compliance.Cli
             switch (command.Framework)
             {
                 case ComplianceFramework.Soc2:
-                    return Soc2Auditor.Audit(context, ToolVersion);
+                    return Soc2Auditor.Audit(context, ComplianceToolVersion);
                 case ComplianceFramework.Iso27001:
-                    return Iso27001Auditor.Audit(context, ToolVersion);
+                    return Iso27001Auditor.Audit(context, ComplianceToolVersion);
                 case ComplianceFramework.Hipaa:
-                    return HipaaAuditor.Audit(context, ToolVersion);
+                    return HipaaAuditor.Audit(context, ComplianceToolVersion);
                 case ComplianceFramework.Gdpr:
-                    return GdprAuditor.Audit(context, ToolVersion);
+                    return GdprAuditor.Audit(context, ComplianceToolVersion);
                 default:
                     throw new InvalidOperationException("The framework " + command.Framework + " is not supported.");
             }
@@ -98,7 +90,7 @@ namespace AnointedAutomation.Compliance.Cli
                 "ComplianceCli.Run: the " + command.Framework + " audit of '" + command.Path + "' did not complete.",
                 ex);
             error.WriteLine("The audit did not complete: " + ex.Message);
-            return UsageExitCode;
+            return UsageError;
         }
 
         /// <summary>
@@ -108,7 +100,7 @@ namespace AnointedAutomation.Compliance.Cli
         {
             LogMessage.Error("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' could not be read.", ex);
             error.WriteLine("The baseline could not be read: " + ex.Message);
-            return UsageExitCode;
+            return UsageError;
         }
 
         private static int Execute(ComplianceCommand command, TextWriter output, TextWriter error)
@@ -163,7 +155,7 @@ namespace AnointedAutomation.Compliance.Cli
                 {
                     LogMessage.Warning("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' does not exist.");
                     error.WriteLine("The baseline file does not exist: " + command.BaselinePath + ". Check the --baseline path, or create it with --update-baseline.");
-                    return UsageExitCode;
+                    return UsageError;
                 }
 
                 try
@@ -218,7 +210,7 @@ namespace AnointedAutomation.Compliance.Cli
                 : new List<ControlResult>(run.Controls.FindAll(control => control.status == ControlStatus.Fail));
 
             WriteSummary(output, run, failures, command.FailOn);
-            return command.FailOn == FailOn.None || failures.Count == 0 ? 0 : FindingsExitCode;
+            return command.FailOn == FailOn.None || failures.Count == 0 ? 0 : Failed;
         }
 
         /// <summary>
@@ -250,24 +242,24 @@ namespace AnointedAutomation.Compliance.Cli
                     + command.BaselinePath + "').",
                 ex);
             error.WriteLine("A report or baseline file could not be written: " + ex.Message);
-            return UsageExitCode;
+            return UsageError;
         }
 
         private static ComplianceBaseline WriteOutputs(ComplianceCommand command, ComplianceRun run, ComplianceBaseline baseline)
         {
             if (command.JsonPath != null)
             {
-                WriteReport(command.JsonPath, ComplianceJson.Serialize(run));
+                OutputFile.Write(command.JsonPath, ComplianceJson.Serialize(run));
             }
 
             if (command.SarifPath != null)
             {
-                WriteReport(command.SarifPath, SarifExport.ToSarif(run));
+                OutputFile.Write(command.SarifPath, SarifExport.ToSarif(run));
             }
 
             if (command.SoaPath != null)
             {
-                WriteReport(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run).ToMarkdown());
+                OutputFile.Write(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run).ToMarkdown());
             }
 
             if (command.UpdateBaseline && command.BaselinePath != null)
@@ -275,22 +267,6 @@ namespace AnointedAutomation.Compliance.Cli
                 baseline = ComplianceBaseline.Write(command.BaselinePath, run);
             }
             return baseline;
-        }
-
-        /// <summary>
-        /// Writes a report file, creating its directory.
-        /// </summary>
-        /// <param name="path">The file to write.</param>
-        /// <param name="text">The contents.</param>
-        private static void WriteReport(string path, string text)
-        {
-            string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            File.WriteAllText(path, text);
         }
 
         /// <summary>

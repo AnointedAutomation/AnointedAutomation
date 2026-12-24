@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using static AnointedAutomation.Utility.Reports.ReportFormats;
 
 namespace AnointedAutomation.Compliance
 {
@@ -20,8 +21,6 @@ namespace AnointedAutomation.Compliance
         /// The driver name reported in the log.
         /// </summary>
         private const string DriverName = "AnointedAutomation.Compliance";
-
-        private const string SarifVersion = "2.1.0";
 
         /// <summary>
         /// The information address reported in the log.

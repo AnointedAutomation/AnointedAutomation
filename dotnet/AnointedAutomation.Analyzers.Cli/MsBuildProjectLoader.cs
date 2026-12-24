@@ -21,7 +21,7 @@ namespace AnointedAutomation.Analyzers.Cli
     /// </summary>
     internal sealed class MsBuildProjectLoader : IProjectLoader
     {
-        private const string CouldNotBeLoadedSuffix = "' could not be loaded.";
+        internal const string CouldNotBeLoadedSuffix = "' could not be loaded.";
         private const string ProjectLogPrefix = "anointed-analyze: the project '";
         private static readonly object LocatorLock = new object();
         private static bool locatorRegistered;

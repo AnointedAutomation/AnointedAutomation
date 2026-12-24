@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Microsoft.CodeAnalysis;
+using static AnointedAutomation.Utility.Reports.ReportFormats;
 
 namespace AnointedAutomation.Analyzers.Cli
 {
@@ -15,11 +16,6 @@ namespace AnointedAutomation.Analyzers.Cli
     internal static class SarifReport
     {
         private const string DriverName = "AnointedAutomation.Analyzers.Cli";
-
-        /// <summary>
-        /// The SARIF version this writer produces.
-        /// </summary>
-        public const string SarifVersion = "2.1.0";
 
         private static readonly Uri InformationUri = new UriBuilder(Uri.UriSchemeHttps, "github.com")
         {

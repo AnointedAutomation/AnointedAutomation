@@ -4,6 +4,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
+using static AnointedAutomation.Utility.CommandLine.ExitCodes;
 
 namespace AnointedAutomation.Analyzers.Cli
 {
@@ -36,7 +37,7 @@ namespace AnointedAutomation.Analyzers.Cli
                 {
                     LogMessage.Warning("anointed-analyze: the run was cancelled.", ex);
                     await Console.Error.WriteLineAsync("Cancelled.").ConfigureAwait(false);
-                    return AnalyzerCli.FindingsExitCode;
+                    return Failed;
                 }
                 finally
                 {

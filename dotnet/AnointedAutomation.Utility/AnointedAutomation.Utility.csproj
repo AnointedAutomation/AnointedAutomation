@@ -16,7 +16,11 @@
     <ProjectReference Include="../AnointedAutomation.Logging/AnointedAutomation.Logging.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AnointedAutomation.Analyzers.Cli" />
+    <InternalsVisibleTo Include="AnointedAutomation.Compliance" />
+    <InternalsVisibleTo Include="AnointedAutomation.Compliance.Cli" />
     <InternalsVisibleTo Include="AnointedAutomation.Forms" />
     <InternalsVisibleTo Include="AnointedAutomation.GrantKit" />
+    <InternalsVisibleTo Include="AnointedAutomation.Utility.Tests" />
   </ItemGroup>
 </Project>
