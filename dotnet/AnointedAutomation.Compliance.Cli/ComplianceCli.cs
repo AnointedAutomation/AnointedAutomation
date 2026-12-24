@@ -210,7 +210,7 @@ namespace AnointedAutomation.Compliance.Cli
                 : new List<ControlResult>(run.Controls.FindAll(control => control.status == ControlStatus.Fail));
 
             WriteSummary(output, run, failures, command.FailOn);
-            return command.FailOn == FailOn.None || failures.Count == 0 ? 0 : Failed;
+            return command.FailOn == FailOn.None || failures.Count == 0 ? Passed : Failed;
         }
 
         /// <summary>
