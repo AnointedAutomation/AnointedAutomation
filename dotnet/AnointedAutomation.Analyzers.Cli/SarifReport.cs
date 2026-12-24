@@ -19,7 +19,7 @@ namespace AnointedAutomation.Analyzers.Cli
         /// <summary>
         /// The SARIF version this writer produces.
         /// </summary>
-        public const string SarifVersion = "2.1.0";
+        public const string SarifSchemaVersion = "2.1.0";
 
         private static readonly Uri InformationUri = new UriBuilder(Uri.UriSchemeHttps, "github.com")
         {
@@ -28,7 +28,7 @@ namespace AnointedAutomation.Analyzers.Cli
 
         private static readonly Uri SchemaUrl = new UriBuilder(Uri.UriSchemeHttps, "json.schemastore.org")
         {
-            Path = "sarif-" + SarifVersion + ".json"
+            Path = "sarif-" + SarifSchemaVersion + ".json"
         }.Uri;
 
         /// <summary>
@@ -46,7 +46,7 @@ namespace AnointedAutomation.Analyzers.Cli
                 {
                     json.WriteStartObject();
                     json.WriteString("$schema", SchemaUrl.AbsoluteUri);
-                    json.WriteString("version", SarifVersion);
+                    json.WriteString("version", SarifSchemaVersion);
                     json.WriteStartArray("runs");
                     json.WriteStartObject();
                     WriteDriver(json, rules, toolVersion);

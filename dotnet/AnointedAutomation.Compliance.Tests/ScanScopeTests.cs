@@ -100,7 +100,7 @@ namespace AnointedAutomation.Compliance.Tests
                 new StringWriter(),
                 error);
 
-            Assert.Equal(ComplianceCli.UsageExitCode, exitCode);
+            Assert.Equal(ComplianceCli.CliUsageExitCode, exitCode);
             Assert.Contains("--max-files", error.ToString(), StringComparison.Ordinal);
         }
 
