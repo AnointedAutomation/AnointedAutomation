@@ -113,26 +113,24 @@ namespace AnointedAutomation.A11yAudit.Html
         {
             // One pass over the children: removing one at a time is quadratic on a page with many top-level elements.
             List<HtmlElement> children = new List<HtmlElement>(_root.Children);
-            List<HtmlElement> kept = new List<HtmlElement>(children.Count);
             List<HtmlElement> moved = new List<HtmlElement>();
+            HashSet<HtmlElement> movedSet = new HashSet<HtmlElement>();
             for (int i = 0; i < children.Count; i++)
             {
                 HtmlElement child = children[i];
                 bool isHead = HeadTags.Contains(child.TagName);
-                bool moves = !ReferenceEquals(child, target)
-                    && !string.Equals(child.TagName, "head", StringComparison.Ordinal)
-                    && (headOnly ? isHead : !isHead);
-                if (moves)
+                if (ReferenceEquals(child, target)
+                    || string.Equals(child.TagName, "head", StringComparison.Ordinal)
+                    || (headOnly ? !isHead : isHead))
                 {
-                    moved.Add(child);
+                    continue;
                 }
-                else
-                {
-                    kept.Add(child);
-                }
+
+                moved.Add(child);
+                movedSet.Add(child);
             }
 
-            _root.ReplaceChildren(kept);
+            _root.RemoveChildren(movedSet.Contains);
             for (int i = 0; i < moved.Count; i++)
             {
                 moved[i].Parent = target;
