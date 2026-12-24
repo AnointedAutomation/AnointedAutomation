@@ -236,6 +236,39 @@ function findRule(ruleId) {
   return null;
 }
 
+/** Returns the cannot-read text for a page, or null when the page was read fully. */
+function pageCannotReadText(page) {
+  if (page.failure !== null) {
+    return `We could not read this page. ${page.url}`;
+  }
+  if (page.truncated) {
+    return `Part of this page was too long to read. ${page.url}`;
+  }
+  return null;
+}
+
+/** Returns the skipped-by-cap sentence, or null when nothing was skipped. */
+function skippedByCapText(count) {
+  if (count === 1) {
+    return "We did not check 1 page because the site is large.";
+  }
+  if (count > 1) {
+    return `We did not check ${count} pages because the site is large.`;
+  }
+  return null;
+}
+
+/** Returns the skipped-by-robots sentence, or null when nothing was skipped. */
+function skippedByRobotsText(count) {
+  if (count === 1) {
+    return "We did not check 1 page because the robot rule file says no.";
+  }
+  if (count > 1) {
+    return `We did not check ${count} pages because the robot rule file says no.`;
+  }
+  return null;
+}
+
 /** Builds what the tool cannot check: the needs-review groups, the pages it could not read, and the fixed sentences. */
 function cannotCheck(site) {
   const items = [];
@@ -251,23 +284,19 @@ function cannotCheck(site) {
   }
 
   for (const page of site.pages) {
-    if (page.failure !== null) {
-      items.push(Object.freeze({ text: `We could not read this page. ${page.url}` }));
-    } else if (page.truncated) {
-      items.push(Object.freeze({ text: `Part of this page was too long to read. ${page.url}` }));
+    const text = pageCannotReadText(page);
+    if (text !== null) {
+      items.push(Object.freeze({ text }));
     }
   }
 
-  if (site.pagesSkippedByCap === 1) {
-    items.push(Object.freeze({ text: "We did not check 1 page because the site is large." }));
-  } else if (site.pagesSkippedByCap > 1) {
-    items.push(Object.freeze({ text: `We did not check ${site.pagesSkippedByCap} pages because the site is large.` }));
+  const capText = skippedByCapText(site.pagesSkippedByCap);
+  if (capText !== null) {
+    items.push(Object.freeze({ text: capText }));
   }
-
-  if (site.pagesSkippedByRobots === 1) {
-    items.push(Object.freeze({ text: "We did not check 1 page because the robot rule file says no." }));
-  } else if (site.pagesSkippedByRobots > 1) {
-    items.push(Object.freeze({ text: `We did not check ${site.pagesSkippedByRobots} pages because the robot rule file says no.` }));
+  const robotsText = skippedByRobotsText(site.pagesSkippedByRobots);
+  if (robotsText !== null) {
+    items.push(Object.freeze({ text: robotsText }));
   }
 
   for (const sentence of [
