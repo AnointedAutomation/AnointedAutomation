@@ -102,7 +102,7 @@ def _listed_origin(matchers: List[_Matcher], *, scheme: str, host: str, port: Op
     return False
 
 
-def _parse_absolute_return_to(value: object) -> Optional[Tuple[str, str, Optional[int]]]:
+def _parse_absolute_return_to(value: object) -> Optional[Tuple[str, str, str, Optional[int]]]:
     if not isinstance(value, str) or len(value) > MAX_RETURN_TO_LENGTH or _UNSAFE.search(value):
         return None
     if not _ABSOLUTE.match(value):
@@ -118,7 +118,7 @@ def _parse_absolute_return_to(value: object) -> Optional[Tuple[str, str, Optiona
     scheme = parts.scheme.lower()
     if scheme != "https" and not (scheme == "http" and is_loopback_host(host)):
         return None
-    return scheme, host, port
+    return value, scheme, host, port
 
 
 def create_return_to_validator(
@@ -136,13 +136,13 @@ def create_return_to_validator(
         if relative is not None or not absolute_allowed:
             return relative
         parsed = _parse_absolute_return_to(value)
-        if parsed is None or not isinstance(value, str):
+        if parsed is None:
             return None
-        scheme, host, port = parsed
+        url, scheme, host, port = parsed
         if _listed_origin(matchers, scheme=scheme, host=host, port=port):
-            return value
-        if is_allowed_return_to is not None and is_allowed_return_to(value) is True:
-            return value
+            return url
+        if is_allowed_return_to is not None and is_allowed_return_to(url) is True:
+            return url
         return None
 
     return validate

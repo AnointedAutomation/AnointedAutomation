@@ -8,6 +8,7 @@ signs your users out.
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 import threading
@@ -107,7 +108,7 @@ def _parse_machine_token(body: str) -> Tuple[str, float]:
     return token, _parse_expires_at(expires)
 
 
-def _require_non_empty(value: Any, name: str, message: str) -> str:
+def _require_non_empty(value: Any, message: str) -> str:
     if not isinstance(value, str) or value.strip() == "":
         raise AnointedSsoError("config", message)
     return value
@@ -137,7 +138,12 @@ def _session_timing(options: Dict[str, Any]) -> Tuple[float, float, float]:
 
 
 class SessionStatusClient:
-    """Fail-open session status checks with a cached machine token and cached answers."""
+    """Fail-open session status checks with a cached machine token and cached answers.
+
+    All options are keyword-only. ``timeout_seconds`` (default 3), ``answer_cache_seconds``
+    (default 300) and ``token_refresh_margin_seconds`` (default 60) configure the request
+    timeout, answer cache lifetime and machine-token refresh margin.
+    """
 
     def __init__(
         self,
@@ -149,8 +155,8 @@ class SessionStatusClient:
         now: Optional[Callable[[], float]] = None,
         **timing: Any,
     ) -> None:
-        self._api_key = _require_non_empty(api_key, "api_key", "api_key is required. Read it from your server's secret store.")
-        self._app_name = _require_non_empty(app_name, "app_name", "app_name is required")
+        self._api_key = _require_non_empty(api_key, "api_key is required. Read it from your server's secret store.")
+        self._app_name = _require_non_empty(app_name, "app_name is required")
         self._base_url = _require_https_base_url(base_url)
         self._timeout, self._cache_seconds, self._margin = _session_timing(timing)
         self._http: HttpTransport = urllib_transport if http is None else http
@@ -235,3 +241,18 @@ class SessionStatusClient:
             self._token = token
             self._token_refresh_at = expires_at - self._margin
             return token
+
+
+SessionStatusClient.__init__.__signature__ = inspect.Signature(
+    parameters=[
+        inspect.Parameter("self", inspect.Parameter.POSITIONAL_OR_KEYWORD),
+        inspect.Parameter("api_key", inspect.Parameter.KEYWORD_ONLY, annotation=str),
+        inspect.Parameter("app_name", inspect.Parameter.KEYWORD_ONLY, annotation=str),
+        inspect.Parameter("base_url", inspect.Parameter.KEYWORD_ONLY, default=ANOINTED_ISSUER, annotation=str),
+        inspect.Parameter("timeout_seconds", inspect.Parameter.KEYWORD_ONLY, default=3, annotation=float),
+        inspect.Parameter("answer_cache_seconds", inspect.Parameter.KEYWORD_ONLY, default=300, annotation=float),
+        inspect.Parameter("token_refresh_margin_seconds", inspect.Parameter.KEYWORD_ONLY, default=60, annotation=float),
+        inspect.Parameter("http", inspect.Parameter.KEYWORD_ONLY, default=None, annotation=Optional[HttpTransport]),
+        inspect.Parameter("now", inspect.Parameter.KEYWORD_ONLY, default=None, annotation=Optional[Callable[[], float]]),
+    ]
+)
