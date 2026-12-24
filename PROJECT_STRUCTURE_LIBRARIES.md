@@ -925,37 +925,43 @@ Evaluate typed rule expressions against a supplied fact set with three-valued lo
 Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.
 
 - Tests: `AnointedAutomation.Reporting.Tests`.
+
+### 55. AnointedAutomation.Diffing v1.0.0 (`dotnet/AnointedAutomation.Diffing/`)
+Structured differences for text, JSON and plain .NET objects: line changes with positions, JSON Pointer paths that distinguish a missing key from null, ordered or keyed arrays, and cycle-safe object comparison.
+
+- Key types: `TextDiffer`, `NewlineMode`, `LineChange`, `JsonDiffer`, `JsonDiffOptions`, `JsonChange`, `ObjectDiffer`, `ChangeKind`
+- Tests: `AnointedAutomation.Diffing.Tests`.
 - README.md: usage and reference.
 
-### 55. AnointedAutomation.Pagination v1.0.0 (`dotnet/AnointedAutomation.Pagination/`)
+### 56. AnointedAutomation.Pagination v1.0.0 (`dotnet/AnointedAutomation.Pagination/`)
 Validated offset page requests and results, and keyset pagination by sort key plus a unique tie-breaker, with versioned round-trippable cursor tokens.
 
 - Key types: `OffsetPageRequest`, `OffsetPage<T>`, `KeysetCursor<TSortKey, TId>`, `KeysetPage<T, TSortKey, TId>`, `KeysetPager`, `CursorCodec`, `CursorFormatException`
 - Tests: `AnointedAutomation.Pagination.Tests`.
 - README.md: usage and reference.
 
-### 56. AnointedAutomation.Forms v1.0.0 (`dotnet/AnointedAutomation.Forms/`)
+### 57. AnointedAutomation.Forms v1.0.0 (`dotnet/AnointedAutomation.Forms/`)
 Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.
 
 - Key types: `FormSchema`, `FormField`, `FormValidator`, `FormValidationResult`, `FieldError`, `FormErrorCodes`, `FieldKind`, `FormSchemaException`
 - Tests: `AnointedAutomation.Forms.Tests`.
 - README.md: usage and reference.
 
-### 56. AnointedAutomation.SolutionChecks v1.0.0 (`dotnet/AnointedAutomation.SolutionChecks/`)
+### 58. AnointedAutomation.SolutionChecks v1.0.0 (`dotnet/AnointedAutomation.SolutionChecks/`)
 The aa-solution tool checks evaluated C# sources within and across projects on solution Build and Rebuild. GitHub Actions runs AA0020 on pushes, pull requests and merge groups. Every detected duplicate fails the check. Individual project builds can bypass solution targets.
 
 - Key types: `Program`, `Scanner`
 - Tests: `AnointedAutomation.SolutionChecks.Tests`.
 - README.md: usage and reference.
 
-### 57. AnointedAutomation.Analyzers.Cli v1.0.0 (dotnet/AnointedAutomation.Analyzers.Cli/)
+### 59. AnointedAutomation.Analyzers.Cli v1.0.0 (dotnet/AnointedAutomation.Analyzers.Cli/)
 The `anointed-analyze` dotnet tool (PackAsTool, ToolCommandName `anointed-analyze`). Runs the AnointedAutomation.Analyzers rules (AA0001 to AA0007) over any .sln, .slnx or .csproj locally, prints one summary line per rule, writes JSON and SARIF 2.1.0, and gates on new findings with a baseline. Nothing is sent anywhere and no analyzer package is added to the target.
 
 - Key types: `AnalyzerCli`, `AnalysisEngine`, `AnalyzeCommand`, `AnalyzerCatalog`, `MsBuildProjectLoader`, `ProjectOptionsProvider`, `Finding`, `Baseline`, `GlobPattern`, `SarifReport`, `JsonReport`, `IProjectLoader`
 - Tests: `AnointedAutomation.Analyzers.Cli.Tests`.
 - README.md: usage and reference.
 
-### 58. AnointedAutomation.Conscience.Cli v1.0.0 (`dotnet/AnointedAutomation.Conscience.Cli/`)
+### 60. AnointedAutomation.Conscience.Cli v1.0.0 (`dotnet/AnointedAutomation.Conscience.Cli/`)
 A dotnet tool (`conscience`) that checks a proposed agent action against the conscience (love God, love neighbor) via `check`, `claude-hook`, `mcp` and `serve` commands, with a JSON Lines judgment store and a function-calling adapter.
 
 - Key types: `ConscienceCli`, `ConscienceHost`, `ConscienceConfig`, `JsonLinesJudgmentStore`, `McpServer`, `HttpEndpoint`, `ClaudeCodeHook`

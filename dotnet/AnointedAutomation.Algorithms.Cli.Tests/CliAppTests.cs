@@ -15,6 +15,32 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
     {
 
         /// <summary>
+        /// Proves that <c>describe myers-diff</c> closes the generic algorithm over string and names all four input
+        /// parameters, so the catalog entry does not crash the tool and a caller sees the list and comparer types.
+        /// </summary>
+        [Fact]
+        public void Describe_MyersDiff_PrintsClosedStringParameters()
+        {
+            CliResult result = Run("describe", "myers-diff");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(string.Empty, result.Error);
+            using JsonDocument card = JsonDocument.Parse(result.Output);
+            JsonElement root = card.RootElement;
+            Assert.Equal("myers-diff", root.GetProperty("name").GetString());
+            JsonElement parameters = root.GetProperty("parameters");
+            Assert.Equal(4, parameters.GetArrayLength());
+            Assert.Equal("before", parameters[0].GetProperty("name").GetString());
+            Assert.Equal("IReadOnlyList<string>", parameters[0].GetProperty("type").GetString());
+            Assert.Equal("after", parameters[1].GetProperty("name").GetString());
+            Assert.Equal("IReadOnlyList<string>", parameters[1].GetProperty("type").GetString());
+            Assert.Equal("comparer", parameters[2].GetProperty("name").GetString());
+            Assert.Equal("IEqualityComparer<string>", parameters[2].GetProperty("type").GetString());
+            Assert.Equal("maxEdits", parameters[3].GetProperty("name").GetString());
+            Assert.Equal("int", parameters[3].GetProperty("type").GetString());
+        }
+
+        /// <summary>
         /// Proves that <c>describe topological-sort</c> names the three input parameters with their types and leaves out
         /// the two out parameters, so the card lists what the caller must pass.
         /// </summary>
@@ -97,7 +123,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             string[] lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            Assert.Equal(31, lines.Length);
+            Assert.Equal(32, lines.Length);
             Assert.StartsWith("align-down\t", lines[0], StringComparison.Ordinal);
             for (int i = 0; i < lines.Length; i++)
             {
@@ -137,6 +163,27 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Equal(1, result.ExitCode);
             Assert.Equal(string.Empty, result.Output);
             Assert.StartsWith("error: The circle size must be greater than zero", result.Error, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Proves that <c>myers-diff</c> runs through the tool: string lists are parsed from brackets, the comparer is
+        /// ordinal, and the edit runs come back as JSON, so the generic algorithm is callable from the command line.
+        /// </summary>
+        [Fact]
+        public void Run_MyersDiff_PrintsEditRuns()
+        {
+            CliResult result = Run("myers-diff", "[a,b,c]", "[a,c]", "ordinal", "10");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(string.Empty, result.Error);
+            using JsonDocument payload = JsonDocument.Parse(result.Output);
+            JsonElement root = payload.RootElement;
+            Assert.Equal("myers-diff", root.GetProperty("algorithm").GetString());
+            JsonElement runs = root.GetProperty("result");
+            Assert.Equal(3, runs.GetArrayLength());
+            Assert.Equal(1, runs[0].GetProperty("Kind").GetInt32());
+            Assert.Equal(3, runs[1].GetProperty("Kind").GetInt32());
+            Assert.Equal(1, runs[2].GetProperty("Kind").GetInt32());
         }
 
         /// <summary>

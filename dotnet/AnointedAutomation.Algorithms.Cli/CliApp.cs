@@ -167,10 +167,11 @@ namespace AnointedAutomation.Algorithms.Cli
                 return ExitUsage;
             }
 
+            ParameterInfo[] methodParameters = ResolveMethod(info).GetParameters();
             JsonArray parameters = new JsonArray();
-            for (int i = 0; i < info.Parameters.Count; i++)
+            for (int i = 0; i < methodParameters.Length; i++)
             {
-                ParameterInfo parameter = info.Parameters[i];
+                ParameterInfo parameter = methodParameters[i];
                 if (parameter.IsOut)
                 {
                     continue;
@@ -220,7 +221,8 @@ namespace AnointedAutomation.Algorithms.Cli
                 return ExitUsage;
             }
 
-            IReadOnlyList<ParameterInfo> parameters = info.Parameters;
+            MethodInfo method = ResolveMethod(info);
+            IReadOnlyList<ParameterInfo> parameters = method.GetParameters();
             int inputCount = 0;
             for (int i = 0; i < parameters.Count; i++)
             {
@@ -251,7 +253,7 @@ namespace AnointedAutomation.Algorithms.Cli
             object? result;
             try
             {
-                result = info.Method.Invoke(null, values);
+                result = method.Invoke(null, values);
             }
             catch (TargetInvocationException exception)
             {
@@ -355,6 +357,31 @@ namespace AnointedAutomation.Algorithms.Cli
                 inputsValues[argument] = value;
                 argument++;
             }
+        }
+
+        /// <summary>
+        /// Closes a generic algorithm's method over <see cref="string"/>, the only element type the command line binds, so
+        /// an algorithm such as myers-diff can be described and run.
+        /// </summary>
+        /// <param name="info">The catalog entry.</param>
+        /// <returns>The method to reflect on, closed over string when it is generic.</returns>
+        /// <exception cref="InvalidOperationException">The method has more than one generic parameter.</exception>
+        private static MethodInfo ResolveMethod(AlgorithmInfo info)
+        {
+            if (!info.Method.IsGenericMethodDefinition)
+            {
+                return info.Method;
+            }
+
+            Type[] genericArguments = info.Method.GetGenericArguments();
+            if (genericArguments.Length != 1)
+            {
+                throw new InvalidOperationException(
+                    AlgorithmPrefix + info.Name + "' has " + genericArguments.Length.ToString(CultureInfo.InvariantCulture)
+                    + " generic parameters, but the command line can bind only one over string.");
+            }
+
+            return info.Method.MakeGenericMethod(typeof(string));
         }
 
         /// <summary>

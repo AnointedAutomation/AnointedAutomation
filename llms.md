@@ -22,9 +22,9 @@ Open-source .NET / NuGet libraries by Anointed Automation Corporation, stewarded
 Encode QR codes in pure C# with no native or third party dependency. Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, exp decay, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.
 
 - Depends on: NuGet none; AnointedAutomation none
-- Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Timing`
-- Key types: `QrEncoder`, `QrMatrix`, `QrErrorCorrectionLevel`, `CircularArithmetic`, `InterpolationMath`, `RangeMath`, `BinaryMath`, `AngleConversion`, `SrgbColor`, `AlgorithmCatalog`, `AlgorithmInfo`, `AlgorithmAttribute`, `TopologicalSort`, `StableBucket`, `Backoff`
-- Notes: QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. Backoff.CappedExponentialTicks(baseTicks, maxTicks, attempt) doubles the delay for each attempt and returns maxTicks as soon as another doubling would pass maxTicks, so a huge attempt number never overflows; its catalog name is capped-exponential-backoff. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name.
+- Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Timing`, `AnointedAutomation.Algorithms.Sequences`
+- Key types: `QrEncoder`, `QrMatrix`, `QrErrorCorrectionLevel`, `CircularArithmetic`, `InterpolationMath`, `RangeMath`, `BinaryMath`, `AngleConversion`, `SrgbColor`, `AlgorithmCatalog`, `AlgorithmInfo`, `AlgorithmAttribute`, `TopologicalSort`, `StableBucket`, `Backoff`, `SequenceDiff`, `SequenceEdit`, `SequenceEditKind`
+- Notes: QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. Backoff.CappedExponentialTicks(baseTicks, maxTicks, attempt) doubles the delay for each attempt and returns maxTicks as soon as another doubling would pass maxTicks, so a huge attempt number never overflows; its catalog name is capped-exponential-backoff. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name. SequenceDiff provides the Myers sequence comparison.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Algorithms (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Algorithms/README.md)
 
 ```bash
@@ -103,6 +103,30 @@ FirecrawlCreditUsage usage = await client.GetCreditUsageAsync();
 FirecrawlProductResult product = await client.ScrapeProductAsync("https://example.org/product/1");
 ```
 
+
+### AnointedAutomation.Diffing 1.0.0
+
+Structured differences for text, JSON and plain .NET objects: line changes with positions, JSON Pointer paths that distinguish a missing key from null, ordered or keyed arrays, and cycle-safe object comparison. Pure, synchronous, in-memory, with no third-party dependencies. Bounded Myers diff for text and sequences, with an ArgumentException when the edit bound is exceeded.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Algorithms
+- Namespaces: `AnointedAutomation.Diffing`
+- Key types: `TextDiffer`, `NewlineMode`, `LineChange`, `JsonDiffer`, `JsonDiffOptions`, `JsonChange`, `ObjectDiffer`, `ChangeKind`
+- Notes: `TextDiffer.Diff(before, after, mode, maxEdits)` reports added and removed lines with 1-based line numbers, and `NewlineMode.Normalize` treats `\r\n` and `\r` as `\n` while `Exact` splits on `\n` only. `JsonDiffer.Diff(before, after, options)` reports changes by RFC 6901 JSON Pointer path, distinguishes a missing key from a null value, compares objects by property name, compares arrays by index or by a key property configured with `JsonDiffOptions`, and compares numbers as decimals. `ObjectDiffer.Diff(before, after, options, maxDepth)` compares .NET objects through cycle-safe JSON serialization. Caller programming errors throw `ArgumentNullException` or `ArgumentException`; problems in caller data are returned as findings, never thrown.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Diffing (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Diffing/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Diffing
+```
+
+```csharp
+using System.Collections.Generic;
+using System.Text.Json.Nodes;
+using AnointedAutomation.Diffing;
+
+JsonNode? before = JsonNode.Parse("{\"a\":1,\"b\":2}");
+JsonNode? after = JsonNode.Parse("{\"a\":1,\"b\":3}");
+IReadOnlyList<JsonChange> changes = JsonDiffer.Diff(before, after, new JsonDiffOptions(new Dictionary<string, string>(StringComparer.Ordinal)));
+```
 
 ### AnointedAutomation.Matching 1.0.0
 
