@@ -22,22 +22,23 @@ namespace AnointedAutomation.Analyzers.Cli
     /// </summary>
     internal static class AnalyzerCli
     {
-        private const string BaselineLogPrefix = "anointed-analyze: the baseline '";
-        private const string BaselineReadSuffix = "' could not be read.";
-        private const string LoadPrefix = "anointed-analyze: '";
-        private const string ReportJsonSuffix = "' could not be written (json '";
-        private const string ReportPrefix = "anointed-analyze: a report of '";
-        private const string ReportSarifSuffix = "', sarif '";
-
         /// <summary>
         /// The version the tool reports.
         /// </summary>
         private const string AnalyzerToolVersion = "1.0.0";
 
+        private const string BaselineLogPrefix = "anointed-analyze: the baseline '";
+        private const string BaselineReadSuffix = "' could not be read.";
+
         /// <summary>
         /// The exit code of a run where no project could be loaded.
         /// </summary>
         public const int LoadExitCode = 3;
+
+        private const string LoadPrefix = "anointed-analyze: '";
+        private const string ReportJsonSuffix = "' could not be written (json '";
+        private const string ReportPrefix = "anointed-analyze: a report of '";
+        private const string ReportSarifSuffix = "', sarif '";
 
         /// <summary>
         /// Runs the command.

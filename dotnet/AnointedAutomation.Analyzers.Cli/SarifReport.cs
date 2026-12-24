@@ -4,8 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using AnointedAutomation.Utility.Reports;
 using Microsoft.CodeAnalysis;
-using static AnointedAutomation.Utility.Reports.ReportFormats;
 
 namespace AnointedAutomation.Analyzers.Cli
 {
@@ -24,7 +24,7 @@ namespace AnointedAutomation.Analyzers.Cli
 
         private static readonly Uri SchemaUrl = new UriBuilder(Uri.UriSchemeHttps, "json.schemastore.org")
         {
-            Path = "sarif-" + SarifVersion + ".json"
+            Path = "sarif-" + ReportFormats.SarifVersion + ".json"
         }.Uri;
 
         /// <summary>
@@ -42,7 +42,7 @@ namespace AnointedAutomation.Analyzers.Cli
                 {
                     json.WriteStartObject();
                     json.WriteString("$schema", SchemaUrl.AbsoluteUri);
-                    json.WriteString("version", SarifVersion);
+                    json.WriteString("version", ReportFormats.SarifVersion);
                     json.WriteStartArray("runs");
                     json.WriteStartObject();
                     WriteDriver(json, rules, toolVersion);

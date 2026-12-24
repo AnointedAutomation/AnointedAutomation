@@ -16,12 +16,6 @@ namespace AnointedAutomation.Utility.Tests
             Assert.Equal(2, CommandLine.ExitCodes.UsageError);
         }
 
-        [Fact]
-        public void RegexExecutionReturnsTheOperationResult()
-        {
-            Assert.Equal(42, RegexExecution.Run(() => 42));
-        }
-
         /// <summary>Proves a report file write creates a missing parent directory and writes the contents.</summary>
         [Fact]
         public void OutputFileCreatesTheDirectoryAndWritesTheText()
@@ -42,6 +36,12 @@ namespace AnointedAutomation.Utility.Tests
                     Directory.Delete(root, recursive: true);
                 }
             }
+        }
+
+        [Fact]
+        public void RegexExecutionReturnsTheOperationResult()
+        {
+            Assert.Equal(42, RegexExecution.Run(() => 42));
         }
 
         /// <summary>Proves every SARIF writer names the same SARIF version.</summary>
