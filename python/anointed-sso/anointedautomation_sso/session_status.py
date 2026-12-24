@@ -121,19 +121,19 @@ def _require_https_base_url(value: str) -> str:
     return value
 
 
-def _session_timing(options: Dict[str, Any]) -> Tuple[float, float, float]:
-    allowed = {"timeout_seconds", "answer_cache_seconds", "token_refresh_margin_seconds"}
-    unknown = sorted(set(options) - allowed)
-    if unknown:
-        raise AnointedSsoError("config", f"unknown SessionStatusClient option(s): {', '.join(unknown)}")
-    timeout_seconds = options.get("timeout_seconds", 3)
-    answer_cache_seconds = options.get("answer_cache_seconds", 300)
-    token_refresh_margin_seconds = options.get("token_refresh_margin_seconds", 60)
-    if timeout_seconds <= 0:
+@dataclass(frozen=True)
+class SessionTimingOptions:
+    timeout_seconds: float = 3
+    answer_cache_seconds: float = 300
+    token_refresh_margin_seconds: float = 60
+
+
+def _session_timing(timing: SessionTimingOptions) -> Tuple[float, float, float]:
+    if timing.timeout_seconds <= 0:
         raise AnointedSsoError("config", "timeout_seconds must be positive")
-    if answer_cache_seconds < 0 or token_refresh_margin_seconds < 0:
+    if timing.answer_cache_seconds < 0 or timing.token_refresh_margin_seconds < 0:
         raise AnointedSsoError("config", "answer_cache_seconds and token_refresh_margin_seconds must not be negative")
-    return float(timeout_seconds), float(answer_cache_seconds), float(token_refresh_margin_seconds)
+    return float(timing.timeout_seconds), float(timing.answer_cache_seconds), float(timing.token_refresh_margin_seconds)
 
 
 class SessionStatusClient:
@@ -150,22 +150,14 @@ class SessionStatusClient:
         api_key: str,
         app_name: str,
         base_url: str = ANOINTED_ISSUER,
-        timeout_seconds: float = 3,
-        answer_cache_seconds: float = 300,
-        token_refresh_margin_seconds: float = 60,
+        timing: Optional[SessionTimingOptions] = None,
         http: Optional[HttpTransport] = None,
         now: Optional[Callable[[], float]] = None,
     ) -> None:
         self._api_key = _require_non_empty(api_key, "api_key is required. Read it from your server's secret store.")
         self._app_name = _require_non_empty(app_name, "app_name is required")
         self._base_url = _require_https_base_url(base_url)
-        self._timeout, self._cache_seconds, self._margin = _session_timing(
-            {
-                "timeout_seconds": timeout_seconds,
-                "answer_cache_seconds": answer_cache_seconds,
-                "token_refresh_margin_seconds": token_refresh_margin_seconds,
-            }
-        )
+        self._timeout, self._cache_seconds, self._margin = _session_timing(timing if timing is not None else SessionTimingOptions())
         self._http: HttpTransport = urllib_transport if http is None else http
         self._now = time.time if now is None else now
         self._lock = threading.Lock()
