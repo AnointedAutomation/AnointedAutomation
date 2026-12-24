@@ -556,7 +556,7 @@ Situation situation = new Situation("A stranger lies beaten by the road.")
 LoveAction action = agape.Decide(situation);
 ```
 
-### AnointedAutomation.Enums 1.1.0
+### AnointedAutomation.Enums 1.1.1
 
 One shared set of payment and moderation enums so models and services agree. Shared enumerations for AnointedAutomation packages: payment types, providers, transaction and subscription statuses, payment operations, card types, webhook events, moderation categories, and sort direction for pagination.
 
