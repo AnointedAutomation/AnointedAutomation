@@ -15,10 +15,10 @@ namespace AnointedAutomation.A11yAudit.Html
     public sealed class HtmlElement
     {
         private readonly List<KeyValuePair<string, string>> _attributes = new List<KeyValuePair<string, string>>();
-        private readonly ReadOnlyCollection<KeyValuePair<string, string>> _attributesView;
         private readonly List<HtmlElement> _children = new List<HtmlElement>();
-        private readonly ReadOnlyCollection<HtmlElement> _childrenView;
-        private readonly StringBuilder _ownText = new StringBuilder();
+        private ReadOnlyCollection<KeyValuePair<string, string>>? _attributesView;
+        private ReadOnlyCollection<HtmlElement>? _childrenView;
+        private StringBuilder? _ownText;
 
         /// <summary>Creates an element; only the parser calls this.</summary>
         /// <param name="tagName">The lower-case tag name.</param>
@@ -41,8 +41,6 @@ namespace AnointedAutomation.A11yAudit.Html
             this.column = column;
             this.sourceIndex = sourceIndex;
             StartTagSource = startTagSource;
-            _childrenView = _children.AsReadOnly();
-            _attributesView = _attributes.AsReadOnly();
         }
 
         /// <summary>
@@ -50,11 +48,31 @@ namespace AnointedAutomation.A11yAudit.Html
         /// <c>&lt;math&gt;</c> where the source case is kept (<c>viewBox</c>); a repeated name keeps its first value.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public IReadOnlyList<KeyValuePair<string, string>> Attributes { get { return _attributesView; } }
+        public IReadOnlyList<KeyValuePair<string, string>> Attributes
+        {
+            get
+            {
+                if (_attributesView == null)
+                {
+                    _attributesView = _attributes.AsReadOnly();
+                }
+                return _attributesView;
+            }
+        }
 
         /// <summary>The child elements in document order.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public IReadOnlyList<HtmlElement> Children { get { return _childrenView; } }
+        public IReadOnlyList<HtmlElement> Children
+        {
+            get
+            {
+                if (_childrenView == null)
+                {
+                    _childrenView = _children.AsReadOnly();
+                }
+                return _childrenView;
+            }
+        }
 
         /// <summary>The 1-based column of the start tag's <c>&lt;</c>.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(6)]
@@ -66,7 +84,7 @@ namespace AnointedAutomation.A11yAudit.Html
 
         /// <summary>The decoded text directly inside this element, before whitespace collapsing.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public string OwnText { get { return _ownText.ToString(); } }
+        public string OwnText { get { return _ownText == null ? string.Empty : _ownText.ToString(); } }
 
         /// <summary>The parent element, or null for the document root.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(1)]
@@ -153,7 +171,7 @@ namespace AnointedAutomation.A11yAudit.Html
             while (stack.Count > 0)
             {
                 HtmlElement element = stack.Pop();
-                if (element._ownText.Length > 0)
+                if (element._ownText != null && element._ownText.Length > 0)
                 {
                     AppendCollapsed(text, element._ownText.ToString(), ref pendingSpace);
                 }
@@ -194,14 +212,18 @@ namespace AnointedAutomation.A11yAudit.Html
         /// <param name="text">The decoded text.</param>
         internal void AppendText(string text)
         {
+            if (_ownText == null)
+            {
+                _ownText = new StringBuilder();
+            }
             _ownText.Append(text);
         }
 
-        /// <summary>Removes one child; used when a synthesized element adopts the top-level content.</summary>
-        /// <param name="child">The child to remove.</param>
-        internal void RemoveChild(HtmlElement child)
+        /// <summary>Removes every child the predicate selects in one pass; used when a synthesized element adopts the top-level content.</summary>
+        /// <param name="match">The predicate that selects children to remove.</param>
+        internal void RemoveChildren(Predicate<HtmlElement> match)
         {
-            _children.Remove(child);
+            _children.RemoveAll(match);
         }
 
         /// <summary>Appends text with every whitespace run turned into one space and no leading space.</summary>

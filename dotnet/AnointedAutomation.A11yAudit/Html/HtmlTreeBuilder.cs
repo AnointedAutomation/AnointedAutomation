@@ -114,6 +114,7 @@ namespace AnointedAutomation.A11yAudit.Html
             // One pass over the children: removing one at a time is quadratic on a page with many top-level elements.
             List<HtmlElement> children = new List<HtmlElement>(_root.Children);
             List<HtmlElement> moved = new List<HtmlElement>();
+            HashSet<HtmlElement> movedSet = new HashSet<HtmlElement>();
             for (int i = 0; i < children.Count; i++)
             {
                 HtmlElement child = children[i];
@@ -126,11 +127,12 @@ namespace AnointedAutomation.A11yAudit.Html
                 }
 
                 moved.Add(child);
+                movedSet.Add(child);
             }
 
+            _root.RemoveChildren(movedSet.Contains);
             for (int i = 0; i < moved.Count; i++)
             {
-                _root.RemoveChild(moved[i]);
                 moved[i].Parent = target;
                 target.AddChild(moved[i]);
             }

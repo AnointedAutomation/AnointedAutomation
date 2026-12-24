@@ -63,6 +63,7 @@ namespace AnointedAutomation.A11yAudit.Html
     {
 
         private readonly string _html;
+        private readonly HtmlToken _token = new HtmlToken();
         private int _index;
         private int _lastNewline;
         private int _line;
@@ -240,10 +241,7 @@ namespace AnointedAutomation.A11yAudit.Html
         /// <returns>The token.</returns>
         private HtmlToken EndOfFile()
         {
-            HtmlToken token = new HtmlToken();
-            token.Kind = HtmlTokenKind.EndOfFile;
-            token.SourceIndex = _html.Length;
-            return token;
+            return StartToken(HtmlTokenKind.EndOfFile, _html.Length);
         }
 
         /// <summary>Tells whether a character can start a tag or attribute name.</summary>
@@ -390,9 +388,7 @@ namespace AnointedAutomation.A11yAudit.Html
         /// <returns>The end tag token.</returns>
         private HtmlToken ReadEndTag(int tagStart)
         {
-            HtmlToken token = new HtmlToken();
-            token.Kind = HtmlTokenKind.EndTag;
-            token.SourceIndex = tagStart;
+            HtmlToken token = StartToken(HtmlTokenKind.EndTag, tagStart);
             Locate(tagStart, out int line, out int column);
             token.Line = line;
             token.Column = column;
@@ -415,9 +411,7 @@ namespace AnointedAutomation.A11yAudit.Html
         /// <returns>The start tag token.</returns>
         private HtmlToken ReadStartTag(int tagStart)
         {
-            HtmlToken token = new HtmlToken();
-            token.Kind = HtmlTokenKind.StartTag;
-            token.SourceIndex = tagStart;
+            HtmlToken token = StartToken(HtmlTokenKind.StartTag, tagStart);
             Locate(tagStart, out int line, out int column);
             token.Line = line;
             token.Column = column;
@@ -520,13 +514,30 @@ namespace AnointedAutomation.A11yAudit.Html
             return string.Compare(_html, index, literal, 0, literal.Length, StringComparison.OrdinalIgnoreCase) == 0;
         }
 
+        /// <summary>Resets the reusable token for the next token.</summary>
+        /// <param name="kind">The token kind.</param>
+        /// <param name="sourceIndex">The 0-based source index.</param>
+        /// <returns>The reset token.</returns>
+        private HtmlToken StartToken(HtmlTokenKind kind, int sourceIndex)
+        {
+            _token.Kind = kind;
+            _token.SourceIndex = sourceIndex;
+            _token.Line = 0;
+            _token.Column = 0;
+            _token.Name = string.Empty;
+            _token.SelfClosing = false;
+            _token.StartTagSource = string.Empty;
+            _token.Text = string.Empty;
+            _token.Attributes.Clear();
+            return _token;
+        }
+
         /// <summary>Creates a text token.</summary>
         /// <param name="text">The decoded text.</param>
         /// <returns>The token.</returns>
-        private static HtmlToken TextToken(string text)
+        private HtmlToken TextToken(string text)
         {
-            HtmlToken token = new HtmlToken();
-            token.Kind = HtmlTokenKind.Text;
+            HtmlToken token = StartToken(HtmlTokenKind.Text, _index);
             token.Text = text;
             return token;
         }
