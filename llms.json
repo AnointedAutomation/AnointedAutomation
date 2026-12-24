@@ -1146,7 +1146,7 @@
       "id": "AnointedAutomation.Enums",
       "version": "1.1.0",
       "targetFramework": "net10.0",
-      "description": "Shared enumerations for AnointedAutomation packages: payment types, providers, transaction and subscription statuses, payment operations, card types, webhook events, and moderation categories.",
+      "description": "Shared enumerations for AnointedAutomation packages: payment types, providers, transaction and subscription statuses, payment operations, card types, webhook events, moderation categories, and sort direction for pagination.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Enums",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Enums",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Enums/README.md",
@@ -1164,9 +1164,39 @@
         "SubscriptionStatus",
         "CardType",
         "WebhookEventType",
-        "Sin"
+        "Sin",
+        "SortDirection"
       ],
-      "notes": "Used by Objects billing models."
+      "notes": "Used by Objects billing models. 1.1.0 adds SortDirection for keyset pagination."
+    },
+    {
+      "id": "AnointedAutomation.Pagination",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Validated offset page requests and results, and keyset (cursor) pagination over a caller-owned ordered dataset by sort key plus a unique tie-breaker, with versioned round-trippable cursor tokens.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Pagination",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Pagination",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Pagination/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Enums",
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Pagination"
+      ],
+      "keyTypes": [
+        "OffsetPageRequest",
+        "OffsetPage",
+        "KeysetCursor",
+        "KeysetPage",
+        "KeysetPager",
+        "CursorCodec",
+        "CursorFormatException"
+      ],
+      "notes": "OffsetPageRequest computes Offset as (long)(pageNumber - 1) * pageSize and Limit equals PageSize; a page past the end is valid and empty. KeysetPager.Page validates strict (sort key, id) ordering in the page direction and returns NextCursor null on the last page. CursorCodec uses padded-free base64url JSON and throws CursorFormatException while logging a Warning with token length and the exception."
     },
     {
       "id": "AnointedAutomation.Imaging",

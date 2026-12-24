@@ -927,7 +927,14 @@ Pure, in-memory tabular reporting: group records by caller keys, compute count, 
 - Tests: `AnointedAutomation.Reporting.Tests`.
 - README.md: usage and reference.
 
-### 55. AnointedAutomation.Forms v1.0.0 (`dotnet/AnointedAutomation.Forms/`)
+### 55. AnointedAutomation.Pagination v1.0.0 (`dotnet/AnointedAutomation.Pagination/`)
+Validated offset page requests and results, and keyset pagination by sort key plus a unique tie-breaker, with versioned round-trippable cursor tokens.
+
+- Key types: `OffsetPageRequest`, `OffsetPage<T>`, `KeysetCursor<TSortKey, TId>`, `KeysetPage<T, TSortKey, TId>`, `KeysetPager`, `CursorCodec`, `CursorFormatException`
+- Tests: `AnointedAutomation.Pagination.Tests`.
+- README.md: usage and reference.
+
+### 56. AnointedAutomation.Forms v1.0.0 (`dotnet/AnointedAutomation.Forms/`)
 Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.
 
 - Key types: `FormSchema`, `FormField`, `FormValidator`, `FormValidationResult`, `FieldError`, `FormErrorCodes`, `FieldKind`, `FormSchemaException`
