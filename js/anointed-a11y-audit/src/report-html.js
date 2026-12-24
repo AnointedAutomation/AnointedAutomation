@@ -8,6 +8,51 @@
 import { escapeHtml } from "./model.js";
 import { LIMITATION, TOP_RULE_COUNT, impactName, ruleGroups, summary } from "./report-common.js";
 
+/** Writes the top fixes section of the HTML report, or nothing when there are none. */
+function addTopFixes(lines, site) {
+  const groups = ruleGroups(site);
+  if (groups.length === 0) {
+    return;
+  }
+  lines.push("<h2>What to fix first</h2>", "<ol>");
+  for (const group of groups.slice(0, TOP_RULE_COUNT)) {
+    lines.push(`<li><code>${escapeHtml(group.ruleId)}</code> (${group.count} ${group.count === 1 ? "place" : "places"}): ${escapeHtml(group.help)} <a href="${escapeHtml(group.helpUrl)}">How to fix</a></li>`);
+  }
+  lines.push("</ol>");
+}
+
+/** Writes every page section of the HTML report, including failed and clean pages. */
+function addPages(lines, site) {
+  for (const page of site.pages) {
+    lines.push(`<h2>${escapeHtml(page.url)}</h2>`);
+    if (page.failure !== null) {
+      lines.push(`<p>Could not be read: ${escapeHtml(page.failure)}</p>`);
+      continue;
+    }
+    if (page.findings.length === 0) {
+      lines.push("<p>No problem found by the checks that can run without a browser.</p>");
+      continue;
+    }
+    lines.push("<ul>");
+    for (const finding of page.findings) {
+      lines.push(`<li><span class="impact-${impactName(finding.impact)}">${impactName(finding.impact)}</span> <code>${escapeHtml(finding.ruleId)}</code> line ${finding.line}: ${escapeHtml(finding.message)} <code>${escapeHtml(finding.path)}</code> <code>${finding.snippet}</code></li>`);
+    }
+    lines.push("</ul>");
+  }
+}
+
+/** Writes the site-wide findings section of the HTML report, or nothing when there are none. */
+function addSiteFindings(lines, site) {
+  if (site.siteFindings.length === 0) {
+    return;
+  }
+  lines.push("<h2>The site as a whole</h2>", "<ul>");
+  for (const finding of site.siteFindings) {
+    lines.push(`<li><span class="impact-${impactName(finding.impact)}">${impactName(finding.impact)}</span> <code>${escapeHtml(finding.ruleId)}</code>: ${escapeHtml(finding.message)}</li>`);
+  }
+  lines.push("</ul>");
+}
+
 /**
  * The one-page HTML report.
  * @param {object} site The site result.
@@ -39,39 +84,9 @@ export function toHtml(site) {
     "</table>",
   ];
 
-  const groups = ruleGroups(site);
-  if (groups.length > 0) {
-    lines.push("<h2>What to fix first</h2>", "<ol>");
-    for (const group of groups.slice(0, TOP_RULE_COUNT)) {
-      lines.push(`<li><code>${escapeHtml(group.ruleId)}</code> (${group.count} ${group.count === 1 ? "place" : "places"}): ${escapeHtml(group.help)} <a href="${escapeHtml(group.helpUrl)}">How to fix</a></li>`);
-    }
-    lines.push("</ol>");
-  }
-
-  for (const page of site.pages) {
-    lines.push(`<h2>${escapeHtml(page.url)}</h2>`);
-    if (page.failure !== null) {
-      lines.push(`<p>Could not be read: ${escapeHtml(page.failure)}</p>`);
-      continue;
-    }
-    if (page.findings.length === 0) {
-      lines.push("<p>No problem found by the checks that can run without a browser.</p>");
-      continue;
-    }
-    lines.push("<ul>");
-    for (const finding of page.findings) {
-      lines.push(`<li><span class="impact-${impactName(finding.impact)}">${impactName(finding.impact)}</span> <code>${escapeHtml(finding.ruleId)}</code> line ${finding.line}: ${escapeHtml(finding.message)} <code>${escapeHtml(finding.path)}</code> <code>${finding.snippet}</code></li>`);
-    }
-    lines.push("</ul>");
-  }
-
-  if (site.siteFindings.length > 0) {
-    lines.push("<h2>The site as a whole</h2>", "<ul>");
-    for (const finding of site.siteFindings) {
-      lines.push(`<li><span class="impact-${impactName(finding.impact)}">${impactName(finding.impact)}</span> <code>${escapeHtml(finding.ruleId)}</code>: ${escapeHtml(finding.message)}</li>`);
-    }
-    lines.push("</ul>");
-  }
+  addTopFixes(lines, site);
+  addPages(lines, site);
+  addSiteFindings(lines, site);
 
   lines.push(`<p class="limitation">${escapeHtml(LIMITATION)}</p>`, "</body>", "</html>");
   return `${lines.join("\n")}\n`;
