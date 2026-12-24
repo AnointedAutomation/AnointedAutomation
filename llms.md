@@ -1298,7 +1298,7 @@ anointed_automation.sample_option = first;second
 
 ### AnointedAutomation.Analyzers.Cli 1.0.0
 
-- Depends on: NuGet `Microsoft.CodeAnalysis.Workspaces.MSBuild`, `Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.Build.Locator` (and the MSBuild assemblies, compile only); AnointedAutomation `AnointedAutomation.Analyzers`
+- Depends on: NuGet `Microsoft.CodeAnalysis.Workspaces.MSBuild`, `Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.Build.Locator` (and the MSBuild assemblies, compile only); AnointedAutomation `AnointedAutomation.Analyzers`, `AnointedAutomation.Utility`
 - Namespaces: `AnointedAutomation.Analyzers.Cli`
 - Key types: `AnalyzerCli`, `AnalyzeCommand`, `AnalysisEngine`, `AnalyzerCatalog`, `MsBuildProjectLoader`, `ProjectOptionsProvider`, `Baseline`, `JsonReport`, `SarifReport`, `GlobPattern`, `Finding`
 - Notes: The `anointed-analyze` dotnet tool runs the AA rules over any solution or project on this machine without adding the analyzer package to it: it loads the target with `MSBuildWorkspace`, runs the analyzers the package ships (a project reference, so a new rule arrives without tool code), honors the repository `.editorconfig` (including `dotnet_diagnostic.*.severity` and `aa0001.allow_in_tests`), drops generated code and `--exclude` globs, and prints one summary line per rule plus the top 20 files. `--json` writes `[{ruleId, severity, path, line, column, message}]`, `--sarif` writes SARIF 2.1.0, `--write-baseline` records the current findings keyed by rule, path and message without line numbers, and `--baseline` reports and fails only on findings the file does not hold. Exit codes: 0 no (new) findings, 1 findings, 2 usage error, 3 no project loaded. It runs no workflow, deliberately: GitHub minutes cost money.

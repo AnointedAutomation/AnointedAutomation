@@ -79,6 +79,30 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         /// <summary>
+        /// Proves a rule added after AA0007 can be selected and reports its finding, because the rule list comes from
+        /// the analyzers and not from a list in the tool.
+        /// </summary>
+        [Fact]
+        public async Task RuleBeyondRule7_GivesItsFinding()
+        {
+            using (TestProject project = new TestProject())
+            {
+                project.AddFile("Wide.cs", SampleSources.EightParameters);
+                string json = Path.Combine(project.Root, "out.json");
+                FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
+
+                RunResult result = await Runner.Run(loader, project.Solution, "--rules", "AA0019", "--json", json);
+
+                Assert.Equal(1, result.ExitCode);
+                using (JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(json)))
+                {
+                    Assert.Equal(1, document.RootElement.GetArrayLength());
+                    Assert.Equal("AA0019", document.RootElement[0].GetProperty("ruleId").GetString());
+                }
+            }
+        }
+
+        /// <summary>
         /// Proves --severity error skips the warnings and succeeds when the project holds none.
         /// </summary>
         [Fact]
