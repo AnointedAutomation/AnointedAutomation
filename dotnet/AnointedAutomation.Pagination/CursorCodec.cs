@@ -3,7 +3,7 @@
 using System;
 using System.Text.Json;
 using AnointedAutomation.Enums;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Pagination
 {
