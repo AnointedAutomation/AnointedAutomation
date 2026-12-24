@@ -214,22 +214,22 @@ namespace AnointedAutomation.Analyzers.Cli
             }
             catch (InvalidOperationException ex)
             {
-                LogMessage.Warning(ProjectLogPrefix + Describe(project) + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Warning(ProjectLogPrefix + Describe(project) + ProjectLoadErrorSuffix, ex);
                 RecordLoadFailure(project, result, ex);
             }
             catch (IOException ex)
             {
-                LogMessage.Warning(ProjectLogPrefix + Describe(project) + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Warning(ProjectLogPrefix + Describe(project) + ProjectLoadErrorSuffix, ex);
                 RecordLoadFailure(project, result, ex);
             }
             catch (NotSupportedException ex)
             {
-                LogMessage.Warning(ProjectLogPrefix + Describe(project) + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Warning(ProjectLogPrefix + Describe(project) + ProjectLoadErrorSuffix, ex);
                 RecordLoadFailure(project, result, ex);
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Warning(ProjectLogPrefix + Describe(project) + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Warning(ProjectLogPrefix + Describe(project) + ProjectLoadErrorSuffix, ex);
                 RecordLoadFailure(project, result, ex);
             }
         }
