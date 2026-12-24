@@ -52,7 +52,7 @@ namespace AnointedAutomation.Analyzers.Cli
         /// <summary>
         /// The exit code of a usage error.
         /// </summary>
-        public const int UsageExitCode = 2;
+        public const int UsageErrorExitCode = 2;
 
         /// <summary>
         /// Runs the command.
@@ -93,20 +93,20 @@ namespace AnointedAutomation.Analyzers.Cli
 
             if (!TryReadCommand(args, error, out AnalyzeCommand? command) || command == null)
             {
-                return UsageExitCode;
+                return UsageErrorExitCode;
             }
 
             string fullPath = Path.GetFullPath(command.Path);
             if (!File.Exists(fullPath))
             {
                 await WriteUsageErrorAsync(error, "The path does not exist: " + command.Path, cancellationToken).ConfigureAwait(false);
-                return UsageExitCode;
+                return UsageErrorExitCode;
             }
 
             Baseline? baseline = ReadBaseline(command, error);
             if (baseline == null && command.BaselinePath != null)
             {
-                return UsageExitCode;
+                return UsageErrorExitCode;
             }
 
             ProjectLoadResult loaded = await LoadAsync(command, fullPath, error, loader, cancellationToken).ConfigureAwait(false);
@@ -184,7 +184,7 @@ namespace AnointedAutomation.Analyzers.Cli
             List<Finding> reported = baseline == null ? findings : baseline.NewFindings(findings);
             if (!WriteReports(command, reported, analyzers, error))
             {
-                return UsageExitCode;
+                return UsageErrorExitCode;
             }
 
             return await FinishAsync(command, loaded, findings, reported, baseline, output, cancellationToken)

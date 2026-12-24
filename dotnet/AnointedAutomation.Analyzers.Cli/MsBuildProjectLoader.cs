@@ -21,7 +21,7 @@ namespace AnointedAutomation.Analyzers.Cli
     /// </summary>
     internal sealed class MsBuildProjectLoader : IProjectLoader
     {
-        private const string CouldNotBeLoadedSuffix = "' could not be loaded.";
+        private const string LoadFailureSuffix = "' could not be loaded.";
         private const string ProjectLogPrefix = "anointed-analyze: the project '";
         private static readonly object LocatorLock = new object();
         private static bool locatorRegistered;
@@ -214,22 +214,22 @@ namespace AnointedAutomation.Analyzers.Cli
             }
             catch (InvalidOperationException ex)
             {
-                LogMessage.Warning(ProjectLogPrefix + Describe(project) + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Warning(ProjectLogPrefix + Describe(project) + LoadFailureSuffix, ex);
                 RecordLoadFailure(project, result, ex);
             }
             catch (IOException ex)
             {
-                LogMessage.Warning(ProjectLogPrefix + Describe(project) + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Warning(ProjectLogPrefix + Describe(project) + LoadFailureSuffix, ex);
                 RecordLoadFailure(project, result, ex);
             }
             catch (NotSupportedException ex)
             {
-                LogMessage.Warning(ProjectLogPrefix + Describe(project) + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Warning(ProjectLogPrefix + Describe(project) + LoadFailureSuffix, ex);
                 RecordLoadFailure(project, result, ex);
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Warning(ProjectLogPrefix + Describe(project) + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Warning(ProjectLogPrefix + Describe(project) + LoadFailureSuffix, ex);
                 RecordLoadFailure(project, result, ex);
             }
         }

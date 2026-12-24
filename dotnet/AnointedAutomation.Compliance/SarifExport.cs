@@ -16,12 +16,12 @@ namespace AnointedAutomation.Compliance
     public static class SarifExport
     {
 
+        private const string ComplianceSarifVersion = "2.1.0";
+
         /// <summary>
         /// The driver name reported in the log.
         /// </summary>
         private const string DriverName = "AnointedAutomation.Compliance";
-
-        private const string SarifVersion = "2.1.0";
 
         /// <summary>
         /// The information address reported in the log.
@@ -36,7 +36,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Uri SchemaUrl = new UriBuilder(Uri.UriSchemeHttps, "json.schemastore.org")
         {
-            Path = $"sarif-{SarifVersion}.json"
+            Path = $"sarif-{ComplianceSarifVersion}.json"
         }.Uri;
 
         /// <summary>
@@ -99,7 +99,7 @@ namespace AnointedAutomation.Compliance
 
             JObject log = new JObject
             {
-                ["version"] = SarifVersion,
+                ["version"] = ComplianceSarifVersion,
                 ["$schema"] = SchemaUrl.AbsoluteUri,
                 ["runs"] = new JArray
                 {
