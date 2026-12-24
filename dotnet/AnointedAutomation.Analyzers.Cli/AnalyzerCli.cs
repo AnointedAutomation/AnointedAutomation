@@ -8,8 +8,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
+using AnointedAutomation.Utility.CommandLine;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
+using static AnointedAutomation.Utility.CommandLine.ExitCodes;
 
 namespace AnointedAutomation.Analyzers.Cli
 {
@@ -20,14 +22,13 @@ namespace AnointedAutomation.Analyzers.Cli
     /// </summary>
     internal static class AnalyzerCli
     {
+        /// <summary>
+        /// The version the tool reports.
+        /// </summary>
+        private const string AnalyzerToolVersion = "1.0.0";
+
         private const string BaselineLogPrefix = "anointed-analyze: the baseline '";
         private const string BaselineReadSuffix = "' could not be read.";
-        private const string CouldNotBeLoadedSuffix = "' could not be loaded.";
-
-        /// <summary>
-        /// The exit code of a run with findings (or new findings).
-        /// </summary>
-        public const int FindingsExitCode = 1;
 
         /// <summary>
         /// The exit code of a run where no project could be loaded.
@@ -38,21 +39,6 @@ namespace AnointedAutomation.Analyzers.Cli
         private const string ReportJsonSuffix = "' could not be written (json '";
         private const string ReportPrefix = "anointed-analyze: a report of '";
         private const string ReportSarifSuffix = "', sarif '";
-
-        /// <summary>
-        /// The exit code of a run with no finding (or no new finding).
-        /// </summary>
-        public const int SuccessExitCode = 0;
-
-        /// <summary>
-        /// The version the tool reports.
-        /// </summary>
-        public const string ToolVersion = "1.0.0";
-
-        /// <summary>
-        /// The exit code of a usage error.
-        /// </summary>
-        public const int UsageExitCode = 2;
 
         /// <summary>
         /// Runs the command.
@@ -88,25 +74,25 @@ namespace AnointedAutomation.Analyzers.Cli
             if (args.Length == 1 && IsHelp(args[0]))
             {
                 await output.WriteLineAsync(Usage().AsMemory(), cancellationToken).ConfigureAwait(false);
-                return SuccessExitCode;
+                return Passed;
             }
 
             if (!TryReadCommand(args, error, out AnalyzeCommand? command) || command == null)
             {
-                return UsageExitCode;
+                return UsageError;
             }
 
             string fullPath = Path.GetFullPath(command.Path);
             if (!File.Exists(fullPath))
             {
                 await WriteUsageErrorAsync(error, "The path does not exist: " + command.Path, cancellationToken).ConfigureAwait(false);
-                return UsageExitCode;
+                return UsageError;
             }
 
             Baseline? baseline = ReadBaseline(command, error);
             if (baseline == null && command.BaselinePath != null)
             {
-                return UsageExitCode;
+                return UsageError;
             }
 
             ProjectLoadResult loaded = await LoadAsync(command, fullPath, error, loader, cancellationToken).ConfigureAwait(false);
@@ -184,7 +170,7 @@ namespace AnointedAutomation.Analyzers.Cli
             List<Finding> reported = baseline == null ? findings : baseline.NewFindings(findings);
             if (!WriteReports(command, reported, analyzers, error))
             {
-                return UsageExitCode;
+                return UsageError;
             }
 
             return await FinishAsync(command, loaded, findings, reported, baseline, output, cancellationToken)
@@ -234,7 +220,7 @@ namespace AnointedAutomation.Analyzers.Cli
         {
             if (command.WriteBaselinePath != null)
             {
-                Baseline.Write(command.WriteBaselinePath, findings, ToolVersion);
+                Baseline.Write(command.WriteBaselinePath, findings, AnalyzerToolVersion);
                 string written = "Baseline written: " + command.WriteBaselinePath + " (" + findings.Count + " findings)";
                 await output.WriteLineAsync(written.AsMemory(), cancellationToken).ConfigureAwait(false);
             }
@@ -243,10 +229,10 @@ namespace AnointedAutomation.Analyzers.Cli
                 .ConfigureAwait(false);
             if (command.WriteBaselinePath != null)
             {
-                return SuccessExitCode;
+                return Passed;
             }
 
-            return reported.Count == 0 ? SuccessExitCode : FindingsExitCode;
+            return reported.Count == 0 ? Passed : Failed;
         }
 
         /// <summary>
@@ -284,22 +270,22 @@ namespace AnointedAutomation.Analyzers.Cli
             }
             catch (InvalidOperationException ex)
             {
-                LogMessage.Error(LoadPrefix + command.Path + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.CouldNotBeLoadedSuffix, ex);
                 return ReportLoadFailure(command.Path, error, ex);
             }
             catch (IOException ex)
             {
-                LogMessage.Error(LoadPrefix + command.Path + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.CouldNotBeLoadedSuffix, ex);
                 return ReportLoadFailure(command.Path, error, ex);
             }
             catch (NotSupportedException ex)
             {
-                LogMessage.Error(LoadPrefix + command.Path + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.CouldNotBeLoadedSuffix, ex);
                 return ReportLoadFailure(command.Path, error, ex);
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Error(LoadPrefix + command.Path + CouldNotBeLoadedSuffix, ex);
+                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.CouldNotBeLoadedSuffix, ex);
                 return ReportLoadFailure(command.Path, error, ex);
             }
 
@@ -512,22 +498,6 @@ namespace AnointedAutomation.Analyzers.Cli
         }
 
         /// <summary>
-        /// Writes a file, creating its folder.
-        /// </summary>
-        /// <param name="path">The file.</param>
-        /// <param name="text">The contents.</param>
-        private static void WriteFile(string path, string text)
-        {
-            string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            File.WriteAllText(path, text);
-        }
-
-        /// <summary>
         /// Writes a project load failure per line on the error stream.
         /// </summary>
         /// <param name="error">Where the failures go.</param>
@@ -563,12 +533,12 @@ namespace AnointedAutomation.Analyzers.Cli
             {
                 if (command.JsonPath != null)
                 {
-                    WriteFile(command.JsonPath, JsonReport.Write(findings));
+                    OutputFile.Write(command.JsonPath, JsonReport.Write(findings));
                 }
 
                 if (command.SarifPath != null)
                 {
-                    WriteFile(command.SarifPath, SarifReport.Write(findings, AnalyzerCatalog.DescribeRules(analyzers), ToolVersion));
+                    OutputFile.Write(command.SarifPath, SarifReport.Write(findings, AnalyzerCatalog.DescribeRules(analyzers), AnalyzerToolVersion));
                 }
             }
             catch (IOException ex)
@@ -614,7 +584,7 @@ namespace AnointedAutomation.Analyzers.Cli
             Baseline? baseline,
             CancellationToken cancellationToken)
         {
-            string header = "anointed-analyze " + ToolVersion + ": " + command.Path;
+            string header = "anointed-analyze " + AnalyzerToolVersion + ": " + command.Path;
             await output.WriteLineAsync(header.AsMemory(), cancellationToken).ConfigureAwait(false);
             string projects = "Projects: " + loaded.Projects.Count
                 + (loaded.Failures.Count == 0 ? string.Empty : " (" + loaded.Failures.Count + " skipped)")
