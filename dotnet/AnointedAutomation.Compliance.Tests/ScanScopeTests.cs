@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using AnointedAutomation.Compliance.Cli;
-using AnointedAutomation.Utility.CommandLine;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -101,7 +100,7 @@ namespace AnointedAutomation.Compliance.Tests
                 new StringWriter(),
                 error);
 
-            Assert.Equal(ExitCodes.UsageError, exitCode);
+            Assert.Equal(ComplianceCli.CliUsageExitCode, exitCode);
             Assert.Contains("--max-files", error.ToString(), StringComparison.Ordinal);
         }
 

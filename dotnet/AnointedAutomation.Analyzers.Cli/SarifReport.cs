@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using AnointedAutomation.Utility.Reports;
 using Microsoft.CodeAnalysis;
 
 namespace AnointedAutomation.Analyzers.Cli
@@ -17,6 +16,11 @@ namespace AnointedAutomation.Analyzers.Cli
     {
         private const string DriverName = "AnointedAutomation.Analyzers.Cli";
 
+        /// <summary>
+        /// The SARIF version this writer produces.
+        /// </summary>
+        public const string SarifSchemaVersion = "2.1.0";
+
         private static readonly Uri InformationUri = new UriBuilder(Uri.UriSchemeHttps, "github.com")
         {
             Path = "AnointedAutomation/AnointedAutomation"
@@ -24,7 +28,7 @@ namespace AnointedAutomation.Analyzers.Cli
 
         private static readonly Uri SchemaUrl = new UriBuilder(Uri.UriSchemeHttps, "json.schemastore.org")
         {
-            Path = "sarif-" + ReportFormats.SarifVersion + ".json"
+            Path = "sarif-" + SarifSchemaVersion + ".json"
         }.Uri;
 
         /// <summary>
@@ -42,7 +46,7 @@ namespace AnointedAutomation.Analyzers.Cli
                 {
                     json.WriteStartObject();
                     json.WriteString("$schema", SchemaUrl.AbsoluteUri);
-                    json.WriteString("version", ReportFormats.SarifVersion);
+                    json.WriteString("version", SarifSchemaVersion);
                     json.WriteStartArray("runs");
                     json.WriteStartObject();
                     WriteDriver(json, rules, toolVersion);
