@@ -948,6 +948,12 @@ The `anointed-analyze` dotnet tool (PackAsTool, ToolCommandName `anointed-analyz
 - Tests: `AnointedAutomation.Analyzers.Cli.Tests`.
 - README.md: usage and reference.
 
+### 58. AnointedAutomation.Caching v1.0.0 (`dotnet/AnointedAutomation.Caching/`)
+An in-memory reference cache for .NET with no dependencies: an `ICache` contract with absolute and sliding expiration on an injected `TimeProvider`, a replaceable `IEvictionPolicy`, and an LRU policy with capacity enforcement.
+
+- Key types: `ICache<TKey,TValue>`, `MemoryCache<TKey,TValue>`, `CacheEntryOptions`, `IEvictionPolicy<TKey>`, `LruEvictionPolicy<TKey>`
+- Tests: `AnointedAutomation.Caching.Tests`.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

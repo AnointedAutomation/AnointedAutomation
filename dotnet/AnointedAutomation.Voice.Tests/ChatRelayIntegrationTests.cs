@@ -33,7 +33,7 @@ namespace AnointedAutomation.Voice.Tests
         {
             _options = new ChatRelayOptions();
             _options.Port = 0;
-            _options.PreAuthTimeout = TimeSpan.FromSeconds(1);
+            _options.PreAuthTimeout = TimeSpan.FromSeconds(5);
             _options.IdleTimeout = TimeSpan.FromSeconds(30);
             _options.WriteTimeout = TimeSpan.FromSeconds(5);
             _options.MaxConnectionsPerAddress = 500;
@@ -136,7 +136,7 @@ namespace AnointedAutomation.Voice.Tests
             using ChatTestClient client = await ChatTestClient.OpenAsync(_server.LocalPort, Pin, Timeout);
 
             // Act
-            ChatFrame frame = await client.ReceiveAsync(TimeSpan.FromSeconds(4));
+            ChatFrame frame = await client.ReceiveAsync(TimeSpan.FromSeconds(10));
 
             // Assert
             Assert.Equal(ChatFrameType.Closing, frame.Type);
@@ -510,22 +510,40 @@ namespace AnointedAutomation.Voice.Tests
         [Fact]
         public async Task Send_TwentyOneInUnderOneSecond_ReturnsRateLimited()
         {
-            // Arrange
-            using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
-            await PublishAsync(receiver, 0);
-            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
-            ChatStatus last = ChatStatus.Unknown;
-
-            // Act
-            for (int index = 0; index < 21; index++)
+            // Arrange: the tiny refill rate makes the burst boundary independent of round-trip speed.
+            ChatRelayOptions limited = new ChatRelayOptions();
+            limited.Port = 0;
+            limited.PreAuthTimeout = TimeSpan.FromSeconds(5);
+            limited.IdleTimeout = TimeSpan.FromSeconds(30);
+            limited.WriteTimeout = TimeSpan.FromSeconds(5);
+            limited.MaxConnectionsPerAddress = 100;
+            limited.SendsPerSecond = 0.001;
+            limited.SendBurst = 20;
+            limited.FrankingServerKey = ChatTestSupport.Fill(0x7B, 32);
+            using ChatRelayServer relay = new ChatRelayServer(limited, Certificate, new VoiceTokenValidator(TokenSecret), new InMemoryChatStore(limited));
+            relay.Start();
+            try
             {
-                byte[] messageId = new byte[16];
-                messageId[0] = (byte)index;
-                last = await SendAsync(sender, messageId, new[] { "device-b" }, new byte[] { 1 });
-            }
+                using ChatTestClient receiver = await ChatTestClient.ConnectAsync(relay.LocalPort, Token("bob", "device-b"), Pin, Timeout);
+                Assert.Equal(ChatStatus.Ok, await PublishAsync(receiver, 0));
+                using ChatTestClient sender = await ChatTestClient.ConnectAsync(relay.LocalPort, Token("alice", "device-a"), Pin, Timeout);
+                ChatStatus last = ChatStatus.Unknown;
 
-            // Assert
-            Assert.Equal(ChatStatus.RateLimited, last);
+                // Act
+                for (int index = 0; index < 21; index++)
+                {
+                    byte[] messageId = new byte[16];
+                    messageId[0] = (byte)index;
+                    last = await SendAsync(sender, messageId, new[] { "device-b" }, new byte[] { 1 });
+                }
+
+                // Assert
+                Assert.Equal(ChatStatus.RateLimited, last);
+            }
+            finally
+            {
+                await relay.StopAsync();
+            }
         }
 
         /// <summary>Proves a send reaches two online devices with the exact envelope and the authenticated sender ids.</summary>

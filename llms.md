@@ -77,6 +77,27 @@ Quantity meters = length.ConvertTo(Units.Meter);
 Quantity speed = new Quantity(100.0, Units.Meter) / new Quantity(10.0, Units.Second);
 ```
 
+### AnointedAutomation.Caching 1.0.0
+
+An in-memory reference cache for .NET with no dependencies: an `ICache` contract with absolute and sliding expiration on an injected `TimeProvider`, a replaceable `IEvictionPolicy`, and an LRU policy with capacity enforcement.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Caching`
+- Key types: `ICache<TKey,TValue>`, `MemoryCache<TKey,TValue>`, `CacheEntryOptions`, `IEvictionPolicy<TKey>`, `LruEvictionPolicy<TKey>`
+- Notes: `MemoryCache<TKey,TValue>(capacity, evictionPolicy, timeProvider)` is the in-memory implementation. `TryGet` returns true for a cached null or default, so misses are distinguishable from cached defaults. `CacheEntryOptions` takes absolute and sliding expiration explicitly; both null means no expiration and each set value must be greater than zero. An entry expires when `now >= expiresAt`, so the exact boundary counts as expired, and an expired entry found by any read is removed and never revived. A sliding deadline moves to `now + sliding` on every hit, capped at the absolute deadline when both are set. `LruEvictionPolicy<TKey>` uses a linked list and a dictionary for O(1) add, access, remove and victim selection. One private lock guards the dictionary and the policy.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Caching (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Caching/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Caching
+```
+
+```csharp
+using AnointedAutomation.Caching;
+
+ICache<string, string> cache = new MemoryCache<string, string>(100, new LruEvictionPolicy<string>(), TimeProvider.System);
+bool got = cache.TryGet("key", out string? value);
+```
+
 
 ### AnointedAutomation.Firecrawl 1.0.1
 
