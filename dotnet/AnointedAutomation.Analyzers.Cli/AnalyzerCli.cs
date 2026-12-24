@@ -22,11 +22,6 @@ namespace AnointedAutomation.Analyzers.Cli
     /// </summary>
     internal static class AnalyzerCli
     {
-        /// <summary>
-        /// The version the tool reports.
-        /// </summary>
-        private const string AnalyzerToolVersion = "1.0.0";
-
         private const string BaselineLogPrefix = "anointed-analyze: the baseline '";
         private const string BaselineReadSuffix = "' could not be read.";
 
@@ -220,7 +215,7 @@ namespace AnointedAutomation.Analyzers.Cli
         {
             if (command.WriteBaselinePath != null)
             {
-                Baseline.Write(command.WriteBaselinePath, findings, AnalyzerToolVersion);
+                Baseline.Write(command.WriteBaselinePath, findings, ToolInfo.Version);
                 string written = "Baseline written: " + command.WriteBaselinePath + " (" + findings.Count + " findings)";
                 await output.WriteLineAsync(written.AsMemory(), cancellationToken).ConfigureAwait(false);
             }
@@ -538,7 +533,7 @@ namespace AnointedAutomation.Analyzers.Cli
 
                 if (command.SarifPath != null)
                 {
-                    OutputFile.Write(command.SarifPath, SarifReport.Write(findings, AnalyzerCatalog.DescribeRules(analyzers), AnalyzerToolVersion));
+                    OutputFile.Write(command.SarifPath, SarifReport.Write(findings, AnalyzerCatalog.DescribeRules(analyzers), ToolInfo.Version));
                 }
             }
             catch (IOException ex)
@@ -584,7 +579,7 @@ namespace AnointedAutomation.Analyzers.Cli
             Baseline? baseline,
             CancellationToken cancellationToken)
         {
-            string header = "anointed-analyze " + AnalyzerToolVersion + ": " + command.Path;
+            string header = "anointed-analyze " + ToolInfo.Version + ": " + command.Path;
             await output.WriteLineAsync(header.AsMemory(), cancellationToken).ConfigureAwait(false);
             string projects = "Projects: " + loaded.Projects.Count
                 + (loaded.Failures.Count == 0 ? string.Empty : " (" + loaded.Failures.Count + " skipped)")

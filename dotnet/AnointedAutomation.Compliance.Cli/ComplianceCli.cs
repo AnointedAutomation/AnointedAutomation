@@ -19,7 +19,7 @@ namespace AnointedAutomation.Compliance.Cli
         /// <summary>
         /// The version the tool reports in every run.
         /// </summary>
-        public const string ComplianceToolVersion = "1.0.0";
+        public const string ComplianceToolVersion = ToolInfo.Version;
 
         /// <summary>
         /// Runs the command.

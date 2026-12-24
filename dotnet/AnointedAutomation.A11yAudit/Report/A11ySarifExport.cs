@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using AnointedAutomation.Utility.Reports;
 
 using static AnointedAutomation.A11yAudit.Report.RuleLookup;
 
@@ -17,7 +18,7 @@ namespace AnointedAutomation.A11yAudit.Report
     public static class A11ySarifExport
     {
         /// <summary>The SARIF version this writer produces.</summary>
-        public const string SarifVersion = "2.1.0";
+        public const string SarifVersion = ReportFormats.SarifVersion;
 
         /// <summary>Writes a run as SARIF JSON.</summary>
         /// <param name="site">The run to write. Not null.</param>
