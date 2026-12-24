@@ -139,6 +139,11 @@ class AnointedSignInRequestTest {
         assertEquals(AnointedSignInException.INVALID_CALLBACK, code { r.parseCallback("https://app.example.com/other?aa_state=abc") })
     }
 
+    @Test fun parseCallbackRejectsSchemeHostMismatch() {
+        val r = AnointedSignInRequest(start, AnointedCallback.Scheme("myapp", via), CapturingLogger(), "abc")
+        assertEquals(AnointedSignInException.INVALID_CALLBACK, code { r.parseCallback("myapp://other-host/anointed-sign-in?aa_state=abc") })
+    }
+
     @Test fun constantTimeEquals() {
         assertTrue(AnointedSignInRequest.constantTimeEquals("abc", "abc"))
         assertFalse(AnointedSignInRequest.constantTimeEquals("abc", "abd"))
