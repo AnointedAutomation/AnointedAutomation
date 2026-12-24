@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+	<TargetFramework>net10.0</TargetFramework>
+	<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
+    <Title>AnointedAutomation.Diffing</Title>
+    <Company>Anointed Automation Corporation - Alexander Fields</Company>
+    <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
+    <Description>Structured differences for text, JSON and plain .NET objects: line changes with positions, JSON Pointer paths that distinguish a missing key from null, ordered or keyed arrays, and cycle-safe object comparison. Pure, synchronous, in-memory, with no third-party dependencies.</Description>
+    <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
+    <Version>1.0.0</Version>
+    <PackageTags>diffing;diff;json;text;objects;myers</PackageTags>
+    <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Diffing</PackageReleaseNotes>
+	  <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
+	  <PackageReadmeFile>README.md</PackageReadmeFile>
+	  <PackageLicenseExpression>MIT</PackageLicenseExpression>
+
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AnointedAutomation.Algorithms\AnointedAutomation.Algorithms.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AnointedAutomation.Diffing.Tests" />
+  </ItemGroup>
+
+</Project>

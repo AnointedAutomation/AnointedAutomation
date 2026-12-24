@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 
@@ -16,7 +17,7 @@ namespace AnointedAutomation.Algorithms.Cli
         /// Converts one raw argument to the given type.
         /// </summary>
         /// <param name="raw">The text the user typed.</param>
-        /// <param name="type">The parameter type: long, int, double, decimal, bool, string or int[].</param>
+        /// <param name="type">The parameter type: long, int, double, decimal, bool, string, int[], IReadOnlyList&lt;string&gt; or IEqualityComparer&lt;string&gt;.</param>
         /// <param name="parameterName">The parameter name, used in the error message.</param>
         /// <returns>The typed value.</returns>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
@@ -55,39 +56,10 @@ namespace AnointedAutomation.Algorithms.Cli
         {
             ArgumentNullException.ThrowIfNull(type);
 
-            if (type == typeof(long))
+            string? scalarName = ScalarTypeName(type);
+            if (scalarName != null)
             {
-                return "long";
-            }
-
-            if (type == typeof(int))
-            {
-                return "int";
-            }
-
-            if (type == typeof(double))
-            {
-                return "double";
-            }
-
-            if (type == typeof(decimal))
-            {
-                return "decimal";
-            }
-
-            if (type == typeof(bool))
-            {
-                return "bool";
-            }
-
-            if (type == typeof(string))
-            {
-                return "string";
-            }
-
-            if (type == typeof(int[]))
-            {
-                return "int[]";
+                return scalarName;
             }
 
             if (type.IsByRef && type.GetElementType() == typeof(int[]))
@@ -95,8 +67,28 @@ namespace AnointedAutomation.Algorithms.Cli
                 return "int[]";
             }
 
+            if (IsStringGenericType(type, typeof(IReadOnlyList<>)))
+            {
+                return "IReadOnlyList<string>";
+            }
+
+            if (IsStringGenericType(type, typeof(IEqualityComparer<>)))
+            {
+                return "IEqualityComparer<string>";
+            }
+
             throw new InvalidOperationException(
-                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
+                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<string> or IEqualityComparer<string>.");
+        }
+
+        private static bool IsGenericType(Type type, Type definition)
+        {
+            return type.IsGenericType && type.GetGenericTypeDefinition() == definition;
+        }
+
+        private static bool IsStringGenericType(Type type, Type definition)
+        {
+            return IsGenericType(type, definition) && type.GetGenericArguments()[0] == typeof(string);
         }
 
         /// <summary>
@@ -137,7 +129,7 @@ namespace AnointedAutomation.Algorithms.Cli
             return T.TryParse(raw, style, CultureInfo.InvariantCulture, out T value) ? value : null;
         }
 
-        private static object? ParseValue(string raw, Type type)
+        private static object? ParseScalar(string raw, Type type)
         {
             if (type == typeof(long))
             {
@@ -170,7 +162,77 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             throw new InvalidOperationException(
-                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
+                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<string> or IEqualityComparer<string>.");
+        }
+
+        private static string[]? ParseStringArray(string raw)
+        {
+            if (raw.Length < 2 || raw[0] != '[' || raw[raw.Length - 1] != ']')
+            {
+                return null;
+            }
+
+            if (raw.Length == 2)
+            {
+                return Array.Empty<string>();
+            }
+
+            return raw.Substring(1, raw.Length - 2).Split(',');
+        }
+
+        private static object? ParseValue(string raw, Type type)
+        {
+            if (IsStringGenericType(type, typeof(IReadOnlyList<>)))
+            {
+                return ParseStringArray(raw);
+            }
+
+            if (IsStringGenericType(type, typeof(IEqualityComparer<>)))
+            {
+                return string.Equals(raw, "ordinal", StringComparison.Ordinal) ? StringComparer.Ordinal : null;
+            }
+
+            return ParseScalar(raw, type);
+        }
+
+        /// <summary>
+        /// Names a scalar type with its C# keyword, or returns null when it is not one of the scalar types and int[].
+        /// </summary>
+        /// <param name="type">The type to name.</param>
+        /// <returns>The C# keyword, or null for a type this helper does not name.</returns>
+        private static string? ScalarTypeName(Type type)
+        {
+            if (type == typeof(long))
+            {
+                return "long";
+            }
+
+            if (type == typeof(int))
+            {
+                return "int";
+            }
+
+            if (type == typeof(double))
+            {
+                return "double";
+            }
+
+            if (type == typeof(decimal))
+            {
+                return "decimal";
+            }
+
+            if (type == typeof(bool))
+            {
+                return "bool";
+            }
+
+            if (type == typeof(string))
+            {
+                return "string";
+            }
+
+            return type == typeof(int[]) ? "int[]" : null;
         }
     }
 }
