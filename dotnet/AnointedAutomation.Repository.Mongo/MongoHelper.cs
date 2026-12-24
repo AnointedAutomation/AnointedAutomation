@@ -207,6 +207,16 @@ namespace AnointedAutomation.Repository.Mongo
             LogCleared?.Invoke(null, System.EventArgs.Empty);
         }
 
+        /// <inheritdoc/>
+        public async Task<bool> CollectionExistsAsync(string collectionName, CancellationToken cancellationToken)
+        {
+            if (Durability.NeedsTopology)
+            {
+                await ValidateAsync(cancellationToken);
+            }
+            return await MongoGatewayOps.CollectionExistsAsync(Database, collectionName, cancellationToken);
+        }
+
         /// <summary>
         /// Connection string builder
         /// </summary>
@@ -406,10 +416,23 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <inheritdoc/>
+        public async Task<List<TField>> DistinctAsync<T, TField>(string collectionName, FieldDefinition<T, TField> field, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            IAsyncCursor<TField> cursor = await (await CollectionAsync<T>(collectionName, cancellationToken)).DistinctAsync(field, filter, cancellationToken: cancellationToken);
+            return await cursor.ToListAsync(cancellationToken);
+        }
+
+        /// <inheritdoc/>
         public async Task DropIndexAsync(string collectionName, string indexName, CancellationToken cancellationToken)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(indexName);
             await (await CollectionAsync<BsonDocument>(collectionName, cancellationToken)).Indexes.DropOneAsync(indexName, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<bool> DropIndexIfExistsAsync(string collectionName, string indexName, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.DropIndexIfExistsAsync(await CollectionAsync<BsonDocument>(collectionName, cancellationToken), indexName, cancellationToken);
         }
 
         // ---- Index management (additive) -----------------------------------
@@ -962,6 +985,12 @@ namespace AnointedAutomation.Repository.Mongo
         public async Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, CancellationToken cancellationToken)
         {
             return await (await CollectionAsync<T>(collectionName, cancellationToken)).ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, bool isUpsert, CancellationToken cancellationToken)
+        {
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).ReplaceOneAsync(filter, document, new ReplaceOptions { IsUpsert = isUpsert }, cancellationToken);
         }
 
         /// <summary>Runs <paramref name="callback"/> under the transaction mode; see <see cref="RunInTransactionAsync{TResult}"/>.</summary>

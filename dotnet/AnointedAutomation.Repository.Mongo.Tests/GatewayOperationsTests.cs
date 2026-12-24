@@ -40,6 +40,28 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             _defaults = mock.Object;
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task CollectionExistsAsync_Created_ReturnsTrue(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            await _concrete.CreateCollectionAsync(coll, MongoBlockCompressor.ServerDefault, CancellationToken.None);
+
+            Assert.True(await helper.CollectionExistsAsync(coll, CancellationToken.None));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task CollectionExistsAsync_Missing_ReturnsFalse(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+
+            Assert.False(await helper.CollectionExistsAsync(NewCollection(), CancellationToken.None));
+        }
+
         [Fact]
         public async Task CreateCollection_BlankName_Throws()
         {
@@ -125,6 +147,92 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
+        public async Task DistinctAsync_CancelledToken_Throws(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            await _concrete.CreateDocumentAsync(coll, Doc("a", 1));
+            using (CancellationTokenSource cts = new CancellationTokenSource())
+            {
+                await cts.CancelAsync();
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => helper.DistinctAsync(coll, new ExpressionFieldDefinition<TestDoc, string?>(d => d.Name), FilterDefinition<TestDoc>.Empty, cts.Token));
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task DistinctAsync_WithToken_ReturnsDistinctValues(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            await _concrete.CreateDocumentAsync(coll, Doc("a", 1));
+            await _concrete.CreateDocumentAsync(coll, Doc("a", 2));
+            await _concrete.CreateDocumentAsync(coll, Doc("b", 3));
+
+            List<string?> values = await helper.DistinctAsync(coll, new ExpressionFieldDefinition<TestDoc, string?>(d => d.Name), FilterDefinition<TestDoc>.Empty, CancellationToken.None);
+
+            Assert.Equal(2, values.Count);
+            Assert.Contains("a", values);
+            Assert.Contains("b", values);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task DropIndexIfExistsAsync_BlankIndexName_Throws(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+
+            await Assert.ThrowsAsync<ArgumentException>(() => helper.DropIndexIfExistsAsync(NewCollection(), " ", CancellationToken.None));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task DropIndexIfExistsAsync_MissingCollection_ReturnsFalse(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+
+            bool dropped = await helper.DropIndexIfExistsAsync(NewCollection(), "never_created", CancellationToken.None);
+
+            Assert.False(dropped);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task DropIndexIfExistsAsync_Missing_ReturnsFalse(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            await _concrete.CreateDocumentAsync(coll, Doc("a", 1));
+
+            bool dropped = await helper.DropIndexIfExistsAsync(coll, "never_created", CancellationToken.None);
+
+            Assert.False(dropped);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task DropIndexIfExistsAsync_Present_DropsAndReturnsTrue(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            await _concrete.EnsureIndexAsync(coll, new CreateIndexModel<TestDoc>(
+                Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name" }), CancellationToken.None);
+
+            bool dropped = await helper.DropIndexIfExistsAsync(coll, "by_name", CancellationToken.None);
+
+            Assert.True(dropped);
+            Assert.DoesNotContain("by_name", await GatewayIndexFixtures.IndexNamesAsync(_database, coll));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
         public async Task DurabilityWrites_AgainstARealServer_UpdateUpsertFindAndDelete(bool useDefaultBodies)
         {
             IMongoHelper helper = Pick(useDefaultBodies);
@@ -186,7 +294,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [Fact]
         public async Task EnsureIndexesRecreating_ConflictInOne_DropsAndRecreatesOnlyTheConflictingIndex()
         {
-            MongoCommandException conflict = IndexConflict();
+            MongoCommandException conflict = GatewayIndexFixtures.IndexConflict();
             CreateIndexModel<TestDoc> conflicting = new CreateIndexModel<TestDoc>(
                 Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true });
             CreateIndexModel<TestDoc> untouched = new CreateIndexModel<TestDoc>(
@@ -416,6 +524,39 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
+        public async Task MongoOncePerDatabase_RunAsync_HelperWithoutDbName_Throws()
+        {
+            Mock<IMongoHelper> helper = new Mock<IMongoHelper>();
+            helper.SetupGet(h => h.DbName).Returns((string?)null);
+            int runs = 0;
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => MongoOncePerDatabase.RunAsync("scope_" + Guid.NewGuid().ToString("N"), helper.Object, () => { runs++; return Task.CompletedTask; }));
+
+            Assert.Equal(0, runs);
+        }
+
+        [Fact]
+        public async Task MongoOncePerDatabase_RunAsync_Helper_RunsOncePerDatabaseName()
+        {
+            string scope = "scope_" + Guid.NewGuid().ToString("N");
+            Mock<IMongoHelper> helper = new Mock<IMongoHelper>();
+            helper.SetupGet(h => h.DbName).Returns("tenant_a");
+            int runs = 0;
+
+            await MongoOncePerDatabase.RunAsync(scope, helper.Object, () => { runs++; return Task.CompletedTask; });
+            await MongoOncePerDatabase.RunAsync(scope, helper.Object, () => { runs++; return Task.CompletedTask; });
+
+            Assert.Equal(1, runs);
+            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
+        }
+
+        [Fact]
+        public async Task MongoOncePerDatabase_RunAsync_NullHelper_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentNullException>(() => MongoOncePerDatabase.RunAsync("scope", NullArgument.Of<IMongoHelper>(), () => Task.CompletedTask));
+        }
+
+        [Fact]
         public void OncePerDatabase_BlankScopeOrDatabase_Throws()
         {
             Assert.Throws<ArgumentException>(() => MongoOncePerDatabase.Run(" ", "tenant_a", () => { }));
@@ -532,6 +673,54 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             Assert.Equal(1, runs);
             Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ReplaceDocumentAsync_NoUpsert_MissingMatchesNothing(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            TestDoc doc = Doc("absent", 7);
+
+            ReplaceOneResult result = await helper.ReplaceDocumentAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, doc.Id), doc, false, CancellationToken.None);
+
+            Assert.Equal(0, result.MatchedCount);
+            Assert.Equal(0, await _concrete.CountAsync(coll, FilterDefinition<TestDoc>.Empty));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ReplaceDocumentAsync_Upsert_InsertsWhenMissing(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            TestDoc doc = Doc("fresh", 7);
+
+            ReplaceOneResult result = await helper.ReplaceDocumentAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, doc.Id), doc, true, CancellationToken.None);
+
+            Assert.NotNull(result.UpsertedId);
+            Assert.Equal(1, await _concrete.CountAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, doc.Id)));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ReplaceDocumentAsync_Upsert_ReplacesAnExistingDocument(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            TestDoc original = Doc("old", 1);
+            await _concrete.CreateDocumentAsync(coll, original);
+            TestDoc replacement = new TestDoc { Id = original.Id, Name = "new", Value = 2 };
+
+            ReplaceOneResult result = await helper.ReplaceDocumentAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, original.Id), replacement, true, CancellationToken.None);
+
+            Assert.Equal(1, result.MatchedCount);
+            Assert.Null(result.UpsertedId);
+            Assert.Equal(1, await _concrete.CountAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Name, "new")));
         }
 
         [Fact]
@@ -677,13 +866,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             return new TestDoc { Id = ObjectId.GenerateNewId().ToString(), Name = name, Value = value };
         }
 
-        private static MongoCommandException IndexConflict()
-        {
-            ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(1), new DnsEndPoint("localhost", 27017)));
-            return new MongoCommandException(connection, "index conflict", new BsonDocument("createIndexes", "c"),
-                new BsonDocument { { "ok", 0 }, { "code", 85 }, { "codeName", "IndexOptionsConflict" } });
-        }
-
         private static Mock<IMongoHelper> InsertHelper(Mock<IMongoCollection<TestDoc>> collection)
         {
             Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
@@ -798,6 +980,26 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             public Mock<IMongoCollection<TestDoc>> Collection { get; } = new Mock<IMongoCollection<TestDoc>>();
             public IMongoHelper Helper { get; }
             public Mock<IMongoCollection<TestDoc>> Scoped { get; } = new Mock<IMongoCollection<TestDoc>>();
+        }
+    }
+
+    /// <summary>Builds index errors and reads index names for gateway tests.</summary>
+    internal static class GatewayIndexFixtures
+    {
+        internal static MongoCommandException IndexConflict()
+        {
+            ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(1), new DnsEndPoint("localhost", 27017)));
+            return new MongoCommandException(connection, "index conflict", new BsonDocument("createIndexes", "c"),
+                new BsonDocument { { "ok", 0 }, { "code", 85 }, { "codeName", "IndexOptionsConflict" } });
+        }
+
+        internal static async Task<List<string>> IndexNamesAsync(IMongoDatabase database, string collection)
+        {
+            using (IAsyncCursor<BsonDocument> cursor = await database.GetCollection<BsonDocument>(collection).Indexes.ListAsync())
+            {
+                List<BsonDocument> indexes = await cursor.ToListAsync();
+                return indexes.Select(i => i["name"].AsString).ToList();
+            }
         }
     }
 }
