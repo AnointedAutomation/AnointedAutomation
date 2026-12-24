@@ -1,5 +1,15 @@
 # Changelog: AnointedAutomation.Repository.Mongo
 
+## 6.1.0
+
+Additive gateway operations. Every new `IMongoHelper` member has a default interface body, `MongoHelper` runs it through its durability policy and topology check, and `DelegatingMongoHelper` forwards it, so existing implementers and callers compile unchanged.
+
+- `DropIndexIfExistsAsync(collection, indexName, token)`: drops a typed index by name when it exists and returns `false` when the index (or its collection) was not present. A missing index or collection logs a warning with the namespace and index name.
+- `CollectionExistsAsync(collection, token)`: returns whether the named collection exists.
+- `ReplaceDocumentAsync(collection, filter, document, isUpsert, token)`: replaces the matching document, or inserts it when `isUpsert` is true and nothing matches.
+- `DistinctAsync(collection, field, filter, token)`: distinct values of a field for the filter, with a cancellation token.
+- `MongoOncePerDatabase.RunAsync(scope, IMongoHelper, work)`: runs setup work once per scope and the helper's `DbName`, keyed by the helper at call time (`RunAsync` overload alongside the existing database-name overload).
+
 ## 6.0.0 (breaking)
 
 - Replace GetAllDocumentsAsync and MongoRepository&lt;TDoc&gt;.GetAllAsync with repeated GetPagedAsync calls using a stable sort. For IDs only, page with GetDocumentIdsPageAsync.

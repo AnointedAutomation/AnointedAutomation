@@ -46,6 +46,8 @@ namespace AnointedAutomation.Repository.Mongo
         /// <inheritdoc/>
         public virtual Task<BulkWriteSummary> BulkWriteAsync<T>(string collectionName, IEnumerable<WriteModel<T>> models, bool ordered = false) => Current().BulkWriteAsync(collectionName, models, ordered);
         /// <inheritdoc/>
+        public virtual Task<bool> CollectionExistsAsync(string collectionName, CancellationToken cancellationToken) => Current().CollectionExistsAsync(collectionName, cancellationToken);
+        /// <inheritdoc/>
         public virtual Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter) => Current().CountAsync(collectionName, filter);
         /// <inheritdoc/>
         public virtual Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation) => Current().CountAsync(collectionName, filter, collation);
@@ -85,7 +87,11 @@ namespace AnointedAutomation.Repository.Mongo
         /// <inheritdoc/>
         public virtual Task<List<TField>> DistinctAsync<T, TField>(string collectionName, FieldDefinition<T, TField> field, FilterDefinition<T> filter) => Current().DistinctAsync(collectionName, field, filter);
         /// <inheritdoc/>
+        public virtual Task<List<TField>> DistinctAsync<T, TField>(string collectionName, FieldDefinition<T, TField> field, FilterDefinition<T> filter, CancellationToken cancellationToken) => Current().DistinctAsync(collectionName, field, filter, cancellationToken);
+        /// <inheritdoc/>
         public virtual Task DropIndexAsync(string collectionName, string indexName, CancellationToken cancellationToken) => Current().DropIndexAsync(collectionName, indexName, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<bool> DropIndexIfExistsAsync(string collectionName, string indexName, CancellationToken cancellationToken) => Current().DropIndexIfExistsAsync(collectionName, indexName, cancellationToken);
         /// <inheritdoc/>
         public virtual Task EnsureIndexAsync(string collectionName, MongoIndexSpec spec) => Current().EnsureIndexAsync(collectionName, spec);
         /// <inheritdoc/>
@@ -164,6 +170,8 @@ namespace AnointedAutomation.Repository.Mongo
         public virtual Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document) => Current().ReplaceDocumentAsync(collectionName, filter, document);
         /// <inheritdoc/>
         public virtual Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, CancellationToken cancellationToken) => Current().ReplaceDocumentAsync(collectionName, filter, document, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, bool isUpsert, CancellationToken cancellationToken) => Current().ReplaceDocumentAsync(collectionName, filter, document, isUpsert, cancellationToken);
         /// <inheritdoc/>
         public virtual IAsyncEnumerable<T> StreamAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int batchSize, CancellationToken cancellationToken) => Current().StreamAsync(collectionName, filter, sort, batchSize, cancellationToken);
         /// <inheritdoc/>

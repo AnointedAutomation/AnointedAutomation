@@ -20,18 +20,28 @@ namespace AnointedAutomation.Repository.Mongo
         /// <summary>The server error code of "namespace already exists".</summary>
         internal const int NamespaceExistsCode = 48;
 
-        internal static async Task<bool> CreateCollectionIfMissingAsync(IMongoDatabase database, string collectionName, MongoBlockCompressor compressor, CancellationToken cancellationToken)
+        /// <summary>The server error code of "namespace not found".</summary>
+        internal const int NamespaceNotFoundCode = 26;
+
+        internal static async Task<bool> CollectionExistsAsync(IMongoDatabase database, string collectionName, CancellationToken cancellationToken)
         {
+            ArgumentNullException.ThrowIfNull(database);
             ArgumentException.ThrowIfNullOrWhiteSpace(collectionName);
-            BsonDocument? storageEngine = StorageEngineFor(compressor);
             ListCollectionNamesOptions listOptions = new ListCollectionNamesOptions { Filter = new BsonDocument("name", collectionName) };
             using (IAsyncCursor<string> names = await database.ListCollectionNamesAsync(listOptions, cancellationToken).ConfigureAwait(false))
             {
                 List<string> found = await names.ToListAsync(cancellationToken).ConfigureAwait(false);
-                if (found.Any())
-                {
-                    return false;
-                }
+                return found.Any();
+            }
+        }
+
+        internal static async Task<bool> CreateCollectionIfMissingAsync(IMongoDatabase database, string collectionName, MongoBlockCompressor compressor, CancellationToken cancellationToken)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(collectionName);
+            BsonDocument? storageEngine = StorageEngineFor(compressor);
+            if (await CollectionExistsAsync(database, collectionName, cancellationToken).ConfigureAwait(false))
+            {
+                return false;
             }
             CreateCollectionOptions options = new CreateCollectionOptions();
             if (storageEngine != null)
@@ -46,6 +56,37 @@ namespace AnointedAutomation.Repository.Mongo
             catch (MongoCommandException ex) when (ex.Code == NamespaceExistsCode)
             {
                 LogMessage.Warning($"CreateCollectionAsync: {database.DatabaseNamespace.DatabaseName}.{collectionName} was created concurrently by another caller", ex);
+                return false;
+            }
+        }
+
+        internal static async Task<bool> DropIndexIfExistsAsync(IMongoCollection<BsonDocument> collection, string indexName, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(collection);
+            ArgumentException.ThrowIfNullOrWhiteSpace(indexName);
+            bool present;
+            try
+            {
+                present = await IndexExistsAsync(collection, indexName, cancellationToken).ConfigureAwait(false);
+            }
+            catch (MongoCommandException ex) when (ex.Code == NamespaceNotFoundCode)
+            {
+                LogMessage.Warning($"DropIndexIfExistsAsync: index {indexName} on {collection.CollectionNamespace} was not present because the collection does not exist ({ex.CodeName})", ex);
+                return false;
+            }
+            if (!present)
+            {
+                LogMessage.Warning($"DropIndexIfExistsAsync: index {indexName} on {collection.CollectionNamespace} was not present");
+                return false;
+            }
+            try
+            {
+                await collection.Indexes.DropOneAsync(indexName, cancellationToken).ConfigureAwait(false);
+                return true;
+            }
+            catch (MongoCommandException ex) when (string.Equals(ex.CodeName, "IndexNotFound", StringComparison.Ordinal))
+            {
+                LogMessage.Warning($"DropIndexIfExistsAsync: index {indexName} on {collection.CollectionNamespace} was not present ({ex.CodeName})", ex);
                 return false;
             }
         }
@@ -164,6 +205,22 @@ namespace AnointedAutomation.Repository.Mongo
                 {
                     LogMessage.Warning($"DropByNameAsync: index {name} on {collection.CollectionNamespace.FullName} was not present to drop ({ex.CodeName})", ex);
                 }
+            }
+        }
+
+        private static async Task<bool> IndexExistsAsync(IMongoCollection<BsonDocument> collection, string indexName, CancellationToken cancellationToken)
+        {
+            using (IAsyncCursor<BsonDocument> indexes = await collection.Indexes.ListAsync(new ListIndexesOptions(), cancellationToken).ConfigureAwait(false))
+            {
+                List<BsonDocument> documents = await indexes.ToListAsync(cancellationToken).ConfigureAwait(false);
+                foreach (BsonDocument index in documents)
+                {
+                    if (index.TryGetValue("name", out BsonValue name) && name.IsString && string.Equals(name.AsString, indexName, StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
         }
 
