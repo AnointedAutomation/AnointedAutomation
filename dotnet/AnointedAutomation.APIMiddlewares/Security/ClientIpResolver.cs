@@ -41,7 +41,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         private static readonly IpNetworkList ParsedNonPublicNetworks = IpNetworkList.Parse(NonPublicRanges);
 
         /// <summary>
-        /// IPv6 unique local addresses (RFC 4193, fc00::/7): a host's private network (Railway's, for one). Never routed on
+        /// IPv6 unique local addresses (RFC 4193, fc00::/7): a host's private network. Never routed on
         /// the internet, so a peer here is an internal caller that never passed the edge that sets the client IP header.
         /// </summary>
         private static readonly IpNetworkList PrivateNetworkPeers = IpNetworkList.Parse(new string[] { "fc00::/7" });
