@@ -378,7 +378,7 @@ Console.WriteLine(AnswerDescriber.Describe(result.Answer));
 | Type | Description |
 |---|---|
 | `PromptComposer` | `Compose(Query)` gives deterministic English: the concept names, the Scripture the catalog ties to them, the context, and the exact JSON schema (`ReplySchema`) of the reply. It asks once for everything any consumer needs: classification, truth (`true`/`false`/`unknown`), confidence 0..1, explanation, scripture, candidate SinIds and suggested assertions. The prompt id is `prompt-` plus the first 16 hex digits of the SHA-256 of the text. |
-| `InterpretationParser` | Strict JSON parsing into an `Interpretation`. Malformed JSON, a missing, extra or repeated field, a truth outside the three values, a confidence outside [0,1], a scripture reference that fails `ScriptureReference.Parse` or its chapter bounds, or a SinId not in `SinCatalog` rejects the whole reply with `InterpretationRejectedException`, logged at Error with the full reply. A reply is never patched. |
+| `InterpretationParser` | Strict JSON parsing into an `Interpretation`. Malformed JSON, a missing, extra or repeated field, a truth outside the three values, a confidence outside [0,1], a scripture reference that fails `ScriptureReference.Parse` or its chapter bounds, or a SinId not in `SinCatalog` rejects the whole reply with `InterpretationRejectedException`, logged once at Error with the rejection code, field, position and reply length. `Reply` stays on the exception for deliberate local inspection and must not be logged. A reply is never patched. |
 | `LanguageReasoner` | `Ask` returns the `Answer`; `Interpret` also returns the full `Interpretation` (candidate sins, suggested assertions) so later steps reuse it instead of paying for a second call. Provenance is `(Language, model.Name, now, Unverified, prompt id)`; an answer is never Verified, only the owner promotes an interpretation into a fact. |
 | `AnswerDescriber` | `Describe(Answer)` renders any answer, canon or language, as plain text: the question, the truth and confidence, the source, the reasoning steps, the facts used and the Scripture. |
 
@@ -405,7 +405,7 @@ FactPromotion promotion = await ledger.Promote(new OwnerScope(chatId), result.En
 
 ## Logging (3.0.0, breaking)
 
-This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. `InterpretationParser.Parse` is static, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Every rejected reply is logged at Error with the full reply; route those logs by subscribing to `LogMessage.LogAdded`.
+This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. `InterpretationParser.Parse` is static, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Every rejected reply is logged once at Error with the `RejectionCode`, schema field, position, prompt id or action id, model and reply length; the raw reply is never logged and `InterpretationRejectedException.ToString()` does not include it. `Reply` is kept for deliberate local inspection only. Route those logs by subscribing to `LogMessage.LogAdded`.
 
 ## Related packages
 

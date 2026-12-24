@@ -51,7 +51,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         /// <param name="query">The query.</param>
         /// <param name="cancellationToken">Cancels the model call.</param>
         /// <returns>The answer and its interpretation.</returns>
-        /// <exception cref="InterpretationRejectedException">The model reply was invalid (already logged in full).</exception>
+        /// <exception cref="InterpretationRejectedException">The model reply was invalid (already logged without the reply text).</exception>
         public async Task<LanguageResult> Interpret(Query query, CancellationToken cancellationToken)
         {
             ReasoningGuard.NotNull(query, nameof(query));
