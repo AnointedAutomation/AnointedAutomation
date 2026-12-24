@@ -28,7 +28,7 @@ namespace AnointedAutomation.Algorithms.Sequences
             "Find the fewest inserts and deletes between two lists: text lines, playlists, version lists.",
             "before (IReadOnlyList<T>), after (IReadOnlyList<T>), comparer, maxEdits (int >= 0)",
             "edit runs in order",
-            "myers-diff [a,b,c] [a,c] => equal 1, delete 1, equal 1")]
+            "myers-diff [a,b,c] [a,c] ordinal 10 => equal 1, delete 1, equal 1")]
         public static IReadOnlyList<SequenceEdit> Myers<T>(
             IReadOnlyList<T> before,
             IReadOnlyList<T> after,

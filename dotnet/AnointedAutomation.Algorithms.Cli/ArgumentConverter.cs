@@ -67,12 +67,12 @@ namespace AnointedAutomation.Algorithms.Cli
                 return "int[]";
             }
 
-            if (IsGenericType(type, typeof(IReadOnlyList<>)))
+            if (IsStringGenericType(type, typeof(IReadOnlyList<>)))
             {
                 return "IReadOnlyList<string>";
             }
 
-            if (IsGenericType(type, typeof(IEqualityComparer<>)))
+            if (IsStringGenericType(type, typeof(IEqualityComparer<>)))
             {
                 return "IEqualityComparer<string>";
             }
@@ -84,6 +84,11 @@ namespace AnointedAutomation.Algorithms.Cli
         private static bool IsGenericType(Type type, Type definition)
         {
             return type.IsGenericType && type.GetGenericTypeDefinition() == definition;
+        }
+
+        private static bool IsStringGenericType(Type type, Type definition)
+        {
+            return IsGenericType(type, definition) && type.GetGenericArguments()[0] == typeof(string);
         }
 
         /// <summary>
@@ -177,12 +182,12 @@ namespace AnointedAutomation.Algorithms.Cli
 
         private static object? ParseValue(string raw, Type type)
         {
-            if (IsGenericType(type, typeof(IReadOnlyList<>)))
+            if (IsStringGenericType(type, typeof(IReadOnlyList<>)))
             {
                 return ParseStringArray(raw);
             }
 
-            if (IsGenericType(type, typeof(IEqualityComparer<>)))
+            if (IsStringGenericType(type, typeof(IEqualityComparer<>)))
             {
                 return string.Equals(raw, "ordinal", StringComparison.Ordinal) ? StringComparer.Ordinal : null;
             }
