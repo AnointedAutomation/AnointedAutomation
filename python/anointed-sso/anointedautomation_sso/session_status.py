@@ -8,7 +8,6 @@ signs your users out.
 
 from __future__ import annotations
 
-import inspect
 import json
 import logging
 import threading
@@ -151,14 +150,22 @@ class SessionStatusClient:
         api_key: str,
         app_name: str,
         base_url: str = ANOINTED_ISSUER,
+        timeout_seconds: float = 3,
+        answer_cache_seconds: float = 300,
+        token_refresh_margin_seconds: float = 60,
         http: Optional[HttpTransport] = None,
         now: Optional[Callable[[], float]] = None,
-        **timing: Any,
     ) -> None:
         self._api_key = _require_non_empty(api_key, "api_key is required. Read it from your server's secret store.")
         self._app_name = _require_non_empty(app_name, "app_name is required")
         self._base_url = _require_https_base_url(base_url)
-        self._timeout, self._cache_seconds, self._margin = _session_timing(timing)
+        self._timeout, self._cache_seconds, self._margin = _session_timing(
+            {
+                "timeout_seconds": timeout_seconds,
+                "answer_cache_seconds": answer_cache_seconds,
+                "token_refresh_margin_seconds": token_refresh_margin_seconds,
+            }
+        )
         self._http: HttpTransport = urllib_transport if http is None else http
         self._now = time.time if now is None else now
         self._lock = threading.Lock()
@@ -243,16 +250,4 @@ class SessionStatusClient:
             return token
 
 
-SessionStatusClient.__init__.__signature__ = inspect.Signature(
-    parameters=[
-        inspect.Parameter("self", inspect.Parameter.POSITIONAL_OR_KEYWORD),
-        inspect.Parameter("api_key", inspect.Parameter.KEYWORD_ONLY, annotation=str),
-        inspect.Parameter("app_name", inspect.Parameter.KEYWORD_ONLY, annotation=str),
-        inspect.Parameter("base_url", inspect.Parameter.KEYWORD_ONLY, default=ANOINTED_ISSUER, annotation=str),
-        inspect.Parameter("timeout_seconds", inspect.Parameter.KEYWORD_ONLY, default=3, annotation=float),
-        inspect.Parameter("answer_cache_seconds", inspect.Parameter.KEYWORD_ONLY, default=300, annotation=float),
-        inspect.Parameter("token_refresh_margin_seconds", inspect.Parameter.KEYWORD_ONLY, default=60, annotation=float),
-        inspect.Parameter("http", inspect.Parameter.KEYWORD_ONLY, default=None, annotation=Optional[HttpTransport]),
-        inspect.Parameter("now", inspect.Parameter.KEYWORD_ONLY, default=None, annotation=Optional[Callable[[], float]]),
-    ]
-)
+
