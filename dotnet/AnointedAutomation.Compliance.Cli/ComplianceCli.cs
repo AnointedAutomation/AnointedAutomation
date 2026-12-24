@@ -15,14 +15,14 @@ namespace AnointedAutomation.Compliance.Cli
     internal static class ComplianceCli
     {
         /// <summary>
-        /// The version the tool reports in every run.
-        /// </summary>
-        public const string ReportedToolVersion = "1.0.0";
-
-        /// <summary>
         /// The exit code of a run that met its failure rule.
         /// </summary>
-        public const int RuleFailureExitCode = 1;
+        public const int FindingsExitCode = 1;
+
+        /// <summary>
+        /// The version the tool reports in every run.
+        /// </summary>
+        public const string ToolVersion = "1.0.0";
 
         /// <summary>
         /// The exit code of a usage error.
@@ -77,13 +77,13 @@ namespace AnointedAutomation.Compliance.Cli
             switch (command.Framework)
             {
                 case ComplianceFramework.Soc2:
-                    return Soc2Auditor.Audit(context, ReportedToolVersion);
+                    return Soc2Auditor.Audit(context, ToolVersion);
                 case ComplianceFramework.Iso27001:
-                    return Iso27001Auditor.Audit(context, ReportedToolVersion);
+                    return Iso27001Auditor.Audit(context, ToolVersion);
                 case ComplianceFramework.Hipaa:
-                    return HipaaAuditor.Audit(context, ReportedToolVersion);
+                    return HipaaAuditor.Audit(context, ToolVersion);
                 case ComplianceFramework.Gdpr:
-                    return GdprAuditor.Audit(context, ReportedToolVersion);
+                    return GdprAuditor.Audit(context, ToolVersion);
                 default:
                     throw new InvalidOperationException("The framework " + command.Framework + " is not supported.");
             }
@@ -218,7 +218,7 @@ namespace AnointedAutomation.Compliance.Cli
                 : new List<ControlResult>(run.Controls.FindAll(control => control.status == ControlStatus.Fail));
 
             WriteSummary(output, run, failures, command.FailOn);
-            return command.FailOn == FailOn.None || failures.Count == 0 ? 0 : RuleFailureExitCode;
+            return command.FailOn == FailOn.None || failures.Count == 0 ? 0 : FindingsExitCode;
         }
 
         /// <summary>
@@ -282,7 +282,7 @@ namespace AnointedAutomation.Compliance.Cli
         /// </summary>
         /// <param name="path">The file to write.</param>
         /// <param name="text">The contents.</param>
-        private static void WriteReport(string path, ReadOnlySpan<char> text)
+        private static void WriteReport(string path, string text)
         {
             string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
             if (!string.IsNullOrEmpty(directory))
