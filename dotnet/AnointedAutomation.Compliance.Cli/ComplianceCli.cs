@@ -285,7 +285,7 @@ namespace AnointedAutomation.Compliance.Cli
         private static void WriteReport(string path, string text)
         {
             string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
-            if (directory is { Length: > 0 })
+            if (!string.IsNullOrEmpty(directory))
             {
                 Directory.CreateDirectory(directory);
             }
