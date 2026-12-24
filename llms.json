@@ -2927,6 +2927,7 @@
       "keyExports": [
         "AnointedClient",
         "SessionStatusClient",
+        "SessionTimingOptions",
         "process_backchannel_logout",
         "safe_return_to",
         "require_env"

@@ -175,6 +175,8 @@ if check.should_end_session:
     ...  # sign the user out locally; check.reason says why
 ```
 
+Timing options (request timeout, answer cache lifetime, machine-token refresh margin) are configured with `timing=SessionTimingOptions(...)` (defaults: 3s, 300s, 60s). In 0.2.0 the former `timeout_seconds`, `answer_cache_seconds` and `token_refresh_margin_seconds` keyword arguments were removed; pass them through `SessionTimingOptions` instead.
+
 ## Security checklist
 
 - Keep `client_secret` and API keys in your secret store, never in source control, logs or a browser bundle.

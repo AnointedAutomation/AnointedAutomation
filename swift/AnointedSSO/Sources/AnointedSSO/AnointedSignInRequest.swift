@@ -63,27 +63,68 @@ public struct AnointedSignInRequest: Equatable {
     ///   - callback: where your server sends the person when done.
     ///   - state: random per attempt; leave the default.
     public init(start: URL, callback: AnointedCallback, state: String = AnointedSignInRequest.randomState()) throws {
+        try Self.requireHTTPSStart(start)
+        try Self.requireValidCallbackScheme(callback)
+        let base = try Self.requireCallbackURL(callback)
+        let returnURL = try Self.requireReturnURL(callback)
+        try Self.requireState(state)
+
+        let returnTo = try Self.returnToURL(for: returnURL, state: state)
+        self.startURL = try Self.startURL(from: start, returnTo: returnTo)
+        self.callbackURL = base
+        self.state = state
+    }
+
+    private static func requireHTTPSStart(_ start: URL) throws {
         guard start.scheme == "https", start.host != nil else {
             throw AnointedSignInError.config("start URL must be an absolute https URL")
         }
-        if case let .scheme(s, _) = callback {
-            let valid = !s.isEmpty && s.allSatisfy { $0.isLetter || $0.isNumber || "+-.".contains($0) } && s.first!.isLetter
-            guard valid, s.lowercased() != "http", s.lowercased() != "https" else {
-                throw AnointedSignInError.config("callback scheme '\(s)' is not a valid custom scheme")
-            }
+    }
+
+    private static func requireValidCallbackScheme(_ callback: AnointedCallback) throws {
+        guard case let .scheme(scheme, _) = callback else { return }
+        let valid = !scheme.isEmpty
+            && scheme.allSatisfy { $0.isLetter || $0.isNumber || "+-.".contains($0) }
+            && (scheme.first?.isLetter ?? false)
+        let lower = scheme.lowercased()
+        guard valid, lower != "http", lower != "https" else {
+            throw AnointedSignInError.config("callback scheme '\(scheme)' is not a valid custom scheme")
         }
+    }
+
+    private static func requireCallbackURL(_ callback: AnointedCallback) throws -> URL {
         guard let base = callback.url else { throw AnointedSignInError.config("callback is not a valid URL") }
-        guard let returnURL = callback.returnURL else { throw AnointedSignInError.config("the scheme callback's via URL must be an absolute https URL") }
+        return base
+    }
+
+    private static func requireReturnURL(_ callback: AnointedCallback) throws -> URL {
+        guard let returnURL = callback.returnURL else {
+            throw AnointedSignInError.config("the scheme callback's via URL must be an absolute https URL")
+        }
+        return returnURL
+    }
+
+    private static func requireState(_ state: String) throws {
         guard !state.isEmpty else { throw AnointedSignInError.config("state must not be empty") }
+    }
 
-        var cb = URLComponents(url: returnURL, resolvingAgainstBaseURL: false)!
-        cb.queryItems = [URLQueryItem(name: Self.stateItem, value: state)]
-        var st = URLComponents(url: start, resolvingAgainstBaseURL: false)!
-        st.queryItems = (st.queryItems ?? []).filter { $0.name != "returnTo" } + [URLQueryItem(name: "returnTo", value: cb.url!.absoluteString)]
+    private static func returnToURL(for returnURL: URL, state: String) throws -> URL {
+        guard var components = URLComponents(url: returnURL, resolvingAgainstBaseURL: false) else {
+            throw AnointedSignInError.config("callback is not a valid URL")
+        }
+        components.queryItems = [URLQueryItem(name: Self.stateItem, value: state)]
+        guard let url = components.url else { throw AnointedSignInError.config("callback is not a valid URL") }
+        return url
+    }
 
-        self.startURL = st.url!
-        self.callbackURL = base
-        self.state = state
+    private static func startURL(from start: URL, returnTo: URL) throws -> URL {
+        guard var components = URLComponents(url: start, resolvingAgainstBaseURL: false) else {
+            throw AnointedSignInError.config("start URL must be an absolute https URL")
+        }
+        let existing = (components.queryItems ?? []).filter { $0.name != "returnTo" }
+        components.queryItems = existing + [URLQueryItem(name: "returnTo", value: returnTo.absoluteString)]
+        guard let url = components.url else { throw AnointedSignInError.config("start URL must be an absolute https URL") }
+        return url
     }
 
     /// Your server's route that finishes sign-in, with the state; this is the `returnTo` sent to the start route.

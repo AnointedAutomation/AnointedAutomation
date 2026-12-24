@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from anointedautomation_sso import AnointedSsoError, SessionOutcome, SessionStatusClient
+from anointedautomation_sso import AnointedSsoError, SessionOutcome, SessionStatusClient, SessionTimingOptions
 from anointedautomation_sso.http import HttpResponse
 from anointedautomation_sso.session_status import parse_status
 
@@ -67,7 +67,7 @@ def test_active_and_ended_and_cache():
 def test_cache_expires():
     api = Api()
     api.status_answers = [ok(True), ok(False)]
-    c = make(api, answer_cache_seconds=60)
+    c = make(api, timing=SessionTimingOptions(answer_cache_seconds=60))
     assert c.check("u").outcome is SessionOutcome.ACTIVE
     api.clock[0] += 61
     assert c.check("u").should_end_session

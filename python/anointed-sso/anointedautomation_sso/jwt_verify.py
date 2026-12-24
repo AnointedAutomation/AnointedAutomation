@@ -16,19 +16,23 @@ class UnknownKidError(Exception):
     """The token names a key that is not in the JWKS (the caller may refetch once)."""
 
 
-def select_jwk(jwks: Any, header: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Pick the RSA signing key for a header: exact ``kid`` match, or the single candidate when no ``kid``."""
+def _candidate_keys(jwks: Any) -> list[Dict[str, Any]]:
     keys = jwks.get("keys") if isinstance(jwks, dict) else None
     if not isinstance(keys, list):
-        keys = []
-    candidates = [
-        k
-        for k in keys
-        if isinstance(k, dict)
-        and k.get("kty") == "RSA"
-        and k.get("use") in (None, "sig")
-        and k.get("alg") in (None, "RS256")
-    ]
+        return []
+    candidates: list[Dict[str, Any]] = []
+    for key in keys:
+        if not isinstance(key, dict) or key.get("kty") != "RSA":
+            continue
+        if key.get("use") not in (None, "sig") or key.get("alg") not in (None, "RS256"):
+            continue
+        candidates.append(key)
+    return candidates
+
+
+def select_jwk(jwks: Any, header: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Pick the RSA signing key for a header: exact ``kid`` match, or the single candidate when no ``kid``."""
+    candidates = _candidate_keys(jwks)
     kid = header.get("kid")
     if isinstance(kid, str):
         for key in candidates:
