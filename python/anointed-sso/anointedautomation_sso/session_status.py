@@ -240,6 +240,3 @@ class SessionStatusClient:
             self._token = token
             self._token_refresh_at = expires_at - self._margin
             return token
-
-
-
