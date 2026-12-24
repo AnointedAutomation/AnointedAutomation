@@ -67,14 +67,8 @@ def rewrite_md_section(section, heading, old, new):
     return "### " + heading + " " + new + sep + rest
 
 
-def main():
-    json_path = ROOT / "llms.json"
-    json_text = json_path.read_text(encoding="utf-8")
-    data = json.loads(json_text)
-    md = (ROOT / "llms.md").read_text(encoding="utf-8")
-    txt_lines = (ROOT / "llms.txt").read_text(encoding="utf-8").split("\n")
-
-    # (md heading name, source path, old version, new version)
+def update_json_versions(data, json_text):
+    """Update every llms.json package version that differs from its manifest; return the patched text and changes."""
     changes = []
     for key in ("packages", "jsPackages", "swiftPackages", "pythonPackages", "phpPackages"):
         for package in data[key]:
@@ -82,7 +76,6 @@ def main():
             new = manifest_version(rel)
             old = package["version"]
             if old != new:
-                # Edit the text in place so the file keeps its hand formatting
                 marker = json_text.find('"id": ' + json.dumps(package["id"], ensure_ascii=False) + ",")
                 start = json_text.rfind("\n    {", 0, marker)
                 end = json_text.find("\n    }", marker)
@@ -94,8 +87,18 @@ def main():
                     fail(f"llms.json entry for {package['id']} has no version {old}")
                 json_text = json_text[:start] + updated + json_text[end:]
                 changes.append((package["id"], rel, old, new))
+    return json_text, changes
 
-    # Android is listed only in llms.md and llms.txt
+
+def main():
+    json_path = ROOT / "llms.json"
+    json_text = json_path.read_text(encoding="utf-8")
+    data = json.loads(json_text)
+    md = (ROOT / "llms.md").read_text(encoding="utf-8")
+    txt_lines = (ROOT / "llms.txt").read_text(encoding="utf-8").split("\n")
+
+    json_text, changes = update_json_versions(data, json_text)
+
     android = re.search(r"^### AnointedSSO \(Android\) (\S+)$", md, re.MULTILINE)
     if android is None:
         fail("llms.md has no '### AnointedSSO (Android) <version>' heading")
@@ -104,14 +107,12 @@ def main():
         changes.append(("AnointedSSO (Android)", "android/AnointedSSO", android.group(1), android_new))
 
     for heading, rel, old, new in changes:
-        # llms.md: the heading and every mention of the old version inside that package's section
         pattern = re.compile(r"^### " + re.escape(heading) + " " + re.escape(old) + r"$.*?(?=^### |\Z)", re.MULTILINE | re.DOTALL)
         section = pattern.search(md)
         if section is None:
             fail(f"llms.md has no '### {heading} {old}' section")
         md = md[: section.start()] + rewrite_md_section(section.group(0), heading, old, new) + md[section.end():]
 
-        # llms.txt: the line that links this package's source
         link = re.compile(re.escape(TREE + rel) + r"(?![\w./-])")
         rows = [i for i, line in enumerate(txt_lines) if link.search(line)]
         if len(rows) != 1:
@@ -122,7 +123,6 @@ def main():
                 fail(f"llms.txt line for {rel} has no 'Version {old},'")
             line = line.replace("Version " + old + ",", "Version " + new + ",")
         else:
-            # Only Android's line carries a version (its Maven coordinate); the other non-.NET lines carry none
             line, _ = replace_version_forms(line, old, new)
         txt_lines[rows[0]] = line
         print(f"{heading}: {old} -> {new}")
