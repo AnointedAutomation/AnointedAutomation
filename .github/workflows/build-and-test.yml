@@ -112,6 +112,9 @@ jobs:
       - name: Run Algorithms Cli Tests
         run: dotnet test AnointedAutomation.Algorithms.Cli.Tests/AnointedAutomation.Algorithms.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run Pagination Tests
+        run: dotnet test AnointedAutomation.Pagination.Tests/AnointedAutomation.Pagination.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Run Imaging Tests
         run: dotnet test AnointedAutomation.Imaging.Tests/AnointedAutomation.Imaging.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
