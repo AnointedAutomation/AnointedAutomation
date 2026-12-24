@@ -25,7 +25,7 @@ from .errors import AnointedSsoError
 from .http import HttpResponse, HttpTransport
 from .replay import InMemoryLogoutReplayStore, LogoutReplayStore
 from .return_to import create_return_to_validator
-from .session_status import SessionCheck, SessionOutcome, SessionStatusClient
+from .session_status import SessionCheck, SessionOutcome, SessionStatusClient, SessionTimingOptions
 
 __version__ = "0.1.3"
 
@@ -56,6 +56,7 @@ __all__ = [
     "SessionCheck",
     "SessionOutcome",
     "SessionStatusClient",
+    "SessionTimingOptions",
     "SignInResult",
     "create_return_to_validator",
     "process_backchannel_logout",
