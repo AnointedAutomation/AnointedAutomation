@@ -569,13 +569,17 @@ not available at the time of this review. When the report exists this section re
 
 This section is written even though the report is late. The release decision in section 14 waits for it.
 
+Re-review on 2026-12-24: the status is unchanged. No outside audit report has been received, so the auditor, the
+engagement date, the audited commit hashes, the report link and the audit findings remain unavailable. This section
+still reads `Outside audit: pending`.
+
 Result: not checked (outside audit pending)
 
 ## 14. Release decision
 
 Decision: not approved
 
-Date: 2026-12-09. Reviewer role: security-auditor.
+Date: 2026-12-09; re-review 2026-12-24. Reviewer role: security-auditor.
 
 Reasons, in the order they must be cleared:
 
@@ -594,7 +598,11 @@ Everything else in this review passes: the primitives match the RFC, NIST and Wy
 clean ten times over; a 20 million call fuzz sweep found no crash, no hang and no out of memory; no third party
 cryptography dependency or copied source was found; and the relay provably cannot decrypt.
 
-Result: not checked (the decision above is `not approved`; approval waits for the F-1 fix and the outside audit)
+Re-review on 2026-12-24: F-1 and F-2 are fixed and their issues #823 and #824 are closed, as section 15 records.
+No new finding was raised. The decision is unchanged at `not approved` for one reason only: section 13 is still
+pending the outside audit. The third reason in the list above is a scope question, not a defect, as section 15 records.
+
+Result: not checked (the decision above is `not approved`; approval waits for the outside audit in section 13 only)
 
 ## 15. Update 2026-12-11: the two findings are fixed
 
