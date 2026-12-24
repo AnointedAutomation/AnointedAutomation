@@ -48,6 +48,52 @@ function sleepMs(ms) {
   });
 }
 
+const IPV4_PATTERN = /^\d{1,3}(\.\d{1,3}){3}$/;
+const BLOCKED_FIRST_OCTETS = new Set([0, 10, 127]);
+
+/** Tells whether a host is localhost or a subdomain of it. */
+function isLocalHostname(host) {
+  return host === "localhost" || host.endsWith(".localhost");
+}
+
+/** Tells whether a dotted-quad address is loopback, private, link-local or unspecified. */
+function isBlockedIpv4Bytes(bytes) {
+  const [first, second] = bytes;
+  if (BLOCKED_FIRST_OCTETS.has(first)) {
+    return true;
+  }
+  if (first === 169) {
+    return second === 254;
+  }
+  if (first === 172) {
+    return second >= 16 && second <= 31;
+  }
+  if (first === 192) {
+    return second === 168;
+  }
+  if (first === 100) {
+    return second >= 64 && second <= 127;
+  }
+  return false;
+}
+
+/** Blocks an IPv4 literal, or returns null when the host is not a dotted quad. */
+function blockedIpv4(host) {
+  if (!IPV4_PATTERN.test(host)) {
+    return null;
+  }
+  const bytes = host.split(".").map(Number);
+  if (bytes.some((byte) => byte > 255)) {
+    return false;
+  }
+  return isBlockedIpv4Bytes(bytes);
+}
+
+/** Tells whether an IPv6 literal is loopback, unspecified or a private range. */
+function isBlockedIpv6(host) {
+  return host === "::1" || host === "::" || /^f[cd][0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host);
+}
+
 /**
  * Tells whether a host is a loopback, private, link-local or unspecified address.
  * @param {string} host The host name or IP literal.
@@ -59,35 +105,17 @@ export function isBlockedAddress(host) {
   }
 
   const trimmed = host.trim().replace(/^\[|\]$/g, "").toLowerCase();
-  if (trimmed === "localhost" || trimmed.endsWith(".localhost")) {
+  if (isLocalHostname(trimmed)) {
     return true;
   }
 
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(trimmed)) {
-    const bytes = trimmed.split(".").map(Number);
-    if (bytes.some((byte) => byte > 255)) {
-      return false;
-    }
-    if (bytes[0] === 0 || bytes[0] === 10 || bytes[0] === 127) {
-      return true;
-    }
-    if (bytes[0] === 169 && bytes[1] === 254) {
-      return true;
-    }
-    if (bytes[0] === 172 && bytes[1] >= 16 && bytes[1] <= 31) {
-      return true;
-    }
-    if (bytes[0] === 192 && bytes[1] === 168) {
-      return true;
-    }
-    if (bytes[0] === 100 && bytes[1] >= 64 && bytes[1] <= 127) {
-      return true;
-    }
-    return false;
+  const ipv4 = blockedIpv4(trimmed);
+  if (ipv4 !== null) {
+    return ipv4;
   }
 
   if (trimmed.includes(":")) {
-    return trimmed === "::1" || trimmed === "::" || /^f[cd][0-9a-f]{2}:/.test(trimmed) || /^fe[89ab][0-9a-f]:/.test(trimmed);
+    return isBlockedIpv6(trimmed);
   }
 
   return false;

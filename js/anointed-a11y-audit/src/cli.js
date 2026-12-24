@@ -217,25 +217,19 @@ function report(site, format) {
   }
 }
 
-/**
- * Runs the command, writing the report to stdout and problems to stderr.
- * @param {string[]} argv The arguments after the executable name.
- * @param {{stdout?: {write: Function}, stderr?: {write: Function}, fetcher?: Function}} [io] Where the answer goes, and an optional guarded fetch for a test.
- * @returns {Promise<number>} The process exit code.
- */
-export async function runA11yCli(argv, io = {}) {
-  const stdout = io.stdout === undefined ? process.stdout : io.stdout;
-  const stderr = io.stderr === undefined ? process.stderr : io.stderr;
-
-  let options;
+/** Parses the command line, turning a bad argument into exit code 2 and the usage text. */
+function parseOptions(argv, stderr) {
   try {
-    options = parseCliArgs(argv);
+    return { options: parseCliArgs(argv), exitCode: undefined };
   } catch (error) {
     logError("cli.parseArguments", "The arguments are invalid, so the tool stops with exit code 2.", error);
     stderr.write(`${error.message}\n\n${CLI_USAGE}`);
-    return CLI_EXIT.Usage;
+    return { options: null, exitCode: CLI_EXIT.Usage };
   }
+}
 
+/** Answers --help, --version and --list-rules, or returns undefined when the call is an audit. */
+function writeInfoOption(options, stdout) {
   if (options.help) {
     stdout.write(CLI_USAGE);
     return CLI_EXIT.Passed;
@@ -248,7 +242,11 @@ export async function runA11yCli(argv, io = {}) {
     rules(stdout);
     return CLI_EXIT.Passed;
   }
+  return undefined;
+}
 
+/** Reads the axe results files and the baseline, turning an unreadable input into exit code 2. */
+function loadInputs(options, stderr) {
   let imports = [];
   let baseline = null;
   try {
@@ -261,42 +259,87 @@ export async function runA11yCli(argv, io = {}) {
   } catch (error) {
     logError("cli.main", "An axe results file or the baseline could not be read, so the tool stops with exit code 2.", error);
     stderr.write(error instanceof AxeImportError ? `anointed-a11y: ${error.message}\n` : `${error.message}\n`);
-    return CLI_EXIT.Usage;
+    return { imports, baseline, exitCode: CLI_EXIT.Usage };
   }
+  return { imports, baseline, exitCode: undefined };
+}
 
-  let site;
+/** Runs the site audit, turning a failed audit into exit code 2. */
+async function runAudit(options, io, imports, stderr) {
   try {
-    site = await auditSite(options.siteUrl, {
+    const site = await auditSite(options.siteUrl, {
       maxPages: options.maxPages,
       delayMs: options.delayMs,
       pageUrls: options.pageUrls,
       axeImports: imports,
       fetcher: io.fetcher,
     });
+    return { site, exitCode: undefined };
   } catch (error) {
     logError("cli.main", "The audit of the site failed, so the tool stops with exit code 2.", error);
     stderr.write(`${error.message}\n`);
-    return CLI_EXIT.Usage;
+    return { site: null, exitCode: CLI_EXIT.Usage };
   }
+}
 
+/** Writes the report and, when asked, the baseline file. */
+function writeReport(site, options, stdout) {
   const text = report(site, options.format);
   if (options.outputPath === null) {
     stdout.write(text.endsWith("\n") ? text : `${text}\n`);
   } else {
     writeFileSync(options.outputPath, text);
   }
-
   if (options.writeBaselinePath !== null) {
     writeFileSync(options.writeBaselinePath, baselineFromSite(site).toJson());
   }
+}
 
-  const gate = evaluateGate(site, options.failUnder, baseline);
-  stderr.write(`anointed-a11y: read ${gate.pagesRead} of ${site.pagesAudited} `
-    + `page${site.pagesAudited === 1 ? "" : "s"}; `
-    + `${gate.newFailed} new problem${gate.newFailed === 1 ? "" : "s"} `
+/** Builds the one-line gate summary written to stderr. */
+function summaryLine(site, gate, delayMs) {
+  const pages = site.pagesAudited === 1 ? "" : "s";
+  const problems = gate.newFailed === 1 ? "" : "s";
+  const readNothing = gate.readNothing ? " No page could be read, so the gate fails." : "";
+  return `anointed-a11y: read ${gate.pagesRead} of ${site.pagesAudited} `
+    + `page${pages}; `
+    + `${gate.newFailed} new problem${problems} `
     + `(${gate.acceptedByBaseline} accepted by the baseline, ${gate.needsReview} to review), `
-    + `fail-under ${gate.failUnder}: ${gate.passed ? "pass" : "fail"}. ${pacingSuffix(options.delayMs)}.`
-    + `${gate.readNothing ? " No page could be read, so the gate fails." : ""}\n`);
+    + `fail-under ${gate.failUnder}: ${gate.passed ? "pass" : "fail"}. ${pacingSuffix(delayMs)}.`
+    + `${readNothing}\n`;
+}
 
+/**
+ * Runs the command, writing the report to stdout and problems to stderr.
+ * @param {string[]} argv The arguments after the executable name.
+ * @param {{stdout?: {write: Function}, stderr?: {write: Function}, fetcher?: Function}} [io] Where the answer goes, and an optional guarded fetch for a test.
+ * @returns {Promise<number>} The process exit code.
+ */
+export async function runA11yCli(argv, io = {}) {
+  const stdout = io.stdout === undefined ? process.stdout : io.stdout;
+  const stderr = io.stderr === undefined ? process.stderr : io.stderr;
+
+  const parsed = parseOptions(argv, stderr);
+  if (parsed.exitCode !== undefined) {
+    return parsed.exitCode;
+  }
+
+  const infoExit = writeInfoOption(parsed.options, stdout);
+  if (infoExit !== undefined) {
+    return infoExit;
+  }
+
+  const inputs = loadInputs(parsed.options, stderr);
+  if (inputs.exitCode !== undefined) {
+    return inputs.exitCode;
+  }
+
+  const audit = await runAudit(parsed.options, io, inputs.imports, stderr);
+  if (audit.exitCode !== undefined) {
+    return audit.exitCode;
+  }
+
+  writeReport(audit.site, parsed.options, stdout);
+  const gate = evaluateGate(audit.site, parsed.options.failUnder, inputs.baseline);
+  stderr.write(summaryLine(audit.site, gate, parsed.options.delayMs));
   return gate.passed ? CLI_EXIT.Passed : CLI_EXIT.GateFailed;
 }

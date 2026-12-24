@@ -58,6 +58,17 @@ test("the host guard blocks internal addresses", () => {
   assert.equal(isBlockedAddress("8.8.8.8"), false);
 });
 
+// Proves the host guard's IPv4 and IPv6 ranges block exactly their boundaries and pass the next address, and that
+// brackets are stripped.
+test("the host guard checks address boundaries", () => {
+  for (const host of ["[::1]", "0.0.0.0", "169.254.1.1", "172.16.0.1", "172.31.255.255", "100.64.0.1", "100.127.255.255", "fd00::1", "fe80::1", "::"]) {
+    assert.equal(isBlockedAddress(host), true, host);
+  }
+  for (const host of ["172.32.0.1", "100.128.0.1", "999.1.1.1", "2001:db8::1", "localhost.example.com"]) {
+    assert.equal(isBlockedAddress(host), false, host);
+  }
+});
+
 // Proves two spellings of one page normalize to one URL, so the crawl fetches it once.
 test("a URL normalizes away the fragment and the default port", () => {
   assert.equal(normalizeUrl("HTTPS://Example.com:443/a?b=1#top"), "https://example.com/a?b=1");
