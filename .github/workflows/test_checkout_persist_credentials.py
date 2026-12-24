@@ -7,10 +7,11 @@ Run: python3 -m pip install pyyaml
 The ``workflow-permissions`` job in build-and-test.yml runs this file on every pull request.
 """
 import unittest
+from pathlib import Path
 
 import yaml
 
-from _pins_common import WORKFLOW_DIR, _WorkflowParseMixin, checkout_steps, load_workflow
+WORKFLOW_DIR = Path(__file__).resolve().parent
 
 # These workflows push with the checkout credential on purpose (a develop commit, a develop force-push and a release
 # tag), so the checkout token has to stay in .git/config there.
@@ -21,7 +22,28 @@ PUSHING_WORKFLOWS = {"version-increment.yml", "rebase-develop.yml", "swift-sso-r
 MINIMUM_HARDENED_CHECKOUTS = 34
 
 
-class CheckoutPersistCredentialsTests(_WorkflowParseMixin, unittest.TestCase):
+def load_workflow(path):
+    """Parse one workflow file from this directory.
+
+    :param path: Path of the workflow file.
+    :return: The parsed YAML mapping.
+    """
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+def checkout_steps(path):
+    """Yield the ``(job name, step)`` pairs of every ``actions/checkout`` step in a workflow.
+
+    :param path: Path of the workflow file.
+    :return: Generator of ``(job name, step mapping)`` pairs.
+    """
+    for job_name, job in (load_workflow(path).get("jobs") or {}).items():
+        for step in (job or {}).get("steps") or []:
+            if str(step.get("uses", "")).startswith("actions/checkout"):
+                yield job_name, step
+
+
+class CheckoutPersistCredentialsTests(unittest.TestCase):
     """Proves the checkout token is left in .git/config only where a later step really pushes."""
 
     def test_every_non_pushing_checkout_disables_persisted_credentials(self):
@@ -79,6 +101,17 @@ class CheckoutPersistCredentialsTests(_WorkflowParseMixin, unittest.TestCase):
                     for forbidden in ("git push", "GH_TOKEN", "GITHUB_TOKEN", "github.token"):
                         self.assertNotIn(forbidden, job_text,
                                          f"{path.name}:{job_name} uses {forbidden} after a hardened checkout")
+
+    def test_all_workflows_still_parse(self):
+        """The guard is only worth anything if the edited files are still valid workflow YAML, so every file in this
+        directory has to load as a mapping that declares jobs."""
+        files = sorted(WORKFLOW_DIR.glob("*.yml"))
+        self.assertTrue(files, "no workflow files found")
+        for path in files:
+            with self.subTest(workflow=path.name):
+                data = load_workflow(path)
+                self.assertIsInstance(data, dict)
+                self.assertIn("jobs", data)
 
 
 if __name__ == "__main__":
