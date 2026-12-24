@@ -7,11 +7,10 @@ Run: python3 -m pip install pyyaml
 The ``workflow-permissions`` job in build-and-test.yml runs this file on every pull request.
 """
 import unittest
-from pathlib import Path
 
 import yaml
 
-WORKFLOW_DIR = Path(__file__).resolve().parent
+from _pins_common import WORKFLOW_DIR, checkout_steps, load_workflow
 
 # These workflows push with the checkout credential on purpose (a develop commit, a develop force-push and a release
 # tag), so the checkout token has to stay in .git/config there.
@@ -20,27 +19,6 @@ PUSHING_WORKFLOWS = {"version-increment.yml", "rebase-develop.yml", "swift-sso-r
 # Issue #791 lists 34 checkout steps. The workflow-permissions job added by issue #790 contributes one more, so the
 # guard is a floor rather than an exact count: a job that disappears should fail loudly, a job that is added should not.
 MINIMUM_HARDENED_CHECKOUTS = 34
-
-
-def load_workflow(path):
-    """Parse one workflow file from this directory.
-
-    :param path: Path of the workflow file.
-    :return: The parsed YAML mapping.
-    """
-    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-
-
-def checkout_steps(path):
-    """Yield the ``(job name, step)`` pairs of every ``actions/checkout`` step in a workflow.
-
-    :param path: Path of the workflow file.
-    :return: Generator of ``(job name, step mapping)`` pairs.
-    """
-    for job_name, job in (load_workflow(path).get("jobs") or {}).items():
-        for step in (job or {}).get("steps") or []:
-            if str(step.get("uses", "")).startswith("actions/checkout"):
-                yield job_name, step
 
 
 class CheckoutPersistCredentialsTests(unittest.TestCase):
