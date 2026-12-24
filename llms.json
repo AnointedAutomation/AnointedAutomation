@@ -620,7 +620,8 @@
       "dependencies": {
         "nuget": [],
         "anointed": [
-          "AnointedAutomation.Logging"
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Utility"
         ]
       },
       "keyNamespaces": [
