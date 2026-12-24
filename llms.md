@@ -17,7 +17,7 @@ Open-source .NET / NuGet libraries by Anointed Automation Corporation, stewarded
 
 ## Packages
 
-### AnointedAutomation.Algorithms 1.1.6
+### AnointedAutomation.Algorithms 1.1.7
 
 Encode QR codes in pure C# with no native or third party dependency. Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, exp decay, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.
 
@@ -40,7 +40,7 @@ int size = matrix.Size;
 ```
 
 
-### AnointedAutomation.Algorithms.Cli 1.0.1
+### AnointedAutomation.Algorithms.Cli 1.0.2
 
 Run any algorithm of the AnointedAutomation.Algorithms catalog from a shell and print an exact, machine-readable result.
 
