@@ -270,22 +270,22 @@ namespace AnointedAutomation.Analyzers.Cli
             }
             catch (InvalidOperationException ex)
             {
-                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.ProjectLoadErrorSuffix, ex);
+                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.CouldNotBeLoadedSuffix, ex);
                 return ReportLoadFailure(command.Path, error, ex);
             }
             catch (IOException ex)
             {
-                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.ProjectLoadErrorSuffix, ex);
+                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.CouldNotBeLoadedSuffix, ex);
                 return ReportLoadFailure(command.Path, error, ex);
             }
             catch (NotSupportedException ex)
             {
-                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.ProjectLoadErrorSuffix, ex);
+                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.CouldNotBeLoadedSuffix, ex);
                 return ReportLoadFailure(command.Path, error, ex);
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.ProjectLoadErrorSuffix, ex);
+                LogMessage.Error(LoadPrefix + command.Path + MsBuildProjectLoader.CouldNotBeLoadedSuffix, ex);
                 return ReportLoadFailure(command.Path, error, ex);
             }
 
