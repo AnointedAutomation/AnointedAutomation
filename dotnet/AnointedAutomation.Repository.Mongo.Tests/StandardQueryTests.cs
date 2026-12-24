@@ -12,6 +12,7 @@ using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
@@ -57,9 +58,34 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
         public async Task InitializeAsync()
         {
-            IMongoRunner runner = await MongoRunner.RunAsync(new MongoRunnerOptions { UseSingleNodeReplicaSet = false });
+            IMongoRunner runner = await MongoRunner.RunAsync(new MongoRunnerOptions
+            {
+                UseSingleNodeReplicaSet = false,
+                BinaryDirectory = FindCachedMongodDirectory()
+            });
             Runner = runner;
             _helper = new MongoHelper("standard_query_tests", runner.ConnectionString);
+        }
+
+        /// <summary>Returns the folder that holds the cached mongod binary from a prior download, or null to let EphemeralMongo download it.</summary>
+        private static string? FindCachedMongodDirectory()
+        {
+            string cacheRoot = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ephemeral-mongo",
+                "bin",
+                "mongod");
+            if (!Directory.Exists(cacheRoot))
+            {
+                return null;
+            }
+
+            string? executable = Directory.EnumerateFiles(cacheRoot, "mongod*", SearchOption.AllDirectories)
+                .Where(path => string.Equals(Path.GetFileName(path), "mongod", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(Path.GetFileName(path), "mongod.exe", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault();
+            return executable == null ? null : Path.GetDirectoryName(executable);
         }
     }
 
