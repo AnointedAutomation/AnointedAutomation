@@ -41,6 +41,12 @@ namespace AnointedAutomation.APIMiddleware.Security
         private static readonly IpNetworkList ParsedNonPublicNetworks = IpNetworkList.Parse(NonPublicRanges);
 
         /// <summary>
+        /// IPv6 unique local addresses (RFC 4193, fc00::/7): a host's private network (Railway's, for one). Never routed on
+        /// the internet, so a peer here is an internal caller that never passed the edge that sets the client IP header.
+        /// </summary>
+        private static readonly IpNetworkList PrivateNetworkPeers = IpNetworkList.Parse(new string[] { "fc00::/7" });
+
+        /// <summary>
         /// The filtered proxy list of each <see cref="ForwardedHeadersOptions"/> instance, parsed once instead of on
         /// every request. Keyed weakly on the options instance, so an options reload (a new instance) is read fresh
         /// and an instance can still be collected once the host drops it.
@@ -217,7 +223,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// Reads the client IP from the header the host's edge overwrites. The one implementation behind every client
         /// IP read when a header is named, so records and bans agree. Mapped IPv4 becomes plain IPv4, brackets, ports and
         /// IPv6 scope ids are stripped. A missing or malformed value (including a list of addresses) falls back to the
-        /// socket peer with a throttled Warning. <c>X-Forwarded-For</c> is never read.
+        /// socket peer with a throttled Warning. A missing header from a peer on the private network (fc00::/7) is an
+        /// internal caller, which no edge sits in front of: the peer is returned without a warning. <c>X-Forwarded-For</c> is never read.
         /// </summary>
         /// <param name="context">The request.</param>
         /// <param name="headerName">The header name.</param>
@@ -228,6 +235,11 @@ namespace AnointedAutomation.APIMiddleware.Security
             string raw = context.Request.Headers[headerName].ToString();
             if (string.IsNullOrWhiteSpace(raw))
             {
+                IPAddress? rawPeer = context.Connection.RemoteIpAddress;
+                if (rawPeer != null && PrivateNetworkPeers.Contains(Normalize(rawPeer)))
+                {
+                    return Normalize(rawPeer);
+                }
                 problem = "is missing";
             }
             else if (TryParseSingleAddress(raw, out IPAddress? parsed))
