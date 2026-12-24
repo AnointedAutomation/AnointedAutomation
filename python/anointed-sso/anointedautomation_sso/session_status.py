@@ -75,24 +75,65 @@ def parse_status(body: str) -> SessionCheck:
     return SessionCheck(SessionOutcome.ACTIVE if active else SessionOutcome.ENDED, reason=reason)
 
 
-def _parse_machine_token(body: str) -> Tuple[str, float]:
-    root = json.loads(body)
+def _data_object(root: Any, label: str) -> Dict[str, Any]:
     found, data = _find(root, "data") if isinstance(root, dict) else (False, None)
     if not found or not isinstance(data, dict):
-        raise _BadAnswer("machine-token body has no Data object")
-    found, token = _find(data, "token")
-    if not found or not isinstance(token, str) or token == "":
-        raise _BadAnswer("machine-token body has no token")
-    found, expires = _find(data, "expiresat")
-    if not found or not isinstance(expires, str):
-        raise _BadAnswer("machine-token body has no readable expiresAt")
+        raise _BadAnswer(f"{label} body has no Data object")
+    return data
+
+
+def _required_string_field(data: Dict[str, Any], name: str, message: str) -> str:
+    found, value = _find(data, name)
+    if not found or not isinstance(value, str) or value == "":
+        raise _BadAnswer(message)
+    return value
+
+
+def _parse_expires_at(value: str) -> float:
     try:
-        parsed = datetime.fromisoformat(expires.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as err:
         raise _BadAnswer("machine-token body has no readable expiresAt") from err
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
-    return token, parsed.timestamp()
+    return parsed.timestamp()
+
+
+def _parse_machine_token(body: str) -> Tuple[str, float]:
+    root = json.loads(body)
+    data = _data_object(root, "machine-token")
+    token = _required_string_field(data, "token", "machine-token body has no token")
+    expires = _required_string_field(data, "expiresat", "machine-token body has no readable expiresAt")
+    return token, _parse_expires_at(expires)
+
+
+def _require_non_empty(value: Any, name: str, message: str) -> str:
+    if not isinstance(value, str) or value.strip() == "":
+        raise AnointedSsoError("config", message)
+    return value
+
+
+def _require_https_base_url(value: str) -> str:
+    if not isinstance(value, str) or not value.startswith("https://"):
+        raise AnointedSsoError("config", "base_url must be an absolute https URL")
+    if not value.endswith("/"):
+        raise AnointedSsoError("config", "base_url must end with a slash")
+    return value
+
+
+def _session_timing(options: Dict[str, Any]) -> Tuple[float, float, float]:
+    allowed = {"timeout_seconds", "answer_cache_seconds", "token_refresh_margin_seconds"}
+    unknown = sorted(set(options) - allowed)
+    if unknown:
+        raise AnointedSsoError("config", f"unknown SessionStatusClient option(s): {', '.join(unknown)}")
+    timeout_seconds = options.get("timeout_seconds", 3)
+    answer_cache_seconds = options.get("answer_cache_seconds", 300)
+    token_refresh_margin_seconds = options.get("token_refresh_margin_seconds", 60)
+    if timeout_seconds <= 0:
+        raise AnointedSsoError("config", "timeout_seconds must be positive")
+    if answer_cache_seconds < 0 or token_refresh_margin_seconds < 0:
+        raise AnointedSsoError("config", "answer_cache_seconds and token_refresh_margin_seconds must not be negative")
+    return float(timeout_seconds), float(answer_cache_seconds), float(token_refresh_margin_seconds)
 
 
 class SessionStatusClient:
@@ -104,30 +145,14 @@ class SessionStatusClient:
         api_key: str,
         app_name: str,
         base_url: str = ANOINTED_ISSUER,
-        timeout_seconds: float = 3,
-        answer_cache_seconds: float = 300,
-        token_refresh_margin_seconds: float = 60,
         http: Optional[HttpTransport] = None,
         now: Optional[Callable[[], float]] = None,
+        **timing: Any,
     ) -> None:
-        if not isinstance(api_key, str) or api_key.strip() == "":
-            raise AnointedSsoError("config", "api_key is required. Read it from your server's secret store.")
-        if not isinstance(app_name, str) or app_name.strip() == "":
-            raise AnointedSsoError("config", "app_name is required")
-        if not isinstance(base_url, str) or not base_url.startswith("https://"):
-            raise AnointedSsoError("config", "base_url must be an absolute https URL")
-        if not base_url.endswith("/"):
-            raise AnointedSsoError("config", "base_url must end with a slash")
-        if timeout_seconds <= 0:
-            raise AnointedSsoError("config", "timeout_seconds must be positive")
-        if answer_cache_seconds < 0 or token_refresh_margin_seconds < 0:
-            raise AnointedSsoError("config", "answer_cache_seconds and token_refresh_margin_seconds must not be negative")
-        self._api_key = api_key
-        self._app_name = app_name
-        self._base_url = base_url
-        self._timeout = timeout_seconds
-        self._cache_seconds = answer_cache_seconds
-        self._margin = token_refresh_margin_seconds
+        self._api_key = _require_non_empty(api_key, "api_key", "api_key is required. Read it from your server's secret store.")
+        self._app_name = _require_non_empty(app_name, "app_name", "app_name is required")
+        self._base_url = _require_https_base_url(base_url)
+        self._timeout, self._cache_seconds, self._margin = _session_timing(timing)
         self._http: HttpTransport = urllib_transport if http is None else http
         self._now = time.time if now is None else now
         self._lock = threading.Lock()
@@ -137,26 +162,41 @@ class SessionStatusClient:
 
     def check(self, user_id: str, grant: bool = False) -> SessionCheck:
         """Whether to keep ``user_id`` (the ``sub`` claim) signed in. ``grant=True`` also checks the app grant."""
+        key = self._check_key(user_id, grant)
+        cached = self._cached_answer(key)
+        if cached is not None:
+            return cached
+        answer = self._checked_answer(user_id, grant)
+        return self._record_answer(key, answer)
+
+    def _check_key(self, user_id: str, grant: bool) -> str:
         if not isinstance(user_id, str) or user_id.strip() == "":
             raise ValueError("a user id (the sub claim) is required")
-        key = ("1|" if grant else "0|") + user_id
+        return ("1|" if grant else "0|") + user_id
+
+    def _cached_answer(self, key: str) -> Optional[SessionCheck]:
         now = self._now()
         with self._lock:
             cached = self._answers.get(key)
-            if cached is not None and now < cached[1]:
-                return cached[0]
+            if cached is None or now >= cached[1]:
+                return None
+            return cached[0]
+
+    def _checked_answer(self, user_id: str, grant: bool) -> SessionCheck:
         try:
-            answer = self._query(user_id, grant)
+            return self._query(user_id, grant)
         except (OSError, ValueError, _BadAnswer, AnointedSsoError) as err:
             _log.warning("Anointed session status check failed; keeping the session (fail open): %s", err)
             return SessionCheck(SessionOutcome.UNKNOWN, error=f"{type(err).__name__}: {err}")
+
+    def _record_answer(self, key: str, answer: SessionCheck) -> SessionCheck:
         if answer.outcome is SessionOutcome.UNKNOWN:
             _log.warning("Anointed session status gave no answer (%s); keeping the session (fail open).", answer.error)
             return answer
         with self._lock:
             now = self._now()
-            for k in [k for k, (_, until) in self._answers.items() if until <= now]:
-                del self._answers[k]
+            for expired in [k for k, (_, until) in self._answers.items() if until <= now]:
+                del self._answers[expired]
             self._answers[key] = (answer, now + self._cache_seconds)
         return answer
 

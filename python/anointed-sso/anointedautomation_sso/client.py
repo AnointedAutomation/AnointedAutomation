@@ -142,6 +142,85 @@ def _positive(value: Any, name: str) -> float:
     return value
 
 
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _require_logout_header(header: Dict[str, Any]) -> None:
+    if header.get("typ") != "logout+jwt":
+        raise ValueError("typ is not logout+jwt")
+
+
+def _require_logout_issuer(payload: Dict[str, Any], issuer: str) -> None:
+    if payload.get("iss") != issuer:
+        raise ValueError(f"iss {payload.get('iss')} does not match {issuer}")
+
+
+def _require_logout_iat(payload: Dict[str, Any], *, now: float, skew: float, max_age_seconds: float) -> None:
+    iat = payload.get("iat")
+    if not _is_number(iat):
+        raise ValueError("iat is missing")
+    if iat - skew > now:
+        raise ValueError("token was issued in the future")
+    if now - iat > max_age_seconds + skew:
+        raise ValueError("token is too old")
+
+
+def _require_logout_exp(payload: Dict[str, Any], *, now: float, skew: float) -> None:
+    if "exp" not in payload:
+        return
+    exp = payload.get("exp")
+    if not _is_number(exp) or now > exp + skew:
+        raise ValueError("token is expired")
+
+
+def _require_logout_event(payload: Dict[str, Any]) -> None:
+    events = payload.get("events")
+    if not is_object(events) or not is_object(events.get(BACKCHANNEL_LOGOUT_EVENT)):
+        raise ValueError("events does not carry the back-channel logout event")
+
+
+def _require_logout_nonce(payload: Dict[str, Any]) -> None:
+    if "nonce" in payload:
+        raise ValueError("a logout token must not carry a nonce")
+
+
+def _require_logout_jti(payload: Dict[str, Any]) -> str:
+    jti = payload.get("jti")
+    if not isinstance(jti, str) or jti == "":
+        raise ValueError("jti is missing")
+    return jti
+
+
+def _require_logout_subjects(payload: Dict[str, Any]) -> Tuple[Optional[str], Optional[str]]:
+    sub = string_or_none(payload.get("sub"))
+    sid = string_or_none(payload.get("sid"))
+    if sub is None and sid is None:
+        raise ValueError("neither sub nor sid is present")
+    return sub, sid
+
+
+def _validate_logout_claims(
+    payload: Dict[str, Any],
+    *,
+    issuer: str,
+    client_id: str,
+    now: float,
+    skew: float,
+    max_age_seconds: float,
+) -> LogoutToken:
+    _require_logout_issuer(payload, issuer)
+    jwt_verify.assert_audience(payload, client_id)
+    _require_logout_iat(payload, now=now, skew=skew, max_age_seconds=max_age_seconds)
+    _require_logout_exp(payload, now=now, skew=skew)
+    _require_logout_event(payload)
+    _require_logout_nonce(payload)
+    jti = _require_logout_jti(payload)
+    sub, sid = _require_logout_subjects(payload)
+    exp = payload.get("exp") if "exp" in payload else None
+    return LogoutToken(sub, sid, jti, exp, payload)
+
+
 class AnointedClient:
     """A "Sign in with Anointed Automation" client.
 
@@ -665,35 +744,15 @@ class AnointedClient:
         """
         try:
             header, payload = self._verify_with_jwks(logout_token)
-            if header.get("typ") != "logout+jwt":
-                raise ValueError("typ is not logout+jwt")
-            if payload.get("iss") != self.issuer:
-                raise ValueError(f"iss {payload.get('iss')} does not match {self.issuer}")
-            jwt_verify.assert_audience(payload, self.client_id)
-            now = self._clock()
-            iat = payload.get("iat")
-            if isinstance(iat, bool) or not isinstance(iat, (int, float)):
-                raise ValueError("iat is missing")
-            if iat - self._skew > now:
-                raise ValueError("token was issued in the future")
-            if now - iat > max_age_seconds + self._skew:
-                raise ValueError("token is too old")
-            exp = payload.get("exp")
-            if "exp" in payload and (isinstance(exp, bool) or not isinstance(exp, (int, float)) or now > exp + self._skew):
-                raise ValueError("token is expired")
-            events = payload.get("events")
-            if not is_object(events) or not is_object(events.get(BACKCHANNEL_LOGOUT_EVENT)):
-                raise ValueError("events does not carry the back-channel logout event")
-            if "nonce" in payload:
-                raise ValueError("a logout token must not carry a nonce")
-            jti = payload.get("jti")
-            if not isinstance(jti, str) or jti == "":
-                raise ValueError("jti is missing")
-            sub = string_or_none(payload.get("sub"))
-            sid = string_or_none(payload.get("sid"))
-            if sub is None and sid is None:
-                raise ValueError("neither sub nor sid is present")
-            return LogoutToken(sub, sid, jti, exp if "exp" in payload else None, payload)
+            _require_logout_header(header)
+            return _validate_logout_claims(
+                payload,
+                issuer=self.issuer,
+                client_id=self.client_id,
+                now=self._clock(),
+                skew=self._skew,
+                max_age_seconds=max_age_seconds,
+            )
         except AnointedSsoError:
             raise
         except (ValueError, jwt_verify.UnknownKidError) as err:
