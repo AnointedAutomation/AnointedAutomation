@@ -34,6 +34,26 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         /// <summary>
+        /// Proves a baseline that is not JSON stops the run, so a damaged file cannot turn the gate off.
+        /// </summary>
+        [Fact]
+        public async Task InvalidJsonBaseline_Exits2()
+        {
+            using (TestProject project = new TestProject())
+            {
+                project.AddFile("Sample.cs", SampleSources.TwoBreaks);
+                FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
+                string baseline = Path.Combine(project.Root, "broken.json");
+                await File.WriteAllTextAsync(baseline, "{ not json");
+
+                RunResult result = await Runner.Run(loader, project.Solution, "--baseline", baseline);
+
+                Assert.Equal(2, result.ExitCode);
+                Assert.Contains("The baseline could not be read", result.Error);
+            }
+        }
+
+        /// <summary>
         /// Proves a missing baseline file is a usage error, never an empty backlog, so a typo cannot pass a run.
         /// </summary>
         [Fact]

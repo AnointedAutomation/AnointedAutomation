@@ -2104,7 +2104,7 @@
       "id": "AnointedAutomation.Analyzers.Cli",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "The anointed-analyze dotnet tool: it runs the AnointedAutomation.Analyzers rules (AA0001 to AA0007) over any .sln, .slnx or .csproj on this machine without adding the analyzer package to the audited repository, prints one summary line per rule and the top 20 files, writes JSON and SARIF 2.1.0, and gates on new findings with a baseline. It needs no workflow: GitHub minutes cost money.",
+      "description": "The anointed-analyze dotnet tool: it runs every rule the AnointedAutomation.Analyzers package ships over any .sln, .slnx or .csproj on this machine without adding the analyzer package to the audited repository, prints one summary line per rule and the top 20 files, writes JSON and SARIF 2.1.0, and gates on new findings with a baseline. It needs no workflow: GitHub minutes cost money.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Analyzers.Cli",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Analyzers.Cli",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers.Cli/README.md",
@@ -2121,7 +2121,8 @@
         ],
         "anointed": [
           "AnointedAutomation.Analyzers",
-          "AnointedAutomation.Logging"
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Utility"
         ]
       },
       "keyNamespaces": [

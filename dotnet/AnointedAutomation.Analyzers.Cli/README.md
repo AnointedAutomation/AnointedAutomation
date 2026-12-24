@@ -3,7 +3,7 @@
 Jesus is King ✝️
 
 `anointed-analyze` runs the [AnointedAutomation.Analyzers](../AnointedAutomation.Analyzers/README.md) rules
-(AA0001 to AA0007) over any solution or project on this machine. It does not add the analyzer package to the
+(every rule the package ships) over any solution or project on this machine. It does not add the analyzer package to the
 repository it audits and it does not need a GitHub workflow: it runs locally, or in a cloud session, and its exit code
 is the gate. That matters where a build install is not wanted (an API, a backend, a service that has not adopted the
 rules yet), where a baseline must be measured before adoption, and where a GitHub minute costs money.
