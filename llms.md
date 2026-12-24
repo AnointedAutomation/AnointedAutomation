@@ -685,6 +685,19 @@ using AnointedAutomation.Concepts.OpenAI;
 builder.Services.AddOpenAILanguageModel(builder.Configuration.GetSection("OpenAI"));
 ```
 
+### AnointedAutomation.Conscience.Cli 1.0.0
+
+A dotnet tool (`conscience`) that checks a proposed agent action against the conscience (love God, love neighbor) via `check`, `claude-hook`, `mcp` and `serve` commands, with a JSON Lines judgment store and a function-calling adapter. Builds on AnointedAutomation.Concepts.
+
+- Depends on: NuGet Microsoft.AspNetCore.App (framework); AnointedAutomation AnointedAutomation.Concepts, AnointedAutomation.Concepts.Anthropic, AnointedAutomation.Concepts.Gemini, AnointedAutomation.Concepts.OpenAI, AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Conscience.Cli`
+- Key types: `Conscience`, `ConscienceCli`, `ConscienceHost`, `ConscienceConfig`, `JsonLinesJudgmentStore`, `McpServer`, `HttpEndpoint`, `ClaudeCodeHook`
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Conscience.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Conscience.Cli/README.md)
+
+```bash
+dotnet tool install AnointedAutomation.Conscience.Cli
+```
+
 ### AnointedAutomation.DataQuality 1.0.1
 
 Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.
