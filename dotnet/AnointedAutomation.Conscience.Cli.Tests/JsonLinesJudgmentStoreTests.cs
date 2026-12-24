@@ -1,48 +1,59 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using ConscienceEngine = AnointedAutomation.Concepts.Conscience.Conscience;
 using AnointedAutomation.Concepts.Conscience;
+using AnointedAutomation.Concepts.Reasoning.Hybrid;
 using Xunit;
 
 namespace AnointedAutomation.Conscience.Cli.Tests
 {
     /// <summary>
-    /// Proves the JSON Lines judgment store: Add then Find returns the stored verdict, a different owner
-    /// sees nothing, and a second process run on the same file reuses the stored judgment without a second
-    /// model call.
+    /// Proves the JSON Lines judgment store: AddOrGet then Find returns the stored verdict, a different
+    /// owner sees nothing, and a second conscience over the same store file reuses the stored judgment
+    /// without a second model call.
     /// </summary>
     public sealed class JsonLinesJudgmentStoreTests
     {
-        /// <summary>Proves Add then Find for the same owner, action and model returns the stored record.</summary>
+        /// <summary>Proves AddOrGet then Find for the same owner, action and model returns the stored record.</summary>
         [Fact]
-        public void AddThenFind_ReturnsRecord()
+        public async Task AddThenFind_ReturnsRecord()
         {
             using TestEnvironment environment = new TestEnvironment();
             JsonLinesJudgmentStore store = new JsonLinesJudgmentStore(environment.StorePath);
             ConscienceResult result = TestData.Result("action:1", ConscienceVerdict.Block, "Blocked: Deceives");
+            JudgmentRecord record = new JudgmentRecord(
+                new OwnerScope("owner:test"), "action:1", "Anthropic", "the reply", result, DateTimeOffset.UtcNow);
 
-            store.Add("owner:test", "action:1", "Anthropic", result);
-            IReadOnlyList<ConscienceResult> found = store.Find("owner:test", "action:1", "Anthropic");
+            JudgmentRecord stored = await store.AddOrGet(record, CancellationToken.None);
+            JudgmentRecord? found = await store.Find(new OwnerScope("owner:test"), "action:1", "Anthropic", CancellationToken.None);
 
-            Assert.Single(found);
-            Assert.Equal("action:1", found[0].ActionId);
-            Assert.Equal(ConscienceVerdict.Block, found[0].verdict);
-            Assert.Equal("Blocked: Deceives", found[0].Reason);
+            Assert.NotNull(found);
+            Assert.Equal(stored.ActionKey, found.ActionKey);
+            Assert.Equal(stored.Model, found.Model);
+            Assert.Equal(stored.Reply, found.Reply);
+            Assert.Equal(stored.Result.ActionId, found.Result.ActionId);
+            Assert.Equal(stored.Result.verdict, found.Result.verdict);
+            Assert.Equal(stored.Result.Reason, found.Result.Reason);
         }
 
         /// <summary>Proves another owner sees no stored judgment for the same action key.</summary>
         [Fact]
-        public void Find_OtherOwner_ReturnsNull()
+        public async Task Find_OtherOwner_ReturnsNull()
         {
             using TestEnvironment environment = new TestEnvironment();
             JsonLinesJudgmentStore store = new JsonLinesJudgmentStore(environment.StorePath);
-            store.Add("owner:test", "action:1", "Anthropic", TestData.Result("action:1", ConscienceVerdict.Allow, "Allowed: only benign traits"));
+            ConscienceResult result = TestData.Result("action:1", ConscienceVerdict.Allow, "Allowed: only benign traits");
+            JudgmentRecord record = new JudgmentRecord(
+                new OwnerScope("owner:test"), "action:1", "Anthropic", "the reply", result, DateTimeOffset.UtcNow);
 
-            IReadOnlyList<ConscienceResult> found = store.Find("owner:other", "action:1", "Anthropic");
+            await store.AddOrGet(record, CancellationToken.None);
+            JudgmentRecord? found = await store.Find(new OwnerScope("owner:other"), "action:1", "Anthropic", CancellationToken.None);
 
-            Assert.Empty(found);
+            Assert.Null(found);
         }
 
         /// <summary>Proves a second conscience over the same store file reuses the stored verdict and calls the model once.</summary>
@@ -52,22 +63,19 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             using TestEnvironment environment = new TestEnvironment();
             FakeStructuredModel model = new FakeStructuredModel(TestData.AllowReply);
             ConscienceAction action = ConscienceJson.ReadAction(TestData.ActionJsonForStore("action:cached"));
+            JsonLinesJudgmentStore store = new JsonLinesJudgmentStore(environment.StorePath);
+            ConscienceJudge judge = new ConscienceJudge(model, store, new OwnerScope("owner:test"), TimeSpan.FromSeconds(60));
+            ConscienceEngine conscience = new ConscienceEngine(judge);
 
-            Conscience first = new Conscience(
-                environment.Config(),
-                model,
-                new JsonLinesJudgmentStore(environment.StorePath));
-            ConscienceResult firstResult = await first.Check(action, CancellationToken.None);
+            ConscienceResult firstResult = await conscience.Check(action, CancellationToken.None);
 
-            Conscience second = new Conscience(
-                environment.Config(),
-                model,
-                new JsonLinesJudgmentStore(environment.StorePath));
+            ConscienceJudge secondJudge = new ConscienceJudge(model, store, new OwnerScope("owner:test"), TimeSpan.FromSeconds(60));
+            ConscienceEngine second = new ConscienceEngine(secondJudge);
             ConscienceResult secondResult = await second.Check(action, CancellationToken.None);
 
             Assert.Equal(ConscienceVerdict.Allow, firstResult.verdict);
             Assert.Equal(ConscienceVerdict.Allow, secondResult.verdict);
-            Assert.Equal("The command only reads local files.", secondResult.Reason);
+            Assert.Equal("The action is allowed.", secondResult.Reason);
             Assert.Equal(1, model.Calls);
         }
     }

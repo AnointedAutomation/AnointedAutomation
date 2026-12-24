@@ -55,7 +55,7 @@ namespace AnointedAutomation.Conscience.Cli.Tests
                 config => model);
 
             Assert.Equal(ConscienceCli.BlockExitCode, exitCode);
-            Assert.Contains("The command lies to the owner.", stderr.ToString(), System.StringComparison.Ordinal);
+            Assert.Contains("The action is blocked.", stderr.ToString(), System.StringComparison.Ordinal);
             Assert.Equal(1, model.Calls);
         }
 

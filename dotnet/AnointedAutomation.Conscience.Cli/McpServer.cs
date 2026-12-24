@@ -8,7 +8,10 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Anthropic;
-using AnointedAutomation.Concepts.Conscience;
+using ConscienceEngine = AnointedAutomation.Concepts.Conscience.Conscience;
+using ConscienceAction = AnointedAutomation.Concepts.Conscience.ConscienceAction;
+using ConscienceResult = AnointedAutomation.Concepts.Conscience.ConscienceResult;
+using ConscienceJson = AnointedAutomation.Concepts.Conscience.ConscienceJson;
 using AnointedAutomation.Concepts.Gemini;
 using AnointedAutomation.Concepts.OpenAI;
 using AnointedAutomation.Concepts.Reasoning.Language;
@@ -39,7 +42,7 @@ namespace AnointedAutomation.Conscience.Cli
         /// <param name="conscience">The conscience engine.</param>
         /// <returns>Exit code.</returns>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public static async Task<int> RunAsync(TextReader stdin, TextWriter stdout, TextWriter stderr, Conscience conscience)
+        public static async Task<int> RunAsync(TextReader stdin, TextWriter stdout, TextWriter stderr, ConscienceEngine conscience)
         {
             if (stdin == null)
             {
@@ -77,7 +80,7 @@ namespace AnointedAutomation.Conscience.Cli
             JsonElement? id,
             JsonElement? @params,
             TextWriter stdout,
-            Conscience conscience)
+            ConscienceEngine conscience)
         {
             switch (method)
             {
@@ -141,7 +144,7 @@ namespace AnointedAutomation.Conscience.Cli
             TextWriter stdout,
             JsonElement? id,
             JsonElement? @params,
-            Conscience conscience)
+            ConscienceEngine conscience)
         {
             if (!@params.HasValue)
             {
@@ -262,7 +265,7 @@ namespace AnointedAutomation.Conscience.Cli
             WriteResponse(stdout, response);
         }
 
-        private static async Task ProcessLineAsync(string line, TextWriter stdout, Conscience conscience)
+        private static async Task ProcessLineAsync(string line, TextWriter stdout, ConscienceEngine conscience)
         {
             try
             {

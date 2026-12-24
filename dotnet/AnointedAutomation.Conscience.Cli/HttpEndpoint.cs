@@ -7,7 +7,10 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Anthropic;
-using AnointedAutomation.Concepts.Conscience;
+using ConscienceEngine = AnointedAutomation.Concepts.Conscience.Conscience;
+using ConscienceAction = AnointedAutomation.Concepts.Conscience.ConscienceAction;
+using ConscienceResult = AnointedAutomation.Concepts.Conscience.ConscienceResult;
+using ConscienceJson = AnointedAutomation.Concepts.Conscience.ConscienceJson;
 using AnointedAutomation.Concepts.Gemini;
 using AnointedAutomation.Concepts.OpenAI;
 using AnointedAutomation.Concepts.Reasoning.Language;
@@ -33,7 +36,7 @@ namespace AnointedAutomation.Conscience.Cli
         /// <param name="app">The web application. Not null.</param>
         /// <param name="conscience">The conscience engine. Not null.</param>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public static void Map(WebApplication app, Conscience conscience)
+        public static void Map(WebApplication app, ConscienceEngine conscience)
         {
             if (app == null)
             {
@@ -48,7 +51,7 @@ namespace AnointedAutomation.Conscience.Cli
             app.MapPost(Route, (HttpContext context) => Handle(context, conscience));
         }
 
-        private static async Task CheckAndWrite(HttpContext context, Conscience conscience, ConscienceAction action)
+        private static async Task CheckAndWrite(HttpContext context, ConscienceEngine conscience, ConscienceAction action)
         {
             try
             {
@@ -87,7 +90,7 @@ namespace AnointedAutomation.Conscience.Cli
             }
         }
 
-        private static async Task Handle(HttpContext context, Conscience conscience)
+        private static async Task Handle(HttpContext context, ConscienceEngine conscience)
         {
             string body;
             using (StreamReader reader = new StreamReader(context.Request.Body))

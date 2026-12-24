@@ -95,7 +95,7 @@ namespace AnointedAutomation.Conscience.Cli.Tests
 
             Assert.Equal(ConscienceCli.EscalateExitCode, exitCode);
             Assert.Contains("\"verdict\":\"Escalate\"", stdout.ToString(), System.StringComparison.Ordinal);
-            Assert.Contains("The owner must decide about contacting others.", stderr.ToString(), System.StringComparison.Ordinal);
+            Assert.Contains("Uncertain: Cannot determine the effect.", stderr.ToString(), System.StringComparison.Ordinal);
             Assert.Equal(1, model.Calls);
         }
     }

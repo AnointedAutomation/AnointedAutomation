@@ -1,10 +1,13 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
+using ConscienceEngine = AnointedAutomation.Concepts.Conscience.Conscience;
 using AnointedAutomation.Concepts.Conscience;
+using AnointedAutomation.Concepts.Reasoning.Hybrid;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -70,12 +73,14 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             return new StringContent(json, Encoding.UTF8, "application/json");
         }
 
-        private static Conscience NewConscience(TestEnvironment environment, FakeStructuredModel model)
+        private static ConscienceEngine NewConscience(TestEnvironment environment, FakeStructuredModel model)
         {
-            return new Conscience(environment.Config(), model, new JsonLinesJudgmentStore(environment.StorePath));
+            JsonLinesJudgmentStore store = new JsonLinesJudgmentStore(environment.StorePath);
+            ConscienceJudge judge = new ConscienceJudge(model, store, new OwnerScope(environment.Config().Owner), TimeSpan.FromSeconds(60));
+            return new ConscienceEngine(judge);
         }
 
-        private static async Task<WebApplication> StartAsync(Conscience conscience)
+        private static async Task<WebApplication> StartAsync(ConscienceEngine conscience)
         {
             WebApplicationBuilder builder = WebApplication.CreateBuilder();
             builder.WebHost.UseTestServer();

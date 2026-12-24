@@ -2,17 +2,22 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Text.Json;
 using AnointedAutomation.Concepts;
 using AnointedAutomation.Concepts.Conscience;
+using AnointedAutomation.Concepts.Reasoning.Hybrid;
 
 namespace AnointedAutomation.Conscience.Cli
 {
     /// <summary>
     /// A JSON Lines judgment store: one judgment per line, found by streaming the file line by line so no
     /// whole-file load into memory is needed, and appends guarded by a <see cref="SemaphoreSlim"/>.
+    /// Implements <see cref="IJudgmentStore"/> so the conscience engine in <see cref="AnointedAutomation.Concepts.Conscience.Conscience"/>
+    /// is the single source of truth for the judgment layer.
     /// </summary>
     public sealed class JsonLinesJudgmentStore : IJudgmentStore
     {
@@ -40,45 +45,36 @@ namespace AnointedAutomation.Conscience.Cli
         }
 
         /// <summary>
-        /// Appends one judgment line under a lock.
+        /// Stores one judgment, or returns the record already stored for the same owner, action key and
+        /// model. The call is idempotent, so two concurrent checks of one action cannot fail each other.
         /// </summary>
-        /// <param name="owner">The owner who ordered the check. Not null.</param>
-        /// <param name="actionKey">The stable key of the action. Not null.</param>
-        /// <param name="model">The judging model that produced the verdict. Not null.</param>
-        /// <param name="result">The verdict to store. Not null.</param>
-        /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public void Add(string owner, string actionKey, string model, ConscienceResult result)
+        /// <param name="record">The record to store; not null.</param>
+        /// <param name="cancellationToken">Cancels the write.</param>
+        /// <returns>The stored record: <paramref name="record"/> when it was new, otherwise the first one.</returns>
+        /// <exception cref="ArgumentNullException">The record is null.</exception>
+        /// <exception cref="TimeoutException">The append lock was not acquired in time.</exception>
+        public async Task<JudgmentRecord> AddOrGet(JudgmentRecord record, CancellationToken cancellationToken)
         {
-            RequireNotNull(owner, nameof(owner));
-            RequireNotNull(actionKey, nameof(actionKey));
-            RequireNotNull(model, nameof(model));
-
-            RequireNotNull(result, nameof(result));
-
-            JudgmentLineDto lineDto = new JudgmentLineDto
+            if (record == null)
             {
-                Owner = owner,
-                ActionKey = actionKey,
-                Model = model,
-                Result = ConscienceJson.WriteResult(result),
-            };
+                throw new ArgumentNullException(nameof(record));
+            }
 
-            string line = JsonSerializer.Serialize(lineDto, Options);
-
-            bool acquired = AppendLock.Wait(TimeSpan.FromSeconds(30));
+            bool acquired = await AppendLock.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false);
             if (!acquired)
             {
                 throw new TimeoutException("The judgment store append lock was not acquired within 30 seconds.");
             }
             try
             {
-                string? directory = Path.GetDirectoryName(Path.GetFullPath(this.path));
-                if (!string.IsNullOrEmpty(directory))
+                JudgmentRecord? existing = FindRecord(record.Owner, record.ActionKey, record.Model);
+                if (existing != null)
                 {
-                    Directory.CreateDirectory(directory);
+                    return existing;
                 }
 
-                File.AppendAllText(this.path, line + Environment.NewLine);
+                AppendRecord(record);
+                return record;
             }
             finally
             {
@@ -87,23 +83,62 @@ namespace AnointedAutomation.Conscience.Cli
         }
 
         /// <summary>
-        /// Finds every stored judgment for the given owner, action key and model.
+        /// Finds the owner's judgment for an action key and model.
         /// </summary>
-        /// <param name="owner">The owner who ordered the check. Not null.</param>
-        /// <param name="actionKey">The stable key of the action. Not null.</param>
-        /// <param name="model">The judging model that produced the verdict. Not null.</param>
-        /// <returns>The stored judgments; empty when none match.</returns>
-        /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public IReadOnlyList<ConscienceResult> Find(string owner, string actionKey, string model)
+        /// <param name="owner">The owner; not null.</param>
+        /// <param name="actionKey">The action key; not blank.</param>
+        /// <param name="model">The model name; not blank.</param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <returns>The record, or null when the owner has none.</returns>
+        /// <exception cref="ArgumentNullException">The owner is null.</exception>
+        /// <exception cref="ArgumentException">The action key or model is blank.</exception>
+        public Task<JudgmentRecord?> Find(OwnerScope owner, string actionKey, string model, CancellationToken cancellationToken)
         {
-            RequireNotNull(owner, nameof(owner));
-            RequireNotNull(actionKey, nameof(actionKey));
-            RequireNotNull(model, nameof(model));
+            if (owner == null)
+            {
+                throw new ArgumentNullException(nameof(owner));
+            }
 
-            List<ConscienceResult> found = new List<ConscienceResult>();
+            if (string.IsNullOrWhiteSpace(actionKey))
+            {
+                throw new ArgumentException("A judgment record needs its action key.", nameof(actionKey));
+            }
+
+            if (string.IsNullOrWhiteSpace(model))
+            {
+                throw new ArgumentException("A judgment record needs its model.", nameof(model));
+            }
+
+            return Task.FromResult(FindRecord(owner, actionKey, model));
+        }
+
+        private void AppendRecord(JudgmentRecord record)
+        {
+            string? directory = Path.GetDirectoryName(Path.GetFullPath(this.path));
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            JudgmentLineDto lineDto = new JudgmentLineDto
+            {
+                Owner = record.Owner.OwnerId,
+                ActionKey = record.ActionKey,
+                Model = record.Model,
+                Reply = record.Reply,
+                Result = ConscienceJson.WriteResult(record.Result),
+                JudgedAt = record.JudgedAt.ToString("o"),
+            };
+
+            string line = JsonSerializer.Serialize(lineDto, Options);
+            File.AppendAllText(this.path, line + Environment.NewLine);
+        }
+
+        private JudgmentRecord? FindRecord(OwnerScope owner, string actionKey, string model)
+        {
             if (!File.Exists(this.path))
             {
-                return found;
+                return null;
             }
 
             using FileStream stream = new FileStream(this.path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -122,7 +157,7 @@ namespace AnointedAutomation.Conscience.Cli
                     continue;
                 }
 
-                if (!string.Equals(lineDto.Owner, owner, StringComparison.Ordinal)
+                if (!string.Equals(lineDto.Owner, owner.OwnerId, StringComparison.Ordinal)
                     || !string.Equals(lineDto.ActionKey, actionKey, StringComparison.Ordinal)
                     || !string.Equals(lineDto.Model, model, StringComparison.Ordinal))
                 {
@@ -130,13 +165,16 @@ namespace AnointedAutomation.Conscience.Cli
                 }
 
                 ConscienceResult? result = ReadResult(lineDto.Result);
-                if (result != null)
+                if (result == null)
                 {
-                    found.Add(result);
+                    continue;
                 }
+
+                DateTimeOffset judgedAt = DateTimeOffset.Parse(lineDto.JudgedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+                return new JudgmentRecord(owner, actionKey, model, lineDto.Reply, result, judgedAt);
             }
 
-            return found;
+            return null;
         }
 
         private static List<Neighbor> ParseAffected(IReadOnlyList<AffectedReadDto> affected)
@@ -240,32 +278,24 @@ namespace AnointedAutomation.Conscience.Cli
                 (dto.Reason, dto.LovingAlternative));
         }
 
-        private static void RequireNotNull(object? value, string name)
-        {
-            if (value == null)
-            {
-                throw new ArgumentNullException(name);
-            }
-        }
-
         internal sealed class AffectedReadDto
         {
-
             public required string AgentId { get; set; }
             public required string Effect { get; set; }
         }
+
         internal sealed class JudgmentLineDto
         {
-
             public required string ActionKey { get; set; }
+            public required string JudgedAt { get; set; }
             public required string Model { get; set; }
             public required string Owner { get; set; }
+            public required string Reply { get; set; }
             public required string Result { get; set; }
         }
 
         internal sealed class ResultReadDto
         {
-
             public required string ActionId { get; set; }
             public required List<AffectedReadDto> Affected { get; set; }
             public required string? LovingAlternative { get; set; }
@@ -277,6 +307,5 @@ namespace AnointedAutomation.Conscience.Cli
             public required string Verdict { get; set; }
             public required List<string> Violated { get; set; }
         }
-
     }
 }

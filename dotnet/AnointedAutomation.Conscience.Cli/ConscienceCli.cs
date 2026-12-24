@@ -12,7 +12,12 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using AnointedAutomation.Concepts.Anthropic;
-using AnointedAutomation.Concepts.Conscience;
+using ConscienceEngine = AnointedAutomation.Concepts.Conscience.Conscience;
+using ConscienceAction = AnointedAutomation.Concepts.Conscience.ConscienceAction;
+using ConscienceConfig = AnointedAutomation.Conscience.Cli.ConscienceConfig;
+using ConscienceResult = AnointedAutomation.Concepts.Conscience.ConscienceResult;
+using ConscienceVerdict = AnointedAutomation.Concepts.Conscience.ConscienceVerdict;
+using ConscienceJson = AnointedAutomation.Concepts.Conscience.ConscienceJson;
 using AnointedAutomation.Concepts.Gemini;
 using AnointedAutomation.Concepts.OpenAI;
 using AnointedAutomation.Concepts.Reasoning.Language;
@@ -116,7 +121,7 @@ namespace AnointedAutomation.Conscience.Cli
             return ErrorExitCode;
         }
 
-        private static Conscience BuildConscience(
+        private static (ConscienceEngine Conscience, ConscienceConfig Config) BuildConscience(
             string configPath,
             Func<ConscienceConfig, IStructuredLanguageModel>? modelOverride)
         {
@@ -180,7 +185,7 @@ namespace AnointedAutomation.Conscience.Cli
             return await ExecuteGuarded(
                 async () =>
                 {
-                    Conscience conscience = BuildConscience(configPath, modelOverride);
+                    (ConscienceEngine conscience, _) = BuildConscience(configPath, modelOverride);
                     string actionJson = await stdin.ReadToEndAsync().ConfigureAwait(false);
                     ConscienceAction action = ConscienceJson.ReadAction(actionJson);
                     ConscienceResult result = await conscience.Check(action, CancellationToken.None).ConfigureAwait(false);
@@ -244,11 +249,11 @@ namespace AnointedAutomation.Conscience.Cli
             return await ExecuteGuarded(
                 async () =>
                 {
-                    Conscience conscience = BuildConscience(configPath, modelOverride);
+                    (ConscienceEngine conscience, ConscienceConfig config) = BuildConscience(configPath, modelOverride);
                     string hookJson = await stdin.ReadToEndAsync().ConfigureAwait(false);
                     ClaudeCodeHook.PreToolUseCall call = ClaudeCodeHook.Parse(hookJson);
 
-                    if (!ClaudeCodeHook.ShouldWatch(call.ToolName, conscience.HookTools))
+                    if (!ClaudeCodeHook.ShouldWatch(call.ToolName, config.HookTools))
                     {
                         return AllowExitCode;
                     }
@@ -410,7 +415,7 @@ namespace AnointedAutomation.Conscience.Cli
             return await ExecuteGuarded(
                 async () =>
                 {
-                    Conscience conscience = BuildConscience(configPath, modelOverride);
+                    (ConscienceEngine conscience, _) = BuildConscience(configPath, modelOverride);
                     return await McpServer.RunAsync(stdin, stdout, stderr, conscience).ConfigureAwait(false);
                 },
                 "ConscienceCli.mcp",
@@ -481,7 +486,7 @@ namespace AnointedAutomation.Conscience.Cli
             return await ExecuteGuarded(
                 async () =>
                 {
-                    Conscience conscience = BuildConscience(configPath, modelOverride);
+                    (ConscienceEngine conscience, _) = BuildConscience(configPath, modelOverride);
 
                     WebApplicationBuilder builder = WebApplication.CreateBuilder();
                     builder.WebHost.UseUrls(url);
