@@ -16,6 +16,7 @@
     <ProjectReference Include="../AnointedAutomation.Logging/AnointedAutomation.Logging.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AnointedAutomation.A11yAudit" />
     <InternalsVisibleTo Include="AnointedAutomation.Analyzers.Cli" />
     <InternalsVisibleTo Include="AnointedAutomation.Compliance" />
     <InternalsVisibleTo Include="AnointedAutomation.Compliance.Cli" />
