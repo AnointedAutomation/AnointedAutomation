@@ -444,6 +444,88 @@ function escapeMarkdown(text) {
   return text.replace(/[\\*_[\]<>|]/g, (character) => `\\${character}`);
 }
 
+/** Writes the verdict section of the HTML report. */
+function htmlVerdict(lines, report) {
+  lines.push("<h2>What we found</h2>");
+  lines.push(`<p>${escapeHtml(report.verdict)}</p>`);
+}
+
+/** Writes the impact counts section of the HTML report. */
+function htmlCounts(lines, report) {
+  lines.push("<h2>How much it matters</h2>");
+  lines.push("<ul>");
+  for (const count of report.counts) {
+    lines.push(`<li>${escapeHtml(count.word)}: ${count.count}</li>`);
+  }
+  lines.push("</ul>");
+}
+
+/** Writes the top fixes section of the HTML report, or nothing when there are none. */
+function htmlTopFixes(lines, report) {
+  if (report.topFixes.length === 0) {
+    return;
+  }
+  lines.push("<h2>Fix these first</h2>");
+  lines.push("<ol>");
+  for (const fix of report.topFixes) {
+    lines.push(`<li><strong>${escapeHtml(fix.whatIsWrong)}</strong> ${places(fix.occurrences)}. ${escapeHtml(fix.howToFix)}</li>`);
+  }
+  lines.push("</ol>");
+}
+
+/** Writes one page of the HTML report, including its findings or its needs-review-only line. */
+function htmlPage(lines, page) {
+  lines.push(`<h3>${escapeHtml(page.url)}</h3>`);
+  if (page.items.length === 0) {
+    lines.push(`<p>${escapeHtml(NEEDS_REVIEW_ONLY_PAGE)}</p>`);
+    return;
+  }
+  lines.push("<ul>");
+  for (const entry of page.items) {
+    lines.push("<li>");
+    lines.push(`<p>${escapeHtml(entry.whatIsWrong)}</p>`);
+    lines.push(`<p>${escapeHtml(entry.where)}</p>`);
+    lines.push(`<p>${escapeHtml(WHO_LABEL + entry.whoItAffects)}</p>`);
+    lines.push(`<p>${escapeHtml(HOW_TO_FIX_LABEL + entry.howToFix)}</p>`);
+    lines.push(`<p class="dev">${escapeHtml(DEVELOPER_LABEL + entry.developerLine)}</p>`);
+    lines.push("</li>");
+  }
+  lines.push("</ul>");
+}
+
+/** Writes every page section of the HTML report, or nothing when there are no pages. */
+function htmlPages(lines, report) {
+  if (report.pages.length === 0) {
+    return;
+  }
+  lines.push("<h2>Page by page</h2>");
+  for (const page of report.pages) {
+    htmlPage(lines, page);
+  }
+}
+
+/** Writes the clean pages section of the HTML report, or nothing when there are none. */
+function htmlCleanPages(lines, report) {
+  if (report.cleanPages.length === 0) {
+    return;
+  }
+  lines.push("<h2>Pages with no problems</h2>");
+  lines.push(`<p>${escapeHtml(cleanPagesLine(report))}</p>`);
+}
+
+/** Writes the cannot-check section of the HTML report, or nothing when there are none. */
+function htmlCannotCheck(lines, report) {
+  if (report.cannotCheck.length === 0) {
+    return;
+  }
+  lines.push("<h2>What this tool cannot check</h2>");
+  lines.push("<ul>");
+  for (const item of report.cannotCheck) {
+    lines.push(`<li>${escapeHtml(item.text)}</li>`);
+  }
+  lines.push("</ul>");
+}
+
 /** Renders the report as a self-contained, accessible HTML document. */
 export function renderReportHtml(report) {
   if (report === null || typeof report !== "object") {
@@ -479,61 +561,12 @@ export function renderReportHtml(report) {
   line("</header>");
   line("<main id=\"main\">");
 
-  line("<h2>What we found</h2>");
-  line(`<p>${escapeHtml(report.verdict)}</p>`);
-
-  line("<h2>How much it matters</h2>");
-  line("<ul>");
-  for (const count of report.counts) {
-    line(`<li>${escapeHtml(count.word)}: ${count.count}</li>`);
-  }
-  line("</ul>");
-
-  if (report.topFixes.length > 0) {
-    line("<h2>Fix these first</h2>");
-    line("<ol>");
-    for (const fix of report.topFixes) {
-      line(`<li><strong>${escapeHtml(fix.whatIsWrong)}</strong> ${places(fix.occurrences)}. ${escapeHtml(fix.howToFix)}</li>`);
-    }
-    line("</ol>");
-  }
-
-  if (report.pages.length > 0) {
-    line("<h2>Page by page</h2>");
-    for (const page of report.pages) {
-      line(`<h3>${escapeHtml(page.url)}</h3>`);
-      if (page.items.length === 0) {
-        line(`<p>${escapeHtml(NEEDS_REVIEW_ONLY_PAGE)}</p>`);
-        continue;
-      }
-
-      line("<ul>");
-      for (const entry of page.items) {
-        line("<li>");
-        line(`<p>${escapeHtml(entry.whatIsWrong)}</p>`);
-        line(`<p>${escapeHtml(entry.where)}</p>`);
-        line(`<p>${escapeHtml(WHO_LABEL + entry.whoItAffects)}</p>`);
-        line(`<p>${escapeHtml(HOW_TO_FIX_LABEL + entry.howToFix)}</p>`);
-        line(`<p class="dev">${escapeHtml(DEVELOPER_LABEL + entry.developerLine)}</p>`);
-        line("</li>");
-      }
-      line("</ul>");
-    }
-  }
-
-  if (report.cleanPages.length > 0) {
-    line("<h2>Pages with no problems</h2>");
-    line(`<p>${escapeHtml(cleanPagesLine(report))}</p>`);
-  }
-
-  if (report.cannotCheck.length > 0) {
-    line("<h2>What this tool cannot check</h2>");
-    line("<ul>");
-    for (const item of report.cannotCheck) {
-      line(`<li>${escapeHtml(item.text)}</li>`);
-    }
-    line("</ul>");
-  }
+  htmlVerdict(html, report);
+  htmlCounts(html, report);
+  htmlTopFixes(html, report);
+  htmlPages(html, report);
+  htmlCleanPages(html, report);
+  htmlCannotCheck(html, report);
 
   line("</main>");
   line("<footer>");
@@ -542,6 +575,83 @@ export function renderReportHtml(report) {
   line("</body>");
   line("</html>");
   return `${html.join("\n")}\n`;
+}
+
+/** Writes the counts section of the Markdown report. */
+function markdownCounts(lines, report) {
+  lines.push("## How much it matters");
+  lines.push("");
+  for (const count of report.counts) {
+    lines.push(`- ${escapeMarkdown(count.word)}: ${count.count}`);
+  }
+  lines.push("");
+}
+
+/** Writes the top fixes section of the Markdown report, or nothing when there are none. */
+function markdownTopFixes(lines, report) {
+  if (report.topFixes.length === 0) {
+    return;
+  }
+  lines.push("## Fix these first");
+  lines.push("");
+  report.topFixes.forEach((fix, index) => {
+    lines.push(`${index + 1}. **${escapeMarkdown(fix.whatIsWrong)}** ${places(fix.occurrences)}. ${escapeMarkdown(fix.howToFix)}`);
+  });
+  lines.push("");
+}
+
+/** Writes one page of the Markdown report, including its findings or its needs-review-only line. */
+function markdownPage(lines, page) {
+  lines.push(`### ${escapeMarkdown(page.url)}`);
+  lines.push("");
+  if (page.items.length === 0) {
+    lines.push(escapeMarkdown(NEEDS_REVIEW_ONLY_PAGE));
+    lines.push("");
+    return;
+  }
+  for (const entry of page.items) {
+    lines.push(`- ${escapeMarkdown(entry.whatIsWrong)}`);
+    lines.push(`  ${escapeMarkdown(entry.where)}`);
+    lines.push(`  ${escapeMarkdown(WHO_LABEL + entry.whoItAffects)}`);
+    lines.push(`  ${escapeMarkdown(HOW_TO_FIX_LABEL + entry.howToFix)}`);
+    lines.push(`  ${escapeMarkdown(DEVELOPER_LABEL + entry.developerLine)}`);
+    lines.push("");
+  }
+}
+
+/** Writes every page section of the Markdown report, or nothing when there are no pages. */
+function markdownPages(lines, report) {
+  if (report.pages.length === 0) {
+    return;
+  }
+  lines.push("## Page by page");
+  lines.push("");
+  for (const page of report.pages) {
+    markdownPage(lines, page);
+  }
+}
+
+/** Writes the clean pages section of the Markdown report, or nothing when there are none. */
+function markdownCleanPages(lines, report) {
+  if (report.cleanPages.length === 0) {
+    return;
+  }
+  lines.push("## Pages with no problems");
+  lines.push("");
+  lines.push(escapeMarkdown(cleanPagesLine(report)));
+  lines.push("");
+}
+
+/** Writes the cannot-check section of the Markdown report, or nothing when there are none. */
+function markdownCannotCheck(lines, report) {
+  if (report.cannotCheck.length === 0) {
+    return;
+  }
+  lines.push("## What this tool cannot check");
+  lines.push("");
+  for (const item of report.cannotCheck) {
+    lines.push(`- ${escapeMarkdown(item.text)}`);
+  }
 }
 
 /** Renders the report as Markdown. */
@@ -563,61 +673,90 @@ export function renderReportMarkdown(report) {
   line(escapeMarkdown(report.verdict));
   line("");
 
-  line("## How much it matters");
-  line("");
-  for (const count of report.counts) {
-    line(`- ${escapeMarkdown(count.word)}: ${count.count}`);
-  }
-  line("");
-
-  if (report.topFixes.length > 0) {
-    line("## Fix these first");
-    line("");
-    report.topFixes.forEach((fix, index) => {
-      line(`${index + 1}. **${escapeMarkdown(fix.whatIsWrong)}** ${places(fix.occurrences)}. ${escapeMarkdown(fix.howToFix)}`);
-    });
-    line("");
-  }
-
-  if (report.pages.length > 0) {
-    line("## Page by page");
-    line("");
-    for (const page of report.pages) {
-      line(`### ${escapeMarkdown(page.url)}`);
-      line("");
-      if (page.items.length === 0) {
-        line(escapeMarkdown(NEEDS_REVIEW_ONLY_PAGE));
-        line("");
-        continue;
-      }
-
-      for (const entry of page.items) {
-        line(`- ${escapeMarkdown(entry.whatIsWrong)}`);
-        line(`  ${escapeMarkdown(entry.where)}`);
-        line(`  ${escapeMarkdown(WHO_LABEL + entry.whoItAffects)}`);
-        line(`  ${escapeMarkdown(HOW_TO_FIX_LABEL + entry.howToFix)}`);
-        line(`  ${escapeMarkdown(DEVELOPER_LABEL + entry.developerLine)}`);
-        line("");
-      }
-    }
-  }
-
-  if (report.cleanPages.length > 0) {
-    line("## Pages with no problems");
-    line("");
-    line(escapeMarkdown(cleanPagesLine(report)));
-    line("");
-  }
-
-  if (report.cannotCheck.length > 0) {
-    line("## What this tool cannot check");
-    line("");
-    for (const item of report.cannotCheck) {
-      line(`- ${escapeMarkdown(item.text)}`);
-    }
-  }
+  markdownCounts(lines, report);
+  markdownTopFixes(lines, report);
+  markdownPages(lines, report);
+  markdownCleanPages(lines, report);
+  markdownCannotCheck(lines, report);
 
   return `${lines.join("\n")}\n`;
+}
+
+/** Writes the counts section of the plain-text report. */
+function textCounts(lines, report) {
+  lines.push("HOW MUCH IT MATTERS");
+  lines.push("-------------------");
+  for (const count of report.counts) {
+    lines.push(`${count.word}: ${count.count}`);
+  }
+  lines.push("");
+}
+
+/** Writes the top fixes section of the plain-text report, or nothing when there are none. */
+function textTopFixes(lines, report) {
+  if (report.topFixes.length === 0) {
+    return;
+  }
+  lines.push("FIX THESE FIRST");
+  lines.push("---------------");
+  report.topFixes.forEach((fix, index) => {
+    lines.push(`${index + 1}. ${fix.whatIsWrong} ${places(fix.occurrences)}.`);
+    lines.push(`   ${fix.howToFix}`);
+  });
+  lines.push("");
+}
+
+/** Writes one page of the plain-text report, including its findings or its needs-review-only line. */
+function textPage(lines, page) {
+  lines.push(page.url);
+  if (page.items.length === 0) {
+    lines.push(`  ${NEEDS_REVIEW_ONLY_PAGE}`);
+    lines.push("");
+    return;
+  }
+  for (const entry of page.items) {
+    lines.push(`- ${entry.whatIsWrong}`);
+    lines.push(`  ${entry.where}`);
+    lines.push(`  ${WHO_LABEL}${entry.whoItAffects}`);
+    lines.push(`  ${HOW_TO_FIX_LABEL}${entry.howToFix}`);
+    lines.push(`  ${DEVELOPER_LABEL}${entry.developerLine}`);
+  }
+  lines.push("");
+}
+
+/** Writes every page section of the plain-text report, or nothing when there are no pages. */
+function textPages(lines, report) {
+  if (report.pages.length === 0) {
+    return;
+  }
+  lines.push("PAGE BY PAGE");
+  lines.push("------------");
+  for (const page of report.pages) {
+    textPage(lines, page);
+  }
+}
+
+/** Writes the clean pages section of the plain-text report, or nothing when there are none. */
+function textCleanPages(lines, report) {
+  if (report.cleanPages.length === 0) {
+    return;
+  }
+  lines.push("PAGES WITH NO PROBLEMS");
+  lines.push("----------------------");
+  lines.push(cleanPagesLine(report));
+  lines.push("");
+}
+
+/** Writes the cannot-check section of the plain-text report, or nothing when there are none. */
+function textCannotCheck(lines, report) {
+  if (report.cannotCheck.length === 0) {
+    return;
+  }
+  lines.push("WHAT THIS TOOL CANNOT CHECK");
+  lines.push("---------------------------");
+  for (const item of report.cannotCheck) {
+    lines.push(`- ${item.text}`);
+  }
 }
 
 /** Renders the report as plain text, for a terminal or an email. */
@@ -639,59 +778,11 @@ export function renderReportText(report) {
   line(report.verdict);
   line("");
 
-  line("HOW MUCH IT MATTERS");
-  line("-------------------");
-  for (const count of report.counts) {
-    line(`${count.word}: ${count.count}`);
-  }
-  line("");
-
-  if (report.topFixes.length > 0) {
-    line("FIX THESE FIRST");
-    line("---------------");
-    report.topFixes.forEach((fix, index) => {
-      line(`${index + 1}. ${fix.whatIsWrong} ${places(fix.occurrences)}.`);
-      line(`   ${fix.howToFix}`);
-    });
-    line("");
-  }
-
-  if (report.pages.length > 0) {
-    line("PAGE BY PAGE");
-    line("------------");
-    for (const page of report.pages) {
-      line(page.url);
-      if (page.items.length === 0) {
-        line(`  ${NEEDS_REVIEW_ONLY_PAGE}`);
-        line("");
-        continue;
-      }
-
-      for (const entry of page.items) {
-        line(`- ${entry.whatIsWrong}`);
-        line(`  ${entry.where}`);
-        line(`  ${WHO_LABEL}${entry.whoItAffects}`);
-        line(`  ${HOW_TO_FIX_LABEL}${entry.howToFix}`);
-        line(`  ${DEVELOPER_LABEL}${entry.developerLine}`);
-      }
-      line("");
-    }
-  }
-
-  if (report.cleanPages.length > 0) {
-    line("PAGES WITH NO PROBLEMS");
-    line("----------------------");
-    line(cleanPagesLine(report));
-    line("");
-  }
-
-  if (report.cannotCheck.length > 0) {
-    line("WHAT THIS TOOL CANNOT CHECK");
-    line("---------------------------");
-    for (const item of report.cannotCheck) {
-      line(`- ${item.text}`);
-    }
-  }
+  textCounts(lines, report);
+  textTopFixes(lines, report);
+  textPages(lines, report);
+  textCleanPages(lines, report);
+  textCannotCheck(lines, report);
 
   return `${lines.join("\n")}\n`;
 }
