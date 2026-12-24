@@ -139,9 +139,10 @@ def _session_timing(timing: SessionTimingOptions) -> Tuple[float, float, float]:
 class SessionStatusClient:
     """Fail-open session status checks with a cached machine token and cached answers.
 
-    All options are keyword-only. ``timeout_seconds`` (default 3), ``answer_cache_seconds``
-    (default 300) and ``token_refresh_margin_seconds`` (default 60) configure the request
-    timeout, answer cache lifetime and machine-token refresh margin.
+    All options are keyword-only. Pass ``timing=SessionTimingOptions(...)`` to set
+    ``timeout_seconds``, ``answer_cache_seconds`` and ``token_refresh_margin_seconds``
+    (defaults 3, 300 and 60), which configure the request timeout, answer cache lifetime
+    and machine-token refresh margin.
     """
 
     def __init__(
