@@ -14,6 +14,7 @@ Adds the gospel to the creed, in Scripture's own words (King James Version, publ
 - New `Gospel.Verses`: an ordered `IReadOnlyList<GospelVerse>` of five whole verses with no paraphrase: John 1:14, 1 Corinthians 15:3-4, Ephesians 2:8-9, Romans 10:9 and John 14:6. Adding, removing or changing a verse needs an owner decision.
 - New `GospelVerse` record: `Heading`, `ScriptureReference Reference` and `Text`.
 - `Creed.ToJson()` gains a `gospel` array (`heading`, `reference`, `text`) directly after `god`, and `Creed.ToPrompt()` gains a `## The gospel` section directly after `## God`.
+- Adds the shared `ConscienceJson` action and result contract (`ReadAction`, `WriteResult`, `ActionSchema`, `ResultSchema`) used by the conscience CLI.
 
 ## 5.0.0
 Breaking changes. Implement IBehaviorNode and IConcept instead of inheriting the old abstract contracts. Call InterpretationParser.Parse and FreeTextAnswerParser.Parse statically. Omit parser arguments from both reasoners and catch InterpretationRejectedException.
