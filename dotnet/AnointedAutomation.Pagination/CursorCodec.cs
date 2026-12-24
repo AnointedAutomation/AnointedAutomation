@@ -110,7 +110,7 @@ namespace AnointedAutomation.Pagination
             }
             catch (FormatException ex)
             {
-                LogMessage.Warning("Malformed pagination cursor", ex, ("length", token.Length));
+                LogMalformedCursor(token.Length, ex);
                 throw new CursorFormatException("The cursor token is not valid base64url.", ex);
             }
         }
@@ -167,7 +167,7 @@ namespace AnointedAutomation.Pagination
             }
             catch (JsonException ex)
             {
-                LogMessage.Warning("Malformed pagination cursor", ex, ("length", token.Length));
+                LogMalformedCursor(token.Length, ex);
                 throw new CursorFormatException("The cursor token field '" + field + "' is not valid.", ex);
             }
         }
@@ -184,6 +184,11 @@ namespace AnointedAutomation.Pagination
             return element;
         }
 
+        private static void LogMalformedCursor(int length, Exception exception)
+        {
+            LogMessage.Warning("Malformed pagination cursor", exception, ("length", length));
+        }
+
         private static JsonDocument ParseJsonDocument(string token, string json)
         {
             try
@@ -192,7 +197,7 @@ namespace AnointedAutomation.Pagination
             }
             catch (JsonException ex)
             {
-                LogMessage.Warning("Malformed pagination cursor", ex, ("length", token.Length));
+                LogMalformedCursor(token.Length, ex);
                 throw new CursorFormatException("The cursor token is not valid JSON.", ex);
             }
         }
