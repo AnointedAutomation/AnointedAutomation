@@ -16,16 +16,7 @@ namespace AnointedAutomation.Analyzers.Cli
     /// </summary>
     internal static class AnalyzerCatalog
     {
-        private static readonly string[] RuleIdValues =
-        {
-            DiagnosticIds.Rule1,
-            DiagnosticIds.Rule2,
-            DiagnosticIds.Rule3,
-            DiagnosticIds.Rule4,
-            DiagnosticIds.Rule5,
-            DiagnosticIds.Rule6,
-            DiagnosticIds.Rule7
-        };
+        private static readonly IReadOnlyList<string> RuleIdValues = BuildRuleIds();
 
         /// <summary>
         /// Gets the rule ids the tool accepts in <c>--rules</c>, in order.
@@ -110,6 +101,20 @@ namespace AnointedAutomation.Analyzers.Cli
             return analyzers
                 .Where(analyzer => analyzer.SupportedDiagnostics.Any(descriptor => ruleIds.Contains(descriptor.Id)))
                 .ToImmutableArray();
+        }
+
+        /// <summary>
+        /// Reads the rule ids from the analyzers themselves, so a new rule is accepted without a line of tool code. The
+        /// invalid-option diagnostic is left out: it reports a bad setting and is not a rule to select.
+        /// </summary>
+        /// <returns>The rule ids, in order.</returns>
+        private static IReadOnlyList<string> BuildRuleIds()
+        {
+            return DescribeRules(CreateAnalyzers())
+                .Select(descriptor => descriptor.Id)
+                .Where(id => !string.Equals(id, DiagnosticIds.InvalidOption, StringComparison.Ordinal))
+                .OrderBy(id => id, StringComparer.Ordinal)
+                .ToList();
         }
     }
 }

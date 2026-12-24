@@ -1346,6 +1346,41 @@
       "notes": "All options required (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds); no defaults or fallback model. One structured-output Chat Completions call per question; bounded backoff on 429/408/5xx/network/timeout then OpenAITransientException; 401/403 and missing config raise OpenAIConfigurationException. Register with services.AddOpenAILanguageModel(section). Core never references this package; only the owner may promote AI interpretations (IPromotionPolicy). Implements IStructuredLanguageModel: Complete(prompt, replySchema, ct) sends a caller reply schema (converted once and cached per schema)."
     },
     {
+      "id": "AnointedAutomation.Conscience.Cli",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Dotnet tool (conscience) that checks a proposed agent action against the conscience (love God, love neighbor) via check, claude-hook, mcp and serve commands.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Conscience.Cli",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Conscience.Cli",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Conscience.Cli/README.md",
+      "dependencies": {
+        "nuget": [
+          "Microsoft.AspNetCore.App"
+        ],
+        "anointed": [
+          "AnointedAutomation.Concepts",
+          "AnointedAutomation.Concepts.Anthropic",
+          "AnointedAutomation.Concepts.Gemini",
+          "AnointedAutomation.Concepts.OpenAI",
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Conscience.Cli"
+      ],
+      "keyTypes": [
+        "Conscience",
+        "ConscienceCli",
+        "ConscienceHost",
+        "ConscienceConfig",
+        "JsonLinesJudgmentStore",
+        "McpServer",
+        "HttpEndpoint",
+        "ClaudeCodeHook"
+      ],
+      "notes": "Dotnet tool with check, claude-hook, mcp and serve commands; JSON Lines judgment store; function-calling adapter."
+    },
+    {
       "id": "AnointedAutomation.DataQuality",
       "version": "1.0.1",
       "targetFramework": "net10.0",
@@ -2099,7 +2134,7 @@
       "id": "AnointedAutomation.Analyzers.Cli",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "The anointed-analyze dotnet tool: it runs the AnointedAutomation.Analyzers rules (AA0001 to AA0007) over any .sln, .slnx or .csproj on this machine without adding the analyzer package to the audited repository, prints one summary line per rule and the top 20 files, writes JSON and SARIF 2.1.0, and gates on new findings with a baseline. It needs no workflow: GitHub minutes cost money.",
+      "description": "The anointed-analyze dotnet tool: it runs every rule the AnointedAutomation.Analyzers package ships over any .sln, .slnx or .csproj on this machine without adding the analyzer package to the audited repository, prints one summary line per rule and the top 20 files, writes JSON and SARIF 2.1.0, and gates on new findings with a baseline. It needs no workflow: GitHub minutes cost money.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Analyzers.Cli",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Analyzers.Cli",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers.Cli/README.md",
@@ -2116,7 +2151,8 @@
         ],
         "anointed": [
           "AnointedAutomation.Analyzers",
-          "AnointedAutomation.Logging"
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Utility"
         ]
       },
       "keyNamespaces": [

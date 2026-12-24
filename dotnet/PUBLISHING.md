@@ -24,6 +24,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Concepts.Anthropic](https://www.nuget.org/packages/AnointedAutomation.Concepts.Anthropic/) (optional Claude adapter; publish after Concepts)
 - [AnointedAutomation.Concepts.Gemini](https://www.nuget.org/packages/AnointedAutomation.Concepts.Gemini/) (optional Gemini adapter; publish after Concepts)
 - [AnointedAutomation.Concepts.OpenAI](https://www.nuget.org/packages/AnointedAutomation.Concepts.OpenAI/) (optional OpenAI adapter; publish after Concepts)
+- [AnointedAutomation.Conscience.Cli](https://www.nuget.org/packages/AnointedAutomation.Conscience.Cli/) (`conscience` dotnet tool; publish after Concepts)
 - [AnointedAutomation.AiUseGuard](https://www.nuget.org/packages/AnointedAutomation.AiUseGuard/) (prompt-side PII and sensitive-content redaction with an AI-use policy template; publish after Concepts)
 - [AnointedAutomation.Serialization](https://www.nuget.org/packages/AnointedAutomation.Serialization/)
 - [AnointedAutomation.Optimization](https://www.nuget.org/packages/AnointedAutomation.Optimization/) (publish after Serialization)

@@ -955,6 +955,13 @@ The `anointed-analyze` dotnet tool (PackAsTool, ToolCommandName `anointed-analyz
 - Tests: `AnointedAutomation.Analyzers.Cli.Tests`.
 - README.md: usage and reference.
 
+### 58. AnointedAutomation.Conscience.Cli v1.0.0 (`dotnet/AnointedAutomation.Conscience.Cli/`)
+A dotnet tool (`conscience`) that checks a proposed agent action against the conscience (love God, love neighbor) via `check`, `claude-hook`, `mcp` and `serve` commands, with a JSON Lines judgment store and a function-calling adapter.
+
+- Key types: `ConscienceCli`, `ConscienceHost`, `ConscienceConfig`, `JsonLinesJudgmentStore`, `McpServer`, `HttpEndpoint`, `ClaudeCodeHook`
+- Tests: `AnointedAutomation.Conscience.Cli.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

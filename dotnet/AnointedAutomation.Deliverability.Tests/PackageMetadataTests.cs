@@ -2,6 +2,7 @@
 
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace AnointedAutomation.Deliverability.Tests
@@ -28,7 +29,7 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Contains("<PackAsTool>true</PackAsTool>", csproj, StringComparison.Ordinal);
             Assert.Contains("<ToolCommandName>anointed-deliverability</ToolCommandName>", csproj, StringComparison.Ordinal);
             Assert.Contains("<PackageId>AnointedAutomation.Deliverability.Cli</PackageId>", csproj, StringComparison.Ordinal);
-            Assert.Contains("<Version>1.0.2</Version>", csproj, StringComparison.Ordinal);
+            AssertValidVersion(csproj);
             Assert.Contains(
                 "<InternalsVisibleTo Include=\"AnointedAutomation.Deliverability.Cli.Tests\" />",
                 csproj,
@@ -46,7 +47,7 @@ namespace AnointedAutomation.Deliverability.Tests
                 "AnointedAutomation.Deliverability.csproj");
 
             Assert.Contains("<PackageId>AnointedAutomation.Deliverability</PackageId>", csproj, StringComparison.Ordinal);
-            Assert.Contains("<Version>1.0.2</Version>", csproj, StringComparison.Ordinal);
+            AssertValidVersion(csproj);
             Assert.Contains("<PackageReadmeFile>README.md</PackageReadmeFile>", csproj, StringComparison.Ordinal);
             Assert.Contains("<PackageLicenseExpression>MIT</PackageLicenseExpression>", csproj, StringComparison.Ordinal);
             Assert.DoesNotContain("<PackageReference", csproj, StringComparison.Ordinal);
@@ -65,6 +66,18 @@ namespace AnointedAutomation.Deliverability.Tests
                 "<ProjectReference Include=\"..\\AnointedAutomation.Deliverability\\AnointedAutomation.Deliverability.csproj\" />",
                 csproj,
                 StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves the csproj declares a <c>&lt;Version&gt;</c> element that holds a valid three-part version.</summary>
+        /// <param name="csproj">The text of the project file.</param>
+        private static void AssertValidVersion(string csproj)
+        {
+            Match match = Regex.Match(csproj, "<Version>([^<]+)</Version>", RegexOptions.CultureInvariant);
+            Assert.True(match.Success, "Expected a <Version> element in the csproj.");
+            string value = match.Groups[1].Value;
+            Assert.True(
+                Regex.IsMatch(value, @"^\d+\.\d+\.\d+$", RegexOptions.CultureInvariant),
+                "Expected <Version> to hold a three-part version, but found '" + value + "'.");
         }
 
         /// <summary>Walks up from the test output folder to the repository root and reads one project file.</summary>

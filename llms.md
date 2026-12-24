@@ -685,6 +685,19 @@ using AnointedAutomation.Concepts.OpenAI;
 builder.Services.AddOpenAILanguageModel(builder.Configuration.GetSection("OpenAI"));
 ```
 
+### AnointedAutomation.Conscience.Cli 1.0.0
+
+A dotnet tool (`conscience`) that checks a proposed agent action against the conscience (love God, love neighbor) via `check`, `claude-hook`, `mcp` and `serve` commands, with a JSON Lines judgment store and a function-calling adapter. Builds on AnointedAutomation.Concepts.
+
+- Depends on: NuGet Microsoft.AspNetCore.App (framework); AnointedAutomation AnointedAutomation.Concepts, AnointedAutomation.Concepts.Anthropic, AnointedAutomation.Concepts.Gemini, AnointedAutomation.Concepts.OpenAI, AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Conscience.Cli`
+- Key types: `Conscience`, `ConscienceCli`, `ConscienceHost`, `ConscienceConfig`, `JsonLinesJudgmentStore`, `McpServer`, `HttpEndpoint`, `ClaudeCodeHook`
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Conscience.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Conscience.Cli/README.md)
+
+```bash
+dotnet tool install AnointedAutomation.Conscience.Cli
+```
+
 ### AnointedAutomation.DataQuality 1.0.1
 
 Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.
@@ -1285,7 +1298,7 @@ anointed_automation.sample_option = first;second
 
 ### AnointedAutomation.Analyzers.Cli 1.0.0
 
-- Depends on: NuGet `Microsoft.CodeAnalysis.Workspaces.MSBuild`, `Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.Build.Locator` (and the MSBuild assemblies, compile only); AnointedAutomation `AnointedAutomation.Analyzers`
+- Depends on: NuGet `Microsoft.CodeAnalysis.Workspaces.MSBuild`, `Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.Build.Locator` (and the MSBuild assemblies, compile only); AnointedAutomation `AnointedAutomation.Analyzers`, `AnointedAutomation.Utility`
 - Namespaces: `AnointedAutomation.Analyzers.Cli`
 - Key types: `AnalyzerCli`, `AnalyzeCommand`, `AnalysisEngine`, `AnalyzerCatalog`, `MsBuildProjectLoader`, `ProjectOptionsProvider`, `Baseline`, `JsonReport`, `SarifReport`, `GlobPattern`, `Finding`
 - Notes: The `anointed-analyze` dotnet tool runs the AA rules over any solution or project on this machine without adding the analyzer package to it: it loads the target with `MSBuildWorkspace`, runs the analyzers the package ships (a project reference, so a new rule arrives without tool code), honors the repository `.editorconfig` (including `dotnet_diagnostic.*.severity` and `aa0001.allow_in_tests`), drops generated code and `--exclude` globs, and prints one summary line per rule plus the top 20 files. `--json` writes `[{ruleId, severity, path, line, column, message}]`, `--sarif` writes SARIF 2.1.0, `--write-baseline` records the current findings keyed by rule, path and message without line numbers, and `--baseline` reports and fails only on findings the file does not hold. Exit codes: 0 no (new) findings, 1 findings, 2 usage error, 3 no project loaded. It runs no workflow, deliberately: GitHub minutes cost money.
