@@ -86,6 +86,22 @@ export class DkimResult {
  *   the resolver does not answer CNAME and TXT queries.
  */
 export async function checkDkim(domain, selectors, options, resolver) {
+  validateCheckDkimArgs(domain, selectors, options, resolver);
+  const { checkedSelectors, discovered } = resolveCheckedSelectors(selectors, options);
+  return checkCore(normalizeName(domain), checkedSelectors, discovered, resolver);
+}
+
+/**
+ * Validates the domain, selector list and options of a check.
+ *
+ * @param {string} domain The domain being checked.
+ * @param {string[]} selectors The requested selectors.
+ * @param {object} options The check options.
+ * @param {import("./dns.js").DnsResolver} resolver The resolver.
+ * @returns {void}
+ * @throws {TypeError} An argument is missing, malformed or the resolver is unusable.
+ */
+function validateCheckDkimArgs(domain, selectors, options, resolver) {
   if (typeof domain !== "string" || domain.trim() === "") {
     throw new TypeError("A domain is required.");
   }
@@ -95,29 +111,45 @@ export async function checkDkim(domain, selectors, options, resolver) {
   if (options === null || typeof options !== "object" || Array.isArray(options)) {
     throw new TypeError("checkDkim takes an options object.");
   }
-  if (
-    resolver === null ||
-    typeof resolver !== "object" ||
-    typeof resolver.queryTxt !== "function" ||
-    typeof resolver.queryCname !== "function"
-  ) {
+  validateDkimResolver(resolver);
+}
+
+/**
+ * Validates that the resolver can answer the two query types a check needs.
+ *
+ * @param {import("./dns.js").DnsResolver} resolver The resolver.
+ * @returns {void}
+ * @throws {TypeError} The resolver is missing or lacks queryTxt or queryCname.
+ */
+function validateDkimResolver(resolver) {
+  if (resolver === null || typeof resolver !== "object") {
     throw new TypeError("A DNS resolver is required.");
   }
-
-  const requested = normalizeSelectors(selectors);
-  let discovered = false;
-  let checkedSelectors;
-  if (requested.length === 0) {
-    if (options.discoverCommonSelectors !== true) {
-      throw new TypeError("Pass at least one selector or enable common-selector discovery.");
-    }
-    checkedSelectors = [...DkimCommonSelectors];
-    discovered = true;
-  } else {
-    checkedSelectors = requested;
+  if (typeof resolver.queryTxt !== "function") {
+    throw new TypeError("A DNS resolver is required.");
   }
+  if (typeof resolver.queryCname !== "function") {
+    throw new TypeError("A DNS resolver is required.");
+  }
+}
 
-  return checkCore(normalizeName(domain), checkedSelectors, discovered, resolver);
+/**
+ * Resolves the selectors to check, using common-selector discovery when none were requested.
+ *
+ * @param {string[]} selectors The requested selectors.
+ * @param {object} options The check options.
+ * @returns {{checkedSelectors: string[], discovered: boolean}} The selectors and whether discovery supplied them.
+ * @throws {TypeError} No selectors were requested and discovery is off.
+ */
+function resolveCheckedSelectors(selectors, options) {
+  const requested = normalizeSelectors(selectors);
+  if (requested.length > 0) {
+    return { checkedSelectors: requested, discovered: false };
+  }
+  if (options.discoverCommonSelectors !== true) {
+    throw new TypeError("Pass at least one selector or enable common-selector discovery.");
+  }
+  return { checkedSelectors: [...DkimCommonSelectors], discovered: true };
 }
 
 /**
@@ -258,62 +290,22 @@ function parseKeyRecord(selector, record, report) {
     return new DkimSelectorResult(selector, true, null, null, false, false);
   }
 
-  const tags = new Map();
-  const order = [];
-  for (const part of folded.split(";")) {
-    if (part.length === 0) {
-      continue;
-    }
-
-    const equals = part.indexOf("=");
-    const name = equals < 1 ? "" : part.slice(0, equals);
-    if (name.length === 0) {
-      report.add(syntax(`The key record of ${selector} has a tag without name=value.`, record));
-      return new DkimSelectorResult(selector, true, null, null, false, false);
-    }
-    if (tags.has(name)) {
-      report.add(syntax(`The key record of ${selector} repeats the tag ${name}.`, record));
-      return new DkimSelectorResult(selector, true, null, null, false, false);
-    }
-
-    tags.set(name, part.slice(equals + 1));
-    order.push(name);
-  }
-
-  if (order.length === 0) {
-    report.add(syntax(`The key record of ${selector} has no tags.`, record));
+  const tagList = parseTagList(selector, folded, record, report);
+  if (tagList === null) {
     return new DkimSelectorResult(selector, true, null, null, false, false);
   }
+  const { tags, order } = tagList;
 
-  if (tags.has("v")) {
-    if (order[0] !== "v") {
-      report.add(
-        syntax(`The v= tag of ${selector} is not the first tag, which RFC 6376 section 3.6.1 requires.`, record),
-      );
-      return new DkimSelectorResult(selector, true, null, null, false, false);
-    }
-    if (tags.get("v") !== "DKIM1") {
-      report.add(syntax(`The v= tag of ${selector} is not DKIM1.`, record));
-      return new DkimSelectorResult(selector, true, null, null, false, false);
-    }
+  const versionFailure = validateVersionTag(selector, tags, order, record, report);
+  if (versionFailure !== null) {
+    return versionFailure;
   }
 
-  let keyType = "rsa";
-  if (tags.has("k")) {
-    keyType = tags.get("k");
+  const resolvedType = resolveKeyType(selector, tags, record, report);
+  if (resolvedType.failure !== null) {
+    return resolvedType.failure;
   }
-  if (keyType !== "rsa" && keyType !== "ed25519") {
-    report.add(
-      new DeliverabilityFinding(
-        "dkim.key-type",
-        DeliverabilitySeverity.Error,
-        `The selector ${selector} states k=${keyType}, and RFC 6376 defines rsa and ed25519.`,
-        record,
-        KEY_RECORD_DOC_URL,
-      ),
-    );
-    return new DkimSelectorResult(selector, true, keyType, null, false, false);
-  }
+  const keyType = resolvedType.keyType;
 
   if (!tags.has("p")) {
     report.add(syntax(`The key record of ${selector} has no p= tag.`, record));
@@ -322,29 +314,8 @@ function parseKeyRecord(selector, record, report) {
   const publicKey = tags.get("p");
 
   const testMode = hasTestFlag(tags);
-  if (testMode) {
-    report.add(
-      new DeliverabilityFinding(
-        "dkim.test-mode",
-        DeliverabilitySeverity.Warning,
-        `The selector ${selector} sets t=y, so receivers may treat the key as a test key and ignore its signatures.`,
-        record,
-        KEY_RECORD_DOC_URL,
-      ),
-    );
-  }
-
-  if (tags.has("h") && isSha1Only(tags.get("h"))) {
-    report.add(
-      new DeliverabilityFinding(
-        "dkim.sha1-only",
-        DeliverabilitySeverity.Warning,
-        `The selector ${selector} allows only the sha1 hash in h=, which RFC 8301 deprecates.`,
-        record,
-        SHA1_DOC_URL,
-      ),
-    );
-  }
+  reportTestMode(selector, testMode, record, report);
+  reportSha1(selector, tags, record, report);
 
   if (publicKey.length === 0) {
     report.add(
@@ -365,6 +336,161 @@ function parseKeyRecord(selector, record, report) {
     return new DkimSelectorResult(selector, true, keyType, null, false, testMode);
   }
 
+  return processPublicKey(selector, keyType, keyBytes, record, report, testMode);
+}
+
+/**
+ * Parses the folded key record into tags and their order, reporting syntax errors.
+ *
+ * @param {string} selector The selector.
+ * @param {string} folded The folded key record.
+ * @param {string} record The DNS record text.
+ * @param {DeliverabilityReport} report The report that collects findings.
+ * @returns {{tags: Map<string,string>, order: string[]}|null} The tags and order, or null when the record is malformed.
+ */
+function parseTagList(selector, folded, record, report) {
+  const tags = new Map();
+  const order = [];
+  for (const part of folded.split(";")) {
+    if (part.length === 0) {
+      continue;
+    }
+    const equals = part.indexOf("=");
+    const name = equals < 1 ? "" : part.slice(0, equals);
+    if (name.length === 0) {
+      report.add(syntax(`The key record of ${selector} has a tag without name=value.`, record));
+      return null;
+    }
+    if (tags.has(name)) {
+      report.add(syntax(`The key record of ${selector} repeats the tag ${name}.`, record));
+      return null;
+    }
+    tags.set(name, part.slice(equals + 1));
+    order.push(name);
+  }
+  if (order.length === 0) {
+    report.add(syntax(`The key record of ${selector} has no tags.`, record));
+    return null;
+  }
+  return { tags, order };
+}
+
+
+/**
+ * Validates the v= tag position and value.
+ *
+ * @param {string} selector The selector.
+ * @param {Map<string,string>} tags The tags.
+ * @param {string[]} order The tag order.
+ * @param {string} record The DNS record text.
+ * @param {DeliverabilityReport} report The report.
+ * @returns {DkimSelectorResult|null} A failure result, or null on success.
+ */
+function validateVersionTag(selector, tags, order, record, report) {
+  if (!tags.has("v")) {
+    return null;
+  }
+  if (order[0] !== "v") {
+    report.add(
+      syntax(`The v= tag of ${selector} is not the first tag, which RFC 6376 section 3.6.1 requires.`, record),
+    );
+    return new DkimSelectorResult(selector, true, null, null, false, false);
+  }
+  if (tags.get("v") !== "DKIM1") {
+    report.add(syntax(`The v= tag of ${selector} is not DKIM1.`, record));
+    return new DkimSelectorResult(selector, true, null, null, false, false);
+  }
+  return null;
+}
+
+/**
+ * Resolves the key type, defaulting to rsa.
+ *
+ * @param {string} selector The selector.
+ * @param {Map<string,string>} tags The tags.
+ * @param {DeliverabilityReport} report The report.
+ * @returns {{keyType: string, failure: DkimSelectorResult|null}} The result.
+ */
+function resolveKeyType(selector, tags, record, report) {
+  let keyType = "rsa";
+  if (tags.has("k")) {
+    keyType = tags.get("k");
+  }
+  if (keyType !== "rsa" && keyType !== "ed25519") {
+    report.add(
+      new DeliverabilityFinding(
+        "dkim.key-type",
+        DeliverabilitySeverity.Error,
+        `The selector ${selector} states k=${keyType}, and RFC 6376 defines rsa and ed25519.`,
+        record,
+        KEY_RECORD_DOC_URL,
+      ),
+    );
+    return { keyType, failure: new DkimSelectorResult(selector, true, keyType, null, false, false) };
+  }
+  return { keyType, failure: null };
+}
+
+/**
+ * Reports the t=y test-mode warning when the testing flag is set.
+ *
+ * @param {string} selector The selector.
+ * @param {boolean} testMode True when t= contains y.
+ * @param {string} record The DNS record text.
+ * @param {DeliverabilityReport} report The report that collects findings.
+ * @returns {void}
+ */
+function reportTestMode(selector, testMode, record, report) {
+  if (!testMode) {
+    return;
+  }
+  report.add(
+    new DeliverabilityFinding(
+      "dkim.test-mode",
+      DeliverabilitySeverity.Warning,
+      `The selector ${selector} sets t=y, so receivers may treat the key as a test key and ignore its signatures.`,
+      record,
+      KEY_RECORD_DOC_URL,
+    ),
+  );
+}
+
+/**
+ * Reports the warning when h= allows only the deprecated sha1 hash.
+ *
+ * @param {string} selector The selector.
+ * @param {Map<string,string>} tags The record tags.
+ * @param {string} record The DNS record text.
+ * @param {DeliverabilityReport} report The report that collects findings.
+ * @returns {void}
+ */
+function reportSha1(selector, tags, record, report) {
+  if (!(tags.has("h") && isSha1Only(tags.get("h")))) {
+    return;
+  }
+  report.add(
+    new DeliverabilityFinding(
+      "dkim.sha1-only",
+      DeliverabilitySeverity.Warning,
+      `The selector ${selector} allows only the sha1 hash in h=, which RFC 8301 deprecates.`,
+      record,
+      SHA1_DOC_URL,
+    ),
+  );
+}
+
+/**
+ * Validates a public key for its key type and length and reports the resulting modulus size.
+ *
+ * @param {string} selector The selector.
+ * @param {string} keyType The key type, rsa or ed25519.
+ * @param {Buffer} keyBytes The decoded base64 public key.
+ * @param {string} record The DNS record text.
+ * @param {DeliverabilityReport} report The report that collects findings.
+ * @param {boolean} testMode True when t= contains y.
+ * @returns {DkimSelectorResult} The selector result for the key.
+ */
+function processPublicKey(selector, keyType, keyBytes, record, report, testMode) {
   if (keyType === "ed25519") {
     if (keyBytes.length !== ED25519_KEY_BYTES) {
       report.add(
@@ -534,23 +660,15 @@ const RSA_ENCRYPTION_OID = Object.freeze([0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x
  * @returns {number|null} The modulus bit length, or null when the bytes are not a readable RSA public key.
  */
 export function readRsaModulusBits(der) {
-  let offset = 0;
-  const outer = readTlv(der, offset, der.length);
-  if (outer === null) {
-    return null;
-  }
-  offset = outer.next;
-  if (outer.tag !== 0x30 || offset !== der.length) {
+  const outer = readTlv(der, 0, der.length);
+  if (outer === null || outer.tag !== 0x30 || outer.next !== der.length) {
     return null;
   }
 
-  let cursor = outer.start;
-  const first = readTlv(der, cursor, outer.end);
+  const first = readTlv(der, outer.start, outer.end);
   if (first === null) {
     return null;
   }
-  cursor = first.next;
-
   if (first.tag === 0x02) {
     return modulusBits(der, first.start, first.end);
   }
@@ -558,15 +676,29 @@ export function readRsaModulusBits(der) {
     return null;
   }
 
-  let algorithm = first.start;
-  const oid = readTlv(der, algorithm, first.end);
-  if (oid === null) {
+  const algorithmEnd = validateAlgorithmOid(der, first);
+  if (algorithmEnd === null) {
     return null;
   }
-  algorithm = oid.next;
-  if (oid.tag !== 0x06 || !matchesOid(der, oid.start, oid.end)) {
+  if (first.end >= outer.end) {
     return null;
   }
+  return readModulusFromBitString(der, outer, first);
+}
+
+/**
+ * Validates the algorithm identifier inside a SubjectPublicKeyInfo sequence and returns where its next field starts.
+ *
+ * @param {Buffer} der The DER bytes.
+ * @param {{start: number, end: number, next: number}} first The algorithm sequence's TLV range.
+ * @returns {number|null} The offset of the field after the algorithm, or null when it is malformed.
+ */
+function validateAlgorithmOid(der, first) {
+  const oid = readTlv(der, first.start, first.end);
+  if (oid === null || oid.tag !== 0x06 || !matchesOid(der, oid.start, oid.end)) {
+    return null;
+  }
+  let algorithm = oid.next;
   if (algorithm < first.end) {
     const nullTag = readTlv(der, algorithm, first.end);
     if (nullTag === null) {
@@ -576,52 +708,93 @@ export function readRsaModulusBits(der) {
     if (nullTag.tag !== 0x05 || nullTag.end !== nullTag.start || algorithm !== first.end) {
       return null;
     }
-  }
-  if (first.end >= outer.end) {
+  } else if (algorithm !== first.end) {
     return null;
   }
+  return algorithm;
+}
 
-  let bitString = first.end;
-  const bits = readTlv(der, bitString, outer.end);
+/**
+ * Reads the inner RSA sequence from the public key bit string and returns the modulus bit length.
+ *
+ * @param {Buffer} der The DER bytes.
+ * @param {{start: number, end: number, next: number}} outer The top-level sequence TLV range.
+ * @param {{start: number, end: number, next: number}} first The algorithm identifier TLV range.
+ * @returns {number|null} The modulus bit length, or null when the key is malformed.
+ */
+function readModulusFromBitString(der, outer, first) {
+  const bits = readBitString(der, first.end, outer.end);
   if (bits === null) {
     return null;
   }
-  bitString = bits.next;
-  if (bits.tag !== 0x03 || bits.end - bits.start < 2 || bitString !== outer.end) {
+  const sequence = readInnerSequence(der, bits);
+  if (sequence === null) {
+    return null;
+  }
+  const modulus = readModulusAndExponent(der, sequence);
+  if (modulus === null) {
+    return null;
+  }
+  return modulusBits(der, modulus.start, modulus.end);
+}
+
+/**
+ * Reads a BIT STRING covering the given range and rejects it unless it is a full, non-empty RSA bit string.
+ *
+ * @param {Buffer} der The DER bytes.
+ * @param {number} start The first offset to read from.
+ * @param {number} end The byte after the last offset.
+ * @returns {{start: number, end: number, next: number}|null} The bit string TLV range, or null when malformed.
+ */
+function readBitString(der, start, end) {
+  const bits = readTlv(der, start, end);
+  if (bits === null) {
+    return null;
+  }
+  if (bits.tag !== 0x03 || bits.end - bits.start < 2 || bits.next !== end) {
     return null;
   }
   if (der[bits.start] !== 0) {
     return null;
   }
+  return bits;
+}
 
-  let key = bits.start + 1;
-  const sequence = readTlv(der, key, bits.end);
+/**
+ * Reads the RSA sequence that follows the unused-bits byte of a BIT STRING.
+ *
+ * @param {Buffer} der The DER bytes.
+ * @param {{start: number, end: number, next: number}} bits The BIT STRING TLV range.
+ * @returns {{start: number, end: number, next: number}|null} The sequence TLV range, or null when malformed.
+ */
+function readInnerSequence(der, bits) {
+  const sequence = readTlv(der, bits.start + 1, bits.end);
   if (sequence === null) {
     return null;
   }
-  key = sequence.next;
-  if (sequence.tag !== 0x30 || key !== bits.end) {
+  if (sequence.tag !== 0x30 || sequence.next !== bits.end) {
     return null;
   }
+  return sequence;
+}
 
-  let rsa = sequence.start;
-  const modulus = readTlv(der, rsa, sequence.end);
-  if (modulus === null) {
+/**
+ * Reads the modulus and exponent integers from an RSA sequence and returns the modulus TLV.
+ *
+ * @param {Buffer} der The DER bytes.
+ * @param {{start: number, end: number, next: number}} sequence The RSA sequence TLV range.
+ * @returns {{start: number, end: number, next: number}|null} The modulus TLV range, or null when malformed.
+ */
+function readModulusAndExponent(der, sequence) {
+  const modulus = readTlv(der, sequence.start, sequence.end);
+  if (modulus === null || modulus.tag !== 0x02) {
     return null;
   }
-  rsa = modulus.next;
-  if (modulus.tag !== 0x02) {
+  const exponent = readTlv(der, modulus.next, sequence.end);
+  if (exponent === null || exponent.tag !== 0x02 || exponent.end <= exponent.start || exponent.next !== sequence.end) {
     return null;
   }
-  const exponent = readTlv(der, rsa, sequence.end);
-  if (exponent === null) {
-    return null;
-  }
-  if (exponent.tag !== 0x02 || exponent.end <= exponent.start || exponent.next !== sequence.end) {
-    return null;
-  }
-
-  return modulusBits(der, modulus.start, modulus.end);
+  return modulus;
 }
 
 /**

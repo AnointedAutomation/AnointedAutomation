@@ -49,16 +49,16 @@ export class DmarcResult {
    * @param {string[]} ruf The forensic report URIs, in record order.
    * @param {DeliverabilityFinding[]} findings The findings, sorted by severity descending, then code and evidence.
    */
-  constructor(domain, record, source, effectivePolicy, pct, adkim, aspf, rua, ruf, findings) {
+  constructor(domain, record, source, effectivePolicy, tags, reports, findings) {
     this.domain = domain;
     this.record = record;
     this.source = source;
     this.effectivePolicy = effectivePolicy;
-    this.pct = pct;
-    this.adkim = adkim;
-    this.aspf = aspf;
-    this.rua = Object.freeze([...rua]);
-    this.ruf = Object.freeze([...ruf]);
+    this.pct = tags.pct;
+    this.adkim = tags.adkim;
+    this.aspf = tags.aspf;
+    this.rua = Object.freeze([...reports.rua]);
+    this.ruf = Object.freeze([...reports.ruf]);
     this.findings = Object.freeze([...findings]);
     Object.freeze(this);
   }
@@ -255,11 +255,8 @@ async function build(domain, organizationalDomain, record, source, useSubdomainP
     record,
     source,
     policy,
-    parsed.pct,
-    parsed.adkim,
-    parsed.aspf,
-    parsed.rua,
-    parsed.ruf,
+    { pct: parsed.pct, adkim: parsed.adkim, aspf: parsed.aspf },
+    { rua: parsed.rua, ruf: parsed.ruf },
     report.findings,
   );
 }
@@ -850,5 +847,13 @@ function dnsError(type, name, status) {
  * @returns {DmarcResult} The result.
  */
 function unusable(domain, policy, report) {
-  return new DmarcResult(domain, null, DmarcRecordSource.None, policy, null, null, null, [], [], report.findings);
+  return new DmarcResult(
+    domain,
+    null,
+    DmarcRecordSource.None,
+    policy,
+    { pct: null, adkim: null, aspf: null },
+    { rua: [], ruf: [] },
+    report.findings,
+  );
 }
