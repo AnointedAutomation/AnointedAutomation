@@ -244,22 +244,29 @@ export function buildLlmsJson(model) {
  * @param {LlmsSiteModel} model
  * @returns {SeoReport}
  */
-export function validateLlms(model) {
-  if (!(model instanceof LlmsSiteModel)) {
-    throw new TypeError("validateLlms() takes a LlmsSiteModel.");
-  }
-  const report = new SeoReport();
-
+/** Reports an invalid full text URL, when there is one. */
+function addFullTextFinding(model, report) {
   if (model.fullTextUrl !== null && !URL_PATTERN.test(model.fullTextUrl)) {
     report.add(new SeoFinding("llms.full-text.url", SeoSeverity.Error, `The full text URL "${model.fullTextUrl}" is not an absolute http(s) URL.`));
   }
+}
+
+/** Reports a missing summary blockquote. */
+function addSummaryFinding(model, report) {
   if (model.summary === null) {
     report.add(new SeoFinding("llms.summary.missing", SeoSeverity.Info, "The model has no summary blockquote; llmstxt.org recommends one."));
   }
+}
+
+/** Reports a model with no sections. */
+function addEmptySectionsFinding(model, report) {
   if (model.sections.length === 0) {
     report.add(new SeoFinding("llms.sections.empty", SeoSeverity.Warning, "The model has no sections, so llms.txt would list no pages."));
   }
+}
 
+/** Validates every link in every section and returns the number of links seen. */
+function validateLinks(model, report) {
   let linkCount = 0;
   for (const section of model.sections) {
     if (section.links.length === 0) {
@@ -275,6 +282,20 @@ export function validateLlms(model) {
       }
     }
   }
+  return linkCount;
+}
+
+export function validateLlms(model) {
+  if (!(model instanceof LlmsSiteModel)) {
+    throw new TypeError("validateLlms() takes a LlmsSiteModel.");
+  }
+  const report = new SeoReport();
+
+  addFullTextFinding(model, report);
+  addSummaryFinding(model, report);
+  addEmptySectionsFinding(model, report);
+
+  const linkCount = validateLinks(model, report);
 
   if (linkCount === 0 && model.sections.length > 0) {
     report.add(new SeoFinding("llms.links.empty", SeoSeverity.Warning, "The model lists no pages at all."));

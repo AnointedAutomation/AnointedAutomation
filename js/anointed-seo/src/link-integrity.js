@@ -155,6 +155,78 @@ export function normalizeUrl(value) {
  * @param {import("./severity.js").SeoReport} report
  * @returns {Promise<void>}
  */
+/** Validates the arguments of checkLinkIntegrity. */
+function validateLinkIntegrityArgs(getOnceFn, settings, report) {
+  if (typeof getOnceFn !== "function") {
+    throw new TypeError("checkLinkIntegrity() needs a single hop fetch.");
+  }
+  if (!settings || typeof settings.fetchSitemap !== "function") {
+    throw new TypeError("checkLinkIntegrity() needs a child sitemap fetch.");
+  }
+  if (typeof settings.isBlocked !== "function") {
+    throw new TypeError("checkLinkIntegrity() needs a host guard.");
+  }
+  if (!report || typeof report.add !== "function") {
+    throw new TypeError("checkLinkIntegrity() needs a report.");
+  }
+}
+
+/** Returns the cached result of one fetch, fetching once per URL. */
+function fetchOnceWithCache(cache, url, getOnceFn) {
+  if (!cache.has(url)) {
+    cache.set(url, getOnceFn(url));
+  }
+  return cache.get(url);
+}
+
+/** Runs the bounded worker pool that checks every URL in sitemap order. */
+async function runLinkChecks(limit, urls, origin, settings, fetchOnce) {
+  const results = new Array(limit);
+  let next = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = next;
+      next += 1;
+      if (index >= limit) {
+        return;
+      }
+      results[index] = await checkUrl(urls[index], origin, settings, fetchOnce);
+    }
+  };
+  const workers = Array.from({ length: Math.min(settings.concurrency, limit) }, () => worker());
+  await Promise.all(workers);
+  return results;
+}
+
+/** Adds the findings of every checked URL in sitemap order, one cycle once. */
+function addFindingsInOrder(results, report) {
+  const seenLoops = new Set();
+  for (const findings of results) {
+    for (const pending of findings || []) {
+      if (pending.loopKey) {
+        if (seenLoops.has(pending.loopKey)) {
+          continue;
+        }
+        seenLoops.add(pending.loopKey);
+      }
+      report.add(pending.finding);
+    }
+  }
+}
+
+/** Reports that the audit stopped at maxUrls. */
+function addCappedFinding(report, urls, limit) {
+  if (urls.length > limit) {
+    report.add(
+      new SeoFinding(
+        "audit.links.capped",
+        SeoSeverity.Info,
+        `Checked ${limit} of ${urls.length} sitemap URLs; ${urls.length - limit} were skipped because maxUrls is ${limit}.`,
+      ),
+    );
+  }
+}
+
 export async function checkLinkIntegrity(getOnceFn, origin, sitemapXml, settings, report) {
   if (typeof getOnceFn !== "function") {
     throw new TypeError("checkLinkIntegrity() needs a single hop fetch.");
@@ -182,62 +254,25 @@ export async function checkLinkIntegrity(getOnceFn, origin, sitemapXml, settings
 
   // A per-run cache keyed by exact URL, so a URL is fetched at most once however many pages point at it.
   const cache = new Map();
-  const fetchOnce = (url) => {
-    if (!cache.has(url)) {
-      cache.set(url, getOnceFn(url));
-    }
-    return cache.get(url);
-  };
+  const fetchOnce = (url) => fetchOnceWithCache(cache, url, getOnceFn);
 
   // A bounded worker pool: each worker finishes one URL (and its redirect and canonical targets) before the next,
   // so the number of requests in flight never exceeds the configured concurrency, and results keep sitemap order.
-  const results = new Array(limit);
-  let next = 0;
-  const worker = async () => {
-    for (;;) {
-      const index = next;
-      next += 1;
-      if (index >= limit) {
-        return;
-      }
-      results[index] = await checkUrl(urls[index], origin, settings, fetchOnce);
-    }
-  };
-  const workers = Array.from({ length: Math.min(settings.concurrency, limit) }, () => worker());
-  await Promise.all(workers);
+  const results = await runLinkChecks(limit, urls, origin, settings, fetchOnce);
 
-  const seenLoops = new Set();
-  for (const findings of results) {
-    for (const pending of findings || []) {
-      if (pending.loopKey) {
-        if (seenLoops.has(pending.loopKey)) {
-          continue;
-        }
-        seenLoops.add(pending.loopKey);
-      }
-      report.add(pending.finding);
-    }
-  }
+  addFindingsInOrder(results, report);
 
-  if (urls.length > limit) {
-    report.add(
-      new SeoFinding(
-        "audit.links.capped",
-        SeoSeverity.Info,
-        `Checked ${limit} of ${urls.length} sitemap URLs; ${urls.length - limit} were skipped because maxUrls is ${limit}.`,
-      ),
-    );
-  }
+  addCappedFinding(report, urls, limit);
 }
 
 /** Processes one child sitemap of a sitemap index, reporting failures and adding its URLs. */
 async function processChildSitemap(child, settings, report, urls, seen) {
   const childAnswer = await settings.fetchSitemap(child);
-  if (childAnswer && childAnswer.blockedReason !== null && childAnswer.blockedReason !== undefined) {
+  if (childAnswer?.blockedReason != null) {
     report.add(blockedFinding(child, childAnswer.blockedReason));
     return;
   }
-  if (!childAnswer || childAnswer.body === null || childAnswer.body === undefined) {
+  if (!childAnswer || childAnswer.body == null) {
     report.add(
       new SeoFinding(
         "sitemap.unreadable",
@@ -407,45 +442,28 @@ async function followRedirect(source, location, settings, fetchOnce, findings) {
   }
 }
 
-/** Checks a fetched 200 page's canonical: its status, its redirect and a canonical loop. */
-async function checkCanonical(pageUrl, page, loopSource, fetchOnce, findings) {
-  const canonical = firstCanonical(page.body);
+/** Resolves a canonical value to its fetch target, or null when there is none. */
+function canonicalFetchTarget(canonical, pageUrl) {
   if (canonical === null) {
-    return;
+    return null;
   }
-  const target = resolveUrl(canonical, pageUrl);
-  if (target === null) {
-    return;
-  }
-  const pageKey = safeNormalize(pageUrl);
-  const targetKey = safeNormalize(target);
-  if (pageKey === null || targetKey === null || pageKey === targetKey) {
-    return;
-  }
+  return resolveUrl(canonical, pageUrl);
+}
 
-  if (loopSource !== null) {
-    const sourceKey = safeNormalize(loopSource);
-    if (sourceKey !== null && sourceKey === targetKey) {
-      pushLoop(
-        findings,
-        "rc",
-        loopSource,
-        target,
-        new SeoFinding(
-          "audit.redirect-canonical-loop",
-          SeoSeverity.Error,
-          `The sitemap URL ${loopSource} redirects to ${target}, whose canonical points back to ${loopSource}.`,
-          loopSource,
-        ),
-      );
-      return;
-    }
+/** True when the redirect source points back at the page through its canonical. */
+function isRedirectCanonicalLoop(loopSource, targetKey) {
+  if (loopSource === null) {
+    return false;
   }
+  const sourceKey = safeNormalize(loopSource);
+  return sourceKey !== null && sourceKey === targetKey;
+}
 
-  const answer = await fetchOnce(target);
+/** Reports a failed fetch of a canonical target; returns true when the caller should stop. */
+function reportCanonicalFetchFailure(pageUrl, target, answer, findings) {
   if (answer.blocked) {
     pushBlocked(findings, target, answer.blockedReason);
-    return;
+    return true;
   }
   if (answer.error) {
     push(
@@ -457,7 +475,7 @@ async function checkCanonical(pageUrl, page, loopSource, fetchOnce, findings) {
         pageUrl,
       ),
     );
-    return;
+    return true;
   }
   if (isRedirect(answer.statusCode)) {
     push(
@@ -469,7 +487,7 @@ async function checkCanonical(pageUrl, page, loopSource, fetchOnce, findings) {
         pageUrl,
       ),
     );
-    return;
+    return true;
   }
   if (answer.statusCode !== 200) {
     push(
@@ -481,6 +499,42 @@ async function checkCanonical(pageUrl, page, loopSource, fetchOnce, findings) {
         pageUrl,
       ),
     );
+    return true;
+  }
+  return false;
+}
+
+/** Checks a fetched 200 page's canonical: its status, its redirect and a canonical loop. */
+async function checkCanonical(pageUrl, page, loopSource, fetchOnce, findings) {
+  const canonical = firstCanonical(page.body);
+  const target = canonicalFetchTarget(canonical, pageUrl);
+  if (target === null) {
+    return;
+  }
+  const pageKey = safeNormalize(pageUrl);
+  const targetKey = safeNormalize(target);
+  if (pageKey === null || targetKey === null || pageKey === targetKey) {
+    return;
+  }
+
+  if (isRedirectCanonicalLoop(loopSource, targetKey)) {
+    pushLoop(
+      findings,
+      "rc",
+      loopSource,
+      target,
+      new SeoFinding(
+        "audit.redirect-canonical-loop",
+        SeoSeverity.Error,
+        `The sitemap URL ${loopSource} redirects to ${target}, whose canonical points back to ${loopSource}.`,
+        loopSource,
+      ),
+    );
+    return;
+  }
+
+  const answer = await fetchOnce(target);
+  if (reportCanonicalFetchFailure(pageUrl, target, answer, findings)) {
     return;
   }
 

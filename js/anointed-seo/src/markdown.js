@@ -41,6 +41,35 @@ export function htmlToMarkdown(html) {
  * @param {string} [acceptHeader]
  * @returns {boolean}
  */
+/** Parses the quality value of one Accept range. */
+function qualityOf(parts) {
+  let quality = 1;
+  for (const parameter of parts.slice(1)) {
+    const trimmed = parameter.trim();
+    if (trimmed.toLowerCase().startsWith("q=")) {
+      const parsed = Number.parseFloat(trimmed.slice(2));
+      if (!Number.isNaN(parsed)) {
+        quality = parsed;
+      }
+    }
+  }
+  return quality;
+}
+
+/** Classifies one media type as markdown, html, both or none. */
+function mediaKind(media) {
+  if (media === "text/markdown" || media === "text/x-markdown") {
+    return "markdown";
+  }
+  if (media === "text/html") {
+    return "html";
+  }
+  if (media === "text/*" || media === "*/*") {
+    return "both";
+  }
+  return "none";
+}
+
 export function acceptsMarkdown(acceptHeader) {
   if (typeof acceptHeader !== "string" || acceptHeader.trim() === "") {
     return false;
@@ -49,23 +78,13 @@ export function acceptsMarkdown(acceptHeader) {
   let html = 0;
   for (const range of acceptHeader.split(",")) {
     const parts = range.split(";");
-    let media = parts[0].trim().toLowerCase();
-    let quality = 1;
-    for (const parameter of parts.slice(1)) {
-      const trimmed = parameter.trim();
-      if (trimmed.toLowerCase().startsWith("q=")) {
-        const parsed = Number.parseFloat(trimmed.slice(2));
-        if (!Number.isNaN(parsed)) {
-          quality = parsed;
-        }
-      }
+    const media = parts[0].trim().toLowerCase();
+    const quality = qualityOf(parts);
+    const kind = mediaKind(media);
+    if (kind === "markdown" || kind === "both") {
+      markdown = Math.max(markdown, quality);
     }
-    if (media === "text/markdown" || media === "text/x-markdown") {
-      markdown = Math.max(markdown, quality);
-    } else if (media === "text/html") {
-      html = Math.max(html, quality);
-    } else if (media === "text/*" || media === "*/*") {
-      markdown = Math.max(markdown, quality);
+    if (kind === "html" || kind === "both") {
       html = Math.max(html, quality);
     }
   }
