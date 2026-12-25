@@ -49,6 +49,13 @@ function page(title) {
   return `<html lang="en"><head><title>${title}</title></head><body><main><h1>${title}</h1></main></body></html>`;
 }
 
+/** Craws example.com once and asserts its audited page pathnames are exactly the expected ones, in order; returns the outcome. */
+async function assertCrawledPathnames(fetcher, ...expected) {
+  const outcome = await crawlSite("https://example.com/", { fetcher });
+  assert.deepEqual(outcome.pages.map((entry) => new URL(entry.url).pathname), expected);
+  return outcome;
+}
+
 // Proves the host guard refuses loopback and private addresses.
 test("the host guard blocks internal addresses", () => {
   for (const host of ["localhost", "api.localhost", "127.0.0.1", "10.1.2.3", "192.168.1.4", "::1", "fd00::1"]) {
@@ -99,9 +106,7 @@ test("the crawl reads same-host pages in document order", async () => {
     "/c": { body: page("c") },
   });
 
-  const outcome = await crawlSite("https://example.com/", { fetcher: site.fetcher });
-
-  assert.deepEqual(outcome.pages.map((entry) => new URL(entry.url).pathname), ["/", "/b", "/c"]);
+  await assertCrawledPathnames(site.fetcher, "/", "/b", "/c");
 });
 
 // Proves the page cap stops the crawl and its count says how many pages it left out.
@@ -127,9 +132,7 @@ test("the crawl obeys robots.txt", async () => {
     "/public": { body: page("public") },
   });
 
-  const outcome = await crawlSite("https://example.com/", { fetcher: site.fetcher });
-
-  assert.deepEqual(outcome.pages.map((entry) => new URL(entry.url).pathname), ["/", "/public"]);
+  const outcome = await assertCrawledPathnames(site.fetcher, "/", "/public");
   assert.equal(outcome.pagesSkippedByRobots, 1);
 });
 

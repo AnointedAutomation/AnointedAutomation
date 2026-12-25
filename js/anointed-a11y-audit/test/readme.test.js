@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-const lines = readme.split("\n");
+const lines = [...readme.split("\n")];
 
 /**
  * Proves the README keeps the repository rule that every README states "Jesus is King" on its second line, so the
