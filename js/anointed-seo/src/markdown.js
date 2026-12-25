@@ -35,12 +35,6 @@ export function htmlToMarkdown(html) {
   return markdown;
 }
 
-/**
- * True when the Accept header prefers Markdown over HTML. A bare wildcard does not.
- *
- * @param {string} [acceptHeader]
- * @returns {boolean}
- */
 /** Parses the quality value of one Accept range. */
 function qualityOf(parts) {
   let quality = 1;
@@ -70,6 +64,12 @@ function mediaKind(media) {
   return "none";
 }
 
+/**
+ * True when the Accept header prefers Markdown over HTML. A bare wildcard does not.
+ *
+ * @param {string} [acceptHeader]
+ * @returns {boolean}
+ */
 export function acceptsMarkdown(acceptHeader) {
   if (typeof acceptHeader !== "string" || acceptHeader.trim() === "") {
     return false;

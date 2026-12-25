@@ -238,12 +238,6 @@ export function buildLlmsJson(model) {
   return JSON.stringify(json);
 }
 
-/**
- * Validates a site model: the full text and every link URL must be absolute, sections should list links and a model
- * with no links has nothing for an agent to read. The title is required by the LlmsSiteModel constructor.
- * @param {LlmsSiteModel} model
- * @returns {SeoReport}
- */
 /** Reports an invalid full text URL, when there is one. */
 function addFullTextFinding(model, report) {
   if (model.fullTextUrl !== null && !URL_PATTERN.test(model.fullTextUrl)) {
@@ -285,6 +279,12 @@ function validateLinks(model, report) {
   return linkCount;
 }
 
+/**
+ * Validates a site model: the full text and every link URL must be absolute, sections should list links and a model
+ * with no links has nothing for an agent to read. The title is required by the LlmsSiteModel constructor.
+ * @param {LlmsSiteModel} model
+ * @returns {SeoReport}
+ */
 export function validateLlms(model) {
   if (!(model instanceof LlmsSiteModel)) {
     throw new TypeError("validateLlms() takes a LlmsSiteModel.");

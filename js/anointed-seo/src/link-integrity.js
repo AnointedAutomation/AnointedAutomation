@@ -130,31 +130,6 @@ export function normalizeUrl(value) {
   return url.href;
 }
 
-/**
- * Checks every sitemap URL and canonical target for status, redirects and redirect or canonical loops, then adds the
- * findings to the report in sitemap order, whatever order the requests finished in.
- *
- * @param {(url: string) => Promise<{
- *   statusCode: number|null,
- *   location: string|null,
- *   contentType: string|null,
- *   body: string|null,
- *   error: string|null,
- *   blocked: string|null,
- *   blockedReason: string|null,
- * }>} getOnceFn One request that does not follow a redirect.
- * @param {string} origin The audited origin; a URL on another host is reported and never requested.
- * @param {string} sitemapXml The sitemap body the audit already fetched.
- * @param {{
- *   maxUrls: number,
- *   concurrency: number,
- *   maxRedirects: number,
- *   fetchSitemap: (url: string) => Promise<{body: string|null, blockedReason: string|null, failure: string|null}>,
- *   isBlocked: (url: string) => Promise<{url: string, reason: string|null}|null>,
- * }} settings
- * @param {import("./severity.js").SeoReport} report
- * @returns {Promise<void>}
- */
 /** Validates the arguments of checkLinkIntegrity. */
 function validateLinkIntegrityArgs(getOnceFn, settings, report) {
   if (typeof getOnceFn !== "function") {
@@ -227,19 +202,33 @@ function addCappedFinding(report, urls, limit) {
   }
 }
 
+/**
+ * Checks every sitemap URL and canonical target for status, redirects and redirect or canonical loops, then adds the
+ * findings to the report in sitemap order, whatever order the requests finished in.
+ *
+ * @param {(url: string) => Promise<{
+ *   statusCode: number|null,
+ *   location: string|null,
+ *   contentType: string|null,
+ *   body: string|null,
+ *   error: string|null,
+ *   blocked: string|null,
+ *   blockedReason: string|null,
+ * }>} getOnceFn One request that does not follow a redirect.
+ * @param {string} origin The audited origin; a URL on another host is reported and never requested.
+ * @param {string} sitemapXml The sitemap body the audit already fetched.
+ * @param {{
+ *   maxUrls: number,
+ *   concurrency: number,
+ *   maxRedirects: number,
+ *   fetchSitemap: (url: string) => Promise<{body: string|null, blockedReason: string|null, failure: string|null}>,
+ *   isBlocked: (url: string) => Promise<{url: string, reason: string|null}|null>,
+ * }} settings
+ * @param {import("./severity.js").SeoReport} report
+ * @returns {Promise<void>}
+ */
 export async function checkLinkIntegrity(getOnceFn, origin, sitemapXml, settings, report) {
-  if (typeof getOnceFn !== "function") {
-    throw new TypeError("checkLinkIntegrity() needs a single hop fetch.");
-  }
-  if (!settings || typeof settings.fetchSitemap !== "function") {
-    throw new TypeError("checkLinkIntegrity() needs a child sitemap fetch.");
-  }
-  if (typeof settings.isBlocked !== "function") {
-    throw new TypeError("checkLinkIntegrity() needs a host guard.");
-  }
-  if (!report || typeof report.add !== "function") {
-    throw new TypeError("checkLinkIntegrity() needs a report.");
-  }
+  validateLinkIntegrityArgs(getOnceFn, settings, report);
 
   const urls = Array.isArray(settings.urls)
     ? settings.urls
@@ -265,14 +254,34 @@ export async function checkLinkIntegrity(getOnceFn, origin, sitemapXml, settings
   addCappedFinding(report, urls, limit);
 }
 
+/** True when a child sitemap answer is a blocked refusal. */
+function isBlockedChildAnswer(childAnswer) {
+  return (
+    childAnswer !== null &&
+    childAnswer !== undefined &&
+    childAnswer.blockedReason !== null &&
+    childAnswer.blockedReason !== undefined
+  );
+}
+
+/** True when a child sitemap answer has no readable body. */
+function isUnreadableChildAnswer(childAnswer) {
+  return (
+    childAnswer === null ||
+    childAnswer === undefined ||
+    childAnswer.body === null ||
+    childAnswer.body === undefined
+  );
+}
+
 /** Processes one child sitemap of a sitemap index, reporting failures and adding its URLs. */
 async function processChildSitemap(child, settings, report, urls, seen) {
   const childAnswer = await settings.fetchSitemap(child);
-  if (childAnswer?.blockedReason != null) {
+  if (isBlockedChildAnswer(childAnswer)) {
     report.add(blockedFinding(child, childAnswer.blockedReason));
     return;
   }
-  if (!childAnswer || childAnswer.body == null) {
+  if (isUnreadableChildAnswer(childAnswer)) {
     report.add(
       new SeoFinding(
         "sitemap.unreadable",
