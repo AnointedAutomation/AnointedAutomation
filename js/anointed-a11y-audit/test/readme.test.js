@@ -3,16 +3,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { assertReadmeSecondLineIsJesusIsKing } from "../../scripts/readmeAssertions.mjs";
 
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-const lines = [...readme.split("\n")];
 
 /**
  * Proves the README keeps the repository rule that every README states "Jesus is King" on its second line, so the
  * package page carries the same witness as every other kit in AnointedAutomation.
  */
 test("readme_secondLine_isJesusIsKing", () => {
-  assert.equal(lines[1].trim(), "Jesus is King ✝️");
+  assertReadmeSecondLineIsJesusIsKing(readme);
 });
 
 /**
