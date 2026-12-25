@@ -31,46 +31,110 @@ export function createNodeDnsResolver(options) {
   }
 
   const { servers, timeoutMs, tries } = options;
+  validateTimeoutMs(timeoutMs);
+  validateTries(tries);
+  validateServers(servers);
+
+  const injected = validateClient(options.client);
+  const logger = resolveLogger(options.logger);
+  const client = createClient(injected, servers, timeoutMs, tries);
+
+  return new NodeDnsResolver(client, logger);
+}
+
+/**
+ * Rejects a timeout that is not an integer from 100 to 60000.
+ *
+ * @param {number} timeoutMs The timeout.
+ * @throws {TypeError} The value is out of range.
+ */
+function validateTimeoutMs(timeoutMs) {
   if (typeof timeoutMs !== "number" || !Number.isInteger(timeoutMs) || timeoutMs < MIN_TIMEOUT_MS || timeoutMs > MAX_TIMEOUT_MS) {
     throw new TypeError(`timeoutMs must be an integer from ${MIN_TIMEOUT_MS} to ${MAX_TIMEOUT_MS}.`);
   }
+}
+
+/**
+ * Rejects a tries value that is not an integer from 1 to 4.
+ *
+ * @param {number} tries The tries count.
+ * @throws {TypeError} The value is out of range.
+ */
+function validateTries(tries) {
   if (typeof tries !== "number" || !Number.isInteger(tries) || tries < MIN_TRIES || tries > MAX_TRIES) {
     throw new TypeError(`tries must be an integer from ${MIN_TRIES} to ${MAX_TRIES}.`);
   }
-  if (servers !== "system") {
-    if (!Array.isArray(servers)) {
-      throw new TypeError('servers must be an array of name servers or the string "system".');
-    }
-    for (const server of servers) {
-      if (typeof server !== "string" || server.trim() === "") {
-        throw new TypeError("A name server must be a non-empty string.");
-      }
+}
+
+/**
+ * Rejects servers that are not `"system"` or an array of non-empty strings.
+ *
+ * @param {string[]|"system"} servers The servers.
+ * @throws {TypeError} The value is not a list of name servers.
+ */
+function validateServers(servers) {
+  if (servers === "system") {
+    return;
+  }
+  if (!Array.isArray(servers)) {
+    throw new TypeError('servers must be an array of name servers or the string "system".');
+  }
+  for (const server of servers) {
+    if (typeof server !== "string" || server.trim() === "") {
+      throw new TypeError("A name server must be a non-empty string.");
     }
   }
+}
 
-  const injected = options.client;
+/**
+ * Rejects an injected client that is not an object, and returns it.
+ *
+ * @param {object|undefined} injected The injected client.
+ * @returns {object|undefined} The same value.
+ * @throws {TypeError} The value is defined and not an object.
+ */
+function validateClient(injected) {
   if (typeof injected !== "undefined" && (injected === null || typeof injected !== "object")) {
     throw new TypeError("client must be an object.");
   }
+  return injected;
+}
 
-  const injectedLogger = options.logger;
-  let logger = defaultLogger;
-  if (typeof injectedLogger !== "undefined") {
-    if (typeof injectedLogger !== "function") {
-      throw new TypeError("logger must be a function.");
-    }
-    logger = injectedLogger;
+/**
+ * Resolves the logger option to a function.
+ *
+ * @param {function|undefined} injectedLogger The logger option.
+ * @returns {function} The logger to use.
+ * @throws {TypeError} The value is defined and not a function.
+ */
+function resolveLogger(injectedLogger) {
+  if (typeof injectedLogger === "undefined") {
+    return defaultLogger;
   }
-
-  let client = injected;
-  if (typeof client === "undefined") {
-    client = new Resolver({ timeout: timeoutMs, tries });
-    if (Array.isArray(servers) && servers.length > 0) {
-      client.setServers(servers);
-    }
+  if (typeof injectedLogger !== "function") {
+    throw new TypeError("logger must be a function.");
   }
+  return injectedLogger;
+}
 
-  return new NodeDnsResolver(client, logger);
+/**
+ * Returns the injected client, or builds the real resolver and applies the servers.
+ *
+ * @param {object|undefined} injected The validated injected client.
+ * @param {string[]|"system"} servers The validated servers.
+ * @param {number} timeoutMs The timeout.
+ * @param {number} tries The tries count.
+ * @returns {object} The client.
+ */
+function createClient(injected, servers, timeoutMs, tries) {
+  if (typeof injected !== "undefined") {
+    return injected;
+  }
+  const client = new Resolver({ timeout: timeoutMs, tries });
+  if (Array.isArray(servers) && servers.length > 0) {
+    client.setServers(servers);
+  }
+  return client;
 }
 
 /**

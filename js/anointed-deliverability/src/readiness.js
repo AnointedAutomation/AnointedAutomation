@@ -141,19 +141,37 @@ function scoreWithRows(input, profile, rows) {
  * @throws {TypeError} A required result is missing.
  */
 function checkInput(input) {
-  if (input === null || typeof input !== "object" || Array.isArray(input)) {
+  if (!isObject(input)) {
     throw new TypeError("The readiness input is an object of check results.");
   }
-  if (input.spf === null || typeof input.spf !== "object" || !Array.isArray(input.spf.findings)) {
-    throw new TypeError("The readiness input needs the SPF result.");
-  }
-  if (input.dkim === null || typeof input.dkim !== "object" || !Array.isArray(input.dkim.selectors)) {
-    throw new TypeError("The readiness input needs the DKIM result.");
-  }
-  if (input.dmarc === null || typeof input.dmarc !== "object" || !Array.isArray(input.dmarc.findings)) {
-    throw new TypeError("The readiness input needs the DMARC result.");
-  }
+  requireResultProperty(input.spf, "findings", "The readiness input needs the SPF result.");
+  requireResultProperty(input.dkim, "selectors", "The readiness input needs the DKIM result.");
+  requireResultProperty(input.dmarc, "findings", "The readiness input needs the DMARC result.");
   return input;
+}
+
+/**
+ * Tells whether a value is a non-null, non-array object.
+ *
+ * @param {unknown} value The value.
+ * @returns {boolean} True when the value is an object.
+ */
+function isObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Requires a check result to be an object with a named array property.
+ *
+ * @param {unknown} result The check result.
+ * @param {string} property The array property name.
+ * @param {string} message The error message.
+ * @throws {TypeError} The result is missing or does not have the array.
+ */
+function requireResultProperty(result, property, message) {
+  if (result === null || typeof result !== "object" || !Array.isArray(result[property])) {
+    throw new TypeError(message);
+  }
 }
 
 /**
@@ -164,7 +182,7 @@ function checkInput(input) {
  * @throws {TypeError} The volume or the kind is undetermined, or the spam rate is outside 0 to 100.
  */
 function checkProfile(profile) {
-  if (profile === null || typeof profile !== "object" || Array.isArray(profile)) {
+  if (!isObject(profile)) {
     throw new TypeError("A sender profile object is required.");
   }
   if (profile.volume !== SenderVolume.Bulk && profile.volume !== SenderVolume.NonBulk) {
@@ -174,15 +192,26 @@ function checkProfile(profile) {
     throw new TypeError("A sender profile needs a message kind: marketing or transactional.");
   }
 
-  let spamRate = null;
-  if (profile.spamRatePercent !== undefined && profile.spamRatePercent !== null) {
-    spamRate = parseScaled(profile.spamRatePercent);
-    if (spamRate < 0 || spamRate > 100 * 10 ** SCALE_DIGITS) {
-      throw new TypeError("A spam rate must be 0 to 100 percent.");
-    }
-  }
-
+  const spamRate = checkSpamRate(profile.spamRatePercent);
   return { volume: profile.volume, kind: profile.kind, spamRate };
+}
+
+/**
+ * Parses the optional spam rate and checks that it is a percentage from 0 to 100.
+ *
+ * @param {string|number|null|undefined} value The profile's spam rate.
+ * @returns {number|null} The scaled spam rate, or null when none was supplied.
+ * @throws {TypeError} The spam rate is not a percentage from 0 to 100.
+ */
+function checkSpamRate(value) {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  const spamRate = parseScaled(value);
+  if (spamRate < 0 || spamRate > 100 * 10 ** SCALE_DIGITS) {
+    throw new TypeError("A spam rate must be 0 to 100 percent.");
+  }
+  return spamRate;
 }
 
 /**
@@ -197,78 +226,133 @@ function checkProfile(profile) {
  */
 function scoreProvider(provider, input, profile, rows, report) {
   const requirements = [];
-  const failed = [];
-  const notAssessed = [];
-  let passedWeight = 0;
-  let failedWeight = 0;
-  let hardFailed = false;
-  let hardNotAssessed = false;
+  const totals = createTotals();
 
   for (const row of rows) {
     if (row.provider !== provider) {
       continue;
     }
-
     const status = evaluate(row, input, profile);
     requirements.push(Object.freeze({ id: row.id, status, hard: row.hard, weight: row.weight }));
-
-    if (status === RequirementStatus.Passed) {
-      passedWeight += row.weight;
-    } else if (status === RequirementStatus.Failed) {
-      failedWeight += row.weight;
-      failed.push(row.id);
-    } else if (status === RequirementStatus.NotAssessed) {
-      notAssessed.push(row.id);
-    }
-
-    if (status === RequirementStatus.Failed && row.hard) {
-      hardFailed = true;
-      const reason = row.bulkOnly ? " and it is a hard requirement for bulk senders." : " and it is a hard requirement.";
-      report.add(
-        new DeliverabilityFinding(
-          FAILED_CODE,
-          DeliverabilitySeverity.Error,
-          `The ${label(provider)} requirement ${row.id} is not met${reason}`,
-          `${provider}:${row.id}`,
-          row.source,
-        ),
-      );
-    }
-    if (status === RequirementStatus.NotAssessed) {
-      if (row.hard) {
-        hardNotAssessed = true;
-      }
-      report.add(
-        new DeliverabilityFinding(
-          NOT_ASSESSED_CODE,
-          DeliverabilitySeverity.Info,
-          `The ${label(provider)} requirement ${row.id} was not assessed, so it is not counted as a pass.`,
-          `${provider}:${row.id}`,
-          row.source,
-        ),
-      );
-    }
+    recordOutcome(row, status, provider, totals, report);
   }
 
-  let score = null;
-  const denominator = passedWeight + failedWeight;
-  if (denominator > 0) {
-    let rounded = roundHalfAwayFromZero((100 * passedWeight) / denominator);
-    if (hardFailed && rounded > HARD_FAILURE_SCORE_CAP) {
-      rounded = HARD_FAILURE_SCORE_CAP;
-    }
-    score = rounded;
-  }
-
-  const ready = !hardFailed && !hardNotAssessed;
   return Object.freeze({
     provider,
-    ready,
-    score,
+    ready: !totals.hardFailed && !totals.hardNotAssessed,
+    score: computeScore(totals),
     requirements: Object.freeze(requirements),
-    failed: Object.freeze(failed),
-    notAssessed: Object.freeze(notAssessed),
+    failed: Object.freeze(totals.failed),
+    notAssessed: Object.freeze(totals.notAssessed),
   });
+}
+
+/**
+ * Creates the running totals for one provider.
+ *
+ * @returns {object} The totals.
+ */
+function createTotals() {
+  return {
+    passedWeight: 0,
+    failedWeight: 0,
+    failed: [],
+    notAssessed: [],
+    hardFailed: false,
+    hardNotAssessed: false,
+  };
+}
+
+/**
+ * Records one requirement outcome and adds its finding when it failed or was not assessed.
+ *
+ * @param {object} row The requirement row.
+ * @param {string} status How the requirement came out.
+ * @param {string} provider The provider.
+ * @param {object} totals The running totals.
+ * @param {DeliverabilityReport} report The report that collects findings.
+ */
+function recordOutcome(row, status, provider, totals, report) {
+  if (status === RequirementStatus.Passed) {
+    totals.passedWeight += row.weight;
+    return;
+  }
+  if (status === RequirementStatus.Failed) {
+    recordFailure(row, provider, totals, report);
+    return;
+  }
+  if (status === RequirementStatus.NotAssessed) {
+    recordNotAssessed(row, provider, totals, report);
+  }
+}
+
+/**
+ * Records a failed requirement and adds its finding.
+ *
+ * @param {object} row The requirement row.
+ * @param {string} provider The provider.
+ * @param {object} totals The running totals.
+ * @param {DeliverabilityReport} report The report that collects findings.
+ */
+function recordFailure(row, provider, totals, report) {
+  totals.failedWeight += row.weight;
+  totals.failed.push(row.id);
+  if (!row.hard) {
+    return;
+  }
+  totals.hardFailed = true;
+  const reason = row.bulkOnly ? " and it is a hard requirement for bulk senders." : " and it is a hard requirement.";
+  report.add(
+    new DeliverabilityFinding(
+      FAILED_CODE,
+      DeliverabilitySeverity.Error,
+      `The ${label(provider)} requirement ${row.id} is not met${reason}`,
+      `${provider}:${row.id}`,
+      row.source,
+    ),
+  );
+}
+
+/**
+ * Records a requirement that was not assessed and adds its finding.
+ *
+ * @param {object} row The requirement row.
+ * @param {string} provider The provider.
+ * @param {object} totals The running totals.
+ * @param {DeliverabilityReport} report The report that collects findings.
+ */
+function recordNotAssessed(row, provider, totals, report) {
+  totals.notAssessed.push(row.id);
+  if (row.hard) {
+    totals.hardNotAssessed = true;
+  }
+  report.add(
+    new DeliverabilityFinding(
+      NOT_ASSESSED_CODE,
+      DeliverabilitySeverity.Info,
+      `The ${label(provider)} requirement ${row.id} was not assessed, so it is not counted as a pass.`,
+      `${provider}:${row.id}`,
+      row.source,
+    ),
+  );
+}
+
+/**
+ * Computes the weighted score, capped when a hard requirement failed.
+ *
+ * @param {object} totals The running totals.
+ * @returns {number|null} The score, or null when no assessed requirement had weight.
+ */
+function computeScore(totals) {
+  const denominator = totals.passedWeight + totals.failedWeight;
+  if (denominator <= 0) {
+    return null;
+  }
+  let rounded = roundHalfAwayFromZero((100 * totals.passedWeight) / denominator);
+  if (totals.hardFailed && rounded > HARD_FAILURE_SCORE_CAP) {
+    rounded = HARD_FAILURE_SCORE_CAP;
+  }
+  return rounded;
 }
 
 /**
