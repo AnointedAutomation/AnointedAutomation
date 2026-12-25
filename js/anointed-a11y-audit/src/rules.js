@@ -492,17 +492,19 @@ function labelName(index, control) {
 }
 
 /** The name a native HTML attribute gives an element, or "". */
+/** The native name of an input: its own name, or the label that names it. */
+function nativeInputNameOrLabel(index, element) {
+  const name = nativeInputName(element);
+  return name !== null ? name : labelName(index, element);
+}
+
 function nativeName(index, element) {
   const tag = element.tagName;
   if (tag === "img" || tag === "area") {
     return attributeText(element, "alt");
   }
   if (tag === "input") {
-    const name = nativeInputName(element);
-    if (name !== null) {
-      return name;
-    }
-    return labelName(index, element);
+    return nativeInputNameOrLabel(index, element);
   }
   if (isFormControl(element)) {
     return labelName(index, element);
@@ -653,6 +655,15 @@ const TAG_ROLES = new Map([
   ["h6", ["heading", "tab", "none", "presentation"]],
 ]);
 
+/** The roles an img element may take, depending on whether it has alt text. */
+function imageAllowedRoles(element) {
+  const alt = element.getAttribute("alt");
+  if (alt === null || alt.trim().length === 0) {
+    return ["img", "none", "presentation"];
+  }
+  return ["img"];
+}
+
 /** The roles an element may take, or null when the element accepts any role. */
 function allowedRoles(element) {
   const tag = element.tagName;
@@ -663,11 +674,7 @@ function allowedRoles(element) {
     return LINK_ROLES;
   }
   if (tag === "img") {
-    const alt = element.getAttribute("alt");
-    if (alt === null || alt.trim().length === 0) {
-      return ["img", "none", "presentation"];
-    }
-    return ["img"];
+    return imageAllowedRoles(element);
   }
   if (tag === "input") {
     return inputRoles(element);
@@ -750,10 +757,7 @@ function isValidAriaValue(kind, name, value, document) {
     return false;
   }
   const validate = ARIA_VALUE_VALIDATORS.get(kind);
-  if (validate === undefined) {
-    return false;
-  }
-  return validate(trimmed, name, document);
+  return validate !== undefined && validate(trimmed, name, document);
 }
 
 /** Tells whether an autocomplete value is on, off or an HTML autofill token sequence. */
@@ -767,11 +771,9 @@ function isAutocompleteValid(value) {
     return false;
   }
   let index = skipAutocompletePrefix(parts, 0);
-  if (index < parts.length && CONTACT_TOKENS.has(parts[index])) {
-    if (index + 1 >= parts.length || !CONTACT_FIELD_NAMES.has(parts[index + 1])) {
-      return false;
-    }
-    index++;
+  index = consumeContactToken(parts, index);
+  if (index < 0) {
+    return false;
   }
   if (index !== parts.length - 1) {
     return false;
@@ -790,6 +792,12 @@ function insideAriaHidden(element) {
   return false;
 }
 
+/** Tells whether a tabindex value is a negative integer. */
+function isNegativeTabindex(tabindex) {
+  const trimmed = tabindex.trim();
+  return /^[+-]?\d+$/.test(trimmed) && Number.parseInt(trimmed, 10) < 0;
+}
+
 /** Tells whether a keyboard can still focus the element, as the .NET aria-hidden-focusable rule reads it. */
 function isReachable(element) {
   if (element.hasAttribute("disabled")) {
@@ -797,8 +805,7 @@ function isReachable(element) {
   }
   const tabindex = element.getAttribute("tabindex");
   if (tabindex !== null) {
-    const trimmed = tabindex.trim();
-    if (/^[+-]?\d+$/.test(trimmed) && Number.parseInt(trimmed, 10) < 0) {
+    if (isNegativeTabindex(tabindex)) {
       return false;
     }
   } else if (!isKeyboardFocusable(element)) {
@@ -1247,6 +1254,17 @@ function skipAutocompletePrefix(parts, index) {
     index++;
   }
   return index;
+}
+
+/** Consumes an optional contact token and its following field name; returns -1 when invalid. */
+function consumeContactToken(parts, index) {
+  if (index >= parts.length || !CONTACT_TOKENS.has(parts[index])) {
+    return index;
+  }
+  if (index + 1 >= parts.length || !CONTACT_FIELD_NAMES.has(parts[index + 1])) {
+    return -1;
+  }
+  return index + 1;
 }
 
 /** Tells whether an element is keyboard-focusable when it has no explicit tabindex. */
