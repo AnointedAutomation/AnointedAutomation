@@ -297,14 +297,17 @@ export function toRow(product) {
   return row;
 }
 
+/** Returns the value when it is not blank, otherwise undefined, so optional feed fields stay absent. */
 function optional(value) {
   return blank(value) ? undefined : value;
 }
 
+/** True when the product has a non-blank group id and at least one variant attribute. */
 function hasVariantAxes(product) {
   return !blank(product.itemGroupId) && product.variantAttributes && Object.keys(product.variantAttributes).length > 0;
 }
 
+/** Removes every key whose value is undefined from a row before it is returned. */
 function dropBlankFields(row) {
   for (const key of Object.keys(row)) {
     if (row[key] === undefined) {

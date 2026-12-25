@@ -63,6 +63,7 @@ async function blockedTarget(url, settings) {
   return resolveHostBlocked(url, host, settings);
 }
 
+/** Resolves one host and reports it blocked when any answer is private or it cannot resolve. */
 async function resolveHostBlocked(url, host, settings) {
   let addresses;
   try {
@@ -97,6 +98,7 @@ async function readCapped(response, maxBytes) {
   return readCappedStream(stream, maxBytes);
 }
 
+/** Reads at most maxBytes from a response stream, truncating it and reporting whether more bytes were available. */
 async function readCappedStream(stream, maxBytes) {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
@@ -132,6 +134,7 @@ async function readCappedStream(stream, maxBytes) {
   }
 }
 
+/** Cancels a response stream, logging a failure because the stream is left to be released. */
 async function cancelReader(reader) {
   try {
     await reader.cancel();
@@ -266,6 +269,7 @@ export function createGuardedFetcher(options) {
     return emptyAnswer(null, `More than ${settings.maxRedirects} redirects were followed from ${url}.`);
   }
 
+  /** Sends one request, returning the response or the error so the caller can build an empty answer. */
   async function fetchSafe(current, accept, initForFn, fetchImplFn) {
     try {
       const response = await fetchImplFn(current, initForFn(accept));
@@ -276,6 +280,7 @@ export function createGuardedFetcher(options) {
     }
   }
 
+  /** Resolves a redirect Location against its request URL, reporting an invalid address instead of throwing. */
   function resolveRedirectUrl(current, location) {
     try {
       return { url: new URL(location, current).href, error: null };
@@ -285,6 +290,7 @@ export function createGuardedFetcher(options) {
     }
   }
 
+  /** Cancels a redirect response body, logging a failure because the body is left to be released. */
   async function cancelBody(response, current) {
     try {
       await response.body?.cancel();
@@ -294,6 +300,7 @@ export function createGuardedFetcher(options) {
     }
   }
 
+  /** Reads and caps a response body into the shape get() returns, or an empty answer when reading fails. */
   async function readResponseBody(response, maxBytes, current) {
     try {
       const capped = await readCapped(response, maxBytes);
@@ -368,6 +375,7 @@ export function createGuardedFetcher(options) {
     };
   }
 
+  /** Reads a redirect Location for sendOnce, cancelling the redirect body and reporting an invalid address. */
   async function resolveSendOnceRedirect(url, response) {
     const statusCode = response.status;
     if (!REDIRECT_STATUSES.has(statusCode)) {
@@ -544,6 +552,7 @@ export function planCrawl(siteUrl, candidates, maxPages) {
   return { urls: planned, foreignHostUrls, skippedByCap: urls.length - planned.length };
 }
 
+/** Parses and validates the site URL of planCrawl, throwing a TypeError naming the problem otherwise. */
 function parseSiteUrl(siteUrl) {
   let site;
   try {
@@ -558,6 +567,7 @@ function parseSiteUrl(siteUrl) {
   return site;
 }
 
+/** True when a candidate parses and shares the site's protocol and host. */
 function isSameOrigin(candidate, site) {
   if (!URL.canParse(candidate)) {
     return false;
