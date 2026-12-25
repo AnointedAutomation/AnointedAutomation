@@ -283,3 +283,36 @@ test("a canonical on another page is still reported", () => {
 
   assert.ok(codes(report).includes("meta.canonical.other"));
 });
+
+/**
+ * Proves the meta tag reader treats an empty description content as missing rather than short, so an empty value is
+ * not reported with the wrong code or length.
+ */
+test("treats an empty description as missing", () => {
+  const report = new MetaChecker().check(
+    document('<title>A page title that is long enough</title><meta name="description" content="" />'),
+  );
+
+  assert.ok(codes(report).includes("meta.description.missing"));
+  assert.ok(!codes(report).includes("meta.description.short"));
+});
+
+/**
+ * Proves the link reader accepts a rel attribute that lists several tokens, taking the canonical from
+ * `rel="canonical alternate"` instead of requiring the token to be the whole value.
+ */
+test("reads a canonical from a link whose rel lists several tokens", () => {
+  const head = MetaHead.parse('<link rel="canonical alternate" href="https://example.com/x">');
+
+  assert.deepEqual(head.canonicals, ["https://example.com/x"]);
+});
+
+/**
+ * Proves the link reader skips an alternate whose hreflang is empty, so a blank language tag never becomes a
+ * hreflang link that would fail reciprocity checks later.
+ */
+test("skips alternates with an empty hreflang", () => {
+  const head = MetaHead.parse('<link rel="alternate" hreflang="" href="https://example.com/e">');
+
+  assert.equal(head.alternates.length, 0);
+});

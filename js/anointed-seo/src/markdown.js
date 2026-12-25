@@ -107,6 +107,22 @@ export class MarkdownResponse {
   }
 }
 
+function requestMethod(request) {
+  return (request.method || "GET").toUpperCase();
+}
+
+function isHandledMethod(method) {
+  return method === "GET" || method === "HEAD";
+}
+
+function isMarkdownPath(path) {
+  return path.length > 3 && path.toLowerCase().endsWith(".md");
+}
+
+function ensureLeadingSlash(target) {
+  return target.startsWith("/") ? target : `/${target}`;
+}
+
 /**
  * Handles one request, returning either the Markdown response or a pass-through result.
  *
@@ -117,17 +133,14 @@ export function handleMarkdown(request) {
   if (!request || typeof request.htmlFor !== "function") {
     throw new TypeError("handleMarkdown() needs an htmlFor(path) function.");
   }
-  const method = (request.method || "GET").toUpperCase();
-  if (method !== "GET" && method !== "HEAD") {
+  const method = requestMethod(request);
+  if (!isHandledMethod(method)) {
     return new MarkdownResponse(405, "Method Not Allowed", "text/plain; charset=utf-8", true);
   }
 
   const path = normalizePath(request.path);
-  const markdownPath = path.length > 3 && path.toLowerCase().endsWith(".md");
-  let target = markdownPath ? path.slice(0, -3) : path;
-  if (!target.startsWith("/")) {
-    target = `/${target}`;
-  }
+  const markdownPath = isMarkdownPath(path);
+  const target = ensureLeadingSlash(markdownPath ? path.slice(0, -3) : path);
 
   if (!markdownPath && !acceptsMarkdown(request.accept)) {
     return new MarkdownResponse(200, "", HTML_CONTENT_TYPE, false);
@@ -208,29 +221,43 @@ function extractJsonLd(html) {
   const blocks = [];
   let index = 0;
   while (index < html.length) {
-    const start = lower.indexOf("<script", index);
-    if (start < 0) {
+    const block = jsonLdBlockAt(lower, html, index);
+    if (!block) {
       break;
     }
-    const openEnd = html.indexOf(">", start);
-    if (openEnd < 0) {
-      break;
+    if (block.content !== null) {
+      blocks.push(block.content);
     }
-    const close = lower.indexOf("</script", openEnd);
-    const contentEnd = close < 0 ? html.length : close;
-    if (html.slice(start, openEnd + 1).toLowerCase().includes("application/ld+json")) {
-      const content = html.slice(openEnd + 1, contentEnd).trim();
-      if (content) {
-        blocks.push(content);
-      }
-    }
-    if (close < 0) {
-      break;
-    }
-    const closeEnd = html.indexOf(">", close);
-    index = closeEnd < 0 ? html.length : closeEnd + 1;
+    index = block.nextIndex;
   }
   return blocks;
+}
+
+function jsonLdBlockAt(lower, html, index) {
+  const start = lower.indexOf("<script", index);
+  if (start < 0) {
+    return null;
+  }
+  const openEnd = html.indexOf(">", start);
+  if (openEnd < 0) {
+    return null;
+  }
+  const close = lower.indexOf("</script", openEnd);
+  const contentEnd = close < 0 ? html.length : close;
+  let nextIndex = html.length;
+  if (close >= 0) {
+    const closeEnd = html.indexOf(">", close);
+    nextIndex = closeEnd < 0 ? html.length : closeEnd + 1;
+  }
+  const isJsonLd = html.slice(start, openEnd + 1).toLowerCase().includes("application/ld+json");
+  let content = null;
+  if (isJsonLd) {
+    const value = html.slice(openEnd + 1, contentEnd).trim();
+    if (value) {
+      content = value;
+    }
+  }
+  return { content, nextIndex };
 }
 
 function removeComments(html) {
@@ -275,28 +302,110 @@ function removeElement(html, tag) {
     }
 
     out += html.slice(index, start);
-    let depth = 1;
-    let cursor = after;
-    while (depth > 0 && cursor < html.length) {
-      const nextOpen = lower.indexOf(open, cursor);
-      const nextClose = lower.indexOf(close, cursor);
-      if (nextClose < 0) {
-        cursor = html.length;
-        break;
-      }
-      if (nextOpen >= 0 && nextOpen < nextClose) {
-        depth += 1;
-        cursor = nextOpen + open.length;
-      } else {
-        depth -= 1;
-        const closeEnd = html.indexOf(">", nextClose);
-        cursor = closeEnd < 0 ? html.length : closeEnd + 1;
-      }
-    }
-    index = cursor;
+    index = skipElement(html, lower, open, close, after);
   }
   return out;
 }
+
+function skipElement(html, lower, open, close, index) {
+  let depth = 1;
+  let cursor = index;
+  while (depth > 0 && cursor < html.length) {
+    const nextOpen = lower.indexOf(open, cursor);
+    const nextClose = lower.indexOf(close, cursor);
+    if (nextClose < 0) {
+      return html.length;
+    }
+    if (nextOpen >= 0 && nextOpen < nextClose) {
+      depth += 1;
+      cursor = nextOpen + open.length;
+    } else {
+      depth -= 1;
+      const closeEnd = html.indexOf(">", nextClose);
+      cursor = closeEnd < 0 ? html.length : closeEnd + 1;
+    }
+  }
+  return cursor;
+}
+
+function parseTag(raw) {
+  let tag = raw.trim();
+  if (!tag) {
+    return null;
+  }
+  let closing = tag.startsWith("/");
+  if (closing) {
+    tag = tag.slice(1).trim();
+  }
+  if (tag.endsWith("/")) {
+    tag = tag.slice(0, -1).trim();
+  }
+  const match = /^[a-zA-Z0-9!-]+/.exec(tag);
+  const name = (match ? match[0] : tag).toLowerCase();
+  const attributes = match ? tag.slice(match[0].length) : "";
+  return { name, attributes, closing };
+}
+
+const OPENING_HANDLERS = {
+  h1: "openHeading",
+  h2: "openHeading",
+  h3: "openHeading",
+  h4: "openHeading",
+  h5: "openHeading",
+  h6: "openHeading",
+  p: "openBlockContainer",
+  div: "openBlockContainer",
+  section: "openBlockContainer",
+  article: "openBlockContainer",
+  main: "openBlockContainer",
+  strong: "openStrong",
+  b: "openStrong",
+  em: "openEm",
+  i: "openEm",
+  code: "openCode",
+  pre: "openPre",
+  blockquote: "openBlockquote",
+  br: "openBr",
+  hr: "openHr",
+  img: "openImg",
+  ul: "openList",
+  ol: "openList",
+  li: "openListItem",
+  a: "openLink",
+  table: "openTable",
+  tr: "openTableRow",
+  td: "openTableCell",
+  th: "openTableCell",
+};
+
+const CLOSING_HANDLERS = {
+  h1: "closeHeading",
+  h2: "closeHeading",
+  h3: "closeHeading",
+  h4: "closeHeading",
+  h5: "closeHeading",
+  h6: "closeHeading",
+  p: "closeBlockContainer",
+  div: "closeBlockContainer",
+  section: "closeBlockContainer",
+  article: "closeBlockContainer",
+  main: "closeBlockContainer",
+  strong: "closeStrong",
+  b: "closeStrong",
+  em: "closeEm",
+  i: "closeEm",
+  code: "closeCode",
+  pre: "closePre",
+  blockquote: "closeBlockquote",
+  ul: "closeList",
+  ol: "closeList",
+  li: "closeListItem",
+  a: "closeLink",
+  table: "closeTable",
+  tr: "closeTableRow",
+  td: "closeTableCell",
+  th: "closeTableCell",
+};
 
 function normalize(markdown) {
   const lines = markdown.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
@@ -354,159 +463,180 @@ class Renderer {
   }
 
   handleTag(raw) {
-    let tag = raw.trim();
-    if (!tag) {
+    const parsed = parseTag(raw);
+    if (!parsed) {
       return;
     }
-    let closing = tag.startsWith("/");
-    if (closing) {
-      tag = tag.slice(1).trim();
+    if (parsed.closing) {
+      this.handleCloseTag(parsed.name);
+      return;
     }
-    if (tag.endsWith("/")) {
-      tag = tag.slice(0, -1).trim();
-    }
-    const match = /^[a-zA-Z0-9!-]+/.exec(tag);
-    const name = (match ? match[0] : tag).toLowerCase();
-    const attributes = match ? tag.slice(match[0].length) : "";
+    this.handleOpenTag(parsed.name, parsed.attributes);
+  }
 
-    if (!closing) {
-      if (name === "br") {
-        this.appendInline("\n");
-        return;
-      }
-      if (name === "hr") {
-        this.ensureBreak(2);
-        this.appendLine("---");
-        this.ensureBreak(2);
-        return;
-      }
-      if (name === "img") {
-        const alt = attribute(attributes, "alt") || "";
-        const src = attribute(attributes, "src");
-        if (src) {
-          this.appendInline(`![${alt}](${src})`);
-        }
-        return;
-      }
+  handleOpenTag(name, attributes) {
+    const method = OPENING_HANDLERS[name];
+    if (method) {
+      this[method](name, attributes);
     }
+  }
 
-    switch (name) {
-      case "h1":
-      case "h2":
-      case "h3":
-      case "h4":
-      case "h5":
-      case "h6":
-        if (closing) {
-          this.ensureBreak(2);
-        } else {
-          this.ensureBreak(2);
-          this.appendInline(`${"#".repeat(Number(name[1]))} `);
-        }
-        return;
-      case "p":
-      case "div":
-      case "section":
-      case "article":
-      case "main":
-        this.ensureBreak(2);
-        return;
-      case "strong":
-      case "b":
-        this.appendInline("**");
-        return;
-      case "em":
-      case "i":
-        this.appendInline("*");
-        return;
-      case "code":
-        if (!this.inPre) {
-          this.appendInline("`");
-        }
-        return;
-      case "pre":
-        if (closing) {
-          this.ensureBreak(1);
-          this.appendLine("```");
-          this.ensureBreak(2);
-          this.inPre = false;
-        } else {
-          this.ensureBreak(2);
-          this.appendLine("```");
-          this.inPre = true;
-        }
-        return;
-      case "blockquote":
-        if (closing) {
-          this.ensureBreak(2);
-        } else {
-          this.ensureBreak(2);
-          this.appendInline("> ");
-        }
-        return;
-      case "ul":
-      case "ol":
-        if (closing) {
-          if (this.lists.length > 0) {
-            this.lists.pop();
-          }
-          this.ensureBreak(2);
-        } else {
-          this.ensureBreak(this.lists.length === 0 ? 2 : 1);
-          this.lists.push({ ordered: name === "ol", counter: 0 });
-        }
-        return;
-      case "li":
-        if (closing) {
-          this.ensureBreak(1);
-        } else {
-          this.ensureBreak(this.lists.length === 0 ? 2 : 1);
-          const list = this.lists[this.lists.length - 1];
-          const indent = " ".repeat(Math.max(0, this.lists.length - 1) * 2);
-          let marker = "- ";
-          if (list && list.ordered) {
-            list.counter += 1;
-            marker = `${list.counter}. `;
-          }
-          this.appendInline(indent + marker);
-        }
-        return;
-      case "a":
-        if (closing) {
-          const href = this.links.length > 0 ? this.links.pop() : "";
-          this.appendInline(href ? `](${href})` : "]");
-        } else {
-          this.links.push(attribute(attributes, "href") || "");
-          this.appendInline("[");
-        }
-        return;
-      case "table":
-        if (!closing) {
-          this.tableRows = 0;
-        }
-        this.ensureBreak(2);
-        return;
-      case "tr":
-        if (closing) {
-          this.endRow();
-        } else {
-          this.cells = [];
-        }
-        return;
-      case "td":
-      case "th":
-        if (closing) {
-          this.cells.push(this.cell.trim());
-          this.cell = "";
-          this.inCell = false;
-        } else {
-          this.cell = "";
-          this.inCell = true;
-        }
-        return;
-      default:
-        return;
+  handleCloseTag(name) {
+    const method = CLOSING_HANDLERS[name];
+    if (method) {
+      this[method](name);
     }
+  }
+
+  openHeading(name) {
+    this.ensureBreak(2);
+    this.appendInline(`${"#".repeat(Number(name[1]))} `);
+  }
+
+  openBlockContainer() {
+    this.ensureBreak(2);
+  }
+
+  openStrong() {
+    this.appendInline("**");
+  }
+
+  openEm() {
+    this.appendInline("*");
+  }
+
+  openCode() {
+    if (!this.inPre) {
+      this.appendInline("`");
+    }
+  }
+
+  openBr() {
+    this.appendInline("\n");
+  }
+
+  openHr() {
+    this.ensureBreak(2);
+    this.appendLine("---");
+    this.ensureBreak(2);
+  }
+
+  openImg(name, attributes) {
+    const alt = attribute(attributes, "alt") || "";
+    const src = attribute(attributes, "src");
+    if (src) {
+      this.appendInline(`![${alt}](${src})`);
+    }
+  }
+
+  openPre() {
+    this.ensureBreak(2);
+    this.appendLine("```");
+    this.inPre = true;
+  }
+
+  openBlockquote() {
+    this.ensureBreak(2);
+    this.appendInline("> ");
+  }
+
+  openList(name) {
+    this.ensureBreak(this.lists.length === 0 ? 2 : 1);
+    this.lists.push({ ordered: name === "ol", counter: 0 });
+  }
+
+  openListItem() {
+    this.ensureBreak(this.lists.length === 0 ? 2 : 1);
+    const list = this.lists[this.lists.length - 1];
+    const indent = " ".repeat(Math.max(0, this.lists.length - 1) * 2);
+    let marker = "- ";
+    if (list && list.ordered) {
+      list.counter += 1;
+      marker = `${list.counter}. `;
+    }
+    this.appendInline(indent + marker);
+  }
+
+  openLink(name, attributes) {
+    this.links.push(attribute(attributes, "href") || "");
+    this.appendInline("[");
+  }
+
+  openTable() {
+    this.tableRows = 0;
+    this.ensureBreak(2);
+  }
+
+  openTableRow() {
+    this.cells = [];
+  }
+
+  openTableCell() {
+    this.cell = "";
+    this.inCell = true;
+  }
+
+  closeHeading() {
+    this.ensureBreak(2);
+  }
+
+  closeBlockContainer() {
+    this.ensureBreak(2);
+  }
+
+  closeStrong() {
+    this.appendInline("**");
+  }
+
+  closeEm() {
+    this.appendInline("*");
+  }
+
+  closeCode() {
+    if (!this.inPre) {
+      this.appendInline("`");
+    }
+  }
+
+  closePre() {
+    this.ensureBreak(1);
+    this.appendLine("```");
+    this.ensureBreak(2);
+    this.inPre = false;
+  }
+
+  closeBlockquote() {
+    this.ensureBreak(2);
+  }
+
+  closeList() {
+    if (this.lists.length > 0) {
+      this.lists.pop();
+    }
+    this.ensureBreak(2);
+  }
+
+  closeListItem() {
+    this.ensureBreak(1);
+  }
+
+  closeLink() {
+    const href = this.links.length > 0 ? this.links.pop() : "";
+    this.appendInline(href ? `](${href})` : "]");
+  }
+
+  closeTable() {
+    this.ensureBreak(2);
+  }
+
+  closeTableRow() {
+    this.endRow();
+  }
+
+  closeTableCell() {
+    this.cells.push(this.cell.trim());
+    this.cell = "";
+    this.inCell = false;
   }
 
   endRow() {
@@ -589,28 +719,41 @@ function attribute(attributes, name) {
     if (equals < 0) {
       return null;
     }
-    let valueStart = equals + 1;
-    while (valueStart < attributes.length && /\s/.test(attributes[valueStart])) {
-      valueStart += 1;
-    }
+    const valueStart = skipWhitespace(attributes, equals + 1);
     if (valueStart >= attributes.length) {
       return null;
     }
     const quote = attributes[valueStart];
     if (quote === '"' || quote === "'") {
-      const end = attributes.indexOf(quote, valueStart + 1);
-      if (end < 0) {
-        return null;
-      }
-      return attributes.slice(valueStart + 1, end);
+      return readQuotedValue(attributes, valueStart);
     }
-    let valueEnd = valueStart;
-    while (valueEnd < attributes.length && !/[\s>]/.test(attributes[valueEnd])) {
-      valueEnd += 1;
-    }
-    return attributes.slice(valueStart, valueEnd);
+    return readUnquotedValue(attributes, valueStart);
   }
   return null;
+}
+
+function skipWhitespace(attributes, index) {
+  while (index < attributes.length && /\s/.test(attributes[index])) {
+    index += 1;
+  }
+  return index;
+}
+
+function readQuotedValue(attributes, valueStart) {
+  const quote = attributes[valueStart];
+  const end = attributes.indexOf(quote, valueStart + 1);
+  if (end < 0) {
+    return null;
+  }
+  return attributes.slice(valueStart + 1, end);
+}
+
+function readUnquotedValue(attributes, valueStart) {
+  let valueEnd = valueStart;
+  while (valueEnd < attributes.length && !/[\s>]/.test(attributes[valueEnd])) {
+    valueEnd += 1;
+  }
+  return attributes.slice(valueStart, valueEnd);
 }
 
 function decode(text) {

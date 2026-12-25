@@ -75,74 +75,34 @@ export class MetaHead {
    * @returns {MetaHead}
    */
   static parse(html) {
-    const canonicals = [];
-    const tags = [];
-    const alternates = [];
-    const titles = [];
-    let title = null;
-    let description = null;
-    let robots = null;
-    let lang = null;
-
     if (typeof html !== "string" || html === "") {
-      return new MetaHead({ title, titles, description, robots, lang, canonicals, tags, alternates });
+      return new MetaHead({
+        title: null,
+        titles: [],
+        description: null,
+        robots: null,
+        lang: null,
+        canonicals: [],
+        tags: [],
+        alternates: [],
+      });
     }
 
-    const titlePattern = new RegExp(TITLE_PATTERN.source, "gi");
-    let titleMatch;
-    while ((titleMatch = titlePattern.exec(html)) !== null) {
-      const text = collapseWhitespace(decodeEntities(titleMatch[1]));
-      if (text !== "") {
-        titles.push(text);
-      }
-    }
-    title = titles.length === 0 ? null : titles[0];
+    const titles = collectTitles(html);
+    const title = titles.length === 0 ? null : titles[0];
+    const lang = collectLang(html);
+    const { canonicals, tags, alternates, description, robots } = collectTags(html);
 
-    const langMatch = HTML_LANG_PATTERN.exec(html);
-    if (langMatch) {
-      const value = (langMatch[1] ?? langMatch[2] ?? "").trim();
-      lang = value === "" ? null : value;
-    }
-
-    const tagPattern = new RegExp(TAG_PATTERN.source, "gi");
-    let match;
-    while ((match = tagPattern.exec(html)) !== null) {
-      const attributes = parseAttributes(match[2]);
-      const tagName = match[1].toLowerCase();
-
-      if (tagName === "meta") {
-        const name = attributes.get("name") ?? null;
-        const property = attributes.get("property") ?? null;
-        const content = decodeEntities(attributes.get("content") ?? "");
-        tags.push(new MetaTag(name, property, content));
-
-        if (name && name.toLowerCase() === "description" && description === null) {
-          description = collapseWhitespace(content);
-        } else if (name && name.toLowerCase() === "robots" && robots === null) {
-          robots = content.trim();
-        }
-      } else {
-        const rel = attributes.get("rel");
-        const href = attributes.get("href");
-        if (!rel || !href) {
-          continue;
-        }
-        if (hasToken(rel, "canonical")) {
-          canonicals.push(decodeEntities(href).trim());
-        } else if (hasToken(rel, "alternate")) {
-          const hreflang = attributes.get("hreflang");
-          if (hreflang && hreflang.trim() !== "") {
-            alternates.push(new HreflangLink(hreflang.trim(), decodeEntities(href).trim()));
-          }
-        }
-      }
-    }
-
-    if (description === "") {
-      description = null;
-    }
-
-    return new MetaHead({ title, titles, description, robots, lang, canonicals, tags, alternates });
+    return new MetaHead({
+      title,
+      titles,
+      description: description === "" ? null : description,
+      robots,
+      lang,
+      canonicals,
+      tags,
+      alternates,
+    });
   }
 
   /** The first canonical URL, or null. */
@@ -180,6 +140,78 @@ export class MetaHead {
     const wanted = `twitter:${name}`.toLowerCase();
     const found = this.tags.find((tag) => tag.name && tag.name.toLowerCase() === wanted);
     return found ? found.content : null;
+  }
+}
+
+function collectTitles(html) {
+  const titles = [];
+  const titlePattern = new RegExp(TITLE_PATTERN.source, "gi");
+  let titleMatch;
+  while ((titleMatch = titlePattern.exec(html)) !== null) {
+    const text = collapseWhitespace(decodeEntities(titleMatch[1]));
+    if (text !== "") {
+      titles.push(text);
+    }
+  }
+  return titles;
+}
+
+function collectLang(html) {
+  const langMatch = HTML_LANG_PATTERN.exec(html);
+  if (!langMatch) {
+    return null;
+  }
+  const value = (langMatch[1] ?? langMatch[2] ?? "").trim();
+  return value === "" ? null : value;
+}
+
+function collectTags(html) {
+  const canonicals = [];
+  const tags = [];
+  const alternates = [];
+  const state = { description: null, robots: null };
+
+  const tagPattern = new RegExp(TAG_PATTERN.source, "gi");
+  let match;
+  while ((match = tagPattern.exec(html)) !== null) {
+    const attributes = parseAttributes(match[2]);
+    const tagName = match[1].toLowerCase();
+    if (tagName === "meta") {
+      handleMetaTag(attributes, tags, state);
+    } else {
+      handleLinkTag(attributes, canonicals, alternates);
+    }
+  }
+
+  return { canonicals, tags, alternates, description: state.description, robots: state.robots };
+}
+
+function handleMetaTag(attributes, tags, state) {
+  const name = attributes.get("name") ?? null;
+  const property = attributes.get("property") ?? null;
+  const content = decodeEntities(attributes.get("content") ?? "");
+  tags.push(new MetaTag(name, property, content));
+  const lowerName = name ? name.toLowerCase() : null;
+  if (lowerName === "description" && state.description === null) {
+    state.description = collapseWhitespace(content);
+  } else if (lowerName === "robots" && state.robots === null) {
+    state.robots = content.trim();
+  }
+}
+
+function handleLinkTag(attributes, canonicals, alternates) {
+  const rel = attributes.get("rel");
+  const href = attributes.get("href");
+  if (!rel || !href) {
+    return;
+  }
+  if (hasToken(rel, "canonical")) {
+    canonicals.push(decodeEntities(href).trim());
+  } else if (hasToken(rel, "alternate")) {
+    const hreflang = attributes.get("hreflang");
+    if (hreflang && hreflang.trim() !== "") {
+      alternates.push(new HreflangLink(hreflang.trim(), decodeEntities(href).trim()));
+    }
   }
 }
 
