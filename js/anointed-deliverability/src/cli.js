@@ -385,14 +385,6 @@ function resolverOf(options, io) {
 }
 
 /**
- * Parses the command line. Every value has meaning: `profile` is marketing or transactional and is never chosen by the
- * tool, and a null `spamRatePercent` or `timeoutMs` means the caller did not give them, not a hidden default.
- *
- * @param {string[]} args The command line, without the executable name.
- * @returns {object} The parsed options.
- * @throws {UsageError} A command or value is missing, unknown, repeated where it cannot be, or out of range.
- */
-/**
  * Parses the command line, or reports a usage error.
  *
  * @param {string[]} argv The command line.
@@ -412,6 +404,14 @@ function parseCommandLine(argv, stderr) {
   }
 }
 
+/**
+ * Parses the command line. Every value has meaning: `profile` is marketing or transactional and is never chosen by the
+ * tool, and a null `spamRatePercent` or `timeoutMs` means the caller did not give them, not a hidden default.
+ *
+ * @param {string[]} args The command line, without the executable name.
+ * @returns {object} The parsed options.
+ * @throws {UsageError} A command or value is missing, unknown, repeated where it cannot be, or out of range.
+ */
 export function parse(args) {
   const options = {
     command: Command.None,
@@ -532,6 +532,13 @@ function validateParsedOptions(options) {
   applyHeadersDefault(options);
 }
 
+/**
+ * Validates that the command and target are present and valid for that command.
+ *
+ * @param {object} options The parsed options.
+ * @returns {void}
+ * @throws {UsageError} A command is missing or a required target is absent.
+ */
 function validateCommandAndTarget(options) {
   if (options.command === Command.None) {
     throw new UsageError("A command is required.");
@@ -548,6 +555,12 @@ function validateCommandAndTarget(options) {
   throw new UsageError("A registration file is required.");
 }
 
+/**
+ * Tells whether any option is restricted to the check command.
+ *
+ * @param {object} options The parsed options.
+ * @returns {boolean} True when a check-only option is set.
+ */
 function isCheckOnly(options) {
   return options.selectors.length > 0
     || options.discoverSelectors
@@ -557,6 +570,13 @@ function isCheckOnly(options) {
     || options.failUnder !== null;
 }
 
+/**
+ * Validates that check-only options are used with check and that profiles are not set for sms.
+ *
+ * @param {object} options The parsed options.
+ * @returns {void}
+ * @throws {UsageError} An option is used in a command that does not allow it.
+ */
 function validateCheckOnlyOptions(options) {
   if (options.command !== Command.Check && isCheckOnly(options)) {
     throw new UsageError("The DKIM, sender, bulk, --spam-rate and --fail-under options apply only to check.");
@@ -566,6 +586,13 @@ function validateCheckOnlyOptions(options) {
   }
 }
 
+/**
+ * Validates the options that only the check command accepts.
+ *
+ * @param {object} options The parsed options.
+ * @returns {void}
+ * @throws {UsageError} check is missing a profile or a selector source.
+ */
 function validateCheckCommand(options) {
   if (options.command !== Command.Check) {
     return;
@@ -578,12 +605,25 @@ function validateCheckCommand(options) {
   }
 }
 
+/**
+ * Validates that standard input is read only by the headers command.
+ *
+ * @param {object} options The parsed options.
+ * @returns {void}
+ * @throws {UsageError} - is used outside the headers command.
+ */
 function validateStdin(options) {
   if (options.target === "-" && options.command !== Command.Headers) {
     throw new UsageError("- reads standard input for headers only.");
   }
 }
 
+/**
+ * Applies the default profile used by the headers command.
+ *
+ * @param {object} options The parsed options.
+ * @returns {void}
+ */
 function applyHeadersDefault(options) {
   if (options.command === Command.Headers && options.profile === MessageKind.None) {
     options.profile = MessageKind.Marketing;
@@ -702,14 +742,6 @@ export function scoreOf(errorCount, warningCount) {
 }
 
 /**
- * Tells whether the run passed.
- *
- * @param {object} options The parsed command line.
- * @param {number|null} score The score for a check run.
- * @param {{errorCount: number}} severity The severity counts.
- * @returns {boolean} True when the run passed.
- */
-/**
  * Renders the report and tells whether the run passed.
  *
  * @param {object} options The parsed command line.
@@ -729,6 +761,14 @@ function finishWithReport(options, report, stdout) {
   return isPassed(options, score, severity) ? PASSED : FAILED;
 }
 
+/**
+ * Tells whether the run passed.
+ *
+ * @param {object} options The parsed command line.
+ * @param {number|null} score The score for a check run.
+ * @param {{errorCount: number}} severity The severity counts.
+ * @returns {boolean} True when the run passed.
+ */
 function isPassed(options, score, severity) {
   if (severity.errorCount !== 0) {
     return false;
