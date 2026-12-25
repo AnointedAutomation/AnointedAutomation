@@ -108,6 +108,116 @@ function requireText(value, name) {
 }
 
 /**
+ * Checks that a variant id is unique within the catalog.
+ */
+function checkProductIdentity(product, index, ids, report, page) {
+  if (ids.has(product.id)) {
+    report.add(
+      new SeoFinding("feed.id.duplicate", SeoSeverity.Error, `Variant id repeats the one at index ${ids.get(product.id)}.`, page),
+    );
+  } else {
+    ids.set(product.id, index);
+  }
+}
+
+/** Checks that the product and image links are absolute http or https URLs. */
+function checkProductUrls(product, page, report) {
+  if (!isHttpUrl(product.link)) {
+    report.add(new SeoFinding("feed.link", SeoSeverity.Error, "Product link must be an absolute http or https URL.", page));
+  }
+  if (!isHttpUrl(product.imageLink)) {
+    report.add(new SeoFinding("feed.image_link", SeoSeverity.Error, "Image link must be an absolute http or https URL.", page));
+  }
+}
+
+/** Checks the brand, seller name and seller URL fields required by the OpenAI target. */
+function checkOpenAiTextFields(product, page, report, requireOpenAiFields) {
+  if (requireOpenAiFields && blank(product.brand)) {
+    report.add(new SeoFinding("feed.brand.missing", SeoSeverity.Error, "A brand is required; the OpenAI product feed will reject a row without one.", page));
+  }
+  if (requireOpenAiFields && blank(product.sellerName)) {
+    report.add(new SeoFinding("feed.seller_name.missing", SeoSeverity.Error, "A seller name is required; the OpenAI product feed will reject a row without one.", page));
+  }
+  if (!blank(product.sellerUrl) && !isHttpUrl(product.sellerUrl)) {
+    report.add(new SeoFinding("feed.seller_url", SeoSeverity.Error, "Seller URL must be an absolute http or https URL.", page));
+  }
+}
+
+/** Checks the target and store country fields required by the OpenAI target. */
+function checkOpenAiCountryFields(product, page, report, requireOpenAiFields) {
+  if (requireOpenAiFields && (!Array.isArray(product.targetCountries) || product.targetCountries.length === 0)) {
+    report.add(new SeoFinding("feed.target_countries.missing", SeoSeverity.Error, "At least one target country is required for the OpenAI product feed.", page));
+  } else if (requireOpenAiFields && !product.targetCountries.every(isCountryCode)) {
+    report.add(new SeoFinding("feed.target_countries.invalid", SeoSeverity.Error, "Target countries must be uppercase ISO 3166-1 alpha-2 codes.", page));
+  }
+  if (requireOpenAiFields && !isCountryCode(product.storeCountry)) {
+    report.add(new SeoFinding("feed.store_country.missing", SeoSeverity.Error, "A store country (uppercase ISO 3166-1 alpha-2) is required for the OpenAI product feed.", page));
+  }
+}
+
+/** Checks that the regular price is present and non-negative and has a currency. */
+function checkPriceCore(product, page, report) {
+  if (typeof product.priceAmount === "number") {
+    if (product.priceAmount < 0) {
+      report.add(new SeoFinding("feed.price.negative", SeoSeverity.Error, "Price cannot be negative.", page));
+    }
+    if (!product.currency) {
+      report.add(new SeoFinding("feed.currency.missing", SeoSeverity.Error, "A price needs an ISO 4217 currency.", page));
+    }
+  } else {
+    report.add(new SeoFinding("feed.price.missing", SeoSeverity.Error, "A price is required; agents cannot compare the offer without one.", page));
+  }
+}
+
+/** Checks the optional sale price against the regular price. */
+function checkSalePrice(product, page, report) {
+  if (typeof product.salePriceAmount === "number") {
+    if (typeof product.priceAmount !== "number") {
+      report.add(new SeoFinding("feed.sale_price.without_price", SeoSeverity.Error, "A sale price needs a regular price.", page));
+    } else if (product.salePriceAmount >= product.priceAmount) {
+      report.add(new SeoFinding("feed.sale_price.not_lower", SeoSeverity.Warning, "Sale price is not below the regular price.", page));
+    }
+  }
+}
+
+/** Checks the currency code and GTIN format. */
+function checkCurrencyAndGtin(product, page, report) {
+  if (product.currency && !/^[A-Z]{3}$/.test(product.currency)) {
+    report.add(new SeoFinding("feed.currency.invalid", SeoSeverity.Error, "Currency must be three uppercase ISO 4217 letters.", page));
+  }
+  if (product.gtin && !/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/.test(product.gtin)) {
+    report.add(new SeoFinding("feed.gtin.invalid", SeoSeverity.Error, "GTIN must be 8, 12, 13 or 14 digits.", page));
+  }
+}
+
+/** Checks availability, condition and description length. */
+function checkAvailabilityAndCondition(product, page, report) {
+  if (!AVAILABILITIES.has(product.availability)) {
+    report.add(new SeoFinding("feed.availability.missing", SeoSeverity.Error, "Availability is required for both the ACP and Google Merchant feeds.", page));
+  }
+  if (!CONDITIONS.has(product.condition)) {
+    report.add(new SeoFinding("feed.condition.missing", SeoSeverity.Info, "Condition is not set; the feed says new by default.", page));
+  }
+  if (product.description.length < 50) {
+    report.add(new SeoFinding("feed.description.short", SeoSeverity.Info, "Description is under 50 characters; agents have little to read.", page));
+  }
+}
+
+/** Checks variant group consistency. */
+function checkVariants(product, page, report) {
+  const hasVariants = product.variantAttributes && Object.keys(product.variantAttributes).length > 0;
+  const hasGroup = !blank(product.itemGroupId);
+  if (hasVariants && !hasGroup) {
+    report.add(new SeoFinding("feed.group_id.missing", SeoSeverity.Error, "Variant attributes need a group id so agents can keep the variants together.", page));
+  } else if (hasGroup && !hasVariants) {
+    report.add(new SeoFinding("feed.variant_dict.missing", SeoSeverity.Info, "A group id without variant attributes is a group of one; add the selected options.", page));
+  }
+  if (hasGroup && product.itemGroupId === product.id) {
+    report.add(new SeoFinding("feed.item_group.same_as_id", SeoSeverity.Error, "The group id must differ from the variant id.", page));
+  }
+}
+
+/**
  * Validates a catalog before it is rendered to either target.
  *
  * @param {Iterable<FeedProduct>} products
@@ -130,85 +240,15 @@ export function validateFeed(products, target = FeedTarget.All) {
   const ids = new Map();
   items.forEach((product, index) => {
     const page = product.id;
-
-    if (ids.has(product.id)) {
-      report.add(
-        new SeoFinding("feed.id.duplicate", SeoSeverity.Error, `Variant id repeats the one at index ${ids.get(product.id)}.`, page),
-      );
-    } else {
-      ids.set(product.id, index);
-    }
-
-    if (!isHttpUrl(product.link)) {
-      report.add(new SeoFinding("feed.link", SeoSeverity.Error, "Product link must be an absolute http or https URL.", page));
-    }
-    if (!isHttpUrl(product.imageLink)) {
-      report.add(new SeoFinding("feed.image_link", SeoSeverity.Error, "Image link must be an absolute http or https URL.", page));
-    }
-
-    if (requireOpenAiFields && blank(product.brand)) {
-      report.add(new SeoFinding("feed.brand.missing", SeoSeverity.Error, "A brand is required; the OpenAI product feed will reject a row without one.", page));
-    }
-    if (requireOpenAiFields && blank(product.sellerName)) {
-      report.add(new SeoFinding("feed.seller_name.missing", SeoSeverity.Error, "A seller name is required; the OpenAI product feed will reject a row without one.", page));
-    }
-    if (!blank(product.sellerUrl) && !isHttpUrl(product.sellerUrl)) {
-      report.add(new SeoFinding("feed.seller_url", SeoSeverity.Error, "Seller URL must be an absolute http or https URL.", page));
-    }
-
-    if (requireOpenAiFields && (!Array.isArray(product.targetCountries) || product.targetCountries.length === 0)) {
-      report.add(new SeoFinding("feed.target_countries.missing", SeoSeverity.Error, "At least one target country is required for the OpenAI product feed.", page));
-    } else if (requireOpenAiFields && !product.targetCountries.every(isCountryCode)) {
-      report.add(new SeoFinding("feed.target_countries.invalid", SeoSeverity.Error, "Target countries must be uppercase ISO 3166-1 alpha-2 codes.", page));
-    }
-    if (requireOpenAiFields && !isCountryCode(product.storeCountry)) {
-      report.add(new SeoFinding("feed.store_country.missing", SeoSeverity.Error, "A store country (uppercase ISO 3166-1 alpha-2) is required for the OpenAI product feed.", page));
-    }
-
-    if (typeof product.priceAmount === "number") {
-      if (product.priceAmount < 0) {
-        report.add(new SeoFinding("feed.price.negative", SeoSeverity.Error, "Price cannot be negative.", page));
-      }
-      if (!product.currency) {
-        report.add(new SeoFinding("feed.currency.missing", SeoSeverity.Error, "A price needs an ISO 4217 currency.", page));
-      }
-    } else {
-      report.add(new SeoFinding("feed.price.missing", SeoSeverity.Error, "A price is required; agents cannot compare the offer without one.", page));
-    }
-
-    if (typeof product.salePriceAmount === "number") {
-      if (typeof product.priceAmount !== "number") {
-        report.add(new SeoFinding("feed.sale_price.without_price", SeoSeverity.Error, "A sale price needs a regular price.", page));
-      } else if (product.salePriceAmount >= product.priceAmount) {
-        report.add(new SeoFinding("feed.sale_price.not_lower", SeoSeverity.Warning, "Sale price is not below the regular price.", page));
-      }
-    }
-
-    if (product.currency && !/^[A-Z]{3}$/.test(product.currency)) {
-      report.add(new SeoFinding("feed.currency.invalid", SeoSeverity.Error, "Currency must be three uppercase ISO 4217 letters.", page));
-    }
-    if (product.gtin && !/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/.test(product.gtin)) {
-      report.add(new SeoFinding("feed.gtin.invalid", SeoSeverity.Error, "GTIN must be 8, 12, 13 or 14 digits.", page));
-    }
-    if (!AVAILABILITIES.has(product.availability)) {
-      report.add(new SeoFinding("feed.availability.missing", SeoSeverity.Error, "Availability is required for both the ACP and Google Merchant feeds.", page));
-    }
-    if (!CONDITIONS.has(product.condition)) {
-      report.add(new SeoFinding("feed.condition.missing", SeoSeverity.Info, "Condition is not set; the feed says new by default.", page));
-    }
-    if (product.description.length < 50) {
-      report.add(new SeoFinding("feed.description.short", SeoSeverity.Info, "Description is under 50 characters; agents have little to read.", page));
-    }
-    const hasVariants = product.variantAttributes && Object.keys(product.variantAttributes).length > 0;
-    const hasGroup = !blank(product.itemGroupId);
-    if (hasVariants && !hasGroup) {
-      report.add(new SeoFinding("feed.group_id.missing", SeoSeverity.Error, "Variant attributes need a group id so agents can keep the variants together.", page));
-    } else if (hasGroup && !hasVariants) {
-      report.add(new SeoFinding("feed.variant_dict.missing", SeoSeverity.Info, "A group id without variant attributes is a group of one; add the selected options.", page));
-    }
-    if (hasGroup && product.itemGroupId === product.id) {
-      report.add(new SeoFinding("feed.item_group.same_as_id", SeoSeverity.Error, "The group id must differ from the variant id.", page));
-    }
+    checkProductIdentity(product, index, ids, report, page);
+    checkProductUrls(product, page, report);
+    checkOpenAiTextFields(product, page, report, requireOpenAiFields);
+    checkOpenAiCountryFields(product, page, report, requireOpenAiFields);
+    checkPriceCore(product, page, report);
+    checkSalePrice(product, page, report);
+    checkCurrencyAndGtin(product, page, report);
+    checkAvailabilityAndCondition(product, page, report);
+    checkVariants(product, page, report);
   });
 
   return report;
@@ -229,36 +269,51 @@ export function toRow(product) {
   if (!product) {
     throw new TypeError("toRow() takes a FeedProduct.");
   }
-  const hasVariants = !blank(product.itemGroupId) && product.variantAttributes && Object.keys(product.variantAttributes).length > 0;
+  const hasVariants = hasVariantAxes(product);
   const row = {
     item_id: product.id,
     title: product.title,
     description: product.description,
     url: product.link,
     image_url: product.imageLink,
-    brand: blank(product.brand) ? undefined : product.brand,
-    seller_name: blank(product.sellerName) ? undefined : product.sellerName,
-    availability: blank(product.availability) ? undefined : product.availability,
+    brand: optional(product.brand),
+    seller_name: optional(product.sellerName),
+    availability: optional(product.availability),
     price: priceText(product.priceAmount, product.currency),
     target_countries: Array.isArray(product.targetCountries) && product.targetCountries.length > 0 ? product.targetCountries : undefined,
-    store_country: blank(product.storeCountry) ? undefined : product.storeCountry,
-    condition: blank(product.condition) ? undefined : product.condition,
+    store_country: optional(product.storeCountry),
+    condition: optional(product.condition),
     sale_price: priceText(product.salePriceAmount, product.currency),
-    group_id: blank(product.itemGroupId) ? undefined : product.itemGroupId,
+    group_id: optional(product.itemGroupId),
     listing_has_variations: hasVariants ? true : undefined,
     variant_dict: hasVariants ? product.variantAttributes : undefined,
-    offer_id: blank(product.offerId) ? undefined : product.offerId,
-    gtin: blank(product.gtin) ? undefined : product.gtin,
-    mpn: blank(product.mpn) ? undefined : product.mpn,
-    seller_url: blank(product.sellerUrl) ? undefined : product.sellerUrl,
+    offer_id: optional(product.offerId),
+    gtin: optional(product.gtin),
+    mpn: optional(product.mpn),
+    seller_url: optional(product.sellerUrl),
     is_eligible_search: typeof product.isEligibleSearch === "boolean" ? product.isEligibleSearch : undefined,
   };
+  dropBlankFields(row);
+  return row;
+}
+
+/** Returns the value when it is not blank, otherwise undefined, so optional feed fields stay absent. */
+function optional(value) {
+  return blank(value) ? undefined : value;
+}
+
+/** True when the product has a non-blank group id and at least one variant attribute. */
+function hasVariantAxes(product) {
+  return !blank(product.itemGroupId) && product.variantAttributes && Object.keys(product.variantAttributes).length > 0;
+}
+
+/** Removes every key whose value is undefined from a row before it is returned. */
+function dropBlankFields(row) {
   for (const key of Object.keys(row)) {
     if (row[key] === undefined) {
       delete row[key];
     }
   }
-  return row;
 }
 
 /**
@@ -339,23 +394,27 @@ export function toGzippedMerchantXml(products, options = {}) {
   return gzipSync(Buffer.from(toMerchantXml(products, options), "utf8"));
 }
 
+const VARIANT_AXIS_FIELDS = new Map([
+  ["color", "g:color"],
+  ["colour", "g:color"],
+  ["size", "g:size"],
+  ["gender", "g:gender"],
+  ["age_group", "g:age_group"],
+  ["agegroup", "g:age_group"],
+]);
+
 function pushVariantAxes(lines, attributes) {
   if (!attributes) {
     return;
   }
   for (const [rawName, value] of Object.entries(attributes)) {
-    const name = String(rawName).trim().toLowerCase();
     if (!value) {
       continue;
     }
-    if (name === "color" || name === "colour") {
-      pushOptional(lines, "g:color", value);
-    } else if (name === "size") {
-      pushOptional(lines, "g:size", value);
-    } else if (name === "gender") {
-      pushOptional(lines, "g:gender", value);
-    } else if (name === "age_group" || name === "agegroup") {
-      pushOptional(lines, "g:age_group", value);
+    const name = String(rawName).trim().toLowerCase();
+    const field = VARIANT_AXIS_FIELDS.get(name);
+    if (field) {
+      pushOptional(lines, field, value);
     } else if (rawName.trim()) {
       pushOptional(lines, "g:custom_label_0", `${rawName}: ${value}`);
     }
