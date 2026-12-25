@@ -235,6 +235,35 @@ export async function checkLinkIntegrity(getOnceFn, origin, sitemapXml, settings
  * index, in document order and without duplicates. A child sitemap that is refused, cannot be read or is malformed is
  * reported, so its URLs never vanish from the check without a trace.
  */
+/** Processes one child sitemap of a sitemap index, reporting failures and adding its URLs. */
+async function processChildSitemap(child, settings, report, urls, seen) {
+  const childAnswer = await settings.fetchSitemap(child);
+  if (childAnswer && childAnswer.blockedReason !== null && childAnswer.blockedReason !== undefined) {
+    report.add(blockedFinding(child, childAnswer.blockedReason));
+    return;
+  }
+  if (!childAnswer || childAnswer.body === null || childAnswer.body === undefined) {
+    report.add(
+      new SeoFinding(
+        "sitemap.unreadable",
+        SeoSeverity.Error,
+        `The child sitemap ${child} of the sitemap index could not be read: ${(childAnswer && childAnswer.failure) ?? "the body was not read"}`,
+        child,
+      ),
+    );
+    return;
+  }
+  const failure = xmlFailure(childAnswer.body);
+  if (failure !== null) {
+    report.add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, `The sitemap is not valid XML: ${failure}`, child));
+    return;
+  }
+  if (sitemapRoot(childAnswer.body) !== "urlset") {
+    return;
+  }
+  addUnique(readLocs(childAnswer.body), urls, seen);
+}
+
 export async function collectPageUrls(origin, sitemapXml, settings, report) {
   const urls = [];
   const seen = new Set();
@@ -250,33 +279,7 @@ export async function collectPageUrls(origin, sitemapXml, settings, report) {
         continue;
       }
       read += 1;
-      const childAnswer = await settings.fetchSitemap(child);
-      if (childAnswer && childAnswer.blockedReason !== null && childAnswer.blockedReason !== undefined) {
-        report.add(blockedFinding(child, childAnswer.blockedReason));
-        continue;
-      }
-      if (!childAnswer || childAnswer.body === null || childAnswer.body === undefined) {
-        report.add(
-          new SeoFinding(
-            "sitemap.unreadable",
-            SeoSeverity.Error,
-            `The child sitemap ${child} of the sitemap index could not be read: ${(childAnswer && childAnswer.failure) ?? "the body was not read"}`,
-            child,
-          ),
-        );
-        continue;
-      }
-      const failure = xmlFailure(childAnswer.body);
-      if (failure !== null) {
-        report.add(
-          new SeoFinding("sitemap.invalid", SeoSeverity.Error, `The sitemap is not valid XML: ${failure}`, child),
-        );
-        continue;
-      }
-      if (sitemapRoot(childAnswer.body) !== "urlset") {
-        continue;
-      }
-      addUnique(readLocs(childAnswer.body), urls, seen);
+      await processChildSitemap(child, settings, report, urls, seen);
     }
     return urls;
   }
