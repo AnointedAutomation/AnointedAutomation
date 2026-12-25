@@ -1286,7 +1286,7 @@ IReadOnlyList<DateTimeOffset> occurrences = RecurrenceCalculator.Take(rule, Date
 // Returns the next 3 monthly occurrences clamped to month-end (Jan 31, Feb 28, Mar 31) as UTC DateTimeOffset.
 ```
 
-### AnointedAutomation.Templates 1.1.2
+### AnointedAutomation.Templates 1.1.3
 
 - Notes: Changed in 1.1.0: new apps start with nullable reference types enabled (Nullable is enable in the generated project); existing apps are not touched.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/templates/AnointedAutomation.Templates
@@ -1706,7 +1706,7 @@ const gift = new Gift({
 
 ## Python package
 
-### anointedautomation-sso 0.1.3
+### anointedautomation-sso 0.2.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/python/anointed-sso
 - Runtime: Python 3.10+, server only. On PyPI: `pip install anointedautomation-sso`.
