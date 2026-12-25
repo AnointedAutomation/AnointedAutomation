@@ -269,47 +269,47 @@ export function toRow(product) {
   if (!product) {
     throw new TypeError("toRow() takes a FeedProduct.");
   }
-  const hasVariants = !blank(product.itemGroupId) && product.variantAttributes && Object.keys(product.variantAttributes).length > 0;
+  const hasVariants = hasVariantAxes(product);
   const row = {
     item_id: product.id,
     title: product.title,
     description: product.description,
     url: product.link,
     image_url: product.imageLink,
+    brand: optional(product.brand),
+    seller_name: optional(product.sellerName),
+    availability: optional(product.availability),
     price: priceText(product.priceAmount, product.currency),
+    target_countries: Array.isArray(product.targetCountries) && product.targetCountries.length > 0 ? product.targetCountries : undefined,
+    store_country: optional(product.storeCountry),
+    condition: optional(product.condition),
     sale_price: priceText(product.salePriceAmount, product.currency),
+    group_id: optional(product.itemGroupId),
+    listing_has_variations: hasVariants ? true : undefined,
+    variant_dict: hasVariants ? product.variantAttributes : undefined,
+    offer_id: optional(product.offerId),
+    gtin: optional(product.gtin),
+    mpn: optional(product.mpn),
+    seller_url: optional(product.sellerUrl),
+    is_eligible_search: typeof product.isEligibleSearch === "boolean" ? product.isEligibleSearch : undefined,
   };
-  if (Array.isArray(product.targetCountries) && product.targetCountries.length > 0) {
-    row.target_countries = product.targetCountries;
-  }
-  if (hasVariants) {
-    row.listing_has_variations = true;
-    row.variant_dict = product.variantAttributes;
-  }
-  if (typeof product.isEligibleSearch === "boolean") {
-    row.is_eligible_search = product.isEligibleSearch;
-  }
-  setOptionalField(row, "brand", product.brand);
-  setOptionalField(row, "seller_name", product.sellerName);
-  setOptionalField(row, "availability", product.availability);
-  setOptionalField(row, "store_country", product.storeCountry);
-  setOptionalField(row, "condition", product.condition);
-  setOptionalField(row, "group_id", product.itemGroupId);
-  setOptionalField(row, "offer_id", product.offerId);
-  setOptionalField(row, "gtin", product.gtin);
-  setOptionalField(row, "mpn", product.mpn);
-  setOptionalField(row, "seller_url", product.sellerUrl);
+  dropBlankFields(row);
+  return row;
+}
+
+function optional(value) {
+  return blank(value) ? undefined : value;
+}
+
+function hasVariantAxes(product) {
+  return !blank(product.itemGroupId) && product.variantAttributes && Object.keys(product.variantAttributes).length > 0;
+}
+
+function dropBlankFields(row) {
   for (const key of Object.keys(row)) {
     if (row[key] === undefined) {
       delete row[key];
     }
-  }
-  return row;
-}
-
-function setOptionalField(row, key, value) {
-  if (!blank(value)) {
-    row[key] = value;
   }
 }
 
@@ -391,14 +391,14 @@ export function toGzippedMerchantXml(products, options = {}) {
   return gzipSync(Buffer.from(toMerchantXml(products, options), "utf8"));
 }
 
-const VARIANT_AXIS_FIELDS = Object.freeze({
-  color: "g:color",
-  colour: "g:color",
-  size: "g:size",
-  gender: "g:gender",
-  age_group: "g:age_group",
-  agegroup: "g:age_group",
-});
+const VARIANT_AXIS_FIELDS = new Map([
+  ["color", "g:color"],
+  ["colour", "g:color"],
+  ["size", "g:size"],
+  ["gender", "g:gender"],
+  ["age_group", "g:age_group"],
+  ["agegroup", "g:age_group"],
+]);
 
 function pushVariantAxes(lines, attributes) {
   if (!attributes) {
@@ -409,7 +409,7 @@ function pushVariantAxes(lines, attributes) {
       continue;
     }
     const name = String(rawName).trim().toLowerCase();
-    const field = VARIANT_AXIS_FIELDS[name];
+    const field = VARIANT_AXIS_FIELDS.get(name);
     if (field) {
       pushOptional(lines, field, value);
     } else if (rawName.trim()) {
