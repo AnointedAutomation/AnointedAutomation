@@ -196,79 +196,109 @@ function checkProfile(profile) {
  * @returns {object} The provider result.
  */
 function scoreProvider(provider, input, profile, rows, report) {
-  const requirements = [];
-  const failed = [];
-  const notAssessed = [];
-  let passedWeight = 0;
-  let failedWeight = 0;
-  let hardFailed = false;
-  let hardNotAssessed = false;
+  const tally = {
+    requirements: [],
+    failed: [],
+    notAssessed: [],
+    passedWeight: 0,
+    failedWeight: 0,
+    hardFailed: false,
+    hardNotAssessed: false,
+  };
 
   for (const row of rows) {
     if (row.provider !== provider) {
       continue;
     }
-
-    const status = evaluate(row, input, profile);
-    requirements.push(Object.freeze({ id: row.id, status, hard: row.hard, weight: row.weight }));
-
-    if (status === RequirementStatus.Passed) {
-      passedWeight += row.weight;
-    } else if (status === RequirementStatus.Failed) {
-      failedWeight += row.weight;
-      failed.push(row.id);
-    } else if (status === RequirementStatus.NotAssessed) {
-      notAssessed.push(row.id);
-    }
-
-    if (status === RequirementStatus.Failed && row.hard) {
-      hardFailed = true;
-      const reason = row.bulkOnly ? " and it is a hard requirement for bulk senders." : " and it is a hard requirement.";
-      report.add(
-        new DeliverabilityFinding(
-          FAILED_CODE,
-          DeliverabilitySeverity.Error,
-          `The ${label(provider)} requirement ${row.id} is not met${reason}`,
-          `${provider}:${row.id}`,
-          row.source,
-        ),
-      );
-    }
-    if (status === RequirementStatus.NotAssessed) {
-      if (row.hard) {
-        hardNotAssessed = true;
-      }
-      report.add(
-        new DeliverabilityFinding(
-          NOT_ASSESSED_CODE,
-          DeliverabilitySeverity.Info,
-          `The ${label(provider)} requirement ${row.id} was not assessed, so it is not counted as a pass.`,
-          `${provider}:${row.id}`,
-          row.source,
-        ),
-      );
-    }
+    tallyRow(tally, row, provider, input, profile, report);
   }
 
   let score = null;
-  const denominator = passedWeight + failedWeight;
+  const denominator = tally.passedWeight + tally.failedWeight;
   if (denominator > 0) {
-    let rounded = roundHalfAwayFromZero((100 * passedWeight) / denominator);
-    if (hardFailed && rounded > HARD_FAILURE_SCORE_CAP) {
+    let rounded = roundHalfAwayFromZero((100 * tally.passedWeight) / denominator);
+    if (tally.hardFailed && rounded > HARD_FAILURE_SCORE_CAP) {
       rounded = HARD_FAILURE_SCORE_CAP;
     }
     score = rounded;
   }
 
-  const ready = !hardFailed && !hardNotAssessed;
+  const ready = !tally.hardFailed && !tally.hardNotAssessed;
   return Object.freeze({
     provider,
     ready,
     score,
-    requirements: Object.freeze(requirements),
-    failed: Object.freeze(failed),
-    notAssessed: Object.freeze(notAssessed),
+    requirements: Object.freeze(tally.requirements),
+    failed: Object.freeze(tally.failed),
+    notAssessed: Object.freeze(tally.notAssessed),
   });
+}
+
+/**
+ * Applies one row's status to the provider tally, in table order.
+ *
+ * @param {object} tally The running totals for the provider.
+ * @param {object} row The requirement row.
+ * @param {string} provider The provider.
+ * @param {object} input The check results.
+ * @param {object} profile The checked profile.
+ * @param {DeliverabilityReport} report The report that collects findings.
+ * @returns {void}
+ */
+function tallyRow(tally, row, provider, input, profile, report) {
+  const status = evaluate(row, input, profile);
+  tally.requirements.push(Object.freeze({ id: row.id, status, hard: row.hard, weight: row.weight }));
+
+  if (status === RequirementStatus.Passed) {
+    tally.passedWeight += row.weight;
+  } else if (status === RequirementStatus.Failed) {
+    tally.failedWeight += row.weight;
+    tally.failed.push(row.id);
+  } else if (status === RequirementStatus.NotAssessed) {
+    tally.notAssessed.push(row.id);
+  }
+
+  addRowFindings(report, tally, row, provider, status);
+}
+
+/**
+ * Adds the findings one row's status produces and records whether it blocks readiness.
+ *
+ * @param {DeliverabilityReport} report The report that collects findings.
+ * @param {object} tally The running totals for the provider.
+ * @param {object} row The requirement row.
+ * @param {string} provider The provider.
+ * @param {string} status How the requirement came out.
+ * @returns {void}
+ */
+function addRowFindings(report, tally, row, provider, status) {
+  if (status === RequirementStatus.Failed && row.hard) {
+    tally.hardFailed = true;
+    const reason = row.bulkOnly ? " and it is a hard requirement for bulk senders." : " and it is a hard requirement.";
+    report.add(
+      new DeliverabilityFinding(
+        FAILED_CODE,
+        DeliverabilitySeverity.Error,
+        `The ${label(provider)} requirement ${row.id} is not met${reason}`,
+        `${provider}:${row.id}`,
+        row.source,
+      ),
+    );
+  }
+  if (status === RequirementStatus.NotAssessed) {
+    if (row.hard) {
+      tally.hardNotAssessed = true;
+    }
+    report.add(
+      new DeliverabilityFinding(
+        NOT_ASSESSED_CODE,
+        DeliverabilitySeverity.Info,
+        `The ${label(provider)} requirement ${row.id} was not assessed, so it is not counted as a pass.`,
+        `${provider}:${row.id}`,
+        row.source,
+      ),
+    );
+  }
 }
 
 /**
@@ -280,32 +310,49 @@ function scoreProvider(provider, input, profile, rows, report) {
  * @returns {string} How the requirement came out.
  */
 function evaluate(row, input, profile) {
-  if (row.bulkOnly && profile.volume === SenderVolume.NonBulk) {
+  if (isNotApplicable(row, profile)) {
     return RequirementStatus.NotApplicable;
   }
-  if (row.marketingOnly && profile.kind === MessageKind.Transactional) {
-    return RequirementStatus.NotApplicable;
-  }
+  return evaluateCheck(row.check, input, profile);
+}
 
-  if (row.check === SPF_CHECK) {
-    return hasError(input.spf.findings) ? RequirementStatus.Failed : RequirementStatus.Passed;
+/**
+ * Tells whether the row applies to this sender profile.
+ *
+ * @param {object} row The requirement row.
+ * @param {object} profile The checked profile.
+ * @returns {boolean} True when the row does not apply.
+ */
+function isNotApplicable(row, profile) {
+  if (row.bulkOnly && profile.volume === SenderVolume.NonBulk) {
+    return true;
   }
-  if (row.check === DKIM_CHECK) {
-    return hasUsableDkimKey(input.dkim) ? RequirementStatus.Passed : RequirementStatus.Failed;
+  return row.marketingOnly && profile.kind === MessageKind.Transactional;
+}
+
+const CHECK_EVALUATORS = Object.freeze({
+  [SPF_CHECK]: (input) => hasError(input.spf.findings) ? RequirementStatus.Failed : RequirementStatus.Passed,
+  [DKIM_CHECK]: (input) => hasUsableDkimKey(input.dkim) ? RequirementStatus.Passed : RequirementStatus.Failed,
+  [DMARC_CHECK]: (input) => evaluateDmarc(input.dmarc),
+  [UNSUBSCRIBE_CHECK]: (input) => evaluateUnsubscribe(input.unsubscribe),
+  [PTR_CHECK]: (input) => evaluatePtr(input.ptr),
+  [SPAM_RATE_CHECK]: (input, profile) => evaluateSpamRate(profile.spamRate),
+});
+
+/**
+ * Runs the evaluator for one check name.
+ *
+ * @param {string} check The check name.
+ * @param {object} input The check results.
+ * @param {object} profile The checked profile.
+ * @returns {string} How the requirement came out.
+ */
+function evaluateCheck(check, input, profile) {
+  const evaluator = CHECK_EVALUATORS[check];
+  if (evaluator === undefined) {
+    return RequirementStatus.NotAssessed;
   }
-  if (row.check === DMARC_CHECK) {
-    return evaluateDmarc(input.dmarc);
-  }
-  if (row.check === UNSUBSCRIBE_CHECK) {
-    return evaluateUnsubscribe(input.unsubscribe);
-  }
-  if (row.check === PTR_CHECK) {
-    return evaluatePtr(input.ptr);
-  }
-  if (row.check === SPAM_RATE_CHECK) {
-    return evaluateSpamRate(profile.spamRate);
-  }
-  return RequirementStatus.NotAssessed;
+  return evaluator(input, profile);
 }
 
 /**
