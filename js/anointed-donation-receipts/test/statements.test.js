@@ -24,6 +24,18 @@ test("lines are ordered by date then gift id", () => {
 });
 
 /**
+ * Two cash gifts: one above the acknowledgment threshold, one with a benefit for the quid pro quo split.
+ *
+ * @returns {import("../src/index.js").Gift[]} The two gifts.
+ */
+function oneGiftWithBenefit() {
+  return [
+    gift({ id: "g0001", date: "2026-02-01", amountMinor: 25000 }),
+    gift({ id: "g0002", date: "2026-03-01", amountMinor: 10000, benefits: [benefit()] }),
+  ];
+}
+
+/**
  * Proves the cash total sums the payments, the deductible total subtracts each benefit value, and the non-cash count
  * carries property with no dollar total.
  */
@@ -32,8 +44,7 @@ test("the statement totals the year", () => {
     organization(),
     [donor()],
     [
-      gift({ id: "g0001", date: "2026-02-01", amountMinor: 25000 }),
-      gift({ id: "g0002", date: "2026-03-01", amountMinor: 10000, benefits: [benefit()] }),
+      ...oneGiftWithBenefit(),
       gift({ id: "g0003", date: "2026-04-01", kind: "nonCash", amountMinor: null, description: "A used piano", nonCashCategory: "property" }),
     ],
     2026,
@@ -94,10 +105,7 @@ test("each line carries its own statement", () => {
   const statements = StatementBuilder.build(
     organization(),
     [donor()],
-    [
-      gift({ id: "g0001", date: "2026-02-01", amountMinor: 25000 }),
-      gift({ id: "g0002", date: "2026-03-01", amountMinor: 10000, benefits: [benefit()] }),
-    ],
+    oneGiftWithBenefit(),
     2026,
     statementOptions(),
   );
