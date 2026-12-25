@@ -18,7 +18,7 @@ concurrency:
 jobs:
   # AnointedAutomation.SSO.Owin targets .NET Framework 4.7.2; its tests target net48, which VSTest runs on Windows only.
   test-framework-windows:
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 20
     steps:
       - name: Checkout code
@@ -47,7 +47,7 @@ jobs:
 
   publish-release:
     needs: test-framework-windows
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
