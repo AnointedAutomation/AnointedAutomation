@@ -491,13 +491,13 @@ function labelName(index, control) {
   return "";
 }
 
-/** The name a native HTML attribute gives an element, or "". */
 /** The native name of an input: its own name, or the label that names it. */
 function nativeInputNameOrLabel(index, element) {
   const name = nativeInputName(element);
   return name !== null ? name : labelName(index, element);
 }
 
+/** The name a native HTML attribute gives an element, or "". */
 function nativeName(index, element) {
   const tag = element.tagName;
   if (tag === "img" || tag === "area") {
