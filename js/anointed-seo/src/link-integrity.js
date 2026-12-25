@@ -230,11 +230,6 @@ export async function checkLinkIntegrity(getOnceFn, origin, sitemapXml, settings
   }
 }
 
-/**
- * Reads the page URLs of a sitemap: a urlset's entries, or up to `MAX_CHILD_SITEMAPS` child sitemaps of a sitemap
- * index, in document order and without duplicates. A child sitemap that is refused, cannot be read or is malformed is
- * reported, so its URLs never vanish from the check without a trace.
- */
 /** Processes one child sitemap of a sitemap index, reporting failures and adding its URLs. */
 async function processChildSitemap(child, settings, report, urls, seen) {
   const childAnswer = await settings.fetchSitemap(child);
@@ -264,6 +259,11 @@ async function processChildSitemap(child, settings, report, urls, seen) {
   addUnique(readLocs(childAnswer.body), urls, seen);
 }
 
+/**
+ * Reads the page URLs of a sitemap: a urlset's entries, or up to `MAX_CHILD_SITEMAPS` child sitemaps of a sitemap
+ * index, in document order and without duplicates. A child sitemap that is refused, cannot be read or is malformed is
+ * reported, so its URLs never vanish from the check without a trace.
+ */
 export async function collectPageUrls(origin, sitemapXml, settings, report) {
   const urls = [];
   const seen = new Set();
