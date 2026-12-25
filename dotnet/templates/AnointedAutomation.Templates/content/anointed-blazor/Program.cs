@@ -4,6 +4,7 @@
 using AnointedAutomation.SSO;
 using AnointedAutomation.SSO.UI;
 using AnointedBlazorApp.Components;
+using AnointedBlazorApp.Setup;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -15,55 +16,77 @@ using System;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 // Set these with user-secrets in development (see README.md) and your secret store in production.
-string clientId = Required(builder.Configuration, "Anointed:ClientId");
-string clientSecret = Required(builder.Configuration, "Anointed:ClientSecret");
+string clientId = ConfigurationReader.Required(builder.Configuration, "Anointed:ClientId");
+string clientSecret = ConfigurationReader.Required(builder.Configuration, "Anointed:ClientSecret");
 
-builder.Services
-    .AddAuthentication(options =>
-    {
-        options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = AnointedAutomationDefaults.AuthenticationScheme;
-    })
-    .AddCookie(options =>
-    {
-        options.Cookie.HttpOnly = true;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-        options.Cookie.SameSite = SameSiteMode.Lax;
-    })
-    .AddAnointedAutomation(options =>
-    {
-        options.ClientId = clientId;
-        options.ClientSecret = clientSecret;
-        options.CallbackPath = "/auth/anointed/callback"; // register https://<your host>/auth/anointed/callback in the partner portal
-    });
-builder.Services.AddAuthorization();
-builder.Services.AddCascadingAuthenticationState();
-builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+AuthenticationSetup.Configure(builder, clientId, clientSecret);
 
 WebApplication app = builder.Build();
 
-if (!app.Environment.IsDevelopment())
+ApplicationPipeline.Configure(app);
+
+await app.RunAsync();
+
+namespace AnointedBlazorApp.Setup
 {
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    app.UseHsts();
-}
-app.UseHttpsRedirection();
-app.UseAuthentication();
-app.UseAuthorization();
-app.UseAntiforgery();
-
-app.MapStaticAssets();
-app.MapAnointedAutomationAuth("/auth/anointed");
-app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
-
-app.Run();
-
-static string Required(IConfiguration configuration, string key)
-{
-    string? value = configuration[key];
-    if (string.IsNullOrWhiteSpace(value))
+    internal static class ConfigurationReader
     {
-        throw new InvalidOperationException(key + " is not set. Run: dotnet user-secrets set \"" + key + "\" \"<value>\"");
+        internal static string Required(IConfiguration configuration, string key)
+        {
+            string? value = configuration[key];
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new InvalidOperationException(key + " is not set. Run: dotnet user-secrets set \"" + key + "\" \"<value>\"");
+            }
+            return value;
+        }
     }
-    return value;
+
+    internal static class AuthenticationSetup
+    {
+        internal static void Configure(WebApplicationBuilder builder, string clientId, string clientSecret)
+        {
+            builder.Services
+                .AddAuthentication(options =>
+                {
+                    options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                    options.DefaultChallengeScheme = AnointedAutomationDefaults.AuthenticationScheme;
+                })
+                .AddCookie(options =>
+                {
+                    options.Cookie.HttpOnly = true;
+                    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                    options.Cookie.SameSite = SameSiteMode.Lax;
+                })
+                .AddAnointedAutomation(options =>
+                {
+                    options.ClientId = clientId;
+                    options.ClientSecret = clientSecret;
+                    options.CallbackPath = "/auth/anointed/callback"; // register https://<your host>/auth/anointed/callback in the partner portal
+                });
+            builder.Services.AddAuthorization();
+            builder.Services.AddCascadingAuthenticationState();
+            builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+        }
+    }
+
+    internal static class ApplicationPipeline
+    {
+        internal static void Configure(WebApplication app)
+        {
+            if (!app.Environment.IsDevelopment())
+            {
+                app.UseExceptionHandler("/Error", createScopeForErrors: true);
+                app.UseHsts();
+            }
+            app.UseHttpsRedirection();
+            app.UseAuthentication();
+            app.UseAuthorization();
+            app.UseAntiforgery();
+
+            app.MapStaticAssets();
+            app.MapAnointedAutomationAuth("/auth/anointed");
+            app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+        }
+    }
 }
