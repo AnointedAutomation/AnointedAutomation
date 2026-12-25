@@ -181,83 +181,158 @@ async function checkCore(domain, organizationalDomain, resolver) {
 async function build(domain, organizationalDomain, record, source, useSubdomainPolicy, report, resolver) {
   // The record belongs to the domain that published it: a subdomain falls back to the organizational record, and
   // RFC 7489 section 7.1 names the publishing domain, not the checked one, in the authorization query.
-  let publishingDomain = domain;
-  if (source === DmarcRecordSource.Organizational) {
-    publishingDomain = organizationalDomain;
-  }
-
+  const publishingDomain = source === DmarcRecordSource.Organizational ? organizationalDomain : domain;
   const parsed = parse(publishingDomain, record, report);
 
   await checkAuthorization(publishingDomain, organizationalDomain, parsed.rua, "rua", report, resolver);
   await checkAuthorization(publishingDomain, organizationalDomain, parsed.ruf, "ruf", report, resolver);
 
-  const published = parsed.policy;
-  const subdomain = parsed.subdomainPolicy;
-  let policy = DmarcPolicy.Missing;
-  if (parsed.hasPolicy && published !== null) {
-    let effective = published;
-    if (useSubdomainPolicy && subdomain !== null) {
-      effective = subdomain;
-    }
-    policy = toPolicy(effective);
-
-    if (published === "none") {
-      report.add(
-        finding(
-          "dmarc.policy-none",
-          DeliverabilitySeverity.Info,
-          `The DMARC record at ${publishingDomain} asks receivers to take no action on a failed message (p=none), which meets the Gmail and Yahoo minimum for bulk senders; quarantine or reject protects the domain.`,
-          "p=none",
-          TAG_DOC,
-        ),
-      );
-    }
-  }
-
-  if (parsed.hasPolicy && published !== null && subdomain !== null && strength(subdomain) < strength(published)) {
-    report.add(
-      finding(
-        "dmarc.subdomain-weaker",
-        DeliverabilitySeverity.Info,
-        `The DMARC record at ${publishingDomain} asks for ${published} on the domain but only ${subdomain} on its subdomains, so a subdomain is easier to spoof than the domain itself.`,
-        `p=${published} sp=${subdomain}`,
-        TAG_DOC,
-      ),
-    );
-  }
-
-  if (!parsed.ruaPresent) {
-    report.add(
-      finding(
-        "dmarc.no-rua",
-        DeliverabilitySeverity.Warning,
-        `The DMARC record at ${publishingDomain} names no rua, so receivers send no aggregate reports and the domain owner cannot see who sends as it.`,
-        record,
-        TAG_DOC,
-      ),
-    );
-  }
-
-  if (parsed.pct !== null && parsed.pct < 100) {
-    report.add(
-      finding(
-        "dmarc.pct-partial",
-        DeliverabilitySeverity.Warning,
-        `The DMARC record at ${publishingDomain} applies its policy to ${parsed.pct} percent of messages, so the other ${100 - parsed.pct} percent is monitored only.`,
-        `pct=${parsed.pct}`,
-        TAG_DOC,
-      ),
-    );
-  }
+  reportPolicyFindings(parsed, publishingDomain, record, report);
 
   return new DmarcResult(
     domain,
     record,
     source,
-    policy,
+    effectivePolicy(parsed, useSubdomainPolicy),
     { pct: parsed.pct, adkim: parsed.adkim, aspf: parsed.aspf },
     { rua: parsed.rua, ruf: parsed.ruf },
     report.findings,
+  );
+}
+
+/**
+ * Tells whether the parsed record names a usable policy.
+ *
+ * @param {object} parsed The parsed tags.
+ * @returns {boolean} True when a valid p tag was read.
+ */
+function hasPublishedPolicy(parsed) {
+  return parsed.hasPolicy && parsed.policy !== null;
+}
+
+/**
+ * Computes the policy that applies to the checked domain.
+ *
+ * @param {object} parsed The parsed tags.
+ * @param {boolean} useSubdomainPolicy True when the organizational record covers a subdomain.
+ * @returns {string} The effective policy.
+ */
+function effectivePolicy(parsed, useSubdomainPolicy) {
+  if (!hasPublishedPolicy(parsed)) {
+    return DmarcPolicy.Missing;
+  }
+  if (useSubdomainPolicy && parsed.subdomainPolicy !== null) {
+    return toPolicy(parsed.subdomainPolicy);
+  }
+  return toPolicy(parsed.policy);
+}
+
+/**
+ * Reports the policy, rua and pct findings of one record, in the order the findings are listed.
+ *
+ * @param {object} parsed The parsed tags.
+ * @param {string} publishingDomain The domain that publishes the record.
+ * @param {string} record The record text.
+ * @param {DeliverabilityReport} report The report the findings go into.
+ */
+function reportPolicyFindings(parsed, publishingDomain, record, report) {
+  reportPolicyStrength(parsed, publishingDomain, report);
+  reportSubdomainWeakness(parsed, publishingDomain, report);
+  reportMissingRua(parsed, publishingDomain, record, report);
+  reportPartialPct(parsed, publishingDomain, report);
+}
+
+/**
+ * Reports a published p=none policy.
+ *
+ * @param {object} parsed The parsed tags.
+ * @param {string} publishingDomain The domain that publishes the record.
+ * @param {DeliverabilityReport} report The report the findings go into.
+ */
+function reportPolicyStrength(parsed, publishingDomain, report) {
+  if (!hasPublishedPolicy(parsed) || parsed.policy !== "none") {
+    return;
+  }
+  report.add(
+    finding(
+      "dmarc.policy-none",
+      DeliverabilitySeverity.Info,
+      `The DMARC record at ${publishingDomain} asks receivers to take no action on a failed message (p=none), which meets the Gmail and Yahoo minimum for bulk senders; quarantine or reject protects the domain.`,
+      "p=none",
+      TAG_DOC,
+    ),
+  );
+}
+
+/**
+ * Reports a subdomain policy weaker than the domain policy.
+ *
+ * @param {object} parsed The parsed tags.
+ * @param {string} publishingDomain The domain that publishes the record.
+ * @param {DeliverabilityReport} report The report the findings go into.
+ */
+function reportSubdomainWeakness(parsed, publishingDomain, report) {
+  const published = parsed.policy;
+  const subdomain = parsed.subdomainPolicy;
+  if (!hasPublishedPolicy(parsed) || subdomain === null) {
+    return;
+  }
+  if (strength(subdomain) >= strength(published)) {
+    return;
+  }
+  report.add(
+    finding(
+      "dmarc.subdomain-weaker",
+      DeliverabilitySeverity.Info,
+      `The DMARC record at ${publishingDomain} asks for ${published} on the domain but only ${subdomain} on its subdomains, so a subdomain is easier to spoof than the domain itself.`,
+      `p=${published} sp=${subdomain}`,
+      TAG_DOC,
+    ),
+  );
+}
+
+/**
+ * Reports a record that names no aggregate report address.
+ *
+ * @param {object} parsed The parsed tags.
+ * @param {string} publishingDomain The domain that publishes the record.
+ * @param {string} record The record text.
+ * @param {DeliverabilityReport} report The report the findings go into.
+ */
+function reportMissingRua(parsed, publishingDomain, record, report) {
+  if (parsed.ruaPresent) {
+    return;
+  }
+  report.add(
+    finding(
+      "dmarc.no-rua",
+      DeliverabilitySeverity.Warning,
+      `The DMARC record at ${publishingDomain} names no rua, so receivers send no aggregate reports and the domain owner cannot see who sends as it.`,
+      record,
+      TAG_DOC,
+    ),
+  );
+}
+
+/**
+ * Reports a pct value below 100.
+ *
+ * @param {object} parsed The parsed tags.
+ * @param {string} publishingDomain The domain that publishes the record.
+ * @param {DeliverabilityReport} report The report the findings go into.
+ */
+function reportPartialPct(parsed, publishingDomain, report) {
+  if (parsed.pct === null || parsed.pct >= 100) {
+    return;
+  }
+  report.add(
+    finding(
+      "dmarc.pct-partial",
+      DeliverabilitySeverity.Warning,
+      `The DMARC record at ${publishingDomain} applies its policy to ${parsed.pct} percent of messages, so the other ${100 - parsed.pct} percent is monitored only.`,
+      `pct=${parsed.pct}`,
+      TAG_DOC,
+    ),
   );
 }
 
@@ -270,7 +345,26 @@ async function build(domain, organizationalDomain, record, source, useSubdomainP
  * @returns {object} The parsed tags and whether they name a usable policy.
  */
 function parse(publishingDomain, record, report) {
-  const parsed = {
+  const parsed = createParsedRecord();
+  const tags = parseTags(publishingDomain, record, report);
+
+  const policyIndex = findPolicyIndex(tags);
+  parsed.hasPolicy = validatePolicyTag(publishingDomain, record, tags, policyIndex, parsed, report);
+
+  for (let i = 1; i < tags.length; i++) {
+    applyTag(publishingDomain, tags[i], parsed, report);
+  }
+
+  return parsed;
+}
+
+/**
+ * Creates the parsed record holder with every tag unset.
+ *
+ * @returns {object} The empty parsed record.
+ */
+function createParsedRecord() {
+  return {
     policy: null,
     subdomainPolicy: null,
     pct: null,
@@ -281,15 +375,21 @@ function parse(publishingDomain, record, report) {
     ruaPresent: false,
     hasPolicy: false,
   };
-  const tags = [];
+}
 
-  for (const part of record.split(";")) {
-    const segment = part.trim();
-    if (segment.length === 0) {
-      continue;
-    }
-    const equals = segment.indexOf("=");
-    if (equals <= 0) {
+/**
+ * Splits a record into tags and reports a part that is not tag=value.
+ *
+ * @param {string} publishingDomain The domain that publishes the record.
+ * @param {string} record The record text.
+ * @param {DeliverabilityReport} report The report the findings go into.
+ * @returns {object[]} The tags, each with `name`, `value` and `raw`.
+ */
+function parseTags(publishingDomain, record, report) {
+  const tags = [];
+  for (const segment of tagSegments(record)) {
+    const tag = splitTag(segment);
+    if (tag === null) {
       report.add(
         finding(
           "dmarc.syntax",
@@ -301,23 +401,38 @@ function parse(publishingDomain, record, report) {
       );
       continue;
     }
-
-    tags.push({
-      name: segment.slice(0, equals).trim(),
-      value: segment.slice(equals + 1).trim(),
-      raw: segment,
-    });
+    tags.push({ name: tag.name, value: tag.value, raw: segment });
   }
+  return tags;
+}
 
-  let policyIndex = -1;
+/**
+ * Finds the first p tag in record order.
+ *
+ * @param {object[]} tags The tags.
+ * @returns {number} The index of the p tag, or -1 when there is none.
+ */
+function findPolicyIndex(tags) {
   for (let i = 0; i < tags.length; i++) {
     if (tags[i].name.toLowerCase() === "p") {
-      policyIndex = i;
-      break;
+      return i;
     }
   }
+  return -1;
+}
 
-  let policyValid = false;
+/**
+ * Validates the p tag and reports what is wrong with it.
+ *
+ * @param {string} publishingDomain The domain that publishes the record.
+ * @param {string} record The record text.
+ * @param {object[]} tags The tags.
+ * @param {number} policyIndex The index of the p tag.
+ * @param {object} parsed The parsed record that receives a valid policy.
+ * @param {DeliverabilityReport} report The report the findings go into.
+ * @returns {boolean} True when the p tag is valid.
+ */
+function validatePolicyTag(publishingDomain, record, tags, policyIndex, parsed, report) {
   if (policyIndex < 0) {
     report.add(
       finding(
@@ -328,7 +443,9 @@ function parse(publishingDomain, record, report) {
         TAG_DOC,
       ),
     );
-  } else if (policyIndex !== 1) {
+    return false;
+  }
+  if (policyIndex !== 1) {
     report.add(
       finding(
         "dmarc.syntax",
@@ -338,95 +455,138 @@ function parse(publishingDomain, record, report) {
         TAG_DOC,
       ),
     );
+    return false;
+  }
+  const policy = policyName(tags[policyIndex].value);
+  if (policy === null) {
+    report.add(
+      finding(
+        "dmarc.policy-invalid",
+        DeliverabilitySeverity.Error,
+        `The DMARC record at ${publishingDomain} sets p=${tags[policyIndex].value}, which is not none, quarantine or reject.`,
+        tags[policyIndex].raw,
+        TAG_DOC,
+      ),
+    );
+    return false;
+  }
+  parsed.policy = policy;
+  return true;
+}
+
+/**
+ * Applies one non-version tag to the parsed record.
+ *
+ * @param {string} publishingDomain The domain that publishes the record.
+ * @param {object} tag The tag.
+ * @param {object} parsed The parsed record.
+ * @param {DeliverabilityReport} report The report the findings go into.
+ */
+function applyTag(publishingDomain, tag, parsed, report) {
+  const name = tag.name.toLowerCase();
+  if (name === "p") {
+    return;
+  }
+  if (name === "sp") {
+    applySubdomainPolicy(publishingDomain, tag, parsed, report);
+    return;
+  }
+  if (name === "pct") {
+    applyPct(publishingDomain, tag, parsed, report);
+    return;
+  }
+  if (name === "adkim" || name === "aspf") {
+    applyAlignment(publishingDomain, name, tag, parsed, report);
+    return;
+  }
+  if (name === "rua") {
+    parsed.ruaPresent = true;
+    addReportUris(publishingDomain, "rua", tag.value, parsed.rua, report);
+    return;
+  }
+  if (name === "ruf") {
+    addReportUris(publishingDomain, "ruf", tag.value, parsed.ruf, report);
+  }
+}
+
+/**
+ * Applies an sp tag and reports an invalid policy name.
+ *
+ * @param {string} publishingDomain The domain that publishes the record.
+ * @param {object} tag The tag.
+ * @param {object} parsed The parsed record.
+ * @param {DeliverabilityReport} report The report the findings go into.
+ */
+function applySubdomainPolicy(publishingDomain, tag, parsed, report) {
+  const subdomain = policyName(tag.value);
+  if (subdomain === null) {
+    report.add(
+      finding(
+        "dmarc.policy-invalid",
+        DeliverabilitySeverity.Error,
+        `The DMARC record at ${publishingDomain} sets sp=${tag.value}, which is not none, quarantine or reject.`,
+        tag.raw,
+        TAG_DOC,
+      ),
+    );
+    return;
+  }
+  parsed.subdomainPolicy = subdomain;
+}
+
+/**
+ * Applies a pct tag and reports a value outside 0 to 100.
+ *
+ * @param {string} publishingDomain The domain that publishes the record.
+ * @param {object} tag The tag.
+ * @param {object} parsed The parsed record.
+ * @param {DeliverabilityReport} report The report the findings go into.
+ */
+function applyPct(publishingDomain, tag, parsed, report) {
+  const pct = /^[0-9]+$/.test(tag.value) ? Number.parseInt(tag.value, 10) : Number.NaN;
+  if (Number.isNaN(pct) || pct < 0 || pct > 100) {
+    report.add(
+      finding(
+        "dmarc.syntax",
+        DeliverabilitySeverity.Error,
+        `The DMARC record at ${publishingDomain} sets pct=${tag.value}, which is not a whole number from 0 to 100.`,
+        tag.raw,
+        TAG_DOC,
+      ),
+    );
+    return;
+  }
+  parsed.pct = pct;
+}
+
+/**
+ * Applies an adkim or aspf tag and reports an invalid alignment mode.
+ *
+ * @param {string} publishingDomain The domain that publishes the record.
+ * @param {string} name The lower-cased tag name, `adkim` or `aspf`.
+ * @param {object} tag The tag.
+ * @param {object} parsed The parsed record.
+ * @param {DeliverabilityReport} report The report the findings go into.
+ */
+function applyAlignment(publishingDomain, name, tag, parsed, report) {
+  const alignment = alignmentOf(tag.value);
+  if (alignment === null) {
+    report.add(
+      finding(
+        "dmarc.alignment-invalid",
+        DeliverabilitySeverity.Error,
+        `The DMARC record at ${publishingDomain} sets ${name}=${tag.value}, which is neither r (relaxed) nor s (strict).`,
+        tag.raw,
+        TAG_DOC,
+      ),
+    );
+    return;
+  }
+  if (name === "adkim") {
+    parsed.adkim = alignment;
   } else {
-    const policy = policyName(tags[policyIndex].value);
-    if (policy === null) {
-      report.add(
-        finding(
-          "dmarc.policy-invalid",
-          DeliverabilitySeverity.Error,
-          `The DMARC record at ${publishingDomain} sets p=${tags[policyIndex].value}, which is not none, quarantine or reject.`,
-          tags[policyIndex].raw,
-          TAG_DOC,
-        ),
-      );
-    } else {
-      parsed.policy = policy;
-      policyValid = true;
-    }
+    parsed.aspf = alignment;
   }
-
-  for (let i = 1; i < tags.length; i++) {
-    const tag = tags[i];
-    const name = tag.name.toLowerCase();
-    if (name === "p") {
-      continue;
-    }
-    if (name === "sp") {
-      const subdomain = policyName(tag.value);
-      if (subdomain === null) {
-        report.add(
-          finding(
-            "dmarc.policy-invalid",
-            DeliverabilitySeverity.Error,
-            `The DMARC record at ${publishingDomain} sets sp=${tag.value}, which is not none, quarantine or reject.`,
-            tag.raw,
-            TAG_DOC,
-          ),
-        );
-      } else {
-        parsed.subdomainPolicy = subdomain;
-      }
-      continue;
-    }
-    if (name === "pct") {
-      const pct = /^[0-9]+$/.test(tag.value) ? Number.parseInt(tag.value, 10) : Number.NaN;
-      if (Number.isNaN(pct) || pct < 0 || pct > 100) {
-        report.add(
-          finding(
-            "dmarc.syntax",
-            DeliverabilitySeverity.Error,
-            `The DMARC record at ${publishingDomain} sets pct=${tag.value}, which is not a whole number from 0 to 100.`,
-            tag.raw,
-            TAG_DOC,
-          ),
-        );
-      } else {
-        parsed.pct = pct;
-      }
-      continue;
-    }
-    if (name === "adkim" || name === "aspf") {
-      const alignment = alignmentOf(tag.value);
-      if (alignment === null) {
-        report.add(
-          finding(
-            "dmarc.alignment-invalid",
-            DeliverabilitySeverity.Error,
-            `The DMARC record at ${publishingDomain} sets ${name}=${tag.value}, which is neither r (relaxed) nor s (strict).`,
-            tag.raw,
-            TAG_DOC,
-          ),
-        );
-      } else if (name === "adkim") {
-        parsed.adkim = alignment;
-      } else {
-        parsed.aspf = alignment;
-      }
-      continue;
-    }
-    if (name === "rua") {
-      parsed.ruaPresent = true;
-      addReportUris(publishingDomain, "rua", tag.value, parsed.rua, report);
-      continue;
-    }
-    if (name === "ruf") {
-      addReportUris(publishingDomain, "ruf", tag.value, parsed.ruf, report);
-    }
-  }
-
-  parsed.hasPolicy = policyValid;
-  return parsed;
 }
 
 /**
@@ -579,16 +739,47 @@ function reportMisplacedRecords(name, records, report) {
  * @param {string} record The TXT record, trimmed.
  * @returns {boolean} True when one part is the version tag.
  */
-function carriesVersionTag(record) {
+/**
+ * Splits a record on semicolons into its non-empty trimmed tag segments.
+ *
+ * @param {string} record The record text.
+ * @returns {string[]} The tag segments in record order.
+ */
+function tagSegments(record) {
+  const segments = [];
   for (const part of record.split(";")) {
     const segment = part.trim();
-    const equals = segment.indexOf("=");
-    if (equals <= 0) {
+    if (segment.length > 0) {
+      segments.push(segment);
+    }
+  }
+  return segments;
+}
+
+/**
+ * Splits one tag segment into its trimmed name and value.
+ *
+ * @param {string} segment The trimmed tag segment.
+ * @returns {{name: string, value: string}|null} The tag parts, or null when the segment is not tag=value.
+ */
+function splitTag(segment) {
+  const equals = segment.indexOf("=");
+  if (equals <= 0) {
+    return null;
+  }
+  return {
+    name: segment.slice(0, equals).trim(),
+    value: segment.slice(equals + 1).trim(),
+  };
+}
+
+function carriesVersionTag(record) {
+  for (const segment of tagSegments(record)) {
+    const tag = splitTag(segment);
+    if (tag === null) {
       continue;
     }
-    const tagName = segment.slice(0, equals).trim();
-    const tagValue = segment.slice(equals + 1).trim();
-    if (tagName.toLowerCase() === VERSION_TAG && tagValue === VERSION_VALUE) {
+    if (tag.name.toLowerCase() === VERSION_TAG && tag.value === VERSION_VALUE) {
       return true;
     }
   }
@@ -604,20 +795,15 @@ function carriesVersionTag(record) {
  * @returns {boolean} True when the record begins with the version tag.
  */
 function isDmarcRecord(record) {
-  for (const part of record.split(";")) {
-    const segment = part.trim();
-    if (segment.length === 0) {
-      continue;
-    }
-    const equals = segment.indexOf("=");
-    if (equals <= 0) {
-      return false;
-    }
-    const name = segment.slice(0, equals).trim();
-    const value = segment.slice(equals + 1).trim();
-    return name.toLowerCase() === VERSION_TAG && value === VERSION_VALUE;
+  const segments = tagSegments(record);
+  if (segments.length === 0) {
+    return false;
   }
-  return false;
+  const tag = splitTag(segments[0]);
+  if (tag === null) {
+    return false;
+  }
+  return tag.name.toLowerCase() === VERSION_TAG && tag.value === VERSION_VALUE;
 }
 
 /**
