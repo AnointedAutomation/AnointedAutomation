@@ -5,15 +5,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { assertReadmeSecondLineIsJesusIsKing } from "../../scripts/readmeAssertions.mjs";
 
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-const lines = readme.split("\n");
 
 // Proves the README keeps the repository rule that every README states "Jesus is King" on its second line, so the
 // package page carries the same witness as every other kit in AnointedAutomation.
 test("readme_secondLine_isJesusIsKing", () => {
-  assert.equal(lines[1].trim(), "Jesus is King ✝️");
+  assertReadmeSecondLineIsJesusIsKing(readme);
 });
 
 // Proves every relative link in the README points at a file that exists, so a reader never follows a dead link; the

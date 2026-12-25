@@ -66,6 +66,16 @@ async function listPages() {
     .sort();
 }
 
+/** Runs one async check over every fixture page, reading its html, after asserting the page count. */
+async function eachPage(check) {
+  const pages = await listPages();
+  assert.equal(pages.length, PAGE_COUNT);
+  for (const name of pages) {
+    const html = await readText(new URL(`pages/${name}.html`, FIXTURE_ROOT));
+    await check(name, html);
+  }
+}
+
 async function listRuleFolders() {
   const entries = await readdir(new URL("rules/", FIXTURE_ROOT), { withFileTypes: true });
   return entries
@@ -232,15 +242,11 @@ test("RuleFail_MatchesExpected", async () => {
  * the JSON shape shows up as a named fixture difference instead of a silent report change.
  */
 test("Page_MatchesGolden", async () => {
-  const pages = await listPages();
-  assert.equal(pages.length, PAGE_COUNT);
-
-  for (const name of pages) {
-    const html = await readText(new URL(`pages/${name}.html`, FIXTURE_ROOT));
+  await eachPage(async (name, html) => {
     const actual = pageResult(name, html);
     const expected = (await readText(new URL(`pages/${name}.expected.json`, FIXTURE_ROOT))).replaceAll("\r\n", "\n");
     assert.equal(actual, expected, `The golden of '${name}' is out of date.`);
-  }
+  });
 });
 
 /**
@@ -333,12 +339,8 @@ test("Coverage_ListsEveryWcag22AandAACriterion", async () => {
  * test `Page_MatchesGolden` checks byte for byte. One file, two readers, one answer.
  */
 test("parity: page outputs equal .NET goldens", async () => {
-  const pages = await listPages();
-  assert.equal(pages.length, PAGE_COUNT);
-
-  for (const name of pages) {
-    const html = await readText(new URL(`pages/${name}.html`, FIXTURE_ROOT));
+  await eachPage(async (name, html) => {
     const expected = (await readText(new URL(`pages/${name}.expected.json`, FIXTURE_ROOT))).replaceAll("\r\n", "\n");
     assert.equal(pageResult(name, html), expected, `The stacks disagree on '${name}'.`);
-  }
+  });
 });
