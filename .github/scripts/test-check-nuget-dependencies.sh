@@ -158,6 +158,41 @@ else
   echo "ok: selected subset detects missing dep"
 fi
 
+# Held back: our own IsPackable=false project is a missing dependency.
+mkdir -p "$work/dotnet/AnointedAutomation.Secret"
+printf '<Project><PropertyGroup><IsPackable>false</IsPackable></PropertyGroup></Project>' > "$work/dotnet/AnointedAutomation.Secret/AnointedAutomation.Secret.csproj"
+mkdir -p "$work/held"
+make_nupkg "$work/held/AnointedAutomation.V.1.0.1.nupkg" "AnointedAutomation.V" "1.0.1" '<dependency id="AnointedAutomation.Secret" version="1.0.0" />'
+make_nupkg "$work/held/AnointedAutomation.W.1.0.0.nupkg" "AnointedAutomation.W" "1.0.0" '<dependency id="AnointedAutomation.V" version="1.0.1" />'
+make_nupkg "$work/held/AnointedAutomation.L.3.0.5.nupkg" "AnointedAutomation.L" "3.0.5" ""
+make_nupkg "$work/held/AnointedAutomation.D.1.0.0.nupkg" "AnointedAutomation.D" "1.0.0" '<dependency id="AnointedAutomation.Missing" version="1.0.0" />'
+
+# expect_selected NAME WANT_RC NEEDLE SELECTED_IN WANT_SELECTED_AFTER
+expect_selected() {
+  local name="$1" want="$2" needle="$3" input="$4" after="$5"
+  local out rc=0 got
+  printf '%b' "$input" > "$work/sel.txt"
+  out="$("$work/.github/scripts/check-nuget-dependencies.sh" --dir "$work/held" --selected "$work/sel.txt" 2>&1)" || rc=$?
+  got="$(cat "$work/sel.txt")"
+  if [ "$rc" -ne "$want" ] || { [ -n "$needle" ] && ! grep -qF -- "$needle" <<<"$out"; } || { [ "$want" = "0" ] && [ "$got" != "$(printf '%b' "$after")" ]; }; then
+    echo "FAIL: $name (exit $rc, wanted $want, selected after: '$got')"
+    echo "$out" | sed 's/^/    /'
+    failures=$((failures + 1))
+  else
+    echo "ok: $name"
+  fi
+}
+
+expect_selected "held back alone, the rest is kept" 0 "::warning::holding back AnointedAutomation.V.1.0.1.nupkg" \
+  'anointedautomation.v.1.0.1.nupkg\nanointedautomation.l.3.0.5.nupkg\n' 'anointedautomation.l.3.0.5.nupkg'
+expect_selected "held back with a dependent" 0 "::warning::holding back AnointedAutomation.W.1.0.0.nupkg" \
+  'anointedautomation.v.1.0.1.nupkg\nanointedautomation.w.1.0.0.nupkg\nanointedautomation.l.3.0.5.nupkg\n' 'anointedautomation.l.3.0.5.nupkg'
+expect_selected "everything held back leaves an empty list" 0 "holding back" \
+  'anointedautomation.v.1.0.1.nupkg\n' ''
+expect_selected "an unknown missing dependency still fails" 1 "not published on NuGet.org" \
+  'anointedautomation.v.1.0.1.nupkg\nanointedautomation.d.1.0.0.nupkg\n' ''
+expect_selected "an empty list passes" 0 "nothing to verify" '' ''
+
 if [ "$failures" -ne 0 ]; then
   exit 1
 fi

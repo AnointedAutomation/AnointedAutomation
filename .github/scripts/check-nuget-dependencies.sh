@@ -7,10 +7,15 @@
 #   --dir DIR       directory containing .nupkg files (default: ./nupkgs)
 #   --selected FILE file with one lowercase nupkg filename per line; only those packages are checked
 #   nupkg ...       explicit .nupkg paths (overrides --dir/--selected)
+# A package whose missing dependency is one of our own IsPackable=false projects is held back: it and
+# every checked package that depends on it are dropped from the --selected file with a ::warning, and
+# the rest is published. Any other missing dependency fails the release.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXTRACTOR="$SCRIPT_DIR/extract-nuspec.js"
+# Our own projects live here; one marked <IsPackable>false</IsPackable> is never published on purpose.
+DOTNET_DIR="$SCRIPT_DIR/../../dotnet"
 
 dir="./nupkgs"
 selected=""
@@ -213,11 +218,30 @@ for f in "${files[@]}"; do
   BATCH_VERSIONS["$(lower "$pid")"]="${BATCH_VERSIONS["$(lower "$pid")"]:-} $pver"
 done
 
+# Returns 0 if $1 (a package id) is one of our own projects marked IsPackable=false.
+is_unpackable_project() {
+  local idl csproj name
+  idl="$(lower "$1")"
+  [ -d "$DOTNET_DIR" ] || return 1
+  while IFS= read -r csproj; do
+    name="$(lower "$(basename "$csproj" .csproj)")"
+    if [ "$name" = "$idl" ] && grep -qiE '<IsPackable>[[:space:]]*false[[:space:]]*</IsPackable>' "$csproj"; then
+      return 0
+    fi
+  done < <(find "$DOTNET_DIR" -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*')
+  return 1
+}
+
 # Check dependencies.
 fail=0
+declare -A HELD=()      # nupkg path -> reason it is held back
+declare -A PKG_IDL=()   # nupkg path -> lowercase package id
+declare -A DEP_IDLS=()  # nupkg path -> space-separated lowercase AnointedAutomation.* dependency ids
 for f in "${files[@]}"; do
   nuspec="${NUSPECS[$f]}"
   pkg_id=$(printf '%s' "$nuspec" | grep -oP '<id>\K[^<]+' | head -n1)
+  PKG_IDL["$f"]="$(lower "$pkg_id")"
+  DEP_IDLS["$f"]=""
   # Extract dependency id/version pairs from any <dependency .../> element.
   # Handles both attribute orders.
   deps=$(printf '%s' "$nuspec" | grep -oP '<dependency\b[^>]*/>' || true)
@@ -230,6 +254,7 @@ for f in "${files[@]}"; do
       *) continue ;;
     esac
     dep_idl="$(lower "$dep_id")"
+    DEP_IDLS["$f"]="${DEP_IDLS[$f]} $dep_idl"
     parse_dep_version "$dep_ver"
     # Determine if satisfied by the same push batch. A bare or ranged version is a lower bound:
     # any version in the batch at or above it satisfies the dependency.
@@ -254,6 +279,8 @@ for f in "${files[@]}"; do
       else
         echo "  $pkg_id -> $dep_id ${dep_ver:-*} : resolvable on NuGet.org"
       fi
+    elif is_unpackable_project "$dep_id"; then
+      HELD["$f"]="it depends on $dep_id, which is IsPackable=false and never published"
     else
       if [ "$DEP_BARE" = "1" ]; then
         echo "::error::${pkg_id} depends on ${dep_id} ${dep_ver}, which is not published on NuGet.org (${LAST_CURL_DETAIL})" >&2
@@ -269,4 +296,36 @@ if [ "$fail" -ne 0 ]; then
   echo "::error::release blocked: one or more AnointedAutomation.* dependencies are not published on NuGet.org" >&2
   exit 1
 fi
-echo "All AnointedAutomation.* dependencies resolve on NuGet.org or in this push batch."
+
+# Hold back every package that depends, directly or through the batch, on a held-back package.
+changed=1
+while [ "$changed" = "1" ]; do
+  changed=0
+  for f in "${files[@]}"; do
+    [ -n "${HELD[$f]:-}" ] && continue
+    for g in "${!HELD[@]}"; do
+      case " ${DEP_IDLS[$f]} " in
+        *" ${PKG_IDL[$g]} "*) HELD["$f"]="it depends on ${PKG_IDL[$g]}, which is held back"; changed=1; break ;;
+      esac
+    done
+  done
+done
+
+if [ ${#HELD[@]} -gt 0 ]; then
+  for f in "${!HELD[@]}"; do
+    echo "::warning::holding back $(basename "$f"): ${HELD[$f]}"
+  done
+  if [ -n "$selected" ]; then
+    kept="$(mktemp)"
+    while IFS= read -r name; do
+      [ -z "$name" ] && continue
+      drop=0
+      for f in "${!HELD[@]}"; do
+        if [ "$(lower "$(basename "$f")")" = "$name" ]; then drop=1; break; fi
+      done
+      [ "$drop" = "0" ] && printf '%s\n' "$name" >> "$kept"
+    done < "$selected"
+    mv "$kept" "$selected"
+  fi
+fi
+echo "All AnointedAutomation.* dependencies of the packages left to publish resolve on NuGet.org or in this push batch."
