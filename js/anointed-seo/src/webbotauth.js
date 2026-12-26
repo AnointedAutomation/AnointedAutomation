@@ -124,11 +124,35 @@ function readHeader(headers, name) {
 /* Parsing                                                                                                    */
 /* ---------------------------------------------------------------------------------------------------------- */
 
-function splitTopLevel(value) {
+/** Splits a value into items, tracking quote state to avoid splitting inside quoted strings. */
+function splitOnDelimiter(value, predicate) {
   const items = [];
   let start = 0;
   let inQuote = false;
+  for (let i = 0; i < value.length; i++) {
+    const current = value[i];
+    if (current === "\\" && inQuote) {
+      i++;
+      continue;
+    }
+    if (current === '"') {
+      inQuote = !inQuote;
+      continue;
+    }
+    if (!inQuote && predicate(current)) {
+      items.push(value.slice(start, i));
+      start = i + 1;
+    }
+  }
+  items.push(value.slice(start));
+  return items;
+}
+
+function splitTopLevel(value) {
+  const items = [];
+  let start = 0;
   let depth = 0;
+  let inQuote = false;
   for (let i = 0; i < value.length; i++) {
     const current = value[i];
     if (current === "\\" && inQuote) {
@@ -160,49 +184,11 @@ function splitTopLevel(value) {
 }
 
 function splitParameters(value) {
-  const items = [];
-  let start = 0;
-  let inQuote = false;
-  for (let i = 0; i < value.length; i++) {
-    const current = value[i];
-    if (current === "\\" && inQuote) {
-      i++;
-      continue;
-    }
-    if (current === '"') {
-      inQuote = !inQuote;
-      continue;
-    }
-    if (!inQuote && current === ";") {
-      items.push(value.slice(start, i));
-      start = i + 1;
-    }
-  }
-  items.push(value.slice(start));
-  return items;
+  return splitOnDelimiter(value, (current) => current === ";");
 }
 
 function splitInnerList(inner) {
-  const items = [];
-  let start = 0;
-  let inQuote = false;
-  for (let i = 0; i < inner.length; i++) {
-    const current = inner[i];
-    if (current === "\\" && inQuote) {
-      i++;
-      continue;
-    }
-    if (current === '"') {
-      inQuote = !inQuote;
-      continue;
-    }
-    if (!inQuote && (current === " " || current === "\t")) {
-      items.push(inner.slice(start, i));
-      start = i + 1;
-    }
-  }
-  items.push(inner.slice(start));
-  return items;
+  return splitOnDelimiter(inner, (current) => current === " " || current === "\t");
 }
 
 function findClosingQuote(value) {
@@ -297,6 +283,45 @@ export function componentName(component) {
   return (semicolon < 0 ? value : value.slice(0, semicolon)).trim();
 }
 
+/** Parses one Signature-Input item into a WebBotAuthSignatureInput. */
+function parseSignatureInputItem(rawValue) {
+  const equals = rawValue.indexOf("=");
+  if (equals <= 0) {
+    throw new Error("Signature-Input item has no label.");
+  }
+  const label = rawValue.slice(0, equals).trim();
+  const value = rawValue.slice(equals + 1).trim();
+  if (label === "" || value === "" || value[0] !== "(") {
+    throw new Error(`Signature-Input item '${label}' has no inner list.`);
+  }
+  const close = findClosingParenthesis(value);
+  if (close < 0) {
+    throw new Error(`Signature-Input item '${label}' has an unterminated inner list.`);
+  }
+  const components = parseSignatureComponents(value.slice(1, close));
+  if (components.length === 0) {
+    throw new Error(`Signature-Input item '${label}' covers no components.`);
+  }
+  return new WebBotAuthSignatureInput(label, components, parseParameters(value.slice(close + 1)), value);
+}
+
+/** Parses the inner components of a Signature-Input item, verifying each is a quoted string. */
+function parseSignatureComponents(inner) {
+  const components = [];
+  for (const component of splitInnerList(inner)) {
+    const trimmed = component.trim();
+    if (trimmed === "") {
+      continue;
+    }
+    const closeQuote = trimmed[0] === '"' ? findClosingQuote(trimmed) : -1;
+    if (closeQuote < 1 || (closeQuote + 1 < trimmed.length && trimmed[closeQuote + 1] !== ";")) {
+      throw new Error(`Signature-Input component '${trimmed}' is not a quoted string.`);
+    }
+    components.push(trimmed);
+  }
+  return components;
+}
+
 /** Parses Signature-Input into its labelled signatures. */
 export function parseSignatureInput(header) {
   if (!header || header.trim() === "") {
@@ -304,36 +329,7 @@ export function parseSignatureInput(header) {
   }
   const inputs = [];
   for (const item of splitTopLevel(header)) {
-    const equals = item.indexOf("=");
-    if (equals <= 0) {
-      throw new Error("Signature-Input item has no label.");
-    }
-    const label = item.slice(0, equals).trim();
-    const value = item.slice(equals + 1).trim();
-    if (label === "" || value === "" || value[0] !== "(") {
-      throw new Error(`Signature-Input item '${label}' has no inner list.`);
-    }
-    const close = findClosingParenthesis(value);
-    if (close < 0) {
-      throw new Error(`Signature-Input item '${label}' has an unterminated inner list.`);
-    }
-    const components = [];
-    for (const component of splitInnerList(value.slice(1, close))) {
-      const trimmed = component.trim();
-      if (trimmed === "") {
-        continue;
-      }
-      const closeQuote = trimmed[0] === '"' ? findClosingQuote(trimmed) : -1;
-      if (closeQuote < 1 || (closeQuote + 1 < trimmed.length && trimmed[closeQuote + 1] !== ";")) {
-        throw new Error(`Signature-Input component '${trimmed}' is not a quoted string.`);
-      }
-      // Keep the identifier exactly as written: the signature base must reproduce it byte for byte.
-      components.push(trimmed);
-    }
-    if (components.length === 0) {
-      throw new Error(`Signature-Input item '${label}' covers no components.`);
-    }
-    inputs.push(new WebBotAuthSignatureInput(label, components, parseParameters(value.slice(close + 1)), value));
+    inputs.push(parseSignatureInputItem(item));
   }
   if (inputs.length === 0) {
     throw new Error("Signature-Input names no signature.");
@@ -401,7 +397,7 @@ export function buildSignatureBase(request, input) {
     const name = componentName(component);
     let value;
     if (name.startsWith("@")) {
-      value = derivedComponent(request, target, name);
+      value = derivedComponentValue(request, target, name);
     } else {
       value = headerField(request, name);
     }
@@ -411,7 +407,8 @@ export function buildSignatureBase(request, input) {
   return encoder.encode(lines.join("\n"));
 }
 
-function derivedComponent(request, target, name) {
+/** Determines the value of a derived component from the request and target URI. */
+function derivedComponentValue(request, target, name) {
   switch (name.toLowerCase()) {
     case "@authority":
       return target.host.toLowerCase();
@@ -425,16 +422,20 @@ function derivedComponent(request, target, name) {
       return target.search || "?";
     case "@scheme":
       return target.protocol.replace(":", "");
-    case "@signature-agent": {
-      const agent = request.header("Signature-Agent");
-      if (agent === undefined) {
-        throw new Error("@signature-agent is covered but Signature-Agent is absent.");
-      }
-      return String(agent).trim();
-    }
+    case "@signature-agent":
+      return derivedComponentAgent(request);
     default:
       throw new Error(`Unsupported derived component ${name}.`);
   }
+}
+
+/** Reads Signature-Agent (a structured-field string or a bare URL) as an origin. */
+function derivedComponentAgent(request) {
+  const agent = request.header("Signature-Agent");
+  if (agent === undefined) {
+    throw new Error("@signature-agent is covered but Signature-Agent is absent.");
+  }
+  return String(agent).trim();
 }
 
 function headerField(request, name) {

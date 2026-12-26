@@ -341,7 +341,25 @@ export class RobotsPolicy {
     for (const comment of this.comments) {
       lines.push(`# ${comment}\n`);
     }
-    for (const group of this.groups) {
+    this.renderGroups(lines, this.groups);
+    this.renderSitemaps(lines, this.sitemaps);
+    const signals = this.contentSignalLine();
+    if (signals !== "") {
+      if (lines.length > 0) {
+        lines.push("\n");
+      }
+      lines.push(`User-agent: *\n${signals}`);
+    }
+    return lines.join("");
+  }
+
+  /**
+   * Renders user-agent groups: comments, Allow/Disallow rules and Crawl-delay.
+   * @param {string[]} lines
+   * @param {{userAgents: string[], allows: string[], disallows: string[], crawlDelay: number|null}} groups
+   */
+  renderGroups(lines, groups) {
+    for (const group of groups) {
       if (lines.length > 0) {
         lines.push("\n");
       }
@@ -358,20 +376,20 @@ export class RobotsPolicy {
         lines.push(`Crawl-delay: ${group.crawlDelay}\n`);
       }
     }
-    for (const sitemap of this.sitemaps) {
+  }
+
+  /**
+   * Renders Sitemap lines.
+   * @param {string[]} lines
+   * @param {string[]} sitemaps
+   */
+  renderSitemaps(lines, sitemaps) {
+    for (const sitemap of sitemaps) {
       if (lines.length > 0) {
         lines.push("\n");
       }
       lines.push(`Sitemap: ${sitemap}\n`);
     }
-    const signals = this.contentSignalLine();
-    if (signals !== "") {
-      if (lines.length > 0) {
-        lines.push("\n");
-      }
-      lines.push(`User-agent: *\n${signals}`);
-    }
-    return lines.join("");
   }
 
   contentSignalLine() {
