@@ -516,12 +516,19 @@ namespace AnointedAutomation.Voice.Tests
             using ChatTestClient sender = await ConnectAsync("alice", "device-a");
             ChatStatus last = ChatStatus.Unknown;
 
-            // Act
+            // Act: write all 21 sends before reading any result, so the burst does not wait on round trips.
             for (int index = 0; index < 21; index++)
             {
                 byte[] messageId = new byte[16];
                 messageId[0] = (byte)index;
-                last = await SendAsync(sender, messageId, new[] { "device-b" }, new byte[] { 1 });
+                await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, Commitment(0x55), new[] { "device-b" }, new byte[] { 1 }), Timeout);
+            }
+
+            for (int index = 0; index < 21; index++)
+            {
+                ChatFrame frame = await sender.ReceiveAsync(Timeout);
+                Assert.Equal(ChatFrameType.SendResult, frame.Type);
+                last = (ChatStatus)frame.Payload[16];
             }
 
             // Assert
