@@ -60,21 +60,11 @@ export class RedirectRule {
    * @param {number} [statusCode] 301 or 308.
    */
   constructor(from, to, statusCode = RedirectStatus.MovedPermanently) {
-    if (typeof from !== "string" || from.trim() === "" || !from.startsWith("/")) {
-      throw new TypeError("A source must be a path starting with '/'.");
-    }
-    if (typeof to !== "string" || to.trim() === "") {
-      throw new TypeError("A target is required.");
-    }
-    if (to.startsWith("\\") || /^[/\\]{2}/.test(to)) {
-      throw new TypeError("A target must not start with a double slash or a backslash.");
-    }
-    if (statusCode !== RedirectStatus.MovedPermanently && statusCode !== RedirectStatus.PermanentRedirect) {
-      throw new TypeError("Only 301 and 308 are permanent redirects.");
-    }
-    if (from === to) {
-      throw new TypeError("A redirect cannot point at itself.");
-    }
+    validateRedirectFrom(from);
+    validateRedirectTo(to);
+    validateRedirectStatus(statusCode);
+    validateRedirectNotSelfReferential(from, to);
+
     this.from = from;
     this.to = to;
     this.statusCode = statusCode;
@@ -82,6 +72,33 @@ export class RedirectRule {
 
   get isWildcard() {
     return this.from.endsWith("/*");
+  }
+}
+
+function validateRedirectFrom(from) {
+  if (typeof from !== "string" || from.trim() === "" || !from.startsWith("/")) {
+    throw new TypeError("A source must be a path starting with '/'.");
+  }
+}
+
+function validateRedirectTo(to) {
+  if (typeof to !== "string" || to.trim() === "") {
+    throw new TypeError("A target is required.");
+  }
+  if (to.startsWith("\\") || /^[/\\]{2}/.test(to)) {
+    throw new TypeError("A target must not start with a double slash or a backslash.");
+  }
+}
+
+function validateRedirectStatus(statusCode) {
+  if (statusCode !== RedirectStatus.MovedPermanently && statusCode !== RedirectStatus.PermanentRedirect) {
+    throw new TypeError("Only 301 and 308 are permanent redirects.");
+  }
+}
+
+function validateRedirectNotSelfReferential(from, to) {
+  if (from === to) {
+    throw new TypeError("A redirect cannot point at itself.");
   }
 }
 
@@ -330,20 +347,34 @@ export function canonicalizePath(path, options) {
   }
   const rules = { ...CANONICAL_DEFAULTS, ...(options || {}) };
   let working = path.trim();
+  working = stripFragment(working, rules);
+  const { working: cleanedWorking, query } = extractQuery(working);
+  working = normalizePathSegment(cleanedWorking, rules);
+  const normalized = canonicalQuery(query ? `?${query}` : "", rules);
+  return normalized ? `${working}?${normalized}` : working;
+}
+
+function stripFragment(working, rules) {
   if (rules.stripFragment) {
     const hash = working.indexOf("#");
     if (hash >= 0) {
       working = working.slice(0, hash);
     }
   }
+  return working;
+}
 
+function extractQuery(working) {
   let query = null;
   const question = working.indexOf("?");
   if (question >= 0) {
     query = working.slice(question + 1);
     working = working.slice(0, question);
   }
+  return { working, query };
+}
 
+function normalizePathSegment(working, rules) {
   let firstPathCharacter = 0;
   while (firstPathCharacter < working.length && (working[firstPathCharacter] === "/" || working[firstPathCharacter] === "\\")) {
     firstPathCharacter += 1;
@@ -361,9 +392,7 @@ export function canonicalizePath(path, options) {
       working = "/";
     }
   }
-
-  const normalized = canonicalQuery(query ? `?${query}` : "", rules);
-  return normalized ? `${working}?${normalized}` : working;
+  return working;
 }
 
 /**
@@ -375,30 +404,35 @@ export function canonicalizePath(path, options) {
 export function createExpressRedirectHandler(table, options = {}) {
   const engine = new RedirectEngine(table, options.origin);
   return function redirectHandler(req, res, next) {
-    const method = String(req.method || "GET").toUpperCase();
-    if (method !== "GET" && method !== "HEAD") {
+    if (!isGetOrHead(req)) {
       next();
       return;
     }
     const requested = req.originalUrl || req.url || "/";
     const result = engine.evaluate(requested);
     if (result.applies && !result.loop) {
-      res.redirect(result.statusCode, result.location);
+      resRedirect(result.statusCode, result.location, res);
       return;
     }
     if (result.loop) {
       next();
       return;
     }
-    if (options.enforceCanonical) {
-      const canonical = canonicalizePath(requested, options.canonical);
-      if (canonical !== requested) {
-        res.redirect(301, canonical);
-        return;
-      }
+    if (options.enforceCanonical && canonicalizePath(requested, options.canonical) !== requested) {
+      resRedirect(301, canonicalizePath(requested, options.canonical), res);
+      return;
     }
     next();
   };
+}
+
+function isGetOrHead(req) {
+  const method = String(req.method || "GET").toUpperCase();
+  return method === "GET" || method === "HEAD";
+}
+
+function resRedirect(statusCode, location, res) {
+  res.redirect(statusCode, location);
 }
 
 /**
@@ -450,18 +484,13 @@ function canonicalQuery(query, rules) {
   if (!query) {
     return null;
   }
-  const trimmed = query.startsWith("?") ? query.slice(1) : query;
+  let trimmed = query.startsWith("?") ? query.slice(1) : query;
   if (trimmed === "") {
     return null;
   }
   const kept = [];
   for (const pair of trimmed.split("&")) {
-    if (pair === "") {
-      continue;
-    }
-    const equals = pair.indexOf("=");
-    const name = equals < 0 ? pair : pair.slice(0, equals);
-    if (rules.removeTrackingParameters && isTrackingParameter(name) && !isKept(name, rules)) {
+    if (!shouldKeepPair(pair, rules)) {
       continue;
     }
     kept.push(pair);
@@ -473,6 +502,18 @@ function canonicalQuery(query, rules) {
     kept.sort();
   }
   return kept.join("&");
+}
+
+function shouldKeepPair(pair, rules) {
+  if (pair === "") {
+    return false;
+  }
+  const equals = pair.indexOf("=");
+  const name = equals < 0 ? pair : pair.slice(0, equals);
+  if (rules.removeTrackingParameters && isTrackingParameter(name) && !isKept(name, rules)) {
+    return false;
+  }
+  return true;
 }
 
 function isKept(name, rules) {
