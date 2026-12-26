@@ -119,9 +119,37 @@ review table. The draft is not the approved statement: a person must confirm eve
 exclusion, add the documents code cannot see and record who approved it. The CLI writes it with `--soa <file>`, which
 needs `--framework iso27001`.
 
+### In-process runner and tool contract
+
+`AuditRunner.Run(request, cancellationToken)` is the one typed entry point for any application or agent; the CLI uses
+the same dispatch (`AuditRunner.AuditFramework`). It is static: it reads files under the checkout only, never builds or
+runs project code, makes no network request and calls no model.
+
+```csharp
+AuditRequest request = new AuditRequest { Profile = AuditProfiles.Soc2, RootPath = "/path/to/checkout", maxFiles = 50000 };
+request.ExcludePatterns.Add("samples/");
+AuditResult result = AuditRunner.Run(request, cancellationToken);
+string json = AuditContract.Serialize(result);          // validated first, contract version AuditContract.Version
+AuditFindingPage page = result.Page(null, 100);         // findings, stable order, cursor tied to result.RunId
+```
+
+- `AuditProfiles.List()` gives the stable profile ids (`soc2`, `iso27001`, `hipaa`, `gdpr`, `appstore-apple`,
+  `appstore-google`), their aliases and the artifacts each can return; `AuditProfiles.TryResolve` accepts either.
+- `AuditResult.outcome` keeps the cases apart: `Passed`, `ControlsFailed`, `NeedsHumanEvidence` (nothing failed, but
+  documents are still owed), `Incomplete` (file limit, unreadable checkout or a collector that threw; never a pass),
+  `Canceled` and `InvalidRequest`. Only the first three carry controls. A transport reports its own failures.
+- The result holds the run id, tool and rule-set versions, profile, framework, `Scope` (excluded, oversized and
+  unreadable files), counts by status, control summaries with their human-evidence checklists, `NewFailingControls`
+  when `BaselineFailingControls` was given, and the disclaimer.
+- Findings travel as pages of `AuditFinding` (rule id, project relative path, line, severity, message, remediation),
+  sorted by control, rule, path, line and message; no evidence lines or source text, and a path that is absolute or
+  leaves the checkout fails validation. `includeArtifacts` adds the full run JSON, SARIF, the ISO Statement of
+  Applicability or the store draft; it is off by default because those carry evidence lines.
+- Results report readiness only, never certification, legal advice or approval.
+
 ### CLI and pull request gate
 
-The CLI in `dotnet/AnointedAutomation.Compliance.Cli` runs the same auditors:
+The CLI in `dotnet/AnointedAutomation.Compliance.Cli` runs the same auditors through `AuditRunner`:
 
 ```bash
 dotnet run --project dotnet/AnointedAutomation.Compliance.Cli --configuration Release -- \
