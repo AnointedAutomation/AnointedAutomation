@@ -110,11 +110,14 @@ namespace AnointedAutomation.Compliance
                     status = ControlStatus.Fail
                 };
 
+                // The remediation and path never carry the exception's own message, which can hold rooted paths; the
+                // AuditRunner contract shows only these fields to a caller.
                 failed.Findings.Add(new Finding
                 {
                     RuleId = CollectorFailedRuleId,
                     Message = ex.Message,
-                    FilePath = string.Empty,
+                    Remediation = AuditRunner.DescribeFailure(ex),
+                    FilePath = AuditRunner.FailurePath(ex),
                     line = 0,
                     severity = FindingSeverity.Critical
                 });

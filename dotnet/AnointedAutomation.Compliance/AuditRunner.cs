@@ -16,6 +16,11 @@ namespace AnointedAutomation.Compliance
     public static class AuditRunner
     {
         /// <summary>
+        /// The fixed message a caller sees for a collector that threw; the exception's own message stays in the log.
+        /// </summary>
+        public const string CollectorFailedMessage = "The collector did not complete.";
+
+        /// <summary>
         /// The tool version every run reports.
         /// </summary>
         public const string ToolVersion = "1.0.0";
@@ -114,6 +119,82 @@ namespace AnointedAutomation.Compliance
             return result;
         }
 
+        /// <summary>
+        /// A fixed description of a failure: the exception type and, when known, the project relative path. Never the
+        /// exception's own message, which can hold rooted paths.
+        /// </summary>
+        /// <param name="ex">The exception.</param>
+        /// <returns>The description.</returns>
+        internal static string DescribeFailure(Exception ex)
+        {
+            string path = FailurePath(ex);
+            return "Exception type: " + ex.GetType().Name + (path.Length > 0 ? ", file: " + path : string.Empty) + ". The tool log holds the full error.";
+        }
+
+        /// <summary>
+        /// The project relative path a failure is about, or empty when it is not known.
+        /// </summary>
+        /// <param name="ex">The exception.</param>
+        /// <returns>The relative path, or empty.</returns>
+        internal static string FailurePath(Exception ex)
+        {
+            UnreadableFileException? unreadable = ex as UnreadableFileException;
+            if (unreadable == null)
+            {
+                return string.Empty;
+            }
+
+            string path = unreadable.RelativePath.Replace('\\', '/');
+            return AuditContract.IsProjectRelative(path) ? path : string.Empty;
+        }
+
+        /// <summary>
+        /// Copies a finished run into the result: scope, counts, control summaries, sorted findings and new failures.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="run">The finished run.</param>
+        /// <param name="request">The request, for its baseline.</param>
+        internal static void Project(AuditResult result, ComplianceRun run, AuditRequest request)
+        {
+            result.Scope = run.Scope;
+            foreach (ControlStatus status in Enum.GetValues<ControlStatus>())
+            {
+                if (status != ControlStatus.Unknown)
+                {
+                    result.Counts[status.ToString()] = run.CountWithStatus(status);
+                }
+            }
+
+            foreach (ControlResult control in run.Controls)
+            {
+                result.Controls.Add(new AuditControlSummary
+                {
+                    ControlId = control.ControlId,
+                    Title = control.Title,
+                    status = control.status,
+                    findingCount = control.Findings.Count,
+                    HumanEvidenceChecklist = new List<string>(control.HumanEvidenceChecklist)
+                });
+                foreach (Finding finding in control.Findings)
+                {
+                    bool collectorFailed = string.Equals(finding.RuleId, CollectorRunner.CollectorFailedRuleId, StringComparison.Ordinal);
+                    result.Findings.Add(new AuditFinding
+                    {
+                        ControlId = control.ControlId,
+                        RuleId = finding.RuleId,
+                        FilePath = finding.FilePath.Replace('\\', '/'),
+                        line = finding.line,
+                        severity = finding.severity,
+                        Message = collectorFailed ? CollectorFailedMessage : finding.Message,
+                        Remediation = finding.Remediation
+                    });
+                }
+            }
+
+            result.Findings.Sort(CompareFindings);
+            result.NewFailingControls = NewFailures(run, request.BaselineFailingControls);
+        }
+
         private static void AddArtifacts(AuditResult result, AuditProfileInfo profile, ComplianceRun run, AppStoreReadiness? stores)
         {
             result.Artifacts["json"] = ComplianceJson.Serialize(run);
@@ -203,58 +284,18 @@ namespace AnointedAutomation.Compliance
         private static AuditResult Incomplete(AuditResult result, AuditProfileInfo profile, Exception ex)
         {
             LogMessage.Error("AuditRunner.Run: audit " + result.RunId + " (" + profile.Id + ") did not complete.", ex);
-            return Refuse(result, AuditOutcome.Incomplete, "The audit did not complete: " + ex.Message);
+            return Refuse(result, AuditOutcome.Incomplete, "The audit did not complete. " + DescribeFailure(ex));
         }
 
-        private static void Project(AuditResult result, ComplianceRun run, AuditRequest request)
+        private static List<string>? NewFailures(ComplianceRun run, List<string>? baseline)
         {
-            result.Scope = run.Scope;
-            foreach (ControlStatus status in Enum.GetValues<ControlStatus>())
+            if (baseline == null)
             {
-                if (status != ControlStatus.Unknown)
-                {
-                    result.Counts[status.ToString()] = run.CountWithStatus(status);
-                }
+                return null;
             }
 
-            foreach (ControlResult control in run.Controls)
-            {
-                result.Controls.Add(new AuditControlSummary
-                {
-                    ControlId = control.ControlId,
-                    Title = control.Title,
-                    status = control.status,
-                    findingCount = control.Findings.Count,
-                    HumanEvidenceChecklist = new List<string>(control.HumanEvidenceChecklist)
-                });
-                foreach (Finding finding in control.Findings)
-                {
-                    result.Findings.Add(new AuditFinding
-                    {
-                        ControlId = control.ControlId,
-                        RuleId = finding.RuleId,
-                        FilePath = finding.FilePath.Replace('\\', '/'),
-                        line = finding.line,
-                        severity = finding.severity,
-                        Message = finding.Message,
-                        Remediation = finding.Remediation
-                    });
-                }
-            }
-
-            result.Findings.Sort(CompareFindings);
-            if (request.BaselineFailingControls != null)
-            {
-                HashSet<string> known = new HashSet<string>(request.BaselineFailingControls, StringComparer.Ordinal);
-                result.NewFailingControls = new List<string>();
-                foreach (ControlResult control in run.Controls)
-                {
-                    if (control.status == ControlStatus.Fail && !known.Contains(control.ControlId))
-                    {
-                        result.NewFailingControls.Add(control.ControlId);
-                    }
-                }
-            }
+            HashSet<string> known = new HashSet<string>(baseline, StringComparer.Ordinal);
+            return run.Controls.FindAll(control => control.status == ControlStatus.Fail && !known.Contains(control.ControlId)).ConvertAll(control => control.ControlId);
         }
 
         private static AuditResult Refuse(AuditResult result, AuditOutcome outcome, string? error)
@@ -315,7 +356,7 @@ namespace AnointedAutomation.Compliance
             catch (ArgumentException ex)
             {
                 LogMessage.Warning("AuditRunner.Run: an exclude glob was rejected.", ex);
-                error = "An exclude glob is not valid: " + ex.Message;
+                error = "An exclude glob is not valid (" + ex.GetType().Name + ").";
                 return false;
             }
             return true;

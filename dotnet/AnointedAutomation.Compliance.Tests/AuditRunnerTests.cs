@@ -112,6 +112,40 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A collector that fails on a file inside the checkout, and one whose error names rooted paths outside it,
+        /// serialize with the type name and the relative path only, never a rooted path in either form.
+        /// </summary>
+        [Fact]
+        public void Project_CollectorFailures_CarryNoRootedPath()
+        {
+            using AuditTempRoot root = new AuditTempRoot();
+            CollectorContext context = new CollectorContext(root.Path);
+            ComplianceRun run = CollectorRunner.Run(
+                ComplianceFramework.Soc2,
+                AuditRunner.ToolVersion,
+                context,
+                new IComplianceCollector[]
+                {
+                    new FailingCollector("AA-INSIDE", new UnreadableFileException("src/Inside.cs")),
+                    new FailingCollector("AA-OUTSIDE", new IOException("Denied: C:\\Users\\me\\secret.txt and /etc/shadow under " + root.Path))
+                });
+            AuditResult result = new AuditResult { RunId = "run-test", outcome = AuditOutcome.Incomplete, Error = "x" };
+
+            AuditRunner.Project(result, run, new AuditRequest());
+            string text = AuditContract.Serialize(result) + AuditContract.Serialize(result.Page(null, AuditContract.MaxPageSize));
+
+            Assert.DoesNotContain("C:\\", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("C:\\\\", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("/etc/shadow", text, StringComparison.Ordinal);
+            Assert.DoesNotContain(root.Path, text, StringComparison.Ordinal);
+            AuditFinding inside = Assert.Single(result.Findings, f => string.Equals(f.ControlId, "AA-INSIDE", StringComparison.Ordinal));
+            Assert.Equal("src/Inside.cs", inside.FilePath);
+            Assert.Contains("UnreadableFileException", inside.Remediation, StringComparison.Ordinal);
+            Assert.Equal(AuditRunner.CollectorFailedMessage, inside.Message);
+            Assert.Contains(result.Findings, f => f.Remediation.Contains("IOException", StringComparison.Ordinal) && f.FilePath.Length == 0);
+        }
+
+        /// <summary>
         /// A canceled token stops the scan and the result is Canceled with no controls.
         /// </summary>
         [Fact]
@@ -190,6 +224,7 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(AuditOutcome.Incomplete, result.outcome);
             Assert.Empty(result.Controls);
             Assert.NotNull(result.Error);
+            Assert.DoesNotContain(request.RootPath, AuditContract.Serialize(result), StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -280,6 +315,24 @@ namespace AnointedAutomation.Compliance.Tests
         private static AuditRequest Request(string profile, string fixture)
         {
             return new AuditRequest { Profile = profile, RootPath = Fixture(fixture) };
+        }
+
+        private sealed class FailingCollector : IComplianceCollector
+        {
+            private readonly Exception error;
+
+            public FailingCollector(string controlId, Exception error)
+            {
+                ControlId = controlId;
+                this.error = error;
+            }
+
+            public string ControlId { get; }
+
+            public ControlResult Collect(CollectorContext context)
+            {
+                throw error;
+            }
         }
     }
 }
