@@ -29,6 +29,8 @@ if printf '%s' "$url" | grep -q 'index.json$'; then
     anointedautomation.rangemissing) echo '{"versions":["1.0.0"]}' ;;
     anointedautomation.exclusivepass) echo '{"versions":["1.2.0"]}' ;;
     anointedautomation.exclusivefail) echo '{"versions":["1.0.0"]}' ;;
+    anointedautomation.prebelow) echo '{"versions":["1.0.0-beta"]}' ;;
+    anointedautomation.preabove) echo '{"versions":["1.0.1-beta"]}' ;;
     *) echo '{"versions":[]}' ;;
   esac
 else
@@ -95,6 +97,26 @@ mkdir -p "$work/batchfloor"
 make_nupkg "$work/batchfloor/AnointedAutomation.FloorB.1.0.1.nupkg" "AnointedAutomation.FloorB" "1.0.1" ""
 make_nupkg "$work/batchfloor/AnointedAutomation.FloorA.2.0.0.nupkg" "AnointedAutomation.FloorA" "2.0.0" '<dependency id="AnointedAutomation.FloorB" version="1.0.0" />'
 
+# prerelease of the bound is lower than the bound: 1.0.0-beta does not satisfy >= 1.0.0
+mkdir -p "$work/prebelow"
+make_nupkg "$work/prebelow/AnointedAutomation.J.1.0.0.nupkg" "AnointedAutomation.J" "1.0.0" '<dependency id="AnointedAutomation.PreBelow" version="1.0.0" />'
+
+# prerelease of a newer version is above the bound: 1.0.1-beta satisfies >= 1.0.0
+mkdir -p "$work/preabove"
+make_nupkg "$work/preabove/AnointedAutomation.K.1.0.0.nupkg" "AnointedAutomation.K" "1.0.0" '<dependency id="AnointedAutomation.PreAbove" version="1.0.0" />'
+
+# same rules in the push batch
+mkdir -p "$work/batchprebelow"
+make_nupkg "$work/batchprebelow/AnointedAutomation.PbB.1.0.0-beta.nupkg" "AnointedAutomation.PbB" "1.0.0-beta" ""
+make_nupkg "$work/batchprebelow/AnointedAutomation.PbA.1.0.0.nupkg" "AnointedAutomation.PbA" "1.0.0" '<dependency id="AnointedAutomation.PbB" version="1.0.0" />'
+mkdir -p "$work/batchpreabove"
+make_nupkg "$work/batchpreabove/AnointedAutomation.PaB.1.0.1-beta.nupkg" "AnointedAutomation.PaB" "1.0.1-beta" ""
+make_nupkg "$work/batchpreabove/AnointedAutomation.PaA.1.0.0.nupkg" "AnointedAutomation.PaA" "1.0.0" '<dependency id="AnointedAutomation.PaB" version="1.0.0" />'
+
+# unreadable nupkg: the extractor's error text reaches the log
+mkdir -p "$work/broken"
+printf 'not a zip' > "$work/broken/AnointedAutomation.Broken.1.0.0.nupkg"
+
 failures=0
 expect() {
   local name="$1" want="$2" needle="$3" dir="$4"
@@ -118,6 +140,11 @@ expect "bare version resolves to newer published" 0 "published on NuGet.org" "$w
 expect "exclusive lower bound passes with newer version" 0 "resolvable on NuGet.org" "$work/exclusivepass"
 expect "exclusive lower bound fails on the bound itself" 1 "not resolvable on NuGet.org" "$work/exclusivefail"
 expect "bare version satisfied by newer in-batch version" 0 "satisfied by same push batch" "$work/batchfloor"
+expect "prerelease of the bound does not satisfy it (NuGet)" 1 "not published on NuGet.org" "$work/prebelow"
+expect "prerelease of a newer version satisfies the bound (NuGet)" 0 "published on NuGet.org" "$work/preabove"
+expect "prerelease of the bound does not satisfy it (batch)" 1 "" "$work/batchprebelow"
+expect "prerelease of a newer version satisfies the bound (batch)" 0 "satisfied by same push batch" "$work/batchpreabove"
+expect "extractor error text is logged" 1 "could not read nuspec from $work/broken/AnointedAutomation.Broken.1.0.0.nupkg: " "$work/broken"
 
 # selected subset: only the dependent, not its in-batch dependency -> must resolve via nuget (missing -> fail)
 printf 'anointedautomation.a.1.0.0.nupkg\n' > "$work/selected.txt"

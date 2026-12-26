@@ -61,6 +61,57 @@ fi
 # Helpers for version handling.
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
+# Prints -1, 0 or 1 comparing versions $1 and $2 by SemVer 2.0 precedence (NuGet rules: up to four
+# numeric parts, case-insensitive prerelease labels, build metadata ignored). A prerelease is lower
+# than its release, so 1.0.0-beta < 1.0.0 < 1.0.1-beta.
+semver_cmp() {
+  local a b ac bc ap bp i x y
+  a="$(lower "${1%%+*}")"; b="$(lower "${2%%+*}")"
+  ac="${a%%-*}"; bc="${b%%-*}"
+  ap=""; bp=""
+  [[ "$a" == *-* ]] && ap="${a#*-}"
+  [[ "$b" == *-* ]] && bp="${b#*-}"
+  local -a an bn
+  IFS=. read -r -a an <<< "$ac"
+  IFS=. read -r -a bn <<< "$bc"
+  for i in 0 1 2 3; do
+    x="${an[$i]:-0}"; y="${bn[$i]:-0}"
+    x=$((10#$x)); y=$((10#$y))
+    if [ "$x" -lt "$y" ]; then echo -1; return; fi
+    if [ "$x" -gt "$y" ]; then echo 1; return; fi
+  done
+  if [ -z "$ap" ] && [ -z "$bp" ]; then echo 0; return; fi
+  if [ -z "$ap" ]; then echo 1; return; fi
+  if [ -z "$bp" ]; then echo -1; return; fi
+  local -a al bl
+  IFS=. read -r -a al <<< "$ap"
+  IFS=. read -r -a bl <<< "$bp"
+  i=0
+  while :; do
+    if [ "$i" -ge "${#al[@]}" ] && [ "$i" -ge "${#bl[@]}" ]; then echo 0; return; fi
+    if [ "$i" -ge "${#al[@]}" ]; then echo -1; return; fi
+    if [ "$i" -ge "${#bl[@]}" ]; then echo 1; return; fi
+    x="${al[$i]}"; y="${bl[$i]}"
+    if [[ "$x" =~ ^[0-9]+$ ]] && [[ "$y" =~ ^[0-9]+$ ]]; then
+      x=$((10#$x)); y=$((10#$y))
+      if [ "$x" -lt "$y" ]; then echo -1; return; fi
+      if [ "$x" -gt "$y" ]; then echo 1; return; fi
+    elif [[ "$x" =~ ^[0-9]+$ ]]; then echo -1; return
+    elif [[ "$y" =~ ^[0-9]+$ ]]; then echo 1; return
+    elif [[ "$x" < "$y" ]]; then echo -1; return
+    elif [[ "$x" > "$y" ]]; then echo 1; return
+    fi
+    i=$((i + 1))
+  done
+}
+
+# Returns 0 if version $1 satisfies lower bound $2; $3 = 1 makes the bound exclusive.
+version_satisfies() {
+  local c
+  c="$(semver_cmp "$1" "$2")"
+  if [ "$3" = "1" ]; then [ "$c" = "1" ]; else [ "$c" != "-1" ]; fi
+}
+
 # Filled by the NuGet lookups with the HTTP status or curl failure that explains a missing dependency.
 LAST_CURL_DETAIL=""
 
@@ -105,18 +156,8 @@ nuget_range_satisfied() {
   # Check if any available version satisfies the lower bound.
   local v
   for v in $avail; do
-    local last
-    last=$(printf '%s\n%s\n' "$lower_bound" "$v" | sort -V | tail -n 1)
-    if [ "$exclusive" = "1" ]; then
-      # Strictly greater than the lower bound.
-      if [ "$last" = "$v" ] && [ "$(lower "$v")" != "$(lower "$lower_bound")" ]; then
-        return 0
-      fi
-    else
-      # Greater than or equal to the lower bound.
-      if [ "$last" = "$v" ]; then
-        return 0
-      fi
+    if version_satisfies "$v" "$lower_bound" "$exclusive"; then
+      return 0
     fi
   done
   LAST_CURL_DETAIL="no published version satisfies $lower_bound${status:+ (HTTP $status)}"
@@ -155,9 +196,16 @@ parse_dep_version() {
 
 # Build batch index: "id_lower|version_lower" for every package in this push.
 declare -A BATCH_VERSIONS=()  # id_lower -> space-separated versions
+declare -A NUSPECS=()         # nupkg path -> nuspec xml, read once
 for f in "${files[@]}"; do
-  nuspec=$(node "$EXTRACTOR" "$f" 2>/dev/null || true)
-  [ -z "$nuspec" ] && { echo "::error::could not read nuspec from $f" >&2; exit 1; }
+  err_file="$(mktemp)"
+  if ! nuspec=$(node "$EXTRACTOR" "$f" 2>"$err_file") || [ -z "$nuspec" ]; then
+    echo "::error::could not read nuspec from $f: $(cat "$err_file")" >&2
+    rm -f "$err_file"
+    exit 1
+  fi
+  rm -f "$err_file"
+  NUSPECS["$f"]="$nuspec"
   pid=$(printf '%s' "$nuspec" | grep -oP '<id>\K[^<]+' | head -n1)
   pver=$(printf '%s' "$nuspec" | grep -oP '<version>\K[^<]+' | head -n1)
   [ -z "$pid" ] && { echo "::error::no package id in nuspec of $f" >&2; exit 1; }
@@ -168,7 +216,7 @@ done
 # Check dependencies.
 fail=0
 for f in "${files[@]}"; do
-  nuspec=$(node "$EXTRACTOR" "$f" 2>/dev/null || true)
+  nuspec="${NUSPECS[$f]}"
   pkg_id=$(printf '%s' "$nuspec" | grep -oP '<id>\K[^<]+' | head -n1)
   # Extract dependency id/version pairs from any <dependency .../> element.
   # Handles both attribute orders.
@@ -191,12 +239,7 @@ for f in "${files[@]}"; do
         if [ -z "$DEP_LOWER" ]; then
           batch_ok=1; break
         fi
-        last=$(printf '%s\n%s\n' "$DEP_LOWER" "$bv" | sort -V | tail -n 1)
-        if [ "$DEP_EXCLUSIVE" = "1" ]; then
-          if [ "$last" = "$bv" ] && [ "$(lower "$bv")" != "$(lower "$DEP_LOWER")" ]; then batch_ok=1; break; fi
-        else
-          if [ "$last" = "$bv" ]; then batch_ok=1; break; fi
-        fi
+        if version_satisfies "$bv" "$DEP_LOWER" "$DEP_EXCLUSIVE"; then batch_ok=1; break; fi
       done
     fi
     if [ "$batch_ok" = "1" ]; then
