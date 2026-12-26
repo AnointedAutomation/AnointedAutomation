@@ -23,12 +23,19 @@ namespace AnointedAutomation.Algorithms
             Inputs = attribute.Inputs;
             Output = attribute.Output;
             Example = attribute.Example;
+            inProcessOnly = attribute.inProcessOnly;
             Method = method;
             Parameters = parameters;
         }
 
         /// <summary>Gets one worked example.</summary>
         public string Example { get; }
+
+        /// <summary>
+        /// Gets whether the algorithm runs only inside a .NET process (its types cannot cross a command line), so a
+        /// command-line tool must not list or run it.
+        /// </summary>
+        public bool inProcessOnly { get; }
 
         /// <summary>Gets the parameters, with their types and limits, in plain words.</summary>
         public string Inputs { get; }

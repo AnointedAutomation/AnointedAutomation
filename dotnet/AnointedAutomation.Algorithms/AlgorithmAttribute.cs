@@ -37,6 +37,14 @@ namespace AnointedAutomation.Algorithms
         /// <summary>Gets one worked example.</summary>
         public string Example { get; }
 
+        /// <summary>
+        /// Gets or sets whether the algorithm runs only inside a .NET process, because its parameters or result (an
+        /// interface, a callback, a task) cannot cross a command line. The catalog lists such an algorithm with
+        /// <see cref="AlgorithmInfo.inProcessOnly"/> set and skips its command-line type check; command-line tools must
+        /// not offer it. Off unless the attribute names it, so a shell type mistake is still refused.
+        /// </summary>
+        public bool inProcessOnly { get; set; }
+
         /// <summary>Gets the parameters, with their types and limits, in plain words.</summary>
         public string Inputs { get; }
 
