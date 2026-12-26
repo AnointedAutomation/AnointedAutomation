@@ -3,6 +3,8 @@
 // Edited by Takeria Thompson
 using System;
 using AnointedAutomation.Objects.Account;
+using MongoDB.Bson;
+using MongoDB.Bson.IO;
 using MongoDB.Bson.Serialization;
 using Xunit;
 
@@ -15,6 +17,27 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class BsonClassMapRegistrarTests
     {
+        [Fact]
+        public void IPInfo_TimeOnline_SerializesAsInt64Seconds()
+        {
+            // The IPInfo class map stores timeOnline as a BSON int64 of whole seconds.
+            // Arrange
+            BsonClassMapRegistrar.RegisterClassMaps();
+            IPInfo ipInfo = new IPInfo
+            {
+                IpAddress = "1.2.3.4",
+                timeOnline = TimeSpan.FromSeconds(3723),
+            };
+
+            // Act
+            BsonDocument document = ipInfo.ToBsonDocument();
+
+            // Assert
+            BsonValue timeOnline = document["timeOnline"];
+            Assert.Equal(BsonType.Int64, timeOnline.BsonType);
+            Assert.Equal(3723L, timeOnline.AsInt64);
+        }
+
         [Fact]
         public void RegisterClassMaps_CanBeCalledMultipleTimes_WithoutException()
         {
@@ -126,6 +149,47 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             // Assert
             Assert.True(BsonClassMap.IsClassMapRegistered(typeof(AnotherDerivedUser)));
             Assert.NotNull(BsonClassMap.LookupClassMap(typeof(AnotherDerivedUser)).GetMemberMap(nameof(AnotherDerivedUser.AnotherProperty)));
+        }
+
+        [Fact]
+        public void User_TimeOnline_ReadsLegacyString()
+        {
+            // Legacy timeOnline values written as "hh:mm:ss" strings still deserialize to whole seconds.
+            // Arrange
+            BsonClassMapRegistrar.RegisterClassMaps();
+            BsonDocument document = new BsonDocument { { "timeOnline", "01:02:03" } };
+
+            // Act
+            User user;
+            using (BsonDocumentReader reader = new BsonDocumentReader(document))
+            {
+                user = BsonSerializer.Deserialize<User>(reader);
+            }
+
+            // Assert - 01:02:03 is 3723 seconds
+            Assert.Equal(TimeSpan.FromSeconds(3723), user.timeOnline);
+        }
+
+        [Fact]
+        public void User_TimeOnline_SerializesAsInt64Seconds()
+        {
+            // The User class map stores timeOnline as a BSON int64 of whole seconds.
+            // Arrange
+            BsonClassMapRegistrar.RegisterClassMaps();
+            User user = new User
+            {
+                UserId = "u1",
+                Email = "a@x.com",
+                timeOnline = TimeSpan.FromSeconds(3723),
+            };
+
+            // Act
+            BsonDocument document = user.ToBsonDocument();
+
+            // Assert
+            BsonValue timeOnline = document["timeOnline"];
+            Assert.Equal(BsonType.Int64, timeOnline.BsonType);
+            Assert.Equal(3723L, timeOnline.AsInt64);
         }
 
         /// <summary>
