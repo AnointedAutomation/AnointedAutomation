@@ -141,6 +141,27 @@ The relay never references `AesGcm256`, `X25519`, `MessageEnvelope`, `ChannelCry
 
 Envelopes are opaque, but the relay necessarily sees metadata: the authenticated sender, the recipient device ids, message sizes, send times and how often a device sends. It stores the sender commitment and its own stamp with each queued message, and a report releases the message and franking key to the owner. Treat the metadata as visible to the hosting operator and keep the message bodies encrypted end to end.
 
+### Chat client
+
+`ChatClient` speaks the relay protocol for apps. It carries sealed envelopes only: it never decrypts and never logs message bytes, keys or tokens.
+
+```csharp
+await using ChatClient client = new ChatClient("chat.example.org", 7443, null, TimeSpan.FromSeconds(10));
+client.MessageDelivered += (sender, args) => store.Save(args.Message);
+client.Disconnected += (sender, args) => ScheduleReconnect(args.Reason);
+await client.ConnectAsync(relayToken, cancellationToken);
+ChatStatus published = await client.PublishBundleAsync(bundle, cancellationToken);
+ChatFetchResult peer = await client.FetchBundleAsync("bob", cancellationToken);
+ChatStatus sent = await client.SendAsync(messageId, commitment, new[] { "device-b" }, envelope, cancellationToken);
+await client.AckAsync(deliveredMessageId, cancellationToken);
+```
+
+- Subscribe to `MessageDelivered` before `ConnectAsync`: queued messages arrive right after `HelloOk`. Handlers run on the read loop, so keep them short.
+- The third constructor argument is the certificate check, for pinning or tests; null uses the system trust store. The check is never skipped, and a refused certificate throws `AuthenticationException`.
+- Every call takes a `CancellationToken` and has the request timeout (`TimeoutException`). A refused token throws `ChatClientException` with `Reason == VoiceCloseReason.AuthFailed`.
+- A lost or closed connection ends every waiting call with `ChatClientException` and raises `Disconnected` once. There is no automatic reconnect: create a new client.
+- `PingAsync` waits for the matching pong; `ReportAsync` reports a delivered message with its franking key and disclosed bytes.
+
 ## Nullable reference types (0.2.0)
 
 Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Voice/CHANGELOG.md).

@@ -23,21 +23,15 @@ namespace AnointedAutomation.Voice.Tests
             byte[] signedPrekey = Fill((byte)(seedByte + 1), 32);
             byte[] signature = new byte[Ed25519.SignatureLength];
             Ed25519.Sign(seed, signedPrekey, signature);
-
-            List<byte> payload = new List<byte>();
-            ChatCodec.WriteBytes(payload, identity);
-            ChatCodec.WriteUInt32(payload, 11);
-            ChatCodec.WriteUInt32(payload, 12);
-            ChatCodec.WriteBytes(payload, signedPrekey);
-            ChatCodec.WriteBytes(payload, signature);
-            ChatCodec.WriteUInt16(payload, (ushort)prekeys);
+            List<uint> ids = new List<uint>(prekeys);
+            List<byte[]> keys = new List<byte[]>(prekeys);
             for (int index = 0; index < prekeys; index++)
             {
-                ChatCodec.WriteUInt32(payload, (uint)(index + 1));
-                ChatCodec.WriteBytes(payload, Fill((byte)(index + 40), 32));
+                ids.Add((uint)(index + 1));
+                keys.Add(Fill((byte)(index + 40), 32));
             }
 
-            return payload.ToArray();
+            return ChatCodec.WriteBundle(new ChatBundle(identity, 11, 12, signedPrekey, signature, ids, keys));
         }
 
         internal static X509Certificate2 CreateCertificate()
@@ -81,40 +75,9 @@ namespace AnointedAutomation.Voice.Tests
         /// <summary>Parses a bundle result into its status and devices.</summary>
         internal static (ChatStatus Status, IReadOnlyList<ChatDeviceBundle> Devices) ParseBundleResult(byte[] payload)
         {
-            ChatStatus status = (ChatStatus)payload[0];
-            int count = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(1, 2));
-            int offset = 3;
-            List<ChatDeviceBundle> devices = new List<ChatDeviceBundle>(count);
-            for (int index = 0; index < count; index++)
+            if (!ChatCodec.TryReadBundleResult(payload, out ChatStatus status, out IReadOnlyList<ChatDeviceBundle> devices))
             {
-                if (!ChatCodec.TryReadString(payload, ref offset, out string? deviceId) || deviceId == null)
-                {
-                    throw new InvalidOperationException("Bundle result has no device id.");
-                }
-
-                byte[] identity = payload.AsSpan(offset, 32).ToArray();
-                offset += 32;
-                uint registrationId = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(payload.AsSpan(offset, 4));
-                offset += 4;
-                uint signedPrekeyId = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(payload.AsSpan(offset, 4));
-                offset += 4;
-                byte[] signedPrekey = payload.AsSpan(offset, 32).ToArray();
-                offset += 32;
-                byte[] signature = payload.AsSpan(offset, 64).ToArray();
-                offset += 64;
-                bool hasOtp = payload[offset] != 0;
-                offset++;
-                uint? otpId = null;
-                byte[]? otpPublic = null;
-                if (hasOtp)
-                {
-                    otpId = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(payload.AsSpan(offset, 4));
-                    offset += 4;
-                    otpPublic = payload.AsSpan(offset, 32).ToArray();
-                    offset += 32;
-                }
-
-                devices.Add(new ChatDeviceBundle(deviceId, identity, registrationId, new ChatSignedPrekey(signedPrekeyId, signedPrekey, signature), otpId, otpPublic));
+                throw new InvalidOperationException("Bundle result is malformed.");
             }
 
             return (status, devices);
@@ -123,27 +86,12 @@ namespace AnointedAutomation.Voice.Tests
         /// <summary>Parses a deliver payload into the queued message it carries.</summary>
         internal static ChatQueuedMessage ParseDeliver(byte[] payload)
         {
-            int offset = 0;
-            byte[] messageId = payload.AsSpan(offset, 16).ToArray();
-            offset += 16;
-            if (!ChatCodec.TryReadString(payload, ref offset, out string? senderUserId) || senderUserId == null)
+            if (!ChatCodec.TryReadDeliver(payload, out ChatQueuedMessage? message) || message == null)
             {
-                throw new InvalidOperationException("Deliver payload has no sender user id.");
+                throw new InvalidOperationException("Deliver payload is malformed.");
             }
 
-            if (!ChatCodec.TryReadString(payload, ref offset, out string? senderDeviceId) || senderDeviceId == null)
-            {
-                throw new InvalidOperationException("Deliver payload has no sender device id.");
-            }
-
-            long serverTimeMs = System.Buffers.Binary.BinaryPrimitives.ReadInt64BigEndian(payload.AsSpan(offset, 8));
-            offset += 8;
-            byte[] commitment = payload.AsSpan(offset, 32).ToArray();
-            offset += 32;
-            byte[] stamp = payload.AsSpan(offset, 32).ToArray();
-            offset += 32;
-            byte[] envelope = payload.AsSpan(offset).ToArray();
-            return new ChatQueuedMessage(messageId, senderUserId, senderDeviceId, serverTimeMs, commitment, stamp, envelope);
+            return message;
         }
 
         internal static RemoteCertificateValidationCallback Pin(X509Certificate2 certificate)
@@ -160,31 +108,12 @@ namespace AnointedAutomation.Voice.Tests
 
         internal static byte[] ReportPayload(ChatReport report)
         {
-            List<byte> payload = new List<byte>();
-            ChatCodec.WriteBytes(payload, report.MessageId.Span);
-            ChatCodec.WriteString(payload, report.SenderUserId);
-            ChatCodec.WriteString(payload, report.SenderDeviceId);
-            ChatCodec.WriteInt64(payload, report.ServerTimeMs);
-            ChatCodec.WriteBytes(payload, report.Commitment.Span);
-            ChatCodec.WriteBytes(payload, report.Stamp.Span);
-            ChatCodec.WriteBytes(payload, report.FrankingKey.Span);
-            ChatCodec.WriteBytes(payload, report.Message.Span);
-            return payload.ToArray();
+            return ChatCodec.WriteReport(new ChatMessageOrigin(report.SenderUserId, report.SenderDeviceId, report.MessageId.ToArray(), report.ServerTimeMs), report.Commitment.Span, report.Stamp.Span, report.FrankingKey.Span, report.Message.Span);
         }
 
         internal static byte[] SendPayload(byte[] messageId, byte[] commitment, string[] recipients, byte[] envelope)
         {
-            List<byte> payload = new List<byte>();
-            ChatCodec.WriteBytes(payload, messageId);
-            ChatCodec.WriteBytes(payload, commitment);
-            payload.Add((byte)recipients.Length);
-            foreach (string recipient in recipients)
-            {
-                ChatCodec.WriteString(payload, recipient);
-            }
-
-            ChatCodec.WriteBytes(payload, envelope);
-            return payload.ToArray();
+            return ChatCodec.WriteSend(messageId, commitment, recipients, envelope);
         }
     }
 }

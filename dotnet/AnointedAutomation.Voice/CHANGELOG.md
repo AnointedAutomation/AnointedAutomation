@@ -1,5 +1,12 @@
 # Changelog: AnointedAutomation.Voice
 
+## 1.1.0 (unreleased)
+
+Chat client. Additive.
+
+- `ChatClient`: connects to `ChatRelayServer` over TLS and sends Hello, PublishBundle, FetchBundle, Send, Ack, Ping and Report, with the `MessageDelivered` and `Disconnected` events. Every call takes a `CancellationToken` and has a timeout; a lost connection ends every waiting call with `ChatClientException` and raises `Disconnected` once. No automatic reconnect. The certificate check is passed in and never skipped.
+- New public types: `ChatClientException`, `ChatDeliveredEventArgs`, `ChatDisconnectedEventArgs`, `ChatFetchResult`. `ChatCodec` stays internal.
+
 ## 1.0.0 (unreleased)
 
 Breaking API changes require recompilation. The serialized fields and chat frame layout are unchanged.
