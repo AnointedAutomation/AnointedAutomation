@@ -18,8 +18,9 @@ namespace AnointedAutomation.Algorithms.Verification
         /// </summary>
         /// <param name="finding">The finding to test. Its prediction is already locked.</param>
         /// <param name="cancellationToken">Cancels the test. Must be honored: the run waits for every started test to
-        /// end before it throws on cancellation, and throwing <see cref="System.OperationCanceledException"/> from here
-        /// cancels the whole run.</param>
+        /// end before it throws on cancellation. An <see cref="System.OperationCanceledException"/> thrown here ends the run
+        /// only when the token is cancelled; otherwise (for example an HttpClient timeout) it is an error of this one
+        /// refutation: the finding is untestable and the others go on.</param>
         /// <returns>The verdict and the reasoning behind it.</returns>
         Task<RefutationResult> RefuteAsync(TFinding finding, CancellationToken cancellationToken);
     }

@@ -29,7 +29,10 @@ namespace AnointedAutomation.Algorithms.Verification
         /// consumer logs it. The finding is then untestable.</param>
         /// <param name="cancellationToken">Cancels the run. Each refuter is given a token linked to it and must honor
         /// that token: on cancellation the run stops starting refutations, waits for the running ones to end, then
-        /// throws, and no <paramref name="onRefuterError"/> call happens after it has ended.</param>
+        /// throws, and no <paramref name="onRefuterError"/> call happens after it has ended. An
+        /// <see cref="OperationCanceledException"/> ends the run only when that token is cancelled; otherwise (for
+        /// example an HttpClient timeout) it is an error of that one refuter: <paramref name="onRefuterError"/> is
+        /// called, that finding is untestable and the others go on.</param>
         /// <returns>The findings split by verdict, each list in input order.</returns>
         /// <exception cref="ArgumentNullException">An argument or a finding is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxConcurrency"/> is below 1 or
@@ -320,7 +323,7 @@ namespace AnointedAutomation.Algorithms.Verification
                     RefutationResult? answer = await refuter.RefuteAsync(finding, linked.Token).ConfigureAwait(false);
                     results[index] = Judge(finding, answer, maxAuxiliaryRescues);
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (linked.IsCancellationRequested)
                 {
                     throw;
                 }

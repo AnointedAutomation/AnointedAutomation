@@ -331,6 +331,34 @@ namespace AnointedAutomation.Algorithms.Tests.Verification
             Assert.Single(result.Survivors);
         }
 
+        /// <summary>
+        /// Proves that a TaskCanceledException from a refuter when nobody cancelled the run (an HttpClient timeout) makes
+        /// only that finding untestable, reported to onRefuterError, while the rest finish.
+        /// </summary>
+        [Fact]
+        public async Task RunAsync_RefuterTimesOutWithoutCancellation_FindingIsUntestable()
+        {
+            Finding slow = Make("slow");
+            StubRefuter refuter = new StubRefuter(f =>
+            {
+                if (ReferenceEquals(f, slow))
+                {
+                    throw new TaskCanceledException("timeout");
+                }
+
+                return new RefutationResult(RefutationVerdict.Survived, "held", null);
+            });
+            List<Finding> reported = new List<Finding>();
+
+            FindThenRefuteResult<Finding> result = await FindThenRefute.RunAsync(
+                new List<Finding> { Make("a"), slow, Make("b") }, refuter, 2, 0, (f, e) => reported.Add(f), CancellationToken.None);
+
+            Assert.Equal(new[] { "slow" }, Claims(result.Untestable));
+            Assert.Equal(new[] { "a", "b" }, Claims(result.Survivors));
+            Assert.Single(reported);
+            Assert.Same(slow, reported[0]);
+        }
+
         /// <summary>Proves statistical findings with different alphas in one run are refused.</summary>
         [Fact]
         public async Task RunAsync_StatisticalFindingsMixedAlpha_Throws()
