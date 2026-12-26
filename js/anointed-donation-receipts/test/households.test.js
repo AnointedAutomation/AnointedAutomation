@@ -31,6 +31,10 @@ function options(overrides = {}) {
   });
 }
 
+function resolvePair(left, right, overrides = {}) {
+  return HouseholdResolver.resolve([donor(left), donor(right)], options(overrides));
+}
+
 /**
  * Proves two donors that share an email form one household, with the shared-email finding staff must review and a
  * subject that names the household.
@@ -57,12 +61,10 @@ test("resolve shared email one household with finding", () => {
  * donor.
  */
 test("resolve plus tag on matches", () => {
-  const result = HouseholdResolver.resolve(
-    [
-      donor({ id: "donor-a", emails: ["a@example.com"] }),
-      donor({ id: "donor-b", emails: ["a+x@example.com"] }),
-    ],
-    options({ mergeBySharedEmail: EMAIL_MERGE_ON, stripPlusTag: true }),
+  const result = resolvePair(
+    { id: "donor-a", emails: ["a@example.com"] },
+    { id: "donor-b", emails: ["a+x@example.com"] },
+    { mergeBySharedEmail: EMAIL_MERGE_ON, stripPlusTag: true },
   );
 
   assert.equal(result.households.length, 1);
@@ -74,12 +76,10 @@ test("resolve plus tag on matches", () => {
  * tag is disposable.
  */
 test("resolve plus tag off does not match", () => {
-  const result = HouseholdResolver.resolve(
-    [
-      donor({ id: "donor-a", emails: ["a@example.com"] }),
-      donor({ id: "donor-b", emails: ["a+x@example.com"] }),
-    ],
-    options({ mergeBySharedEmail: EMAIL_MERGE_ON }),
+  const result = resolvePair(
+    { id: "donor-a", emails: ["a@example.com"] },
+    { id: "donor-b", emails: ["a+x@example.com"] },
+    { mergeBySharedEmail: EMAIL_MERGE_ON },
   );
 
   assert.equal(result.households.length, 2);
@@ -91,12 +91,10 @@ test("resolve plus tag off does not match", () => {
  * unrelated people.
  */
 test("resolve group by address off never groups by address", () => {
-  const result = HouseholdResolver.resolve(
-    [
-      donor({ id: "donor-a", familyName: "Example", address: address(), emails: ["a@example.com"] }),
-      donor({ id: "donor-b", familyName: "Example", address: address(), emails: ["b@example.com"] }),
-    ],
-    options({ mergeBySharedEmail: EMAIL_MERGE_ON }),
+  const result = resolvePair(
+    { id: "donor-a", familyName: "Example", address: address(), emails: ["a@example.com"] },
+    { id: "donor-b", familyName: "Example", address: address(), emails: ["b@example.com"] },
+    { mergeBySharedEmail: EMAIL_MERGE_ON },
   );
 
   assert.equal(result.households.length, 2);
@@ -108,12 +106,10 @@ test("resolve group by address off never groups by address", () => {
  * the join is reported as an address join.
  */
 test("resolve group by address on same address same family groups", () => {
-  const result = HouseholdResolver.resolve(
-    [
-      donor({ id: "donor-a", familyName: "Example", address: address(), emails: ["a@example.com"] }),
-      donor({ id: "donor-b", familyName: "Example", address: address(), emails: ["b@example.com"] }),
-    ],
-    options({ groupByAddress: true }),
+  const result = resolvePair(
+    { id: "donor-a", familyName: "Example", address: address(), emails: ["a@example.com"] },
+    { id: "donor-b", familyName: "Example", address: address(), emails: ["b@example.com"] },
+    { groupByAddress: true },
   );
 
   assert.equal(result.households.length, 1);
