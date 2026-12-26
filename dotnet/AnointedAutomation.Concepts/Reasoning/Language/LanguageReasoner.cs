@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Epistemics;
+using AnointedAutomation.Concepts.ScriptureGrounding;
 
 namespace AnointedAutomation.Concepts.Reasoning.Language
 {
@@ -21,6 +22,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
     {
         private readonly TimeProvider clock;
         private readonly ILanguageModel model;
+        private readonly GroundingProfile? profile;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="LanguageReasoner"/> class.
@@ -31,6 +33,19 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         {
             this.model = ReasoningGuard.NotNull(model, nameof(model));
             this.clock = ReasoningGuard.NotNull(clock, nameof(clock));
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="LanguageReasoner"/> class that sends the profile's core prompt
+        /// (rules and creed) ahead of every query.
+        /// </summary>
+        /// <param name="model">The model port; required, there is no default model.</param>
+        /// <param name="clock">Stamps each answer's provenance.</param>
+        /// <param name="profile">The grounding profile.</param>
+        public LanguageReasoner(ILanguageModel model, TimeProvider clock, GroundingProfile profile)
+            : this(model, clock)
+        {
+            this.profile = ReasoningGuard.NotNull(profile, nameof(profile));
         }
 
         /// <summary>
@@ -55,7 +70,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         public async Task<LanguageResult> Interpret(Query query, CancellationToken cancellationToken)
         {
             ReasoningGuard.NotNull(query, nameof(query));
-            ComposedPrompt prompt = PromptComposer.Compose(query);
+            ComposedPrompt prompt = profile == null ? PromptComposer.Compose(query) : PromptComposer.Compose(query, profile);
             string reply = await model.Complete(prompt.Text, cancellationToken).ConfigureAwait(false);
             Interpretation interpretation = InterpretationParser.Parse(reply, prompt.Id, model.Name);
             return new LanguageResult(Build(query, prompt, interpretation), interpretation);

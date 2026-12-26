@@ -1,5 +1,16 @@
 # Changelog: AnointedAutomation.Concepts
 
+## 5.3.0
+Scripture-first grounding and evidence verification (#1903). Additive; existing prompts, prompt ids and public constructors are unchanged.
+
+- New namespace `AnointedAutomation.Concepts.ScriptureGrounding` (folder `Grounding/`; the namespace is not `Grounding` because the public `AnointedAutomation.Concepts.Grounding` class already owns that name).
+- `GroundingRules.All`: the ten grounding rules shipped to a model. `GroundingProfile.Current()`: `Id` (`christian-creed`), `Version`, `CreedJson` (`Creed.ToJson()`), `Rules` and `ContentHash` (lowercase hex SHA-256 of `CreedJson`, a line break and the rules joined by line breaks). `ToPrompt()` is the rules then `Creed.ToPrompt()`; `ToCorePrompt()` leaves out the moral concept and virtue tables.
+- New `PromptComposer.Compose(Query, GroundingProfile)` and `FreeTextPromptComposer.Compose(FreeTextQuestion, GroundingProfile)` put the core prompt ahead of the question. New `LanguageReasoner(model, clock, profile)` and `FreeTextReasoner(model, profile)` constructors send it.
+- Caller-supplied `IScriptureCorpus` (`FindEdition`, `FindVerses`), `CorpusEdition` (code, name, language, license, attribution, source URL, revision) and `CorpusVerse`. No Bible text is bundled.
+- `QuoteVerifier.Verify` returns a `QuoteCheck` with the stored full text and a `QuoteStatus` (`Unknown`, `Verified`, `VerifiedPartial`, `WordingMismatch`, `VerseNotFound`, `EditionUnavailable`). It compares after NFC, whitespace collapse and curly-to-straight quotes only, and never falls back to another edition.
+- `WordVerifier.Verify` keeps an original-language word only when its lemma occurs as a whole word in the cited verse. `GroundedAnswer` wraps a `FreeTextAnswer` with the profile and the checks; its `InterpretationStatus` is always `Unverified`.
+- Comments corrected: a parsed `ScriptureReference` is well formed, not proven to exist.
+
 ## 5.2.0
 Rejected replies no longer put model text into logs or exceptions. `InterpretationRejectedException.Reason` wording changed: it is now built only from the rejection code and a schema field name, never raw values.
 

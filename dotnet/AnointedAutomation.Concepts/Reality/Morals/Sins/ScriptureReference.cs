@@ -8,6 +8,9 @@ namespace AnointedAutomation.Concepts
     /// <summary>
     /// One Bible reference: a book, chapter, and a verse or inclusive verse range. Validated on
     /// construction (known book, chapter within the book, positive verse, ascending range).
+    /// A parsed reference is well formed, not proven to exist: the verse number is not checked
+    /// against the chapter. Check it against a corpus with
+    /// <see cref="ScriptureGrounding.QuoteVerifier"/>.
     /// </summary>
     public readonly struct ScriptureReference : IEquatable<ScriptureReference>
     {
