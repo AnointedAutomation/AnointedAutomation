@@ -7,7 +7,7 @@
     <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138"
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364"
                       PrivateAssets="all" />
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory)dotnet/quality/Compiler.globalconfig" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)dotnet/quality/CodeMetricsConfig.txt" />
