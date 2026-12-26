@@ -1679,6 +1679,7 @@
         "VoiceRoom",
         "BoundedFrameQueue",
         "ChatRelayServer",
+        "ChatDeviceTokens",
         "ChatRelayOptions",
         "ChatMetrics",
         "IChatStore",
