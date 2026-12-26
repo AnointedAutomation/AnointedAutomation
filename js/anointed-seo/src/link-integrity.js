@@ -24,6 +24,82 @@ export function sitemapRoot(xml) {
   return match ? match[1].toLowerCase() : null;
 }
 
+function stripXmlNoise(xml) {
+  return xml
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "")
+    .replace(/<\?[\s\S]*?\?>/g, "")
+    .replace(/<!DOCTYPE[^>]*>/gi, "");
+}
+
+function textOutsideRoot(text, open, stack) {
+  const segment = text.slice(0, open === -1 ? text.length : open);
+  return segment.trim() !== "" && stack.length === 0;
+}
+
+function parseTagName(tag, selfClosing) {
+  const body = selfClosing ? tag.slice(0, -1) : tag;
+  return body.split(/[\s>]/, 1)[0];
+}
+
+function closeTag(stack, tag) {
+  const name = tag.slice(1).trim();
+  if (stack.length === 0 || stack[stack.length - 1] !== name) {
+    return { error: `the closing tag </${name}> has no open tag` };
+  }
+  stack.pop();
+  return { error: null, rootClosed: stack.length === 0 };
+}
+
+function openTag(stack, rootClosed, tag) {
+  const selfClosing = tag.endsWith("/");
+  const name = parseTagName(tag, selfClosing);
+  if (name === "") {
+    return { error: "a tag has no name" };
+  }
+  if (stack.length === 0 && rootClosed) {
+    return { error: "the document has more than one root element" };
+  }
+  if (!selfClosing) {
+    stack.push(name);
+    return { error: null, rootClosed: false };
+  }
+  return { error: null, rootClosed: stack.length === 0 ? true : rootClosed };
+}
+
+function scanXml(text) {
+  const stack = [];
+  let rootClosed = false;
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf("<", index);
+    if (textOutsideRoot(text.slice(index), open === -1 ? -1 : open - index, stack)) {
+      return "text appears outside the root element";
+    }
+    if (open === -1) {
+      break;
+    }
+    const close = text.indexOf(">", open);
+    if (close === -1) {
+      return "a tag is not closed";
+    }
+    const tag = text.slice(open + 1, close).trim();
+    index = close + 1;
+    const result = tag.startsWith("/") ? closeTag(stack, tag) : openTag(stack, rootClosed, tag);
+    if (result.error) {
+      return result.error;
+    }
+    rootClosed = result.rootClosed;
+  }
+  if (stack.length > 0) {
+    return `the element <${stack[stack.length - 1]}> is not closed`;
+  }
+  if (!rootClosed) {
+    return "the document has no root element";
+  }
+  return null;
+}
+
 /**
  * Why a document is not well-formed XML, or null when it is. Comments, CDATA sections, processing instructions and a
  * document type declaration are skipped, so a document is only called invalid when a tag is unclosed, a closing tag
@@ -36,58 +112,7 @@ export function xmlFailure(xml) {
   if (typeof xml !== "string") {
     return "the document has no root element";
   }
-  const text = xml
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "")
-    .replace(/<\?[\s\S]*?\?>/g, "")
-    .replace(/<!DOCTYPE[^>]*>/gi, "");
-  const stack = [];
-  let rootClosed = false;
-  let index = 0;
-  while (index < text.length) {
-    const open = text.indexOf("<", index);
-    if (text.slice(index, open === -1 ? text.length : open).trim() !== "" && stack.length === 0) {
-      return "text appears outside the root element";
-    }
-    if (open === -1) {
-      break;
-    }
-    const close = text.indexOf(">", open);
-    if (close === -1) {
-      return "a tag is not closed";
-    }
-    const tag = text.slice(open + 1, close).trim();
-    index = close + 1;
-    if (tag.startsWith("/")) {
-      const name = tag.slice(1).trim();
-      if (stack.length === 0 || stack[stack.length - 1] !== name) {
-        return `the closing tag </${name}> has no open tag`;
-      }
-      stack.pop();
-      rootClosed = stack.length === 0;
-      continue;
-    }
-    const selfClosing = tag.endsWith("/");
-    const name = (selfClosing ? tag.slice(0, -1) : tag).split(/[\s>]/, 1)[0];
-    if (name === "") {
-      return "a tag has no name";
-    }
-    if (stack.length === 0 && rootClosed) {
-      return "the document has more than one root element";
-    }
-    if (selfClosing) {
-      rootClosed = stack.length === 0;
-    } else {
-      stack.push(name);
-    }
-  }
-  if (stack.length > 0) {
-    return `the element <${stack[stack.length - 1]}> is not closed`;
-  }
-  if (!rootClosed) {
-    return "the document has no root element";
-  }
-  return null;
+  return scanXml(stripXmlNoise(xml));
 }
 
 /**
