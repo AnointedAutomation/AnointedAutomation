@@ -243,69 +243,126 @@ export class SitemapBuilder {
 
     const seen = new Set();
     let newsCount = 0;
-    this.urls.forEach((url) => {
-      const page = url.loc;
-
-      if (!isHttpUrl(url.loc)) {
-        report.add(new SeoFinding("sitemap.url.not_absolute", SeoSeverity.Error, "A loc must be an absolute http or https URL.", page));
-      }
-      if (seen.has(url.loc)) {
-        report.add(new SeoFinding("sitemap.url.duplicate", SeoSeverity.Warning, "The same loc is listed more than once.", page));
-      } else {
-        seen.add(url.loc);
-      }
-      if (typeof url.priority === "number" && (url.priority < 0 || url.priority > 1)) {
-        report.add(new SeoFinding("sitemap.priority.range", SeoSeverity.Error, "Priority must be between 0.0 and 1.0.", page));
-      }
-      if (url.lastModified && url.lastModified.getUTCFullYear() < 1900) {
-        report.add(new SeoFinding("sitemap.lastmod.invalid", SeoSeverity.Error, "lastmod must be a real date.", page));
-      }
-
-      if (url.news) {
-        newsCount += 1;
-        const age = now.getTime() - url.news.publicationDate.getTime();
-        if (age > NEWS_WINDOW_MS) {
-          report.add(new SeoFinding("sitemap.news.stale", SeoSeverity.Warning, "A news entry is older than 48 hours; Google accepts only recent articles in a news sitemap.", page));
-        }
-      }
-
-      for (const image of url.images) {
-        if (!isHttpUrl(image.loc)) {
-          report.add(new SeoFinding("sitemap.image.not_absolute", SeoSeverity.Error, "An image loc must be an absolute http or https URL.", page));
-        }
-        if (image.license && !isHttpUrl(image.license)) {
-          report.add(new SeoFinding("sitemap.image.license", SeoSeverity.Warning, "An image license should be an absolute URL.", page));
-        }
-      }
-
-      for (const video of url.videos) {
-        if (!isHttpUrl(video.thumbnailLoc)) {
-          report.add(new SeoFinding("sitemap.video.thumbnail", SeoSeverity.Error, "A video thumbnail must be an absolute http or https URL.", page));
-        }
-        if (video.durationSeconds !== undefined && (video.durationSeconds < 1 || video.durationSeconds > 28800)) {
-          report.add(new SeoFinding("sitemap.video.duration", SeoSeverity.Error, "Video duration must be between 1 and 28800 seconds.", page));
-        }
-        if (!video.contentLoc && !video.playerLoc) {
-          report.add(new SeoFinding("sitemap.video.source", SeoSeverity.Error, "A video needs a content loc or a player loc.", page));
-        } else if (video.contentLoc && !isHttpUrl(video.contentLoc)) {
-          report.add(new SeoFinding("sitemap.video.content", SeoSeverity.Error, "A video content loc must be an absolute URL.", page));
-        } else if (video.playerLoc && !isHttpUrl(video.playerLoc)) {
-          report.add(new SeoFinding("sitemap.video.player", SeoSeverity.Error, "A video player loc must be an absolute URL.", page));
-        }
-      }
-
-      for (const alternate of url.alternates) {
-        if (!isHttpUrl(alternate.href)) {
-          report.add(new SeoFinding("sitemap.alternate.not_absolute", SeoSeverity.Error, "An alternate href must be an absolute http or https URL.", page));
-        }
-      }
-    });
+    for (const url of this.urls) {
+      newsCount = this.validateUrlUrl(url, now, report, seen, newsCount);
+    }
 
     if (newsCount > NEWS_MAX_URLS) {
       report.add(new SeoFinding("sitemap.news.tooMany", SeoSeverity.Error, `A news sitemap allows at most ${NEWS_MAX_URLS} URLs; this one has ${newsCount}.`));
     }
 
     return report;
+  }
+
+  /**
+   * Validates one sitemap URL entry and reports findings.
+   * @param {SitemapUrl} url
+   * @param {Date} now
+   * @param {SeoReport} report
+   * @param {Set<string>} seen
+   * @param {number} newsCount
+   * @returns {number} updated newsCount
+   */
+  validateUrlUrl(url, now, report, seen, newsCount) {
+    const page = url.loc;
+
+    if (!isHttpUrl(url.loc)) {
+      report.add(new SeoFinding("sitemap.url.not_absolute", SeoSeverity.Error, "A loc must be an absolute http or https URL.", page));
+    }
+    if (seen.has(url.loc)) {
+      report.add(new SeoFinding("sitemap.url.duplicate", SeoSeverity.Warning, "The same loc is listed more than once.", page));
+    } else {
+      seen.add(url.loc);
+    }
+    if (typeof url.priority === "number" && (url.priority < 0 || url.priority > 1)) {
+      report.add(new SeoFinding("sitemap.priority.range", SeoSeverity.Error, "Priority must be between 0.0 and 1.0.", page));
+    }
+    if (url.lastModified && url.lastModified.getUTCFullYear() < 1900) {
+      report.add(new SeoFinding("sitemap.lastmod.invalid", SeoSeverity.Error, "lastmod must be a real date.", page));
+    }
+
+    const urlNewsCount = this.validateNewsUrl(url, now, report, page, newsCount);
+
+    this.validateImages(url, report, page);
+    this.validateVideos(url, report, page);
+    this.validateAlternates(url, report, page);
+
+    return urlNewsCount;
+  }
+
+  /**
+   * Validates news extension for a URL entry.
+   * @param {SitemapUrl} url
+   * @param {Date} now
+   * @param {SeoReport} report
+   * @param {string} page
+   * @param {number} newsCount
+   * @returns {number} updated newsCount
+   */
+  validateNewsUrl(url, now, report, page, newsCount) {
+    if (url.news) {
+      newsCount += 1;
+      const age = now.getTime() - url.news.publicationDate.getTime();
+      if (age > NEWS_WINDOW_MS) {
+        report.add(new SeoFinding("sitemap.news.stale", SeoSeverity.Warning, "A news entry is older than 48 hours; Google accepts only recent articles in a news sitemap.", page));
+      }
+    }
+    return newsCount;
+  }
+
+  /**
+   * Validates images for a URL entry.
+   * @param {SitemapUrl} url
+   * @param {SeoReport} report
+   * @param {string} page
+   */
+  validateImages(url, report, page) {
+    for (const image of url.images) {
+      if (!isHttpUrl(image.loc)) {
+        report.add(new SeoFinding("sitemap.image.not_absolute", SeoSeverity.Error, "An image loc must be an absolute http or https URL.", page));
+      }
+      if (image.license && !isHttpUrl(image.license)) {
+        report.add(new SeoFinding("sitemap.image.license", SeoSeverity.Warning, "An image license should be an absolute URL.", page));
+      }
+    }
+  }
+
+  /**
+   * Validates videos for a URL entry.
+   * @param {SitemapUrl} url
+   * @param {SeoReport} report
+   * @param {string} page
+   */
+  validateVideos(url, report, page) {
+    for (const video of url.videos) {
+      if (!isHttpUrl(video.thumbnailLoc)) {
+        report.add(new SeoFinding("sitemap.video.thumbnail", SeoSeverity.Error, "A video thumbnail must be an absolute http or https URL.", page));
+      }
+      if (video.durationSeconds !== undefined && (video.durationSeconds < 1 || video.durationSeconds > 28800)) {
+        report.add(new SeoFinding("sitemap.video.duration", SeoSeverity.Error, "Video duration must be between 1 and 28800 seconds.", page));
+      }
+      if (!video.contentLoc && !video.playerLoc) {
+        report.add(new SeoFinding("sitemap.video.source", SeoSeverity.Error, "A video needs a content loc or a player loc.", page));
+      } else if (video.contentLoc && !isHttpUrl(video.contentLoc)) {
+        report.add(new SeoFinding("sitemap.video.content", SeoSeverity.Error, "A video content loc must be an absolute URL.", page));
+      } else if (video.playerLoc && !isHttpUrl(video.playerLoc)) {
+        report.add(new SeoFinding("sitemap.video.player", SeoSeverity.Error, "A video player loc must be an absolute URL.", page));
+      }
+    }
+  }
+
+  /**
+   * Validates alternates for a URL entry.
+   * @param {SitemapUrl} url
+   * @param {SeoReport} report
+   * @param {string} page
+   */
+  validateAlternates(url, report, page) {
+    for (const alternate of url.alternates) {
+      if (!isHttpUrl(alternate.href)) {
+        report.add(new SeoFinding("sitemap.alternate.not_absolute", SeoSeverity.Error, "An alternate href must be an absolute http or https URL.", page));
+      }
+    }
   }
 
   /**
