@@ -59,6 +59,24 @@ namespace AnointedAutomation.Voice.Tests
             _server.Dispose();
         }
 
+        /// <summary>Proves disposing during connect ends ConnectAsync with ObjectDisposedException and closes the socket.</summary>
+        [Fact]
+        public async Task DisposeDuringConnect_ThrowsObjectDisposed_ClosesConnection()
+        {
+            // Arrange
+            await using FakeRelay relay = FakeRelay.Start(FakeRelay.Silent, false);
+            ChatClient client = new ChatClient("localhost", relay.Port, Pin, Timeout);
+            Task connect = client.ConnectAsync("token", CancellationToken.None);
+            await relay.HelloReceived.WaitAsync(Timeout);
+
+            // Act
+            await client.DisposeAsync();
+
+            // Assert
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => connect);
+            await relay.Finished.WaitAsync(Timeout);
+        }
+
         /// <summary>Proves a dropped connection ends every waiting call and raises Disconnected once.</summary>
         [Fact]
         public async Task DroppedConnection_EndsEveryWaitingCall_RaisesDisconnectedOnce()
@@ -257,15 +275,30 @@ namespace AnointedAutomation.Voice.Tests
         /// <summary>A one-connection TLS relay that answers Hello with HelloOk, then runs a scripted behavior.</summary>
         private sealed class FakeRelay : IAsyncDisposable
         {
+            private readonly bool _sendHelloOk;
+            private readonly TaskCompletionSource _hello = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             private readonly TcpListener _listener;
             private readonly Task _run;
             private readonly CancellationTokenSource _stop = new CancellationTokenSource();
 
-            private FakeRelay(Func<SslStream, CancellationToken, Task> behavior)
+            private FakeRelay(Func<SslStream, CancellationToken, Task> behavior, bool sendHelloOk)
             {
+                _sendHelloOk = sendHelloOk;
                 _listener = new TcpListener(IPAddress.Loopback, 0);
                 _listener.Start();
                 _run = RunAsync(behavior);
+            }
+
+            /// <summary>Completes when the connection ended (the scripted behavior returned or the client closed).</summary>
+            public Task Finished
+            {
+                get { return _run; }
+            }
+
+            /// <summary>Completes when the client's Hello arrived.</summary>
+            public Task HelloReceived
+            {
+                get { return _hello.Task; }
             }
 
             public int Port
@@ -297,7 +330,12 @@ namespace AnointedAutomation.Voice.Tests
 
             public static FakeRelay Start(Func<SslStream, CancellationToken, Task> behavior)
             {
-                return new FakeRelay(behavior);
+                return new FakeRelay(behavior, true);
+            }
+
+            public static FakeRelay Start(Func<SslStream, CancellationToken, Task> behavior, bool sendHelloOk)
+            {
+                return new FakeRelay(behavior, sendHelloOk);
             }
 
             private static async Task<bool> ReadFrameAsync(SslStream ssl, CancellationToken cancellationToken)
@@ -321,7 +359,12 @@ namespace AnointedAutomation.Voice.Tests
                     await using SslStream ssl = new SslStream(tcp.GetStream(), false);
                     await ssl.AuthenticateAsServerAsync(Certificate, false, SslProtocols.Tls12 | SslProtocols.Tls13, false);
                     await ReadFrameAsync(ssl, _stop.Token);
-                    await ssl.WriteAsync(new byte[] { (byte)ChatFrameType.HelloOk, 0, 1, (byte)ChatStatus.Ok }, _stop.Token);
+                    _hello.TrySetResult();
+                    if (_sendHelloOk)
+                    {
+                        await ssl.WriteAsync(new byte[] { (byte)ChatFrameType.HelloOk, 0, 1, (byte)ChatStatus.Ok }, _stop.Token);
+                    }
+
                     await behavior(ssl, _stop.Token);
                 }
                 catch (OperationCanceledException ex)

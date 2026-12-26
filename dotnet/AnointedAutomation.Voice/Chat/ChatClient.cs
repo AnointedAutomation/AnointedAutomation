@@ -148,11 +148,18 @@ namespace AnointedAutomation.Voice.Chat
                 await HandshakeAsync(ssl, tokenBytes, timeout.Token).ConfigureAwait(false);
                 lock (_gate)
                 {
+                    // DisposeAsync may have run during the handshake: never hand a live transport to a disposed client.
+                    ObjectDisposedException.ThrowIf(_lifetime.IsCancellationRequested, this);
                     _tcp = tcp;
                     _ssl = ssl;
+                    _readLoop = Task.Run(() => RunReadLoopAsync(ssl), CancellationToken.None);
                 }
-
-                _readLoop = Task.Run(() => RunReadLoopAsync(ssl), CancellationToken.None);
+            }
+            catch (OperationCanceledException ex) when (_lifetime.IsCancellationRequested)
+            {
+                LogMessage.Warning("Chat client disposed during connect; connection disposed", ex, (PortField, _port));
+                await DisposeTransportAsync(ssl, tcp).ConfigureAwait(false);
+                throw new ObjectDisposedException(nameof(ChatClient), ex);
             }
             catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
             {
@@ -174,6 +181,7 @@ namespace AnointedAutomation.Voice.Chat
         {
             SslStream? ssl;
             TcpClient? tcp;
+            Task? readLoop;
             lock (_gate)
             {
                 if (_lifetime.IsCancellationRequested)
@@ -184,11 +192,11 @@ namespace AnointedAutomation.Voice.Chat
                 _lifetime.Cancel();
                 ssl = _ssl;
                 tcp = _tcp;
+                readLoop = _readLoop;
             }
 
             Fail(VoiceCloseReason.None, new ObjectDisposedException(nameof(ChatClient)), false);
             await DisposeTransportAsync(ssl, tcp).ConfigureAwait(false);
-            Task? readLoop = _readLoop;
             if (readLoop != null)
             {
                 await readLoop.ConfigureAwait(false);
