@@ -355,6 +355,16 @@ function computeScore(totals) {
   return rounded;
 }
 
+// Lookup table mapping each check to its evaluator.
+const CHECK_EVALUATORS = Object.freeze({
+  [SPF_CHECK]: (input) => hasError(input.spf.findings) ? RequirementStatus.Failed : RequirementStatus.Passed,
+  [DKIM_CHECK]: (input) => hasUsableDkimKey(input.dkim) ? RequirementStatus.Passed : RequirementStatus.Failed,
+  [DMARC_CHECK]: (input) => evaluateDmarc(input.dmarc),
+  [UNSUBSCRIBE_CHECK]: (input) => evaluateUnsubscribe(input.unsubscribe),
+  [PTR_CHECK]: (input) => evaluatePtr(input.ptr),
+  [SPAM_RATE_CHECK]: (_input, profile) => evaluateSpamRate(profile.spamRate),
+});
+
 /**
  * Applies the row to the profile and the check results.
  *
@@ -371,23 +381,9 @@ function evaluate(row, input, profile) {
     return RequirementStatus.NotApplicable;
   }
 
-  if (row.check === SPF_CHECK) {
-    return hasError(input.spf.findings) ? RequirementStatus.Failed : RequirementStatus.Passed;
-  }
-  if (row.check === DKIM_CHECK) {
-    return hasUsableDkimKey(input.dkim) ? RequirementStatus.Passed : RequirementStatus.Failed;
-  }
-  if (row.check === DMARC_CHECK) {
-    return evaluateDmarc(input.dmarc);
-  }
-  if (row.check === UNSUBSCRIBE_CHECK) {
-    return evaluateUnsubscribe(input.unsubscribe);
-  }
-  if (row.check === PTR_CHECK) {
-    return evaluatePtr(input.ptr);
-  }
-  if (row.check === SPAM_RATE_CHECK) {
-    return evaluateSpamRate(profile.spamRate);
+  const evaluator = CHECK_EVALUATORS[row.check];
+  if (evaluator) {
+    return evaluator(input, profile);
   }
   return RequirementStatus.NotAssessed;
 }
