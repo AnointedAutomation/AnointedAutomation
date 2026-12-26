@@ -2,8 +2,8 @@
 
 import { toJsonText } from "./json.js";
 import { GiftKind, ReceiptFinding } from "./models.js";
+import { compareFindings } from "./ordering.js";
 import {
-  AcknowledgmentPolicy,
   QuidProQuo,
   ReceiptPath,
   StatementTexts,
@@ -178,50 +178,13 @@ export const ReceiptBuilder = Object.freeze({
    *   does not have.
    */
   build(organization, donor, gift, options) {
-    if (!(options instanceof ReceiptOptions)) {
-      throw new TypeError("ReceiptBuilder.build needs receipt options.");
-    }
-    if (gift.donorId !== donor.id) {
-      throw new TypeError(`Gift ${gift.id} belongs to donor ${gift.donorId}, not ${donor.id}.`);
-    }
-    if (gift.currency !== "USD") {
-      throw new TypeError(`Gift ${gift.id} currency ${gift.currency} is not USD; IRS receipt rules apply to USD only.`);
-    }
+    assertBuildInput(options, donor, gift);
 
     const rules = evaluateReceiptRules(organization, gift, options.texts);
-    let statement = rules.statement;
-    const findings = [];
-    let quidProQuoResult = null;
-
-    if (rules.path === ReceiptPath.QuidProQuo) {
-      quidProQuoResult = QuidProQuo.evaluate(gift, options.texts, organization.isReligiousOrg);
-      findings.push(...quidProQuoResult.findings);
-      if (quidProQuoResult.disclosureRequired && quidProQuoResult.statement !== null) {
-        statement = `${statement} ${quidProQuoResult.statement}`;
-      }
-    }
-
-    if (statement.trim() === "") {
-      findings.push(new ReceiptFinding({
-        code: "receipt.missing-statement",
-        severity: "error",
-        message: `Receipt for gift ${gift.id} has no goods or services statement.`,
-        subjectId: gift.id,
-      }));
-    }
-
+    const quidProQuoResult = quidProQuoResultFor(rules, gift, options, organization);
+    const statement = statementForReceipt(rules, quidProQuoResult);
     const issuedOn = options.clock.today();
-    const deadline = options.donorFilingDeadline;
-    if (deadline !== null && deadline !== undefined && issuedOn > deadline) {
-      findings.push(new ReceiptFinding({
-        code: "receipt.timing",
-        severity: "warning",
-        message: `Receipt for gift ${gift.id} was issued on ${issuedOn}, after the donor's likely filing deadline of ${deadline}.`,
-        subjectId: gift.id,
-      }));
-    }
-
-    findings.sort(compareFindings);
+    const findings = receiptFindings(gift, statement, issuedOn, options.donorFilingDeadline, quidProQuoResult);
 
     return new Receipt({
       receiptNumber: options.numbering.next(),
@@ -244,23 +207,83 @@ export const ReceiptBuilder = Object.freeze({
 });
 
 /**
- * Orders findings by code, then subject, then message, so the same inputs always produce the same list.
+ * Validates receipt build inputs.
  *
- * @param {import("./models.js").ReceiptFinding} left The first finding.
- * @param {import("./models.js").ReceiptFinding} right The second finding.
- * @returns {number} A negative, zero or positive number.
+ * @param {ReceiptOptions} options The options.
+ * @param {import("./models.js").Donor} donor The donor.
+ * @param {import("./models.js").Gift} gift The gift.
+ * @throws {TypeError} When input is invalid.
  */
-function compareFindings(left, right) {
-  if (left.code !== right.code) {
-    return left.code < right.code ? -1 : 1;
+function assertBuildInput(options, donor, gift) {
+  if (!(options instanceof ReceiptOptions)) {
+    throw new TypeError("ReceiptBuilder.build needs receipt options.");
   }
-  const leftSubject = left.subjectId ?? "";
-  const rightSubject = right.subjectId ?? "";
-  if (leftSubject !== rightSubject) {
-    return leftSubject < rightSubject ? -1 : 1;
+  if (gift.donorId !== donor.id) {
+    throw new TypeError(`Gift ${gift.id} belongs to donor ${gift.donorId}, not ${donor.id}.`);
   }
-  if (left.message !== right.message) {
-    return left.message < right.message ? -1 : 1;
+  if (gift.currency !== "USD") {
+    throw new TypeError(`Gift ${gift.id} currency ${gift.currency} is not USD; IRS receipt rules apply to USD only.`);
   }
-  return 0;
+}
+
+/**
+ * Computes the quid pro quo result for quid pro quo gifts.
+ *
+ * @param {import("./rules.js").ReceiptRuleResult} rules The evaluated rules.
+ * @param {import("./models.js").Gift} gift The gift.
+ * @param {ReceiptOptions} options The options.
+ * @param {import("./models.js").Organization} organization The organization.
+ * @returns {import("./rules.js").QuidProQuoResult | null} The result when applicable.
+ */
+function quidProQuoResultFor(rules, gift, options, organization) {
+  if (rules.path !== ReceiptPath.QuidProQuo) {
+    return null;
+  }
+  return QuidProQuo.evaluate(gift, options.texts, organization.isReligiousOrg);
+}
+
+/**
+ * Builds the final receipt statement, appending the disclosure when required.
+ *
+ * @param {import("./rules.js").ReceiptRuleResult} rules The evaluated rules.
+ * @param {import("./rules.js").QuidProQuoResult | null} quidProQuoResult The quid pro quo result.
+ * @returns {string} The statement text.
+ */
+function statementForReceipt(rules, quidProQuoResult) {
+  if (quidProQuoResult !== null && quidProQuoResult.disclosureRequired && quidProQuoResult.statement !== null) {
+    return `${rules.statement} ${quidProQuoResult.statement}`;
+  }
+  return rules.statement;
+}
+
+/**
+ * Collects receipt findings in stable order.
+ *
+ * @param {import("./models.js").Gift} gift The gift.
+ * @param {string} statement The final statement.
+ * @param {string} issuedOn The issue date.
+ * @param {string | null | undefined} deadline The filing deadline.
+ * @param {import("./rules.js").QuidProQuoResult | null} quidProQuoResult The quid pro quo result.
+ * @returns {ReceiptFinding[]} The sorted findings.
+ */
+function receiptFindings(gift, statement, issuedOn, deadline, quidProQuoResult) {
+  const findings = quidProQuoResult === null ? [] : [...quidProQuoResult.findings];
+  if (statement.trim() === "") {
+    findings.push(new ReceiptFinding({
+      code: "receipt.missing-statement",
+      severity: "error",
+      message: `Receipt for gift ${gift.id} has no goods or services statement.`,
+      subjectId: gift.id,
+    }));
+  }
+  if (deadline !== null && deadline !== undefined && issuedOn > deadline) {
+    findings.push(new ReceiptFinding({
+      code: "receipt.timing",
+      severity: "warning",
+      message: `Receipt for gift ${gift.id} was issued on ${issuedOn}, after the donor's likely filing deadline of ${deadline}.`,
+      subjectId: gift.id,
+    }));
+  }
+  findings.sort(compareFindings);
+  return findings;
 }

@@ -23,22 +23,20 @@ test("lines are ordered by date then gift id", () => {
   assert.deepEqual(statements[0].lines.map((line) => line.receiptNumber), ["R-000001", "R-000002"]);
 });
 
+function buildStatements(gifts, { year = 2026, donors = [donor()], options = statementOptions() } = {}) {
+  return StatementBuilder.build(organization(), donors, gifts, year, options);
+}
+
 /**
  * Proves the cash total sums the payments, the deductible total subtracts each benefit value, and the non-cash count
  * carries property with no dollar total.
  */
 test("the statement totals the year", () => {
-  const statements = StatementBuilder.build(
-    organization(),
-    [donor()],
-    [
-      gift({ id: "g0001", date: "2026-02-01", amountMinor: 25000 }),
-      gift({ id: "g0002", date: "2026-03-01", amountMinor: 10000, benefits: [benefit()] }),
-      gift({ id: "g0003", date: "2026-04-01", kind: "nonCash", amountMinor: null, description: "A used piano", nonCashCategory: "property" }),
-    ],
-    2026,
-    statementOptions(),
-  );
+  const statements = buildStatements([
+    gift({ id: "g0001", date: "2026-02-01", amountMinor: 25000 }),
+    gift({ id: "g0002", date: "2026-03-01", amountMinor: 10000, benefits: [benefit()] }),
+    gift({ id: "g0003", date: "2026-04-01", kind: "nonCash", amountMinor: null, description: "A used piano", nonCashCategory: "property" }),
+  ]);
 
   assert.equal(statements[0].cashTotalMinor, 35000);
   assert.equal(statements[0].deductibleTotalMinor, 31000);
@@ -52,13 +50,10 @@ test("the statement totals the year", () => {
  * rather than being moved into the year.
  */
 test("a gift outside the year is left out and counted", () => {
-  const statements = StatementBuilder.build(
-    organization(),
-    [donor()],
-    [gift({ id: "g0001", date: "2025-12-31", amountMinor: 30000 }), gift({ id: "g0002", date: "2026-01-01", amountMinor: 20000 })],
-    2026,
-    statementOptions(),
-  );
+  const statements = buildStatements([
+    gift({ id: "g0001", date: "2025-12-31", amountMinor: 30000 }),
+    gift({ id: "g0002", date: "2026-01-01", amountMinor: 20000 }),
+  ]);
 
   assert.equal(statements[0].lines.length, 1);
   assert.equal(statements[0].excludedGiftCount, 1);
@@ -75,13 +70,7 @@ test("a gift outside the year is left out and counted", () => {
  * Proves a leap day keeps its own date on the statement line, so no date arithmetic can move it to 1 March.
  */
 test("a leap day keeps its date", () => {
-  const statements = StatementBuilder.build(
-    organization(),
-    [donor()],
-    [gift({ id: "g0001", date: "2028-02-29", amountMinor: 50000 })],
-    2028,
-    statementOptions(),
-  );
+  const statements = buildStatements([gift({ id: "g0001", date: "2028-02-29", amountMinor: 50000 })], { year: 2028 });
 
   assert.equal(statements[0].lines[0].giftDate, "2028-02-29");
   assert.equal(statements[0].year, 2028);
@@ -91,16 +80,10 @@ test("a leap day keeps its date", () => {
  * Proves each line carries its gift's own acknowledgment level and statement, so one gift is judged one way.
  */
 test("each line carries its own statement", () => {
-  const statements = StatementBuilder.build(
-    organization(),
-    [donor()],
-    [
-      gift({ id: "g0001", date: "2026-02-01", amountMinor: 25000 }),
-      gift({ id: "g0002", date: "2026-03-01", amountMinor: 10000, benefits: [benefit()] }),
-    ],
-    2026,
-    statementOptions(),
-  );
+  const statements = buildStatements([
+    gift({ id: "g0001", date: "2026-02-01", amountMinor: 25000 }),
+    gift({ id: "g0002", date: "2026-03-01", amountMinor: 10000, benefits: [benefit()] }),
+  ]);
 
   assert.equal(statements[0].lines[0].acknowledgment, "required");
   assert.equal(statements[0].lines[0].path, "standard");

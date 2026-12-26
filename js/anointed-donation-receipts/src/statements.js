@@ -207,39 +207,10 @@ export const StatementBuilder = Object.freeze({
    *   mix currencies or are not in US dollars.
    */
   build(organization, donors, gifts, year, options) {
-    if (!(options instanceof StatementOptions)) {
-      throw new TypeError("StatementBuilder.build needs statement options.");
-    }
-    if (!Number.isInteger(year) || year < 1 || year > 9999) {
-      throw new TypeError("The year must be a four-digit calendar year.");
-    }
-
-    const donorById = new Map();
-    const donorList = [];
-    for (const donor of donors) {
-      if (donor === null || donor === undefined) {
-        throw new TypeError("A donor must not be null.");
-      }
-      if (donorById.has(donor.id)) {
-        throw new TypeError(`Donor id ${donor.id} appears more than once.`);
-      }
-      donorById.set(donor.id, donor);
-      donorList.push(donor);
-    }
-
-    const giftsByDonor = new Map();
-    for (const gift of gifts) {
-      if (gift === null || gift === undefined) {
-        throw new TypeError("A gift must not be null.");
-      }
-      if (!donorById.has(gift.donorId)) {
-        throw new TypeError(`Gift ${gift.id} references unknown donor ${gift.donorId}.`);
-      }
-      if (!giftsByDonor.has(gift.donorId)) {
-        giftsByDonor.set(gift.donorId, []);
-      }
-      giftsByDonor.get(gift.donorId).push(gift);
-    }
+    assertBuildInput(options, year);
+    const donorById = indexDonors(donors);
+    const donorList = [...donorById.values()];
+    const giftsByDonor = indexGiftsByDonor(gifts, donorById);
 
     const households = HouseholdResolver.resolve(donorList, options.households);
     const issuedOn = options.clock.today();
@@ -269,12 +240,105 @@ export const StatementBuilder = Object.freeze({
  * @returns {YearEndStatement} The statement.
  */
 function buildOne(organization, household, giftsByDonor, year, issuedOn, options) {
-  const lines = [];
-  const findings = [];
-  let excludedGiftCount = 0;
+  const selection = selectHouseholdGifts(household, giftsByDonor, year);
+  requireOneCurrency(household.id, selection.householdGifts);
+  const lines = buildLines(household, selection.includedByMember, organization, options);
+  const findings = statementFindings(household, year, selection.excludedGiftCount, lines, issuedOn, options.donorFilingDeadline);
+  const totals = statementTotals(lines);
+
+  return new YearEndStatement({
+    householdId: household.id,
+    year,
+    issuedOn,
+    organizationName: organization.legalName,
+    organizationEin: organization.ein,
+    signerName: organization.signerName,
+    signerTitle: organization.signerTitle,
+    primaryDonorId: household.primary.id,
+    donorNames: household.members.map((member) => member.donor.displayName),
+    lines,
+    cashTotalMinor: totals.cashTotalMinor,
+    deductibleTotalMinor: totals.deductibleTotalMinor,
+    nonCashCount: totals.nonCashCount,
+    excludedGiftCount: selection.excludedGiftCount,
+    findings,
+  });
+}
+
+/**
+ * Validates statement build input.
+ *
+ * @param {StatementOptions} options The options.
+ * @param {number} year The calendar year.
+ * @throws {TypeError} When input is invalid.
+ */
+function assertBuildInput(options, year) {
+  if (!(options instanceof StatementOptions)) {
+    throw new TypeError("StatementBuilder.build needs statement options.");
+  }
+  if (!Number.isInteger(year) || year < 1 || year > 9999) {
+    throw new TypeError("The year must be a four-digit calendar year.");
+  }
+}
+
+/**
+ * Indexes donors by id and preserves input order.
+ *
+ * @param {import("./models.js").Donor[]} donors The donors.
+ * @returns {Map<string, import("./models.js").Donor>} Donors by id.
+ * @throws {TypeError} When a donor is null or duplicated.
+ */
+function indexDonors(donors) {
+  const donorById = new Map();
+  for (const donor of donors) {
+    if (donor === null || donor === undefined) {
+      throw new TypeError("A donor must not be null.");
+    }
+    if (donorById.has(donor.id)) {
+      throw new TypeError(`Donor id ${donor.id} appears more than once.`);
+    }
+    donorById.set(donor.id, donor);
+  }
+  return donorById;
+}
+
+/**
+ * Groups gifts by donor id after validating donor references.
+ *
+ * @param {import("./models.js").Gift[]} gifts The gifts.
+ * @param {Map<string, import("./models.js").Donor>} donorById Donors by id.
+ * @returns {Map<string, import("./models.js").Gift[]>} Gifts grouped by donor id.
+ * @throws {TypeError} When a gift is null or references an unknown donor.
+ */
+function indexGiftsByDonor(gifts, donorById) {
+  const giftsByDonor = new Map();
+  for (const gift of gifts) {
+    if (gift === null || gift === undefined) {
+      throw new TypeError("A gift must not be null.");
+    }
+    if (!donorById.has(gift.donorId)) {
+      throw new TypeError(`Gift ${gift.id} references unknown donor ${gift.donorId}.`);
+    }
+    if (!giftsByDonor.has(gift.donorId)) {
+      giftsByDonor.set(gift.donorId, []);
+    }
+    giftsByDonor.get(gift.donorId).push(gift);
+  }
+  return giftsByDonor;
+}
+
+/**
+ * Selects and orders the household gifts that belong to the statement year.
+ *
+ * @param {import("./households.js").Household} household The household.
+ * @param {Map<string, import("./models.js").Gift[]>} giftsByDonor Gifts by donor id.
+ * @param {number} year The statement year.
+ * @returns {{ includedByMember: Map<string, import("./models.js").Gift[]>, householdGifts: import("./models.js").Gift[], excludedGiftCount: number }} The selection.
+ */
+function selectHouseholdGifts(household, giftsByDonor, year) {
   const includedByMember = new Map();
   const householdGifts = [];
-
+  let excludedGiftCount = 0;
   for (const member of household.members) {
     const donorGifts = giftsByDonor.get(member.donor.id) ?? [];
     const included = [];
@@ -289,109 +353,201 @@ function buildOne(organization, household, giftsByDonor, year, issuedOn, options
     includedByMember.set(member.donor.id, included);
     householdGifts.push(...included);
   }
+  return { includedByMember, householdGifts, excludedGiftCount };
+}
 
-  requireOneCurrency(household.id, householdGifts);
-
+/**
+ * Builds statement lines for a household's included gifts.
+ *
+ * @param {import("./households.js").Household} household The household.
+ * @param {Map<string, import("./models.js").Gift[]>} includedByMember Included gifts by donor id.
+ * @param {import("./models.js").Organization} organization The organization.
+ * @param {StatementOptions} options The options.
+ * @returns {StatementLine[]} The lines.
+ */
+function buildLines(household, includedByMember, organization, options) {
+  const lines = [];
   for (const member of household.members) {
     const included = includedByMember.get(member.donor.id);
     for (const gift of included) {
-      const rules = evaluateReceiptRules(organization, gift, options.texts);
-      let deductibleMinor = null;
-      if (gift.kind !== GiftKind.NonCash) {
-        if (gift.amountMinor === null || gift.amountMinor === undefined) {
-          throw new TypeError(`Gift ${gift.id} is a cash-type gift without amountMinor.`);
-        }
-        deductibleMinor = QuidProQuo.evaluate(gift, options.texts, organization.isReligiousOrg).deductibleMinor;
-      }
-
-      lines.push(new StatementLine({
-        receiptNumber: options.numbering.next(),
-        donorId: member.donor.id,
-        giftId: gift.id,
-        giftDate: gift.date,
-        kind: gift.kind,
-        amountMinor: gift.amountMinor ?? null,
-        nonCashDescription: rules.nonCashDescription,
-        deductibleMinor,
-        acknowledgment: rules.acknowledgment,
-        path: rules.path,
-        statement: rules.statement,
-      }));
-
-      if (rules.statement.trim() === "") {
-        findings.push(new ReceiptFinding({
-          code: "statement.gift-missing-statement",
-          severity: "error",
-          message: `Statement line for gift ${gift.id} has no goods or services statement.`,
-          subjectId: gift.id,
-        }));
-      }
+      lines.push(buildLine(organization, member.donor.id, gift, options));
     }
   }
+  return lines;
+}
 
-  if (excludedGiftCount > 0) {
-    findings.push(new ReceiptFinding({
-      code: "statement.gifts-outside-year",
-      severity: "info",
-      message: `Statement for ${year} leaves out ${excludedGiftCount} gift(s) dated outside the year.`,
-      subjectId: household.id,
-    }));
+/**
+ * Builds one statement line for a gift.
+ *
+ * @param {import("./models.js").Organization} organization The organization.
+ * @param {string} donorId The donor id.
+ * @param {import("./models.js").Gift} gift The gift.
+ * @param {StatementOptions} options The options.
+ * @returns {StatementLine} The line.
+ * @throws {TypeError} When a cash-type gift has no amount.
+ */
+function buildLine(organization, donorId, gift, options) {
+  const rules = evaluateReceiptRules(organization, gift, options.texts);
+  return new StatementLine({
+    receiptNumber: options.numbering.next(),
+    donorId,
+    giftId: gift.id,
+    giftDate: gift.date,
+    kind: gift.kind,
+    amountMinor: gift.amountMinor ?? null,
+    nonCashDescription: rules.nonCashDescription,
+    deductibleMinor: deductibleMinorFor(gift, options, organization),
+    acknowledgment: rules.acknowledgment,
+    path: rules.path,
+    statement: rules.statement,
+  });
+}
+
+/**
+ * Computes the deductible amount for a statement line.
+ *
+ * @param {import("./models.js").Gift} gift The gift.
+ * @param {StatementOptions} options The options.
+ * @param {import("./models.js").Organization} organization The organization.
+ * @returns {number | null} The deductible minor amount, or null for non-cash gifts.
+ * @throws {TypeError} When a cash-type gift has no amount.
+ */
+function deductibleMinorFor(gift, options, organization) {
+  if (gift.kind === GiftKind.NonCash) {
+    return null;
   }
-
-  if (lines.length === 0) {
-    findings.push(new ReceiptFinding({
-      code: "statement.no-gifts",
-      severity: "info",
-      message: `Household ${household.id} has no gifts in ${year}; the statement is still issued.`,
-      subjectId: household.id,
-    }));
+  if (gift.amountMinor === null || gift.amountMinor === undefined) {
+    throw new TypeError(`Gift ${gift.id} is a cash-type gift without amountMinor.`);
   }
+  return QuidProQuo.evaluate(gift, options.texts, organization.isReligiousOrg).deductibleMinor;
+}
 
-  const deadline = options.donorFilingDeadline;
-  if (deadline !== null && deadline !== undefined && issuedOn > deadline) {
-    for (const line of lines) {
-      if (line.acknowledgment === AcknowledgmentLevel.Required) {
-        findings.push(new ReceiptFinding({
-          code: "statement.over-250-without-acknowledgment",
-          severity: "warning",
-          message: `Statement for household ${household.id} was issued on ${issuedOn}, after the donor's likely filing deadline of ${deadline}, so gift ${line.giftId} may not have a timely acknowledgment.`,
-          subjectId: line.giftId,
-        }));
-      }
-    }
-  }
-
+/**
+ * Collects statement findings in stable order.
+ *
+ * @param {import("./households.js").Household} household The household.
+ * @param {number} year The statement year.
+ * @param {number} excludedGiftCount The number of gifts outside the year.
+ * @param {StatementLine[]} lines The statement lines.
+ * @param {string} issuedOn The issue date.
+ * @param {string | null | undefined} deadline The filing deadline.
+ * @returns {ReceiptFinding[]} The sorted findings.
+ */
+function statementFindings(household, year, excludedGiftCount, lines, issuedOn, deadline) {
+  const findings = [];
+  addMissingStatementFindings(findings, lines);
+  addExcludedGiftFinding(findings, household.id, year, excludedGiftCount);
+  addNoGiftFinding(findings, household.id, year, lines);
+  addLateAcknowledgmentFindings(findings, household.id, lines, issuedOn, deadline);
   findings.sort(compareFindings);
+  return findings;
+}
 
+/**
+ * Adds a finding for each line whose statement is empty.
+ *
+ * @param {ReceiptFinding[]} findings The findings to append to.
+ * @param {StatementLine[]} lines The statement lines.
+ */
+function addMissingStatementFindings(findings, lines) {
+  for (const line of lines) {
+    if (line.statement.trim() !== "") {
+      continue;
+    }
+    findings.push(new ReceiptFinding({
+      code: "statement.gift-missing-statement",
+      severity: "error",
+      message: `Statement line for gift ${line.giftId} has no goods or services statement.`,
+      subjectId: line.giftId,
+    }));
+  }
+}
+
+/**
+ * Adds an info finding when gifts were excluded because they fall outside the year.
+ *
+ * @param {ReceiptFinding[]} findings The findings to append to.
+ * @param {string} householdId The household id.
+ * @param {number} year The statement year.
+ * @param {number} excludedGiftCount The number of excluded gifts.
+ */
+function addExcludedGiftFinding(findings, householdId, year, excludedGiftCount) {
+  if (excludedGiftCount <= 0) {
+    return;
+  }
+  findings.push(new ReceiptFinding({
+    code: "statement.gifts-outside-year",
+    severity: "info",
+    message: `Statement for ${year} leaves out ${excludedGiftCount} gift(s) dated outside the year.`,
+    subjectId: householdId,
+  }));
+}
+
+/**
+ * Adds an info finding when a household has no gifts in the year.
+ *
+ * @param {ReceiptFinding[]} findings The findings to append to.
+ * @param {string} householdId The household id.
+ * @param {number} year The statement year.
+ * @param {StatementLine[]} lines The statement lines.
+ */
+function addNoGiftFinding(findings, householdId, year, lines) {
+  if (lines.length > 0) {
+    return;
+  }
+  findings.push(new ReceiptFinding({
+    code: "statement.no-gifts",
+    severity: "info",
+    message: `Household ${householdId} has no gifts in ${year}; the statement is still issued.`,
+    subjectId: householdId,
+  }));
+}
+
+/**
+ * Adds warnings for required acknowledgments issued after the filing deadline.
+ *
+ * @param {ReceiptFinding[]} findings The findings to append to.
+ * @param {string} householdId The household id.
+ * @param {StatementLine[]} lines The statement lines.
+ * @param {string} issuedOn The issue date.
+ * @param {string | null | undefined} deadline The filing deadline.
+ */
+function addLateAcknowledgmentFindings(findings, householdId, lines, issuedOn, deadline) {
+  if (deadline === null || deadline === undefined || issuedOn <= deadline) {
+    return;
+  }
+  for (const line of lines) {
+    if (line.acknowledgment !== AcknowledgmentLevel.Required) {
+      continue;
+    }
+    findings.push(new ReceiptFinding({
+      code: "statement.over-250-without-acknowledgment",
+      severity: "warning",
+      message: `Statement for household ${householdId} was issued on ${issuedOn}, after the donor's likely filing deadline of ${deadline}, so gift ${line.giftId} may not have a timely acknowledgment.`,
+      subjectId: line.giftId,
+    }));
+  }
+}
+
+/**
+ * Computes statement totals.
+ *
+ * @param {StatementLine[]} lines The statement lines.
+ * @returns {{ cashTotalMinor: number, deductibleTotalMinor: number, nonCashCount: number }} The totals.
+ */
+function statementTotals(lines) {
   let cashTotalMinor = 0;
   let deductibleTotalMinor = 0;
   let nonCashCount = 0;
   for (const line of lines) {
     if (line.kind === GiftKind.NonCash) {
       nonCashCount += 1;
-    } else {
-      cashTotalMinor += line.amountMinor;
-      deductibleTotalMinor += line.deductibleMinor;
+      continue;
     }
+    cashTotalMinor += line.amountMinor;
+    deductibleTotalMinor += line.deductibleMinor;
   }
-
-  return new YearEndStatement({
-    householdId: household.id,
-    year,
-    issuedOn,
-    organizationName: organization.legalName,
-    organizationEin: organization.ein,
-    signerName: organization.signerName,
-    signerTitle: organization.signerTitle,
-    primaryDonorId: household.primary.id,
-    donorNames: household.members.map((member) => member.donor.displayName),
-    lines,
-    cashTotalMinor,
-    deductibleTotalMinor,
-    nonCashCount,
-    excludedGiftCount,
-    findings,
-  });
+  return { cashTotalMinor, deductibleTotalMinor, nonCashCount };
 }
 
 /**
