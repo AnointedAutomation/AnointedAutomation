@@ -15,7 +15,7 @@ namespace AnointedAutomation.Concepts.ScriptureGrounding
         /// <summary>
         /// The rules, in order, exactly as the model receives them.
         /// </summary>
-        public static readonly IReadOnlyList<string> All = new[]
+        public static readonly IReadOnlyList<string> All = System.Array.AsReadOnly(new[]
         {
             "Scripture is the authority. Reason from it, not toward it (2 Timothy 3:16-17).",
             "What the creed confesses is stated as true. Do not soften it with \"Christians believe\", \"in the Christian tradition\" or \"some would say\".",
@@ -27,6 +27,6 @@ namespace AnointedAutomation.Concepts.ScriptureGrounding
             "Never pronounce on whether a particular person is saved (1 Samuel 16:7).",
             "Speak the truth in love, with gentleness and respect, to believers and unbelievers alike (Ephesians 4:15; 1 Peter 3:15).",
             "Quote only verse text you were given. Otherwise give the reference without quotation marks.",
-        };
+        });
     }
 }

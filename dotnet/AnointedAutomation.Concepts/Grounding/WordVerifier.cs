@@ -34,7 +34,7 @@ namespace AnointedAutomation.Concepts.ScriptureGrounding
                 checks.Add(new WordCheck(word, editionCode, Check(corpus, editionCode, word, loaded)));
             }
 
-            return checks;
+            return checks.AsReadOnly();
         }
 
         private static QuoteStatus Check(IScriptureCorpus corpus, string editionCode, OriginalLanguageWord word, bool loaded)

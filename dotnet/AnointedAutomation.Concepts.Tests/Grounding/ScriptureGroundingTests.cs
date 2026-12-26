@@ -89,6 +89,19 @@ namespace AnointedAutomation.Concepts.Tests.ScriptureGrounding
         }
 
         [Fact]
+        public void Lists_AreReallyReadOnly()
+        {
+            Assert.Null(GroundingRules.All as string[]);
+            Assert.Throws<NotSupportedException>(() => ((IList<string>)GroundingRules.All)[0] = "changed");
+            Assert.Throws<NotSupportedException>(() => ((IList<string>)GroundingProfile.Current().Rules)[0] = "changed");
+            FreeTextAnswer answer = new FreeTextAnswer("a", TruthValue.Unknown, 0.5, Array.Empty<ScriptureReference>(), Array.Empty<OriginalLanguageWord>(), "freetext-1", "fake");
+            GroundedAnswer grounded = new GroundedAnswer(answer, GroundingProfile.Current(), Array.Empty<QuoteCheck>(), Array.Empty<WordCheck>());
+            Assert.Throws<NotSupportedException>(() => ((IList<QuoteCheck>)grounded.QuoteChecks).Add(null!));
+            Assert.Throws<NotSupportedException>(() => ((IList<WordCheck>)grounded.WordChecks).Add(null!));
+            Assert.Throws<NotSupportedException>(() => ((IList<WordCheck>)WordVerifier.Verify(Corpus(), Greek, Array.Empty<OriginalLanguageWord>())).Add(null!));
+        }
+
+        [Fact]
         public void Profile_ContainsEveryRuleAndTheCreed()
         {
             GroundingProfile profile = GroundingProfile.Current();
