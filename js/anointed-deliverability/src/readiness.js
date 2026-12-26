@@ -382,6 +382,14 @@ const CHECK_EVALUATORS = Object.freeze({
   [SPAM_RATE_CHECK]: (_input, profile) => evaluateSpamRate(profile.spamRate),
 });
 
+/**
+ * Applies the row to the profile and the check results.
+ *
+ * @param {object} row The requirement row.
+ * @param {object} input The check results.
+ * @param {object} profile The checked profile.
+ * @returns {string} How the requirement came out.
+ */
 function evaluate(row, input, profile) {
   if (row.bulkOnly && profile.volume === SenderVolume.NonBulk) {
     return RequirementStatus.NotApplicable;
