@@ -4,6 +4,7 @@
 // Stewarded by Alexander Fields
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Concepts.ScriptureGrounding;
 
 namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
 {
@@ -15,6 +16,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
     public sealed class FreeTextReasoner
     {
         private readonly IStructuredLanguageModel model;
+        private readonly GroundingProfile? profile;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="FreeTextReasoner"/> class.
@@ -23,6 +25,18 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         public FreeTextReasoner(IStructuredLanguageModel model)
         {
             this.model = ReasoningGuard.NotNull(model, nameof(model));
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="FreeTextReasoner"/> class that sends the profile's core prompt
+        /// (rules and creed) ahead of every question.
+        /// </summary>
+        /// <param name="model">The language model.</param>
+        /// <param name="profile">The grounding profile.</param>
+        public FreeTextReasoner(IStructuredLanguageModel model, GroundingProfile profile)
+            : this(model)
+        {
+            this.profile = ReasoningGuard.NotNull(profile, nameof(profile));
         }
 
         /// <summary>
@@ -40,7 +54,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         public async Task<FreeTextAnswer> Ask(FreeTextQuestion question, CancellationToken cancellationToken)
         {
             ReasoningGuard.NotNull(question, nameof(question));
-            ComposedPrompt prompt = FreeTextPromptComposer.Compose(question);
+            ComposedPrompt prompt = profile == null ? FreeTextPromptComposer.Compose(question) : FreeTextPromptComposer.Compose(question, profile);
             string reply = await model.Complete(prompt.Text, FreeTextPromptComposer.ReplySchema, cancellationToken).ConfigureAwait(false);
             return FreeTextAnswerParser.Parse(reply, prompt.Id, model.Name);
         }

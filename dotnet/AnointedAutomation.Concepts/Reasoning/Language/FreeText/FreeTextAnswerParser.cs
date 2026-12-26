@@ -11,7 +11,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
     /// <summary>
     /// Strictly parses a reply to a free-text question. Any deviation from <see cref="FreeTextPromptComposer.ReplySchema"/>
     /// (malformed JSON, a missing, extra or duplicate field, a verdict or language outside its list, a confidence outside
-    /// 0..1, a blank answer or word field, or a verse that does not parse or does not exist) rejects the whole reply with
+    /// 0..1, a blank answer or word field, or a verse that is not a well formed reference) rejects the whole reply with
     /// <see cref="InterpretationRejectedException"/>, logged once at Error through LogMessage with the rejection code,
     /// field, position and reply length. A reply is never patched. Logged through <see cref="InterpretationParser.LogRejected"/>.
     /// </summary>

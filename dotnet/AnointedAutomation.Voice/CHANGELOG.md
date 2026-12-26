@@ -9,6 +9,12 @@ Breaking API changes require recompilation. The serialized fields and chat frame
 - In `ChatReport`, keep the reporter first and pass `new ChatMessageOrigin(senderUserId, senderDeviceId, messageId, serverTimeMs)` next. Keep the remaining four arguments in order.
 - Both input structs hold references until the receiving constructor copies the byte arrays. Construct them at the call site.
 
+Chat sign-in with Anointed Automation accounts. Additive.
+
+- `ChatDeviceTokens`: `NewDeviceId()` (22 character base64url id from 16 random bytes), `IsValidDeviceId` and `IssueRelayToken`, a 300 second relay token for one account subject and one device id.
+- `ChatRelayServer.DisconnectAccount(accountSubject)`: closes every connection of one account with `Invalidated` and returns how many it closed; stored data is kept.
+- `docs/CHAT_SIGN_IN.md`: the sign-in sequence from OpenID Connect to the first relay frame.
+
 End-to-end encrypted call media: audio, video and screen share now travel as ciphertext, and the relay forwards video and screen share as opaque, fragmented media frames. Media keys are derived from the voice channel key, so the relay cannot hear or see a call.
 
 - `VoiceFrameType.Media` (0x05, client to server) and `VoiceFrameType.MediaOut` (0x85, server to listeners), with the payload `[track][flags][frameId u32][fragmentIndex u16][fragmentCount u16][sealed fragment]` and the server-stamped sender id, as for audio.

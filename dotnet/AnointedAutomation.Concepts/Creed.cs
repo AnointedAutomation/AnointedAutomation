@@ -19,7 +19,7 @@ namespace AnointedAutomation.Concepts
     ///
     /// <para>
     /// <see cref="ToJson"/> is deterministic (ordinal ordering, fixed line endings), and
-    /// <see cref="ToPrompt"/> renders the same content as a Markdown system prompt. Added in 1.1.0.
+    /// <see cref="ToPrompt()"/> renders the same content as a Markdown system prompt. Added in 1.1.0.
     /// </para>
     /// </summary>
     public static class Creed
@@ -185,6 +185,27 @@ namespace AnointedAutomation.Concepts
         /// <returns>The Markdown constitution.</returns>
         public static string ToPrompt()
         {
+            return ToPrompt(true);
+        }
+
+        internal static string LibraryVersion()
+        {
+            System.Version? version = typeof(Creed).Assembly.GetName().Version;
+            if (version == null)
+            {
+                throw new System.InvalidOperationException("The AnointedAutomation.Concepts assembly has no version.");
+            }
+
+            return version.ToString(3);
+        }
+
+        /// <summary>
+        /// Writes the creed prompt, with or without the moral concept and virtue tables.
+        /// </summary>
+        /// <param name="includeTables">Whether to write the moral concept and virtue tables.</param>
+        /// <returns>The Markdown constitution.</returns>
+        internal static string ToPrompt(bool includeTables)
+        {
             Trinity trinity = Trinity.Revealed();
             Love agape = Love.Agape();
             System.Text.StringBuilder md = new System.Text.StringBuilder();
@@ -234,34 +255,9 @@ namespace AnointedAutomation.Concepts
                 number++;
             }
 
-            md.Append("\n## Moral concepts\n\n");
-            md.Append("| Name | Kind | Scripture | Gravity | Restoration | Upholds | Violates |\n");
-            md.Append("|---|---|---|---|---|---|---|\n");
-            foreach (MoralConcept concept in MoralConcepts())
+            if (includeTables)
             {
-                md.Append("| ").Append(concept.Name);
-                md.Append(" | ").Append(KindOf(concept));
-                md.Append(" | ").Append(concept.Scripture);
-                md.Append(" | ").Append(concept.Gravity.ToString());
-                md.Append(" | ").Append(concept.Restoration.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                md.Append(" | ").Append(string.Join(", ", FacetNames(concept, true)));
-                md.Append(" | ").Append(string.Join(", ", FacetNames(concept, false)));
-                md.Append(" |\n");
-            }
-
-            md.Append("\n## Virtues\n\n");
-            md.Append("| Id | Name | Category | Scripture | Greek | Hebrew | Note |\n");
-            md.Append("|---|---|---|---|---|---|---|\n");
-            foreach (VirtueEntry virtue in VirtueCatalog.All)
-            {
-                md.Append("| ").Append((uint)virtue.Id);
-                md.Append(" | ").Append(virtue.Name);
-                md.Append(" | ").Append(virtue.Category.ToString());
-                md.Append(" | ").Append(string.Join(", ", virtue.References));
-                md.Append(" | ").Append(virtue.GreekTerm);
-                md.Append(" | ").Append(virtue.HebrewTerm);
-                md.Append(" | ").Append(virtue.Note);
-                md.Append(" |\n");
+                AppendTables(md);
             }
 
             AppendCharter(md);
@@ -302,6 +298,39 @@ namespace AnointedAutomation.Concepts
             {
                 md.Append("- **").Append(verse.Heading).Append("** (").Append(verse.Reference.ToString()).Append("): ");
                 md.Append(verse.Text).Append('\n');
+            }
+        }
+
+        private static void AppendTables(System.Text.StringBuilder md)
+        {
+            md.Append("\n## Moral concepts\n\n");
+            md.Append("| Name | Kind | Scripture | Gravity | Restoration | Upholds | Violates |\n");
+            md.Append("|---|---|---|---|---|---|---|\n");
+            foreach (MoralConcept concept in MoralConcepts())
+            {
+                md.Append("| ").Append(concept.Name);
+                md.Append(" | ").Append(KindOf(concept));
+                md.Append(" | ").Append(concept.Scripture);
+                md.Append(" | ").Append(concept.Gravity.ToString());
+                md.Append(" | ").Append(concept.Restoration.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                md.Append(" | ").Append(string.Join(", ", FacetNames(concept, true)));
+                md.Append(" | ").Append(string.Join(", ", FacetNames(concept, false)));
+                md.Append(" |\n");
+            }
+
+            md.Append("\n## Virtues\n\n");
+            md.Append("| Id | Name | Category | Scripture | Greek | Hebrew | Note |\n");
+            md.Append("|---|---|---|---|---|---|---|\n");
+            foreach (VirtueEntry virtue in VirtueCatalog.All)
+            {
+                md.Append("| ").Append((uint)virtue.Id);
+                md.Append(" | ").Append(virtue.Name);
+                md.Append(" | ").Append(virtue.Category.ToString());
+                md.Append(" | ").Append(string.Join(", ", virtue.References));
+                md.Append(" | ").Append(virtue.GreekTerm);
+                md.Append(" | ").Append(virtue.HebrewTerm);
+                md.Append(" | ").Append(virtue.Note);
+                md.Append(" |\n");
             }
         }
 
@@ -346,17 +375,6 @@ namespace AnointedAutomation.Concepts
             }
 
             return instances;
-        }
-
-        private static string LibraryVersion()
-        {
-            System.Version? version = typeof(Creed).Assembly.GetName().Version;
-            if (version == null)
-            {
-                throw new System.InvalidOperationException("The AnointedAutomation.Concepts assembly has no version.");
-            }
-
-            return version.ToString(3);
         }
 
         private static List<PropertyInfo> LoveProperties()

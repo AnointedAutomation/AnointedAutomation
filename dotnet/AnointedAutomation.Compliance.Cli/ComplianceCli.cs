@@ -19,7 +19,7 @@ namespace AnointedAutomation.Compliance.Cli
         /// <summary>
         /// The version the tool reports in every run.
         /// </summary>
-        public const string ComplianceToolVersion = "1.0.0";
+        public const string ComplianceToolVersion = AuditRunner.ToolVersion;
 
         /// <summary>
         /// Runs the command.
@@ -65,20 +65,7 @@ namespace AnointedAutomation.Compliance.Cli
         private static ComplianceRun Audit(ComplianceCommand command)
         {
             ScanOptions options = new ScanOptions(command.ExcludePatterns, command.MaxFiles, ScanOptions.DefaultTextCacheBytes);
-            CollectorContext context = new CollectorContext(command.Path, options);
-            switch (command.Framework)
-            {
-                case ComplianceFramework.Soc2:
-                    return Soc2Auditor.Audit(context, ComplianceToolVersion);
-                case ComplianceFramework.Iso27001:
-                    return Iso27001Auditor.Audit(context, ComplianceToolVersion);
-                case ComplianceFramework.Hipaa:
-                    return HipaaAuditor.Audit(context, ComplianceToolVersion);
-                case ComplianceFramework.Gdpr:
-                    return GdprAuditor.Audit(context, ComplianceToolVersion);
-                default:
-                    throw new InvalidOperationException("The framework " + command.Framework + " is not supported.");
-            }
+            return AuditRunner.AuditFramework(command.Framework, new CollectorContext(command.Path, options));
         }
 
         /// <summary>
