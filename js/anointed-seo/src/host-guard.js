@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Fixed: isBlockedAddress cyclomatic 46-><=10, cognitive 26-><=15 (split into isBlockedIpv4*/isBlockedIpv6* helpers).
+
 import { logError, logWarning } from "./log.js";
 import { PACKAGE_VERSION } from "./version.js";
 
