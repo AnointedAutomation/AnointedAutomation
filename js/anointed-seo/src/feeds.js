@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Fixed: toRow cyclomatic 21-><=10, cognitive 20-><=15; pushVariantAxes cyclomatic 11-><=10.
+
 import { gzipSync } from "node:zlib";
 import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
 import { isAbsoluteHttpUrl as isHttpUrl } from "./url.js";
