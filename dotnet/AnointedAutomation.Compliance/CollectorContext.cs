@@ -6,6 +6,7 @@ using System.IO;
 using System.IO.Enumeration;
 using AnointedAutomation.Logging;
 using System.Linq;
+using System.Threading;
 
 namespace AnointedAutomation.Compliance
 {
@@ -76,6 +77,21 @@ namespace AnointedAutomation.Compliance
         /// <exception cref="ArgumentException"><paramref name="rootPath"/> is null, empty or whitespace.</exception>
         /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
         public CollectorContext(string rootPath, ScanOptions options)
+            : this(rootPath, options, CancellationToken.None)
+        {
+        }
+
+        /// <summary>
+        /// Creates a context over one checkout whose walks and reads stop when the token is canceled.
+        /// </summary>
+        /// <param name="rootPath">The repository root to inspect.</param>
+        /// <param name="options">The excludes and limits of every walk and scan of this checkout.</param>
+        /// <param name="cancellationToken">
+        /// Stops the audit: every walk and file read throws <see cref="OperationCanceledException"/> once it is canceled.
+        /// </param>
+        /// <exception cref="ArgumentException"><paramref name="rootPath"/> is null, empty or whitespace.</exception>
+        /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+        public CollectorContext(string rootPath, ScanOptions options, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(rootPath))
             {
@@ -88,9 +104,16 @@ namespace AnointedAutomation.Compliance
             }
 
             Options = options;
+            CancellationToken = cancellationToken;
             RootPath = Normalize(rootPath);
             textCache = new ScannedTextCache(ReadForCache, options.TextCacheBytes);
         }
+
+        /// <summary>
+        /// The token that stops every walk and file read of this checkout.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public CancellationToken CancellationToken { get; }
 
         /// <summary>
         /// The paths skipped so far because an exclude glob matched, sorted; a folder ends in a slash.
@@ -485,6 +508,7 @@ namespace AnointedAutomation.Compliance
             {
                 ShouldRecursePredicate = (ref FileSystemEntry entry) =>
                 {
+                    CancellationToken.ThrowIfCancellationRequested();
                     string relative = RelativeTo(entry.ToFullPath());
                     if (Options.IsExcluded(relative, true))
                     {
@@ -501,6 +525,7 @@ namespace AnointedAutomation.Compliance
             {
                 foreach (string fullPath in enumerable)
                 {
+                    CancellationToken.ThrowIfCancellationRequested();
                     string relativePath = RelativeTo(fullPath);
                     string ownDirectory;
                     if (TryGetOwnProjectDirectory(relativePath, out ownDirectory))
@@ -625,6 +650,7 @@ namespace AnointedAutomation.Compliance
         /// <exception cref="UnreadableFileException">The file could not be read (TryReadTextFile logs why).</exception>
         private string ReadForCache(string relativePath)
         {
+            CancellationToken.ThrowIfCancellationRequested();
             string text;
             if (TryReadTextFile(relativePath, out text))
             {
