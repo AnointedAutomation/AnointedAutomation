@@ -134,6 +134,16 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
         }
 
         [Fact]
+        public async Task GetPageAsync_WithoutToken_SendsNoAppTokenHeader()
+        {
+            StubHandler handler = new StubHandler(HttpStatusCode.OK, "[]");
+            SocrataClient client = new SocrataClient(new HttpClient(handler), TimeSpan.FromSeconds(5));
+            await client.GetPageAsync(Query(null, null), CancellationToken.None);
+            Assert.NotNull(handler.LastRequest);
+            Assert.False(handler.LastRequest.Headers.Contains("X-App-Token"));
+        }
+
+        [Fact]
         public async Task GetWhereAsync_SendsFilter()
         {
             StubHandler handler = new StubHandler(HttpStatusCode.OK, "[{\":id\":\"row-1\"}]");

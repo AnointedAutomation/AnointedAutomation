@@ -25,8 +25,10 @@ unique row id, so the order is total and no row is skipped or repeated. Values a
 
 ## App token
 
-The app token is required and sent as `X-App-Token`. Requests with a token are not throttled the way tokenless requests
-are: https://dev.socrata.com/docs/app-tokens.html
+The app token is optional. `new SocrataClient(http, appToken, timeout)` sends it as `X-App-Token` (a blank token throws);
+`new SocrataClient(http, timeout)` sends no token. Tokenless requests share a lower IP-based limit, which is fine for a
+few small requests a day. Use a token for regular paging, large datasets or many requests:
+https://dev.socrata.com/docs/app-tokens.html
 
 ## Failures
 

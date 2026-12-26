@@ -18,10 +18,28 @@ namespace AnointedAutomation.OpenData.Socrata
         public const string AppTokenHeader = "X-App-Token";
 
         private readonly TimeSpan _timeout;
-        private readonly string _appToken;
+        private readonly string? _appToken;
         private readonly HttpClient _http;
 
-        /// <summary>Uses a caller-owned HTTP client.</summary>
+        /// <summary>Uses a caller-owned HTTP client and sends no app token (Socrata allows this under a lower shared limit).</summary>
+        /// <param name="http">The HTTP client that sends each request.</param>
+        /// <param name="requestTimeout">The timeout for one request, including the body.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="http"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="requestTimeout"/> is zero or negative.</exception>
+        public SocrataClient(HttpClient http, TimeSpan requestTimeout)
+        {
+            ArgumentNullException.ThrowIfNull(http);
+            if (requestTimeout <= TimeSpan.Zero)
+            {
+                throw new ArgumentOutOfRangeException(nameof(requestTimeout), "The request timeout must be positive.");
+            }
+
+            _http = http;
+            _appToken = null;
+            _timeout = requestTimeout;
+        }
+
+        /// <summary>Uses a caller-owned HTTP client and sends the app token on every request.</summary>
         /// <param name="http">The HTTP client that sends each request.</param>
         /// <param name="appToken">The Socrata app token (https://dev.socrata.com/docs/app-tokens.html).</param>
         /// <param name="requestTimeout">The timeout for one request, including the body.</param>
@@ -89,7 +107,10 @@ namespace AnointedAutomation.OpenData.Socrata
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(_timeout);
             using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, uri);
-            request.Headers.Add(AppTokenHeader, _appToken);
+            if (_appToken != null)
+            {
+                request.Headers.Add(AppTokenHeader, _appToken);
+            }
             try
             {
                 using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
