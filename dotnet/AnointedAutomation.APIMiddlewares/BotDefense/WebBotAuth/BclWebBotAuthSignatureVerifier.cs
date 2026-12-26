@@ -100,7 +100,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return ECCurve.NamedCurves.nistP384;
             }
-            return string.Equals(curve, "P-521", StringComparison.Ordinal) ? ECCurve.NamedCurves.nistP521 : ECCurve.NamedCurves.nistP256;
+            if (string.Equals(curve, "P-521", StringComparison.Ordinal))
+            {
+                return ECCurve.NamedCurves.nistP521;
+            }
+            return ECCurve.NamedCurves.nistP256;
         }
 
         private static string FailureMessage(string algorithm, WebBotAuthKey key)
@@ -139,9 +143,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     Curve = CurveFor(curve),
                     Q = new ECPoint { X = Base64Url.Decode(key.X), Y = Base64Url.Decode(key.Y) }
                 });
-                return ecdsa.VerifyData(signatureBase, signature, hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)
-                    ? WebBotAuthSignatureCheck.Valid
-                    : WebBotAuthSignatureCheck.Invalid;
+                if (ecdsa.VerifyData(signatureBase, signature, hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation))
+                {
+                    return WebBotAuthSignatureCheck.Valid;
+                }
+                return WebBotAuthSignatureCheck.Invalid;
             }
             catch (CryptographicException ex)
             {
@@ -190,9 +196,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             try
             {
                 using RSA rsa = RSA.Create(new RSAParameters { Modulus = Base64Url.Decode(key.N), Exponent = Base64Url.Decode(key.E) });
-                return rsa.VerifyData(signatureBase, signature, hash, padding)
-                    ? WebBotAuthSignatureCheck.Valid
-                    : WebBotAuthSignatureCheck.Invalid;
+                if (rsa.VerifyData(signatureBase, signature, hash, padding))
+                {
+                    return WebBotAuthSignatureCheck.Valid;
+                }
+                return WebBotAuthSignatureCheck.Invalid;
             }
             catch (CryptographicException ex)
             {

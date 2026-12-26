@@ -5,6 +5,7 @@ using AnointedAutomation.APIMiddleware.Utility;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading;
@@ -134,13 +135,30 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw;
             }
-            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            catch (System.Net.Sockets.SocketException ex)
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
-                return false;
+                return FailClosed(ex, address);
+            }
+            catch (ArgumentException ex)
+            {
+                return FailClosed(ex, address);
+            }
+            catch (IOException ex)
+            {
+                return FailClosed(ex, address);
+            }
+            catch (TaskCanceledException ex)
+            {
+                return FailClosed(ex, address);
             }
             Remember(key, verified);
             return verified;
+        }
+
+        private static bool FailClosed(Exception ex, IPAddress address)
+        {
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
+            return false;
         }
 
         private void Remember(string key, bool verified)

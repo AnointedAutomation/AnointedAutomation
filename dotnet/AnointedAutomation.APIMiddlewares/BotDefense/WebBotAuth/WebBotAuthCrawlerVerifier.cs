@@ -3,6 +3,9 @@
 using AnointedAutomation.APIMiddleware.Utility;
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -94,16 +97,49 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 throw;
             }
-            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            catch (HttpRequestException ex)
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth verification failed for a request claiming " + claimed.Name + " from " + AddressLog.ForLog(address.ToString()) + ". " + AddressLog.DescribeFailure(ex)));
-                return false;
+                return FailClosed(ex, claimed, address);
+            }
+            catch (JsonException ex)
+            {
+                return FailClosed(ex, claimed, address);
+            }
+            catch (FormatException ex)
+            {
+                return FailClosed(ex, claimed, address);
+            }
+            catch (IOException ex)
+            {
+                return FailClosed(ex, claimed, address);
+            }
+            catch (ArgumentException ex)
+            {
+                return FailClosed(ex, claimed, address);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return FailClosed(ex, claimed, address);
+            }
+            catch (CryptographicException ex)
+            {
+                return FailClosed(ex, claimed, address);
+            }
+            catch (TaskCanceledException ex)
+            {
+                return FailClosed(ex, claimed, address);
             }
             if (!result.verified)
             {
                 return false;
             }
             return OriginIsMapped(result.Agent, claimed.SignatureAgentOrigins);
+        }
+
+        private static bool FailClosed(Exception ex, GoodCrawler claimed, IPAddress address)
+        {
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth verification failed for a request claiming " + claimed.Name + " from " + AddressLog.ForLog(address.ToString()) + ". " + AddressLog.DescribeFailure(ex)));
+            return false;
         }
 
         private GoodCrawler? FindClaimedCrawler(string userAgent)

@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnointedAutomation.APIMiddleware.Security;
 using Microsoft.AspNetCore.Http;
 
@@ -53,7 +54,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <exception cref="ArgumentException">Thrown when an extra path or an exclusion does not start with "/".</exception>
         public HoneypotMatcher(HoneypotPathOptions options)
         {
-            Validate(options);
+            ArgumentNullException.ThrowIfNull(options);
             if (options.Secrets)
             {
                 _rules.Add(new Rule(HoneypotCategory.Secrets, null, SecretsNames));
@@ -86,7 +87,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 return HoneypotCategory.None;
             }
             string[] segments = path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            Rule? matched = _rules.Find(rule => rule.Matches(path, segments));
+            Rule? matched = _rules.FirstOrDefault(rule => rule.Matches(path, segments));
             return matched == null ? HoneypotCategory.None : matched.Category;
         }
 
@@ -136,18 +137,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 {
                     return true;
                 }
-                foreach (string segment in segments)
-                {
-                    if (_names.Contains(segment))
-                    {
-                        return true;
-                    }
-                    if (_namePrefixes.Exists(prefix => segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        return true;
-                    }
-                }
-                return false;
+                return segments.Any(segment => _names.Contains(segment)
+                    || _namePrefixes.Any(prefix => segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
             }
         }
     }
