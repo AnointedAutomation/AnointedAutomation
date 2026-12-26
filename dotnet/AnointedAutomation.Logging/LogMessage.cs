@@ -479,17 +479,14 @@ namespace AnointedAutomation.Logging
         }
         /// <summary>
         /// Names where a method lives: its declaring type, or for methods with no declaring type (dynamic methods,
-        /// module-level methods) the module name, so a log never loses its source.
+        /// module-level methods) the assembly or module that owns it, so a log never loses its source.
         /// </summary>
-        /// <param name="method">The method to describe.</param>
-        /// <returns>The declaring type's full name, or the module name when there is no declaring type.</returns>
-        internal static string DescribeDeclaringType(System.Reflection.MethodBase method)
+        /// <param name="declaringTypeName">The declaring type's full name, or null when the method has none.</param>
+        /// <param name="ownerName">The name of the assembly or module that owns the method.</param>
+        /// <returns>The declaring type's full name, or the owner's name when there is no declaring type.</returns>
+        internal static string DescribeDeclaringType(string? declaringTypeName, string ownerName)
         {
-            if (method.DeclaringType != null && method.DeclaringType.FullName != null)
-            {
-                return method.DeclaringType.FullName;
-            }
-            return method.Module.Name;
+            return declaringTypeName == null ? ownerName : declaringTypeName;
         }
 
         /// <summary>
@@ -528,6 +525,37 @@ namespace AnointedAutomation.Logging
             return line > 0 ? $"{stem}.{member}:{line}" : $"{stem}.{member}";
         }
 
+        /// <summary>
+        /// Whether a full type name is a type called LogMessage, in any namespace or nested in any type.
+        /// </summary>
+        /// <param name="typeName">The full type name.</param>
+        /// <returns>True for LogMessage itself, false for types that only contain or are nested in it.</returns>
+        internal static bool IsLogMessageType(string typeName)
+        {
+            int separator = Math.Max(typeName.LastIndexOf('.'), typeName.LastIndexOf('+'));
+            return string.Equals(typeName.Substring(separator + 1), nameof(LogMessage), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Reads the method a stack frame runs. On .NET it goes through <c>DiagnosticMethodInfo</c>, which is made for
+        /// logging and works in trimmed and NativeAOT apps, where the metadata behind <c>StackFrame.GetMethod</c> may be gone.
+        /// </summary>
+        /// <param name="frame">The stack frame.</param>
+        /// <returns>The type (see <see cref="DescribeDeclaringType"/>) and method name, or null when the runtime cannot name the method.</returns>
+        internal static (string TypeName, string MethodName)? ReadFrame(StackFrame frame)
+        {
+#if NET9_0_OR_GREATER
+            DiagnosticMethodInfo? method = DiagnosticMethodInfo.Create(frame);
+            if (method == null) return null;
+            return (DescribeDeclaringType(method.DeclaringTypeName, method.DeclaringAssemblyName), method.Name);
+#else
+            System.Reflection.MethodBase? method = frame.GetMethod();
+            if (method == null) return null;
+            string? declaringTypeName = method.DeclaringType == null ? null : method.DeclaringType.FullName;
+            return (DescribeDeclaringType(declaringTypeName, method.Module.Name), method.Name);
+#endif
+        }
+
         private static string? AsyncOperationName(string declaringTypeName, string methodName)
         {
             // Check if this is an async state machine generated method
@@ -554,8 +582,8 @@ namespace AnointedAutomation.Logging
             StackFrame? frame = stackTrace.GetFrame(1);
             if (frame != null)
             {
-                System.Reflection.MethodBase? method = frame.GetMethod();
-                if (method != null) return $"{DescribeDeclaringType(method)}.{method.Name}";
+                (string TypeName, string MethodName)? method = ReadFrame(frame);
+                if (method.HasValue) return $"{method.Value.TypeName}.{method.Value.MethodName}";
             }
 
             return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
@@ -574,14 +602,14 @@ namespace AnointedAutomation.Logging
                 StackFrame? frame = stackTrace.GetFrame(i);
                 if (frame == null) continue;
 
-                System.Reflection.MethodBase? method = frame.GetMethod();
-                if (method == null) continue;
+                (string TypeName, string MethodName)? method = ReadFrame(frame);
+                if (!method.HasValue) continue;
 
-                string declaringTypeName = DescribeDeclaringType(method);
-                string methodName = method.Name;
+                string declaringTypeName = method.Value.TypeName;
+                string methodName = method.Value.MethodName;
 
                 // Skip LogMessage constructors
-                if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal)) continue;
+                if (IsLogMessageType(declaringTypeName)) continue;
 
                 string? asyncName = AsyncOperationName(declaringTypeName, methodName);
                 if (asyncName != null) return asyncName;
