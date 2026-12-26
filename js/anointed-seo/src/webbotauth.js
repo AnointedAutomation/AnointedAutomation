@@ -502,6 +502,47 @@ export const WebBotAuthSignatureCheck = Object.freeze({
  * Verifies signatures with WebCrypto: Ed25519, ES256/ES384/ES512, RS256/RS384/RS512 and PS256/PS384/PS512.
  * Register another verifier for an algorithm WebCrypto does not offer in the host runtime.
  */
+/** Builds the WebCrypto import and verify parameters for one normalized algorithm, or null when unsupported. */
+function webCryptoConfig(normalized, key) {
+  const ec = {
+    es256: ["P-256", "SHA-256"],
+    es384: ["P-384", "SHA-384"],
+    es512: ["P-521", "SHA-512"],
+  }[normalized];
+  if (ec) {
+    const [crv, hash] = ec;
+    const jwk = { kty: "EC", crv: key.crv ?? crv, x: key.x, y: key.y };
+    return {
+      jwk,
+      importAlgorithm: { name: "ECDSA", namedCurve: jwk.crv },
+      verifyAlgorithm: { name: "ECDSA", hash },
+    };
+  }
+  if (normalized === "ed25519") {
+    return {
+      jwk: { kty: "OKP", crv: "Ed25519", x: key.x },
+      importAlgorithm: { name: "Ed25519" },
+      verifyAlgorithm: { name: "Ed25519" },
+    };
+  }
+  if (normalized === "rs256" || normalized === "rs384" || normalized === "rs512") {
+    const bits = normalized.slice(2);
+    const jwk = { kty: "RSA", n: key.n, e: key.e };
+    const importAlgorithm = { name: "RSASSA-PKCS1-v1_5", hash: `SHA-${bits}` };
+    return { jwk, importAlgorithm, verifyAlgorithm: importAlgorithm };
+  }
+  if (normalized === "ps256" || normalized === "ps384" || normalized === "ps512") {
+    const bits = normalized.slice(2);
+    const jwk = { kty: "RSA", n: key.n, e: key.e };
+    return {
+      jwk,
+      importAlgorithm: { name: "RSA-PSS", hash: `SHA-${bits}` },
+      verifyAlgorithm: { name: "RSA-PSS", saltLength: Number(bits) / 8 },
+    };
+  }
+  return null;
+}
+
 export class WebCryptoWebBotAuthSignatureVerifier {
   async verify(algorithm, key, signatureBase, signature) {
     const normalized = normalizeAlgorithm(algorithm);
@@ -509,49 +550,11 @@ export class WebCryptoWebBotAuthSignatureVerifier {
     if (!subtle) {
       throw new Error("WebCrypto is not available in this runtime.");
     }
-    let importAlgorithm;
-    let verifyAlgorithm;
-    let jwk;
-    switch (normalized) {
-      case "es256":
-        jwk = { kty: "EC", crv: key.crv ?? "P-256", x: key.x, y: key.y };
-        importAlgorithm = { name: "ECDSA", namedCurve: jwk.crv };
-        verifyAlgorithm = { name: "ECDSA", hash: "SHA-256" };
-        break;
-      case "es384":
-        jwk = { kty: "EC", crv: key.crv ?? "P-384", x: key.x, y: key.y };
-        importAlgorithm = { name: "ECDSA", namedCurve: jwk.crv };
-        verifyAlgorithm = { name: "ECDSA", hash: "SHA-384" };
-        break;
-      case "es512":
-        jwk = { kty: "EC", crv: key.crv ?? "P-521", x: key.x, y: key.y };
-        importAlgorithm = { name: "ECDSA", namedCurve: jwk.crv };
-        verifyAlgorithm = { name: "ECDSA", hash: "SHA-512" };
-        break;
-      case "ed25519":
-        jwk = { kty: "OKP", crv: "Ed25519", x: key.x };
-        importAlgorithm = { name: "Ed25519" };
-        verifyAlgorithm = { name: "Ed25519" };
-        break;
-      case "rs256":
-      case "rs384":
-      case "rs512":
-        jwk = { kty: "RSA", n: key.n, e: key.e };
-        importAlgorithm = { name: "RSASSA-PKCS1-v1_5", hash: `SHA-${normalized.slice(2)}` };
-        verifyAlgorithm = importAlgorithm;
-        break;
-      case "ps256":
-      case "ps384":
-      case "ps512": {
-        const bits = normalized.slice(2);
-        jwk = { kty: "RSA", n: key.n, e: key.e };
-        importAlgorithm = { name: "RSA-PSS", hash: `SHA-${bits}` };
-        verifyAlgorithm = { name: "RSA-PSS", saltLength: Number(bits) / 8 };
-        break;
-      }
-      default:
-        return WebBotAuthSignatureCheck.Unsupported;
+    const config = webCryptoConfig(normalized, key);
+    if (!config) {
+      return WebBotAuthSignatureCheck.Unsupported;
     }
+    const { jwk, importAlgorithm, verifyAlgorithm } = config;
     if (!jwk.x && !jwk.n) {
       return WebBotAuthSignatureCheck.Invalid;
     }
@@ -727,35 +730,73 @@ export class HttpWebBotAuthKeyDirectoryClient {
       return cached.keySet;
     }
 
-    let origin;
-    try {
-      origin = this.#validateAgent(agent);
-    } catch (error) {
-      logWarning("webbotauth.HttpWebBotAuthKeyDirectoryClient.get", `The key directory agent ${agent} is not valid, so no key set is returned.`, error);
-      this.#fail(error.message);
+    const origin = this.#validateAgentOrExplain(agent);
+    if (!origin) {
       return null;
     }
 
     if (!this.options.allowPrivateHosts) {
-      let addresses;
-      try {
-        addresses = await this.resolveHost(origin.hostname.replace(/^\[|\]$/g, ""));
-      } catch (error) {
-        logWarning("webbotauth.HttpWebBotAuthKeyDirectoryClient.get", `The key directory host ${origin.hostname} could not be resolved, so no key set is returned.`, error);
-        this.#fail(`The key directory host ${origin.hostname} could not be resolved: ${error.message}`);
-        return null;
-      }
-      if (!Array.isArray(addresses) || addresses.length === 0) {
-        this.#fail(`The key directory host ${origin.hostname} did not resolve to an address.`);
-        return null;
-      }
-      if (addresses.some((address) => isBlockedAddress(address))) {
-        this.#fail(`The key directory host ${origin.hostname} resolves to a non-public address.`);
+      const resolved = await this.#resolveHost(origin);
+      if (!resolved) {
         return null;
       }
     }
 
     const url = `${origin.origin}${this.options.keyDirectoryPath}`;
+    const response = await this.#fetchDirectory(url);
+    if (!response) {
+      return null;
+    }
+
+    const text = await this.#readDirectoryBody(response, url);
+    if (text === null) {
+      return null;
+    }
+    return this.#finishDirectory(agent, url, text, now);
+  }
+
+  #finishDirectory(agent, url, text, now) {
+    const keySet = parseKeyDirectory(agent, text);
+    if (!keySet) {
+      this.#fail(`The key directory at ${url} is not a JWK Set with at least one key.`);
+      return null;
+    }
+    this.lastFailure = null;
+    this.remember(agent, keySet, now);
+    return keySet;
+  }
+
+  async #resolveHost(origin) {
+    let addresses;
+    try {
+      addresses = await this.resolveHost(origin.hostname.replace(/^\[|\]$/g, ""));
+    } catch (error) {
+      logWarning("webbotauth.HttpWebBotAuthKeyDirectoryClient.get", `The key directory host ${origin.hostname} could not be resolved, so no key set is returned.`, error);
+      this.#fail(`The key directory host ${origin.hostname} could not be resolved: ${error.message}`);
+      return false;
+    }
+    if (!Array.isArray(addresses) || addresses.length === 0) {
+      this.#fail(`The key directory host ${origin.hostname} did not resolve to an address.`);
+      return false;
+    }
+    if (addresses.some((address) => isBlockedAddress(address))) {
+      this.#fail(`The key directory host ${origin.hostname} resolves to a non-public address.`);
+      return false;
+    }
+    return true;
+  }
+
+  async #readDirectoryBody(response, url) {
+    try {
+      return await readBoundedBody(response, this.options.maxKeyDirectoryBytes);
+    } catch (error) {
+      logWarning("webbotauth.HttpWebBotAuthKeyDirectoryClient.get", `The key directory body from ${url} could not be read, so no key set is returned.`, error);
+      this.#fail(error.message);
+      return null;
+    }
+  }
+
+  async #fetchDirectory(url) {
     let response;
     try {
       response = await this.fetchImpl(url, {
@@ -780,23 +821,7 @@ export class HttpWebBotAuthKeyDirectoryClient {
       this.#fail(`The key directory at ${url} answered ${response.status}.`);
       return null;
     }
-
-    let text;
-    try {
-      text = await readBoundedBody(response, this.options.maxKeyDirectoryBytes);
-    } catch (error) {
-      logWarning("webbotauth.HttpWebBotAuthKeyDirectoryClient.get", `The key directory body from ${url} could not be read, so no key set is returned.`, error);
-      this.#fail(error.message);
-      return null;
-    }
-    const keySet = parseKeyDirectory(agent, text);
-    if (!keySet) {
-      this.#fail(`The key directory at ${url} is not a JWK Set with at least one key.`);
-      return null;
-    }
-    this.lastFailure = null;
-    this.remember(agent, keySet, now);
-    return keySet;
+    return response;
   }
 
   #validateAgent(agent) {
@@ -805,20 +830,42 @@ export class HttpWebBotAuthKeyDirectoryClient {
       throw new Error("The Signature-Agent origin is not an absolute URL.");
     }
     const parsed = new URL(agent);
+    this.#validateAgentProtocol(parsed);
+    this.#validateAgentShape(parsed);
+    const host = parsed.hostname.replace(/^\[|\]$/g, "");
+    this.#validateAgentHost(host);
+    return parsed;
+  }
+
+  #validateAgentProtocol(parsed) {
     if (parsed.protocol !== "https:" && (parsed.protocol !== "http:" || this.options.requireHttps)) {
       throw new Error("The Signature-Agent origin must be an https origin.");
     }
+  }
+
+  #validateAgentShape(parsed) {
     if (parsed.username !== "" || parsed.password !== "" || parsed.search !== "" || parsed.hash !== "" || parsed.pathname !== "/") {
       throw new Error("The Signature-Agent origin must not carry credentials, a path, a query or a fragment.");
     }
-    const host = parsed.hostname.replace(/^\[|\]$/g, "");
+  }
+
+  #validateAgentHost(host) {
     if (host === "" || isBlockedHostName(host)) {
       throw new Error("The Signature-Agent origin is not a public host name.");
     }
     if (!this.options.allowPrivateHosts && isBlockedAddress(host)) {
       throw new Error("The Signature-Agent origin is not a public address.");
     }
-    return parsed;
+  }
+
+  #validateAgentOrExplain(agent) {
+    try {
+      return this.#validateAgent(agent);
+    } catch (error) {
+      logWarning("webbotauth.HttpWebBotAuthKeyDirectoryClient.get", `The key directory agent ${agent} is not valid, so no key set is returned.`, error);
+      this.#fail(error.message);
+      return null;
+    }
   }
 
   #fail(message) {
@@ -936,46 +983,85 @@ export class WebBotAuthVerifier {
     if (!(request instanceof WebBotAuthRequest) && (!request || typeof request.header !== "function")) {
       throw new TypeError("verify() takes a WebBotAuthRequest.");
     }
+    const prepared = this.#prepareRequest(request);
+    if (prepared.result) {
+      return prepared.result;
+    }
+    const { signatureInput, signatureHeader, agent } = prepared;
+    const parsedSignatures = this.#parseSignatureHeaders(signatureInput, signatureHeader, agent);
+    if (parsedSignatures.result) {
+      return parsedSignatures.result;
+    }
+    const inputs = parsedSignatures.inputs;
+    const signatures = parsedSignatures.signatures;
+    const loaded = await this.#loadKeySet(agent);
+    if (loaded.result) {
+      return loaded.result;
+    }
+    const keySet = loaded.keySet;
+    return this.#verifyInputs(request, inputs, signatures, keySet, agent);
+  }
+
+  #prepareRequest(request) {
     const signatureInput = request.header("Signature-Input");
     const signatureHeader = request.header("Signature");
     if (!signatureInput && !signatureHeader) {
-      return WebBotAuthResult.unsigned("The request carries no Signature-Input and no Signature header.");
+      return { result: WebBotAuthResult.unsigned("The request carries no Signature-Input and no Signature header.") };
     }
     if (!signatureInput || !signatureHeader) {
-      return WebBotAuthResult.malformed("Signature-Input and Signature must be sent together.");
+      return { result: WebBotAuthResult.malformed("Signature-Input and Signature must be sent together.") };
     }
+    const parsedAgent = this.#parseSignatureAgent(request);
+    if (parsedAgent.result) {
+      return parsedAgent;
+    }
+    const agent = parsedAgent.agent;
+    if (this.options.requireHttps && agent.startsWith("http://")) {
+      return { result: WebBotAuthResult.malformed("Signature-Agent must be an https origin.", agent) };
+    }
+    return { signatureInput, signatureHeader, agent };
+  }
+
+  #parseSignatureAgent(request) {
     let agent;
     try {
       agent = parseSignatureAgent(request.header("Signature-Agent"));
     } catch (error) {
       logWarning("webbotauth.WebBotAuthVerifier.verify", "The Signature-Agent header could not be read, so the request is answered as malformed.", error);
-      return WebBotAuthResult.malformed(error.message);
+      return { result: WebBotAuthResult.malformed(error.message) };
     }
     if (agent === null) {
-      return WebBotAuthResult.malformed("Signature-Agent is required and names the agent's key directory.");
+      return { result: WebBotAuthResult.malformed("Signature-Agent is required and names the agent's key directory.") };
     }
-    if (this.options.requireHttps && agent.startsWith("http://")) {
-      return WebBotAuthResult.malformed("Signature-Agent must be an https origin.", agent);
-    }
-    let inputs;
-    let signatures;
+    return { agent };
+  }
+
+  #parseSignatureHeaders(signatureInput, signatureHeader, agent) {
     try {
-      inputs = parseSignatureInput(signatureInput);
-      signatures = parseSignatures(signatureHeader);
+      return {
+        inputs: parseSignatureInput(signatureInput),
+        signatures: parseSignatures(signatureHeader),
+      };
     } catch (error) {
       logWarning("webbotauth.WebBotAuthVerifier.verify", `The signature headers of a request naming ${agent} could not be parsed, so it is answered as malformed.`, error);
-      return WebBotAuthResult.malformed(error.message, agent);
+      return { result: WebBotAuthResult.malformed(error.message, agent) };
     }
-    let keySet;
+  }
+
+  async #loadKeySet(agent) {
     try {
-      keySet = await this.directoryClient.get(agent);
+      const keySet = await this.directoryClient.get(agent);
+      if (!keySet) {
+        return { result: WebBotAuthResult.directoryUnavailable(`The key directory at ${agent} is unavailable or empty.`, agent) };
+      }
+      return { keySet };
     } catch (error) {
       logWarning("webbotauth.WebBotAuthVerifier.verify", `The key directory at ${agent} could not be read, so the request is answered as directory unavailable.`, error);
-      return WebBotAuthResult.directoryUnavailable(`The key directory at ${agent} could not be read: ${error.message}`, agent);
+      return { result: WebBotAuthResult.directoryUnavailable(`The key directory at ${agent} could not be read: ${error.message}`, agent) };
     }
-    if (!keySet) {
-      return WebBotAuthResult.directoryUnavailable(`The key directory at ${agent} is unavailable or empty.`, agent);
-    }
+  }
+
+  async #verifyInputs(request, inputs, signatures, keySet, agent) {
     let failure = null;
     for (const input of inputs) {
       const signature = signatures.get(input.label);
@@ -993,24 +1079,69 @@ export class WebBotAuthVerifier {
   }
 
   async verifyOne(request, input, signature, keySet, agent) {
+    const coverageResult = this.#checkRequiredCoverage(input, agent);
+    if (coverageResult) {
+      return coverageResult;
+    }
+    const tagResult = this.#checkTag(input, agent);
+    if (tagResult) {
+      return tagResult;
+    }
+    const createdResult = this.#parseCreated(input, agent);
+    if (createdResult.result) {
+      return createdResult.result;
+    }
+    const now = this.clock();
+    const windowResult = this.#checkCreatedWindow(createdResult.created, now, agent);
+    if (windowResult) {
+      return windowResult;
+    }
+    const expiresResult = this.#checkExpires(input, agent, now);
+    if (expiresResult) {
+      return expiresResult;
+    }
+    const expiresValue = input.parameter("expires");
+    const resolved = this.#resolveKey(input, keySet, agent);
+    if (resolved.result) {
+      return resolved.result;
+    }
+    const baseResult = this.#buildSignatureBase(request, input, agent);
+    if (baseResult.result) {
+      return baseResult.result;
+    }
+    return this.#runSignatureVerifiers({ request, input, signature, keySet, agent, key: resolved.key, algorithm: resolved.algorithm, signatureBase: baseResult.signatureBase, expiresValue, now });
+  }
+
+  #checkRequiredCoverage(input, agent) {
     for (const required of REQUIRED_COMPONENTS) {
       if (!input.covers(required)) {
         return WebBotAuthResult.invalid(`The signature does not cover ${required}, so it could be replayed against another target.`, null, agent);
       }
     }
+    return null;
+  }
+
+  #checkTag(input, agent) {
     const tag = input.parameter("tag");
     if (typeof tag !== "string" || tag.toLowerCase() !== "web-bot-auth") {
       return WebBotAuthResult.invalid('The signature must carry tag="web-bot-auth"; this request names another signature use.', null, agent);
     }
+    return null;
+  }
+
+  #parseCreated(input, agent) {
     const createdValue = input.parameter("created");
     if (createdValue === undefined || createdValue === "") {
-      return WebBotAuthResult.invalid("The signature has no created parameter.", null, agent);
+      return { result: WebBotAuthResult.invalid("The signature has no created parameter.", null, agent) };
     }
     const created = Number(createdValue);
     if (!Number.isInteger(created) || created < 0) {
-      return WebBotAuthResult.malformed("The created parameter is not a Unix time.", agent);
+      return { result: WebBotAuthResult.malformed("The created parameter is not a Unix time.", agent) };
     }
-    const now = this.clock();
+    return { created };
+  }
+
+  #checkCreatedWindow(created, now, agent) {
     const createdAt = created * 1000;
     if (createdAt > now + this.options.clockSkewMs) {
       return WebBotAuthResult.invalid("The signature was created in the future.", null, agent);
@@ -1018,60 +1149,59 @@ export class WebBotAuthVerifier {
     if (this.options.maxSignatureAgeMs > 0 && now - createdAt > this.options.maxSignatureAgeMs + this.options.clockSkewMs) {
       return WebBotAuthResult.invalid(`The signature is older than ${this.options.maxSignatureAgeMs / 1000} seconds.`, null, agent);
     }
+    return null;
+  }
+
+  #checkExpires(input, agent, now) {
     const expiresValue = input.parameter("expires");
-    if (expiresValue !== undefined && expiresValue !== "") {
-      const expires = Number(expiresValue);
-      if (!Number.isInteger(expires) || expires < 0) {
-        return WebBotAuthResult.malformed("The expires parameter is not a Unix time.", agent);
-      }
-      if (now - this.options.clockSkewMs > expires * 1000) {
-        return WebBotAuthResult.invalid("The signature has expired.", null, agent);
-      }
+    if (expiresValue === undefined || expiresValue === "") {
+      return null;
     }
+    const expires = Number(expiresValue);
+    if (!Number.isInteger(expires) || expires < 0) {
+      return WebBotAuthResult.malformed("The expires parameter is not a Unix time.", agent);
+    }
+    if (now - this.options.clockSkewMs > expires * 1000) {
+      return WebBotAuthResult.invalid("The signature has expired.", null, agent);
+    }
+    return null;
+  }
+
+  #resolveKey(input, keySet, agent) {
     const keyId = input.parameter("keyid") ?? null;
     const key = selectKey(keySet, keyId);
     if (!key) {
-      return WebBotAuthResult.invalid(keyId === null ? "The key directory publishes no usable key." : `The key directory has no key '${keyId}'.`, keyId, agent);
+      return { result: WebBotAuthResult.invalid(keyId === null ? "The key directory publishes no usable key." : `The key directory has no key '${keyId}'.`, keyId, agent) };
     }
     const algorithm = resolveAlgorithm(input.parameter("alg"), key);
     if (algorithm === "") {
-      return WebBotAuthResult.unsupported("The signature names no algorithm and the key type cannot be inferred; send an alg parameter.", key.kid, agent);
+      return { result: WebBotAuthResult.unsupported("The signature names no algorithm and the key type cannot be inferred; send an alg parameter.", key.kid, agent) };
     }
-    let signatureBase;
+    return { key, algorithm };
+  }
+
+  #buildSignatureBase(request, input, agent) {
     try {
-      signatureBase = buildSignatureBase(request, input);
+      return { signatureBase: buildSignatureBase(request, input) };
     } catch (error) {
       logWarning("webbotauth.WebBotAuthVerifier.verify", `The signature base for a request naming ${agent} could not be built, so it is answered as malformed.`, error);
-      return WebBotAuthResult.malformed(error.message, agent);
+      return { result: WebBotAuthResult.malformed(error.message, agent) };
     }
+  }
+
+  async #runSignatureVerifiers(context) {
+    const { request, input, signature, keySet, agent, key, algorithm, signatureBase, expiresValue, now } = context;
     let sawInvalid = false;
     let verifierError = null;
     for (const verifier of this.signatureVerifiers) {
-      let check;
-      try {
-        check = await verifier.verify(algorithm, key, signatureBase, signature);
-      } catch (error) {
-        logWarning("webbotauth.WebBotAuthVerifier.verify", `A signature verifier failed to run for a request naming ${agent}, so the signature is treated as invalid.`, error);
-        verifierError = error.message;
-        check = WebBotAuthSignatureCheck.Invalid;
+      const outcome = await this.#invokeVerifier(verifier, algorithm, key, signatureBase, signature, agent);
+      if (outcome.error !== null) {
+        verifierError = outcome.error;
       }
-      if (check === WebBotAuthSignatureCheck.Valid) {
-        if (this.options.replayGuardEnabled && this.nonces) {
-          const nonce = input.parameter("nonce");
-          if (nonce) {
-            // Retention is capped by what this verifier accepts, never by the signer's own `expires`: a far-future
-            // expiry would otherwise pin the nonce in memory and let one agent fill the guard.
-            const cap = now + (this.options.maxSignatureAgeMs > 0 ? this.options.maxSignatureAgeMs : 0) + this.options.clockSkewMs;
-            const until = expiresValue && expiresValue !== "" ? Math.min(Number(expiresValue) * 1000, cap) : cap;
-            const nonceKey = JSON.stringify([agent, key.kid, nonce]);
-            if (!this.nonces.tryAccept(nonceKey, until)) {
-              return WebBotAuthResult.invalid("The nonce was already used; this is a replayed request.", key.kid, agent);
-            }
-          }
-        }
-        return WebBotAuthResult.ok(key.kid ?? "unknown", agent);
+      if (outcome.check === WebBotAuthSignatureCheck.Valid) {
+        return this.#handleValidSignature(input, agent, key, now, expiresValue);
       }
-      if (check === WebBotAuthSignatureCheck.Invalid) {
+      if (outcome.check === WebBotAuthSignatureCheck.Invalid) {
         sawInvalid = true;
       }
     }
@@ -1080,6 +1210,42 @@ export class WebBotAuthVerifier {
       return WebBotAuthResult.invalid(`The signature does not match the request and the published key.${detail}`, key.kid, agent);
     }
     return WebBotAuthResult.unsupported(`Algorithm '${algorithm}' is not supported by the registered verifiers.`, key.kid, agent);
+  }
+
+  async #invokeVerifier(verifier, algorithm, key, signatureBase, signature, agent) {
+    try {
+      const check = await verifier.verify(algorithm, key, signatureBase, signature);
+      return { check, error: null };
+    } catch (error) {
+      logWarning("webbotauth.WebBotAuthVerifier.verify", `A signature verifier failed to run for a request naming ${agent}, so the signature is treated as invalid.`, error);
+      return { check: WebBotAuthSignatureCheck.Invalid, error: error.message };
+    }
+  }
+
+  #handleValidSignature(input, agent, key, now, expiresValue) {
+    if (this.options.replayGuardEnabled && this.nonces) {
+      const nonceResult = this.#acceptNonce(input, agent, key, now, expiresValue);
+      if (nonceResult) {
+        return nonceResult;
+      }
+    }
+    return WebBotAuthResult.ok(key.kid ?? "unknown", agent);
+  }
+
+  #acceptNonce(input, agent, key, now, expiresValue) {
+    const nonce = input.parameter("nonce");
+    if (!nonce) {
+      return null;
+    }
+    // Retention is capped by what this verifier accepts, never by the signer's own `expires`: a far-future
+    // expiry would otherwise pin the nonce in memory and let one agent fill the guard.
+    const cap = now + (this.options.maxSignatureAgeMs > 0 ? this.options.maxSignatureAgeMs : 0) + this.options.clockSkewMs;
+    const until = expiresValue && expiresValue !== "" ? Math.min(Number(expiresValue) * 1000, cap) : cap;
+    const nonceKey = JSON.stringify([agent, key.kid, nonce]);
+    if (!this.nonces.tryAccept(nonceKey, until)) {
+      return WebBotAuthResult.invalid("The nonce was already used; this is a replayed request.", key.kid, agent);
+    }
+    return null;
   }
 }
 

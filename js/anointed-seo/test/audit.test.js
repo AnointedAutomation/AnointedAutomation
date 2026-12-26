@@ -3,29 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { auditSite } from "../src/audit.js";
+import { stubFetch, sharedSiteFiles } from "./test-helpers.js";
 
 const PUBLIC_ADDRESSES = ["93.184.216.34"];
 
 function audit(url, options = {}) {
   return auditSite(url, { resolveHost: async () => PUBLIC_ADDRESSES, ...options });
-}
-
-function stubFetch(pages) {
-  return async (url, init = {}) => {
-    const accept = init.headers?.accept;
-    const key = accept ? `${url} ${accept}` : url;
-    const answer = pages[key] ?? pages[url];
-    if (!answer) {
-      return new Response("not found", { status: 404, headers: { "content-type": "text/plain" } });
-    }
-    return new Response(answer.body, {
-      status: answer.status ?? 200,
-      headers: {
-        "content-type": answer.contentType ?? "text/html",
-        ...(answer.vary ? { vary: answer.vary } : {}),
-      },
-    });
-  };
 }
 
 function cappedResponse(counter) {
@@ -54,14 +37,7 @@ const completeSite = {
     body: "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\nUser-agent: GPTBot\nDisallow: /\n",
     contentType: "text/plain",
   },
-  "https://example.com/sitemap.xml": {
-    body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>`,
-    contentType: "application/xml",
-  },
-  "https://example.com/llms.txt": { body: "# Example\n\n> Pricing and docs.\n", contentType: "text/plain" },
-  "https://example.com/llms.json": { body: '{"title":"Example"}', contentType: "application/json" },
-  "https://example.com/openai.json": { body: '{"products":[]}', contentType: "application/json" },
-  "https://example.com/ text/markdown": { body: "# Example\n", contentType: "text/markdown; charset=utf-8", vary: "Accept" },
+  ...sharedSiteFiles,
 };
 
 test("a complete site passes with a perfect score and records the resources", async () => {
