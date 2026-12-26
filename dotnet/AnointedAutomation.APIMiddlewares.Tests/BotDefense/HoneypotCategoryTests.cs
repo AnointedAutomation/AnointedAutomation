@@ -136,6 +136,43 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         }
 
         [Fact]
+        public void Validate_AcceptsLeadingSlashPathsAndExclusions()
+        {
+            HoneypotPathOptions options = new HoneypotPathOptions();
+            options.Paths.Add("/custom-trap");
+            options.Exclude.Add("/.well-known");
+            HoneypotMatcher.Validate(options);
+        }
+
+        [Fact]
+        public void Validate_AcceptsValidOptions()
+        {
+            HoneypotMatcher.Validate(new HoneypotPathOptions());
+        }
+
+        [Fact]
+        public void Validate_RejectsExclusionWithoutLeadingSlash()
+        {
+            HoneypotPathOptions options = new HoneypotPathOptions();
+            options.Exclude.Add("no-slash");
+            Assert.Throws<ArgumentException>(() => HoneypotMatcher.Validate(options));
+        }
+
+        [Fact]
+        public void Validate_RejectsNullOptions()
+        {
+            Assert.Throws<ArgumentNullException>(() => HoneypotMatcher.Validate(null!));
+        }
+
+        [Fact]
+        public void Validate_RejectsPathWithoutLeadingSlash()
+        {
+            HoneypotPathOptions options = new HoneypotPathOptions();
+            options.Paths.Add("no-slash");
+            Assert.Throws<ArgumentException>(() => HoneypotMatcher.Validate(options));
+        }
+
+        [Fact]
         public async Task ZipBomb_FiresForSecretsBan_OnOrdinaryPath()
         {
             DefaultHttpContext again = await SecondHit(new HoneypotPathOptions(), "/.env", "/api/products");

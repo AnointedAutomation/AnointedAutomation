@@ -90,15 +90,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 result = await _verifier.VerifyAsync(WebBotAuthRequest.FromHttpRequest(context.Request), cancellationToken).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
-            {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth verification failed for a request claiming " + claimed.Name + " from " + AddressLog.ForLog(address.ToString()) + ". " + AddressLog.DescribeFailure(ex)));
-                return false;
-            }
+catch (Exception ex) when (!ExceptionPolicy.CanRecover(ex))
+{
+    throw;
+}
+catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+{
+    IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth verification failed for a request claiming " + claimed.Name + " from " + AddressLog.ForLog(address.ToString()) + ". " + AddressLog.DescribeFailure(ex)));
+    return false;
+}
             if (!result.verified)
             {
                 return false;

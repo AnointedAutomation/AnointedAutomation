@@ -100,7 +100,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return ECCurve.NamedCurves.nistP384;
             }
-            return string.Equals(curve, "P-521", StringComparison.Ordinal) ? ECCurve.NamedCurves.nistP521 : ECCurve.NamedCurves.nistP256;
+            if (string.Equals(curve, "P-521", StringComparison.Ordinal))
+            {
+                return ECCurve.NamedCurves.nistP521;
+            }
+            return ECCurve.NamedCurves.nistP256;
         }
 
         private static string FailureMessage(string algorithm, WebBotAuthKey key)
@@ -111,15 +115,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         private static HashAlgorithmName HashFor(string normalized)
         {
-            switch (normalized.Substring(2))
+            // Return the hash algorithm for an RSA signature algorithm name
+            // (rs256/rs384/rs512 and ps256/ps384/ps512 map to SHA256/SHA384/SHA512).
+            string bits = normalized.Substring(2);
+            return bits switch
             {
-                case "384":
-                    return HashAlgorithmName.SHA384;
-                case "512":
-                    return HashAlgorithmName.SHA512;
-                default:
-                    return HashAlgorithmName.SHA256;
-            }
+                "384" => HashAlgorithmName.SHA384,
+                "512" => HashAlgorithmName.SHA512,
+                _ => HashAlgorithmName.SHA256
+            };
         }
 
         private static WebBotAuthSignatureCheck VerifyEcdsa(WebBotAuthKey key, string curve, HashAlgorithmName hash, byte[] signatureBase, byte[] signature)
@@ -139,9 +143,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     Curve = CurveFor(curve),
                     Q = new ECPoint { X = Base64Url.Decode(key.X), Y = Base64Url.Decode(key.Y) }
                 });
-                return ecdsa.VerifyData(signatureBase, signature, hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)
-                    ? WebBotAuthSignatureCheck.Valid
-                    : WebBotAuthSignatureCheck.Invalid;
+                if (ecdsa.VerifyData(signatureBase, signature, hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation))
+                {
+                    return WebBotAuthSignatureCheck.Valid;
+                }
+                return WebBotAuthSignatureCheck.Invalid;
             }
             catch (CryptographicException ex)
             {
@@ -190,9 +196,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             try
             {
                 using RSA rsa = RSA.Create(new RSAParameters { Modulus = Base64Url.Decode(key.N), Exponent = Base64Url.Decode(key.E) });
-                return rsa.VerifyData(signatureBase, signature, hash, padding)
-                    ? WebBotAuthSignatureCheck.Valid
-                    : WebBotAuthSignatureCheck.Invalid;
+                if (rsa.VerifyData(signatureBase, signature, hash, padding))
+                {
+                    return WebBotAuthSignatureCheck.Valid;
+                }
+                return WebBotAuthSignatureCheck.Invalid;
             }
             catch (CryptographicException ex)
             {

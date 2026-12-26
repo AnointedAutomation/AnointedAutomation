@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnointedAutomation.APIMiddleware.Security;
 using Microsoft.AspNetCore.Http;
 
@@ -86,8 +87,20 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 return HoneypotCategory.None;
             }
             string[] segments = path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            Rule? matched = _rules.Find(rule => rule.Matches(path, segments));
+            Rule? matched = _rules.FirstOrDefault(rule => rule.Matches(path, segments));
             return matched == null ? HoneypotCategory.None : matched.Category;
+        }
+
+        /// <summary>
+        /// Validates the configured extra paths and exclusions without building a matcher.
+        /// </summary>
+        /// <param name="options">The honeypot options.</param>
+        /// <exception cref="ArgumentException">Thrown when an extra path or an exclusion does not start with "/".</exception>
+        internal static void Validate(HoneypotPathOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            PathExemptions.Parse(options.Paths);
+            PathExemptions.Parse(options.Exclude);
         }
 
         private sealed class Rule
@@ -102,17 +115,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 _paths = new PathExemptions(paths);
                 if (names != null)
                 {
-                    foreach (string name in names)
-                    {
-                        if (name.EndsWith("*", StringComparison.Ordinal))
-                        {
-                            _namePrefixes.Add(name.Substring(0, name.Length - 1));
-                        }
-                        else
-                        {
-                            _names.Add(name);
-                        }
-                    }
+                    _namePrefixes = names.Where(name => name.EndsWith("*", StringComparison.Ordinal)).Select(name => name.Substring(0, name.Length - 1)).ToList();
+                    _names = names.Where(name => !name.EndsWith("*", StringComparison.Ordinal)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 }
             }
 
@@ -124,18 +128,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 {
                     return true;
                 }
-                foreach (string segment in segments)
-                {
-                    if (_names.Contains(segment))
-                    {
-                        return true;
-                    }
-                    if (_namePrefixes.Exists(prefix => segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        return true;
-                    }
-                }
-                return false;
+                return segments.Any(segment => _names.Contains(segment)
+                    || _namePrefixes.Any(prefix => segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
             }
         }
     }

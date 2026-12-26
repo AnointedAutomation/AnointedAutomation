@@ -134,10 +134,30 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 Evict(now);
             }
             DateTimeOffset expires = duration >= DateTimeOffset.MaxValue - now ? DateTimeOffset.MaxValue : now + duration;
+            BanRecord record = new BanRecord
+            {
+                Ip = ip,
+                Reason = reason,
+                Category = category,
+                Path = path,
+                UserAgent = userAgent,
+                CreatedAt = now,
+                ExpiresAt = expires
+            };
             _bans.AddOrUpdate(
                 ip,
-                new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = now, ExpiresAt = expires },
-                (key, existing) => new BanRecord { Ip = key, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = existing.CreatedAt, ExpiresAt = existing.ExpiresAt > expires ? existing.ExpiresAt : expires });
+                (key, fresh) => fresh,
+                (key, existing, fresh) => new BanRecord
+                {
+                    Ip = fresh.Ip,
+                    Reason = fresh.Reason,
+                    Category = fresh.Category,
+                    Path = fresh.Path,
+                    UserAgent = fresh.UserAgent,
+                    CreatedAt = existing.CreatedAt,
+                    ExpiresAt = existing.ExpiresAt > fresh.ExpiresAt ? existing.ExpiresAt : fresh.ExpiresAt
+                },
+                record);
             return Task.CompletedTask;
         }
 
