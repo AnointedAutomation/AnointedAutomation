@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Fixed: isBlockedAddress cyclomatic 46-><=10, cognitive 26-><=15 (split into isBlockedIpv4*/isBlockedIpv6* helpers).
+
 import { logError, logWarning } from "./log.js";
 import { PACKAGE_VERSION } from "./version.js";
 
@@ -92,33 +94,87 @@ export function ipBytes(value) {
   return bytes;
 }
 
-/** True for loopback, private, link-local, multicast and other addresses a scan must not reach. */
-export function isBlockedAddress(value) {
-  const bytes = ipBytes(value);
-  if (!bytes) {
-    return false;
-  }
-  if (bytes.length === 4) {
-    const [a, b, c] = bytes;
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && (b & 0xc0) === 64) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && (b & 0xf0) === 16) ||
-      (a === 192 && b === 168) ||
-      (a === 192 && b === 0 && (c === 0 || c === 2)) ||
-      (a === 198 && (b & 0xfe) === 18) ||
-      (a === 198 && b === 51 && c === 100) ||
-      (a === 203 && b === 0 && c === 113) ||
-      a >= 224
-    );
-  }
-  if (bytes.every((byte) => byte === 0)) {
+function isBlockedIpv4LowA([a, b]) {
+  if (a === 0 || a === 10 || a === 127 || a >= 224) {
     return true;
   }
-  if (bytes.slice(0, 15).every((byte) => byte === 0) && bytes[15] === 1) {
+  if (a === 100 && (b & 0xc0) === 64) {
+    return true;
+  }
+  return false;
+}
+
+function isBlockedIpv4LowB([a, b]) {
+  if (a === 169 && b === 254) {
+    return true;
+  }
+  if (a === 172 && (b & 0xf0) === 16) {
+    return true;
+  }
+  if (a === 192 && b === 168) {
+    return true;
+  }
+  return false;
+}
+
+function isBlockedIpv4SpecialA([a, b, c]) {
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) {
+    return true;
+  }
+  if (a === 198 && (b & 0xfe) === 18) {
+    return true;
+  }
+  return false;
+}
+
+function isBlockedIpv4SpecialB([a, b, c]) {
+  if (a === 198 && b === 51 && c === 100) {
+    return true;
+  }
+  return a === 203 && b === 0 && c === 113;
+}
+
+function isBlockedIpv4(bytes) {
+  return (
+    isBlockedIpv4LowA(bytes) ||
+    isBlockedIpv4LowB(bytes) ||
+    isBlockedIpv4SpecialA(bytes) ||
+    isBlockedIpv4SpecialB(bytes)
+  );
+}
+
+function isAllZero(bytes) {
+  return bytes.every((byte) => byte === 0);
+}
+
+function isMappedIpv4(bytes, prefixLength) {
+  const prefix = bytes.slice(0, prefixLength);
+  const suffix = bytes.slice(prefixLength);
+  return isAllZero(prefix) && suffix[0] === 0xff && suffix[1] === 0xff;
+}
+
+function mappedIpv4(bytes, offset) {
+  return bytes.slice(offset, offset + 4).join(".");
+}
+
+function isEmbeddedIpv4(bytes) {
+  if (isMappedIpv4(bytes, 10)) {
+    return isBlockedAddress(mappedIpv4(bytes, 12));
+  }
+  if (bytes[0] === 0 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && isAllZero(bytes.slice(4, 12))) {
+    return isBlockedAddress(mappedIpv4(bytes, 12));
+  }
+  if (bytes[0] === 0x20 && bytes[1] === 0x02) {
+    return isBlockedAddress(mappedIpv4(bytes, 2));
+  }
+  return null;
+}
+
+function isBlockedIpv6Prefix(bytes) {
+  if (isAllZero(bytes)) {
+    return true;
+  }
+  if (isAllZero(bytes.slice(0, 15)) && bytes[15] === 1) {
     return true;
   }
   if ((bytes[0] & 0xfe) === 0xfc) {
@@ -133,19 +189,30 @@ export function isBlockedAddress(value) {
   if (bytes[0] === 0xff) {
     return true;
   }
-  if (bytes.slice(0, 10).every((byte) => byte === 0) && bytes[10] === 0xff && bytes[11] === 0xff) {
-    return isBlockedAddress(bytes.slice(12).join("."));
-  }
-  if (bytes[0] === 0 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && bytes.slice(4, 12).every((byte) => byte === 0)) {
-    return isBlockedAddress(bytes.slice(12).join("."));
-  }
-  if (bytes[0] === 0x20 && bytes[1] === 0x02) {
-    return isBlockedAddress(bytes.slice(2, 6).join("."));
-  }
-  if (bytes.slice(0, 12).every((byte) => byte === 0)) {
+  return false;
+}
+
+function isBlockedIpv6(bytes) {
+  if (isBlockedIpv6Prefix(bytes)) {
     return true;
   }
-  return false;
+  const embedded = isEmbeddedIpv4(bytes);
+  if (embedded !== null) {
+    return embedded;
+  }
+  return isAllZero(bytes.slice(0, 12));
+}
+
+/** True for loopback, private, link-local, multicast and other addresses a scan must not reach. */
+export function isBlockedAddress(value) {
+  const bytes = ipBytes(value);
+  if (!bytes) {
+    return false;
+  }
+  if (bytes.length === 4) {
+    return isBlockedIpv4(bytes);
+  }
+  return isBlockedIpv6(bytes);
 }
 
 /** True for names that never identify a public site. */
