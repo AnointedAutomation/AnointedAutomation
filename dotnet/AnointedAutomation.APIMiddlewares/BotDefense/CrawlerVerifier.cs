@@ -7,6 +7,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
@@ -122,27 +123,40 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             string key = address + "|" + string.Join(",", hostSuffixes);
             KeyValuePair<DateTimeOffset, bool> cached;
             if (_cache.TryGetValue(key, out cached) && cached.Key > _clock())
-            {
-                return cached.Value;
-            }
-            bool verified;
-            try
-            {
+{
+                 return cached.Value;
+             }
+             bool verified = false;
+             try
+             {
                 verified = await ResolveAndConfirmAsync(address, hostSuffixes, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
-            catch (Exception ex)
-            {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
-                if (!ExceptionPolicy.CanRecover(ex))
-                {
-                    throw;
-                }
-                return false;
-            }
+catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+             {
+                 throw;
+             }
+             catch (HttpRequestException ex) when (ExceptionPolicy.CanRecover(ex))
+             {
+                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
+                 throw;
+             }
+             catch (TaskCanceledException ex) when (ExceptionPolicy.CanRecover(ex))
+             {
+                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
+                 throw;
+             }
+             catch (Exception ex)
+             {
+                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
+                 if (!ExceptionPolicy.CanRecover(ex))
+                 {
+                     throw;
+                 }
+             }
             Remember(key, verified);
             return verified;
         }
