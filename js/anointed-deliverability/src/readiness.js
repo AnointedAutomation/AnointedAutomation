@@ -373,23 +373,6 @@ const CHECK_EVALUATORS = Object.freeze({
  * @param {object} profile The checked profile.
  * @returns {string} How the requirement came out.
  */
-const CHECK_EVALUATORS = Object.freeze({
-  [SPF_CHECK]: (input) => hasError(input.spf.findings) ? RequirementStatus.Failed : RequirementStatus.Passed,
-  [DKIM_CHECK]: (input) => hasUsableDkimKey(input.dkim) ? RequirementStatus.Passed : RequirementStatus.Failed,
-  [DMARC_CHECK]: (input) => evaluateDmarc(input.dmarc),
-  [UNSUBSCRIBE_CHECK]: (input) => evaluateUnsubscribe(input.unsubscribe),
-  [PTR_CHECK]: (input) => evaluatePtr(input.ptr),
-  [SPAM_RATE_CHECK]: (_input, profile) => evaluateSpamRate(profile.spamRate),
-});
-
-/**
- * Applies the row to the profile and the check results.
- *
- * @param {object} row The requirement row.
- * @param {object} input The check results.
- * @param {object} profile The checked profile.
- * @returns {string} How the requirement came out.
- */
 function evaluate(row, input, profile) {
   if (row.bulkOnly && profile.volume === SenderVolume.NonBulk) {
     return RequirementStatus.NotApplicable;
