@@ -26,11 +26,11 @@ export const sharedSiteFiles = {
     body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>`,
     contentType: "application/xml",
   },
-  "https://example.com/llms.txt": { body: "# Example\\n\\n> Pricing and docs.\\n", contentType: "text/plain" },
+  "https://example.com/llms.txt": { body: "# Example\n\n> Pricing and docs.\n", contentType: "text/plain" },
   "https://example.com/llms.json": { body: '{"title":"Example"}', contentType: "application/json" },
   "https://example.com/openai.json": { body: '{"products":[]}', contentType: "application/json" },
   "https://example.com/ text/markdown": {
-    body: "# Example\\n",
+    body: "# Example\n",
     contentType: "text/markdown; charset=utf-8",
     vary: "Accept",
   },
