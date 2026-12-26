@@ -127,7 +127,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
             bool verified;
             try
-             {
+            {
                 verified = await ResolveAndConfirmAsync(address, hostSuffixes, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

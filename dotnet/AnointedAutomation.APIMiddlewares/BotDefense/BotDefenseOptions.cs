@@ -382,7 +382,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         {
             if (HoneypotPaths.Enabled)
             {
-                // Construction validates the configured match rules and exclusions.
+                // Validate the configured extra paths and exclusions.
                 HoneypotMatcher.Validate(HoneypotPaths);
                 if (!HoneypotPaths.Permanent && HoneypotPaths.BanDuration <= TimeSpan.Zero)
                 {
