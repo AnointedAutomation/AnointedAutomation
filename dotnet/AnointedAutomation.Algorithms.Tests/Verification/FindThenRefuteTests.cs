@@ -89,6 +89,78 @@ namespace AnointedAutomation.Algorithms.Tests.Verification
             }
         }
 
+        /// <summary>
+        /// Proves that cancelling mid-run, with a refuter that throws a different error after the cancellation, never
+        /// calls onRefuterError after RunAsync has ended.
+        /// </summary>
+        [Fact]
+        public async Task RunAsync_CancelledMidRun_NoCallbackAfterEnd()
+        {
+            using (CancellationTokenSource source = new CancellationTokenSource())
+            {
+                TaskCompletionSource started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                int ended = 0;
+                int lateCalls = 0;
+                AsyncRefuter refuter = new AsyncRefuter(async (f, token) =>
+                {
+                    started.TrySetResult();
+                    await Task.Delay(Timeout.Infinite, token).ContinueWith(t => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+                    await Task.Delay(100, CancellationToken.None);
+                    throw new InvalidOperationException("late failure");
+                });
+
+                Task<FindThenRefuteResult<Finding>> run = FindThenRefute.RunAsync(
+                    new List<Finding> { Make("a"), Make("b"), Make("c") },
+                    refuter,
+                    2,
+                    0,
+                    (f, e) =>
+                    {
+                        if (Volatile.Read(ref ended) == 1)
+                        {
+                            Interlocked.Increment(ref lateCalls);
+                        }
+                    },
+                    source.Token);
+                await started.Task;
+                await source.CancelAsync();
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+                Volatile.Write(ref ended, 1);
+                await Task.Delay(300);
+                Assert.Equal(0, Volatile.Read(ref lateCalls));
+            }
+        }
+
+        /// <summary>
+        /// Proves that cancelling while a refutation is in flight waits for it to finish before RunAsync throws, so no
+        /// callback fires after the method has returned.
+        /// </summary>
+        [Fact]
+        public async Task RunAsync_CancelledWhileWaitingForSlot_WaitsForInFlight()
+        {
+            using (CancellationTokenSource source = new CancellationTokenSource())
+            {
+                TaskCompletionSource started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                int finished = 0;
+                AsyncRefuter refuter = new AsyncRefuter(async (f, token) =>
+                {
+                    started.TrySetResult();
+                    await Task.Delay(200, CancellationToken.None);
+                    Interlocked.Increment(ref finished);
+                    return new RefutationResult(RefutationVerdict.Survived, "held", null);
+                });
+
+                Task<FindThenRefuteResult<Finding>> run = FindThenRefute.RunAsync(
+                    new List<Finding> { Make("a"), Make("b") }, refuter, 1, 0, NoErrorExpected, source.Token);
+                await started.Task;
+                await source.CancelAsync();
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+                Assert.Equal(1, Volatile.Read(ref finished));
+            }
+        }
+
         /// <summary>Proves a pre-cancelled token throws.</summary>
         [Fact]
         public async Task RunAsync_Cancelled_ThrowsOperationCanceled()

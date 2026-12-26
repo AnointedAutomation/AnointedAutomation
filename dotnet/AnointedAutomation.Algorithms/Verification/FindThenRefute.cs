@@ -27,7 +27,9 @@ namespace AnointedAutomation.Algorithms.Verification
         /// refuted. At least 0.</param>
         /// <param name="onRefuterError">Called with the finding and the exception when the refuter throws, so the
         /// consumer logs it. The finding is then untestable.</param>
-        /// <param name="cancellationToken">Cancels the run.</param>
+        /// <param name="cancellationToken">Cancels the run. Each refuter is given a token linked to it and must honor
+        /// that token: on cancellation the run stops starting refutations, waits for the running ones to end, then
+        /// throws, and no <paramref name="onRefuterError"/> call happens after it has ended.</param>
         /// <returns>The findings split by verdict, each list in input order.</returns>
         /// <exception cref="ArgumentNullException">An argument or a finding is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxConcurrency"/> is below 1 or
@@ -60,19 +62,36 @@ namespace AnointedAutomation.Algorithms.Verification
             VerifiedFinding<TFinding>?[] results = new VerifiedFinding<TFinding>?[findings.Count];
             ScreenStatistical(findings, results);
 
-            RefutationRun<TFinding> run = new RefutationRun<TFinding>(
-                refuter, maxConcurrency, maxAuxiliaryRescues, onRefuterError, results, cancellationToken);
-            List<Task> running = new List<Task>();
-            for (int i = 0; i < findings.Count; i++)
+            using (CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
-                if (results[i] == null)
+                RefutationRun<TFinding> run = new RefutationRun<TFinding>(
+                    refuter, maxConcurrency, maxAuxiliaryRescues, onRefuterError, results, linked);
+                List<Task> running = new List<Task>();
+                try
                 {
-                    await run.Slots.WaitAsync(cancellationToken).ConfigureAwait(false);
-                    running.Add(run.RefuteOneAsync(findings[i], i));
+                    for (int i = 0; i < findings.Count; i++)
+                    {
+                        if (results[i] == null)
+                        {
+                            await run.Slots.WaitAsync(linked.Token).ConfigureAwait(false);
+                            running.Add(run.RefuteOneAsync(findings[i], i));
+                        }
+                    }
+
+                    await Task.WhenAll(running).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    // The caller cancelled or a refutation rethrew cancellation: stop the rest, wait for every
+                    // refutation already running and observe its outcome, then rethrow the original exception, so no
+                    // callback or slot release happens after this method has ended.
+                    await linked.CancelAsync().ConfigureAwait(false);
+                    await Task.WhenAny(Task.WhenAll(running)).ConfigureAwait(false);
+                    ObserveAll(running);
+                    throw;
                 }
             }
 
-            await Task.WhenAll(running).ConfigureAwait(false);
             return Partition(results);
         }
 
@@ -114,6 +133,15 @@ namespace AnointedAutomation.Algorithms.Verification
             }
 
             return rejected;
+        }
+
+        private static void ObserveAll(List<Task> running)
+        {
+            for (int i = 0; i < running.Count; i++)
+            {
+                AggregateException? outcome = running[i].Exception;
+                GC.KeepAlive(outcome);
+            }
         }
 
         private static FindThenRefuteResult<TFinding> Partition<TFinding>(VerifiedFinding<TFinding>?[] results)
@@ -250,8 +278,8 @@ namespace AnointedAutomation.Algorithms.Verification
         private sealed class RefutationRun<TFinding>
             where TFinding : Finding
         {
-            private readonly CancellationToken cancellationToken;
             private readonly int maxAuxiliaryRescues;
+            private readonly CancellationTokenSource linked;
             private readonly Action<TFinding, Exception> onRefuterError;
             private readonly IRefuter<TFinding> refuter;
             private readonly VerifiedFinding<TFinding>?[] results;
@@ -262,13 +290,13 @@ namespace AnointedAutomation.Algorithms.Verification
                 int maxAuxiliaryRescues,
                 Action<TFinding, Exception> onRefuterError,
                 VerifiedFinding<TFinding>?[] results,
-                CancellationToken cancellationToken)
+                CancellationTokenSource linked)
             {
                 this.refuter = refuter;
                 this.maxAuxiliaryRescues = maxAuxiliaryRescues;
                 this.onRefuterError = onRefuterError;
                 this.results = results;
-                this.cancellationToken = cancellationToken;
+                this.linked = linked;
 
                 // Not disposed on purpose: its wait handle is never created, and a refutation still running when the
                 // token is cancelled releases its slot after RunAsync has already thrown.
@@ -289,10 +317,10 @@ namespace AnointedAutomation.Algorithms.Verification
             {
                 try
                 {
-                    RefutationResult? answer = await refuter.RefuteAsync(finding, cancellationToken).ConfigureAwait(false);
+                    RefutationResult? answer = await refuter.RefuteAsync(finding, linked.Token).ConfigureAwait(false);
                     results[index] = Judge(finding, answer, maxAuxiliaryRescues);
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                catch (OperationCanceledException)
                 {
                     throw;
                 }

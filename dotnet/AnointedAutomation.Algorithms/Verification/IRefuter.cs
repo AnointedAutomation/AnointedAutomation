@@ -17,7 +17,9 @@ namespace AnointedAutomation.Algorithms.Verification
         /// Runs the refutation test for one finding.
         /// </summary>
         /// <param name="finding">The finding to test. Its prediction is already locked.</param>
-        /// <param name="cancellationToken">Cancels the test.</param>
+        /// <param name="cancellationToken">Cancels the test. Must be honored: the run waits for every started test to
+        /// end before it throws on cancellation, and throwing <see cref="System.OperationCanceledException"/> from here
+        /// cancels the whole run.</param>
         /// <returns>The verdict and the reasoning behind it.</returns>
         Task<RefutationResult> RefuteAsync(TFinding finding, CancellationToken cancellationToken);
     }
