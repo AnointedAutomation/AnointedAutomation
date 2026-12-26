@@ -355,14 +355,7 @@ function computeScore(totals) {
   return rounded;
 }
 
-/**
- * Applies the row to the profile and the check results.
- *
- * @param {object} row The requirement row.
- * @param {object} input The check results.
- * @param {object} profile The checked profile.
- * @returns {string} How the requirement came out.
- */
+// Lookup table mapping each check to its evaluator.
 const CHECK_EVALUATORS = Object.freeze({
   [SPF_CHECK]: (input) => hasError(input.spf.findings) ? RequirementStatus.Failed : RequirementStatus.Passed,
   [DKIM_CHECK]: (input) => hasUsableDkimKey(input.dkim) ? RequirementStatus.Passed : RequirementStatus.Failed,
@@ -372,6 +365,14 @@ const CHECK_EVALUATORS = Object.freeze({
   [SPAM_RATE_CHECK]: (_input, profile) => evaluateSpamRate(profile.spamRate),
 });
 
+/**
+ * Applies the row to the profile and the check results.
+ *
+ * @param {object} row The requirement row.
+ * @param {object} input The check results.
+ * @param {object} profile The checked profile.
+ * @returns {string} How the requirement came out.
+ */
 function evaluate(row, input, profile) {
   if (row.bulkOnly && profile.volume === SenderVolume.NonBulk) {
     return RequirementStatus.NotApplicable;
