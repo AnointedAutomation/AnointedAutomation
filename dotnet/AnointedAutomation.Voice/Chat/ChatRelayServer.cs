@@ -54,7 +54,12 @@ namespace AnointedAutomation.Voice.Chat
         }
 
         /// <summary>Creates a relay whose send rate limiter uses the supplied tick source, so tests can drive time.</summary>
-        public ChatRelayServer(ChatRelayOptions options, X509Certificate2 certificate, VoiceTokenValidator validator, IChatStore store, Func<long> nowTicks)
+        /// <param name="options">The relay limits. The port and franking key must be set.</param>
+        /// <param name="certificate">The TLS certificate.</param>
+        /// <param name="validator">The voice token validator; tokens carry the user id and the device id as the room id.</param>
+        /// <param name="store">The bundle, queue and report store.</param>
+        /// <param name="nowTicks">The tick source for the send rate limiter; tests supply a fixed clock.</param>
+        internal ChatRelayServer(ChatRelayOptions options, X509Certificate2 certificate, VoiceTokenValidator validator, IChatStore store, Func<long> nowTicks)
         {
             ArgumentNullException.ThrowIfNull(options);
             ArgumentNullException.ThrowIfNull(certificate);

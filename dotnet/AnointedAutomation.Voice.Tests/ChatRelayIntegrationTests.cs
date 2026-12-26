@@ -133,13 +133,8 @@ namespace AnointedAutomation.Voice.Tests
         public async Task Hello_MissingBeforePreAuthTimeout_ClosesWithAuthTimeout()
         {
             // Arrange
-            ChatRelayOptions limited = new ChatRelayOptions();
-            limited.Port = 0;
+            ChatRelayOptions limited = CreateRelayOptions(0x7A);
             limited.PreAuthTimeout = TimeSpan.FromSeconds(1);
-            limited.IdleTimeout = TimeSpan.FromSeconds(30);
-            limited.WriteTimeout = TimeSpan.FromSeconds(5);
-            limited.MaxConnectionsPerAddress = 500;
-            limited.FrankingServerKey = ChatTestSupport.Fill(0x7A, 32);
             InMemoryChatStore store = new InMemoryChatStore(limited);
             using ChatRelayServer relay = new ChatRelayServer(limited, Certificate, new VoiceTokenValidator(TokenSecret), store);
             relay.Start();
@@ -528,15 +523,10 @@ namespace AnointedAutomation.Voice.Tests
         public async Task Send_TwentyOneInUnderOneSecond_ReturnsRateLimited()
         {
             // Arrange
-            ChatRelayOptions limited = new ChatRelayOptions();
-            limited.Port = 0;
-            limited.PreAuthTimeout = TimeSpan.FromSeconds(5);
-            limited.IdleTimeout = TimeSpan.FromSeconds(30);
-            limited.WriteTimeout = TimeSpan.FromSeconds(5);
+            ChatRelayOptions limited = CreateRelayOptions(0x7B);
             limited.MaxConnectionsPerAddress = 100;
             limited.SendsPerSecond = 5;
             limited.SendBurst = 20;
-            limited.FrankingServerKey = ChatTestSupport.Fill(0x7B, 32);
             InMemoryChatStore store = new InMemoryChatStore(limited);
             using ChatRelayServer relay = new ChatRelayServer(limited, Certificate, new VoiceTokenValidator(TokenSecret), store, () => 0L);
             relay.Start();
@@ -681,6 +671,18 @@ namespace AnointedAutomation.Voice.Tests
         private Task<ChatTestClient> ConnectAsync(string user, string device)
         {
             return ChatTestClient.ConnectAsync(_server.LocalPort, Token(user, device), Pin, Timeout);
+        }
+
+        private static ChatRelayOptions CreateRelayOptions(byte frankingFill)
+        {
+            ChatRelayOptions options = new ChatRelayOptions();
+            options.Port = 0;
+            options.PreAuthTimeout = TimeSpan.FromSeconds(5);
+            options.IdleTimeout = TimeSpan.FromSeconds(30);
+            options.WriteTimeout = TimeSpan.FromSeconds(5);
+            options.MaxConnectionsPerAddress = 500;
+            options.FrankingServerKey = ChatTestSupport.Fill(frankingFill, 32);
+            return options;
         }
 
         private static async Task<IReadOnlyList<ChatDeviceBundle>> FetchAsync(ChatTestClient client, string user)
