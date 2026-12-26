@@ -64,9 +64,17 @@ lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 # Returns 0 if version $2 is available for package id $1 on nuget.org.
 nuget_version_exists() {
   local id="$1" version="$2"
-  local idl verl status
+  local idl verl status rc err_file err
   idl="$(lower "$id")"; verl="$(lower "$version")"
-  status=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "https://api.nuget.org/v3-flatcontainer/$idl/$verl/$idl.$verl.nupkg" 2>/dev/null || true)
+  err_file="$(mktemp)"
+  status=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "https://api.nuget.org/v3-flatcontainer/$idl/$verl/$idl.$verl.nupkg" 2>"$err_file")
+  rc=$?
+  err="$(cat "$err_file")"; rm -f "$err_file"
+  if [ "$rc" -ne 0 ]; then
+    LAST_CURL_DETAIL="curl exited with code $rc${err:+: $err}"
+    return 1
+  fi
+  LAST_CURL_DETAIL="HTTP $status"
   [ "$status" = "200" ]
 }
 
