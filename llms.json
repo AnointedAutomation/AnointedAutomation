@@ -716,6 +716,7 @@
         "AnointedAutomation.Algorithms.Color",
         "AnointedAutomation.Algorithms.Graphs",
         "AnointedAutomation.Algorithms.Sequences",
+        "AnointedAutomation.Algorithms.Verification",
         "AnointedAutomation.Algorithms.Timing"
       ],
       "keyTypes": [

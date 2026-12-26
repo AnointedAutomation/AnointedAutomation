@@ -91,7 +91,7 @@ namespace AnointedAutomation.Algorithms.Tests
         [Fact]
         public void Catalog_All_IsSortedByNameAndHoldsTheCircleAlgorithms()
         {
-            Assert.Equal(32, AlgorithmCatalog.All.Count);
+            Assert.Equal(33, AlgorithmCatalog.All.Count);
             for (int i = 1; i < AlgorithmCatalog.All.Count; i++)
             {
                 Assert.True(

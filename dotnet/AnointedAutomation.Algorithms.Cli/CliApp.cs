@@ -161,7 +161,7 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             AlgorithmInfo? info;
-            if (!AlgorithmCatalog.TryFind(args[1], out info) || info == null)
+            if (!AlgorithmCatalog.TryFind(args[1], out info) || info == null || info.inProcessOnly)
             {
                 stderr.WriteLine(Unknown(args[1]));
                 return ExitUsage;
@@ -215,7 +215,7 @@ namespace AnointedAutomation.Algorithms.Cli
         {
             string name = args[0];
             AlgorithmInfo? info;
-            if (!AlgorithmCatalog.TryFind(name, out info) || info == null)
+            if (!AlgorithmCatalog.TryFind(name, out info) || info == null || info.inProcessOnly)
             {
                 stderr.WriteLine(Unknown(name));
                 return ExitUsage;
@@ -295,6 +295,11 @@ namespace AnointedAutomation.Algorithms.Cli
             IReadOnlyList<AlgorithmInfo> all = AlgorithmCatalog.All;
             for (int i = 0; i < all.Count; i++)
             {
+                if (all[i].inProcessOnly)
+                {
+                    continue;
+                }
+
                 stdout.WriteLine(all[i].Name + "\t" + all[i].Pattern);
             }
 

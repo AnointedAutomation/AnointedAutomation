@@ -185,6 +185,11 @@ namespace AnointedAutomation.Algorithms
                     + ", which must be a public static method so a caller can run it.");
             }
 
+            if (attribute.inProcessOnly)
+            {
+                return method.GetParameters();
+            }
+
             if (!IsSupported(method.ReturnType))
             {
                 throw new InvalidOperationException(

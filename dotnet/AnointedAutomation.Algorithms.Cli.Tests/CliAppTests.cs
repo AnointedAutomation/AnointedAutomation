@@ -166,6 +166,21 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         }
 
         /// <summary>
+        /// Proves that an in-process-only algorithm such as find-then-refute is neither run nor described from a shell,
+        /// because its interface and callback parameters cannot cross a command line.
+        /// </summary>
+        [Fact]
+        public void Run_InProcessOnly_Exit2_Unknown()
+        {
+            CliResult run = Run("find-then-refute");
+            CliResult describe = Run("describe", "find-then-refute");
+
+            Assert.Equal(2, run.ExitCode);
+            Assert.Equal("unknown algorithm 'find-then-refute'; run 'anointed-algo list'\n", run.Error);
+            Assert.Equal(2, describe.ExitCode);
+        }
+
+        /// <summary>
         /// Proves that <c>myers-diff</c> runs through the tool: string lists are parsed from brackets, the comparer is
         /// ordinal, and the edit runs come back as JSON, so the generic algorithm is callable from the command line.
         /// </summary>
