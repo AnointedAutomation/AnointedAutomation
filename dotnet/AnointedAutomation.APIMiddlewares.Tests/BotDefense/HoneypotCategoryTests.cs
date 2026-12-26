@@ -136,6 +136,18 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         }
 
         [Fact]
+        public void Validate_AcceptsValidOptions()
+        {
+            HoneypotMatcher.Validate(new HoneypotPathOptions());
+        }
+
+        [Fact]
+        public void Validate_RejectsNullOptions()
+        {
+            Assert.Throws<ArgumentNullException>(() => HoneypotMatcher.Validate(null!));
+        }
+
+        [Fact]
         public async Task ZipBomb_FiresForSecretsBan_OnOrdinaryPath()
         {
             DefaultHttpContext again = await SecondHit(new HoneypotPathOptions(), "/.env", "/api/products");

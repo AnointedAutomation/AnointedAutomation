@@ -96,13 +96,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
             catch (Exception ex)
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Error(
-                    source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context)
-                    + "; treating the caller as untrusted.", ex));
                 if (!ExceptionPolicy.CanRecover(ex))
                 {
                     throw;
                 }
+                IPBlacklistMiddleware.AddLog(LogMessage.Error(
+                    source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context)
+                    + "; treating the caller as untrusted.", ex));
                 return null;
             }
             if (string.IsNullOrWhiteSpace(id))
