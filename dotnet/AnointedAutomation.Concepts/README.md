@@ -403,6 +403,19 @@ FactPromotion promotion = await ledger.Promote(new OwnerScope(chatId), result.En
 | `IPromotionPolicy` | Who may promote or reject. Required, with no implementation in core, so there is no permissive default. Only the canon's owner should be allowed to promote. |
 | `FactPromotion` | What `Promote` returns: the assertion, truth and Scripture to add to the source catalog in a reviewed PR. The entry becomes `VerifiedPendingCatalog`; the running `CanonFacts` never change. |
 
+## Scripture-first grounding and evidence checks (5.3.0)
+
+Namespace: `AnointedAutomation.Concepts.ScriptureGrounding` (source folder `Grounding/`). Everything runs offline, with no network, API key or model.
+
+- `GroundingProfile.Current()` is the premise given to a model: the ten `GroundingRules.All` and the creed (`Creed.ToJson()`), with `Id`, `Version` and a SHA-256 `ContentHash` that is the same for the same build. `ToPrompt()` is the rules then `Creed.ToPrompt()`; `ToCorePrompt()` drops the moral concept and virtue tables.
+- `PromptComposer.Compose(query, profile)` and `FreeTextPromptComposer.Compose(question, profile)` put `ToCorePrompt()` ahead of the question; `new LanguageReasoner(model, clock, profile)` and `new FreeTextReasoner(model, profile)` send it. The overloads without a profile produce byte-identical prompts and ids, so stored answers stay cached.
+- `QuoteVerifier.Verify(corpus, editionCode, reference, quote)` checks quoted words against an `IScriptureCorpus` you supply (no Bible text is bundled). Text is compared after NFC, whitespace collapse and curly-to-straight quotes only. A run of whole words is `VerifiedPartial` and always comes with the full verse. A missing edition is `EditionUnavailable`, never another edition's text.
+- `WordVerifier.Verify` keeps an original-language word only when its lemma occurs in the cited verse. `GroundedAnswer` wraps a `FreeTextAnswer` with the profile and the checks.
+
+`Verified` means the words are in that verse of that edition. It does not mean an interpretation is right: `GroundedAnswer.InterpretationStatus` is always `Unverified`, and only the owner promotes one.
+
+Licensing: quoting the NASB in an answer is covered by Lockman's AI quotation permission with attribution; bundling or indexing the NASB is not, so load only text you hold rights to. The tests use public domain and synthetic fixtures.
+
 ## Logging (3.0.0, breaking)
 
 This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. `InterpretationParser.Parse` is static, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Every rejected reply is logged once at Error with the `RejectionCode`, schema field, position, prompt id or action id, model and reply length; the raw reply is never logged and `InterpretationRejectedException.ToString()` does not include it. `Reply` is kept for deliberate local inspection only. Route those logs by subscribing to `LogMessage.LogAdded`.

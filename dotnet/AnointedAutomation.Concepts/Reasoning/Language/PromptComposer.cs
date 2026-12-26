@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
+using AnointedAutomation.Concepts.ScriptureGrounding;
 
 namespace AnointedAutomation.Concepts.Reasoning.Language
 {
@@ -64,6 +65,46 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         public static ComposedPrompt Compose(Query query)
         {
             ReasoningGuard.NotNull(query, nameof(query));
+            string body = Body(query);
+            byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(body));
+            return new ComposedPrompt("prompt-" + Convert.ToHexStringLower(hash).Substring(0, 16), body);
+        }
+
+        /// <summary>
+        /// Composes the prompt for a query with the grounding profile's core prompt (rules and creed) ahead of it.
+        /// The id is a hash of the whole text, so it differs from the id without a profile.
+        /// </summary>
+        /// <param name="query">The query.</param>
+        /// <param name="profile">The grounding profile.</param>
+        /// <returns>The prompt and its hash-derived id.</returns>
+        public static ComposedPrompt Compose(Query query, GroundingProfile profile)
+        {
+            ReasoningGuard.NotNull(query, nameof(query));
+            ReasoningGuard.NotNull(profile, nameof(profile));
+            return profile.Prefix("prompt-", Body(query));
+        }
+
+        /// <summary>
+        /// Writes the scripture the catalog ties to a concept, or "none recorded".
+        /// </summary>
+        private static void AppendScripture(StringBuilder text, ConceptRef concept)
+        {
+            text.Append("- ").Append(concept).Append(": ");
+            List<string> references = new List<string>();
+            if (concept.Kind.Equals(ConceptRef.SinKind, StringComparison.Ordinal)
+                && InterpretationParser.TryCataloguedSin(concept.Id, out SinId sin))
+            {
+                foreach (ScriptureReference reference in SinCatalog.Get(sin).References)
+                {
+                    references.Add(reference.ToString());
+                }
+            }
+
+            text.Append(references.Count == 0 ? "none recorded" : string.Join("; ", references)).Append('\n');
+        }
+
+        private static string Body(Query query)
+        {
             Assertion assertion = query.Assertion;
             StringBuilder text = new StringBuilder();
             text.Append("You are interpreting a moral question against Scripture for the AnointedAutomation.Concepts reasoning engine.\n\n");
@@ -102,28 +143,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             text.Append("- \"sinIds\": candidate SinId names from the AnointedAutomation sin catalog, for example \"Abortion\".\n");
             text.Append("- \"assertions\": suggested assertions; \"relation\" is one of: ").Append(RelationNames()).Append(".\n");
 
-            string body = text.ToString();
-            byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(body));
-            return new ComposedPrompt("prompt-" + Convert.ToHexStringLower(hash).Substring(0, 16), body);
-        }
-
-        /// <summary>
-        /// Writes the scripture the catalog ties to a concept, or "none recorded".
-        /// </summary>
-        private static void AppendScripture(StringBuilder text, ConceptRef concept)
-        {
-            text.Append("- ").Append(concept).Append(": ");
-            List<string> references = new List<string>();
-            if (concept.Kind.Equals(ConceptRef.SinKind, StringComparison.Ordinal)
-                && InterpretationParser.TryCataloguedSin(concept.Id, out SinId sin))
-            {
-                foreach (ScriptureReference reference in SinCatalog.Get(sin).References)
-                {
-                    references.Add(reference.ToString());
-                }
-            }
-
-            text.Append(references.Count == 0 ? "none recorded" : string.Join("; ", references)).Append('\n');
+            return text.ToString();
         }
 
         /// <summary>
