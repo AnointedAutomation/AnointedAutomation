@@ -99,7 +99,6 @@ nuget_range_satisfied() {
 }
 
 # Build batch index: "id_lower|version_lower" for every package in this push.
-declare -A BATCH=()
 declare -A BATCH_VERSIONS=()  # id_lower -> space-separated versions
 for f in "${files[@]}"; do
   nuspec=$(node "$EXTRACTOR" "$f" 2>/dev/null || true)
@@ -108,7 +107,6 @@ for f in "${files[@]}"; do
   pver=$(printf '%s' "$nuspec" | grep -oP '<version>\K[^<]+' | head -n1)
   [ -z "$pid" ] && { echo "::error::no package id in nuspec of $f" >&2; exit 1; }
   [ -z "$pver" ] && { echo "::error::no package version in nuspec of $f" >&2; exit 1; }
-  BATCH["$(lower "$pid")|$(lower "$pver")"]=1
   BATCH_VERSIONS["$(lower "$pid")"]="${BATCH_VERSIONS["$(lower "$pid")"]:-} $pver"
 done
 
@@ -128,23 +126,19 @@ for f in "${files[@]}"; do
       AnointedAutomation.*|anointedautomation.*) ;;
       *) continue ;;
     esac
-    # Normalize case for the id check (case-insensitive prefix).
-    if ! printf '%s' "$dep_id" | grep -qi '^anointedautomation\.'; then
-      continue
-    fi
     dep_idl="$(lower "$dep_id")"
     # Determine if satisfied by the same push batch.
     batch_ok=0
     if [ -n "${BATCH_VERSIONS[$dep_idl]:-}" ]; then
       for bv in ${BATCH_VERSIONS[$dep_idl]}; do
         # exact or range check
-        if printf '%s' "$dep_ver" | grep -qE '^[0-9]'; then
+        if printf '%s' "$dep_ver" | grep -qE '[0-9]'; then
           # exact-ish: if dep_ver has no range markers, require equality
           if [[ "$dep_ver" != *"["* && "$dep_ver" != *"("* && "$dep_ver" != *","* ]]; then
             if [ "$(lower "$bv")" = "$(lower "$dep_ver")" ]; then batch_ok=1; break; fi
           else
             # range: check bv satisfies
-            lb=$(printf '%s' "$dep_ver" | sed -E 's/[\[\(\]]//g; s/,.*//; s/^[[:space:]]+//; s/[[:space:]]+$//')
+            lb=$(printf '%s' "$dep_ver" | tr -d '[]()' | sed -E 's/,.*//; s/^[[:space:]]+//; s/[[:space:]]+$//')
             last=$(printf '%s\n%s\n' "$lb" "$bv" | sort -V | tail -n 1)
             if [ "$last" = "$bv" ]; then batch_ok=1; break; fi
           fi
@@ -158,7 +152,7 @@ for f in "${files[@]}"; do
       continue
     fi
     # Resolve against nuget.org.
-    if printf '%s' "$dep_ver" | grep -qE '^[0-9]'; then
+    if printf '%s' "$dep_ver" | grep -qE '[0-9]'; then
       if [[ "$dep_ver" != *"["* && "$dep_ver" != *"("* && "$dep_ver" != *","* ]]; then
         if nuget_version_exists "$dep_id" "$dep_ver"; then
           echo "  $pkg_id -> $dep_id $dep_ver : published on NuGet.org"
@@ -167,7 +161,7 @@ for f in "${files[@]}"; do
           fail=1
         fi
       else
-        lb=$(printf '%s' "$dep_ver" | sed -E 's/[\[\(\]]//g; s/,.*//; s/^[[:space:]]+//; s/[[:space:]]+$//')
+        lb=$(printf '%s' "$dep_ver" | tr -d '[]()' | sed -E 's/,.*//; s/^[[:space:]]+//; s/[[:space:]]+$//')
         if nuget_range_satisfied "$dep_id" "$lb"; then
           echo "  $pkg_id -> $dep_id $dep_ver : resolvable on NuGet.org"
         else
@@ -192,6 +186,3 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 echo "All AnointedAutomation.* dependencies resolve on NuGet.org or in this push batch."
-EOF
-chmod +x /work/cloud-kilo-2/AnointedAutomation/.github/scripts/check-nuget-dependencies.sh
-echo created

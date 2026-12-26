@@ -1,1 +1,0 @@
-check-nuget-dependencies.sh
