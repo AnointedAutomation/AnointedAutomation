@@ -24,6 +24,8 @@ Added:
 
 ## Unreleased
 
+Caller names on .NET are read through `DiagnosticMethodInfo` instead of `StackFrame.GetMethod`, so apps published trimmed or with NativeAOT no longer get IL2026 and IL3002 warnings from `LogMessage`. Operation names are unchanged; a method with no declaring type is named by its assembly instead of its module. .NET Framework 4.7.2 is unchanged.
+
 Keep the existing LogMessage and LogSource factories, including the four named property slots and caller metadata. Category loggers now also accept one typed tuple through a shorter overload for each level. Existing calls require no migration.
 
 Per roku674 on #1739 (2026-12-20), AA0019 checks for a shorter overload of at most seven parameters across partial declarations. LogSource accepts a typed property with or without an exception. Static Critical, Error and Warning already have short message and exception overloads in LogMessage.cs. No rule exemptions are required.

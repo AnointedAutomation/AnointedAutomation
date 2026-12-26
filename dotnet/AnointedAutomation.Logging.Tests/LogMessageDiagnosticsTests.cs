@@ -52,25 +52,22 @@ namespace AnointedAutomation.Logging.Tests
             }
         }
 
+        /// <summary>
+        /// Proves a method without a declaring type is named by the assembly or module that owns it.
+        /// </summary>
         [Fact]
-        public void DescribeDeclaringType_NoDeclaringType_UsesModuleName()
+        public void DescribeDeclaringType_NoDeclaringType_UsesOwnerName()
         {
-            System.Reflection.Emit.DynamicMethod dynamicMethod = new System.Reflection.Emit.DynamicMethod("DynamicProbe", typeof(void), Type.EmptyTypes);
-            dynamicMethod.GetILGenerator().Emit(System.Reflection.Emit.OpCodes.Ret);
-
-            string described = LogMessage.DescribeDeclaringType(dynamicMethod);
-
-            Assert.False(string.IsNullOrEmpty(described));
-            Assert.NotEqual("Unknown", described);
+            Assert.Equal("Owner.dll", LogMessage.DescribeDeclaringType(null, "Owner.dll"));
         }
 
+        /// <summary>
+        /// Proves the declaring type wins over the owner's name.
+        /// </summary>
         [Fact]
-        public void DescribeDeclaringType_UsesDeclaringTypeFullName()
+        public void DescribeDeclaringType_UsesDeclaringTypeName()
         {
-            System.Reflection.MethodBase? method = typeof(LogMessageDiagnosticsTests).GetMethod(nameof(DescribeDeclaringType_UsesDeclaringTypeFullName));
-
-            Assert.NotNull(method);
-            Assert.Equal(typeof(LogMessageDiagnosticsTests).FullName, LogMessage.DescribeDeclaringType(method));
+            Assert.Equal("App.Orders", LogMessage.DescribeDeclaringType("App.Orders", "Owner.dll"));
         }
 
         [Fact]
@@ -126,6 +123,22 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal("Foo.Bar", LogMessage.FormatOperationName("Bar", "/src/App/Foo.cs", 0));
             Assert.Null(LogMessage.FormatOperationName("", "/src/App/Foo.cs", 3));
             Assert.Null(LogMessage.FormatOperationName("Bar", "", 3));
+        }
+
+        /// <summary>
+        /// Proves only a type called exactly LogMessage is skipped in the stack walk, wherever it is declared.
+        /// </summary>
+        [Theory]
+        [InlineData("AnointedAutomation.Logging.LogMessage", true)]
+        [InlineData("LogMessage", true)]
+        [InlineData("App.Outer+LogMessage", true)]
+        [InlineData("AnointedAutomation.Logging.LogMessageLogger", false)]
+        [InlineData("App.MyLogMessage", false)]
+        [InlineData("AnointedAutomation.Logging.LogMessage+Nested", false)]
+        [InlineData("App.LogMessage.Orders", false)]
+        public void IsLogMessageType_MatchesTheSimpleNameOnly(string typeName, bool expected)
+        {
+            Assert.Equal(expected, LogMessage.IsLogMessageType(typeName));
         }
 
         [Fact]
@@ -185,6 +198,60 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         /// <summary>
+        /// Proves a frame of a dynamic method, which has no declaring type, still names its owner and method.
+        /// </summary>
+        [Fact]
+        public void ReadFrame_DynamicMethod_NamesOwnerAndMethod()
+        {
+            System.Reflection.Emit.DynamicMethod dynamicMethod = new System.Reflection.Emit.DynamicMethod("DynamicProbe", typeof(System.Diagnostics.StackTrace), Type.EmptyTypes);
+            System.Reflection.Emit.ILGenerator generator = dynamicMethod.GetILGenerator();
+            System.Reflection.ConstructorInfo? constructor = typeof(System.Diagnostics.StackTrace).GetConstructor(Type.EmptyTypes);
+            Assert.NotNull(constructor);
+            generator.Emit(System.Reflection.Emit.OpCodes.Newobj, constructor);
+            generator.Emit(System.Reflection.Emit.OpCodes.Ret);
+            Func<System.Diagnostics.StackTrace> probe = (Func<System.Diagnostics.StackTrace>)dynamicMethod.CreateDelegate(typeof(Func<System.Diagnostics.StackTrace>));
+
+            System.Diagnostics.StackFrame? frame = probe().GetFrame(0);
+            Assert.NotNull(frame);
+            (string TypeName, string MethodName)? read = LogMessage.ReadFrame(frame);
+
+            Assert.True(read.HasValue);
+            Assert.Equal("DynamicProbe", read.Value.MethodName);
+            Assert.False(string.IsNullOrEmpty(read.Value.TypeName));
+        }
+
+        /// <summary>
+        /// Proves the names match what reflection gives for the same frame, nested and generic types included, so
+        /// logs keep the operation names they had before.
+        /// </summary>
+        [Fact]
+        public void ReadFrame_MatchesReflectionNames()
+        {
+            System.Diagnostics.StackFrame[] frames = { new System.Diagnostics.StackFrame(), GenericProbe<string>.Capture("probe").Frame };
+
+            foreach (System.Diagnostics.StackFrame frame in frames)
+            {
+                System.Reflection.MethodBase? expected = frame.GetMethod();
+                Assert.NotNull(expected);
+                Assert.NotNull(expected.DeclaringType);
+                (string TypeName, string MethodName)? read = LogMessage.ReadFrame(frame);
+
+                Assert.True(read.HasValue);
+                Assert.Equal(expected.DeclaringType.FullName, read.Value.TypeName);
+                Assert.Equal(expected.Name, read.Value.MethodName);
+            }
+        }
+
+        /// <summary>
+        /// Proves a frame past the end of the stack, which has no method, reads as null instead of throwing.
+        /// </summary>
+        [Fact]
+        public void ReadFrame_NoMethod_ReturnsNull()
+        {
+            Assert.Null(LogMessage.ReadFrame(new System.Diagnostics.StackFrame(100000)));
+        }
+
+        /// <summary>
         /// Proves SafeText still catches recoverable formatting failures without throwing.
         /// </summary>
         [Fact]
@@ -237,6 +304,12 @@ namespace AnointedAutomation.Logging.Tests
                 LogMessage.LogAdded -= throwing;
                 LogMessage.LogAdded -= second;
             }
+        }
+
+        private static class GenericProbe<T>
+        {
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            public static (T Value, System.Diagnostics.StackFrame Frame) Capture(T value) => (value, new System.Diagnostics.StackFrame());
         }
 
         private sealed class OutOfMemoryToString
