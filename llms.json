@@ -816,6 +816,30 @@
       "notes": "FirecrawlClient(http, apiKey, requestTimeout) requires a nonblank key and a positive timeout (default 60 seconds) and owns no HttpClient; caller cancellation propagates as OperationCanceledException, while a per-request timeout throws FirecrawlException with kind == FirecrawlFailure.Transient and the cancellation exception as InnerException. GetCreditUsageAsync reads remainingCredits, optional planCredits, billingPeriodStart and billingPeriodEnd. ScrapeProductAsync only accepts a public HTTPS URL (rejects other schemes, loopback and user info), posts formats: [\"product\"] with Bearer auth, and requires success == true, metadata.creditsUsed, an object product, an array product.variants, and a string product.title; missing required data throws FirecrawlException with FirecrawlFailure.Permanent instead of a fallback default. HTTP 402 is PaymentRequired, 429 is RateLimited, 5xx, network errors and timeouts are Transient, and other non-success statuses, invalid JSON and invalid responses are Permanent; retryAfter carries the Retry-After delta or date. The client never retries automatically and the exception message includes no response body or API key. FirecrawlAvailability.inStock is nullable because unknown stock is not sold out."
     },
     {
+      "id": "AnointedAutomation.OpenData",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Generic Socrata (SODA) open-data client: tie-safe keyset paging on (watermark field, :id), optional X-App-Token, per-request timeout, no retries and no logging.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.OpenData",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.OpenData",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.OpenData/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.OpenData.Socrata"
+      ],
+      "keyTypes": [
+        "SocrataClient",
+        "SocrataQuery",
+        "SocrataPage",
+        "SocrataException",
+        "SocrataRateLimitedException"
+      ],
+      "notes": "SocrataClient(http, appToken, requestTimeout) rejects a blank token; SocrataClient(http, requestTimeout) sends no token; both need a positive timeout and owns no HttpClient. GetPageAsync validates the SocrataQuery (https domain, four-by-four dataset id, ^[a-z_][a-z0-9_]*$ field, limit 1..50000, watermark value and row id both set or both null) and resumes with (f > 'v') OR (f = 'v' AND :id > 'r') ordered by f ASC, :id ASC; values are SoQL literals with ' doubled. SocrataPage carries cloned rows plus LastWatermarkValue and LastRowId (null on an empty page). GetWhereAsync does one filtered read. HTTP 429 throws SocrataRateLimitedException (RetryAfterSeconds, null when absent); other non-success statuses or a non-array body throw SocrataException (StatusCode, first 500 body characters); the request timeout throws TimeoutException; caller cancellation throws OperationCanceledException."
+    },
+    {
       "id": "AnointedAutomation.Pipelines",
       "version": "1.0.2",
       "targetFramework": "net10.0",
