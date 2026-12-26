@@ -104,6 +104,21 @@ FirecrawlProductResult product = await client.ScrapeProductAsync("https://exampl
 ```
 
 
+### AnointedAutomation.OpenData 1.0.0
+
+Generic Socrata (SODA) open-data client: tie-safe keyset paging on (watermark field, :id), required X-App-Token, per-request timeout, no retries and no logging.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.OpenData.Socrata`
+- Key types: `SocrataClient`, `SocrataQuery`, `SocrataPage`, `SocrataException`, `SocrataRateLimitedException`
+- Notes: SocrataClient(http, appToken, requestTimeout) requires a nonblank token and a positive timeout and owns no HttpClient. GetPageAsync validates the SocrataQuery (https domain, four-by-four dataset id, ^[a-z_][a-z0-9_]*$ field, limit 1..50000, watermark value and row id both set or both null) and resumes with (f > 'v') OR (f = 'v' AND :id > 'r') ordered by f ASC, :id ASC; values are SoQL literals with ' doubled. SocrataPage carries cloned rows plus LastWatermarkValue and LastRowId (null on an empty page). GetWhereAsync does one filtered read. HTTP 429 throws SocrataRateLimitedException (RetryAfterSeconds, null when absent); other non-success statuses or a non-array body throw SocrataException (StatusCode, first 500 body characters); the request timeout throws TimeoutException; caller cancellation throws OperationCanceledException.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.OpenData (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.OpenData/README.md)
+
+```bash
+dotnet add package AnointedAutomation.OpenData
+```
+
+
 ### AnointedAutomation.Diffing 1.0.0
 
 Structured differences for text, JSON and plain .NET objects: line changes with positions, JSON Pointer paths that distinguish a missing key from null, ordered or keyed arrays, and cycle-safe object comparison. Pure, synchronous, in-memory, with no third-party dependencies. Bounded Myers diff for text and sequences, with an ArgumentException when the edit bound is exceeded.
