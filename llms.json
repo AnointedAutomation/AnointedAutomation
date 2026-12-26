@@ -787,9 +787,9 @@
     },
     {
       "id": "AnointedAutomation.Firecrawl",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "targetFramework": "net10.0",
-      "description": "Typed Firecrawl v2 client for deterministic product extraction and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries.",
+      "description": "Typed Firecrawl v2 client for deterministic product extraction, web search with optional markdown and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Firecrawl",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Firecrawl",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Firecrawl/README.md",
@@ -804,6 +804,7 @@
       ],
       "keyTypes": [
         "FirecrawlClient",
+        "FirecrawlSearchResult",
         "FirecrawlProductResult",
         "FirecrawlVariant",
         "FirecrawlPrice",
