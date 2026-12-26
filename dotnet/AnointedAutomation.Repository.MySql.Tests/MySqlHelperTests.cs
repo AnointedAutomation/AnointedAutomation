@@ -17,6 +17,14 @@ using Xunit;
 namespace AnointedAutomation.Repository.MySql.Tests
 {
     /// <summary>
+    /// Shared xUnit collection for tests that read, clear or fill MySqlHelper's static log list, so they run one after another.
+    /// </summary>
+    [CollectionDefinition("MySqlHelperLogs")]
+    public class MySqlHelperLogCollection
+    {
+    }
+
+    /// <summary>
     /// Test entity for testing repository operations.
     /// </summary>
     public class TestEntity
@@ -452,6 +460,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
     /// <summary>
     /// Unit tests for the MySqlHelper class.
     /// </summary>
+    [Collection("MySqlHelperLogs")]
     public class MySqlHelperTests
     {
 
@@ -1582,6 +1591,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
     /// <summary>
     /// Additional edge case tests for MySqlHelper logging.
     /// </summary>
+    [Collection("MySqlHelperLogs")]
     public class MySqlHelperLoggingEdgeCaseTests
     {
 
