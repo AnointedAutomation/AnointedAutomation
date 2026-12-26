@@ -161,6 +161,11 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
+          # The dependency check may have held every selected package back; then there is nothing to push.
+          if [ ! -s "$RUNNER_TEMP/selected-nupkgs.txt" ]; then
+            echo "No packages left to publish after the dependency check - nothing pushed"
+            exit 0
+          fi
           echo "Publishing changed packages to NuGet.org..."
           # Dependency order first (a package must never land before what it depends on; Logging before everything that
           # logs, SSO before SSO.UI before Templates), then the rest.
