@@ -145,6 +145,10 @@ jobs:
             echo "has_packages=true" >> $GITHUB_OUTPUT
           fi
 
+      - name: Check AnointedAutomation dependencies before publishing
+        if: steps.check-pack.outputs.has_packages == 'true'
+        run: ../.github/scripts/check-nuget-dependencies.sh --selected "$RUNNER_TEMP/selected-nupkgs.txt"
+
       - name: NuGet login (Trusted Publishing OIDC)
         if: steps.check-pack.outputs.has_packages == 'true'
         id: nuget-login
