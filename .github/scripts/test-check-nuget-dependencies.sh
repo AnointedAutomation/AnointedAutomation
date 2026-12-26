@@ -24,8 +24,11 @@ id=$(printf '%s' "$url" | sed -E 's#.*/v3-flatcontainer/([^/]+)/.*#\1#' | tr '[:
 if printf '%s' "$url" | grep -q 'index.json$'; then
   case "$id" in
     anointedautomation.published) echo '{"versions":["1.0.0"]}' ;;
+    anointedautomation.newer) echo '{"versions":["1.0.1"]}' ;;
     anointedautomation.range) echo '{"versions":["0.5.0","1.2.0"]}' ;;
     anointedautomation.rangemissing) echo '{"versions":["1.0.0"]}' ;;
+    anointedautomation.exclusivepass) echo '{"versions":["1.2.0"]}' ;;
+    anointedautomation.exclusivefail) echo '{"versions":["1.0.0"]}' ;;
     *) echo '{"versions":[]}' ;;
   esac
 else
@@ -75,6 +78,23 @@ make_nupkg "$work/range/AnointedAutomation.E.1.0.0.nupkg" "AnointedAutomation.E"
 mkdir -p "$work/rangemissing"
 make_nupkg "$work/rangemissing/AnointedAutomation.F.1.0.0.nupkg" "AnointedAutomation.F" "1.0.0" '<dependency id="AnointedAutomation.RangeMissing" version="[9.0.0,)" />'
 
+# bare version resolves to a newer published version (a bare version is a minimum, not an exact match)
+mkdir -p "$work/newer"
+make_nupkg "$work/newer/AnointedAutomation.G.1.0.0.nupkg" "AnointedAutomation.G" "1.0.0" '<dependency id="AnointedAutomation.Newer" version="1.0.0" />'
+
+# exclusive lower bound passes when a newer version is published
+mkdir -p "$work/exclusivepass"
+make_nupkg "$work/exclusivepass/AnointedAutomation.H.1.0.0.nupkg" "AnointedAutomation.H" "1.0.0" '<dependency id="AnointedAutomation.ExclusivePass" version="(1.0.0,)" />'
+
+# exclusive lower bound fails when only the bound itself is published
+mkdir -p "$work/exclusivefail"
+make_nupkg "$work/exclusivefail/AnointedAutomation.I.1.0.0.nupkg" "AnointedAutomation.I" "1.0.0" '<dependency id="AnointedAutomation.ExclusiveFail" version="(1.0.0,)" />'
+
+# bare version satisfied by a newer version in the same push batch
+mkdir -p "$work/batchfloor"
+make_nupkg "$work/batchfloor/AnointedAutomation.FloorB.1.0.1.nupkg" "AnointedAutomation.FloorB" "1.0.1" ""
+make_nupkg "$work/batchfloor/AnointedAutomation.FloorA.2.0.0.nupkg" "AnointedAutomation.FloorA" "2.0.0" '<dependency id="AnointedAutomation.FloorB" version="1.0.0" />'
+
 failures=0
 expect() {
   local name="$1" want="$2" needle="$3" dir="$4"
@@ -94,6 +114,10 @@ expect "dep published passes" 0 "published on NuGet.org" "$work/published"
 expect "dep missing fails" 1 "not published on NuGet.org" "$work/missing"
 expect "range dep passes" 0 "resolvable on NuGet.org" "$work/range"
 expect "range dep missing fails" 1 "not resolvable on NuGet.org" "$work/rangemissing"
+expect "bare version resolves to newer published" 0 "published on NuGet.org" "$work/newer"
+expect "exclusive lower bound passes with newer version" 0 "resolvable on NuGet.org" "$work/exclusivepass"
+expect "exclusive lower bound fails on the bound itself" 1 "not resolvable on NuGet.org" "$work/exclusivefail"
+expect "bare version satisfied by newer in-batch version" 0 "satisfied by same push batch" "$work/batchfloor"
 
 # selected subset: only the dependent, not its in-batch dependency -> must resolve via nuget (missing -> fail)
 printf 'anointedautomation.a.1.0.0.nupkg\n' > "$work/selected.txt"

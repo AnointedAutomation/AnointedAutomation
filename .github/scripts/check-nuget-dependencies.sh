@@ -61,49 +61,96 @@ fi
 # Helpers for version handling.
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
-# Returns 0 if version $2 is available for package id $1 on nuget.org.
-nuget_version_exists() {
-  local id="$1" version="$2"
-  local idl verl status rc err_file err
-  idl="$(lower "$id")"; verl="$(lower "$version")"
+# Filled by the NuGet lookups with the HTTP status or curl failure that explains a missing dependency.
+LAST_CURL_DETAIL=""
+
+# Returns 0 if any available version satisfies the lower bound $2 (empty/* => any).
+# $3 = 1 means the bound is exclusive (a "(" in the nuspec range).
+nuget_range_satisfied() {
+  local id="$1" lower_bound="$2" exclusive="${3:-0}"
+  local idl raw versions status rc err_file err
+  idl="$(lower "$id")"
   err_file="$(mktemp)"
-  status=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "https://api.nuget.org/v3-flatcontainer/$idl/$verl/$idl.$verl.nupkg" 2>"$err_file")
+  # -w adds the HTTP status on its own line; keep the body and the status apart. A mock curl
+  # that ignores -w returns only the body, so an absent status line is handled too.
+  raw=$(curl -s --max-time 30 -w '\n%{http_code}' "https://api.nuget.org/v3-flatcontainer/$idl/index.json" 2>"$err_file")
   rc=$?
   err="$(cat "$err_file")"; rm -f "$err_file"
   if [ "$rc" -ne 0 ]; then
     LAST_CURL_DETAIL="curl exited with code $rc${err:+: $err}"
     return 1
   fi
-  LAST_CURL_DETAIL="HTTP $status"
-  [ "$status" = "200" ]
-}
-
-# Returns 0 if any available version satisfies the range whose lower bound is $2 (empty/* => any).
-nuget_range_satisfied() {
-  local id="$1" lower_bound="$2"
-  local idl versions
-  idl="$(lower "$id")"
-  versions=$(curl -s --max-time 30 "https://api.nuget.org/v3-flatcontainer/$idl/index.json" 2>/dev/null || true)
+  local last_line="${raw##*$'\n'}"
+  if [[ "$last_line" =~ ^[0-9]{3}$ ]]; then
+    status="$last_line"
+    versions="${raw%$'\n'*}"
+  else
+    status=""
+    versions="$raw"
+  fi
+  if [ -n "$status" ] && [ "$status" != "200" ]; then
+    LAST_CURL_DETAIL="HTTP $status"
+    return 1
+  fi
   # Extract quoted version strings.
   local avail
   avail=$(printf '%s' "$versions" | grep -oE '"[0-9][^"]*"' | tr -d '"' || true)
   if [ -z "$avail" ]; then
+    LAST_CURL_DETAIL="no published versions found${status:+ (HTTP $status)}"
     return 1
   fi
   if [ -z "$lower_bound" ] || [ "$lower_bound" = "*" ]; then
     return 0
   fi
-  # Check if any available version >= lower_bound.
+  # Check if any available version satisfies the lower bound.
   local v
   for v in $avail; do
-    # v >= lower_bound if sort -V puts lower_bound before v (or equal).
     local last
     last=$(printf '%s\n%s\n' "$lower_bound" "$v" | sort -V | tail -n 1)
-    if [ "$last" = "$v" ]; then
-      return 0
+    if [ "$exclusive" = "1" ]; then
+      # Strictly greater than the lower bound.
+      if [ "$last" = "$v" ] && [ "$(lower "$v")" != "$(lower "$lower_bound")" ]; then
+        return 0
+      fi
+    else
+      # Greater than or equal to the lower bound.
+      if [ "$last" = "$v" ]; then
+        return 0
+      fi
     fi
   done
+  LAST_CURL_DETAIL="no published version satisfies $lower_bound${status:+ (HTTP $status)}"
   return 1
+}
+
+# Sets DEP_LOWER (lower bound, empty for "any"), DEP_EXCLUSIVE (1 for a "(" bound) and DEP_BARE
+# (1 for a bare version, which is a minimum and not an exact match).
+parse_dep_version() {
+  local v="$1"
+  DEP_LOWER=""; DEP_EXCLUSIVE=0; DEP_BARE=0
+  if [ -z "$v" ] || [ "$v" = "*" ]; then
+    return 0
+  fi
+  if ! printf '%s' "$v" | grep -qE '[0-9]'; then
+    return 0
+  fi
+  # A bare version means ">= this version", not an exact match.
+  if [[ "$v" != *"("* && "$v" != *"["* && "$v" != *","* && "$v" != *")"* && "$v" != *"]"* ]]; then
+    DEP_LOWER="$v"
+    DEP_BARE=1
+    return 0
+  fi
+  # Range: take the part before the first comma, then strip its bracket.
+  local raw="${v%%,*}"
+  raw="$(printf '%s' "$raw" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+  if [[ "$raw" == \(* ]]; then
+    DEP_EXCLUSIVE=1
+    raw="${raw#\(}"
+  elif [[ "$raw" == \[* ]]; then
+    raw="${raw#\[}"
+  fi
+  raw="$(printf '%s' "$raw" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+  DEP_LOWER="$raw"
 }
 
 # Build batch index: "id_lower|version_lower" for every package in this push.
@@ -135,23 +182,20 @@ for f in "${files[@]}"; do
       *) continue ;;
     esac
     dep_idl="$(lower "$dep_id")"
-    # Determine if satisfied by the same push batch.
+    parse_dep_version "$dep_ver"
+    # Determine if satisfied by the same push batch. A bare or ranged version is a lower bound:
+    # any version in the batch at or above it satisfies the dependency.
     batch_ok=0
     if [ -n "${BATCH_VERSIONS[$dep_idl]:-}" ]; then
       for bv in ${BATCH_VERSIONS[$dep_idl]}; do
-        # exact or range check
-        if printf '%s' "$dep_ver" | grep -qE '[0-9]'; then
-          # exact-ish: if dep_ver has no range markers, require equality
-          if [[ "$dep_ver" != *"["* && "$dep_ver" != *"("* && "$dep_ver" != *","* ]]; then
-            if [ "$(lower "$bv")" = "$(lower "$dep_ver")" ]; then batch_ok=1; break; fi
-          else
-            # range: check bv satisfies
-            lb=$(printf '%s' "$dep_ver" | tr -d '[]()' | sed -E 's/,.*//; s/^[[:space:]]+//; s/[[:space:]]+$//')
-            last=$(printf '%s\n%s\n' "$lb" "$bv" | sort -V | tail -n 1)
-            if [ "$last" = "$bv" ]; then batch_ok=1; break; fi
-          fi
-        else
+        if [ -z "$DEP_LOWER" ]; then
           batch_ok=1; break
+        fi
+        last=$(printf '%s\n%s\n' "$DEP_LOWER" "$bv" | sort -V | tail -n 1)
+        if [ "$DEP_EXCLUSIVE" = "1" ]; then
+          if [ "$last" = "$bv" ] && [ "$(lower "$bv")" != "$(lower "$DEP_LOWER")" ]; then batch_ok=1; break; fi
+        else
+          if [ "$last" = "$bv" ]; then batch_ok=1; break; fi
         fi
       done
     fi
@@ -159,32 +203,21 @@ for f in "${files[@]}"; do
       echo "  $pkg_id -> $dep_id $dep_ver : satisfied by same push batch"
       continue
     fi
-    # Resolve against nuget.org.
-    if printf '%s' "$dep_ver" | grep -qE '[0-9]'; then
-      if [[ "$dep_ver" != *"["* && "$dep_ver" != *"("* && "$dep_ver" != *","* ]]; then
-        if nuget_version_exists "$dep_id" "$dep_ver"; then
-          echo "  $pkg_id -> $dep_id $dep_ver : published on NuGet.org"
-        else
-          echo "::error::${pkg_id} depends on ${dep_id} ${dep_ver}, which is not published on NuGet.org" >&2
-          fail=1
-        fi
+    # Resolve against nuget.org. A bare version is a lower bound, so bare and range versions
+    # both go through nuget_range_satisfied; only a floating/unknown version has no bound.
+    if nuget_range_satisfied "$dep_id" "$DEP_LOWER" "$DEP_EXCLUSIVE"; then
+      if [ "$DEP_BARE" = "1" ]; then
+        echo "  $pkg_id -> $dep_id $dep_ver : published on NuGet.org"
       else
-        lb=$(printf '%s' "$dep_ver" | tr -d '[]()' | sed -E 's/,.*//; s/^[[:space:]]+//; s/[[:space:]]+$//')
-        if nuget_range_satisfied "$dep_id" "$lb"; then
-          echo "  $pkg_id -> $dep_id $dep_ver : resolvable on NuGet.org"
-        else
-          echo "::error::${pkg_id} depends on ${dep_id} ${dep_ver}, which is not resolvable on NuGet.org" >&2
-          fail=1
-        fi
+        echo "  $pkg_id -> $dep_id ${dep_ver:-*} : resolvable on NuGet.org"
       fi
     else
-      # floating or unknown version
-      if nuget_range_satisfied "$dep_id" ""; then
-        echo "  $pkg_id -> $dep_id ${dep_ver:-*} : resolvable on NuGet.org"
+      if [ "$DEP_BARE" = "1" ]; then
+        echo "::error::${pkg_id} depends on ${dep_id} ${dep_ver}, which is not published on NuGet.org (${LAST_CURL_DETAIL})" >&2
       else
-        echo "::error::${pkg_id} depends on ${dep_id} ${dep_ver:-*}, which is not published on NuGet.org" >&2
-        fail=1
+        echo "::error::${pkg_id} depends on ${dep_id} ${dep_ver:-*}, which is not resolvable on NuGet.org (${LAST_CURL_DETAIL})" >&2
       fi
+      fail=1
     fi
   done <<< "$deps"
 done
