@@ -348,8 +348,7 @@ test("a private answer is a blocked refusal, not a DNS failure", async () => {
     resolveHost: async () => ["10.0.0.7"],
   });
 
-  assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
-  assert.ok(!result.report.findings.some((finding) => finding.code === "audit.page.unreachable"));
+  assertPrivateAddressBlocked(result);
 });
 
 test("a redirect to a loopback host is blocked before that host is requested", async () => {
@@ -368,9 +367,14 @@ test("a redirect to a loopback host is blocked before that host is requested", a
   const result = await audit("https://example.com/", { fetch });
 
   assert.ok(!requested.some((url) => url.includes("169.254.169.254")));
+  assertPrivateAddressBlocked(result);
+});
+
+/** Proves that a private address is blocked from being fetched, with standard assertions. */
+function assertPrivateAddressBlocked(result) {
   assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
   assert.ok(!result.report.findings.some((finding) => finding.code === "audit.page.unreachable"));
-});
+}
 
 test("a redirect loop ends at the configured limit", async () => {
   let requests = 0;
