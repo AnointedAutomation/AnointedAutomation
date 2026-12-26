@@ -300,6 +300,28 @@ class SpfWalker {
    * @returns {Promise<void>} A promise that ends when the branch is walked.
    */
   async walk(domain, record, path, isPolicyRecord) {
+    const parsed = parseRecord(record);
+    this.#recordPrelude(domain, record, parsed);
+
+    const state = { hasAll: false, allQualifier: "+" };
+    for (const term of parsed.terms) {
+      const result = await this.#dispatchTerm(term, domain, path, isPolicyRecord, state);
+      if (result === "return") {
+        return;
+      }
+    }
+
+    await this.#finalizeWalk(domain, record, parsed, state, isPolicyRecord, path);
+  }
+
+  /**
+   * Records the findings that come before the terms are followed.
+   *
+   * @param {string} domain The domain that publishes the record.
+   * @param {string} record The record text.
+   * @param {object} parsed The parsed record.
+   */
+  #recordPrelude(domain, record, parsed) {
     if (record.length > MAX_RECORD_BYTES) {
       this.#findings.add(
         finding(
@@ -311,8 +333,6 @@ class SpfWalker {
         ),
       );
     }
-
-    const parsed = parseRecord(record);
     for (const token of parsed.syntaxErrors) {
       this.#findings.add(
         finding(
@@ -335,81 +355,21 @@ class SpfWalker {
         ),
       );
     }
+  }
 
-    let hasAll = false;
-    let allQualifier = "+";
-    for (const term of parsed.terms) {
-      if (term.name === "all") {
-        hasAll = true;
-        allQualifier = term.qualifier;
-        continue;
-      }
-      if (term.name === "ip4" || term.name === "ip6") {
-        this.#ranges.add(`${term.address}/${term.prefixLength}`);
-        continue;
-      }
-      if (term.name === "ptr") {
-        const ptrTarget = normalizeName(effectiveDomain(term, domain));
-        if (!this.#takeLookup(`ptr:${ptrTarget}`)) {
-          return;
-        }
-        this.#findings.add(
-          finding(
-            "spf.ptr-used",
-            DeliverabilitySeverity.Warning,
-            `The SPF record at ${domain} uses ptr, which RFC 7208 discourages because the lookup is slow and easy to fool.`,
-            term.raw,
-            "5.5",
-          ),
-        );
-        continue;
-      }
-      if (term.name === "include") {
-        const includeTarget = normalizeName(requiredDomain(term));
-        if (!this.#takeLookup(`include:${includeTarget}`)) {
-          return;
-        }
-        if (term.hasMacro) {
-          continue;
-        }
-        await this.#follow(includeTarget, path, false, isPolicyRecord);
-        continue;
-      }
-      if (term.name === "exists") {
-        const existsTarget = normalizeName(requiredDomain(term));
-        if (!this.#takeLookup(`exists:${existsTarget}`)) {
-          return;
-        }
-        if (term.hasMacro) {
-          continue;
-        }
-        await this.#followExists(existsTarget);
-        continue;
-      }
-      if (term.name === "a") {
-        const addressTarget = normalizeName(effectiveDomain(term, domain));
-        if (!this.#takeLookup(`a:${addressTarget}`)) {
-          return;
-        }
-        if (term.hasMacro) {
-          continue;
-        }
-        await this.#followAddress(addressTarget);
-        continue;
-      }
-      if (term.name === "mx") {
-        const mxTarget = normalizeName(effectiveDomain(term, domain));
-        if (!this.#takeLookup(`mx:${mxTarget}`)) {
-          return;
-        }
-        if (term.hasMacro) {
-          continue;
-        }
-        await this.#followMx(mxTarget);
-      }
-    }
-
-    if (hasAll) {
+  /**
+   * Finishes a walk after its terms have been followed.
+   *
+   * @param {string} domain The domain that publishes the record.
+   * @param {string} record The record text.
+   * @param {object} parsed The parsed record.
+   * @param {{hasAll: boolean, allQualifier: string}} state The running state.
+   * @param {boolean} isPolicyRecord True when the record decides the policy.
+   * @param {string[]} path The domains on the current path.
+   * @returns {Promise<void>} A promise that ends when the tail is handled.
+   */
+  async #finalizeWalk(domain, record, parsed, state, isPolicyRecord, path) {
+    if (state.hasAll) {
       if (parsed.redirect !== null) {
         this.#findings.add(
           finding(
@@ -422,7 +382,7 @@ class SpfWalker {
         );
       }
       if (isPolicyRecord) {
-        this.#addAllFinding(domain, allQualifier, record);
+        this.#addAllFinding(domain, state.allQualifier, record);
       }
       return;
     }
@@ -449,6 +409,160 @@ class SpfWalker {
         ),
       );
     }
+  }
+
+  /**
+   * Dispatches one parsed term to its handler.
+   *
+   * @param {object} term The parsed term.
+   * @param {string} domain The domain that publishes the record.
+   * @param {string[]} path The domains on the current path.
+   * @param {boolean} isPolicyRecord True when the record decides the policy.
+   * @param {{hasAll: boolean, allQualifier: string}} state The running state.
+   * @returns {Promise<string>} `continue` or `return`.
+   */
+  async #dispatchTerm(term, domain, path, isPolicyRecord, state) {
+    const handlers = {
+      all: this.#handleAllTerm.bind(this),
+      ip4: this.#handleIpTerm.bind(this),
+      ip6: this.#handleIpTerm.bind(this),
+      ptr: this.#handlePtrTerm.bind(this),
+      include: this.#handleIncludeTerm.bind(this),
+      exists: this.#handleExistsTerm.bind(this),
+      a: this.#handleAddressTerm.bind(this),
+      mx: this.#handleMxTerm.bind(this),
+    };
+    const handler = handlers[term.name];
+    if (!handler) {
+      return "continue";
+    }
+    return handler(term, domain, path, isPolicyRecord, state);
+  }
+
+  /**
+   * Handles an `all` term.
+   *
+   * @param {object} term The parsed term.
+   * @param {{hasAll: boolean, allQualifier: string}} state The running state.
+   * @returns {Promise<string>} `continue`.
+   */
+  async #handleAllTerm(term, domain, path, isPolicyRecord, state) {
+    state.hasAll = true;
+    state.allQualifier = term.qualifier;
+    return "continue";
+  }
+
+  /**
+   * Handles an `ip4` or `ip6` term.
+   *
+   * @param {object} term The parsed term.
+   * @returns {Promise<string>} `continue`.
+   */
+  async #handleIpTerm(term) {
+    this.#ranges.add(`${term.address}/${term.prefixLength}`);
+    return "continue";
+  }
+
+  /**
+   * Handles a `ptr` term.
+   *
+   * @param {object} term The parsed term.
+   * @param {string} domain The domain that publishes the record.
+   * @returns {Promise<string>} `continue` or `return`.
+   */
+  async #handlePtrTerm(term, domain) {
+    const ptrTarget = normalizeName(effectiveDomain(term, domain));
+    if (!this.#takeLookup(`ptr:${ptrTarget}`)) {
+      return "return";
+    }
+    this.#findings.add(
+      finding(
+        "spf.ptr-used",
+        DeliverabilitySeverity.Warning,
+        `The SPF record at ${domain} uses ptr, which RFC 7208 discourages because the lookup is slow and easy to fool.`,
+        term.raw,
+        "5.5",
+      ),
+    );
+    return "continue";
+  }
+
+  /**
+   * Handles an `include` term.
+   *
+   * @param {object} term The parsed term.
+   * @param {string} domain The domain that publishes the record.
+   * @param {string[]} path The domains on the current path.
+   * @param {boolean} isPolicyRecord True when the record decides the policy.
+   * @returns {Promise<string>} `continue` or `return`.
+   */
+  async #handleIncludeTerm(term, domain, path, isPolicyRecord) {
+    const includeTarget = normalizeName(requiredDomain(term));
+    if (!this.#takeLookup(`include:${includeTarget}`)) {
+      return "return";
+    }
+    if (term.hasMacro) {
+      return "continue";
+    }
+    await this.#follow(includeTarget, path, false, isPolicyRecord);
+    return "continue";
+  }
+
+  /**
+   * Handles an `exists` term.
+   *
+   * @param {object} term The parsed term.
+   * @param {string} domain The domain that publishes the record.
+   * @returns {Promise<string>} `continue` or `return`.
+   */
+  async #handleExistsTerm(term, domain) {
+    const existsTarget = normalizeName(requiredDomain(term));
+    if (!this.#takeLookup(`exists:${existsTarget}`)) {
+      return "return";
+    }
+    if (term.hasMacro) {
+      return "continue";
+    }
+    await this.#followExists(existsTarget);
+    return "continue";
+  }
+
+  /**
+   * Handles an `a` term.
+   *
+   * @param {object} term The parsed term.
+   * @param {string} domain The domain that publishes the record.
+   * @returns {Promise<string>} `continue` or `return`.
+   */
+  async #handleAddressTerm(term, domain) {
+    const addressTarget = normalizeName(effectiveDomain(term, domain));
+    if (!this.#takeLookup(`a:${addressTarget}`)) {
+      return "return";
+    }
+    if (term.hasMacro) {
+      return "continue";
+    }
+    await this.#followAddress(addressTarget);
+    return "continue";
+  }
+
+  /**
+   * Handles an `mx` term.
+   *
+   * @param {object} term The parsed term.
+   * @param {string} domain The domain that publishes the record.
+   * @returns {Promise<string>} `continue` or `return`.
+   */
+  async #handleMxTerm(term, domain) {
+    const mxTarget = normalizeName(effectiveDomain(term, domain));
+    if (!this.#takeLookup(`mx:${mxTarget}`)) {
+      return "return";
+    }
+    if (term.hasMacro) {
+      return "continue";
+    }
+    await this.#followMx(mxTarget);
+    return "continue";
   }
 
   /**
@@ -583,14 +697,31 @@ class SpfWalker {
    * @returns {Promise<void>} A promise that ends when the answer is read.
    */
   async #followExists(target) {
-    const answer = await this.#resolver.queryA(target);
-    if (answer.status === DnsStatus.nxdomain || answer.status === DnsStatus.nodata) {
-      this.#voidCount++;
+    const answer = await this.#queryWithError(target, (name) => this.#resolver.queryA(name), "A");
+    if (answer === null) {
       return;
     }
-    if (answer.status !== DnsStatus.ok) {
-      this.#findings.add(dnsError("A", target, answer.status));
+  }
+
+  /**
+   * Runs a DNS query and handles void and error answers in one place.
+   *
+   * @param {string} target The name being queried.
+   * @param {(name: string) => Promise<object>} query The query function.
+   * @param {string} type The record type, for an error finding.
+   * @returns {Promise<object|null>} The answer when it is ok, or null after handling a void or error answer.
+   */
+  async #queryWithError(target, query, type) {
+    const answer = await query(target);
+    if (answer.status === DnsStatus.nxdomain || answer.status === DnsStatus.nodata) {
+      this.#voidCount++;
+      return null;
     }
+    if (answer.status !== DnsStatus.ok) {
+      this.#findings.add(dnsError(type, target, answer.status));
+      return null;
+    }
+    return answer;
   }
 
   /**
@@ -600,13 +731,8 @@ class SpfWalker {
    * @returns {Promise<void>} A promise that ends when the answers are read.
    */
   async #followMx(target) {
-    const answer = await this.#resolver.queryMx(target);
-    if (answer.status === DnsStatus.nxdomain || answer.status === DnsStatus.nodata) {
-      this.#voidCount++;
-      return;
-    }
-    if (answer.status !== DnsStatus.ok) {
-      this.#findings.add(dnsError("MX", target, answer.status));
+    const answer = await this.#queryWithError(target, (name) => this.#resolver.queryMx(name), "MX");
+    if (answer === null) {
       return;
     }
 
@@ -627,18 +753,28 @@ class SpfWalker {
       if (host.length === 0) {
         continue;
       }
-      const v4 = await this.#resolver.queryA(host);
-      if (v4.status === DnsStatus.ok) {
-        this.#addAddresses(v4.records, true);
-      } else if (v4.status === DnsStatus.timeout || v4.status === DnsStatus.servfail) {
-        this.#findings.add(dnsError("A", host, v4.status));
-      }
-      const v6 = await this.#resolver.queryAaaa(host);
-      if (v6.status === DnsStatus.ok) {
-        this.#addAddresses(v6.records, false);
-      } else if (v6.status === DnsStatus.timeout || v6.status === DnsStatus.servfail) {
-        this.#findings.add(dnsError("AAAA", host, v6.status));
-      }
+      await this.#processMxHost(host);
+    }
+  }
+
+  /**
+   * Reads the addresses of one MX host.
+   *
+   * @param {string} host The host name.
+   * @returns {Promise<void>} A promise that ends when both address families are read.
+   */
+  async #processMxHost(host) {
+    const v4 = await this.#resolver.queryA(host);
+    if (v4.status === DnsStatus.ok) {
+      this.#addAddresses(v4.records, true);
+    } else if (v4.status === DnsStatus.timeout || v4.status === DnsStatus.servfail) {
+      this.#findings.add(dnsError("A", host, v4.status));
+    }
+    const v6 = await this.#resolver.queryAaaa(host);
+    if (v6.status === DnsStatus.ok) {
+      this.#addAddresses(v6.records, false);
+    } else if (v6.status === DnsStatus.timeout || v6.status === DnsStatus.servfail) {
+      this.#findings.add(dnsError("AAAA", host, v6.status));
     }
   }
 
@@ -867,6 +1003,33 @@ function parseModifier(token, state, syntaxErrors) {
  * @param {{hasMacro: boolean}} state The macro flag.
  */
 function parseDirective(token, terms, syntaxErrors, state) {
+  const qualified = parseQualifier(token);
+  if (qualified === null) {
+    syntaxErrors.push(token);
+    return;
+  }
+  const { qualifier, body } = qualified;
+
+  const { hasValue, namePart, value } = splitValue(body);
+  const { mechanismName, inlineCidr } = splitCidr(namePart);
+  const name = mechanismName.toLowerCase();
+
+  const context = { token, qualifier, body, hasValue, namePart, value, name, inlineCidr, terms, syntaxErrors, state };
+  const handler = DIRECTIVE_HANDLERS[name];
+  if (handler) {
+    handler(context);
+    return;
+  }
+  syntaxErrors.push(token);
+}
+
+/**
+ * Reads an optional qualifier from the start of a directive.
+ *
+ * @param {string} token The token, as written.
+ * @returns {{qualifier: string, body: string}|null} The qualifier and body, or null when the token is only a qualifier.
+ */
+function parseQualifier(token) {
   let start = 0;
   let qualifier = "+";
   const first = token[0];
@@ -875,136 +1038,178 @@ function parseDirective(token, terms, syntaxErrors, state) {
     start = 1;
   }
   if (start >= token.length) {
+    return null;
+  }
+  return { qualifier, body: token.slice(start) };
+}
+
+/**
+ * Splits a directive body into its name and its optional value.
+ *
+ * @param {string} body The body without the qualifier.
+ * @returns {{hasValue: boolean, namePart: string, value: string}} The parts.
+ */
+function splitValue(body) {
+  const colon = body.indexOf(":");
+  const hasValue = colon >= 0;
+  return {
+    hasValue,
+    namePart: hasValue ? body.slice(0, colon) : body,
+    value: hasValue ? body.slice(colon + 1) : "",
+  };
+}
+
+/**
+ * Splits an inline CIDR off a mechanism name.
+ *
+ * @param {string} namePart The mechanism name, possibly with a slash.
+ * @returns {{mechanismName: string, inlineCidr: string|null}} The name and the CIDR text.
+ */
+function splitCidr(namePart) {
+  const slash = namePart.indexOf("/");
+  if (slash < 0) {
+    return { mechanismName: namePart, inlineCidr: null };
+  }
+  return { mechanismName: namePart.slice(0, slash), inlineCidr: namePart.slice(slash + 1) };
+}
+
+const DIRECTIVE_HANDLERS = Object.freeze({
+  all: handleAllDirective,
+  ip4: handleIpDirective,
+  ip6: handleIpDirective,
+  include: handleIncludeDirective,
+  exists: handleIncludeDirective,
+  a: handleAddressDirective,
+  mx: handleAddressDirective,
+  ptr: handlePtrDirective,
+});
+
+/**
+ * Handles an `all` directive.
+ *
+ * @param {object} context The parsing context.
+ */
+function handleAllDirective(context) {
+  const { hasValue, inlineCidr, token, terms, syntaxErrors } = context;
+  if (hasValue || inlineCidr !== null) {
     syntaxErrors.push(token);
     return;
   }
+  terms.push({ qualifier: context.qualifier, name: "all", domain: null, address: null, prefixLength: 0, hasMacro: false, raw: token });
+}
 
-  const body = token.slice(start);
-  const colon = body.indexOf(":");
-  const hasValue = colon >= 0;
-  const namePart = hasValue ? body.slice(0, colon) : body;
-  const value = hasValue ? body.slice(colon + 1) : "";
-
-  let mechanismName = namePart;
-  let inlineCidr = null;
-  const slash = namePart.indexOf("/");
-  if (slash >= 0) {
-    mechanismName = namePart.slice(0, slash);
-    inlineCidr = namePart.slice(slash + 1);
-  }
-  const name = mechanismName.toLowerCase();
-
-  if (name === "all") {
-    if (hasValue || inlineCidr !== null) {
-      syntaxErrors.push(token);
-      return;
-    }
-    terms.push({ qualifier, name, domain: null, address: null, prefixLength: 0, hasMacro: false, raw: token });
+/**
+ * Handles an `ip4` or `ip6` directive.
+ *
+ * @param {object} context The parsing context.
+ */
+function handleIpDirective(context) {
+  const { name, hasValue, inlineCidr, value, token, terms, syntaxErrors } = context;
+  const ipv4 = name === "ip4";
+  const network = hasValue && inlineCidr === null ? tryParseNetwork(value, ipv4) : null;
+  if (network === null) {
+    syntaxErrors.push(token);
     return;
   }
+  terms.push({
+    qualifier: context.qualifier,
+    name,
+    domain: null,
+    address: network.address,
+    prefixLength: network.prefixLength,
+    hasMacro: false,
+    raw: token,
+  });
+}
 
-  if (name === "ip4" || name === "ip6") {
-    const ipv4 = name === "ip4";
-    const network = hasValue && inlineCidr === null ? tryParseNetwork(value, ipv4) : null;
-    if (network === null) {
-      syntaxErrors.push(token);
-      return;
-    }
-    terms.push({
-      qualifier,
-      name,
-      domain: null,
-      address: network.address,
-      prefixLength: network.prefixLength,
-      hasMacro: false,
-      raw: token,
-    });
+/**
+ * Handles an `include` or `exists` directive.
+ *
+ * @param {object} context The parsing context.
+ */
+function handleIncludeDirective(context) {
+  const { hasValue, value, inlineCidr, token, terms, syntaxErrors, state } = context;
+  if (!hasValue || value.length === 0 || inlineCidr !== null || macroProblem(value) !== null) {
+    syntaxErrors.push(token);
     return;
   }
-
-  if (name === "include" || name === "exists") {
-    if (!hasValue || value.length === 0 || inlineCidr !== null || macroProblem(value) !== null) {
-      syntaxErrors.push(token);
-      return;
-    }
-    const macro = containsMacro(value);
-    if (macro) {
-      state.hasMacro = true;
-    }
-    terms.push({ qualifier, name, domain: value, address: null, prefixLength: 0, hasMacro: macro, raw: token });
-    return;
+  const macro = containsMacro(value);
+  if (macro) {
+    state.hasMacro = true;
   }
+  terms.push({ qualifier: context.qualifier, name: context.name, domain: value, address: null, prefixLength: 0, hasMacro: macro, raw: token });
+}
 
-  if (name === "a" || name === "mx") {
-    let domain = null;
-    let cidr = inlineCidr;
-    if (hasValue) {
-      if (inlineCidr !== null) {
-        syntaxErrors.push(token);
-        return;
-      }
-      const valueSlash = value.indexOf("/");
-      if (valueSlash < 0) {
-        domain = value;
-        cidr = null;
-      } else {
-        domain = value.slice(0, valueSlash);
-        cidr = value.slice(valueSlash + 1);
-      }
-      if (domain.length === 0) {
-        syntaxErrors.push(token);
-        return;
-      }
-      if (macroProblem(domain) !== null) {
-        syntaxErrors.push(token);
-        return;
-      }
-    }
-    if (cidr !== null && !cidrValid(cidr)) {
-      syntaxErrors.push(token);
-      return;
-    }
-    let macro = false;
-    if (domain !== null && containsMacro(domain)) {
-      macro = true;
-      state.hasMacro = true;
-    }
-    terms.push({ qualifier, name, domain, address: null, prefixLength: 0, hasMacro: macro, raw: token });
-    return;
-  }
-
-  if (name === "ptr") {
+/**
+ * Handles an `a` or `mx` directive.
+ *
+ * @param {object} context The parsing context.
+ */
+function handleAddressDirective(context) {
+  const { hasValue, value, inlineCidr, token, terms, syntaxErrors, state } = context;
+  let domain = null;
+  let cidr = inlineCidr;
+  if (hasValue) {
     if (inlineCidr !== null) {
       syntaxErrors.push(token);
       return;
     }
-    let domain = null;
-    let macro = false;
-    if (hasValue) {
-      if (value.length === 0 || value.indexOf("/") >= 0 || macroProblem(value) !== null) {
-        syntaxErrors.push(token);
-        return;
-      }
+    const valueSlash = value.indexOf("/");
+    if (valueSlash < 0) {
       domain = value;
-      if (containsMacro(value)) {
-        macro = true;
-        state.hasMacro = true;
-      }
+      cidr = null;
+    } else {
+      domain = value.slice(0, valueSlash);
+      cidr = value.slice(valueSlash + 1);
     }
-    terms.push({ qualifier, name: "ptr", domain, address: null, prefixLength: 0, hasMacro: macro, raw: token });
+    if (domain.length === 0) {
+      syntaxErrors.push(token);
+      return;
+    }
+    if (macroProblem(domain) !== null) {
+      syntaxErrors.push(token);
+      return;
+    }
+  }
+  if (cidr !== null && !cidrValid(cidr)) {
+    syntaxErrors.push(token);
     return;
   }
-
-  syntaxErrors.push(token);
+  let macro = false;
+  if (domain !== null && containsMacro(domain)) {
+    macro = true;
+    state.hasMacro = true;
+  }
+  terms.push({ qualifier: context.qualifier, name: context.name, domain, address: null, prefixLength: 0, hasMacro: macro, raw: token });
 }
 
 /**
- * Parses an `ip4` or `ip6` value into an address and a prefix length.
+ * Handles a `ptr` directive.
  *
- * @param {string} text The value, with or without `/length`.
- * @param {boolean} ipv4 True for IPv4, false for IPv6.
- * @returns {{address: string, prefixLength: number}|null} The network, or null when the value is not one.
+ * @param {object} context The parsing context.
  */
+function handlePtrDirective(context) {
+  const { hasValue, value, inlineCidr, token, terms, syntaxErrors, state } = context;
+  if (inlineCidr !== null) {
+    syntaxErrors.push(token);
+    return;
+  }
+  let domain = null;
+  let macro = false;
+  if (hasValue) {
+    if (value.length === 0 || value.indexOf("/") >= 0 || macroProblem(value) !== null) {
+      syntaxErrors.push(token);
+      return;
+    }
+    domain = value;
+    if (containsMacro(value)) {
+      macro = true;
+      state.hasMacro = true;
+    }
+  }
+  terms.push({ qualifier: context.qualifier, name: "ptr", domain, address: null, prefixLength: 0, hasMacro: macro, raw: token });
+}
+
 function tryParseNetwork(text, ipv4) {
   if (text.length === 0) {
     return null;
@@ -1090,36 +1295,47 @@ function macroProblem(text) {
       i++;
       continue;
     }
-
-    i++;
-    if (i >= text.length) {
-      return "a macro ends with a bare percent sign";
+    const result = handlePercent(text, i);
+    if (result.problem !== null) {
+      return result.problem;
     }
-
-    const next = text[i];
-    if (next === "%" || next === "_" || next === "-") {
-      i++;
-      continue;
-    }
-    if (isMacroLetter(next)) {
-      i++;
-      continue;
-    }
-    if (next === "{") {
-      const close = text.indexOf("}", i);
-      if (close < 0) {
-        return "a macro has no closing brace";
-      }
-      const problem = transformerProblem(text.slice(i + 1, close));
-      if (problem !== null) {
-        return problem;
-      }
-      i = close + 1;
-      continue;
-    }
-    return `a percent sign is followed by ${next}`;
+    i = result.next;
   }
   return null;
+}
+
+/**
+ * Handles one percent sign and returns the next index to scan and any problem found.
+ *
+ * @param {string} text The text.
+ * @param {number} index The position of the percent sign.
+ * @returns {{next: number, problem: string|null}} The next index and the problem, or null when valid.
+ */
+function handlePercent(text, index) {
+  let i = index + 1;
+  if (i >= text.length) {
+    return { next: i, problem: "a macro ends with a bare percent sign" };
+  }
+
+  const next = text[i];
+  if (next === "%" || next === "_" || next === "-") {
+    return { next: i + 1, problem: null };
+  }
+  if (isMacroLetter(next)) {
+    return { next: i + 1, problem: null };
+  }
+  if (next === "{") {
+    const close = text.indexOf("}", i);
+    if (close < 0) {
+      return { next: i, problem: "a macro has no closing brace" };
+    }
+    const problem = transformerProblem(text.slice(i + 1, close));
+    if (problem !== null) {
+      return { next: i, problem };
+    }
+    return { next: close + 1, problem: null };
+  }
+  return { next: i, problem: `a percent sign is followed by ${next}` };
 }
 
 /**

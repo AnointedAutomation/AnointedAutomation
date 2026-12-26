@@ -1,5 +1,14 @@
 # Changelog: AnointedAutomation.Repository.Mongo
 
+## 6.2.0
+
+`User.timeOnline` and `IPInfo.timeOnline` are stored as whole seconds in an Int64 instead of the default driver string ("hh:mm:ss"), so a duration is a number (#1717).
+
+- `BsonClassMapRegistrar.RegisterUserClassMaps` sets the `User.timeOnline` member serializer to `TimeSpanSerializer(BsonType.Int64, TimeSpanUnits.Seconds)`.
+- A new `IPInfo` class map (`AutoMap`, `SetIgnoreExtraElements(true)`) uses the same serializer for `IPInfo.timeOnline`.
+- No global `TimeSpan` serializer is registered, so other consumers' `TimeSpan` fields keep the driver default.
+- Legacy string values still deserialize through the driver's `TimeSpanSerializer`, and `BsonClassMapRegistrarTests` proves it (`User_TimeOnline_ReadsLegacyString`). Stored documents keep their value until the data migration converts them.
+
 ## 6.1.0
 
 Additive gateway operations. Every new `IMongoHelper` member has a default interface body, `MongoHelper` runs it through its durability policy and topology check, and `DelegatingMongoHelper` forwards it, so existing implementers and callers compile unchanged.

@@ -29,6 +29,7 @@ namespace AnointedAutomation.Voice.Chat
         private readonly X509Certificate2 _certificate;
         private readonly ConcurrentDictionary<string, ChatConnection> _connections = new ConcurrentDictionary<string, ChatConnection>(StringComparer.Ordinal);
         private readonly RelayLifetime _lifetime = new RelayLifetime();
+        private readonly Func<long> _nowTicks;
 
         private readonly ChatRelayOptions _options;
         private readonly ConcurrentDictionary<IPAddress, int> _perAddress = new ConcurrentDictionary<IPAddress, int>();
@@ -48,16 +49,29 @@ namespace AnointedAutomation.Voice.Chat
         /// <param name="validator">The voice token validator; tokens carry the user id and the device id as the room id.</param>
         /// <param name="store">The bundle, queue and report store.</param>
         public ChatRelayServer(ChatRelayOptions options, X509Certificate2 certificate, VoiceTokenValidator validator, IChatStore store)
+            : this(options, certificate, validator, store, static () => Stopwatch.GetTimestamp())
+        {
+        }
+
+        /// <summary>Creates a relay whose send rate limiter uses the supplied tick source, so tests can drive time.</summary>
+        /// <param name="options">The relay limits. The port and franking key must be set.</param>
+        /// <param name="certificate">The TLS certificate.</param>
+        /// <param name="validator">The voice token validator; tokens carry the user id and the device id as the room id.</param>
+        /// <param name="store">The bundle, queue and report store.</param>
+        /// <param name="nowTicks">The tick source for the send rate limiter; tests supply a fixed clock.</param>
+        internal ChatRelayServer(ChatRelayOptions options, X509Certificate2 certificate, VoiceTokenValidator validator, IChatStore store, Func<long> nowTicks)
         {
             ArgumentNullException.ThrowIfNull(options);
             ArgumentNullException.ThrowIfNull(certificate);
             ArgumentNullException.ThrowIfNull(validator);
             ArgumentNullException.ThrowIfNull(store);
+            ArgumentNullException.ThrowIfNull(nowTicks);
             options.Validate();
             _options = options;
             _certificate = certificate;
             _validator = validator;
             _store = store;
+            _nowTicks = nowTicks;
             Metrics = new ChatMetrics();
         }
 
@@ -730,7 +744,7 @@ namespace AnointedAutomation.Voice.Chat
                 _ssl = ssl;
                 _server = server;
                 _lifetime = new RelayLifetime(server._lifetime.Token);
-                _sends = new TokenBucket(server._options.SendsPerSecond, server._options.SendBurst, Stopwatch.GetTimestamp());
+                _sends = new TokenBucket(server._options.SendsPerSecond, server._options.SendBurst, server._nowTicks());
             }
 
             internal string DeviceId
@@ -821,7 +835,7 @@ namespace AnointedAutomation.Voice.Chat
 
             internal bool TryTakeSend()
             {
-                return _sends.TryTake(1, Stopwatch.GetTimestamp());
+                return _sends.TryTake(1, _server._nowTicks());
             }
 
             private async Task WriteLoopAsync()
