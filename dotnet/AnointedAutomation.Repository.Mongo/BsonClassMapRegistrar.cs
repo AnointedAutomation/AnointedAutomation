@@ -3,8 +3,11 @@
 // Edited by Takeria Thompson
 using System;
 using AnointedAutomation.Objects.Account;
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Conventions;
+using MongoDB.Bson.Serialization.Options;
+using MongoDB.Bson.Serialization.Serializers;
 using Newtonsoft.Json.Linq;
 
 namespace AnointedAutomation.Repository.Mongo
@@ -114,6 +117,18 @@ namespace AnointedAutomation.Repository.Mongo
                     cm.SetIsRootClass(true);
                     cm.SetIgnoreExtraElements(true);
                     cm.MapIdMember(x => x.UserId);
+                    cm.GetMemberMap(x => x.timeOnline).SetSerializer(new TimeSpanSerializer(BsonType.Int64, TimeSpanUnits.Seconds));
+                });
+            }
+
+            // Register IPInfo class map beside User
+            if (!BsonClassMap.IsClassMapRegistered(typeof(IPInfo)))
+            {
+                BsonClassMap.RegisterClassMap<IPInfo>(cm =>
+                {
+                    cm.AutoMap();
+                    cm.SetIgnoreExtraElements(true);
+                    cm.GetMemberMap(x => x.timeOnline).SetSerializer(new TimeSpanSerializer(BsonType.Int64, TimeSpanUnits.Seconds));
                 });
             }
         }
