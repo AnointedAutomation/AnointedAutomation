@@ -28,7 +28,7 @@ foreach (FirecrawlSearchResult result in results)
 
 `SearchAsync` posts to `https://api.firecrawl.dev/v2/search` with `query` (1 to 500 characters) and `limit` (1 to 20); with `scrapeMarkdown` true it adds `scrapeOptions.formats: [{ "type": "markdown" }]`, which also costs scrape credits. Results come from `data.web[]` in order; a result without `url` is skipped.
 
-`FirecrawlClient` uses `https://api.firecrawl.dev/v2/team/credit-usage` (GET) and `https://api.firecrawl.dev/v2/scrape` (POST with `formats: ["product"]`). It sends the API key as a Bearer token on each request. The caller owns the `HttpClient` and decides when to retry.
+`FirecrawlClient` uses `https://api.firecrawl.dev/v2/team/credit-usage` (GET), `https://api.firecrawl.dev/v2/scrape` (POST with `formats: ["product"]`) and `https://api.firecrawl.dev/v2/search` (POST). It sends the API key as a Bearer token on each request. The caller owns the `HttpClient` and decides when to retry.
 
 ## Timeouts and failures
 

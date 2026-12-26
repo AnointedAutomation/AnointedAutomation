@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Title>AnointedAutomation.Firecrawl</Title>
-    <Description>Typed Firecrawl v2 product extraction and team credit usage client with no automatic retries and no fallback defaults.</Description>
+    <Description>Typed Firecrawl v2 product extraction, web search and team credit usage client with no automatic retries and no fallback defaults.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
     <Version>1.1.0</Version>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
