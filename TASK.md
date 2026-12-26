@@ -1,1 +1,0 @@
-Salvage follow-up for #1125. This PR splits the Repository.Mongo gateway test class into a new test class (GatewayAdditionalOperationsTests) to reduce coupling, records the 6.1.0 addition in llms.md, and makes solution-check output capture thread-safe so the AA0020 scanner test is not flaky.
