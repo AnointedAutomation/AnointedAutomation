@@ -134,12 +134,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
-                if (!ExceptionPolicy.CanRecover(ex))
-                {
-                    throw;
-                }
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
                 return false;
             }

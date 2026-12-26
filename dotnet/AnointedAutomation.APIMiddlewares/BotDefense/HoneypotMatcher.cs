@@ -115,17 +115,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 _paths = new PathExemptions(paths);
                 if (names != null)
                 {
-                    foreach (string name in names)
-                    {
-                        if (name.EndsWith("*", StringComparison.Ordinal))
-                        {
-                            _namePrefixes.Add(name.Substring(0, name.Length - 1));
-                        }
-                        else
-                        {
-                            _names.Add(name);
-                        }
-                    }
+                    _namePrefixes = names.Where(name => name.EndsWith("*", StringComparison.Ordinal)).Select(name => name.Substring(0, name.Length - 1)).ToList();
+                    _names = names.Where(name => !name.EndsWith("*", StringComparison.Ordinal)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 }
             }
 
