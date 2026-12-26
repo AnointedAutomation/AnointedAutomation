@@ -5,6 +5,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -95,6 +96,25 @@ namespace AnointedAutomation.Voice.Chat
 
                 return _listener;
             }
+        }
+
+        /// <summary>
+        /// Closes every connection of one account with <see cref="VoiceCloseReason.Invalidated"/>, for a back-channel
+        /// logout or an account deletion. Stored bundles and queued messages are kept. The host must also stop issuing
+        /// relay tokens for the account, or its devices simply connect again.
+        /// </summary>
+        /// <param name="accountSubject">The account id, the user id of the relay tokens (the OpenID Connect <c>sub</c>).</param>
+        /// <returns>The number of connections closed; 0 for an account with no open connection.</returns>
+        public int DisconnectAccount(string accountSubject)
+        {
+            if (accountSubject == null)
+            {
+                throw new ArgumentNullException(nameof(accountSubject));
+            }
+
+            int closed = _connections.Values.Count(c => string.Equals(c.UserId, accountSubject, StringComparison.Ordinal) && c.Close(VoiceCloseReason.Invalidated));
+            LogMessage.Info("Chat account disconnected", (RelayLogFields.UserId, accountSubject), ("closed", closed));
+            return closed;
         }
 
         /// <inheritdoc/>
@@ -767,11 +787,12 @@ namespace AnointedAutomation.Voice.Chat
                 get { return _userId; }
             }
 
-            internal void Close(VoiceCloseReason reason)
+            /// <summary>Closes the connection once; true only for the call that closed it.</summary>
+            internal bool Close(VoiceCloseReason reason)
             {
                 if (Interlocked.Exchange(ref _closed, 1) != 0)
                 {
-                    return;
+                    return false;
                 }
 
                 try
@@ -786,6 +807,8 @@ namespace AnointedAutomation.Voice.Chat
                 {
                     _lifetime.Dispose();
                 }
+
+                return true;
             }
 
             internal CancellationTokenSource CreateReadToken(TimeSpan idleTimeout)
