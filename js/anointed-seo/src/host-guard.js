@@ -92,13 +92,17 @@ export function ipBytes(value) {
   return bytes;
 }
 
-function isBlockedIpv4([a, b, c]) {
+function isBlockedIpv4LowA([a, b]) {
   if (a === 0 || a === 10 || a === 127 || a >= 224) {
     return true;
   }
   if (a === 100 && (b & 0xc0) === 64) {
     return true;
   }
+  return false;
+}
+
+function isBlockedIpv4LowB([a, b]) {
   if (a === 169 && b === 254) {
     return true;
   }
@@ -108,16 +112,33 @@ function isBlockedIpv4([a, b, c]) {
   if (a === 192 && b === 168) {
     return true;
   }
+  return false;
+}
+
+function isBlockedIpv4SpecialA([a, b, c]) {
   if (a === 192 && b === 0 && (c === 0 || c === 2)) {
     return true;
   }
   if (a === 198 && (b & 0xfe) === 18) {
     return true;
   }
+  return false;
+}
+
+function isBlockedIpv4SpecialB([a, b, c]) {
   if (a === 198 && b === 51 && c === 100) {
     return true;
   }
   return a === 203 && b === 0 && c === 113;
+}
+
+function isBlockedIpv4(bytes) {
+  return (
+    isBlockedIpv4LowA(bytes) ||
+    isBlockedIpv4LowB(bytes) ||
+    isBlockedIpv4SpecialA(bytes) ||
+    isBlockedIpv4SpecialB(bytes)
+  );
 }
 
 function isAllZero(bytes) {
@@ -147,7 +168,7 @@ function isEmbeddedIpv4(bytes) {
   return null;
 }
 
-function isBlockedIpv6(bytes) {
+function isBlockedIpv6Prefix(bytes) {
   if (isAllZero(bytes)) {
     return true;
   }
@@ -164,6 +185,13 @@ function isBlockedIpv6(bytes) {
     return true;
   }
   if (bytes[0] === 0xff) {
+    return true;
+  }
+  return false;
+}
+
+function isBlockedIpv6(bytes) {
+  if (isBlockedIpv6Prefix(bytes)) {
     return true;
   }
   const embedded = isEmbeddedIpv4(bytes);
