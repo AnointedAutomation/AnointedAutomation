@@ -371,28 +371,54 @@ export class JsonLdProduct extends JsonLdNode {
     return properties;
   }
 
-  validateCore(report) {
+  validateCoreImages(report) {
     if (!Array.isArray(this.images) || this.images.length === 0) {
       report.add(new SeoFinding("jsonld.product.image.missing", SeoSeverity.Warning, "Google asks for at least one product image.", this.name));
-    } else {
-      checkImageList(report, "jsonld.product.image.invalid", this.images, "image");
+      return;
     }
+    checkImageList(report, "jsonld.product.image.invalid", this.images, "image");
+  }
+
+  validateCoreDescription(report) {
     if (typeof this.description !== "string" || this.description.trim() === "") {
       report.add(new SeoFinding("jsonld.product.description.missing", SeoSeverity.Warning, "Google recommends a product description.", this.name));
     }
+  }
+
+  validateCoreBrand(report) {
     if (typeof this.brand !== "string" || this.brand.trim() === "") {
       report.add(new SeoFinding("jsonld.product.brand.missing", SeoSeverity.Warning, "Google recommends a brand.", this.name));
     }
-    if ((typeof this.sku !== "string" || this.sku.trim() === "") && (typeof this.gtin !== "string" || this.gtin.trim() === "")) {
+  }
+
+  validateCoreIdentifier(report) {
+    const hasSku = typeof this.sku === "string" && this.sku.trim() !== "";
+    const hasGtin = typeof this.gtin === "string" && this.gtin.trim() !== "";
+    if (!hasSku && !hasGtin) {
       report.add(new SeoFinding("jsonld.product.identifier.missing", SeoSeverity.Info, "Add a sku or a GTIN to help matching.", this.name));
     }
-    checkUrl(report, "jsonld.product.url.invalid", this.url, "url", SeoSeverity.Warning);
+  }
+
+  validateCoreOffers(report) {
     for (const offer of this.offers) {
       report.addRange(offer.validate());
     }
+  }
+
+  validateCoreRating(report) {
     if (this.aggregateRating) {
       report.addRange(this.aggregateRating.validate());
     }
+  }
+
+  validateCore(report) {
+    this.validateCoreImages(report);
+    this.validateCoreDescription(report);
+    this.validateCoreBrand(report);
+    this.validateCoreIdentifier(report);
+    checkUrl(report, "jsonld.product.url.invalid", this.url, "url", SeoSeverity.Warning);
+    this.validateCoreOffers(report);
+    this.validateCoreRating(report);
   }
 }
 
