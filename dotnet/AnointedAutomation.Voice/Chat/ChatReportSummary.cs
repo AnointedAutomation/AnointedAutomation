@@ -11,8 +11,12 @@ namespace AnointedAutomation.Voice.Chat
     {
         private readonly byte[] _messageId;
 
-        internal ChatReportSummary(ChatReport report)
+        /// <summary>Builds the summary of a report, for example one rebuilt with <c>ChatReport.Restore</c>.</summary>
+        /// <param name="report">The full report.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="report"/> is null.</exception>
+        public ChatReportSummary(ChatReport report)
         {
+            ArgumentNullException.ThrowIfNull(report);
             Id = report.Id;
             ReporterUserId = report.ReporterUserId;
             SenderUserId = report.SenderUserId;
