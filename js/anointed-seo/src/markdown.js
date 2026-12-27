@@ -137,26 +137,39 @@ export function handleMarkdown(request) {
     throw new TypeError("handleMarkdown() needs an htmlFor(path) function.");
   }
   const method = (request.method || "GET").toUpperCase();
-  if (method !== "GET" && method !== "HEAD") {
+  if (!isAllowedMethod(method)) {
     return new MarkdownResponse(405, "Method Not Allowed", "text/plain; charset=utf-8", true);
   }
 
   const path = normalizePath(request.path);
-  const markdownPath = path.length > 3 && path.toLowerCase().endsWith(".md");
-  let target = markdownPath ? path.slice(0, -3) : path;
-  if (!target.startsWith("/")) {
-    target = `/${target}`;
-  }
+  const markdownPath = isMarkdownPath(path);
+  const target = resolveMarkdownTarget(path, markdownPath);
 
   if (!markdownPath && !acceptsMarkdown(request.accept)) {
     return new MarkdownResponse(200, "", HTML_CONTENT_TYPE, false);
   }
 
   const html = request.htmlFor(target);
-  if (html === null || html === undefined) {
+  if (html == null) {
     return new MarkdownResponse(404, "Not Found", "text/plain; charset=utf-8", true);
   }
   return new MarkdownResponse(200, htmlToMarkdown(html), MARKDOWN_CONTENT_TYPE, true);
+}
+
+function isAllowedMethod(method) {
+  return method === "GET" || method === "HEAD";
+}
+
+function isMarkdownPath(path) {
+  return path.length > 3 && path.toLowerCase().endsWith(".md");
+}
+
+function resolveMarkdownTarget(path, markdownPath) {
+  let target = markdownPath ? path.slice(0, -3) : path;
+  if (!target.startsWith("/")) {
+    target = `/${target}`;
+  }
+  return target;
 }
 
 /**
@@ -237,12 +250,7 @@ function extractJsonLd(html) {
     }
     const close = lower.indexOf("</script", openEnd);
     const contentEnd = close < 0 ? html.length : close;
-    if (html.slice(start, openEnd + 1).toLowerCase().includes("application/ld+json")) {
-      const content = html.slice(openEnd + 1, contentEnd).trim();
-      if (content) {
-        blocks.push(content);
-      }
-    }
+    addJsonLdBlock(blocks, html, start, openEnd, contentEnd);
     if (close < 0) {
       break;
     }
@@ -250,6 +258,16 @@ function extractJsonLd(html) {
     index = closeEnd < 0 ? html.length : closeEnd + 1;
   }
   return blocks;
+}
+
+function addJsonLdBlock(blocks, html, start, openEnd, contentEnd) {
+  if (!html.slice(start, openEnd + 1).toLowerCase().includes("application/ld+json")) {
+    return;
+  }
+  const content = html.slice(openEnd + 1, contentEnd).trim();
+  if (content) {
+    blocks.push(content);
+  }
 }
 
 function removeComments(html) {
@@ -281,40 +299,52 @@ function removeElement(html, tag) {
       break;
     }
     const after = start + open.length;
-    if (after < html.length && !/[>/\s]/.test(html[after])) {
+    if (isPartialTagMatch(html, after)) {
       out += html.slice(index, after);
       index = after;
       continue;
     }
     const openEnd = html.indexOf(">", start);
-    if (openEnd > start && html[openEnd - 1] === "/") {
+    if (isSelfClosingTag(html, openEnd, start)) {
       out += html.slice(index, start);
       index = openEnd + 1;
       continue;
     }
 
     out += html.slice(index, start);
-    let depth = 1;
-    let cursor = after;
-    while (depth > 0 && cursor < html.length) {
-      const nextOpen = lower.indexOf(open, cursor);
-      const nextClose = lower.indexOf(close, cursor);
-      if (nextClose < 0) {
-        cursor = html.length;
-        break;
-      }
-      if (nextOpen >= 0 && nextOpen < nextClose) {
-        depth += 1;
-        cursor = nextOpen + open.length;
-      } else {
-        depth -= 1;
-        const closeEnd = html.indexOf(">", nextClose);
-        cursor = closeEnd < 0 ? html.length : closeEnd + 1;
-      }
-    }
-    index = cursor;
+    index = findMatchingClose(lower, html, open, close, after);
   }
   return out;
+}
+
+function isPartialTagMatch(html, after) {
+  return after < html.length && !/[>/\s]/.test(html[after]);
+}
+
+function isSelfClosingTag(html, openEnd, start) {
+  return openEnd > start && html[openEnd - 1] === "/";
+}
+
+function findMatchingClose(lower, html, open, close, after) {
+  let depth = 1;
+  let cursor = after;
+  while (depth > 0 && cursor < html.length) {
+    const nextOpen = lower.indexOf(open, cursor);
+    const nextClose = lower.indexOf(close, cursor);
+    if (nextClose < 0) {
+      cursor = html.length;
+      break;
+    }
+    if (nextOpen >= 0 && nextOpen < nextClose) {
+      depth += 1;
+      cursor = nextOpen + open.length;
+    } else {
+      depth -= 1;
+      const closeEnd = html.indexOf(">", nextClose);
+      cursor = closeEnd < 0 ? html.length : closeEnd + 1;
+    }
+  }
+  return cursor;
 }
 
 function normalize(markdown) {
@@ -373,159 +403,152 @@ class Renderer {
   }
 
   handleTag(raw) {
-    let tag = raw.trim();
-    if (!tag) {
+    const parsed = parseTag(raw);
+    if (!parsed) {
       return;
     }
-    let closing = tag.startsWith("/");
+    const { closing, name, attributes } = parsed;
+
+    if (!closing && (name === "br" || name === "hr" || name === "img")) {
+      this.handleVoidTag(name, attributes);
+      return;
+    }
+
+    const handler = TAG_HANDLERS[name];
+    if (handler) {
+      this[handler](closing, name, attributes);
+    }
+  }
+
+  handleVoidTag(name, attributes) {
+    if (name === "br") {
+      this.appendInline("\n");
+      return;
+    }
+    if (name === "hr") {
+      this.ensureBreak(2);
+      this.appendLine("---");
+      this.ensureBreak(2);
+      return;
+    }
+    const alt = attribute(attributes, "alt") || "";
+    const src = attribute(attributes, "src");
+    if (src) {
+      this.appendInline(`![${alt}](${src})`);
+    }
+  }
+
+  handleHeading(closing, name) {
     if (closing) {
-      tag = tag.slice(1).trim();
+      this.ensureBreak(2);
+      return;
     }
-    if (tag.endsWith("/")) {
-      tag = tag.slice(0, -1).trim();
-    }
-    const match = /^[a-zA-Z0-9!-]+/.exec(tag);
-    const name = (match ? match[0] : tag).toLowerCase();
-    const attributes = match ? tag.slice(match[0].length) : "";
+    this.ensureBreak(2);
+    this.appendInline(`${"#".repeat(Number(name[1]))} `);
+  }
 
+  handleBlock() {
+    this.ensureBreak(2);
+  }
+
+  handleStrong() {
+    this.appendInline("**");
+  }
+
+  handleEmphasis() {
+    this.appendInline("*");
+  }
+
+  handleCode() {
+    if (!this.inPre) {
+      this.appendInline("`");
+    }
+  }
+
+  handlePre(closing) {
+    if (closing) {
+      this.ensureBreak(1);
+      this.appendLine("```");
+      this.ensureBreak(2);
+      this.inPre = false;
+      return;
+    }
+    this.ensureBreak(2);
+    this.appendLine("```");
+    this.inPre = true;
+  }
+
+  handleBlockquote(closing) {
+    if (closing) {
+      this.ensureBreak(2);
+      return;
+    }
+    this.ensureBreak(2);
+    this.appendInline("> ");
+  }
+
+  handleList(closing, name) {
+    if (closing) {
+      if (this.lists.length > 0) {
+        this.lists.pop();
+      }
+      this.ensureBreak(2);
+      return;
+    }
+    this.ensureBreak(this.lists.length === 0 ? 2 : 1);
+    this.lists.push({ ordered: name === "ol", counter: 0 });
+  }
+
+  handleListItem(closing) {
+    if (closing) {
+      this.ensureBreak(1);
+      return;
+    }
+    this.ensureBreak(this.lists.length === 0 ? 2 : 1);
+    const list = this.lists[this.lists.length - 1];
+    const indent = " ".repeat(Math.max(0, this.lists.length - 1) * 2);
+    let marker = "- ";
+    if (list && list.ordered) {
+      list.counter += 1;
+      marker = `${list.counter}. `;
+    }
+    this.appendInline(indent + marker);
+  }
+
+  handleAnchor(closing, name, attributes) {
+    if (closing) {
+      const href = this.links.length > 0 ? this.links.pop() : "";
+      this.appendInline(href ? `](${href})` : "]");
+      return;
+    }
+    this.links.push(attribute(attributes, "href") || "");
+    this.appendInline("[");
+  }
+
+  handleTable(closing) {
     if (!closing) {
-      if (name === "br") {
-        this.appendInline("\n");
-        return;
-      }
-      if (name === "hr") {
-        this.ensureBreak(2);
-        this.appendLine("---");
-        this.ensureBreak(2);
-        return;
-      }
-      if (name === "img") {
-        const alt = attribute(attributes, "alt") || "";
-        const src = attribute(attributes, "src");
-        if (src) {
-          this.appendInline(`![${alt}](${src})`);
-        }
-        return;
-      }
+      this.tableRows = 0;
     }
+    this.ensureBreak(2);
+  }
 
-    switch (name) {
-      case "h1":
-      case "h2":
-      case "h3":
-      case "h4":
-      case "h5":
-      case "h6":
-        if (closing) {
-          this.ensureBreak(2);
-        } else {
-          this.ensureBreak(2);
-          this.appendInline(`${"#".repeat(Number(name[1]))} `);
-        }
-        return;
-      case "p":
-      case "div":
-      case "section":
-      case "article":
-      case "main":
-        this.ensureBreak(2);
-        return;
-      case "strong":
-      case "b":
-        this.appendInline("**");
-        return;
-      case "em":
-      case "i":
-        this.appendInline("*");
-        return;
-      case "code":
-        if (!this.inPre) {
-          this.appendInline("`");
-        }
-        return;
-      case "pre":
-        if (closing) {
-          this.ensureBreak(1);
-          this.appendLine("```");
-          this.ensureBreak(2);
-          this.inPre = false;
-        } else {
-          this.ensureBreak(2);
-          this.appendLine("```");
-          this.inPre = true;
-        }
-        return;
-      case "blockquote":
-        if (closing) {
-          this.ensureBreak(2);
-        } else {
-          this.ensureBreak(2);
-          this.appendInline("> ");
-        }
-        return;
-      case "ul":
-      case "ol":
-        if (closing) {
-          if (this.lists.length > 0) {
-            this.lists.pop();
-          }
-          this.ensureBreak(2);
-        } else {
-          this.ensureBreak(this.lists.length === 0 ? 2 : 1);
-          this.lists.push({ ordered: name === "ol", counter: 0 });
-        }
-        return;
-      case "li":
-        if (closing) {
-          this.ensureBreak(1);
-        } else {
-          this.ensureBreak(this.lists.length === 0 ? 2 : 1);
-          const list = this.lists[this.lists.length - 1];
-          const indent = " ".repeat(Math.max(0, this.lists.length - 1) * 2);
-          let marker = "- ";
-          if (list && list.ordered) {
-            list.counter += 1;
-            marker = `${list.counter}. `;
-          }
-          this.appendInline(indent + marker);
-        }
-        return;
-      case "a":
-        if (closing) {
-          const href = this.links.length > 0 ? this.links.pop() : "";
-          this.appendInline(href ? `](${href})` : "]");
-        } else {
-          this.links.push(attribute(attributes, "href") || "");
-          this.appendInline("[");
-        }
-        return;
-      case "table":
-        if (!closing) {
-          this.tableRows = 0;
-        }
-        this.ensureBreak(2);
-        return;
-      case "tr":
-        if (closing) {
-          this.endRow();
-        } else {
-          this.cells = [];
-        }
-        return;
-      case "td":
-      case "th":
-        if (closing) {
-          this.cells.push(this.cell.trim());
-          this.cell = "";
-          this.inCell = false;
-        } else {
-          this.cell = "";
-          this.inCell = true;
-        }
-        return;
-      default:
-        return;
+  handleTableRow(closing) {
+    if (closing) {
+      this.endRow();
+      return;
     }
+    this.cells = [];
+  }
+
+  handleTableCell(closing) {
+    if (closing) {
+      this.cells.push(this.cell.trim());
+      this.cell = "";
+      this.inCell = false;
+      return;
+    }
+    this.cell = "";
+    this.inCell = true;
   }
 
   endRow() {
@@ -600,7 +623,7 @@ function attribute(attributes, name) {
       return null;
     }
     const after = found + name.length;
-    if (after < attributes.length && !/[=\s]/.test(attributes[after])) {
+    if (isPartialAttributeName(attributes, after)) {
       index = after;
       continue;
     }
@@ -608,28 +631,40 @@ function attribute(attributes, name) {
     if (equals < 0) {
       return null;
     }
-    let valueStart = equals + 1;
-    while (valueStart < attributes.length && /\s/.test(attributes[valueStart])) {
-      valueStart += 1;
-    }
-    if (valueStart >= attributes.length) {
+    const value = parseAttributeValue(attributes, equals);
+    if (value === undefined) {
       return null;
     }
-    const quote = attributes[valueStart];
-    if (quote === '"' || quote === "'") {
-      const end = attributes.indexOf(quote, valueStart + 1);
-      if (end < 0) {
-        return null;
-      }
-      return attributes.slice(valueStart + 1, end);
-    }
-    let valueEnd = valueStart;
-    while (valueEnd < attributes.length && !/[\s>]/.test(attributes[valueEnd])) {
-      valueEnd += 1;
-    }
-    return attributes.slice(valueStart, valueEnd);
+    return value;
   }
   return null;
+}
+
+function isPartialAttributeName(attributes, after) {
+  return after < attributes.length && !/[=\s]/.test(attributes[after]);
+}
+
+function parseAttributeValue(attributes, equals) {
+  let valueStart = equals + 1;
+  while (valueStart < attributes.length && /\s/.test(attributes[valueStart])) {
+    valueStart += 1;
+  }
+  if (valueStart >= attributes.length) {
+    return undefined;
+  }
+  const quote = attributes[valueStart];
+  if (quote === '"' || quote === "'") {
+    const end = attributes.indexOf(quote, valueStart + 1);
+    if (end < 0) {
+      return undefined;
+    }
+    return attributes.slice(valueStart + 1, end);
+  }
+  let valueEnd = valueStart;
+  while (valueEnd < attributes.length && !/[\s>]/.test(attributes[valueEnd])) {
+    valueEnd += 1;
+  }
+  return attributes.slice(valueStart, valueEnd);
 }
 
 function decode(text) {
@@ -660,4 +695,52 @@ function decode(text) {
     }
     return whole;
   });
+}
+
+const TAG_HANDLERS = Object.create(null);
+Object.assign(TAG_HANDLERS, {
+  h1: "handleHeading",
+  h2: "handleHeading",
+  h3: "handleHeading",
+  h4: "handleHeading",
+  h5: "handleHeading",
+  h6: "handleHeading",
+  p: "handleBlock",
+  div: "handleBlock",
+  section: "handleBlock",
+  article: "handleBlock",
+  main: "handleBlock",
+  strong: "handleStrong",
+  b: "handleStrong",
+  em: "handleEmphasis",
+  i: "handleEmphasis",
+  code: "handleCode",
+  pre: "handlePre",
+  blockquote: "handleBlockquote",
+  ul: "handleList",
+  ol: "handleList",
+  li: "handleListItem",
+  a: "handleAnchor",
+  table: "handleTable",
+  tr: "handleTableRow",
+  td: "handleTableCell",
+  th: "handleTableCell",
+});
+
+function parseTag(raw) {
+  let tag = raw.trim();
+  if (!tag) {
+    return null;
+  }
+  let closing = tag.startsWith("/");
+  if (closing) {
+    tag = tag.slice(1).trim();
+  }
+  if (tag.endsWith("/")) {
+    tag = tag.slice(0, -1).trim();
+  }
+  const match = /^[a-zA-Z0-9!-]+/.exec(tag);
+  const name = (match ? match[0] : tag).toLowerCase();
+  const attributes = match ? tag.slice(match[0].length) : "";
+  return { closing, name, attributes };
 }

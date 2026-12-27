@@ -75,74 +75,27 @@ export class MetaHead {
    * @returns {MetaHead}
    */
   static parse(html) {
-    const canonicals = [];
-    const tags = [];
-    const alternates = [];
-    const titles = [];
-    let title = null;
-    let description = null;
-    let robots = null;
-    let lang = null;
-
     if (typeof html !== "string" || html === "") {
-      return new MetaHead({ title, titles, description, robots, lang, canonicals, tags, alternates });
+      return new MetaHead({ title: null, titles: [], description: null, robots: null, lang: null, canonicals: [], tags: [], alternates: [] });
     }
 
-    const titlePattern = new RegExp(TITLE_PATTERN.source, "gi");
-    let titleMatch;
-    while ((titleMatch = titlePattern.exec(html)) !== null) {
-      const text = collapseWhitespace(decodeEntities(titleMatch[1]));
-      if (text !== "") {
-        titles.push(text);
-      }
-    }
-    title = titles.length === 0 ? null : titles[0];
-
-    const langMatch = HTML_LANG_PATTERN.exec(html);
-    if (langMatch) {
-      const value = (langMatch[1] ?? langMatch[2] ?? "").trim();
-      lang = value === "" ? null : value;
-    }
+    const titles = collectTitles(html);
+    const title = titles.length === 0 ? null : titles[0];
+    const lang = parseLang(html);
+    const state = { canonicals: [], tags: [], alternates: [], description: null, robots: null };
 
     const tagPattern = new RegExp(TAG_PATTERN.source, "gi");
     let match;
     while ((match = tagPattern.exec(html)) !== null) {
-      const attributes = parseAttributes(match[2]);
-      const tagName = match[1].toLowerCase();
-
-      if (tagName === "meta") {
-        const name = attributes.get("name") ?? null;
-        const property = attributes.get("property") ?? null;
-        const content = decodeEntities(attributes.get("content") ?? "");
-        tags.push(new MetaTag(name, property, content));
-
-        if (name && name.toLowerCase() === "description" && description === null) {
-          description = collapseWhitespace(content);
-        } else if (name && name.toLowerCase() === "robots" && robots === null) {
-          robots = content.trim();
-        }
-      } else {
-        const rel = attributes.get("rel");
-        const href = attributes.get("href");
-        if (!rel || !href) {
-          continue;
-        }
-        if (hasToken(rel, "canonical")) {
-          canonicals.push(decodeEntities(href).trim());
-        } else if (hasToken(rel, "alternate")) {
-          const hreflang = attributes.get("hreflang");
-          if (hreflang && hreflang.trim() !== "") {
-            alternates.push(new HreflangLink(hreflang.trim(), decodeEntities(href).trim()));
-          }
-        }
-      }
+      processHeadTag(match, state);
     }
 
+    let description = state.description;
     if (description === "") {
       description = null;
     }
 
-    return new MetaHead({ title, titles, description, robots, lang, canonicals, tags, alternates });
+    return new MetaHead({ title, titles, description, robots: state.robots, lang, canonicals: state.canonicals, tags: state.tags, alternates: state.alternates });
   }
 
   /** The first canonical URL, or null. */
@@ -252,21 +205,8 @@ export class MetaChecker {
     const report = new SeoReport();
     const options = this.options;
 
-    if (head.title === null) {
-      report.add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
-    } else if (head.title.length > options.titleMaxLength) {
-      report.add(new SeoFinding("meta.title.long", SeoSeverity.Warning, `Title is ${head.title.length} characters; search results truncate around ${options.titleMaxLength}.`, page));
-    } else if (head.title.length < options.titleMinLength) {
-      report.add(new SeoFinding("meta.title.short", SeoSeverity.Warning, `Title is only ${head.title.length} characters; it says little about the page.`, page));
-    }
-
-    if (head.description === null) {
-      report.add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
-    } else if (head.description.length > options.descriptionMaxLength) {
-      report.add(new SeoFinding("meta.description.long", SeoSeverity.Warning, `Description is ${head.description.length} characters; snippets truncate around ${options.descriptionMaxLength}.`, page));
-    } else if (head.description.length < options.descriptionMinLength) {
-      report.add(new SeoFinding("meta.description.short", SeoSeverity.Warning, `Description is only ${head.description.length} characters.`, page));
-    }
+    this.checkTitle(report, head, page, options);
+    this.checkDescription(report, head, page, options);
 
     this.checkCanonical(report, head, page);
     this.checkRobots(report, head, page);
@@ -277,23 +217,52 @@ export class MetaChecker {
       report.add(new SeoFinding("meta.lang.missing", SeoSeverity.Warning, "The <html> element has no lang attribute.", page));
     }
 
-    if (head.alternates.length > 0 && page) {
-      const pageKey = normalizePage(page);
-      let selfReferenced = false;
-      for (const alternate of head.alternates) {
-        if (!isValidHreflang(alternate.hreflang)) {
-          report.add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, `hreflang "${alternate.hreflang}" is not a language tag.`, page));
-        }
-        if (normalizePage(alternate.href) === pageKey) {
-          selfReferenced = true;
-        }
-      }
-      if (!selfReferenced) {
-        report.add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
-      }
-    }
+    this.checkHreflangSelf(report, head, page);
 
     return report;
+  }
+
+  checkTitle(report, head, page, options) {
+    if (head.title === null) {
+      report.add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
+      return;
+    }
+    if (head.title.length > options.titleMaxLength) {
+      report.add(new SeoFinding("meta.title.long", SeoSeverity.Warning, `Title is ${head.title.length} characters; search results truncate around ${options.titleMaxLength}.`, page));
+    } else if (head.title.length < options.titleMinLength) {
+      report.add(new SeoFinding("meta.title.short", SeoSeverity.Warning, `Title is only ${head.title.length} characters; it says little about the page.`, page));
+    }
+  }
+
+  checkDescription(report, head, page, options) {
+    if (head.description === null) {
+      report.add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
+      return;
+    }
+    if (head.description.length > options.descriptionMaxLength) {
+      report.add(new SeoFinding("meta.description.long", SeoSeverity.Warning, `Description is ${head.description.length} characters; snippets truncate around ${options.descriptionMaxLength}.`, page));
+    } else if (head.description.length < options.descriptionMinLength) {
+      report.add(new SeoFinding("meta.description.short", SeoSeverity.Warning, `Description is only ${head.description.length} characters.`, page));
+    }
+  }
+
+  checkHreflangSelf(report, head, page) {
+    if (!(head.alternates.length > 0 && page)) {
+      return;
+    }
+    const pageKey = normalizePage(page);
+    let selfReferenced = false;
+    for (const alternate of head.alternates) {
+      if (!isValidHreflang(alternate.hreflang)) {
+        report.add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, `hreflang "${alternate.hreflang}" is not a language tag.`, page));
+      }
+      if (normalizePage(alternate.href) === pageKey) {
+        selfReferenced = true;
+      }
+    }
+    if (!selfReferenced) {
+      report.add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
+    }
   }
 
   checkCanonical(report, head, page) {
@@ -458,9 +427,7 @@ export async function checkMetaUrl(url, fetchImpl = globalThis.fetch, options) {
     throw new TypeError("A fetch implementation is required.");
   }
   const response = await fetchImpl(url);
-  if (!response || typeof response.text !== "function") {
-    throw new TypeError("The fetch implementation must return a Response.");
-  }
+  validateResponse(response);
   const html = await response.text();
   const report = new MetaChecker(options).check(html, url);
   if (!response.ok) {
@@ -473,11 +440,24 @@ export async function checkMetaUrl(url, fetchImpl = globalThis.fetch, options) {
       ),
     );
   }
-  const xRobots = response.headers && typeof response.headers.get === "function" ? response.headers.get("x-robots-tag") : null;
+  const xRobots = getHeader(response, "x-robots-tag");
   if (xRobots) {
     checkXRibots([String(xRobots)], url, report);
   }
   return report;
+}
+
+function validateResponse(response) {
+  if (!response || typeof response.text !== "function") {
+    throw new TypeError("The fetch implementation must return a Response.");
+  }
+}
+
+function getHeader(response, name) {
+  if (!response.headers || typeof response.headers.get !== "function") {
+    return null;
+  }
+  return response.headers.get(name);
 }
 
 function parseAttributes(text) {
@@ -609,5 +589,94 @@ function checkHreflang(report, pages, heads) {
         ));
       }
     }
+  }
+}
+
+function collectTitles(html) {
+  const titles = [];
+  const titlePattern = new RegExp(TITLE_PATTERN.source, "gi");
+  let titleMatch;
+  while ((titleMatch = titlePattern.exec(html)) !== null) {
+    const text = collapseWhitespace(decodeEntities(titleMatch[1]));
+    if (text !== "") {
+      titles.push(text);
+    }
+  }
+  return titles;
+}
+
+function parseLang(html) {
+  const langMatch = HTML_LANG_PATTERN.exec(html);
+  if (!langMatch) {
+    return null;
+  }
+  const value = (langMatch[1] ?? langMatch[2] ?? "").trim();
+  return value === "" ? null : value;
+}
+
+function processHeadTag(match, state) {
+  const attributes = parseAttributes(match[2]);
+  const tagName = match[1].toLowerCase();
+
+  if (tagName === "meta") {
+    handleMetaTag(attributes, state);
+    return;
+  }
+  handleLinkTag(attributes, state);
+}
+
+function handleMetaTag(attributes, state) {
+  const name = attributes.get("name") ?? null;
+  const property = attributes.get("property") ?? null;
+  const content = decodeEntities(attributes.get("content") ?? "");
+  state.tags.push(new MetaTag(name, property, content));
+  updateDescription(state, name, content);
+  updateRobots(state, name, content);
+}
+
+function isDescriptionMeta(name) {
+  return typeof name === "string" && name.toLowerCase() === "description";
+}
+
+function updateDescription(state, name, content) {
+  if (!isDescriptionMeta(name)) {
+    return;
+  }
+  if (state.description !== null) {
+    return;
+  }
+  state.description = collapseWhitespace(content);
+}
+
+function isRobotsMeta(name) {
+  return typeof name === "string" && name.toLowerCase() === "robots";
+}
+
+function updateRobots(state, name, content) {
+  if (!isRobotsMeta(name)) {
+    return;
+  }
+  if (state.robots !== null) {
+    return;
+  }
+  state.robots = content.trim();
+}
+
+function handleLinkTag(attributes, state) {
+  const rel = attributes.get("rel");
+  const href = attributes.get("href");
+  if (!rel || !href) {
+    return;
+  }
+  if (hasToken(rel, "canonical")) {
+    state.canonicals.push(decodeEntities(href).trim());
+    return;
+  }
+  if (!hasToken(rel, "alternate")) {
+    return;
+  }
+  const hreflang = attributes.get("hreflang");
+  if (hreflang && hreflang.trim() !== "") {
+    state.alternates.push(new HreflangLink(hreflang.trim(), decodeEntities(href).trim()));
   }
 }
