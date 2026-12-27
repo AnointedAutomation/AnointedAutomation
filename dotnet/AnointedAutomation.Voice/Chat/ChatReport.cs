@@ -110,5 +110,71 @@ namespace AnointedAutomation.Voice.Chat
         /// <summary>The report state.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(10)]
         public ChatReportState State { get; internal set; }
+
+        /// <summary>
+        /// Rebuilds a report an <see cref="IChatStore"/> saved, with its id, creation time and state. The arrays are copied.
+        /// </summary>
+        /// <param name="id">The report id the store assigned; not blank.</param>
+        /// <param name="reporterUserId">The authenticated user who reported.</param>
+        /// <param name="origin">The reported message's sender ids, 16-byte message id and relay time.</param>
+        /// <param name="commitment">The 32-byte sender franking commitment.</param>
+        /// <param name="stamp">The 32-byte relay stamp.</param>
+        /// <param name="frankingKey">The 32-byte franking key.</param>
+        /// <param name="message">The disclosed message bytes.</param>
+        /// <param name="createdUtc">When the store accepted the report; offset zero.</param>
+        /// <param name="state">The queue state; a defined value.</param>
+        /// <returns>The restored report.</returns>
+        /// <exception cref="ArgumentNullException">A reference argument or an origin field is null.</exception>
+        /// <exception cref="ArgumentException">The id is blank, a byte array has the wrong length or <paramref name="createdUtc"/> is not UTC.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="state"/> is not a defined value.</exception>
+        public static ChatReport Restore(string id, string reporterUserId, ChatMessageOrigin origin, byte[] commitment, byte[] stamp, byte[] frankingKey, byte[] message, DateTimeOffset createdUtc, ChatReportState state)
+        {
+            return Restore(id, new ChatReport(reporterUserId, origin, commitment, stamp, frankingKey, message), createdUtc, state);
+        }
+
+        /// <summary>
+        /// Rebuilds a saved report from a report built with the public constructor plus the id, creation time and state the
+        /// store saved. The result is a new copy; <paramref name="content"/> is not changed.
+        /// </summary>
+        /// <param name="id">The report id the store assigned; not blank.</param>
+        /// <param name="content">The report fields as saved (reporter, origin, commitment, stamp, franking key, message).</param>
+        /// <param name="createdUtc">When the store accepted the report; offset zero.</param>
+        /// <param name="state">The queue state; a defined value.</param>
+        /// <returns>The restored report.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="content"/> is null.</exception>
+        /// <exception cref="ArgumentException">The id is blank, a byte array has the wrong length or <paramref name="createdUtc"/> is not UTC.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="state"/> is not a defined value.</exception>
+        public static ChatReport Restore(string id, ChatReport content, DateTimeOffset createdUtc, ChatReportState state)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(id);
+            ArgumentNullException.ThrowIfNull(content);
+            ChatReport report = new ChatReport(content.ReporterUserId, new ChatMessageOrigin(content.SenderUserId, content.SenderDeviceId, content._messageId, content.ServerTimeMs), content._commitment, content._stamp, content._frankingKey, content._message);
+            RequireLength(report._messageId, ChatCodec.MessageIdLength, nameof(content));
+            RequireLength(report._commitment, ChatCodec.CommitmentLength, nameof(content));
+            RequireLength(report._stamp, ChatCodec.StampLength, nameof(content));
+            RequireLength(report._frankingKey, ChatCodec.CommitmentLength, nameof(content));
+            if (createdUtc.Offset != TimeSpan.Zero)
+            {
+                throw new ArgumentException("The creation time must have offset zero.", nameof(createdUtc));
+            }
+
+            if (!Enum.IsDefined(state))
+            {
+                throw new ArgumentOutOfRangeException(nameof(state), "The report state is not a defined value.");
+            }
+
+            report.Id = id;
+            report.CreatedUtc = createdUtc;
+            report.State = state;
+            return report;
+        }
+
+        private static void RequireLength(byte[] value, int length, string name)
+        {
+            if (value.Length != length)
+            {
+                throw new ArgumentException("Expected " + length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes.", name);
+            }
+        }
     }
 }

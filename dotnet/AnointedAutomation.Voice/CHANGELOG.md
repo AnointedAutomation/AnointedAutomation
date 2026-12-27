@@ -1,5 +1,12 @@
 # Changelog: AnointedAutomation.Voice
 
+## 1.2.0 (unreleased)
+
+Restore saved chat reports. Additive.
+
+- `ChatReport.Restore(id, reporterUserId, origin, commitment, stamp, frankingKey, message, createdUtc, state)` and the short form `ChatReport.Restore(id, content, createdUtc, state)`: an `IChatStore` outside the package rebuilds a saved report with its id, creation time and state. Lengths are checked (message id 16, commitment, stamp and franking key 32 bytes), the id must not be blank, `createdUtc` must have offset zero and `state` must be defined. Arrays are copied. The setters stay internal.
+- `ChatReportSummary(ChatReport)` is now public, so such a store can answer `ListReportsAsync`.
+
 ## 1.1.0 (unreleased)
 
 Chat client. Additive.
