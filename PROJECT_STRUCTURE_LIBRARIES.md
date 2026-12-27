@@ -968,6 +968,13 @@ A dotnet tool (`conscience`) that checks a proposed agent action against the con
 - Tests: `AnointedAutomation.Conscience.Cli.Tests`.
 - README.md: usage and reference.
 
+### 61. AnointedAutomation.OpenData v1.0.0 (`dotnet/AnointedAutomation.OpenData/`)
+Generic Socrata (SODA) open-data client with tie-safe keyset paging, an optional app token, per-request timeout and no automatic retries.
+
+- Key types: `SocrataClient`, `SocrataQuery`, `SocrataPage`, `SocrataException`, `SocrataRateLimitedException`
+- Tests: `AnointedAutomation.OpenData.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

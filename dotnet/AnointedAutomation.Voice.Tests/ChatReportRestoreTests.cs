@@ -34,10 +34,7 @@ namespace AnointedAutomation.Voice.Tests
 
             // Assert
             Assert.Equal(ChatTestSupport.Fill(1, 16), report.MessageId.ToArray());
-            Assert.Equal(ChatTestSupport.Fill(2, 32), report.Commitment.ToArray());
-            Assert.Equal(ChatTestSupport.Fill(3, 32), report.Stamp.ToArray());
-            Assert.Equal(ChatTestSupport.Fill(4, 32), report.FrankingKey.ToArray());
-            Assert.Equal(ChatTestSupport.Fill(5, 10), report.Message.ToArray());
+            AssertPayload(report);
         }
 
         /// <summary>A blank id is refused.</summary>
@@ -117,10 +114,7 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal("device-a", report.SenderDeviceId);
             Assert.Equal(ChatTestSupport.Fill(1, 16), report.MessageId.ToArray());
             Assert.Equal(9L, report.ServerTimeMs);
-            Assert.Equal(ChatTestSupport.Fill(2, 32), report.Commitment.ToArray());
-            Assert.Equal(ChatTestSupport.Fill(3, 32), report.Stamp.ToArray());
-            Assert.Equal(ChatTestSupport.Fill(4, 32), report.FrankingKey.ToArray());
-            Assert.Equal(ChatTestSupport.Fill(5, 10), report.Message.ToArray());
+            AssertPayload(report);
             Assert.Equal(Created, report.CreatedUtc);
             Assert.Equal(ChatReportState.Dismissed, report.State);
         }
@@ -148,6 +142,14 @@ namespace AnointedAutomation.Voice.Tests
         public void Summary_Null_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => new ChatReportSummary(null!));
+        }
+
+        private static void AssertPayload(ChatReport report)
+        {
+            Assert.Equal(ChatTestSupport.Fill(2, 32), report.Commitment.ToArray());
+            Assert.Equal(ChatTestSupport.Fill(3, 32), report.Stamp.ToArray());
+            Assert.Equal(ChatTestSupport.Fill(4, 32), report.FrankingKey.ToArray());
+            Assert.Equal(ChatTestSupport.Fill(5, 10), report.Message.ToArray());
         }
 
         private static void AssertSameReport(ChatReport expected, ChatReport actual)
