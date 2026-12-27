@@ -66,7 +66,10 @@ VerificationReport verify = await engine.VerifyAsync(plan, applied.Rows, target,
 | Modes | Insert, Upsert (idempotent by key). |
 | Schema | Explicit pre-existing target schema. No DDL. |
 | Types | string, integer, decimal(scale), boolean, datetime-utc, binary(base64), json. |
-| Resume | Checkpoint by plan hash + source fingerprint; stable source id ordering. |
+| Resume | Checkpoint by plan hash + source fingerprint; stable source id ordering. A Failed row is retried on resume; an Unresolved row stays blocked until readback proves the outcome, and the reconciled result is saved. |
+| Relationships | A foreign-key path maps like any other field (for example `owner.id` to `parentId`). Rows apply in stable source order, so a child whose parent is unresolved is blocked and never written without proof. |
+| Progress | Optional `IProgress<MigrationProgress>` reports each processed row and the source total. |
+| Changed source | The engine indexes the source first, then streams it. A record that appears, disappears or changes order between the passes fails the run. |
 | Concurrency | Caller controls execution; engine processes bounded batches sequentially. |
 
 ## License

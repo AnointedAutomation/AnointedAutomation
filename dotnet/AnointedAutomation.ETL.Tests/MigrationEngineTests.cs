@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -209,6 +210,188 @@ namespace AnointedAutomation.ETL.Tests
             await Assert.ThrowsAsync<InvalidOperationException>(() => engine.RunAsync(plan, new FakeSource(badRows), noUpsert, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None));
         }
 
+        /// <summary>Proves a nested foreign-key path maps to the target field and parents are written before children.</summary>
+        [Fact]
+        public async Task ForeignKeyMapping_MapsNestedPathAndWritesParentFirst()
+        {
+            JsonObject parent = JsonNode.Parse("{\"id\":\"P1\",\"name\":\"Parent\",\"owner\":{\"id\":\"ROOT\"}}")!.AsObject();
+            JsonObject child = JsonNode.Parse("{\"id\":\"C1\",\"name\":\"Child\",\"owner\":{\"id\":\"P1\"}}")!.AsObject();
+            List<SourceRecord> rows = new List<SourceRecord> { new SourceRecord("P1", parent), new SourceRecord("C1", child) };
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget();
+            MigrationPlan plan = CreateRelationshipPlan();
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+
+            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:2", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
+
+            Assert.Equal(2, summary.Written);
+            Assert.Equal(new string[] { "P1", "C1" }, target.WriteOrder);
+            Assert.Equal("P1", target.Stored["C1"]["parentId"]!.GetValue<string>());
+            Assert.Equal("ROOT", target.Stored["P1"]["parentId"]!.GetValue<string>());
+        }
+
+        /// <summary>Proves a child whose parent write outcome is unknown is blocked and never written without proof.</summary>
+        [Fact]
+        public async Task ForeignKeyMapping_UnresolvedParentBlocksChild()
+        {
+            JsonObject parent = JsonNode.Parse("{\"id\":\"P2\",\"name\":\"Parent\",\"owner\":{\"id\":\"ROOT\"}}")!.AsObject();
+            JsonObject child = JsonNode.Parse("{\"id\":\"C2\",\"name\":\"Child\",\"owner\":{\"id\":\"P2\"}}")!.AsObject();
+            List<SourceRecord> rows = new List<SourceRecord> { new SourceRecord("P2", parent), new SourceRecord("C2", child) };
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget { UnknownOnWriteCount = 1, ApplyOnUnknown = false, CanReadBackValue = false };
+            MigrationPlan plan = CreateRelationshipPlan();
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+
+            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:2", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
+
+            RowResult blocked = summary.Rows.Single(r => string.Equals(r.SourceId, "C2", StringComparison.Ordinal));
+            Assert.Equal(2, summary.Unresolved);
+            Assert.Equal(1, target.Writes);
+            Assert.Equal("blocked-by-unresolved", blocked.ReasonCode);
+            Assert.False(target.Stored.ContainsKey("C2"));
+        }
+
+        /// <summary>Proves progress is reported for every row and ends at the source total.</summary>
+        [Fact]
+        public async Task Progress_ReportsEveryRow()
+        {
+            ProgressRecorder recorder = new ProgressRecorder();
+            FakeTarget target = new FakeTarget();
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+
+            RunSummary summary = await engine.RunAsync(plan, new FakeSource(BuildSimpleRows(4)), target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:4", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None, recorder);
+
+            Assert.Equal(4, summary.Written);
+            Assert.Equal(4, recorder.Reports.Count);
+            Assert.All(recorder.Reports, p => Assert.Equal(4, p.Total));
+            Assert.Equal(4, recorder.Reports[recorder.Reports.Count - 1].Processed);
+        }
+
+        /// <summary>Proves a source that gains a record during the streaming pass fails the run instead of migrating changed data.</summary>
+        [Fact]
+        public async Task SourceChangingMidRun_FailsClosed()
+        {
+            FakeSource source = new FakeSource(BuildSimpleRows(3)) { AddExtraOnSecondRead = true };
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+
+            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.RunAsync(plan, source, new FakeTarget(), new MigrationRunOptions(dryRun: true, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None));
+
+            Assert.Contains("Source changed during the run", error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a checkpoint that holds a Failed row resumes, retries that row, and does not skip later rows.</summary>
+        [Fact]
+        public async Task Resume_AfterFailedRow_RetriesItAndKeepsLaterRows()
+        {
+            FakeSource source = new FakeSource(BuildSimpleRows(5));
+            FakeTarget target = new FakeTarget { FailOnWriteCount = 2 };
+            InMemoryCheckpointStore store = new InMemoryCheckpointStore();
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
+            MigrationEngine engine = new MigrationEngine(store);
+
+            RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: "fp:5", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
+            Assert.Equal(1, first.Failed);
+            Assert.Equal(4, first.Written);
+
+            target.FailOnWriteCount = -1;
+            RunSummary resumed = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: "fp:5", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
+
+            Assert.True(resumed.Resumed);
+            Assert.Equal(0, resumed.Failed);
+            Assert.Equal(5, resumed.Written);
+            Assert.Equal(5, target.Stored.Count);
+        }
+
+        /// <summary>Proves a reconciled Unresolved row is saved, so the next resume sees it as Written instead of blocking again.</summary>
+        [Fact]
+        public async Task Resume_PersistsReconciledUnresolvedRow()
+        {
+            FakeSource source = new FakeSource(new List<SourceRecord> { Row("1") });
+            FakeTarget target = new FakeTarget { UnknownOnWriteCount = 1, ApplyOnUnknown = true, CanReadBackValue = false };
+            InMemoryCheckpointStore store = new InMemoryCheckpointStore();
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationEngine engine = new MigrationEngine(store);
+
+            RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: "fp:1", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
+            Assert.Equal(1, first.Unresolved);
+
+            target.CanReadBackValue = true;
+            target.UnknownOnWriteCount = -1;
+            RunSummary resumed = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: "fp:1", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
+            Assert.True(resumed.Resumed);
+            Assert.Equal(1, resumed.Written);
+            Assert.Equal(0, resumed.Unresolved);
+
+            RunSummary repeated = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: "fp:1", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
+            Assert.True(repeated.Resumed);
+            Assert.Equal(1, repeated.Written);
+            Assert.Equal(0, repeated.Unresolved);
+            Assert.Equal(1, target.Writes);
+        }
+
+        /// <summary>Proves a plan survives a JSON round trip with the same hash and still runs.</summary>
+        [Fact]
+        public async Task Plan_SerializesAndRunsAfterRoundTrip()
+        {
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            string json = JsonSerializer.Serialize(plan);
+            MigrationPlan restored = JsonSerializer.Deserialize<MigrationPlan>(json)!;
+            FakeTarget target = new FakeTarget();
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+
+            RunSummary summary = await engine.RunAsync(restored, new FakeSource(BuildSimpleRows(2)), target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:2", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
+
+            Assert.Equal(plan.ComputePlanHash(), restored.ComputePlanHash());
+            Assert.Equal(2, summary.Written);
+            Assert.Equal(2, target.Stored.Count);
+        }
+
+        private static SourceRecord Row(string id)
+        {
+            return new SourceRecord(id, JsonNode.Parse("{\"id\":\"" + id + "\",\"name\":\"N" + id + "\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject());
+        }
+
+        private static List<SourceRecord> BuildSimpleRows(int count)
+        {
+            List<SourceRecord> rows = new List<SourceRecord>(count);
+            for (int i = 1; i <= count; i++)
+            {
+                rows.Add(Row(i.ToString(CultureInfo.InvariantCulture)));
+            }
+
+            return rows;
+        }
+
+        private static MigrationPlan CreateRelationshipPlan()
+        {
+            return new MigrationPlan(new MigrationPlanSpec
+            {
+                PlanVersion = "1.0",
+                Name = "relationship-plan",
+                SourceSchemaName = "src",
+                TargetSchemaName = "dst",
+                SourceKeyField = "id",
+                TargetKeyField = "id",
+                ApplyMode = ApplyMode.Upsert,
+                DuplicatePolicy = DuplicatePolicy.Error,
+                BatchSize = 10,
+                Mappings = new FieldMapping[]
+                {
+                    FieldMapping.Create("id", "id").Required(),
+                    FieldMapping.Create("name", "name").Required(),
+                    FieldMapping.Create("owner.id", "parentId").Required()
+                },
+                TargetSchema = new FieldSchema[]
+                {
+                    new FieldSchema("id", FieldType.String, true, null),
+                    new FieldSchema("name", FieldType.String, true, null),
+                    new FieldSchema("parentId", FieldType.String, true, null)
+                }
+            });
+        }
+
         private static MigrationPlan CreatePlan(DuplicatePolicy duplicatePolicy, ApplyMode mode, int batchSize)
         {
             return new MigrationPlan(new MigrationPlanSpec
@@ -281,9 +464,20 @@ namespace AnointedAutomation.ETL.Tests
             });
         }
 
+        private sealed class ProgressRecorder : IProgress<MigrationProgress>
+        {
+            public List<MigrationProgress> Reports { get; } = new List<MigrationProgress>();
+
+            public void Report(MigrationProgress value)
+            {
+                Reports.Add(value);
+            }
+        }
+
         private sealed class FakeSource : ISourceAdapter
         {
             private readonly IReadOnlyList<SourceRecord> rows;
+            private int readCount;
 
             public FakeSource(IReadOnlyList<SourceRecord> rows)
             {
@@ -294,6 +488,7 @@ namespace AnointedAutomation.ETL.Tests
             public string Name { get { return "fake-source"; } }
             public ProviderCapabilities Capabilities { get { return new ProviderCapabilities(true, false, false, false, false); } }
             public string FingerprintValue { get; set; }
+            public bool AddExtraOnSecondRead { get; set; }
 
             public Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
             {
@@ -302,11 +497,18 @@ namespace AnointedAutomation.ETL.Tests
 
             public async IAsyncEnumerable<SourceRecord> ReadAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
             {
+                readCount++;
                 for (int i = 0; i < rows.Count; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     await Task.Yield();
                     yield return rows[i];
+                }
+
+                if (AddExtraOnSecondRead && readCount > 1)
+                {
+                    await Task.Yield();
+                    yield return Row("extra");
                 }
             }
 
@@ -319,6 +521,7 @@ namespace AnointedAutomation.ETL.Tests
         private sealed class FakeTarget : ITargetAdapter
         {
             public Dictionary<string, JsonObject> Stored { get; } = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+            public List<string> WriteOrder { get; } = new List<string>();
             public int Writes { get; private set; }
             public int FailOnWriteCount { get; set; } = -1;
             public int UnknownOnWriteCount { get; set; } = -1;
@@ -369,6 +572,7 @@ namespace AnointedAutomation.ETL.Tests
                 }
 
                 Stored[targetKey] = (JsonObject)row.DeepClone();
+                WriteOrder.Add(targetKey);
                 return Task.FromResult(new WriteReceipt(WriteStatus.Applied, "Applied."));
             }
         }
