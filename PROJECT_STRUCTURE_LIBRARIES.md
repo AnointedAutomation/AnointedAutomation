@@ -778,6 +778,12 @@ A generic repository and helper for MySQL over Entity Framework Core and the Pom
 - Tests: `AnointedAutomation.Repository.MySql.Tests`.
 - README.md: usage and reference.
 
+
+### AnointedAutomation.Repository.Relational v0.1.0
+Provider-neutral ADO.NET input binding and bounded asynchronous row streaming.
+
+- Tests: AnointedAutomation.Repository.Relational.Tests.
+
 ### 34. AnointedAutomation.SEO v1.3.0 (`dotnet/AnointedAutomation.SEO/`)
 Agent and search readiness for .NET with one runtime dependency, AnointedAutomation.Logging: XML sitemaps (images, video, news, hreflang, index splitting), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI ACP and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit that ties them together.
 

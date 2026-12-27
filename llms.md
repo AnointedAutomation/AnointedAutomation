@@ -1209,6 +1209,17 @@ GenericRepository<Customer> repo = new GenericRepository<Customer>(dbContext);
 Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
+
+### AnointedAutomation.Repository.Relational 0.1.0
+
+Provider-neutral ADO.NET input binding and bounded asynchronous row streaming.
+
+- Depends on: .NET 10 only
+- Namespaces: AnointedAutomation.Repository.Relational
+- Key types: RelationalCommand
+- Notes: AddInput binds typed parameters. StreamAsync owns the reader and leaves command and connection disposal to the caller.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Repository.Relational
+
 ### AnointedAutomation.Serialization 2.1.1
 
 One home for naming rules, JSON presets and tolerant converters, shared by the other packages. Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.
