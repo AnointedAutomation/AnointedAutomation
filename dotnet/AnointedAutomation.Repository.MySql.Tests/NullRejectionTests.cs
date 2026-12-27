@@ -10,6 +10,7 @@ using Xunit;
 
 namespace AnointedAutomation.Repository.MySql.Tests
 {
+    [Collection("MySqlHelperLogs")]
     public class NullRejectionTests
     {
 
