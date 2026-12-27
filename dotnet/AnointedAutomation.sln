@@ -284,6 +284,7 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL", "AnointedAutomation.ETL\AnointedAutomation.ETL.csproj", "{83448B14-FBD9-48CE-9190-4F797F93725A}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Tests", "AnointedAutomation.ETL.Tests\AnointedAutomation.ETL.Tests.csproj", "{25032E5F-3F92-49B5-9E95-CD430DB2CD00}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Repository.Relational.Tests", "AnointedAutomation.Repository.Relational.Tests\AnointedAutomation.Repository.Relational.Tests.csproj", "{07BFF372-F885-4B04-9458-8CB674F0BE18}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Repository.Relational", "AnointedAutomation.Repository.Relational\AnointedAutomation.Repository.Relational.csproj", "{741D31AF-8EAD-4BEB-AD57-46EE536BC245}"
