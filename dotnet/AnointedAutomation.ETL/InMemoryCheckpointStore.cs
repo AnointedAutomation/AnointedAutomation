@@ -10,7 +10,16 @@ namespace AnointedAutomation.ETL
     /// <summary>In-memory checkpoint store for tests/local runs.</summary>
     public sealed class InMemoryCheckpointStore : ICheckpointStore
     {
-        private readonly Dictionary<string, MigrationCheckpoint> checkpoints = new Dictionary<string, MigrationCheckpoint>(StringComparer.Ordinal);
+        private sealed class StoredCheckpoint
+        {
+            public Dictionary<string, int> Index = new Dictionary<string, int>(StringComparer.Ordinal);
+            public string LastCommittedSourceId = string.Empty;
+            public string PlanHash = string.Empty;
+            public List<RowResult> Rows = new List<RowResult>();
+            public string SourceFingerprint = string.Empty;
+        }
+
+        private readonly Dictionary<string, StoredCheckpoint> checkpoints = new Dictionary<string, StoredCheckpoint>(StringComparer.Ordinal);
         private readonly object gate = new object();
 
         /// <summary>Loads checkpoint.</summary>
@@ -22,9 +31,15 @@ namespace AnointedAutomation.ETL
 
             lock (gate)
             {
-                MigrationCheckpoint? value;
-                checkpoints.TryGetValue(Key(planHash, sourceFingerprint), out value);
-                return Task.FromResult(value);
+                StoredCheckpoint? stored;
+                if (!checkpoints.TryGetValue(Key(planHash, sourceFingerprint), out stored))
+                {
+                    return Task.FromResult<MigrationCheckpoint?>(null);
+                }
+
+                List<RowResult> copy = new List<RowResult>(stored.Rows.Count);
+                for (int i = 0; i < stored.Rows.Count; i++) { copy.Add(stored.Rows[i]); }
+                return Task.FromResult<MigrationCheckpoint?>(new MigrationCheckpoint(stored.PlanHash, stored.SourceFingerprint, stored.LastCommittedSourceId, copy));
             }
         }
 
@@ -36,7 +51,27 @@ namespace AnointedAutomation.ETL
 
             lock (gate)
             {
-                checkpoints[Key(checkpoint.PlanHash, checkpoint.SourceFingerprint)] = checkpoint;
+                StoredCheckpoint stored = new StoredCheckpoint
+                {
+                    PlanHash = checkpoint.PlanHash,
+                    SourceFingerprint = checkpoint.SourceFingerprint,
+                    LastCommittedSourceId = checkpoint.LastCommittedSourceId
+                };
+                for (int i = 0; i < checkpoint.Rows.Count; i++)
+                {
+                    RowResult row = checkpoint.Rows[i];
+                    if (stored.Index.ContainsKey(row.SourceId))
+                    {
+                        stored.Rows[stored.Index[row.SourceId]] = row;
+                    }
+                    else
+                    {
+                        stored.Index[row.SourceId] = stored.Rows.Count;
+                        stored.Rows.Add(row);
+                    }
+                }
+
+                checkpoints[Key(checkpoint.PlanHash, checkpoint.SourceFingerprint)] = stored;
             }
 
             return Task.CompletedTask;
@@ -51,16 +86,33 @@ namespace AnointedAutomation.ETL
             lock (gate)
             {
                 string key = Key(checkpoint.PlanHash, checkpoint.SourceFingerprint);
-                if (!checkpoints.TryGetValue(key, out MigrationCheckpoint? existing))
+                if (!checkpoints.TryGetValue(key, out StoredCheckpoint? stored))
                 {
-                    checkpoints[key] = checkpoint;
-                    return Task.CompletedTask;
+                    stored = new StoredCheckpoint
+                    {
+                        PlanHash = checkpoint.PlanHash,
+                        SourceFingerprint = checkpoint.SourceFingerprint
+                    };
+                    checkpoints[key] = stored;
                 }
 
-                List<RowResult> merged = new List<RowResult>(existing.Rows.Count + checkpoint.Rows.Count);
-                merged.AddRange(existing.Rows);
-                merged.AddRange(checkpoint.Rows);
-                checkpoints[key] = new MigrationCheckpoint(existing.PlanHash, existing.SourceFingerprint, checkpoint.LastCommittedSourceId, merged);
+                for (int i = 0; i < checkpoint.Rows.Count; i++)
+                {
+                    RowResult row = checkpoint.Rows[i];
+                    if (stored.Index.TryGetValue(row.SourceId, out int idx))
+                    {
+                        stored.Rows[idx] = row;
+                    }
+                    else
+                    {
+                        stored.Index[row.SourceId] = stored.Rows.Count;
+                        stored.Rows.Add(row);
+                    }
+                }
+
+                stored.LastCommittedSourceId = checkpoint.LastCommittedSourceId;
+                stored.PlanHash = checkpoint.PlanHash;
+                stored.SourceFingerprint = checkpoint.SourceFingerprint;
             }
 
             return Task.CompletedTask;

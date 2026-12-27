@@ -223,15 +223,36 @@ namespace AnointedAutomation.ETL
 
         private static async Task<bool> HandleCommittedAsync(SourceRecord record, RunState state, RecordProcessContext context, bool blocked, CancellationToken cancellationToken)
         {
-            RowResult? existing = state.Results.FirstOrDefault(r => string.Equals(r.SourceId, record.SourceId, StringComparison.Ordinal));
-            if (existing != null && existing.Outcome == RowOutcome.Unresolved)
+            if (!state.ResultIndex.TryGetValue(record.SourceId, out int existingIndex))
             {
-                RowResult reconciled = await ReconcileUnresolvedAsync(record, existing, context, cancellationToken).ConfigureAwait(false);
-                ReplaceResult(state, record.SourceId, reconciled);
-                return reconciled.Outcome == RowOutcome.Unresolved;
+                return blocked;
             }
 
-            return blocked;
+            RowResult existing = state.Results[existingIndex];
+            if (existing.Outcome != RowOutcome.Unresolved)
+            {
+                return blocked;
+            }
+
+            RowResult reconciled = await ReconcileUnresolvedAsync(record, existing, context, cancellationToken).ConfigureAwait(false);
+            if (reconciled.Outcome != existing.Outcome)
+            {
+                // Append the reconciled result as a new delta row so it is persisted;
+                // the store resolves last-wins per SourceId.
+                state.Results.RemoveAt(existingIndex);
+                if (existingIndex < state.SavedCount)
+                {
+                    state.SavedCount--;
+                }
+
+                // Rebuild the affected index range.
+                RebuildResultIndex(state);
+                state.ResultIndex[record.SourceId] = state.Results.Count;
+                state.Results.Add(reconciled);
+            }
+
+            await SaveCheckpointIfNeededAsync(context.CheckpointStore, state, context.Plan.BatchSize, record.SourceId, reconciled.Outcome, cancellationToken).ConfigureAwait(false);
+            return reconciled.Outcome == RowOutcome.Unresolved;
         }
 
         private static async Task<bool> HandleNewRecordAsync(SourceRecord record, int rowIndex, RunState state, RecordProcessContext context, bool blocked, CancellationToken cancellationToken)
@@ -246,6 +267,7 @@ namespace AnointedAutomation.ETL
                 rowResult = await ProcessRecordAsync(record, rowIndex, context, cancellationToken).ConfigureAwait(false);
             }
 
+            state.ResultIndex[rowResult.SourceId] = state.Results.Count;
             state.Results.Add(rowResult);
             if (rowResult.Outcome != RowOutcome.Failed)
             {
@@ -419,6 +441,7 @@ namespace AnointedAutomation.ETL
         private static RunState CreateState(SourceIndex sourceIndex, MigrationCheckpoint? checkpoint, string planHash, string sourceFingerprint)
         {
             List<RowResult> results = new List<RowResult>();
+            Dictionary<string, int> resultIndex = new Dictionary<string, int>(StringComparer.Ordinal);
             HashSet<string> committed = new HashSet<string>(StringComparer.Ordinal);
             bool initialBlocked = false;
             if (checkpoint != null)
@@ -431,6 +454,7 @@ namespace AnointedAutomation.ETL
                         continue;
                     }
 
+                    resultIndex[row.SourceId] = results.Count;
                     results.Add(row);
                     committed.Add(row.SourceId);
                     if (row.Outcome == RowOutcome.Unresolved)
@@ -440,8 +464,8 @@ namespace AnointedAutomation.ETL
                 }
             }
 
-            int savedCount = checkpoint == null ? 0 : checkpoint.Rows.Count;
-            return new RunState(sourceIndex.Count, committed, results, planHash, sourceFingerprint, initialBlocked, savedCount);
+            int savedCount = results.Count;
+            return new RunState(sourceIndex.Count, committed, results, resultIndex, planHash, sourceFingerprint, initialBlocked, savedCount);
         }
 
         private static RowResult? EvaluateDuplicate(SourceRecord record, int rowIndex, MigrationPlan plan, Dictionary<string, List<int>> keyIndex)
@@ -553,18 +577,13 @@ namespace AnointedAutomation.ETL
             return existing;
         }
 
-        private static void ReplaceResult(RunState state, string sourceId, RowResult replacement)
+        private static void RebuildResultIndex(RunState state)
         {
+            state.ResultIndex.Clear();
             for (int i = 0; i < state.Results.Count; i++)
             {
-                if (string.Equals(state.Results[i].SourceId, sourceId, StringComparison.Ordinal))
-                {
-                    state.Results[i] = replacement;
-                    return;
-                }
+                state.ResultIndex[state.Results[i].SourceId] = i;
             }
-
-            state.Results.Add(replacement);
         }
 
         private static async Task<RowResult> ApplyAsync(string sourceId, string targetKey, JsonObject row, MigrationPlan plan, ITargetAdapter target, CancellationToken cancellationToken)
@@ -920,11 +939,12 @@ namespace AnointedAutomation.ETL
 
         private sealed class RunState
         {
-            public RunState(int total, HashSet<string> committed, List<RowResult> results, string planHash, string sourceFingerprint, bool initialBlocked, int savedCount)
+            public RunState(int total, HashSet<string> committed, List<RowResult> results, Dictionary<string, int> resultIndex, string planHash, string sourceFingerprint, bool initialBlocked, int savedCount)
             {
                 Total = total;
                 Committed = committed;
                 Results = results;
+                ResultIndex = resultIndex;
                 PlanHash = planHash;
                 SourceFingerprint = sourceFingerprint;
                 InitialBlocked = initialBlocked;
@@ -936,6 +956,7 @@ namespace AnointedAutomation.ETL
             public string PlanHash { get; }
             public int SavedCount { get; set; }
             public List<RowResult> Results { get; }
+            public Dictionary<string, int> ResultIndex { get; }
             public string SourceFingerprint { get; }
             public int Total { get; }
         }
