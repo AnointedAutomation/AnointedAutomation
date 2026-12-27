@@ -152,7 +152,7 @@ namespace AnointedAutomation.Voice.Chat
             RequireLength(report._messageId, ChatCodec.MessageIdLength, nameof(content));
             RequireLength(report._commitment, ChatCodec.CommitmentLength, nameof(content));
             RequireLength(report._stamp, ChatCodec.StampLength, nameof(content));
-            RequireLength(report._frankingKey, ChatCodec.CommitmentLength, nameof(content));
+            RequireLength(report._frankingKey, ChatCodec.KeyLength, nameof(content));
             if (createdUtc.Offset != TimeSpan.Zero)
             {
                 throw new ArgumentException("The creation time must have offset zero.", nameof(createdUtc));
