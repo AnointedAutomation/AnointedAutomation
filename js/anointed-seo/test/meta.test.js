@@ -22,6 +22,42 @@ test("a missing title is an error", () => {
   assert.ok(codes(report).includes("meta.title.missing"));
 });
 
+test("title branches are mutually exclusive", () => {
+  const missing = new MetaChecker().check(
+    document('<meta name="description" content="A description long enough to pass the minimum length check in this test case." />'),
+  );
+  assert.ok(codes(missing).includes("meta.title.missing"));
+  assert.ok(!codes(missing).includes("meta.title.long"));
+  assert.ok(!codes(missing).includes("meta.title.short"));
+
+  const long = new MetaChecker().check(document(`<title>${"a".repeat(80)}</title>`));
+  assert.ok(codes(long).includes("meta.title.long"));
+  assert.ok(!codes(long).includes("meta.title.short"));
+
+  const short = new MetaChecker().check(document("<title>Hi</title>"));
+  assert.ok(codes(short).includes("meta.title.short"));
+  assert.ok(!codes(short).includes("meta.title.long"));
+});
+
+test("description branches are mutually exclusive", () => {
+  const missing = new MetaChecker().check(document("<title>A page title that is long enough</title>"));
+  assert.ok(codes(missing).includes("meta.description.missing"));
+  assert.ok(!codes(missing).includes("meta.description.long"));
+  assert.ok(!codes(missing).includes("meta.description.short"));
+
+  const long = new MetaChecker().check(
+    document(`<title>A page title that is long enough</title><meta name="description" content="${"a".repeat(200)}" />`),
+  );
+  assert.ok(codes(long).includes("meta.description.long"));
+  assert.ok(!codes(long).includes("meta.description.short"));
+
+  const short = new MetaChecker().check(
+    document('<title>A page title that is long enough</title><meta name="description" content="Short." />'),
+  );
+  assert.ok(codes(short).includes("meta.description.short"));
+  assert.ok(!codes(short).includes("meta.description.long"));
+});
+
 test("long and short titles warn", () => {
   const long = new MetaChecker().check(document(`<title>${"a".repeat(80)}</title>`));
   const short = new MetaChecker().check(document("<title>Hi</title>"));
