@@ -447,19 +447,19 @@ class Renderer {
     this.appendInline(`${"#".repeat(Number(name[1]))} `);
   }
 
-  handleBlock(closing) {
+  handleBlock() {
     this.ensureBreak(2);
   }
 
-  handleStrong(closing) {
+  handleStrong() {
     this.appendInline("**");
   }
 
-  handleEmphasis(closing) {
+  handleEmphasis() {
     this.appendInline("*");
   }
 
-  handleCode(closing) {
+  handleCode() {
     if (!this.inPre) {
       this.appendInline("`");
     }
@@ -697,7 +697,8 @@ function decode(text) {
   });
 }
 
-const TAG_HANDLERS = {
+const TAG_HANDLERS = Object.create(null);
+Object.assign(TAG_HANDLERS, {
   h1: "handleHeading",
   h2: "handleHeading",
   h3: "handleHeading",
@@ -724,7 +725,7 @@ const TAG_HANDLERS = {
   tr: "handleTableRow",
   td: "handleTableCell",
   th: "handleTableCell",
-};
+});
 
 function parseTag(raw) {
   let tag = raw.trim();

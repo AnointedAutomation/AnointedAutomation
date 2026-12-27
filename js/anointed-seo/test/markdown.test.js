@@ -51,6 +51,12 @@ test("blank HTML converts to an empty document", () => {
   assert.equal(htmlToMarkdown("   "), "");
 });
 
+test("tag names that shadow Object.prototype do not crash the renderer", () => {
+  assert.equal(htmlToMarkdown("<p>a<constructor>b</constructor></p>"), "ab");
+  assert.equal(htmlToMarkdown("<p>a<toString>b</toString>c</p>"), "abc");
+  assert.equal(htmlToMarkdown("<p>a<valueOf>b</valueOf></p>"), "ab");
+});
+
 test("acceptsMarkdown respects q-values", () => {
   assert.equal(acceptsMarkdown("text/markdown"), true);
   assert.equal(acceptsMarkdown("text/markdown, text/html;q=0.5"), true);

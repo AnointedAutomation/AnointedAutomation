@@ -34,7 +34,7 @@ namespace AnointedAutomation.Voice.Tests
 
             // Assert
             Assert.Equal(ChatTestSupport.Fill(1, 16), report.MessageId.ToArray());
-            AssertPayload(report);
+            AssertCopiedArrays(report);
         }
 
         /// <summary>A blank id is refused.</summary>
@@ -114,7 +114,7 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal("device-a", report.SenderDeviceId);
             Assert.Equal(ChatTestSupport.Fill(1, 16), report.MessageId.ToArray());
             Assert.Equal(9L, report.ServerTimeMs);
-            AssertPayload(report);
+            AssertCopiedArrays(report);
             Assert.Equal(Created, report.CreatedUtc);
             Assert.Equal(ChatReportState.Dismissed, report.State);
         }
@@ -144,7 +144,7 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Throws<ArgumentNullException>(() => new ChatReportSummary(null!));
         }
 
-        private static void AssertPayload(ChatReport report)
+        private static void AssertCopiedArrays(ChatReport report)
         {
             Assert.Equal(ChatTestSupport.Fill(2, 32), report.Commitment.ToArray());
             Assert.Equal(ChatTestSupport.Fill(3, 32), report.Stamp.ToArray());
