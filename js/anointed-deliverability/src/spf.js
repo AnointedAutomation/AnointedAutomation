@@ -300,28 +300,27 @@ class SpfWalker {
    * @returns {Promise<void>} A promise that ends when the branch is walked.
    */
   async walk(domain, record, path, isPolicyRecord) {
+    this.#reportRecordSize(domain, record);
     const parsed = parseRecord(record);
-    this.#recordPrelude(domain, record, parsed);
+    this.#reportParseFindings(domain, record, parsed);
 
-    const state = { hasAll: false, allQualifier: "+" };
+    const all = { hasAll: false, qualifier: "+" };
     for (const term of parsed.terms) {
-      const result = await this.#dispatchTerm(term, domain, path, isPolicyRecord, state);
-      if (result === "return") {
+      if (!(await this.#walkTerm(term, domain, path, isPolicyRecord, all))) {
         return;
       }
     }
-
-    await this.#finalizeWalk(domain, record, parsed, state, isPolicyRecord, path);
+    await this.#finishPolicy(domain, record, parsed, path, isPolicyRecord, all);
   }
 
   /**
-   * Records the findings that come before the terms are followed.
+   * Reports the record size finding when the record is over the UDP-safe size.
    *
    * @param {string} domain The domain that publishes the record.
    * @param {string} record The record text.
-   * @param {object} parsed The parsed record.
+   * @returns {void}
    */
-  #recordPrelude(domain, record, parsed) {
+  #reportRecordSize(domain, record) {
     if (record.length > MAX_RECORD_BYTES) {
       this.#findings.add(
         finding(
@@ -333,6 +332,17 @@ class SpfWalker {
         ),
       );
     }
+  }
+
+  /**
+   * Reports the syntax and macro findings of one parsed record.
+   *
+   * @param {string} domain The domain that publishes the record.
+   * @param {string} record The record text.
+   * @param {object} parsed The parsed record.
+   * @returns {void}
+   */
+  #reportParseFindings(domain, record, parsed) {
     for (const token of parsed.syntaxErrors) {
       this.#findings.add(
         finding(
@@ -358,46 +368,153 @@ class SpfWalker {
   }
 
   /**
-   * Finishes a walk after its terms have been followed.
+   * Walks one term of a record.
+   *
+   * @param {object} term The term.
+   * @param {string} domain The domain that publishes the record.
+   * @param {string[]} path The domains on the current include and redirect path.
+   * @param {boolean} isPolicyRecord True for a record that decides the policy.
+   * @param {{hasAll: boolean, qualifier: string}} all The `all` state seen so far.
+   * @returns {Promise<boolean>} False when the walk must stop (the traversal cap was reached).
+   */
+  async #walkTerm(term, domain, path, isPolicyRecord, all) {
+    if (term.name === "all") {
+      all.hasAll = true;
+      all.qualifier = term.qualifier;
+      return true;
+    }
+    if (term.name === "ip4" || term.name === "ip6") {
+      this.#ranges.add(`${term.address}/${term.prefixLength}`);
+      return true;
+    }
+    if (term.name === "ptr") {
+      return this.#walkPtr(term, domain);
+    }
+    if (term.name === "include") {
+      return this.#walkInclude(term, path, isPolicyRecord);
+    }
+    if (term.name === "exists") {
+      return this.#walkExists(term);
+    }
+    if (term.name === "a") {
+      return this.#walkAddress(term, domain);
+    }
+    if (term.name === "mx") {
+      return this.#walkMx(term, domain);
+    }
+    return true;
+  }
+
+  /**
+   * Counts a `ptr` lookup and reports its warning.
+   *
+   * @param {object} term The term.
+   * @param {string} domain The domain that publishes the record.
+   * @returns {boolean} False when the walk must stop.
+   */
+  #walkPtr(term, domain) {
+    const ptrTarget = normalizeName(effectiveDomain(term, domain));
+    if (!this.#takeLookup(`ptr:${ptrTarget}`)) {
+      return false;
+    }
+    this.#findings.add(
+      finding(
+        "spf.ptr-used",
+        DeliverabilitySeverity.Warning,
+        `The SPF record at ${domain} uses ptr, which RFC 7208 discourages because the lookup is slow and easy to fool.`,
+        term.raw,
+        "5.5",
+      ),
+    );
+    return true;
+  }
+
+  /**
+   * Counts an `include` lookup and follows it unless it uses a macro.
+   *
+   * @param {object} term The term.
+   * @param {string[]} path The domains on the current include and redirect path.
+   * @param {boolean} isPolicyRecord True for a record that decides the policy.
+   * @returns {Promise<boolean>} False when the walk must stop.
+   */
+  async #walkInclude(term, path, isPolicyRecord) {
+    const target = normalizeName(requiredDomain(term));
+    return this.#countAndFollow(`include:${target}`, term.hasMacro, () => this.#follow(target, path, false, isPolicyRecord));
+  }
+
+  /**
+   * Counts an `exists` lookup and follows it unless it uses a macro.
+   *
+   * @param {object} term The term.
+   * @returns {Promise<boolean>} False when the walk must stop.
+   */
+  async #walkExists(term) {
+    const target = normalizeName(requiredDomain(term));
+    return this.#countAndFollow(`exists:${target}`, term.hasMacro, () => this.#followExists(target));
+  }
+
+  /**
+   * Counts an `a` lookup and follows it unless it uses a macro.
+   *
+   * @param {object} term The term.
+   * @param {string} domain The domain that publishes the record.
+   * @returns {Promise<boolean>} False when the walk must stop.
+   */
+  async #walkAddress(term, domain) {
+    const target = normalizeName(effectiveDomain(term, domain));
+    return this.#countAndFollow(`a:${target}`, term.hasMacro, () => this.#followAddress(target));
+  }
+
+  /**
+   * Counts an `mx` lookup and follows it unless it uses a macro.
+   *
+   * @param {object} term The term.
+   * @param {string} domain The domain that publishes the record.
+   * @returns {Promise<boolean>} False when the walk must stop.
+   */
+  async #walkMx(term, domain) {
+    const target = normalizeName(effectiveDomain(term, domain));
+    return this.#countAndFollow(`mx:${target}`, term.hasMacro, () => this.#followMx(target));
+  }
+
+  /**
+   * Counts one lookup and follows its branch unless the term uses a macro.
+   *
+   * @param {string} step The lookup as a path step.
+   * @param {boolean} hasMacro True when the term uses a macro and is not followed.
+   * @param {() => Promise<void>} follow Follows the branch when it is walked.
+   * @returns {Promise<boolean>} False when the walk must stop (the traversal cap was reached).
+   */
+  async #countAndFollow(step, hasMacro, follow) {
+    if (!this.#takeLookup(step)) {
+      return false;
+    }
+    if (!hasMacro) {
+      await follow();
+    }
+    return true;
+  }
+
+  /**
+   * Reports the verdict of a record after its terms have been walked.
    *
    * @param {string} domain The domain that publishes the record.
    * @param {string} record The record text.
    * @param {object} parsed The parsed record.
-   * @param {{hasAll: boolean, allQualifier: string}} state The running state.
-   * @param {boolean} isPolicyRecord True when the record decides the policy.
-   * @param {string[]} path The domains on the current path.
-   * @returns {Promise<void>} A promise that ends when the tail is handled.
+   * @param {string[]} path The domains on the current include and redirect path.
+   * @param {boolean} isPolicyRecord True for a record that decides the policy.
+   * @param {{hasAll: boolean, qualifier: string}} all The `all` state seen so far.
+   * @returns {Promise<void>} A promise that ends when a redirect is followed.
    */
-  async #finalizeWalk(domain, record, parsed, state, isPolicyRecord, path) {
-    if (state.hasAll) {
-      if (parsed.redirect !== null) {
-        this.#findings.add(
-          finding(
-            "spf.redirect-ignored",
-            DeliverabilitySeverity.Info,
-            `The SPF record at ${domain} has both all and redirect, so redirect is ignored (RFC 7208 section 6.1).`,
-            `redirect=${parsed.redirect}`,
-            "6.1",
-          ),
-        );
-      }
-      if (isPolicyRecord) {
-        this.#addAllFinding(domain, state.allQualifier, record);
-      }
+  async #finishPolicy(domain, record, parsed, path, isPolicyRecord, all) {
+    if (all.hasAll) {
+      this.#reportAll(domain, record, parsed, isPolicyRecord, all.qualifier);
       return;
     }
-
     if (parsed.redirect !== null) {
-      if (!this.#takeLookup(`redirect:${normalizeName(parsed.redirect)}`)) {
-        return;
-      }
-      if (parsed.redirect.indexOf("%") >= 0) {
-        return;
-      }
-      await this.#follow(normalizeName(parsed.redirect), path, true, isPolicyRecord);
+      await this.#walkRedirect(parsed.redirect, path, isPolicyRecord);
       return;
     }
-
     if (isPolicyRecord) {
       this.#findings.add(
         finding(
@@ -412,157 +529,48 @@ class SpfWalker {
   }
 
   /**
-   * Dispatches one parsed term to its handler.
+   * Reports the `all` verdict and the ignored redirect when both appear.
    *
-   * @param {object} term The parsed term.
    * @param {string} domain The domain that publishes the record.
-   * @param {string[]} path The domains on the current path.
-   * @param {boolean} isPolicyRecord True when the record decides the policy.
-   * @param {{hasAll: boolean, allQualifier: string}} state The running state.
-   * @returns {Promise<string>} `continue` or `return`.
+   * @param {string} record The record text.
+   * @param {object} parsed The parsed record.
+   * @param {boolean} isPolicyRecord True for a record that decides the policy.
+   * @param {string} qualifier The qualifier of the `all` term.
+   * @returns {void}
    */
-  async #dispatchTerm(term, domain, path, isPolicyRecord, state) {
-    const handlers = {
-      all: this.#handleAllTerm.bind(this),
-      ip4: this.#handleIpTerm.bind(this),
-      ip6: this.#handleIpTerm.bind(this),
-      ptr: this.#handlePtrTerm.bind(this),
-      include: this.#handleIncludeTerm.bind(this),
-      exists: this.#handleExistsTerm.bind(this),
-      a: this.#handleAddressTerm.bind(this),
-      mx: this.#handleMxTerm.bind(this),
-    };
-    const handler = handlers[term.name];
-    if (!handler) {
-      return "continue";
+  #reportAll(domain, record, parsed, isPolicyRecord, qualifier) {
+    if (parsed.redirect !== null) {
+      this.#findings.add(
+        finding(
+          "spf.redirect-ignored",
+          DeliverabilitySeverity.Info,
+          `The SPF record at ${domain} has both all and redirect, so redirect is ignored (RFC 7208 section 6.1).`,
+          `redirect=${parsed.redirect}`,
+          "6.1",
+        ),
+      );
     }
-    return handler(term, domain, path, isPolicyRecord, state);
+    if (isPolicyRecord) {
+      this.#addAllFinding(domain, qualifier, record);
+    }
   }
 
   /**
-   * Handles an `all` term.
+   * Counts a redirect lookup and follows it unless it uses a macro.
    *
-   * @param {object} term The parsed term.
-   * @param {{hasAll: boolean, allQualifier: string}} state The running state.
-   * @returns {Promise<string>} `continue`.
+   * @param {string} redirect The redirect target, as written.
+   * @param {string[]} path The domains on the current include and redirect path.
+   * @param {boolean} isPolicyRecord True for a record that decides the policy.
+   * @returns {Promise<void>} A promise that ends when the redirect is followed.
    */
-  async #handleAllTerm(term, domain, path, isPolicyRecord, state) {
-    state.hasAll = true;
-    state.allQualifier = term.qualifier;
-    return "continue";
-  }
-
-  /**
-   * Handles an `ip4` or `ip6` term.
-   *
-   * @param {object} term The parsed term.
-   * @returns {Promise<string>} `continue`.
-   */
-  async #handleIpTerm(term) {
-    this.#ranges.add(`${term.address}/${term.prefixLength}`);
-    return "continue";
-  }
-
-  /**
-   * Handles a `ptr` term.
-   *
-   * @param {object} term The parsed term.
-   * @param {string} domain The domain that publishes the record.
-   * @returns {Promise<string>} `continue` or `return`.
-   */
-  async #handlePtrTerm(term, domain) {
-    const ptrTarget = normalizeName(effectiveDomain(term, domain));
-    if (!this.#takeLookup(`ptr:${ptrTarget}`)) {
-      return "return";
+  async #walkRedirect(redirect, path, isPolicyRecord) {
+    if (!this.#takeLookup(`redirect:${normalizeName(redirect)}`)) {
+      return;
     }
-    this.#findings.add(
-      finding(
-        "spf.ptr-used",
-        DeliverabilitySeverity.Warning,
-        `The SPF record at ${domain} uses ptr, which RFC 7208 discourages because the lookup is slow and easy to fool.`,
-        term.raw,
-        "5.5",
-      ),
-    );
-    return "continue";
-  }
-
-  /**
-   * Handles an `include` term.
-   *
-   * @param {object} term The parsed term.
-   * @param {string} domain The domain that publishes the record.
-   * @param {string[]} path The domains on the current path.
-   * @param {boolean} isPolicyRecord True when the record decides the policy.
-   * @returns {Promise<string>} `continue` or `return`.
-   */
-  async #handleIncludeTerm(term, domain, path, isPolicyRecord) {
-    const includeTarget = normalizeName(requiredDomain(term));
-    if (!this.#takeLookup(`include:${includeTarget}`)) {
-      return "return";
+    if (containsMacro(redirect)) {
+      return;
     }
-    if (term.hasMacro) {
-      return "continue";
-    }
-    await this.#follow(includeTarget, path, false, isPolicyRecord);
-    return "continue";
-  }
-
-  /**
-   * Handles an `exists` term.
-   *
-   * @param {object} term The parsed term.
-   * @param {string} domain The domain that publishes the record.
-   * @returns {Promise<string>} `continue` or `return`.
-   */
-  async #handleExistsTerm(term, domain) {
-    const existsTarget = normalizeName(requiredDomain(term));
-    if (!this.#takeLookup(`exists:${existsTarget}`)) {
-      return "return";
-    }
-    if (term.hasMacro) {
-      return "continue";
-    }
-    await this.#followExists(existsTarget);
-    return "continue";
-  }
-
-  /**
-   * Handles an `a` term.
-   *
-   * @param {object} term The parsed term.
-   * @param {string} domain The domain that publishes the record.
-   * @returns {Promise<string>} `continue` or `return`.
-   */
-  async #handleAddressTerm(term, domain) {
-    const addressTarget = normalizeName(effectiveDomain(term, domain));
-    if (!this.#takeLookup(`a:${addressTarget}`)) {
-      return "return";
-    }
-    if (term.hasMacro) {
-      return "continue";
-    }
-    await this.#followAddress(addressTarget);
-    return "continue";
-  }
-
-  /**
-   * Handles an `mx` term.
-   *
-   * @param {object} term The parsed term.
-   * @param {string} domain The domain that publishes the record.
-   * @returns {Promise<string>} `continue` or `return`.
-   */
-  async #handleMxTerm(term, domain) {
-    const mxTarget = normalizeName(effectiveDomain(term, domain));
-    if (!this.#takeLookup(`mx:${mxTarget}`)) {
-      return "return";
-    }
-    if (term.hasMacro) {
-      return "continue";
-    }
-    await this.#followMx(mxTarget);
-    return "continue";
+    await this.#follow(normalizeName(redirect), path, true, isPolicyRecord);
   }
 
   /**
@@ -750,31 +758,41 @@ class SpfWalker {
 
     for (const record of answer.records) {
       const host = hostOf(record);
-      if (host.length === 0) {
-        continue;
+      if (host.length > 0) {
+        await this.#resolveHost(host);
       }
-      await this.#processMxHost(host);
     }
   }
 
   /**
-   * Reads the addresses of one MX host.
+   * Reads the IPv4 and IPv6 addresses of one MX host.
    *
    * @param {string} host The host name.
    * @returns {Promise<void>} A promise that ends when both address families are read.
    */
-  async #processMxHost(host) {
+  async #resolveHost(host) {
     const v4 = await this.#resolver.queryA(host);
-    if (v4.status === DnsStatus.ok) {
-      this.#addAddresses(v4.records, true);
-    } else if (v4.status === DnsStatus.timeout || v4.status === DnsStatus.servfail) {
-      this.#findings.add(dnsError("A", host, v4.status));
-    }
+    this.#reportAddressAnswer(v4, "A", host, true);
     const v6 = await this.#resolver.queryAaaa(host);
-    if (v6.status === DnsStatus.ok) {
-      this.#addAddresses(v6.records, false);
-    } else if (v6.status === DnsStatus.timeout || v6.status === DnsStatus.servfail) {
-      this.#findings.add(dnsError("AAAA", host, v6.status));
+    this.#reportAddressAnswer(v6, "AAAA", host, false);
+  }
+
+  /**
+   * Adds the addresses of an answer, or reports a DNS error for a timeout or server failure.
+   *
+   * @param {object} answer The DNS answer.
+   * @param {string} type The record type queried.
+   * @param {string} target The name queried.
+   * @param {boolean} ipv4 True for IPv4 answers.
+   * @returns {void}
+   */
+  #reportAddressAnswer(answer, type, target, ipv4) {
+    if (answer.status === DnsStatus.ok) {
+      this.#addAddresses(answer.records, ipv4);
+      return;
+    }
+    if (answer.status === DnsStatus.timeout || answer.status === DnsStatus.servfail) {
+      this.#findings.add(dnsError(type, target, answer.status));
     }
   }
 
@@ -1003,211 +1021,236 @@ function parseModifier(token, state, syntaxErrors) {
  * @param {{hasMacro: boolean}} state The macro flag.
  */
 function parseDirective(token, terms, syntaxErrors, state) {
-  const qualified = parseQualifier(token);
-  if (qualified === null) {
+  const head = splitDirective(token);
+  if (head === null) {
     syntaxErrors.push(token);
     return;
   }
-  const { qualifier, body } = qualified;
-
-  const { hasValue, namePart, value } = splitValue(body);
-  const { mechanismName, inlineCidr } = splitCidr(namePart);
-  const name = mechanismName.toLowerCase();
-
-  const context = { token, qualifier, body, hasValue, namePart, value, name, inlineCidr, terms, syntaxErrors, state };
-  const handler = DIRECTIVE_HANDLERS[name];
-  if (handler) {
-    handler(context);
+  const term = parseMechanism(head, token, state);
+  if (term === null) {
+    syntaxErrors.push(token);
     return;
   }
-  syntaxErrors.push(token);
+  terms.push(term);
 }
 
 /**
- * Reads an optional qualifier from the start of a directive.
+ * Splits a directive token into its qualifier, mechanism name and value.
  *
  * @param {string} token The token, as written.
- * @returns {{qualifier: string, body: string}|null} The qualifier and body, or null when the token is only a qualifier.
+ * @returns {{qualifier: string, name: string, hasValue: boolean, value: string, inlineCidr: string|null}|null}
+ *   The parts, or null when the token has only a qualifier.
  */
-function parseQualifier(token) {
+function splitDirective(token) {
   let start = 0;
   let qualifier = "+";
   const first = token[0];
-  if (first === "+" || first === "-" || first === "~" || first === "?") {
+  if ("+-~?".includes(first)) {
     qualifier = first;
     start = 1;
   }
   if (start >= token.length) {
     return null;
   }
-  return { qualifier, body: token.slice(start) };
+
+  const body = token.slice(start);
+  const colon = body.indexOf(":");
+  const hasValue = colon >= 0;
+  const [namePart, value] = hasValue ? [body.slice(0, colon), body.slice(colon + 1)] : [body, ""];
+  const slash = namePart.indexOf("/");
+  const mechanismName = slash >= 0 ? namePart.slice(0, slash) : namePart;
+  const inlineCidr = slash >= 0 ? namePart.slice(slash + 1) : null;
+  return { qualifier, name: mechanismName.toLowerCase(), hasValue, value, inlineCidr };
 }
 
 /**
- * Splits a directive body into its name and its optional value.
+ * Parses the mechanism a directive names.
  *
- * @param {string} body The body without the qualifier.
- * @returns {{hasValue: boolean, namePart: string, value: string}} The parts.
+ * @param {object} head The parts of the directive.
+ * @param {string} token The token, as written.
+ * @param {{hasMacro: boolean}} state The macro flag.
+ * @returns {object|null} The term, or null when the token is not valid SPF.
  */
-function splitValue(body) {
-  const colon = body.indexOf(":");
-  const hasValue = colon >= 0;
+function parseMechanism(head, token, state) {
+  if (head.name === "all") {
+    return parseAll(head, token);
+  }
+  if (head.name === "ip4" || head.name === "ip6") {
+    return parseNetwork(head, token);
+  }
+  if (head.name === "include" || head.name === "exists") {
+    return parseInclude(head, token, state);
+  }
+  if (head.name === "a" || head.name === "mx") {
+    return parseAddressMechanism(head, token, state);
+  }
+  if (head.name === "ptr") {
+    return parsePtr(head, token, state);
+  }
+  return null;
+}
+
+/**
+ * Builds one term object.
+ *
+ * @param {string} qualifier The qualifier.
+ * @param {string} name The mechanism name.
+ * @param {string} raw The token, as written.
+ * @param {string|null} domain The target domain, or null.
+ * @param {boolean} hasMacro True when the term uses a macro.
+ * @param {{address: string, prefixLength: number}|null} network The network for ip4 or ip6, or null.
+ * @returns {object} The term.
+ */
+function makeTerm(qualifier, name, raw, domain, hasMacro, network) {
   return {
-    hasValue,
-    namePart: hasValue ? body.slice(0, colon) : body,
-    value: hasValue ? body.slice(colon + 1) : "",
+    qualifier,
+    name,
+    domain,
+    address: network === null ? null : network.address,
+    prefixLength: network === null ? 0 : network.prefixLength,
+    hasMacro,
+    raw,
   };
 }
 
 /**
- * Splits an inline CIDR off a mechanism name.
+ * Sets the macro flag when the domain uses a macro and builds the term.
  *
- * @param {string} namePart The mechanism name, possibly with a slash.
- * @returns {{mechanismName: string, inlineCidr: string|null}} The name and the CIDR text.
+ * @param {object} head The parts of the directive.
+ * @param {string} token The token, as written.
+ * @param {{hasMacro: boolean}} state The macro flag.
+ * @param {string} domain The target domain.
+ * @returns {object} The term.
  */
-function splitCidr(namePart) {
-  const slash = namePart.indexOf("/");
-  if (slash < 0) {
-    return { mechanismName: namePart, inlineCidr: null };
-  }
-  return { mechanismName: namePart.slice(0, slash), inlineCidr: namePart.slice(slash + 1) };
-}
-
-const DIRECTIVE_HANDLERS = Object.freeze({
-  all: handleAllDirective,
-  ip4: handleIpDirective,
-  ip6: handleIpDirective,
-  include: handleIncludeDirective,
-  exists: handleIncludeDirective,
-  a: handleAddressDirective,
-  mx: handleAddressDirective,
-  ptr: handlePtrDirective,
-});
-
-/**
- * Handles an `all` directive.
- *
- * @param {object} context The parsing context.
- */
-function handleAllDirective(context) {
-  const { hasValue, inlineCidr, token, terms, syntaxErrors } = context;
-  if (hasValue || inlineCidr !== null) {
-    syntaxErrors.push(token);
-    return;
-  }
-  terms.push({ qualifier: context.qualifier, name: "all", domain: null, address: null, prefixLength: 0, hasMacro: false, raw: token });
-}
-
-/**
- * Handles an `ip4` or `ip6` directive.
- *
- * @param {object} context The parsing context.
- */
-function handleIpDirective(context) {
-  const { name, hasValue, inlineCidr, value, token, terms, syntaxErrors } = context;
-  const ipv4 = name === "ip4";
-  const network = hasValue && inlineCidr === null ? tryParseNetwork(value, ipv4) : null;
-  if (network === null) {
-    syntaxErrors.push(token);
-    return;
-  }
-  terms.push({
-    qualifier: context.qualifier,
-    name,
-    domain: null,
-    address: network.address,
-    prefixLength: network.prefixLength,
-    hasMacro: false,
-    raw: token,
-  });
-}
-
-/**
- * Handles an `include` or `exists` directive.
- *
- * @param {object} context The parsing context.
- */
-function handleIncludeDirective(context) {
-  const { hasValue, value, inlineCidr, token, terms, syntaxErrors, state } = context;
-  if (!hasValue || value.length === 0 || inlineCidr !== null || macroProblem(value) !== null) {
-    syntaxErrors.push(token);
-    return;
-  }
-  const macro = containsMacro(value);
+function withMacroState(head, token, state, domain) {
+  const macro = containsMacro(domain);
   if (macro) {
     state.hasMacro = true;
   }
-  terms.push({ qualifier: context.qualifier, name: context.name, domain: value, address: null, prefixLength: 0, hasMacro: macro, raw: token });
+  return makeTerm(head.qualifier, head.name, token, domain, macro, null);
 }
 
 /**
- * Handles an `a` or `mx` directive.
+ * Parses an `all` mechanism.
  *
- * @param {object} context The parsing context.
+ * @param {object} head The parts of the directive.
+ * @param {string} token The token, as written.
+ * @returns {object|null} The term, or null when the token is not valid SPF.
  */
-function handleAddressDirective(context) {
-  const { hasValue, value, inlineCidr, token, terms, syntaxErrors, state } = context;
-  let domain = null;
-  let cidr = inlineCidr;
-  if (hasValue) {
-    if (inlineCidr !== null) {
-      syntaxErrors.push(token);
-      return;
-    }
-    const valueSlash = value.indexOf("/");
-    if (valueSlash < 0) {
-      domain = value;
-      cidr = null;
-    } else {
-      domain = value.slice(0, valueSlash);
-      cidr = value.slice(valueSlash + 1);
-    }
-    if (domain.length === 0) {
-      syntaxErrors.push(token);
-      return;
-    }
-    if (macroProblem(domain) !== null) {
-      syntaxErrors.push(token);
-      return;
-    }
+function parseAll(head, token) {
+  if (head.hasValue || head.inlineCidr !== null) {
+    return null;
   }
-  if (cidr !== null && !cidrValid(cidr)) {
-    syntaxErrors.push(token);
-    return;
-  }
-  let macro = false;
-  if (domain !== null && containsMacro(domain)) {
-    macro = true;
-    state.hasMacro = true;
-  }
-  terms.push({ qualifier: context.qualifier, name: context.name, domain, address: null, prefixLength: 0, hasMacro: macro, raw: token });
+  return makeTerm(head.qualifier, "all", token, null, false, null);
 }
 
 /**
- * Handles a `ptr` directive.
+ * Parses an `ip4` or `ip6` mechanism.
  *
- * @param {object} context The parsing context.
+ * @param {object} head The parts of the directive.
+ * @param {string} token The token, as written.
+ * @returns {object|null} The term, or null when the token is not valid SPF.
  */
-function handlePtrDirective(context) {
-  const { hasValue, value, inlineCidr, token, terms, syntaxErrors, state } = context;
-  if (inlineCidr !== null) {
-    syntaxErrors.push(token);
-    return;
+function parseNetwork(head, token) {
+  if (!head.hasValue || head.inlineCidr !== null) {
+    return null;
   }
-  let domain = null;
-  let macro = false;
-  if (hasValue) {
-    if (value.length === 0 || value.indexOf("/") >= 0 || macroProblem(value) !== null) {
-      syntaxErrors.push(token);
-      return;
-    }
-    domain = value;
-    if (containsMacro(value)) {
-      macro = true;
-      state.hasMacro = true;
-    }
+  const network = tryParseNetwork(head.value, head.name === "ip4");
+  if (network === null) {
+    return null;
   }
-  terms.push({ qualifier: context.qualifier, name: "ptr", domain, address: null, prefixLength: 0, hasMacro: macro, raw: token });
+  return makeTerm(head.qualifier, head.name, token, null, false, network);
+}
+
+/**
+ * Parses an `include` or `exists` mechanism.
+ *
+ * @param {object} head The parts of the directive.
+ * @param {string} token The token, as written.
+ * @param {{hasMacro: boolean}} state The macro flag.
+ * @returns {object|null} The term, or null when the token is not valid SPF.
+ */
+function parseInclude(head, token, state) {
+  if (!head.hasValue || head.value.length === 0 || head.inlineCidr !== null) {
+    return null;
+  }
+  if (macroProblem(head.value) !== null) {
+    return null;
+  }
+  return withMacroState(head, token, state, head.value);
+}
+
+/**
+ * Splits the value and CIDR part an `a` or `mx` mechanism carries.
+ *
+ * @param {object} head The parts of the directive.
+ * @returns {{domain: string|null, cidr: string|null}|null} The parts, or null when the value is not valid.
+ */
+function addressDomain(head) {
+  if (!head.hasValue) {
+    return { domain: null, cidr: head.inlineCidr };
+  }
+  if (head.inlineCidr !== null) {
+    return null;
+  }
+  const valueSlash = head.value.indexOf("/");
+  if (valueSlash < 0) {
+    if (head.value.length === 0 || macroProblem(head.value) !== null) {
+      return null;
+    }
+    return { domain: head.value, cidr: null };
+  }
+  const domain = head.value.slice(0, valueSlash);
+  if (domain.length === 0 || macroProblem(domain) !== null) {
+    return null;
+  }
+  return { domain, cidr: head.value.slice(valueSlash + 1) };
+}
+
+/**
+ * Parses an `a` or `mx` mechanism.
+ *
+ * @param {object} head The parts of the directive.
+ * @param {string} token The token, as written.
+ * @param {{hasMacro: boolean}} state The macro flag.
+ * @returns {object|null} The term, or null when the token is not valid SPF.
+ */
+function parseAddressMechanism(head, token, state) {
+  const parsed = addressDomain(head);
+  if (parsed === null) {
+    return null;
+  }
+  if (parsed.cidr !== null && !cidrValid(parsed.cidr)) {
+    return null;
+  }
+  if (parsed.domain === null) {
+    return makeTerm(head.qualifier, head.name, token, null, false, null);
+  }
+  return withMacroState(head, token, state, parsed.domain);
+}
+
+/**
+ * Parses a `ptr` mechanism.
+ *
+ * @param {object} head The parts of the directive.
+ * @param {string} token The token, as written.
+ * @param {{hasMacro: boolean}} state The macro flag.
+ * @returns {object|null} The term, or null when the token is not valid SPF.
+ */
+function parsePtr(head, token, state) {
+  if (head.inlineCidr !== null) {
+    return null;
+  }
+  if (!head.hasValue) {
+    return makeTerm(head.qualifier, "ptr", token, null, false, null);
+  }
+  if (head.value.length === 0 || head.value.includes("/")) {
+    return null;
+  }
+  if (macroProblem(head.value) !== null) {
+    return null;
+  }
+  return withMacroState(head, token, state, head.value);
 }
 
 function tryParseNetwork(text, ipv4) {
@@ -1295,47 +1338,40 @@ function macroProblem(text) {
       i++;
       continue;
     }
-    const result = handlePercent(text, i);
-    if (result.problem !== null) {
-      return result.problem;
+    const step = macroStep(text, i + 1);
+    if (step.problem !== null) {
+      return step.problem;
     }
-    i = result.next;
+    i = step.next;
   }
   return null;
 }
 
 /**
- * Handles one percent sign and returns the next index to scan and any problem found.
+ * Checks one macro that starts just after a percent sign.
  *
- * @param {string} text The text.
- * @param {number} index The position of the percent sign.
- * @returns {{next: number, problem: string|null}} The next index and the problem, or null when valid.
+ * @param {string} text The full text.
+ * @param {number} start The position after the percent sign.
+ * @returns {{problem: string|null, next: number}} What is wrong, or null, and the position after the macro.
  */
-function handlePercent(text, index) {
-  let i = index + 1;
-  if (i >= text.length) {
-    return { next: i, problem: "a macro ends with a bare percent sign" };
+function macroStep(text, start) {
+  if (start >= text.length) {
+    return { problem: "a macro ends with a bare percent sign", next: start };
   }
 
-  const next = text[i];
-  if (next === "%" || next === "_" || next === "-") {
-    return { next: i + 1, problem: null };
-  }
-  if (isMacroLetter(next)) {
-    return { next: i + 1, problem: null };
+  const next = text[start];
+  if (next === "%" || next === "_" || next === "-" || isMacroLetter(next)) {
+    return { problem: null, next: start + 1 };
   }
   if (next === "{") {
-    const close = text.indexOf("}", i);
+    const close = text.indexOf("}", start);
     if (close < 0) {
-      return { next: i, problem: "a macro has no closing brace" };
+      return { problem: "a macro has no closing brace", next: start };
     }
-    const problem = transformerProblem(text.slice(i + 1, close));
-    if (problem !== null) {
-      return { next: i, problem };
-    }
-    return { next: close + 1, problem: null };
+    const problem = transformerProblem(text.slice(start + 1, close));
+    return { problem, next: close + 1 };
   }
-  return { next: i, problem: `a percent sign is followed by ${next}` };
+  return { problem: `a percent sign is followed by ${next}`, next: start };
 }
 
 /**
