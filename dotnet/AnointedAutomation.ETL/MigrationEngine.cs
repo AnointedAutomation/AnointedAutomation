@@ -92,11 +92,14 @@ namespace AnointedAutomation.ETL
 
         private async Task SaveFinalCheckpointAsync(RunState state, CancellationToken cancellationToken)
         {
-            if (state.Results.Count == 0 || state.Results.Count <= state.SavedCount) { return; }
+            if (state.Results.Count == 0) { return; }
+            if (state.Results.Count <= state.SavedCount && state.DirtyIndices.Count == 0) { return; }
             RowResult last = state.Results[state.Results.Count - 1];
-            List<RowResult> delta = state.Results.Skip(state.SavedCount).ToList();
+            List<RowResult> delta = BuildCheckpointDelta(state);
+            if (delta.Count == 0) { return; }
             await checkpointStore.AppendAsync(new MigrationCheckpoint(state.PlanHash, state.SourceFingerprint, last.SourceId, delta), cancellationToken).ConfigureAwait(false);
             state.SavedCount = state.Results.Count;
+            state.DirtyIndices.Clear();
         }
 
         private static void ValidateRunArgs(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target, MigrationRunOptions options)
@@ -237,18 +240,10 @@ namespace AnointedAutomation.ETL
             RowResult reconciled = await ReconcileUnresolvedAsync(record, existing, context, cancellationToken).ConfigureAwait(false);
             if (reconciled.Outcome != existing.Outcome)
             {
-                // Append the reconciled result as a new delta row so it is persisted;
-                // the store resolves last-wins per SourceId.
-                state.Results.RemoveAt(existingIndex);
-                if (existingIndex < state.SavedCount)
-                {
-                    state.SavedCount--;
-                }
-
-                // Rebuild the affected index range.
-                RebuildResultIndex(state);
-                state.ResultIndex[record.SourceId] = state.Results.Count;
-                state.Results.Add(reconciled);
+                // Replace the row in place so the result index stays valid without
+                // rebuilding it; the dirty index is checkpointed on the next save.
+                state.Results[existingIndex] = reconciled;
+                state.DirtyIndices.Add(existingIndex);
             }
 
             await SaveCheckpointIfNeededAsync(context.CheckpointStore, state, context.Plan.BatchSize, record.SourceId, reconciled.Outcome, cancellationToken).ConfigureAwait(false);
@@ -293,19 +288,54 @@ namespace AnointedAutomation.ETL
 
         private static async Task SaveCheckpointIfNeededAsync(ICheckpointStore checkpointStore, RunState state, int batchSize, string sourceId, RowOutcome outcome, CancellationToken cancellationToken)
         {
-            if (!(state.Results.Count % batchSize == 0 || outcome == RowOutcome.Unresolved || outcome == RowOutcome.Failed))
+            if (!ShouldSaveCheckpoint(state, batchSize, outcome))
             {
                 return;
             }
 
-            if (state.Results.Count <= state.SavedCount)
+            List<RowResult> delta = BuildCheckpointDelta(state);
+            if (delta.Count == 0)
             {
                 return;
             }
 
-            List<RowResult> delta = state.Results.Skip(state.SavedCount).ToList();
             await checkpointStore.AppendAsync(new MigrationCheckpoint(state.PlanHash, state.SourceFingerprint, sourceId, delta), cancellationToken).ConfigureAwait(false);
             state.SavedCount = state.Results.Count;
+            state.DirtyIndices.Clear();
+        }
+
+        private static bool ShouldSaveCheckpoint(RunState state, int batchSize, RowOutcome outcome)
+        {
+            if (!(state.Results.Count % batchSize == 0 || outcome == RowOutcome.Unresolved || outcome == RowOutcome.Failed))
+            {
+                return false;
+            }
+
+            if (state.Results.Count <= state.SavedCount && state.DirtyIndices.Count == 0)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static List<RowResult> BuildCheckpointDelta(RunState state)
+        {
+            List<RowResult> delta = new List<RowResult>();
+            foreach (int dirty in state.DirtyIndices)
+            {
+                if (dirty >= 0 && dirty < state.Results.Count)
+                {
+                    delta.Add(state.Results[dirty]);
+                }
+            }
+
+            for (int i = state.SavedCount; i < state.Results.Count; i++)
+            {
+                delta.Add(state.Results[i]);
+            }
+
+            return delta;
         }
 
         private sealed class SourceIndex
@@ -465,7 +495,7 @@ namespace AnointedAutomation.ETL
             }
 
             int savedCount = results.Count;
-            return new RunState(sourceIndex.Count, committed, results, resultIndex, planHash, sourceFingerprint, initialBlocked, savedCount);
+            return new RunState(sourceIndex.Count, committed, results, resultIndex, planHash, sourceFingerprint, initialBlocked, savedCount, new HashSet<int>());
         }
 
         private static RowResult? EvaluateDuplicate(SourceRecord record, int rowIndex, MigrationPlan plan, Dictionary<string, List<int>> keyIndex)
@@ -575,15 +605,6 @@ namespace AnointedAutomation.ETL
             }
 
             return existing;
-        }
-
-        private static void RebuildResultIndex(RunState state)
-        {
-            state.ResultIndex.Clear();
-            for (int i = 0; i < state.Results.Count; i++)
-            {
-                state.ResultIndex[state.Results[i].SourceId] = i;
-            }
         }
 
         private static async Task<RowResult> ApplyAsync(string sourceId, string targetKey, JsonObject row, MigrationPlan plan, ITargetAdapter target, CancellationToken cancellationToken)
@@ -939,7 +960,7 @@ namespace AnointedAutomation.ETL
 
         private sealed class RunState
         {
-            public RunState(int total, HashSet<string> committed, List<RowResult> results, Dictionary<string, int> resultIndex, string planHash, string sourceFingerprint, bool initialBlocked, int savedCount)
+            public RunState(int total, HashSet<string> committed, List<RowResult> results, Dictionary<string, int> resultIndex, string planHash, string sourceFingerprint, bool initialBlocked, int savedCount, HashSet<int> dirtyIndices)
             {
                 Total = total;
                 Committed = committed;
@@ -949,8 +970,10 @@ namespace AnointedAutomation.ETL
                 SourceFingerprint = sourceFingerprint;
                 InitialBlocked = initialBlocked;
                 SavedCount = savedCount;
+                DirtyIndices = dirtyIndices;
             }
 
+            public HashSet<int> DirtyIndices { get; }
             public HashSet<string> Committed { get; }
             public bool InitialBlocked { get; }
             public string PlanHash { get; }
