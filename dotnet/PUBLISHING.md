@@ -46,6 +46,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Objects.API](https://www.nuget.org/packages/AnointedAutomation.Objects.API/)
 - [AnointedAutomation.Repository.Mongo](https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo/)
 - [AnointedAutomation.Repository.MySql](https://www.nuget.org/packages/AnointedAutomation.Repository.MySql/)
+- [AnointedAutomation.Repository.Relational](https://www.nuget.org/packages/AnointedAutomation.Repository.Relational/)
 - [AnointedAutomation.SSO](https://www.nuget.org/packages/AnointedAutomation.SSO/)
 - [AnointedAutomation.SSO.Owin](https://www.nuget.org/packages/AnointedAutomation.SSO.Owin/) (.NET Framework 4.7.2; its tests also run on net48 in a Windows CI job)
 - [AnointedAutomation.SSO.UI](https://www.nuget.org/packages/AnointedAutomation.SSO.UI/)
