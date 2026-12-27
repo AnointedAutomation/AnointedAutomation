@@ -936,6 +936,30 @@ run.Controls.Add(new ControlResult { ControlId = "CC6.1", Title = "Logical acces
 string json = ComplianceJson.Serialize(run);
 ```
 
+
+### AnointedAutomation.ETL 1.0.0
+- Provider-neutral resumable extract/transform/load engine: declarative plans, schema/capability adapters, deterministic mapping/validation, dry-run, checkpointed idempotent apply, verify, and machine-readable summaries.
+- Target frameworks: net10.0
+- NuGet dependencies: (none)
+- AnointedAutomation dependencies: AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.Matching
+- Namespaces: `AnointedAutomation.ETL`
+- Key types: `MigrationPlan`, `MigrationPlanSpec`, `MigrationEngine`, `ISourceAdapter`, `ITargetAdapter`, `ICheckpointStore`, `InMemoryCheckpointStore`, `RunSummary`, `RunSummarySpec`, `RowResult`, `RowOutcome`, `MigrationCheckpoint`, `DiscoveryReport`, `VerificationReport`, `DataSchema`, `FieldSchema`, `ProviderCapabilities`
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL/README.md)
+- NuGet: https://www.nuget.org/packages/AnointedAutomation.ETL
+- Version: 1.0.0
+
+Install:
+```bash
+dotnet add package AnointedAutomation.ETL
+```
+
+Example:
+```csharp
+MigrationPlan plan = new MigrationPlan(new MigrationPlanSpec { PlanVersion="1.0", Name="contacts", SourceSchemaName="csv", TargetSchemaName="db", SourceKeyField="id", TargetKeyField="id", ApplyMode=ApplyMode.Upsert, DuplicatePolicy=DuplicatePolicy.Quarantine, BatchSize=500, Mappings=new[]{ FieldMapping.Create("id","id").Required() }, TargetSchema=new[]{ new FieldSchema("id", FieldType.String, true, null) } });
+RunSummary dry = await new MigrationEngine(new InMemoryCheckpointStore()).RunAsync(plan, source, target, new MigrationRunOptions(true,false,null), ct);
+```
+
+Jesus is King ✝️
 ### AnointedAutomation.DataMapper 1.0.2
 
 

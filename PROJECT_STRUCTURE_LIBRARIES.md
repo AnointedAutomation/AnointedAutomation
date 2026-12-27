@@ -820,6 +820,12 @@ Generic directed graph algorithms for .NET: insertion-ordered vertices and edges
 - Tests: `AnointedAutomation.GraphTheory.Tests`.
 - README.md: usage and reference.
 
+### 42. AnointedAutomation.ETL v1.0.0 (`dotnet/AnointedAutomation.ETL/`)
+
+- Provider-neutral resumable extract/transform/load engine: declarative serializable migration plans, schema/capability adapters, deterministic mapping/validation (reuses DataMapper/DataQuality/Matching), dry-run with zero writes, checkpointed idempotent apply, verify, and machine-readable run summaries.
+- No DDL/CDC/destructive sync; explicit insert/upsert only; unknown write outcomes stop for reconciliation.
+- Tests: `AnointedAutomation.ETL.Tests`.
+
 ### 41. AnointedAutomation.DataMapper v1.0.0 (`dotnet/AnointedAutomation.DataMapper/`)
 Map source fields to target schemas with explicit transforms: declare field mappings (source path to target path, with required flags, explicit defaults and converters) and map JSON records, single or batch, into new target records with precise per-field errors; the source is never changed.
 
