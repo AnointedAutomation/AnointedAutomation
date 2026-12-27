@@ -205,8 +205,8 @@ export class MetaChecker {
     const report = new SeoReport();
     const options = this.options;
 
-    this.checkTitle(report, head, page, options);
-    this.checkDescription(report, head, page, options);
+    this.checkTitle(report, head, options, page);
+    this.checkDescription(report, head, options, page);
 
     this.checkCanonical(report, head, page);
     this.checkRobots(report, head, page);
@@ -222,26 +222,30 @@ export class MetaChecker {
     return report;
   }
 
-  checkTitle(report, head, page, options) {
+  checkTitle(report, head, options, page) {
     if (head.title === null) {
       report.add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
       return;
     }
     if (head.title.length > options.titleMaxLength) {
       report.add(new SeoFinding("meta.title.long", SeoSeverity.Warning, `Title is ${head.title.length} characters; search results truncate around ${options.titleMaxLength}.`, page));
-    } else if (head.title.length < options.titleMinLength) {
+      return;
+    }
+    if (head.title.length < options.titleMinLength) {
       report.add(new SeoFinding("meta.title.short", SeoSeverity.Warning, `Title is only ${head.title.length} characters; it says little about the page.`, page));
     }
   }
 
-  checkDescription(report, head, page, options) {
+  checkDescription(report, head, options, page) {
     if (head.description === null) {
       report.add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
       return;
     }
     if (head.description.length > options.descriptionMaxLength) {
       report.add(new SeoFinding("meta.description.long", SeoSeverity.Warning, `Description is ${head.description.length} characters; snippets truncate around ${options.descriptionMaxLength}.`, page));
-    } else if (head.description.length < options.descriptionMinLength) {
+      return;
+    }
+    if (head.description.length < options.descriptionMinLength) {
       report.add(new SeoFinding("meta.description.short", SeoSeverity.Warning, `Description is only ${head.description.length} characters.`, page));
     }
   }

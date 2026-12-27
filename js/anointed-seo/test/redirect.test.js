@@ -192,6 +192,22 @@ test("the Express handler enforces canonical paths when asked", () => {
   assert.deepEqual(redirects, [[301, "/x"]]);
 });
 
+test("the Express handler leaves an already canonical path alone", () => {
+  const redirects = [];
+  let nextCalled = false;
+  const handler = createExpressRedirectHandler(new RedirectTable(), { enforceCanonical: true });
+  handler(
+    { method: "GET", originalUrl: "/x" },
+    { redirect: (statusCode, location) => redirects.push([statusCode, location]) },
+    () => {
+      nextCalled = true;
+    },
+  );
+
+  assert.deepEqual(redirects, []);
+  assert.equal(nextCalled, true);
+});
+
 test("next.config redirects convert wildcards", () => {
   const redirects = toNextRedirects(new RedirectTable().add("/old/*", "/new/*"));
 

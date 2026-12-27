@@ -53,19 +53,9 @@ export function auditRepository(root, options = {}) {
     throw new TypeError(`The repository path is not a directory: ${fullRoot}`);
   }
 
-  const settings = {
-    excludeDirectories: options.excludeDirectories ?? REPOSITORY_DEFAULTS.excludeDirectories,
-    maxFiles: options.maxFiles ?? REPOSITORY_DEFAULTS.maxFiles,
-    feedPaths: options.feedPaths ?? REPOSITORY_DEFAULTS.feedPaths,
-    baseUrl: options.baseUrl ?? null,
-    reader: options.reader ?? { readdirSync, readFileSync },
-  };
-  if (typeof settings.reader.readdirSync !== "function" || typeof settings.reader.readFileSync !== "function") {
-    throw new TypeError("auditRepository() reader needs readdirSync and readFileSync functions.");
-  }
-  if (!Number.isInteger(settings.maxFiles) || settings.maxFiles <= 0) {
-    throw new TypeError("auditRepository() needs a positive maxFiles.");
-  }
+  const settings = createRepositorySettings(options);
+  validateRepositoryReader(settings);
+  validateRepositoryMaxFiles(settings);
 
   const report = new SeoReport();
   const files = walk(fullRoot, settings, report);
@@ -75,72 +65,8 @@ export function auditRepository(root, options = {}) {
   }
 
   const resources = [];
-  const robots = findResource(fullRoot, "robots.txt", resources);
-  const sitemap = findResource(fullRoot, "sitemap.xml", resources);
-  const llms = findResource(fullRoot, "llms.txt", resources);
-  const llmsJson = findResource(fullRoot, "llms.json", resources);
-
-  if (robots.found) {
-    checkRobots(readCapped(join(fullRoot, robots.file)), robots.path, report);
-  } else {
-    report.add(new SeoFinding("repository.robots.missing", SeoSeverity.Warning, "No robots.txt in the repository or a static root.", robots.path));
-  }
-
-  const locations = new Set();
-  let sitemapRead = false;
-  if (sitemap.found) {
-    sitemapRead = readSitemap(join(fullRoot, sitemap.file), fullRoot, locations, report, sitemap.path, new Set());
-    if (sitemapRead && locations.size === 0) {
-      report.add(new SeoFinding("repository.sitemap.empty", SeoSeverity.Warning, "The sitemap lists no URLs.", sitemap.path));
-    }
-  } else {
-    report.add(new SeoFinding("repository.sitemap.missing", SeoSeverity.Warning, "No sitemap.xml in the repository or a static root.", sitemap.path));
-  }
-
-  if (llms.found) {
-    checkLlms(readCapped(join(fullRoot, llms.file)), llms.path, report);
-  } else {
-    report.add(new SeoFinding("repository.llms.missing", SeoSeverity.Info, "No llms.txt in the repository or a static root.", llms.path));
-  }
-
-  if (llmsJson.found) {
-    checkLlmsJson(readCapped(join(fullRoot, llmsJson.file)), llmsJson.path, report);
-  } else {
-    report.add(new SeoFinding("repository.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", llmsJson.path));
-  }
-
-  let feedFound = false;
-  for (const feedPath of settings.feedPaths) {
-    const feed = findResource(fullRoot, feedPath, resources);
-    if (feed.found) {
-      feedFound = true;
-      break;
-    }
-  }
-  if (!feedFound) {
-    report.add(new SeoFinding("repository.feed.missing", SeoSeverity.Info, "No agent product feed in the repository or a static root.", null));
-  }
-
-  if (sitemapRead) {
-    for (const endpoint of endpoints) {
-      if (endpoint.kind !== "page" || endpoint.path.includes(":") || endpoint.path.includes("*")) {
-        continue;
-      }
-      if (!locations.has(normalizePath(endpoint.path))) {
-        report.add(new SeoFinding("sitemap.route.missing", SeoSeverity.Warning, `The sitemap does not list ${endpoint.path} (${endpoint.file}).`, endpoint.path));
-      }
-    }
-  }
-
-  for (const endpoint of endpoints) {
-    if (endpoint.framework !== "html" && endpoint.framework !== "vite") {
-      continue;
-    }
-    const html = readCapped(join(fullRoot, endpoint.file.split("/").join("/")));
-    const page = pageUrl(html, endpoint.path, settings.baseUrl);
-    report.addRange(checkMeta(html, page));
-    checkJsonLd(html, page, report);
-  }
+  auditRepositoryResources(fullRoot, settings, report, resources, endpoints);
+  auditRepositoryHtmlEndpoints(fullRoot, settings, report, endpoints);
 
   return {
     root: fullRoot,
@@ -184,6 +110,118 @@ export function auditRepository(root, options = {}) {
       }, null, 2);
     },
   };
+}
+
+function createRepositorySettings(options) {
+  return {
+    excludeDirectories: options.excludeDirectories ?? REPOSITORY_DEFAULTS.excludeDirectories,
+    maxFiles: options.maxFiles ?? REPOSITORY_DEFAULTS.maxFiles,
+    feedPaths: options.feedPaths ?? REPOSITORY_DEFAULTS.feedPaths,
+    baseUrl: options.baseUrl ?? null,
+    reader: options.reader ?? { readdirSync, readFileSync },
+  };
+}
+
+function validateRepositoryReader(settings) {
+  if (typeof settings.reader.readdirSync !== "function" || typeof settings.reader.readFileSync !== "function") {
+    throw new TypeError("auditRepository() reader needs readdirSync and readFileSync functions.");
+  }
+}
+
+function validateRepositoryMaxFiles(settings) {
+  if (!Number.isInteger(settings.maxFiles) || settings.maxFiles <= 0) {
+    throw new TypeError("auditRepository() needs a positive maxFiles.");
+  }
+}
+
+function auditRepositoryResources(fullRoot, settings, report, resources, endpoints) {
+  checkRepositoryRobots(fullRoot, report, resources);
+  const locations = new Set();
+  const sitemapRead = checkRepositorySitemap(fullRoot, report, resources, locations);
+  checkRepositoryLlms(fullRoot, report, resources);
+  checkRepositoryLlmsJson(fullRoot, report, resources);
+  checkRepositoryFeeds(fullRoot, settings, report, resources);
+  checkRepositorySitemapRoutes(endpoints, locations, sitemapRead, report);
+}
+
+function checkRepositoryRobots(fullRoot, report, resources) {
+  const robots = findResource(fullRoot, "robots.txt", resources);
+  if (robots.found) {
+    checkRobots(readCapped(join(fullRoot, robots.file)), robots.path, report);
+  } else {
+    report.add(new SeoFinding("repository.robots.missing", SeoSeverity.Warning, "No robots.txt in the repository or a static root.", robots.path));
+  }
+}
+
+function checkRepositorySitemap(fullRoot, report, resources, locations) {
+  const sitemap = findResource(fullRoot, "sitemap.xml", resources);
+  if (!sitemap.found) {
+    report.add(new SeoFinding("repository.sitemap.missing", SeoSeverity.Warning, "No sitemap.xml in the repository or a static root.", sitemap.path));
+    return false;
+  }
+  const sitemapRead = readSitemap(join(fullRoot, sitemap.file), fullRoot, locations, report, sitemap.path, new Set());
+  if (sitemapRead && locations.size === 0) {
+    report.add(new SeoFinding("repository.sitemap.empty", SeoSeverity.Warning, "The sitemap lists no URLs.", sitemap.path));
+  }
+  return sitemapRead;
+}
+
+function checkRepositoryLlms(fullRoot, report, resources) {
+  const llms = findResource(fullRoot, "llms.txt", resources);
+  if (llms.found) {
+    checkLlms(readCapped(join(fullRoot, llms.file)), llms.path, report);
+  } else {
+    report.add(new SeoFinding("repository.llms.missing", SeoSeverity.Info, "No llms.txt in the repository or a static root.", llms.path));
+  }
+}
+
+function checkRepositoryLlmsJson(fullRoot, report, resources) {
+  const llmsJson = findResource(fullRoot, "llms.json", resources);
+  if (llmsJson.found) {
+    checkLlmsJson(readCapped(join(fullRoot, llmsJson.file)), llmsJson.path, report);
+  } else {
+    report.add(new SeoFinding("repository.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", llmsJson.path));
+  }
+}
+
+function checkRepositoryFeeds(fullRoot, settings, report, resources) {
+  let feedFound = false;
+  for (const feedPath of settings.feedPaths) {
+    const feed = findResource(fullRoot, feedPath, resources);
+    if (feed.found) {
+      feedFound = true;
+      break;
+    }
+  }
+  if (!feedFound) {
+    report.add(new SeoFinding("repository.feed.missing", SeoSeverity.Info, "No agent product feed in the repository or a static root.", null));
+  }
+}
+
+function checkRepositorySitemapRoutes(endpoints, locations, sitemapRead, report) {
+  if (!sitemapRead) {
+    return;
+  }
+  for (const endpoint of endpoints) {
+    if (endpoint.kind !== "page" || endpoint.path.includes(":") || endpoint.path.includes("*")) {
+      continue;
+    }
+    if (!locations.has(normalizePath(endpoint.path))) {
+      report.add(new SeoFinding("sitemap.route.missing", SeoSeverity.Warning, `The sitemap does not list ${endpoint.path} (${endpoint.file}).`, endpoint.path));
+    }
+  }
+}
+
+function auditRepositoryHtmlEndpoints(fullRoot, settings, report, endpoints) {
+  for (const endpoint of endpoints) {
+    if (endpoint.framework !== "html" && endpoint.framework !== "vite") {
+      continue;
+    }
+    const html = readCapped(join(fullRoot, endpoint.file.split("/").join("/")));
+    const page = pageUrl(html, endpoint.path, settings.baseUrl);
+    report.addRange(checkMeta(html, page));
+    checkJsonLd(html, page, report);
+  }
 }
 
 function walk(root, settings, report) {
