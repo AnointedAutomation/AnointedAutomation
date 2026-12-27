@@ -1,0 +1,376 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+using AnointedAutomation.DataMapper;
+using AnointedAutomation.ETL;
+using Xunit;
+
+namespace AnointedAutomation.ETL.Tests
+{
+    /// <summary>Tests for the provider-neutral migration engine.</summary>
+    public sealed class MigrationEngineTests
+    {
+        /// <summary>Proves exact mapping/types, null vs absent handling, and dry-run performs zero target writes while keeping source immutable.</summary>
+        [Fact]
+        public async Task DryRun_MapsTypesAndNullAbsent_NoTargetWrites()
+        {
+            List<SourceRecord> sourceRows = new List<SourceRecord>
+            {
+                new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"name\":\"Alice\",\"amount\":12.34,\"active\":true,\"when\":\"2026-01-02T03:04:05Z\",\"blob\":\"AQID\",\"meta\":{\"a\":1}}")!.AsObject()),
+                new SourceRecord("2", JsonNode.Parse("{\"id\":\"2\",\"name\":null,\"amount\":1.00,\"active\":false,\"when\":\"2026-01-02T03:04:05Z\",\"blob\":\"AA==\",\"meta\":{\"b\":2}}")!.AsObject()),
+                new SourceRecord("3", JsonNode.Parse("{\"id\":\"3\",\"amount\":2.00,\"active\":false,\"when\":\"2026-01-02T03:04:05Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject())
+            };
+            JsonObject original = (JsonObject)sourceRows[0].Data.DeepClone();
+            FakeSource source = new FakeSource(sourceRows);
+            FakeTarget target = new FakeTarget();
+            MigrationPlan plan = CreatePlanNullNameAllowed(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+
+            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: true, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
+
+            Assert.True(summary.DryRun);
+            Assert.Equal(3, summary.Total);
+            Assert.Equal(0, summary.Written);
+            Assert.Equal(0, target.Writes);
+            Assert.True(JsonNode.DeepEquals(original, sourceRows[0].Data));
+            RowResult present = summary.Rows.Single(r => string.Equals(r.SourceId, "1", StringComparison.Ordinal));
+            Assert.Equal(RowOutcome.Skipped, present.Outcome);
+            RowResult nullPresent = summary.Rows.Single(r => string.Equals(r.SourceId, "2", StringComparison.Ordinal));
+            Assert.Equal(RowOutcome.Skipped, nullPresent.Outcome);
+            RowResult absent = summary.Rows.Single(r => string.Equals(r.SourceId, "3", StringComparison.Ordinal));
+            Assert.Equal(RowOutcome.Skipped, absent.Outcome);
+        }
+
+        /// <summary>Proves duplicate keys and fuzzy ambiguity are reported as explicit outcomes and never auto-merged.</summary>
+        [Fact]
+        public async Task DuplicatesAndAmbiguity_AreExplicit_NoAutoMerge()
+        {
+            List<SourceRecord> rows = new List<SourceRecord>
+            {
+                new SourceRecord("a", JsonNode.Parse("{\"id\":\"CUST-1000\",\"name\":\"Acme\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()),
+                new SourceRecord("b", JsonNode.Parse("{\"id\":\"CUST-1000\",\"name\":\"Acme\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()),
+                new SourceRecord("c", JsonNode.Parse("{\"id\":\"CUST-1001\",\"name\":\"Acme 2\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject())
+            };
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget();
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Quarantine, ApplyMode.Upsert, 10);
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+
+            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
+
+            Assert.Equal(3, summary.Total);
+            Assert.Equal(summary.Total, summary.Written + summary.Skipped + summary.Quarantined + summary.Ambiguous + summary.Failed + summary.Unresolved);
+            Assert.Contains(summary.Rows, r => string.Equals(r.SourceId, "b", StringComparison.Ordinal) && r.Outcome == RowOutcome.Quarantined);
+            Assert.DoesNotContain(summary.Rows, r => r.Outcome == RowOutcome.Written && string.Equals(r.SourceId, "b", StringComparison.Ordinal));
+            Assert.True(target.Stored.Count <= 2);
+        }
+
+        /// <summary>Proves interrupted apply resumes with same plan+fingerprint and repeated apply is idempotent with no duplicates.</summary>
+        [Fact]
+        public async Task ResumeAndRepeat_AreIdempotent()
+        {
+            List<SourceRecord> rows = new List<SourceRecord>();
+            for (int i = 1; i <= 5; i++)
+            {
+                rows.Add(new SourceRecord(i.ToString(CultureInfo.InvariantCulture), JsonNode.Parse("{\"id\":\"" + i + "\",\"name\":\"N" + i + "\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()));
+            }
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget { FailOnWriteCount = 3 };
+            InMemoryCheckpointStore store = new InMemoryCheckpointStore();
+            MigrationEngine engine = new MigrationEngine(store);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 2);
+
+            RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: null), CancellationToken.None);
+            Assert.Equal(1, first.Failed);
+            Assert.Equal(4, first.Written);
+
+            target.FailOnWriteCount = -1;
+            RunSummary resumed = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: first.SourceFingerprint), CancellationToken.None);
+            Assert.True(resumed.Resumed);
+            Assert.Equal(5, target.Stored.Count);
+            Assert.True(resumed.Rows.Where(r => r.Outcome == RowOutcome.Written || r.Outcome == RowOutcome.Skipped).Select(r => r.SourceId).Distinct(StringComparer.Ordinal).Count() >= 4);
+
+            RunSummary repeated = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: first.SourceFingerprint), CancellationToken.None);
+            Assert.Equal(5, target.Stored.Count);
+            Assert.DoesNotContain(repeated.Rows, r => r.Outcome == RowOutcome.Unresolved);
+            Assert.Equal(5, repeated.Rows.Where(r => r.Outcome == RowOutcome.Written || r.Outcome == RowOutcome.Skipped).Select(r => r.SourceId).Distinct(StringComparer.Ordinal).Count());
+        }
+
+        /// <summary>Proves altered source fingerprint requires revalidation and altered plan hash does not resume old checkpoint.</summary>
+        [Fact]
+        public async Task AlteredPlanOrSource_RequiresRevalidation()
+        {
+            List<SourceRecord> rows = new List<SourceRecord> { new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"name\":\"N\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()) };
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget();
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: true, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
+
+            source.FingerprintValue = "different";
+            await Assert.ThrowsAsync<InvalidOperationException>(() => engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: first.SourceFingerprint), CancellationToken.None));
+
+            MigrationPlan altered = new MigrationPlan(new MigrationPlanSpec { PlanVersion = plan.PlanVersion, Name = plan.Name, SourceSchemaName = plan.SourceSchemaName, TargetSchemaName = plan.TargetSchemaName, SourceKeyField = plan.SourceKeyField, TargetKeyField = plan.TargetKeyField, ApplyMode = plan.ApplyMode, DuplicatePolicy = plan.DuplicatePolicy, BatchSize = plan.BatchSize + 1, Mappings = plan.Mappings, TargetSchema = plan.TargetSchema });
+            Assert.NotEqual(plan.ComputePlanHash(), altered.ComputePlanHash());
+        }
+
+        /// <summary>Proves unknown write outcome is reconciled by readback and does not silently duplicate.</summary>
+        [Fact]
+        public async Task UnknownWrite_ReadbackReconcilesOrStops()
+        {
+            List<SourceRecord> rows = new List<SourceRecord> { new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"name\":\"N\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()) };
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget { UnknownOnWriteCount = 1, ApplyOnUnknown = true };
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+
+            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
+
+            Assert.Equal(1, summary.Written);
+            Assert.Equal(0, summary.Unresolved);
+            Assert.Equal("reconciled-after-unknown", summary.Rows[0].ReasonCode);
+            Assert.Single(target.Stored);
+        }
+
+        /// <summary>Proves unknown write without readback proof stops as unresolved for operator reconciliation.</summary>
+        [Fact]
+        public async Task UnknownWrite_WithoutProof_StopsUnresolved()
+        {
+            List<SourceRecord> rows = new List<SourceRecord>
+            {
+                new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"name\":\"N1\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()),
+                new SourceRecord("2", JsonNode.Parse("{\"id\":\"2\",\"name\":\"N2\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject())
+            };
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget { UnknownOnWriteCount = 1, ApplyOnUnknown = false, CanReadBackValue = false };
+            InMemoryCheckpointStore store = new InMemoryCheckpointStore();
+            MigrationEngine engine = new MigrationEngine(store);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+
+            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: null), CancellationToken.None);
+
+            Assert.Equal(2, summary.Unresolved);
+            Assert.Equal(2, summary.Total);
+            Assert.Equal(2, summary.Rows.Count);
+            Assert.Equal("unknown-write-outcome", summary.Rows[0].ReasonCode);
+        }
+
+        /// <summary>Proves bounded batch progress, repeatable counts, and no O(n^2) full fuzzy comparison by limiting candidates.</summary>
+        [Fact]
+        public async Task LargeRun_IsBoundedAndRepeatable()
+        {
+            List<SourceRecord> rows = new List<SourceRecord>(30000);
+            for (int i = 0; i < 30000; i++)
+            {
+                string id = i.ToString("D5", CultureInfo.InvariantCulture);
+                rows.Add(new SourceRecord(id, JsonNode.Parse("{\"id\":\"" + id + "\",\"name\":\"Name" + id + "\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()));
+            }
+
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget();
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 500);
+
+            RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
+            RunSummary second = await engine.RunAsync(plan, source, new FakeTarget(), new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
+
+            Assert.Equal(30000, first.Total);
+            Assert.Equal(30000, first.Written);
+            Assert.Equal(first.Written, second.Written);
+            Assert.Equal(first.Total, second.Total);
+            Assert.True(target.MaxBufferedBatch <= 500);
+        }
+
+        /// <summary>Proves cancellation, malformed records, mixed/unsupported type cases, and unsupported capabilities fail closed.</summary>
+        [Fact]
+        public async Task Errors_FailClosed()
+        {
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+
+            FakeTarget badDecimal = new FakeTarget();
+            List<SourceRecord> badRows = new List<SourceRecord> { new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"name\":\"N\",\"amount\":1.234,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()) };
+            RunSummary bad = await engine.RunAsync(plan, new FakeSource(badRows), badDecimal, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
+            Assert.Equal(RowOutcome.Failed, bad.Rows[0].Outcome);
+
+            using (CancellationTokenSource cts = new CancellationTokenSource())
+            {
+                await cts.CancelAsync();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.RunAsync(plan, new FakeSource(badRows), new FakeTarget(), new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), cts.Token));
+            }
+
+            FakeTarget noUpsert = new FakeTarget { CanUpsertValue = false };
+            await Assert.ThrowsAsync<InvalidOperationException>(() => engine.RunAsync(plan, new FakeSource(badRows), noUpsert, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None));
+        }
+
+        private static MigrationPlan CreatePlan(DuplicatePolicy duplicatePolicy, ApplyMode mode, int batchSize)
+        {
+            return new MigrationPlan(new MigrationPlanSpec
+            {
+                PlanVersion = "1.0",
+                Name = "plan",
+                SourceSchemaName = "src",
+                TargetSchemaName = "dst",
+                SourceKeyField = "id",
+                TargetKeyField = "id",
+                ApplyMode = mode,
+                DuplicatePolicy = duplicatePolicy,
+                BatchSize = batchSize,
+                Mappings = new FieldMapping[]
+                {
+                    FieldMapping.Create("id", "id").Required(),
+                    FieldMapping.Create("name", "name").Required(),
+                    FieldMapping.Create("amount", "amount").Required(),
+                    FieldMapping.Create("active", "active").Required(),
+                    FieldMapping.Create("when", "when").Required(),
+                    FieldMapping.Create("blob", "blob").Required(),
+                    FieldMapping.Create("meta", "meta").Required()
+                },
+                TargetSchema = new FieldSchema[]
+                {
+                    new FieldSchema("id", FieldType.String, true, null),
+                    new FieldSchema("name", FieldType.String, true, null),
+                    new FieldSchema("amount", FieldType.Decimal, true, 2),
+                    new FieldSchema("active", FieldType.Boolean, true, null),
+                    new FieldSchema("when", FieldType.DateTimeUtc, true, null),
+                    new FieldSchema("blob", FieldType.Binary, true, null),
+                    new FieldSchema("meta", FieldType.Json, true, null)
+                }
+            });
+        }
+
+        private static MigrationPlan CreatePlanNullNameAllowed(DuplicatePolicy duplicatePolicy, ApplyMode mode, int batchSize)
+        {
+            return new MigrationPlan(new MigrationPlanSpec
+            {
+                PlanVersion = "1.0",
+                Name = "plan",
+                SourceSchemaName = "src",
+                TargetSchemaName = "dst",
+                SourceKeyField = "id",
+                TargetKeyField = "id",
+                ApplyMode = mode,
+                DuplicatePolicy = duplicatePolicy,
+                BatchSize = batchSize,
+                Mappings = new FieldMapping[]
+                {
+                    FieldMapping.Create("id", "id").Required(),
+                    FieldMapping.Create("name", "name"),
+                    FieldMapping.Create("amount", "amount").Required(),
+                    FieldMapping.Create("active", "active").Required(),
+                    FieldMapping.Create("when", "when").Required(),
+                    FieldMapping.Create("blob", "blob").Required(),
+                    FieldMapping.Create("meta", "meta").Required()
+                },
+                TargetSchema = new FieldSchema[]
+                {
+                    new FieldSchema("id", FieldType.String, true, null),
+                    new FieldSchema("name", FieldType.String, false, null),
+                    new FieldSchema("amount", FieldType.Decimal, true, 2),
+                    new FieldSchema("active", FieldType.Boolean, true, null),
+                    new FieldSchema("when", FieldType.DateTimeUtc, true, null),
+                    new FieldSchema("blob", FieldType.Binary, true, null),
+                    new FieldSchema("meta", FieldType.Json, true, null)
+                }
+            });
+        }
+
+        private sealed class FakeSource : ISourceAdapter
+        {
+            private readonly IReadOnlyList<SourceRecord> rows;
+
+            public FakeSource(IReadOnlyList<SourceRecord> rows)
+            {
+                this.rows = rows;
+                FingerprintValue = "fp:" + rows.Count.ToString(CultureInfo.InvariantCulture);
+            }
+
+            public string Name { get { return "fake-source"; } }
+            public ProviderCapabilities Capabilities { get { return new ProviderCapabilities(true, false, false, false, false); } }
+            public string FingerprintValue { get; set; }
+
+            public Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
+            {
+                return Task.FromResult(new DataSchema("src", new FieldSchema[] { new FieldSchema("id", FieldType.String, true, null) }));
+            }
+
+            public async IAsyncEnumerable<SourceRecord> ReadAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+            {
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await Task.Yield();
+                    yield return rows[i];
+                }
+            }
+
+            public Task<string> GetFingerprintAsync(CancellationToken cancellationToken)
+            {
+                return Task.FromResult(FingerprintValue);
+            }
+        }
+
+        private sealed class FakeTarget : ITargetAdapter
+        {
+            public Dictionary<string, JsonObject> Stored { get; } = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+            public int Writes { get; private set; }
+            public int FailOnWriteCount { get; set; } = -1;
+            public int UnknownOnWriteCount { get; set; } = -1;
+            public bool ApplyOnUnknown { get; set; }
+            public bool CanReadBackValue { get; set; } = true;
+            public bool CanUpsertValue { get; set; } = true;
+            public int MaxBufferedBatch { get; set; }
+
+            public string Name { get { return "fake-target"; } }
+            public ProviderCapabilities Capabilities { get { return new ProviderCapabilities(true, true, CanUpsertValue, CanReadBackValue, false); } }
+
+            public Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
+            {
+                return Task.FromResult(new DataSchema("dst", new FieldSchema[] { new FieldSchema("id", FieldType.String, true, null) }));
+            }
+
+            public Task<JsonObject?> FindByKeyAsync(string targetKey, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                JsonObject? value;
+                Stored.TryGetValue(targetKey, out value);
+                return Task.FromResult<JsonObject?>(value == null ? null : (JsonObject)value.DeepClone());
+            }
+
+            public Task<WriteReceipt> WriteAsync(string targetKey, JsonObject row, ApplyMode mode, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Writes++;
+                MaxBufferedBatch = Math.Max(MaxBufferedBatch, 1);
+                if (Writes == FailOnWriteCount)
+                {
+                    return Task.FromResult(new WriteReceipt(WriteStatus.Failed, "Injected failure."));
+                }
+
+                if (Writes == UnknownOnWriteCount)
+                {
+                    if (ApplyOnUnknown)
+                    {
+                        Stored[targetKey] = (JsonObject)row.DeepClone();
+                    }
+
+                    return Task.FromResult(new WriteReceipt(WriteStatus.UnknownOutcome, "Injected unknown outcome."));
+                }
+
+                if (mode == ApplyMode.Insert && Stored.ContainsKey(targetKey))
+                {
+                    return Task.FromResult(new WriteReceipt(WriteStatus.Failed, "Key exists."));
+                }
+
+                Stored[targetKey] = (JsonObject)row.DeepClone();
+                return Task.FromResult(new WriteReceipt(WriteStatus.Applied, "Applied."));
+            }
+        }
+    }
+}

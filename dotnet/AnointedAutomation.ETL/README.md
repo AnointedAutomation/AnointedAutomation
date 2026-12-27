@@ -1,0 +1,85 @@
+# AnointedAutomation.ETL
+
+Jesus is King ✝️
+
+Provider-neutral, resumable extract/transform/load engine. A caller supplies a declarative `MigrationPlan` and adapters; the engine performs discover, preview/validate, dry-run, operator-approved apply, and verify with machine-readable results.
+
+## Installation
+
+```bash
+dotnet add package AnointedAutomation.ETL
+```
+
+- Target framework: `net10.0`
+- Dependencies: `AnointedAutomation.DataMapper`, `AnointedAutomation.DataQuality`, `AnointedAutomation.Matching`
+
+## What is inside
+
+| Type | Purpose |
+|---|---|
+| `MigrationPlan` | Versioned serializable plan (mappings, target schema, key fields, mode, duplicate policy, batch size). `ComputePlanHash()` gives a stable hash for resume/revalidation. |
+| `ISourceAdapter` / `ITargetAdapter` | Provider-neutral read/write contracts with schema discovery, capabilities, fingerprint, and readback. |
+| `MigrationEngine` | Runs discover/validate/dry-run/apply/verify. Dry-run performs zero target writes. |
+| `RunSummary` / `RowResult` | Machine-readable per-row outcomes: written, skipped, quarantined, ambiguous, failed, unresolved. |
+| `MigrationCheckpoint` / `ICheckpointStore` | Resume state keyed by plan hash + source fingerprint. |
+| `DataSchema` / `FieldSchema` | Explicit field types (string/integer/decimal(scale)/boolean/utc datetime/base64 binary/json). |
+
+## Example
+
+```csharp
+MigrationPlan plan = new MigrationPlan(
+    planVersion: "1.0",
+    name: "contacts-csv-to-db",
+    sourceSchemaName: "csv",
+    targetSchemaName: "contacts",
+    sourceKeyField: "id",
+    targetKeyField: "id",
+    applyMode: ApplyMode.Upsert,
+    duplicatePolicy: DuplicatePolicy.Quarantine,
+    batchSize: 500,
+    mappings: new[] { FieldMapping.Create("id", "id").Required(), FieldMapping.Create("name", "name") },
+    targetSchema: new[] { new FieldSchema("id", FieldType.String, required: true, scale: null), new FieldSchema("name", FieldType.String, required: false, scale: null) });
+
+MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+RunSummary dryRun = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: true, allowResume: false, expectedSourceFingerprint: null), ct);
+RunSummary applied = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: dryRun.SourceFingerprint), ct);
+VerificationReport verify = await engine.VerifyAsync(plan, applied.Rows, target, ct);
+```
+
+## Safety and limits
+
+- No automatic DDL, CDC, or destructive sync. No delete by default. `ApplyMode` is Insert or Upsert only.
+- Null and missing are distinct: missing required mapping yields `missing`; JSON null yields `null-required`/type failure as declared.
+- Decimal values must be JSON decimals with declared scale (no binary floating-point coercion). DateTime must be UTC (`Z`/+00:00).
+- Dry-run writes nothing. Apply checkpoints committed batches and records per-row outcomes including `Unresolved`.
+- Unknown target write outcome stops the run; resume/readback reconciles before retry. Repeated apply is idempotent by target key.
+- Altered plan or source fingerprint requires revalidation (`ExpectedSourceFingerprint` / plan hash mismatch).
+- Duplicate keys: Error/Quarantine/KeepFirst (explicit). Fuzzy ambiguity is reported, never auto-merged; comparison is blocked (not O(n²) full scan).
+- Verification reports counts/readback presence; a count match alone does not prove correctness. No universal atomic rollback; compensation is provider-specific and out of scope.
+- No secrets/PII are recorded in row messages/evidence by the engine; adapters must also avoid logging raw credentials.
+
+## Compatibility matrix (core)
+
+| Area | Supported |
+|---|---|
+| Sources/targets | Any `ISourceAdapter` / `ITargetAdapter` (in-memory fixtures in tests; file/DB/SaaS adapters are separate packages). |
+| Modes | Insert, Upsert (idempotent by key). |
+| Schema | Explicit pre-existing target schema. No DDL. |
+| Types | string, integer, decimal(scale), boolean, datetime-utc, binary(base64), json. |
+| Resume | Checkpoint by plan hash + source fingerprint; stable source id ordering. |
+| Concurrency | Caller controls execution; engine processes bounded batches sequentially. |
+
+## License
+
+MIT. See [LICENSE](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/LICENSE).
+Copyright © Anointed Automation Corporation. Stewarded by Alexander Fields.
+
+## Support This Project
+
+This library is free and open source. The best way to support the work is to shop with us:
+
+- **Christian items:** [https://store.anointed.company](https://store.anointed.company)
+- **Pets:** [https://www.animaldander.com](https://www.animaldander.com)
+- **Everything else:** [https://www.mart.club](https://www.mart.club)
+
+Found a bug or have a request? Open an issue: [https://github.com/AnointedAutomation/AnointedAutomation/issues](https://github.com/AnointedAutomation/AnointedAutomation/issues)
