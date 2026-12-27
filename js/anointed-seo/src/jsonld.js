@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Fixed: validateCore cyclomatic 13-><=10.
+
 import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
 
 const ABSOLUTE_HTTP = /^https?:\/\/\S+$/i;

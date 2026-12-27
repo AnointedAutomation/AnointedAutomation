@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Fixed: xmlFailure cyclomatic 18-><=10, cognitive 28-><=15.
+
 import { MetaHead } from "./meta.js";
 import { SeoFinding, SeoSeverity } from "./severity.js";
 import { isAbsoluteHttpUrl } from "./url.js";
