@@ -42,6 +42,30 @@ namespace AnointedAutomation.ETL
             return Task.CompletedTask;
         }
 
+        /// <summary>Appends a checkpoint delta.</summary>
+        public Task AppendAsync(MigrationCheckpoint checkpoint, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (checkpoint == null) { throw new ArgumentNullException(nameof(checkpoint)); }
+
+            lock (gate)
+            {
+                string key = Key(checkpoint.PlanHash, checkpoint.SourceFingerprint);
+                if (!checkpoints.TryGetValue(key, out MigrationCheckpoint? existing))
+                {
+                    checkpoints[key] = checkpoint;
+                    return Task.CompletedTask;
+                }
+
+                List<RowResult> merged = new List<RowResult>(existing.Rows.Count + checkpoint.Rows.Count);
+                merged.AddRange(existing.Rows);
+                merged.AddRange(checkpoint.Rows);
+                checkpoints[key] = new MigrationCheckpoint(existing.PlanHash, existing.SourceFingerprint, checkpoint.LastCommittedSourceId, merged);
+            }
+
+            return Task.CompletedTask;
+        }
+
         private static string Key(string planHash, string sourceFingerprint)
         {
             return planHash + "|" + sourceFingerprint;

@@ -20,11 +20,12 @@ namespace AnointedAutomation.ETL
     public sealed class MigrationRunOptions
     {
         /// <summary>Creates options.</summary>
-        public MigrationRunOptions(bool dryRun, bool allowResume, string? expectedSourceFingerprint)
+        public MigrationRunOptions(bool dryRun, bool allowResume, string? expectedSourceFingerprint, string? expectedPlanHash = null)
         {
             DryRun = dryRun;
             AllowResume = allowResume;
             ExpectedSourceFingerprint = expectedSourceFingerprint;
+            ExpectedPlanHash = expectedPlanHash;
         }
 
         /// <summary>Gets whether resume from checkpoint is allowed.</summary>
@@ -33,6 +34,8 @@ namespace AnointedAutomation.ETL
         public bool DryRun { get; }
         /// <summary>Gets expected source fingerprint for revalidation.</summary>
         public string? ExpectedSourceFingerprint { get; }
+        /// <summary>Gets expected plan hash for revalidation.</summary>
+        public string? ExpectedPlanHash { get; }
     }
 
     /// <summary>Provider-neutral migration engine. It never performs DDL and never deletes by default.</summary>
@@ -64,58 +67,36 @@ namespace AnointedAutomation.ETL
         }
 
         /// <summary>Runs preview/validate/dry-run or apply+verify.</summary>
-        public async Task<RunSummary> RunAsync(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target, MigrationRunOptions options, CancellationToken cancellationToken)
+        public async Task<RunSummary> RunAsync(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target, MigrationRunOptions options, CancellationToken cancellationToken, IProgress<MigrationProgress>? progress = null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ValidateRunArgs(plan, source, target, options);
             string planHash = plan.ComputePlanHash();
             string sourceFingerprint = await source.GetFingerprintAsync(cancellationToken).ConfigureAwait(false);
-            AssertFingerprint(options, sourceFingerprint);
+            AssertFingerprint(options, sourceFingerprint, planHash);
             MigrationCheckpoint? checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
-            List<SourceRecord> sourceRecords = await ReadAllAsync(source, cancellationToken).ConfigureAwait(false);
-            ValidateSourceIdentity(sourceRecords);
-            RunState state = CreateState(sourceRecords, checkpoint, planHash, sourceFingerprint);
-            RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), BuildKeyIndex(sourceRecords, plan), FindDuplicateGroups(sourceRecords, plan), sourceRecords, target, options);
-            await ProcessRangeAsync(context, state, cancellationToken).ConfigureAwait(false);
+            SourceIndex sourceIndex = await BuildSourceIndexAsync(source, plan, cancellationToken).ConfigureAwait(false);
+            RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprint);
+            Dictionary<string, List<int>> keyIndex = sourceIndex.KeyIndex;
+            Dictionary<string, List<int>> blockIndex = sourceIndex.BlockIndex;
+            List<DuplicateGroup> duplicates = sourceIndex.Duplicates;
+            RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress);
+            context.Source = source;
+            context.CheckpointStore = checkpointStore;
+            await ProcessStreamAsync(context, state, cancellationToken).ConfigureAwait(false);
             await SaveFinalCheckpointAsync(state, cancellationToken).ConfigureAwait(false);
             RunPhase phase = options.DryRun ? RunPhase.DryRun : RunPhase.Apply;
-            return BuildSummary(new RunSummaryInput(plan.Name, planHash, sourceFingerprint, phase, options.DryRun, checkpoint != null, sourceRecords.Count, state.Results));
+            return BuildSummary(new RunSummaryInput(plan.Name, planHash, sourceFingerprint, phase, options.DryRun, checkpoint != null, sourceIndex.Count, state.Results, plan.BatchSize));
         }
 
-        private static async Task<List<SourceRecord>> ReadAllAsync(ISourceAdapter source, CancellationToken cancellationToken)
-        {
-            List<SourceRecord> records = new List<SourceRecord>();
-            await foreach (SourceRecord record in source.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (record == null)
-                {
-                    throw new InvalidOperationException("Source adapter returned a null record.");
-                }
-
-                records.Add(record);
-            }
-
-            return records;
-        }
-
-        private static void ValidateSourceIdentity(List<SourceRecord> records)
-        {
-            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < records.Count; i++)
-            {
-                string id = records[i].SourceId;
-                if (!ids.Add(id))
-                {
-                    throw new InvalidOperationException("Source contains duplicate stable source id '" + id + "'.");
-                }
-            }
-        }
 
         private async Task SaveFinalCheckpointAsync(RunState state, CancellationToken cancellationToken)
         {
-            if (state.Results.Count == 0) { return; }
+            if (state.Results.Count == 0 || state.Results.Count <= state.SavedCount) { return; }
             RowResult last = state.Results[state.Results.Count - 1];
-            await checkpointStore.SaveAsync(new MigrationCheckpoint(state.PlanHash, state.SourceFingerprint, last.SourceId, state.Results), cancellationToken).ConfigureAwait(false);
+            List<RowResult> delta = state.Results.Skip(state.SavedCount).ToList();
+            await checkpointStore.AppendAsync(new MigrationCheckpoint(state.PlanHash, state.SourceFingerprint, last.SourceId, delta), cancellationToken).ConfigureAwait(false);
+            state.SavedCount = state.Results.Count;
         }
 
         private static void ValidateRunArgs(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target, MigrationRunOptions options)
@@ -194,70 +175,204 @@ namespace AnointedAutomation.ETL
             }
         }
 
-        private static Dictionary<string, List<int>> BuildKeyIndex(List<SourceRecord> records, MigrationPlan plan)
+
+        private static async Task ProcessStreamAsync(RecordProcessContext context, RunState state, CancellationToken cancellationToken)
         {
-            Dictionary<string, List<int>> index = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-            for (int i = 0; i < records.Count; i++)
-            {
-                string? key = TryReadString(records[i].Data, plan.SourceKeyField);
-                if (string.IsNullOrWhiteSpace(key))
-                {
-                    continue;
-                }
-
-                List<int>? list;
-                if (!index.TryGetValue(key, out list))
-                {
-                    list = new List<int>();
-                    index[key] = list;
-                }
-
-                list.Add(i);
-            }
-
-            return index;
-        }
-
-        private static List<DuplicateGroup> FindDuplicateGroups(List<SourceRecord> records, MigrationPlan plan)
-        {
-            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>(records.Count);
-            for (int i = 0; i < records.Count; i++)
-            {
-                Dictionary<string, string?> row = new Dictionary<string, string?>(StringComparer.Ordinal);
-                row[plan.SourceKeyField] = TryReadString(records[i].Data, plan.SourceKeyField);
-                rows.Add(row);
-            }
-
-            return DataQualityEngine.FindDuplicates(rows, new string[] { plan.SourceKeyField }).Groups.ToList();
-        }
-
-        private async Task ProcessRangeAsync(RecordProcessContext context, RunState state, CancellationToken cancellationToken)
-        {
-            bool blocked = false;
-            for (int i = state.StartIndex; i < state.SourceRecords.Count; i++)
+            bool blocked = state.InitialBlocked;
+            int rowIndex = 0;
+            await foreach (SourceRecord record in context.Source.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                SourceRecord record = state.SourceRecords[i];
-                if (state.Committed.Contains(record.SourceId)) { continue; }
-                RowResult rowResult = blocked
-                    ? new RowResult(record.SourceId, null, RowOutcome.Unresolved, "blocked-by-unresolved", "Stopped because a previous write outcome is unresolved.", null)
-                    : await ProcessRecordAsync(record, i, context, cancellationToken).ConfigureAwait(false);
-                state.Results.Add(rowResult);
-                if (rowResult.Outcome != RowOutcome.Failed)
+                ValidateStreamRecord(record, rowIndex, state, context);
+                if (state.Committed.Contains(record.SourceId))
                 {
-                    state.Committed.Add(record.SourceId);
+                    blocked = await HandleCommittedAsync(record, state, context, blocked, cancellationToken).ConfigureAwait(false);
                 }
-                await SaveCheckpointIfNeededAsync(state, context.Plan.BatchSize, record.SourceId, rowResult.Outcome, cancellationToken).ConfigureAwait(false);
-                if (rowResult.Outcome == RowOutcome.Unresolved) { blocked = true; }
+                else
+                {
+                    blocked = await HandleNewRecordAsync(record, rowIndex, state, context, blocked, cancellationToken).ConfigureAwait(false);
+                }
+
+                rowIndex++;
+                ReportProgress(context, rowIndex, state.Total);
+            }
+
+            if (rowIndex != state.Total)
+            {
+                throw new InvalidOperationException("Source changed during the run: records are missing.");
             }
         }
 
-        private async Task SaveCheckpointIfNeededAsync(RunState state, int batchSize, string sourceId, RowOutcome outcome, CancellationToken cancellationToken)
+        private static void ValidateStreamRecord(SourceRecord record, int rowIndex, RunState state, RecordProcessContext context)
         {
-            if (state.Results.Count % batchSize == 0 || outcome == RowOutcome.Unresolved || outcome == RowOutcome.Failed)
+            if (record == null)
             {
-                await checkpointStore.SaveAsync(new MigrationCheckpoint(state.PlanHash, state.SourceFingerprint, sourceId, state.Results), cancellationToken).ConfigureAwait(false);
+                throw new InvalidOperationException("Source adapter returned a null record.");
             }
+
+            if (rowIndex >= state.Total)
+            {
+                throw new InvalidOperationException("Source changed during the run: extra records appeared.");
+            }
+
+            if (!string.Equals(record.SourceId, context.SourceIndex.SourceIds[rowIndex], StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Source changed during the run: record order or identity changed.");
+            }
+        }
+
+        private static async Task<bool> HandleCommittedAsync(SourceRecord record, RunState state, RecordProcessContext context, bool blocked, CancellationToken cancellationToken)
+        {
+            RowResult? existing = state.Results.FirstOrDefault(r => string.Equals(r.SourceId, record.SourceId, StringComparison.Ordinal));
+            if (existing != null && existing.Outcome == RowOutcome.Unresolved)
+            {
+                RowResult reconciled = await ReconcileUnresolvedAsync(record, existing, context, cancellationToken).ConfigureAwait(false);
+                ReplaceResult(state, record.SourceId, reconciled);
+                return reconciled.Outcome == RowOutcome.Unresolved;
+            }
+
+            return blocked;
+        }
+
+        private static async Task<bool> HandleNewRecordAsync(SourceRecord record, int rowIndex, RunState state, RecordProcessContext context, bool blocked, CancellationToken cancellationToken)
+        {
+            RowResult rowResult;
+            if (blocked)
+            {
+                rowResult = new RowResult(record.SourceId, null, RowOutcome.Unresolved, "blocked-by-unresolved", "Stopped because a previous write outcome is unresolved.", null);
+            }
+            else
+            {
+                rowResult = await ProcessRecordAsync(record, rowIndex, context, cancellationToken).ConfigureAwait(false);
+            }
+
+            state.Results.Add(rowResult);
+            if (rowResult.Outcome != RowOutcome.Failed)
+            {
+                state.Committed.Add(record.SourceId);
+            }
+
+            await SaveCheckpointIfNeededAsync(context.CheckpointStore, state, context.Plan.BatchSize, record.SourceId, rowResult.Outcome, cancellationToken).ConfigureAwait(false);
+            if (rowResult.Outcome == RowOutcome.Unresolved)
+            {
+                return true;
+            }
+
+            return blocked;
+        }
+
+        private static void ReportProgress(RecordProcessContext context, int rowIndex, int total)
+        {
+            if (context.Progress != null)
+            {
+                context.Progress.Report(new MigrationProgress { Processed = rowIndex, Total = total });
+            }
+        }
+
+        private static async Task SaveCheckpointIfNeededAsync(ICheckpointStore checkpointStore, RunState state, int batchSize, string sourceId, RowOutcome outcome, CancellationToken cancellationToken)
+        {
+            if (!(state.Results.Count % batchSize == 0 || outcome == RowOutcome.Unresolved || outcome == RowOutcome.Failed))
+            {
+                return;
+            }
+
+            if (state.Results.Count <= state.SavedCount)
+            {
+                return;
+            }
+
+            List<RowResult> delta = state.Results.Skip(state.SavedCount).ToList();
+            await checkpointStore.AppendAsync(new MigrationCheckpoint(state.PlanHash, state.SourceFingerprint, sourceId, delta), cancellationToken).ConfigureAwait(false);
+            state.SavedCount = state.Results.Count;
+        }
+
+        private sealed class SourceIndex
+        {
+            public SourceIndex(List<string> sourceIds, List<string?> keys, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates)
+            {
+                SourceIds = sourceIds;
+                Keys = keys;
+                KeyIndex = keyIndex;
+                BlockIndex = blockIndex;
+                Duplicates = duplicates;
+            }
+
+            public Dictionary<string, List<int>> BlockIndex { get; }
+            public List<DuplicateGroup> Duplicates { get; }
+            public Dictionary<string, List<int>> KeyIndex { get; }
+            public List<string?> Keys { get; }
+            public int Count { get { return SourceIds.Count; } }
+            public List<string> SourceIds { get; }
+        }
+
+        private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, CancellationToken cancellationToken)
+        {
+            List<string> sourceIds = new List<string>();
+            List<string?> keys = new List<string?>();
+            Dictionary<string, List<int>> keyIndex = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            HashSet<string> idSet = new HashSet<string>(StringComparer.Ordinal);
+            int rowIndex = 0;
+            await foreach (SourceRecord record in source.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (record == null)
+                {
+                    throw new InvalidOperationException("Source adapter returned a null record.");
+                }
+
+                if (!idSet.Add(record.SourceId))
+                {
+                    throw new InvalidOperationException("Source contains duplicate stable source id '" + record.SourceId + "'.");
+                }
+
+                string? key = TryReadString(record.Data, plan.SourceKeyField);
+                sourceIds.Add(record.SourceId);
+                keys.Add(key);
+                if (!string.IsNullOrWhiteSpace(key))
+                {
+                    List<int>? list;
+                    if (!keyIndex.TryGetValue(key, out list))
+                    {
+                        list = new List<int>();
+                        keyIndex[key] = list;
+                    }
+
+                    list.Add(rowIndex);
+                }
+
+                rowIndex++;
+            }
+
+            Dictionary<string, List<int>> blockIndex = BuildBlockIndex(keyIndex);
+            List<IReadOnlyDictionary<string, string?>> duplicateRows = new List<IReadOnlyDictionary<string, string?>>(rowIndex);
+            for (int i = 0; i < rowIndex; i++)
+            {
+                Dictionary<string, string?> row = new Dictionary<string, string?>(StringComparer.Ordinal);
+                row[plan.SourceKeyField] = keys[i];
+                duplicateRows.Add(row);
+            }
+
+            List<DuplicateGroup> duplicates = DataQualityEngine.FindDuplicates(duplicateRows, new string[] { plan.SourceKeyField }).Groups.ToList();
+            return new SourceIndex(sourceIds, keys, keyIndex, blockIndex, duplicates);
+        }
+
+        private static Dictionary<string, List<int>> BuildBlockIndex(Dictionary<string, List<int>> keyIndex)
+        {
+            Dictionary<string, List<int>> blockIndex = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, List<int>> entry in keyIndex)
+            {
+                string block = BlockingKey(entry.Key);
+                List<int>? list;
+                if (!blockIndex.TryGetValue(block, out list))
+                {
+                    list = new List<int>();
+                    blockIndex[block] = list;
+                }
+
+                list.AddRange(entry.Value);
+            }
+
+            return blockIndex;
         }
 
         private static async Task<RowResult> ProcessRecordAsync(SourceRecord record, int rowIndex, RecordProcessContext context, CancellationToken cancellationToken)
@@ -271,7 +386,7 @@ namespace AnointedAutomation.ETL
             RowResult? duplicateResult = EvaluateDuplicate(record, rowIndex, context.Plan, context.KeyIndex);
             if (duplicateResult != null) { return duplicateResult; }
 
-            RowResult? ambiguityResult = EvaluateAmbiguity(record, rowIndex, context.Plan, context.AllRecords, context.KeyIndex);
+            RowResult? ambiguityResult = EvaluateAmbiguity(record, rowIndex, context.Plan, context.SourceIndex);
             if (ambiguityResult != null) { return ambiguityResult; }
 
             MapResult mapped = RecordMapper.Map(context.DataMap, record.Data);
@@ -301,26 +416,32 @@ namespace AnointedAutomation.ETL
             return await ApplyAsync(record.SourceId, targetKey, mapped.Target, context.Plan, context.Target, cancellationToken).ConfigureAwait(false);
         }
 
-        private static RunState CreateState(List<SourceRecord> sourceRecords, MigrationCheckpoint? checkpoint, string planHash, string sourceFingerprint)
+        private static RunState CreateState(SourceIndex sourceIndex, MigrationCheckpoint? checkpoint, string planHash, string sourceFingerprint)
         {
             List<RowResult> results = new List<RowResult>();
             HashSet<string> committed = new HashSet<string>(StringComparer.Ordinal);
+            bool initialBlocked = false;
             if (checkpoint != null)
             {
                 for (int i = 0; i < checkpoint.Rows.Count; i++)
                 {
                     RowResult row = checkpoint.Rows[i];
-                    if (row.Outcome == RowOutcome.Failed || row.Outcome == RowOutcome.Unresolved)
+                    if (row.Outcome == RowOutcome.Failed)
                     {
                         continue;
                     }
 
                     results.Add(row);
                     committed.Add(row.SourceId);
+                    if (row.Outcome == RowOutcome.Unresolved)
+                    {
+                        initialBlocked = true;
+                    }
                 }
             }
 
-            return new RunState(sourceRecords, 0, committed, results, planHash, sourceFingerprint);
+            int savedCount = checkpoint == null ? 0 : checkpoint.Rows.Count;
+            return new RunState(sourceIndex.Count, committed, results, planHash, sourceFingerprint, initialBlocked, savedCount);
         }
 
         private static RowResult? EvaluateDuplicate(SourceRecord record, int rowIndex, MigrationPlan plan, Dictionary<string, List<int>> keyIndex)
@@ -355,38 +476,42 @@ namespace AnointedAutomation.ETL
             return null;
         }
 
-        private static RowResult? EvaluateAmbiguity(SourceRecord record, int rowIndex, MigrationPlan plan, List<SourceRecord> allRecords, Dictionary<string, List<int>> keyIndex)
+        private static RowResult? EvaluateAmbiguity(SourceRecord record, int rowIndex, MigrationPlan plan, SourceIndex sourceIndex)
         {
             string? sourceKey = TryReadString(record.Data, plan.SourceKeyField);
             if (string.IsNullOrWhiteSpace(sourceKey)) { return null; }
-            List<SourceRecord> candidates = CollectBlockedCandidates(rowIndex, allRecords, keyIndex, sourceKey);
+            List<SourceRecord> candidates = CollectBlockedCandidates(rowIndex, sourceIndex, sourceKey, plan);
             if (candidates.Count == 0) { return null; }
             MatchScorer<SourceRecord> scorer = new MatchScorer<SourceRecord>(new MatchField<SourceRecord>[] { new MatchField<SourceRecord>(plan.SourceKeyField, 1.0d, r => TryReadString(r.Data, plan.SourceKeyField)) }, r => r.SourceId, 0.92d, 0.03d, true);
             MatchResult<SourceRecord> match = scorer.Rank(record, candidates);
             return match.IsAmbiguous ? new RowResult(record.SourceId, sourceKey, RowOutcome.Ambiguous, "ambiguous-match", "Potential fuzzy duplicate requires review.", Evidence("key", sourceKey)) : null;
         }
 
-        private static List<SourceRecord> CollectBlockedCandidates(int rowIndex, List<SourceRecord> allRecords, Dictionary<string, List<int>> keyIndex, string sourceKey)
+        private static List<SourceRecord> CollectBlockedCandidates(int rowIndex, SourceIndex sourceIndex, string sourceKey, MigrationPlan plan)
         {
             string block = BlockingKey(sourceKey);
             List<SourceRecord> candidates = new List<SourceRecord>();
-            foreach (KeyValuePair<string, List<int>> entry in keyIndex)
+            if (!sourceIndex.BlockIndex.TryGetValue(block, out List<int>? indexes))
             {
-                if (!string.Equals(BlockingKey(entry.Key), block, StringComparison.Ordinal)) { continue; }
-                AddCandidates(entry.Value, rowIndex, allRecords, candidates);
-                if (candidates.Count >= 25) { break; }
+                return candidates;
             }
 
-            return candidates;
-        }
-
-        private static void AddCandidates(List<int> indexes, int rowIndex, List<SourceRecord> allRecords, List<SourceRecord> candidates)
-        {
             for (int c = 0; c < indexes.Count && candidates.Count < 25; c++)
             {
                 int idx = indexes[c];
-                if (idx != rowIndex) { candidates.Add(allRecords[idx]); }
+                if (idx == rowIndex) { continue; }
+                string candidateId = sourceIndex.SourceIds[idx];
+                string? candidateKey = sourceIndex.Keys[idx];
+                JsonObject data = new JsonObject();
+                if (!string.IsNullOrWhiteSpace(candidateKey))
+                {
+                    data[plan.SourceKeyField] = candidateKey;
+                }
+
+                candidates.Add(new SourceRecord(candidateId, data));
             }
+
+            return candidates;
         }
 
         private static string BlockingKey(string value)
@@ -400,23 +525,86 @@ namespace AnointedAutomation.ETL
             return normalized;
         }
 
+        private static async Task<RowResult> ReconcileUnresolvedAsync(SourceRecord record, RowResult existing, RecordProcessContext context, CancellationToken cancellationToken)
+        {
+            if (!context.Target.Capabilities.CanReadBack || string.IsNullOrWhiteSpace(existing.TargetKey))
+            {
+                return existing;
+            }
+
+            string? sourceKey = TryReadString(record.Data, context.Plan.SourceKeyField);
+            if (string.IsNullOrWhiteSpace(sourceKey))
+            {
+                return existing;
+            }
+
+            MapResult mapped = RecordMapper.Map(context.DataMap, record.Data);
+            if (!mapped.Success || mapped.Target == null)
+            {
+                return existing;
+            }
+
+            JsonObject? found = await context.Target.FindByKeyAsync(existing.TargetKey, cancellationToken).ConfigureAwait(false);
+            if (found != null && JsonNode.DeepEquals(found, mapped.Target))
+            {
+                return new RowResult(record.SourceId, existing.TargetKey, RowOutcome.Written, "reconciled-after-unknown", "Write outcome was unknown but readback confirmed the expected row.", null);
+            }
+
+            return existing;
+        }
+
+        private static void ReplaceResult(RunState state, string sourceId, RowResult replacement)
+        {
+            for (int i = 0; i < state.Results.Count; i++)
+            {
+                if (string.Equals(state.Results[i].SourceId, sourceId, StringComparison.Ordinal))
+                {
+                    state.Results[i] = replacement;
+                    return;
+                }
+            }
+
+            state.Results.Add(replacement);
+        }
+
         private static async Task<RowResult> ApplyAsync(string sourceId, string targetKey, JsonObject row, MigrationPlan plan, ITargetAdapter target, CancellationToken cancellationToken)
         {
-            JsonObject? existing = await target.FindByKeyAsync(targetKey, cancellationToken).ConfigureAwait(false);
-            if (existing != null)
+            if (target.Capabilities.CanReadBack)
             {
-                if (JsonNode.DeepEquals(existing, row))
+                JsonObject? existing = await target.FindByKeyAsync(targetKey, cancellationToken).ConfigureAwait(false);
+                RowResult? existingResult = EvaluateExistingRow(existing, sourceId, targetKey, row, plan);
+                if (existingResult != null)
                 {
-                    return new RowResult(sourceId, targetKey, RowOutcome.Skipped, "already-applied", "Target already contains an equivalent row for the key.", null);
-                }
-
-                if (plan.ApplyMode == ApplyMode.Insert)
-                {
-                    return new RowResult(sourceId, targetKey, RowOutcome.Failed, "target-key-exists", "Target key already exists and mode is Insert.", Evidence("targetKey", targetKey));
+                    return existingResult;
                 }
             }
 
             WriteReceipt receipt = await target.WriteAsync(targetKey, row, plan.ApplyMode, cancellationToken).ConfigureAwait(false);
+            return await EvaluateWriteReceiptAsync(receipt, sourceId, targetKey, row, target, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static RowResult? EvaluateExistingRow(JsonObject? existing, string sourceId, string targetKey, JsonObject row, MigrationPlan plan)
+        {
+            if (existing == null)
+            {
+                return null;
+            }
+
+            if (JsonNode.DeepEquals(existing, row))
+            {
+                return new RowResult(sourceId, targetKey, RowOutcome.Skipped, "already-applied", "Target already contains an equivalent row for the key.", null);
+            }
+
+            if (plan.ApplyMode == ApplyMode.Insert)
+            {
+                return new RowResult(sourceId, targetKey, RowOutcome.Failed, "target-key-exists", "Target key already exists and mode is Insert.", Evidence("targetKey", targetKey));
+            }
+
+            return null;
+        }
+
+        private static async Task<RowResult> EvaluateWriteReceiptAsync(WriteReceipt receipt, string sourceId, string targetKey, JsonObject row, ITargetAdapter target, CancellationToken cancellationToken)
+        {
             if (receipt.Status == WriteStatus.Applied)
             {
                 return new RowResult(sourceId, targetKey, RowOutcome.Written, "written", receipt.Message, null);
@@ -432,7 +620,12 @@ namespace AnointedAutomation.ETL
                 return new RowResult(sourceId, targetKey, RowOutcome.Failed, "target-write-failed", receipt.Message, null);
             }
 
-            JsonObject? after = target.Capabilities.CanReadBack ? await target.FindByKeyAsync(targetKey, cancellationToken).ConfigureAwait(false) : null;
+            if (!target.Capabilities.CanReadBack)
+            {
+                return new RowResult(sourceId, targetKey, RowOutcome.Unresolved, "unknown-write-outcome", "Target write outcome is unknown; reconcile before retry.", Evidence("targetKey", targetKey));
+            }
+
+            JsonObject? after = await target.FindByKeyAsync(targetKey, cancellationToken).ConfigureAwait(false);
             if (after != null && JsonNode.DeepEquals(after, row))
             {
                 return new RowResult(sourceId, targetKey, RowOutcome.Written, "reconciled-after-unknown", "Write outcome was unknown but readback confirmed the expected row.", null);
@@ -566,17 +759,35 @@ namespace AnointedAutomation.ETL
             return Convert.TryFromBase64String(text, buffer, out int _) ? null : "invalid-base64";
         }
 
-        private static void AssertFingerprint(MigrationRunOptions options, string sourceFingerprint)
+        private static void AssertFingerprint(MigrationRunOptions options, string sourceFingerprint, string planHash)
         {
             if (!string.IsNullOrWhiteSpace(options.ExpectedSourceFingerprint) && !string.Equals(options.ExpectedSourceFingerprint, sourceFingerprint, StringComparison.Ordinal))
             {
                 throw new InvalidOperationException("Source fingerprint does not match the expected fingerprint. Revalidation is required.");
             }
+
+            if (!string.IsNullOrWhiteSpace(options.ExpectedPlanHash) && !string.Equals(options.ExpectedPlanHash, planHash, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Plan hash does not match the expected plan hash. Revalidation is required.");
+            }
+
+            if (!options.DryRun)
+            {
+                if (string.IsNullOrWhiteSpace(options.ExpectedSourceFingerprint))
+                {
+                    throw new InvalidOperationException("An expected source fingerprint is required for apply runs.");
+                }
+
+                if (string.IsNullOrWhiteSpace(options.ExpectedPlanHash))
+                {
+                    throw new InvalidOperationException("An expected plan hash is required for apply runs.");
+                }
+            }
         }
 
         private static RunSummary BuildSummary(RunSummaryInput input)
         {
-            RunSummarySpec spec = new RunSummarySpec { PlanName = input.PlanName, PlanHash = input.PlanHash, SourceFingerprint = input.SourceFingerprint, Phase = input.Phase, DryRun = input.DryRun, Resumed = input.Resumed, Total = input.Total, Rows = input.Rows };
+            RunSummarySpec spec = new RunSummarySpec { PlanName = input.PlanName, PlanHash = input.PlanHash, SourceFingerprint = input.SourceFingerprint, Phase = input.Phase, DryRun = input.DryRun, Resumed = input.Resumed, Total = input.Total, Rows = input.Rows, MaxBufferedSourceRecords = input.MaxBufferedSourceRecords };
             for (int i = 0; i < input.Rows.Count; i++) { AddOutcome(spec, input.Rows[i].Outcome); }
             return new RunSummary(spec);
         }
@@ -681,49 +892,57 @@ namespace AnointedAutomation.ETL
         }
         private sealed class RecordProcessContext
         {
-            public RecordProcessContext(MigrationPlan plan, DataMap dataMap, Dictionary<string, List<int>> keyIndex, List<DuplicateGroup> duplicates, List<SourceRecord> allRecords, ITargetAdapter target, MigrationRunOptions options)
+            public RecordProcessContext(MigrationPlan plan, DataMap dataMap, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates, SourceIndex sourceIndex, ITargetAdapter target, MigrationRunOptions options, IProgress<MigrationProgress>? progress)
             {
                 Plan = plan;
                 DataMap = dataMap;
                 KeyIndex = keyIndex;
+                BlockIndex = blockIndex;
                 Duplicates = duplicates;
-                AllRecords = allRecords;
+                SourceIndex = sourceIndex;
                 Target = target;
                 Options = options;
+                Progress = progress;
             }
 
-            public List<SourceRecord> AllRecords { get; }
+            public Dictionary<string, List<int>> BlockIndex { get; }
             public DataMap DataMap { get; }
             public List<DuplicateGroup> Duplicates { get; }
             public Dictionary<string, List<int>> KeyIndex { get; }
             public MigrationRunOptions Options { get; }
             public MigrationPlan Plan { get; }
+            public IProgress<MigrationProgress>? Progress { get; }
+            public ICheckpointStore CheckpointStore { get; set; } = default!;
+            public ISourceAdapter Source { get; set; } = default!;
+            public SourceIndex SourceIndex { get; }
             public ITargetAdapter Target { get; }
         }
 
         private sealed class RunState
         {
-            public RunState(List<SourceRecord> sourceRecords, int startIndex, HashSet<string> committed, List<RowResult> results, string planHash, string sourceFingerprint)
+            public RunState(int total, HashSet<string> committed, List<RowResult> results, string planHash, string sourceFingerprint, bool initialBlocked, int savedCount)
             {
-                SourceRecords = sourceRecords;
-                StartIndex = startIndex;
+                Total = total;
                 Committed = committed;
                 Results = results;
                 PlanHash = planHash;
                 SourceFingerprint = sourceFingerprint;
+                InitialBlocked = initialBlocked;
+                SavedCount = savedCount;
             }
 
             public HashSet<string> Committed { get; }
+            public bool InitialBlocked { get; }
             public string PlanHash { get; }
+            public int SavedCount { get; set; }
             public List<RowResult> Results { get; }
             public string SourceFingerprint { get; }
-            public List<SourceRecord> SourceRecords { get; }
-            public int StartIndex { get; }
+            public int Total { get; }
         }
 
         private sealed class RunSummaryInput
         {
-            public RunSummaryInput(string planName, string planHash, string sourceFingerprint, RunPhase phase, bool dryRun, bool resumed, int total, List<RowResult> rows)
+            public RunSummaryInput(string planName, string planHash, string sourceFingerprint, RunPhase phase, bool dryRun, bool resumed, int total, List<RowResult> rows, int maxBufferedSourceRecords)
             {
                 PlanName = planName;
                 PlanHash = planHash;
@@ -733,6 +952,7 @@ namespace AnointedAutomation.ETL
                 Resumed = resumed;
                 Total = total;
                 Rows = rows;
+                MaxBufferedSourceRecords = maxBufferedSourceRecords;
             }
 
             public bool DryRun { get; }
@@ -740,6 +960,7 @@ namespace AnointedAutomation.ETL
             public string PlanHash { get; }
             public string PlanName { get; }
             public bool Resumed { get; }
+            public int MaxBufferedSourceRecords { get; }
             public List<RowResult> Rows { get; }
             public string SourceFingerprint { get; }
             public int Total { get; }
@@ -782,6 +1003,15 @@ namespace AnointedAutomation.ETL
         public string TargetName { get; }
         /// <summary>Gets target schema.</summary>
         public DataSchema TargetSchema { get; }
+    }
+
+    /// <summary>Progress report for a migration run.</summary>
+    public sealed class MigrationProgress
+    {
+        /// <summary>Gets or sets processed row count.</summary>
+        public int Processed { get; set; }
+        /// <summary>Gets or sets total row count.</summary>
+        public int Total { get; set; }
     }
 
     /// <summary>Verification report.</summary>

@@ -117,5 +117,11 @@ namespace AnointedAutomation.ETL
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>Task.</returns>
         Task SaveAsync(MigrationCheckpoint checkpoint, CancellationToken cancellationToken);
+
+        /// <summary>Appends a checkpoint delta for a batch.</summary>
+        /// <param name="checkpoint">Checkpoint delta.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        Task AppendAsync(MigrationCheckpoint checkpoint, CancellationToken cancellationToken);
     }
 }

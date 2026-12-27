@@ -65,6 +65,7 @@ namespace AnointedAutomation.ETL
             Rows = CopyRows(spec.Rows);
             Skipped = spec.Skipped;
             SourceFingerprint = spec.SourceFingerprint;
+            MaxBufferedSourceRecords = spec.MaxBufferedSourceRecords;
             Total = spec.Total;
             Unresolved = spec.Unresolved;
             Written = spec.Written;
@@ -92,6 +93,8 @@ namespace AnointedAutomation.ETL
         [JsonPropertyOrder(8)] public int Skipped { get; }
         /// <summary>Gets source fingerprint.</summary>
         [JsonPropertyOrder(2)] public string SourceFingerprint { get; }
+        /// <summary>Gets maximum buffered source records.</summary>
+        [JsonPropertyOrder(14)] public int MaxBufferedSourceRecords { get; }
         /// <summary>Gets total rows.</summary>
         [JsonPropertyOrder(6)] public int Total { get; }
         /// <summary>Gets unresolved count.</summary>
@@ -152,6 +155,8 @@ namespace AnointedAutomation.ETL
         public int Skipped { get; set; }
         /// <summary>Gets or sets source fingerprint.</summary>
         public string SourceFingerprint { get; set; } = string.Empty;
+        /// <summary>Gets or sets max buffered source records.</summary>
+        public int MaxBufferedSourceRecords { get; set; }
         /// <summary>Gets or sets total.</summary>
         public int Total { get; set; }
         /// <summary>Gets or sets unresolved.</summary>

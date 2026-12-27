@@ -62,7 +62,7 @@ namespace AnointedAutomation.ETL.Tests
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Quarantine, ApplyMode.Upsert, 10);
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
-            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
+            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:3", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
 
             Assert.Equal(3, summary.Total);
             Assert.Equal(summary.Total, summary.Written + summary.Skipped + summary.Quarantined + summary.Ambiguous + summary.Failed + summary.Unresolved);
@@ -86,17 +86,17 @@ namespace AnointedAutomation.ETL.Tests
             MigrationEngine engine = new MigrationEngine(store);
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 2);
 
-            RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: null), CancellationToken.None);
+            RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: "fp:5", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
             Assert.Equal(1, first.Failed);
             Assert.Equal(4, first.Written);
 
             target.FailOnWriteCount = -1;
-            RunSummary resumed = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: first.SourceFingerprint), CancellationToken.None);
+            RunSummary resumed = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: first.SourceFingerprint, expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
             Assert.True(resumed.Resumed);
             Assert.Equal(5, target.Stored.Count);
             Assert.True(resumed.Rows.Where(r => r.Outcome == RowOutcome.Written || r.Outcome == RowOutcome.Skipped).Select(r => r.SourceId).Distinct(StringComparer.Ordinal).Count() >= 4);
 
-            RunSummary repeated = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: first.SourceFingerprint), CancellationToken.None);
+            RunSummary repeated = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: first.SourceFingerprint, expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
             Assert.Equal(5, target.Stored.Count);
             Assert.DoesNotContain(repeated.Rows, r => r.Outcome == RowOutcome.Unresolved);
             Assert.Equal(5, repeated.Rows.Where(r => r.Outcome == RowOutcome.Written || r.Outcome == RowOutcome.Skipped).Select(r => r.SourceId).Distinct(StringComparer.Ordinal).Count());
@@ -130,7 +130,7 @@ namespace AnointedAutomation.ETL.Tests
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
 
-            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
+            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:1", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
 
             Assert.Equal(1, summary.Written);
             Assert.Equal(0, summary.Unresolved);
@@ -153,7 +153,7 @@ namespace AnointedAutomation.ETL.Tests
             MigrationEngine engine = new MigrationEngine(store);
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
 
-            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: null), CancellationToken.None);
+            RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: "fp:2", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
 
             Assert.Equal(2, summary.Unresolved);
             Assert.Equal(2, summary.Total);
@@ -177,8 +177,8 @@ namespace AnointedAutomation.ETL.Tests
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 500);
 
-            RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
-            RunSummary second = await engine.RunAsync(plan, source, new FakeTarget(), new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
+            RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:30000", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
+            RunSummary second = await engine.RunAsync(plan, source, new FakeTarget(), new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:30000", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
 
             Assert.Equal(30000, first.Total);
             Assert.Equal(30000, first.Written);
@@ -196,7 +196,7 @@ namespace AnointedAutomation.ETL.Tests
 
             FakeTarget badDecimal = new FakeTarget();
             List<SourceRecord> badRows = new List<SourceRecord> { new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"name\":\"N\",\"amount\":1.234,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()) };
-            RunSummary bad = await engine.RunAsync(plan, new FakeSource(badRows), badDecimal, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
+            RunSummary bad = await engine.RunAsync(plan, new FakeSource(badRows), badDecimal, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:1", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
             Assert.Equal(RowOutcome.Failed, bad.Rows[0].Outcome);
 
             using (CancellationTokenSource cts = new CancellationTokenSource())

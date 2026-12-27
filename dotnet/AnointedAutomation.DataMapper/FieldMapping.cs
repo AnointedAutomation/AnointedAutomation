@@ -16,11 +16,13 @@ namespace AnointedAutomation.DataMapper
         private readonly string _sourcePath;
         private readonly string _targetPath;
 
-        private FieldMapping(string sourcePath, string targetPath, bool required, JsonNode? defaultValue, IValueConverter? converter)
+        /// <summary>Creates a field mapping.</summary>
+        [System.Text.Json.Serialization.JsonConstructor]
+        public FieldMapping(string sourcePath, string targetPath, bool isRequired, JsonNode? defaultValue, IValueConverter? converter)
         {
             _sourcePath = sourcePath;
             _targetPath = targetPath;
-            _required = required;
+            _required = isRequired;
             _defaultValue = defaultValue;
             _converter = converter;
         }
