@@ -56,6 +56,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
     /// <summary>
     /// Unit tests for the GenericRepository class.
     /// </summary>
+    [Collection("MySqlHelperLogs")]
     public class GenericRepositoryTests
     {
 
@@ -351,6 +352,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
     /// <summary>
     /// Unit tests for the MySqlHelperFactory class.
     /// </summary>
+    [Collection("MySqlHelperLogs")]
     public class MySqlHelperFactoryTests
     {
 
@@ -418,6 +420,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
     /// <summary>
     /// Unit tests for the ConnectionStringBuilder.
     /// </summary>
+    [Collection("MySqlHelperLogs")]
     public class ConnectionStringBuilderTests
     {
         [Fact]
@@ -702,6 +705,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
     /// <summary>
     /// Unit tests for the DynamicDbContext class.
     /// </summary>
+    [Collection("MySqlHelperLogs")]
     public class DynamicDbContextTests
     {
         [Fact]
@@ -770,6 +774,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
     /// <summary>
     /// Unit tests for MySqlHelper async CRUD operations.
     /// </summary>
+    [Collection("MySqlHelperLogs")]
     public class MySqlHelperAsyncCrudTests
     {
         [Fact]
@@ -1191,6 +1196,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
     /// <summary>
     /// Additional unit tests for MySqlHelperFactory class.
     /// </summary>
+    [Collection("MySqlHelperLogs")]
     public class MySqlHelperFactoryAdditionalTests
     {
 
@@ -1383,6 +1389,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
     /// <summary>
     /// Additional edge case tests for ConnectionStringBuilder.
     /// </summary>
+    [Collection("MySqlHelperLogs")]
     public class ConnectionStringBuilderEdgeCaseTests
     {
 
@@ -1734,6 +1741,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
     /// <summary>
     /// Tests for MySqlHelper properties edge cases.
     /// </summary>
+    [Collection("MySqlHelperLogs")]
     public class MySqlHelperPropertiesEdgeCaseTests
     {
 
@@ -1829,6 +1837,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
     }
 
     /// <summary>2026-10-28 logging audit: connection failures name the target, never the credentials.</summary>
+    [Collection("MySqlHelperLogs")]
     public class MySqlDescribeTargetTests
     {
 
