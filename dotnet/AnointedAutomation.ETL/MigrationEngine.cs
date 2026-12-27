@@ -262,8 +262,20 @@ namespace AnointedAutomation.ETL
                 rowResult = await ProcessRecordAsync(record, rowIndex, context, cancellationToken).ConfigureAwait(false);
             }
 
-            state.ResultIndex[rowResult.SourceId] = state.Results.Count;
-            state.Results.Add(rowResult);
+            if (state.ResultIndex.TryGetValue(rowResult.SourceId, out int existingIndex))
+            {
+                state.Results[existingIndex] = rowResult;
+                if (existingIndex < state.SavedCount)
+                {
+                    state.DirtyIndices.Add(existingIndex);
+                }
+            }
+            else
+            {
+                state.ResultIndex[rowResult.SourceId] = state.Results.Count;
+                state.Results.Add(rowResult);
+            }
+
             if (rowResult.Outcome != RowOutcome.Failed)
             {
                 state.Committed.Add(record.SourceId);
@@ -324,7 +336,7 @@ namespace AnointedAutomation.ETL
             List<RowResult> delta = new List<RowResult>();
             foreach (int dirty in state.DirtyIndices)
             {
-                if (dirty >= 0 && dirty < state.Results.Count)
+                if (dirty >= 0 && dirty < state.Results.Count && dirty < state.SavedCount)
                 {
                     delta.Add(state.Results[dirty]);
                 }
@@ -479,14 +491,13 @@ namespace AnointedAutomation.ETL
                 for (int i = 0; i < checkpoint.Rows.Count; i++)
                 {
                     RowResult row = checkpoint.Rows[i];
-                    if (row.Outcome == RowOutcome.Failed)
-                    {
-                        continue;
-                    }
-
                     resultIndex[row.SourceId] = results.Count;
                     results.Add(row);
-                    committed.Add(row.SourceId);
+                    if (row.Outcome != RowOutcome.Failed)
+                    {
+                        committed.Add(row.SourceId);
+                    }
+
                     if (row.Outcome == RowOutcome.Unresolved)
                     {
                         initialBlocked = true;
