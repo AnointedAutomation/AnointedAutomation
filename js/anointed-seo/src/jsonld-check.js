@@ -1,5 +1,48 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function hasJsonLdType(item) {
+  return "@type" in item || "@graph" in item;
+}
+
+function hasJsonLdContext(item) {
+  return "@context" in item || "@graph" in item;
+}
+
+function isJsonLdArrayItem(item) {
+  if (!isPlainObject(item)) {
+    return { valid: false, hasContext: false };
+  }
+  if (!hasJsonLdType(item)) {
+    return { valid: false, hasContext: false };
+  }
+  return { valid: true, hasContext: hasJsonLdContext(item) };
+}
+
+function isJsonLdArray(root) {
+  if (root.length === 0) {
+    return false;
+  }
+  let context = false;
+  for (const item of root) {
+    const result = isJsonLdArrayItem(item);
+    if (!result.valid) {
+      return false;
+    }
+    if (result.hasContext) {
+      context = true;
+    }
+  }
+  return context;
+}
+
+function isJsonLdObject(root) {
+  return isPlainObject(root) && hasJsonLdContext(root) && hasJsonLdType(root);
+}
+
 /**
  * Whether one parsed JSON-LD block is an object with a context and type, or an array of typed objects sharing a
  * context. A top-level array is valid JSON-LD and is common on landing pages.
@@ -9,27 +52,7 @@
  */
 export function isJsonLdBlock(root) {
   if (Array.isArray(root)) {
-    if (root.length === 0) {
-      return false;
-    }
-    let context = false;
-    for (const item of root) {
-      if (item === null || typeof item !== "object" || Array.isArray(item)) {
-        return false;
-      }
-      if (!("@type" in item) && !("@graph" in item)) {
-        return false;
-      }
-      if ("@context" in item || "@graph" in item) {
-        context = true;
-      }
-    }
-    return context;
+    return isJsonLdArray(root);
   }
-  return (
-    root !== null
-    && typeof root === "object"
-    && ("@context" in root || "@graph" in root)
-    && ("@type" in root || "@graph" in root)
-  );
+  return isJsonLdObject(root);
 }
