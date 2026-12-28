@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -321,7 +322,7 @@ namespace AnointedAutomation.ETL
             List<FieldCounter> counters = new List<FieldCounter>(sampledObject.Fields.Count);
             for (int f = 0; f < sampledObject.Fields.Count; f++)
             {
-                counters.Add(new FieldCounter(sampledObject.Name + "." + sampledObject.Fields[f].Name, sampledObject.Fields[f]));
+                counters.Add(new FieldCounter(sampledObject.Name + "." + sampledObject.Fields[f].Name, sampledObject.Fields[f], sampledObject.IdentifierCaseInsensitive));
             }
 
             int sampled = 0;
@@ -346,6 +347,7 @@ namespace AnointedAutomation.ETL
 
         private sealed class FieldCounter
         {
+            private readonly StringComparison nameComparison;
             private readonly FieldProfile field;
             private readonly string path;
             private readonly string[] segments;
@@ -359,19 +361,20 @@ namespace AnointedAutomation.ETL
             private long observed;
             private long text;
 
-            internal FieldCounter(string path, FieldProfile field)
+            internal FieldCounter(string path, FieldProfile field, bool objectCaseInsensitive)
             {
                 this.field = field;
+                nameComparison = objectCaseInsensitive || field.IdentifierCaseInsensitive ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
                 this.path = path;
                 segments = new[] { field.Name };
             }
 
             internal void Count(JsonObject data)
             {
-                JsonNode? value = ReadPath(data, segments);
+                JsonNode? value = ReadPath(data, segments, nameComparison);
                 if (value == null)
                 {
-                    if (HasPath(data, segments)) { nullCount++; }
+                    if (HasPath(data, segments, nameComparison)) { nullCount++; }
                     else { missing++; }
                     return;
                 }
@@ -386,39 +389,57 @@ namespace AnointedAutomation.ETL
                 return new FieldSample(path, missing, nullCount, empty, observed, new FieldValueKindCounts(field.Type, field.IsArray, text, number, boolean, array, objects));
             }
 
-            private static JsonNode? ReadPath(JsonObject data, string[] segments)
+            private static JsonNode? ReadPath(JsonObject data, string[] segments, StringComparison nameComparison)
             {
                 JsonNode? current = data;
                 for (int i = 0; i < segments.Length; i++)
                 {
                     JsonObject? obj = current as JsonObject;
                     if (obj == null) { return null; }
-                    current = obj[segments[i]];
+                    if (!TryFindProperty(obj, segments[i], nameComparison, out current)) { return null; }
                     if (current == null) { return null; }
                 }
 
                 return current;
             }
 
-            private static bool HasPath(JsonObject data, string[] segments)
+            private static bool HasPath(JsonObject data, string[] segments, StringComparison nameComparison)
             {
                 JsonNode? current = data;
                 for (int i = 0; i < segments.Length; i++)
                 {
                     JsonObject? obj = current as JsonObject;
                     if (obj == null) { return false; }
-                    if (!obj.ContainsKey(segments[i])) { return false; }
-                    current = obj[segments[i]];
+                    if (!TryFindProperty(obj, segments[i], nameComparison, out current)) { return false; }
                 }
 
                 return true;
             }
 
+            /// <summary>Finds a property by name under the profile's case rule. An exact-case match wins over a case-folded one.</summary>
+            private static bool TryFindProperty(JsonObject obj, string name, StringComparison nameComparison, out JsonNode? value)
+            {
+                if (obj.TryGetPropertyValue(name, out value)) { return true; }
+                if (nameComparison == StringComparison.Ordinal) { return false; }
+                KeyValuePair<string, JsonNode?>[] matches = obj.Where(candidate => string.Equals(candidate.Key, name, nameComparison)).Take(1).ToArray();
+                if (matches.Length == 0)
+                {
+                    value = null;
+                    return false;
+                }
+
+                value = matches[0].Value;
+                return true;
+            }
+
             private static bool IsEmpty(JsonNode value)
             {
-                if (value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string? text)) { return text.Length == 0; }
-                if (value is JsonArray array) { return array.Count == 0; }
-                if (value is JsonObject obj) { return obj.Count == 0; }
+                JsonValue? jsonValue = value as JsonValue;
+                if (jsonValue != null && jsonValue.TryGetValue<string>(out string? text)) { return text.Length == 0; }
+                JsonArray? array = value as JsonArray;
+                if (array != null) { return array.Count == 0; }
+                JsonObject? obj = value as JsonObject;
+                if (obj != null) { return obj.Count == 0; }
                 return false;
             }
 

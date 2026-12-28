@@ -200,6 +200,37 @@ namespace AnointedAutomation.ETL.Tests
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SchemaSampler.SampleAsync(new FakeSource(new List<SourceRecord>()), profile, "docs", 0, CancellationToken.None));
         }
 
+        /// <summary>Proves sampling reads names under the profile's case rule: 'email' counts for a declared 'Email' only when the object is case-insensitive.</summary>
+        [Theory]
+        [InlineData(true, 0, 1)]
+        [InlineData(false, 1, 0)]
+        public async Task Sample_FollowsIdentifierCaseRule(bool caseInsensitive, long expectedMissing, long expectedObserved)
+        {
+            List<SourceRecord> rows = new List<SourceRecord>
+            {
+                new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"email\":\"x\",\"phone\":null}")!.AsObject())
+            };
+            SchemaProfile profile = new SchemaProfile("src", "fake", new ProviderCapabilities(true, false, false, false, false), new[]
+            {
+                new SchemaObjectProfile(new SchemaObjectProfileSpec
+                {
+                    Fields = new[] { Field("id", FieldType.String, false, null, null), Field("Email", FieldType.String, true, null, null), Field("Phone", FieldType.String, true, null, null) },
+                    IdentifierCaseInsensitive = caseInsensitive,
+                    Kind = SchemaObjectKind.Collection,
+                    KeyFields = new[] { "id" },
+                    Name = "docs",
+                    ProviderMetadata = new Dictionary<string, string>(StringComparer.Ordinal)
+                })
+            });
+
+            SchemaSample sample = await SchemaSampler.SampleAsync(new FakeSource(rows), profile, "docs", 10, CancellationToken.None);
+
+            Assert.Equal(expectedMissing, sample.Fields[1].Missing);
+            Assert.Equal(expectedObserved, sample.Fields[1].Observed);
+            Assert.Equal(expectedMissing, sample.Fields[2].Missing);
+            Assert.Equal(expectedObserved, sample.Fields[2].NullCount);
+        }
+
         private static FieldProfile Field(string name, FieldType type, bool nullable, int? scale, int? precision)
         {
             return Field(name, type, nullable, scale, precision, type.ToString());

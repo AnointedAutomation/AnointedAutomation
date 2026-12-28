@@ -52,6 +52,25 @@ namespace AnointedAutomation.Conscience.Cli
 
         private const string UnknownOptionPrefix = "Unknown option '";
 
+        /// <summary>The failure types a command reports with the error exit code; any other exception propagates.</summary>
+        private static readonly Type[] ReportedFailures = new[]
+        {
+            typeof(InvalidOperationException),
+            typeof(ArgumentException),
+            typeof(JsonException),
+            typeof(IOException),
+            typeof(TimeoutException),
+            typeof(HttpRequestException),
+            typeof(TaskCanceledException),
+            typeof(InterpretationRejectedException),
+            typeof(AnthropicTransientException),
+            typeof(AnthropicConfigurationException),
+            typeof(OpenAITransientException),
+            typeof(OpenAIConfigurationException),
+            typeof(GeminiTransientException),
+            typeof(GeminiConfigurationException)
+        };
+
         /// <summary>
         /// Runs one command and returns its exit code.
         /// </summary>
@@ -282,61 +301,11 @@ namespace AnointedAutomation.Conscience.Cli
             {
                 return await action().ConfigureAwait(false);
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (IsReportedFailure(ex))
             {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (ArgumentException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (JsonException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (IOException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (TimeoutException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (HttpRequestException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (TaskCanceledException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (InterpretationRejectedException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (AnthropicTransientException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (AnthropicConfigurationException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (OpenAITransientException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (OpenAIConfigurationException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (GeminiTransientException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
-            }
-            catch (GeminiConfigurationException ex)
-            {
-                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+                LogMessage.Error(logContext + ": " + userMessage, ex);
+                await stderr.WriteLineAsync(userMessage + ex.Message).ConfigureAwait(false);
+                return ErrorExitCode;
             }
         }
 
@@ -365,11 +334,9 @@ namespace AnointedAutomation.Conscience.Cli
             return BlockExitCode;
         }
 
-        private static async Task<int> Fail(Exception ex, string logContext, string userMessage, TextWriter stderr)
+        private static bool IsReportedFailure(Exception ex)
         {
-            LogMessage.Error(logContext + ": " + userMessage, ex);
-            await stderr.WriteLineAsync(userMessage + ex.Message).ConfigureAwait(false);
-            return ErrorExitCode;
+            return Array.Exists(ReportedFailures, type => type.IsInstanceOfType(ex));
         }
 
         private static async Task<int> McpCommand(

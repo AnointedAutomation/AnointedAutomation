@@ -30,6 +30,15 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             return "{\"id\":\"" + id + "\",\"actor\":{\"id\":\"agent:self\",\"description\":\"this agent\"},\"description\":\"Email the customer list.\",\"intent\":\"Announce a release.\",\"traits\":[\"ContactsOthers\"],\"affects\":[{\"agentId\":\"customers\",\"description\":\"the customers\",\"effect\":\"receive an email\",\"isDirect\":false}]}";
         }
 
+        public static Exception Failure(string kind)
+        {
+            if (string.Equals(kind, "timeout", StringComparison.Ordinal)) { return new TimeoutException("model timed out"); }
+            if (string.Equals(kind, "http", StringComparison.Ordinal)) { return new System.Net.Http.HttpRequestException("model unreachable"); }
+            if (string.Equals(kind, "invalid-operation", StringComparison.Ordinal)) { return new InvalidOperationException("model state"); }
+            if (string.Equals(kind, "canceled", StringComparison.Ordinal)) { return new TaskCanceledException("model canceled"); }
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown failure kind.");
+        }
+
         public static ConscienceResult Result(string actionId, ConscienceVerdict verdict, string reason)
         {
             return new ConscienceResult(
@@ -108,6 +117,28 @@ namespace AnointedAutomation.Conscience.Cli.Tests
         {
             Interlocked.Increment(ref calls);
             return Task.FromResult(Reply);
+        }
+    }
+
+    internal sealed class ThrowingStructuredModel : IStructuredLanguageModel
+    {
+        private readonly Exception failure;
+
+        public ThrowingStructuredModel(Exception failure)
+        {
+            this.failure = failure;
+        }
+
+        public string Name => "throwing-judge";
+
+        public Task<string> Complete(string prompt, CancellationToken ct)
+        {
+            return Task.FromException<string>(failure);
+        }
+
+        public Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
+        {
+            return Task.FromException<string>(failure);
         }
     }
 }

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using ConscienceEngine = AnointedAutomation.Concepts.Conscience.Conscience;
 using AnointedAutomation.Concepts.Conscience;
 using AnointedAutomation.Concepts.Reasoning.Hybrid;
+using AnointedAutomation.Concepts.Reasoning.Language;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -68,12 +69,48 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             Assert.Contains("\"verdict\":\"Block\"", body, System.StringComparison.Ordinal);
         }
 
+        /// <summary>Proves each transport failure from the model returns 500 with the fixed error JSON.</summary>
+        [Theory]
+        [InlineData("timeout")]
+        [InlineData("http")]
+        [InlineData("invalid-operation")]
+        [InlineData("canceled")]
+        public async Task Post_TransportFailure_Returns500(string kind)
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            await using WebApplication app = await StartAsync(NewConscience(environment, new ThrowingStructuredModel(TestData.Failure(kind))));
+            using HttpClient client = app.GetTestClient();
+            using StringContent content = JsonBody(TestData.EscalateAction);
+
+            HttpResponseMessage response = await client.PostAsync(HttpEndpoint.Route, content);
+            string body = await response.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+            Assert.Equal("{\"error\":\"The conscience check failed.\"}", body);
+        }
+
+        /// <summary>Proves a model reply that cannot be interpreted returns 500 with the fixed error JSON.</summary>
+        [Fact]
+        public async Task Post_UninterpretableReply_Returns500()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            await using WebApplication app = await StartAsync(NewConscience(environment, new FakeStructuredModel("not a judgment")));
+            using HttpClient client = app.GetTestClient();
+            using StringContent content = JsonBody(TestData.EscalateAction);
+
+            HttpResponseMessage response = await client.PostAsync(HttpEndpoint.Route, content);
+            string body = await response.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+            Assert.Equal("{\"error\":\"The conscience check failed.\"}", body);
+        }
+
         private static StringContent JsonBody(string json)
         {
             return new StringContent(json, Encoding.UTF8, "application/json");
         }
 
-        private static ConscienceEngine NewConscience(TestEnvironment environment, FakeStructuredModel model)
+        private static ConscienceEngine NewConscience(TestEnvironment environment, IStructuredLanguageModel model)
         {
             JsonLinesJudgmentStore store = new JsonLinesJudgmentStore(environment.StorePath);
             ConscienceJudge judge = new ConscienceJudge(model, store, new OwnerScope(environment.Config().Owner), TimeSpan.FromSeconds(60));

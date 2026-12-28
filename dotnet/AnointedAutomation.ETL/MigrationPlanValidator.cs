@@ -104,7 +104,9 @@ namespace AnointedAutomation.ETL
         /// <summary>A provider check constraint is preserved but not evaluated.</summary>
         ConstraintNotEvaluated = 23,
         /// <summary>The source and target declare different time zones for a datetime mapping.</summary>
-        TimeZoneConversion = 24
+        TimeZoneConversion = 24,
+        /// <summary>The target decimal declares no precision, so whether the source range fits is unknown.</summary>
+        DecimalPrecisionUnknown = 25
     }
 
     /// <summary>A schema dimension the validator reports on.</summary>
@@ -450,9 +452,16 @@ namespace AnointedAutomation.ETL
 
             if (sourceField.Type == FieldType.Integer && targetField.Type == FieldType.Decimal)
             {
-                if (targetField.Precision != null && targetField.Precision.Value < 19)
+                if (targetField.Precision == null)
                 {
-                    state.AddWarning(PlanFindingCode.DecimalPrecisionLoss, MigrationDimension.DecimalPrecision, mapping.TargetPath, "The target decimal precision " + targetField.Precision + " may not hold every 64-bit integer from '" + mapping.SourcePath + "'.");
+                    state.AddWarning(PlanFindingCode.DecimalPrecisionUnknown, MigrationDimension.DecimalPrecision, mapping.TargetPath, "The target decimal declares no precision, so it is unknown whether it holds every 64-bit integer from '" + mapping.SourcePath + "'.");
+                    return;
+                }
+
+                int targetIntegerDigits = IntegerDigits(targetField);
+                if (targetIntegerDigits < Int64IntegerDigits)
+                {
+                    state.AddWarning(PlanFindingCode.DecimalPrecisionLoss, MigrationDimension.DecimalPrecision, mapping.TargetPath, "The target decimal holds " + targetIntegerDigits + " integer digits, fewer than the " + Int64IntegerDigits + " a 64-bit integer from '" + mapping.SourcePath + "' may need.");
                 }
 
                 return;
@@ -533,10 +542,19 @@ namespace AnointedAutomation.ETL
                 state.AddError(PlanFindingCode.DecimalScaleLoss, MigrationDimension.DecimalPrecision, mapping.TargetPath, "The source scale " + sourceField.Scale + " of '" + mapping.SourcePath + "' is larger than the target scale " + targetField.Scale + ".");
             }
 
-            if (sourceField.Precision != null && targetField.Precision != null && sourceField.Precision.Value > targetField.Precision.Value)
+            if (sourceField.Precision != null && targetField.Precision != null && IntegerDigits(sourceField) > IntegerDigits(targetField))
             {
-                state.AddError(PlanFindingCode.DecimalPrecisionLoss, MigrationDimension.DecimalPrecision, mapping.TargetPath, "The source precision " + sourceField.Precision + " of '" + mapping.SourcePath + "' is larger than the target precision " + targetField.Precision + ".");
+                state.AddError(PlanFindingCode.DecimalPrecisionLoss, MigrationDimension.DecimalPrecision, mapping.TargetPath, "The source '" + mapping.SourcePath + "' holds " + IntegerDigits(sourceField) + " integer digits, more than the " + IntegerDigits(targetField) + " of the target.");
             }
+        }
+
+        /// <summary>A signed 64-bit integer needs 19 decimal digits (9,223,372,036,854,775,807).</summary>
+        private const int Int64IntegerDigits = 19;
+
+        /// <summary>Digits left of the decimal point: precision minus scale. A declared precision always has a declared scale.</summary>
+        private static int IntegerDigits(FieldProfile field)
+        {
+            return field.Precision!.Value - field.Scale!.Value;
         }
 
         private static void ValidateMaxLength(State state, FieldMapping mapping, FieldProfile sourceField, FieldProfile targetField)
@@ -643,7 +661,7 @@ namespace AnointedAutomation.ETL
         {
             for (int i = 0; i < state.Plan.Mappings.Count; i++)
             {
-                if (string.Equals(state.Plan.Mappings[i].SourcePath, sourcePath, StringComparison.Ordinal)
+                if (string.Equals(state.Plan.Mappings[i].SourcePath, sourcePath, state.SourceObject!.FieldComparison)
                     && string.Equals(state.Plan.Mappings[i].TargetPath, targetPath, state.TargetObject!.FieldComparison))
                 {
                     return true;

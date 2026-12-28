@@ -29,6 +29,29 @@ namespace AnointedAutomation.Conscience.Cli
         /// <summary>The route of the conscience check endpoint.</summary>
         public const string Route = "/conscience/check";
 
+        private const string RouteField = "route";
+
+        /// <summary>The model and interpretation failures answered with HTTP 500; any other exception propagates.</summary>
+        private static readonly Type[] CheckFailures = new[]
+        {
+            typeof(InterpretationRejectedException),
+            typeof(AnthropicTransientException),
+            typeof(AnthropicConfigurationException),
+            typeof(OpenAITransientException),
+            typeof(OpenAIConfigurationException),
+            typeof(GeminiTransientException),
+            typeof(GeminiConfigurationException)
+        };
+
+        /// <summary>The transport and state failures around a check answered with HTTP 500; any other exception propagates.</summary>
+        private static readonly Type[] TransportFailures = new[]
+        {
+            typeof(InvalidOperationException),
+            typeof(TimeoutException),
+            typeof(HttpRequestException),
+            typeof(TaskCanceledException)
+        };
+
         /// <summary>
         /// Maps <c>POST /conscience/check</c> on the application. A valid action returns 200 with the
         /// result JSON; an action that fails validation returns 400 with an error JSON object.
@@ -60,33 +83,10 @@ namespace AnointedAutomation.Conscience.Cli
                 context.Response.ContentType = "application/json";
                 await context.Response.WriteAsync(ConscienceJson.WriteResult(result), context.RequestAborted).ConfigureAwait(false);
             }
-            catch (InterpretationRejectedException ex)
+            catch (Exception ex) when (IsCheckFailure(ex))
             {
-                await WriteFailure(context, ex).ConfigureAwait(false);
-            }
-            catch (AnthropicTransientException ex)
-            {
-                await WriteFailure(context, ex).ConfigureAwait(false);
-            }
-            catch (AnthropicConfigurationException ex)
-            {
-                await WriteFailure(context, ex).ConfigureAwait(false);
-            }
-            catch (OpenAITransientException ex)
-            {
-                await WriteFailure(context, ex).ConfigureAwait(false);
-            }
-            catch (OpenAIConfigurationException ex)
-            {
-                await WriteFailure(context, ex).ConfigureAwait(false);
-            }
-            catch (GeminiTransientException ex)
-            {
-                await WriteFailure(context, ex).ConfigureAwait(false);
-            }
-            catch (GeminiConfigurationException ex)
-            {
-                await WriteFailure(context, ex).ConfigureAwait(false);
+                LogMessage.Error("HttpEndpoint: the conscience check did not complete.", ex, (RouteField, Route));
+                await WriteFailure(context).ConfigureAwait(false);
             }
         }
 
@@ -105,30 +105,29 @@ namespace AnointedAutomation.Conscience.Cli
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Warning("HttpEndpoint: the action body failed validation.", ex, ("route", Route));
+                LogMessage.Warning("HttpEndpoint: the action body failed validation.", ex, (RouteField, Route));
                 await WriteError(context, ex.Message, context.RequestAborted).ConfigureAwait(false);
             }
             catch (JsonException ex)
             {
-                LogMessage.Warning("HttpEndpoint: the action body is malformed JSON.", ex, ("route", Route));
+                LogMessage.Warning("HttpEndpoint: the action body is malformed JSON.", ex, (RouteField, Route));
                 await WriteError(context, ex.Message, context.RequestAborted).ConfigureAwait(false);
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (IsTransportFailure(ex))
             {
-                await WriteFailure(context, ex).ConfigureAwait(false);
+                LogMessage.Error("HttpEndpoint: the conscience check did not complete.", ex, (RouteField, Route));
+                await WriteFailure(context).ConfigureAwait(false);
             }
-            catch (TimeoutException ex)
-            {
-                await WriteFailure(context, ex).ConfigureAwait(false);
-            }
-            catch (HttpRequestException ex)
-            {
-                await WriteFailure(context, ex).ConfigureAwait(false);
-            }
-            catch (TaskCanceledException ex)
-            {
-                await WriteFailure(context, ex).ConfigureAwait(false);
-            }
+        }
+
+        private static bool IsCheckFailure(Exception ex)
+        {
+            return Array.Exists(CheckFailures, type => type.IsInstanceOfType(ex));
+        }
+
+        private static bool IsTransportFailure(Exception ex)
+        {
+            return Array.Exists(TransportFailures, type => type.IsInstanceOfType(ex));
         }
 
         private static async Task WriteError(HttpContext context, string message, CancellationToken ct)
@@ -139,9 +138,8 @@ namespace AnointedAutomation.Conscience.Cli
             await context.Response.WriteAsync("{\"error\":" + encoded + "}", ct).ConfigureAwait(false);
         }
 
-        private static async Task WriteFailure(HttpContext context, Exception ex)
+        private static async Task WriteFailure(HttpContext context)
         {
-            LogMessage.Error("HttpEndpoint: the conscience check did not complete.", ex, ("route", Route));
             context.Response.StatusCode = 500;
             context.Response.ContentType = "application/json";
             await context.Response.WriteAsync("{\"error\":\"The conscience check failed.\"}", context.RequestAborted).ConfigureAwait(false);
