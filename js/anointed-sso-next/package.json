@@ -21,7 +21,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "pretest": "node scripts/link-sibling.mjs",
+    "pretest": "node ../anointed-sso/scripts/link-sibling.mjs",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

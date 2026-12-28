@@ -260,6 +260,9 @@ export interface WebHandlers {
 
 /** Request -> Response handlers for Next.js App Router, Base44 / Deno, Cloudflare Workers, Bun, Hono. */
 export declare function createWebHandlers(client: AnointedClient, options?: WebHandlerOptions): WebHandlers;
+export declare function validateAnointedClient(client: unknown): void;
+
+export declare function redirectTo(request: Request, target: string, setCookies?: string[]): Response;
 
 /** Minimal shapes of the node:http / Express request and response the Express adapter uses. */
 export interface NodeRequestLike {

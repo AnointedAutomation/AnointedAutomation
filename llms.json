@@ -2863,6 +2863,7 @@
         "safeReturnTo",
         "buildStartUrl",
         "requireStartUrl",
+        "redirectTo",
         "setLogger",
         "resetLogger"
       ],

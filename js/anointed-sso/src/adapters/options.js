@@ -15,6 +15,18 @@ export const DEFAULT_RETURN_TO_PARAM = "returnTo";
  * @returns {string}  The return parameter name (default `returnTo`).
  * @throws {AnointedSsoError} `config`
  */
+/**
+ * @summary    Validate that a value is an Anointed client (fail fast).
+ * @param {unknown} client
+ * @returns {void}
+ * @throws {AnointedSsoError} `config`
+ */
+export function validateAnointedClient(client) {
+  if (typeof client !== "object" || client === null || typeof client.createAuthorizeRequest !== "function" || typeof client.handleCallback !== "function") {
+    throw new AnointedSsoError("config", "client must be the result of createAnointedClient()");
+  }
+}
+
 export function validateCommonOptions(options) {
   if (typeof options !== "object" || options === null) throw new AnointedSsoError("config", "options must be an object");
   for (const key of ["onSignedIn", "onError", "onLogout", "logger"]) {
