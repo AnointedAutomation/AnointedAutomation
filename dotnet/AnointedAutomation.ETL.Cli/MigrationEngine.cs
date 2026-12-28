@@ -104,25 +104,16 @@ namespace AnointedAutomation.ETL.Cli
             if (this.cancellationSources.TryGetValue(runId, out CancellationTokenSource? cancellationTokenSource))
             {
                 cancellationTokenSource.Cancel();
-                MigrationJob? currentJob = this.store.Load(runId);
-                if (currentJob != null && currentJob.Status == MigrationJobStatus.Running)
-                {
-                    currentJob.Status = MigrationJobStatus.Cancelled;
-                    currentJob.UpdatedAt = DateTimeOffset.UtcNow;
-                    this.store.Save(currentJob);
-                }
-
-                return;
             }
 
-            if (job.Status == MigrationJobStatus.Completed || job.Status == MigrationJobStatus.Failed || job.Status == MigrationJobStatus.Cancelled)
+            if (job.Status == MigrationJobStatus.Running)
             {
-                return;
+                job.Status = MigrationJobStatus.Cancelled;
+                job.UpdatedAt = DateTimeOffset.UtcNow;
             }
 
-            job.Status = MigrationJobStatus.Cancelled;
-            job.UpdatedAt = DateTimeOffset.UtcNow;
             this.store.Save(job);
+            this.cancellationSources.TryRemove(runId, out _);
         }
 
         /// <summary>Computes the source checksum.</summary>
@@ -481,34 +472,37 @@ namespace AnointedAutomation.ETL.Cli
         internal static Dictionary<string, JsonObject> LoadTarget(string path, string keyField)
         {
             Dictionary<string, JsonObject> target = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
-            if (!File.Exists(path))
+            bool hasFile = File.Exists(path);
+
+            if (hasFile)
             {
-                return target;
-            }
-
-            string[] lines = File.ReadAllLines(path);
-            for (int i = 0; i < lines.Length; i++)
-            {
-                if (string.IsNullOrWhiteSpace(lines[i]))
+                string[] lines = File.ReadAllLines(path);
+                for (int i = 0; i < lines.Length; i++)
                 {
-                    continue;
-                }
+                    if (string.IsNullOrWhiteSpace(lines[i]))
+                    {
+                        continue;
+                    }
 
-                JsonNode? node = JsonNode.Parse(lines[i]);
-                JsonObject? item = node as JsonObject;
-                if (item == null)
-                {
-                    continue;
-                }
+                    JsonNode? node = JsonNode.Parse(lines[i]);
+                    if (node == null)
+                    {
+                        continue;
+                    }
 
-                JsonNode? keyNode = item[keyField];
-                if (keyNode == null)
-                {
-                    continue;
-                }
+                    JsonObject? item = node as JsonObject;
+                    if (item == null)
+                    {
+                        continue;
+                    }
 
-                string key = keyNode.ToString();
-                target[key] = item;
+                    JsonNode? keyNode = item[keyField];
+                    if (keyNode != null)
+                    {
+                        string key = keyNode.ToString();
+                        target[key] = item;
+                    }
+                }
             }
 
             return target;
@@ -523,15 +517,69 @@ namespace AnointedAutomation.ETL.Cli
             }
 
             string temp = path + ".tmp";
+            List<string> preservedLines = new List<string>();
+
+            if (File.Exists(path))
+            {
+                string[] existingLines = File.ReadAllLines(path);
+                
+                for (int i = 0; i < existingLines.Length; i++)
+                {
+                    if (string.IsNullOrWhiteSpace(existingLines[i]))
+                    {
+                        continue;
+                    }
+
+                    JsonNode? node = JsonNode.Parse(existingLines[i]);
+                    JsonObject? item = node as JsonObject;
+                    
+                    if (item != null && item.ContainsKey(keyField))
+                    {
+                        string key = item[keyField].ToString();
+                        if (target.ContainsKey(key))
+                        {
+                            preservedLines.Add(target[key].ToJsonString());
+                        }
+                        else
+                        {
+                            preservedLines.Add(existingLines[i]);
+                        }
+                    }
+                    else
+                    {
+                        preservedLines.Add(existingLines[i]);
+                    }
+                }
+            }
+
             using (StreamWriter writer = new StreamWriter(temp, false, new UTF8Encoding(false)))
             {
-                foreach (KeyValuePair<string, JsonObject> pair in target)
+                foreach (string line in preservedLines)
                 {
-                    writer.WriteLine(pair.Value.ToJsonString());
+                    writer.WriteLine(line);
+                }
+                
+                foreach (var pair in target)
+                {
+                    bool alreadyExists = preservedLines.Any(l =>
+                    {
+                        try
+                        {
+                            JsonNode n = JsonNode.Parse(l);
+                            return n is JsonObject obj && obj.ContainsKey(keyField) && obj[keyField].ToString() == pair.Key;
+                        }
+                        catch { return false; }
+                    });
+                    
+                    if (!alreadyExists)
+                    {
+                        writer.WriteLine(pair.Value.ToJsonString());
+                    }
                 }
             }
 
             File.Move(temp, path, true);
+        }            File.Move(temp, path, true);
         }
         internal static void ValidateApplyRequest(MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode)
         {

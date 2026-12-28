@@ -123,6 +123,7 @@ namespace AnointedAutomation.ETL.Cli
         private static async Task CreateJobAsync(HttpContext context, MigrationEngine engine, MigrationHostOptions options)
         {
             string body = await ReadBodyAsync(context).ConfigureAwait(false);
+            string runId = Guid.NewGuid().ToString("N");
             try
             {
                 MigrationPlan plan = ParsePlan(body);
@@ -132,7 +133,6 @@ namespace AnointedAutomation.ETL.Cli
                     return;
                 }
 
-                string runId = Guid.NewGuid().ToString("N");
                 MigrationJob job = new MigrationJob
                 {
                     RunId = runId,
@@ -146,7 +146,7 @@ namespace AnointedAutomation.ETL.Cli
             }
             catch (Exception ex) when (IsHandled(ex))
             {
-                LogMessage.Error("MigrationHost: job creation failed.", ex);
+                LogMessage.Error("MigrationHost: job creation failed.", ex, ("runId", runId));
                 await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "An error occurred while creating the job." }).ConfigureAwait(false);
             }
         }

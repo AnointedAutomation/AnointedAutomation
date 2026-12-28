@@ -80,11 +80,14 @@ namespace AnointedAutomation.ETL.Cli
                 return false;
             }
 
+            root = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             string rootFull;
             if (!TryGetFullPath(root, out rootFull))
             {
                 return false;
             }
+
+            full = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
             return full.StartsWith(rootFull, StringComparison.Ordinal)
                 && (full.Length == rootFull.Length
