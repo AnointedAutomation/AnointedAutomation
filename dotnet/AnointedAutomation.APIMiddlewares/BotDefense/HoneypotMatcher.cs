@@ -101,21 +101,16 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 Category = category;
                 _paths = new PathExemptions(paths);
-                _namePrefixes = new List<string>();
-                _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 if (names != null)
                 {
-                    foreach (string name in names)
-                    {
-                        if (name.EndsWith("*", StringComparison.Ordinal))
-                        {
-                            _namePrefixes.Add(name.Substring(0, name.Length - 1));
-                        }
-                        else
-                        {
-                            _names.Add(name);
-                        }
-                    }
+                    ILookup<bool, string> grouped = names.ToLookup(name => name.EndsWith("*", StringComparison.Ordinal));
+                    _namePrefixes = grouped[true].Select(name => name.Substring(0, name.Length - 1)).ToList();
+                    _names = grouped[false].ToHashSet(StringComparer.OrdinalIgnoreCase);
+                }
+                else
+                {
+                    _namePrefixes = new List<string>();
+                    _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 }
             }
 
