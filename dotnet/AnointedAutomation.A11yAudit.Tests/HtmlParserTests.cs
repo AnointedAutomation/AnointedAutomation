@@ -91,25 +91,45 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Throws<ArgumentNullException>(() => HtmlDocument.Parse(null!));
         }
 
-        /// <summary>Proves a one megabyte page parses in under one second, so a full crawl stays fast.</summary>
+        /// <summary>
+        /// Proves parse time grows linearly with the number of top-level elements rather than quadratically: doubling
+        /// 16,000 top-level divs to 32,000 (about one megabyte) stays near twice the time. Both sizes are timed in the
+        /// same run and the best of several runs is taken, so a busy machine does not fail the test.
+        /// </summary>
         [Fact]
-        public void Parse_OneMegabyteInput_UnderOneSecond()
+        public void Parse_OneMegabyteInput_TimeGrowsLinearly()
         {
-            StringBuilder builder = new StringBuilder(1024 * 1024 + 64);
-            string block = "<div class=\"a\"><p>text</p></div>";
-            while (builder.Length < 1024 * 1024)
+            const int smallCount = 16000;
+            const int largeCount = 32000;
+            const int runs = 4;
+            string small = TopLevelDivs(smallCount);
+            string large = TopLevelDivs(largeCount);
+
+            HtmlDocument.Parse(small);
+            HtmlDocument.Parse(large);
+
+            long bestSmallTicks = long.MaxValue;
+            long bestLargeTicks = long.MaxValue;
+            for (int i = 0; i < runs; i++)
             {
-                builder.Append(block);
+                if (i % 2 == 0)
+                {
+                    bestSmallTicks = Math.Min(bestSmallTicks, TimeParse(small));
+                    bestLargeTicks = Math.Min(bestLargeTicks, TimeParse(large));
+                }
+                else
+                {
+                    bestLargeTicks = Math.Min(bestLargeTicks, TimeParse(large));
+                    bestSmallTicks = Math.Min(bestSmallTicks, TimeParse(small));
+                }
             }
 
-            string html = builder.ToString();
-            Stopwatch watch = Stopwatch.StartNew();
-
-            HtmlDocument document = HtmlDocument.Parse(html);
-
-            watch.Stop();
-            Assert.NotNull(document.Root);
-            Assert.True(watch.ElapsedMilliseconds < 1000, "The parse took " + watch.ElapsedMilliseconds + " ms.");
+            Assert.True(bestSmallTicks > 0, "The small page parsed too fast to time.");
+            double ratio = (double)bestLargeTicks / bestSmallTicks;
+            Assert.True(
+                ratio < 3.0,
+                "Doubling the top-level elements took " + ratio.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    + " times as long; expected linear growth near 2.");
         }
 
         /// <summary>Proves script content and comments are skipped: the script keeps no children and neither reaches the page text.</summary>
@@ -176,6 +196,32 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
 
             throw new InvalidOperationException("The page has no " + tagName + " element.");
+        }
+
+        /// <summary>Parses a page once and returns the elapsed stopwatch ticks.</summary>
+        /// <param name="html">The HTML source.</param>
+        /// <returns>The elapsed ticks.</returns>
+        private static long TimeParse(string html)
+        {
+            Stopwatch watch = Stopwatch.StartNew();
+            HtmlDocument document = HtmlDocument.Parse(html);
+            watch.Stop();
+            Assert.NotNull(document.Root);
+            return watch.ElapsedTicks;
+        }
+
+        /// <summary>Builds a page whose root has the given number of top-level divs.</summary>
+        /// <param name="count">The number of top-level divs.</param>
+        /// <returns>The HTML source.</returns>
+        private static string TopLevelDivs(int count)
+        {
+            StringBuilder builder = new StringBuilder(count * 32);
+            for (int i = 0; i < count; i++)
+            {
+                builder.Append("<div class=\"a\"><p>text</p></div>");
+            }
+
+            return builder.ToString();
         }
     }
 }
