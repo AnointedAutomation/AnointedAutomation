@@ -274,7 +274,7 @@ function readCookieSettings(config) {
 /**
  * @summary    Read the fetch implementation, clock and email-verification policy.
  * @param {Record<string, unknown>} config
- * @returns {{fetchImpl: typeof fetch, clock: () => number, requireVerifiedEmail: boolean | undefined}}
+ * @returns {{fetchImpl: typeof fetch, clock: () => number}}
  */
 function readRuntimeSettings(config) {
   const fetchImpl = config.fetch === undefined ? globalThis.fetch : config.fetch;
@@ -284,7 +284,7 @@ function readRuntimeSettings(config) {
   if (config.requireVerifiedEmail !== undefined && typeof config.requireVerifiedEmail !== "boolean") {
     throw new AnointedSsoError("config", "requireVerifiedEmail must be a boolean");
   }
-  return { fetchImpl, clock, requireVerifiedEmail: config.requireVerifiedEmail };
+  return { fetchImpl, clock };
 }
 
 /**
