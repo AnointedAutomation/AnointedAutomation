@@ -348,6 +348,104 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(2, target.Stored.Count);
         }
 
+        /// <summary>Proves a plan whose mappings all resolve case-insensitively to declared fields is compatible (Hoare postcondition on valid input).</summary>
+        [Fact]
+        public void ValidateSchemaCompatibility_ResolvedMappings_IsCompatible()
+        {
+            MigrationPlan plan = CreatePlanNullNameAllowed(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+
+            SchemaCompatibility result = plan.ValidateSchemaCompatibility("src", "dst");
+
+            Assert.True(result.IsCompatible);
+            Assert.Empty(result.Issues);
+            Assert.Equal("src", result.SourceSchemaName);
+            Assert.Equal("dst", result.TargetSchemaName);
+        }
+
+        /// <summary>Proves a mapping whose target path is absent from the target schema is reported as an issue (specification of target field resolution).</summary>
+        [Fact]
+        public void ValidateSchemaCompatibility_MissingTargetField_ReportsIssue()
+        {
+            MigrationPlanSpec spec = new MigrationPlanSpec
+            {
+                PlanVersion = "1.0",
+                Name = "plan",
+                SourceSchemaName = "src",
+                TargetSchemaName = "dst",
+                SourceKeyField = "id",
+                TargetKeyField = "id",
+                ApplyMode = ApplyMode.Upsert,
+                DuplicatePolicy = DuplicatePolicy.Error,
+                BatchSize = 10,
+                Mappings = new FieldMapping[] { FieldMapping.Create("id", "missing") },
+                TargetSchema = new FieldSchema[] { new FieldSchema("id", FieldType.String, true, null) }
+            };
+
+            SchemaCompatibility result = new MigrationPlan(spec).ValidateSchemaCompatibility("src", "dst");
+
+            Assert.False(result.IsCompatible);
+            Assert.Equal(new string[] { "Mapping 'id' → 'missing': target field not found in target schema." }, result.Issues);
+        }
+
+        /// <summary>Proves a required mapping to an optional target field is rejected while the same mapping without required is accepted (MC/DC on the required-flag condition).</summary>
+        [Fact]
+        public void ValidateSchemaCompatibility_RequiredMappingToOptionalField_ReportsIssue()
+        {
+            MigrationPlanSpec spec = new MigrationPlanSpec
+            {
+                PlanVersion = "1.0",
+                Name = "plan",
+                SourceSchemaName = "src",
+                TargetSchemaName = "dst",
+                SourceKeyField = "id",
+                TargetKeyField = "ID",
+                ApplyMode = ApplyMode.Upsert,
+                DuplicatePolicy = DuplicatePolicy.Error,
+                BatchSize = 10,
+                Mappings = new FieldMapping[] { FieldMapping.Create("id", "ID").Required() },
+                TargetSchema = new FieldSchema[] { new FieldSchema("ID", FieldType.String, false, null) }
+            };
+            MigrationPlan requiredPlan = new MigrationPlan(spec);
+            spec.Mappings = new FieldMapping[] { FieldMapping.Create("id", "ID") };
+            MigrationPlan optionalPlan = new MigrationPlan(spec);
+
+            SchemaCompatibility requiredResult = requiredPlan.ValidateSchemaCompatibility("src", "dst");
+            SchemaCompatibility optionalResult = optionalPlan.ValidateSchemaCompatibility("src", "dst");
+
+            Assert.False(requiredResult.IsCompatible);
+            Assert.Equal(new string[] { "Mapping 'id' → 'ID': target field is not required but mapping marks it as required." }, requiredResult.Issues);
+            Assert.True(optionalResult.IsCompatible);
+            Assert.Empty(optionalResult.Issues);
+        }
+
+        /// <summary>Proves a discovered source schema name that differs from the plan's is reported even when every mapping resolves (equivalence partition on schema mismatch).</summary>
+        [Fact]
+        public void ValidateSchemaCompatibility_SourceNameMismatch_ReportsIssue()
+        {
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+
+            SchemaCompatibility result = plan.ValidateSchemaCompatibility("other-src", "dst");
+
+            Assert.False(result.IsCompatible);
+            Assert.Equal(new string[] { "Source schema name 'other-src' does not match the plan's 'src'." }, result.Issues);
+            Assert.Equal("other-src", result.SourceSchemaName);
+            Assert.Equal("dst", result.TargetSchemaName);
+        }
+
+        /// <summary>Proves a target schema name that differs from the plan's is reported even when every mapping resolves (equivalence partition on schema mismatch).</summary>
+        [Fact]
+        public void ValidateSchemaCompatibility_TargetNameMismatch_ReportsIssue()
+        {
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+
+            SchemaCompatibility result = plan.ValidateSchemaCompatibility("src", "other-dst");
+
+            Assert.False(result.IsCompatible);
+            Assert.Equal(new string[] { "Target schema name 'other-dst' does not match the plan's 'dst'." }, result.Issues);
+            Assert.Equal("src", result.SourceSchemaName);
+            Assert.Equal("other-dst", result.TargetSchemaName);
+        }
+
         private static SourceRecord Row(string id)
         {
             return new SourceRecord(id, JsonNode.Parse("{\"id\":\"" + id + "\",\"name\":\"N" + id + "\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject());

@@ -17,7 +17,8 @@ dotnet add package AnointedAutomation.ETL
 
 | Type | Purpose |
 |---|---|
-| `MigrationPlan` | Versioned serializable plan (mappings, target schema, key fields, mode, duplicate policy, batch size). `ComputePlanHash()` gives a stable hash for resume/revalidation. |
+| `MigrationPlan` | Versioned serializable plan (mappings, target schema, key fields, mode, duplicate policy, batch size). `ComputePlanHash()` gives a stable hash for resume/revalidation. `ValidateSchemaCompatibility(sourceSchemaName, targetSchemaName)` checks the supplied schema names against the plan and that every mapping resolves to a declared target field. |
+| `SchemaCompatibility` | Immutable result of `MigrationPlan.ValidateSchemaCompatibility`: whether the schemas are compatible, the issues found, and the validated source and target schema names. |
 | `ISourceAdapter` / `ITargetAdapter` | Provider-neutral read/write contracts with schema discovery, capabilities, fingerprint, and readback. |
 | `MigrationEngine` | Runs discover/validate/dry-run/apply/verify. Dry-run performs zero target writes. |
 | `RunSummary` / `RowResult` | Machine-readable per-row outcomes: written, skipped, quarantined, ambiguous, failed, unresolved. |
