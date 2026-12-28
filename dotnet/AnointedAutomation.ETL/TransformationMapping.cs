@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using System.Threading;
 using AnointedAutomation.DataMapper;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL
 {
@@ -31,7 +32,7 @@ namespace AnointedAutomation.ETL
     /// <summary>Maps rows with AnointedAutomation.DataMapper, preserving missing values, explicit nulls and defaults.</summary>
     internal static class TransformationDataMapper
     {
-        private const string StepPrefix = "Step '";
+        private const string MappingStepPrefix = "Step '";
 
         public static RowStore Map(
             TableState input,
@@ -54,7 +55,7 @@ namespace AnointedAutomation.ETL
                 if (!result.Success || result.Target == null)
                 {
                     MapError error = result.Errors[0];
-                    throw new TransformationException(StepPrefix + stepName + "' failed on row " + rowIndex + " mapping '" + error.SourcePath + "' to '" + error.TargetPath + "': " + error.Code + ": " + error.Message);
+                    throw new TransformationException(MappingStepPrefix + stepName + "' failed on row " + rowIndex + " mapping '" + error.SourcePath + "' to '" + error.TargetPath + "': " + error.Code + ": " + error.Message);
                 }
 
                 if (countChanges && !JsonNode.DeepEquals(row, result.Target))
@@ -96,7 +97,8 @@ namespace AnointedAutomation.ETL
             }
             catch (DataMapDefinitionException ex)
             {
-                throw new TransformationException(StepPrefix + stepName + "' has an invalid field mapping: " + ex.Message, ex);
+                LogMessage.Warning("ETL.TransformationDataMapper.CreateDataMap: step '" + stepName + "' has an invalid field mapping.", ex, ("step", stepName), ("exceptionType", ex.GetType().Name));
+                throw new TransformationException(MappingStepPrefix + stepName + "' has an invalid field mapping: " + ex.Message, ex);
             }
         }
     }

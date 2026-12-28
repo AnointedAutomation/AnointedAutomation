@@ -119,7 +119,7 @@ SchemaSample sample = await SchemaSampler.SampleAsync(sourceAdapter, source, "or
 ```csharp
 TransformationRecipe recipe = new TransformationRecipe
 {
-    PlanVersion = TransformationRecipe.SupportedPlanVersion,
+    PlanVersion = TransformationRecipe.SupportedRecipeVersion,
     Name = "orders-shaping",
     SourceSchema = new DataSchema("orders", new[]
     {

@@ -7,6 +7,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL
 {
@@ -15,6 +16,7 @@ namespace AnointedAutomation.ETL
     {
         private const string LookupPrefix = "Lookup step '";
         private const int MaxPartitions = 128;
+        private const string OutputRangeSuffix = "' output order exceeds the supported row range.";
 
         public static TransformationStepOutcome Execute(
             TransformationStep step,
@@ -781,7 +783,8 @@ namespace AnointedAutomation.ETL
                 }
                 catch (OverflowException ex)
                 {
-                    throw new TransformationException(LookupPrefix + step.Name + "' output order exceeds the supported row range.", ex);
+                    LogMessage.Warning("ETL.TransformationJoiner.CheckedMultiply: lookup step '" + step.Name + "' output order exceeds the supported row range.", ex, ("step", step.Name), ("exceptionType", ex.GetType().Name));
+                    throw new TransformationException(LookupPrefix + step.Name + OutputRangeSuffix, ex);
                 }
             }
 
@@ -793,7 +796,8 @@ namespace AnointedAutomation.ETL
                 }
                 catch (OverflowException ex)
                 {
-                    throw new TransformationException(LookupPrefix + step.Name + "' output order exceeds the supported row range.", ex);
+                    LogMessage.Warning("ETL.TransformationJoiner.CheckedAdd: lookup step '" + step.Name + "' output order exceeds the supported row range.", ex, ("step", step.Name), ("exceptionType", ex.GetType().Name));
+                    throw new TransformationException(LookupPrefix + step.Name + OutputRangeSuffix, ex);
                 }
             }
         }

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using System.Threading;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL
 {
@@ -506,6 +507,7 @@ namespace AnointedAutomation.ETL
                 }
                 catch (OverflowException ex)
                 {
+                    LogMessage.Warning("ETL.TransformationGroupAggregateStep: aggregate output '" + aggregate.OutputField + "' in step '" + stepName + "' overflowed while summing values.", ex, ("step", stepName), ("outputField", aggregate.OutputField), ("exceptionType", ex.GetType().Name));
                     throw new TransformationException(GroupPrefix + stepName + OutputSuffix + aggregate.OutputField + "' overflowed while summing values.", ex);
                 }
             }

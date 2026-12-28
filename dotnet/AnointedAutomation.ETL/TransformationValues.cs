@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AnointedAutomation.DataMapper;
+using AnointedAutomation.Logging;
 using AnointedAutomation.RulesEngine;
 
 namespace AnointedAutomation.ETL
@@ -141,6 +142,7 @@ namespace AnointedAutomation.ETL
             }
             catch (FormatException ex)
             {
+                LogMessage.Warning("ETL.TransformationValues.ReadBinary: the value of field '" + field.Name + "' in step '" + stepName + "' is not valid base64.", ex, ("step", stepName), ("field", field.Name), ("exceptionType", ex.GetType().Name));
                 throw new TransformationException(InvalidDataPrefix + field.Name + "' at row " + rowIndex + " in step '" + stepName + "' is not valid base64.", ex);
             }
 
@@ -471,6 +473,7 @@ namespace AnointedAutomation.ETL
             }
             catch (FormatException ex)
             {
+                LogMessage.Warning("ETL.TransformationValues.CastToBinary: cast to Binary failed because the value is not valid base64.", ex, ("exceptionType", ex.GetType().Name));
                 throw new TransformationException(CastToPrefix + "Binary failed: the value is not valid base64.", ex);
             }
 
@@ -592,11 +595,15 @@ namespace AnointedAutomation.ETL
     {
         private readonly int? targetScale;
         private readonly FieldType targetType;
+        private readonly string fieldName;
+        private readonly string stepName;
 
-        public TransformationCastConverter(FieldType targetType, int? targetScale)
+        public TransformationCastConverter(FieldType targetType, int? targetScale, string fieldName, string stepName)
         {
             this.targetType = targetType;
             this.targetScale = targetScale;
+            this.fieldName = fieldName;
+            this.stepName = stepName;
         }
 
         public string Name
@@ -617,6 +624,7 @@ namespace AnointedAutomation.ETL
             }
             catch (TransformationException ex)
             {
+                LogMessage.Warning("ETL.TransformationCastConverter: casting field '" + fieldName + "' in step '" + stepName + "' failed.", ex, ("step", stepName), ("field", fieldName), ("exceptionType", ex.GetType().Name));
                 return ConversionResult.Failure(ex.Message);
             }
         }

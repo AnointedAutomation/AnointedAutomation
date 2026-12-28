@@ -36,10 +36,13 @@ namespace AnointedAutomation.ETL
             string parent = rootDirectory == null ? Path.GetTempPath() : Path.GetFullPath(rootDirectory);
             Directory.CreateDirectory(parent);
             directoryPath = Path.Combine(parent, "anointed-etl-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directoryPath);
-            if (!OperatingSystem.IsWindows())
+            if (OperatingSystem.IsWindows())
             {
-                File.SetUnixFileMode(directoryPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                Directory.CreateDirectory(directoryPath);
+            }
+            else
+            {
+                Directory.CreateDirectory(directoryPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
         }
 

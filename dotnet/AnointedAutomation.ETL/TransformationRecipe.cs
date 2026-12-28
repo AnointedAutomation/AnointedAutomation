@@ -331,7 +331,7 @@ namespace AnointedAutomation.ETL
         private const string SourceFieldSuffix = " source field";
 
         /// <summary>The only recipe plan version this engine accepts.</summary>
-        public const string SupportedPlanVersion = "1.0";
+        public const string SupportedRecipeVersion = "1.0";
 
         private static readonly JsonSerializerOptions SerializerOptions = new JsonSerializerOptions
         {
@@ -339,7 +339,7 @@ namespace AnointedAutomation.ETL
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         };
 
-        /// <summary>Gets or sets the recipe contract version; must be <see cref="SupportedPlanVersion"/>.</summary>
+        /// <summary>Gets or sets the recipe contract version; must be <see cref="SupportedRecipeVersion"/>.</summary>
         public string PlanVersion { get; set; } = string.Empty;
 
         /// <summary>Gets or sets the recipe name.</summary>
@@ -355,9 +355,9 @@ namespace AnointedAutomation.ETL
         /// <exception cref="TransformationException">The recipe is invalid; the message names the problem.</exception>
         public void Validate()
         {
-            if (!string.Equals(PlanVersion, SupportedPlanVersion, StringComparison.Ordinal))
+            if (!string.Equals(PlanVersion, SupportedRecipeVersion, StringComparison.Ordinal))
             {
-                throw new TransformationException("The recipe plan version '" + PlanVersion + "' is not supported; the supported version is '" + SupportedPlanVersion + "'.");
+                throw new TransformationException("The recipe plan version '" + PlanVersion + "' is not supported; the supported version is '" + SupportedRecipeVersion + "'.");
             }
 
             if (string.IsNullOrWhiteSpace(Name))

@@ -512,6 +512,44 @@ namespace AnointedAutomation.ETL
             return handler(new StepContext(step, stepIndex, input, tables, options, spill, cancellationToken));
         }
 
+        private sealed class ColumnMap
+        {
+            public ColumnMap(
+                List<FieldSchema> outputFields,
+                Dictionary<string, List<string>> origins,
+                Dictionary<string, string> producers,
+                List<FieldMapSpec> specs)
+            {
+                OutputFields = outputFields;
+                Origins = origins;
+                Producers = producers;
+                Specs = specs;
+            }
+
+            public List<FieldSchema> OutputFields { get; }
+
+            public Dictionary<string, List<string>> Origins { get; }
+
+            public Dictionary<string, string> Producers { get; }
+
+            public List<FieldMapSpec> Specs { get; }
+        }
+
+        private static TransformationStepOutcome ExecuteMapColumns(
+            TransformationStep step,
+            int stepIndex,
+            TableState input,
+            TransformationOptions options,
+            SpillDirectory spill,
+            CancellationToken cancellationToken,
+            ColumnMap columns)
+        {
+            DataSchema outputSchema = WithSchemaName(input.Schema, columns.OutputFields);
+            RowStore output = TransformationDataMapper.Map(input, columns.Specs, step.Name, spill, options, cancellationToken, false, out _);
+            TransformationStepCount count = new TransformationStepCount(stepIndex, step.Name, step.Kind, input.Rows.Count, output.Count, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            return new TransformationStepOutcome(new TableState(outputSchema, output, columns.Origins, columns.Producers), count, new List<LookupIssue>());
+        }
+
         private static TransformationStepOutcome ExecuteSelect(
             TransformationStep step,
             int stepIndex,
@@ -535,10 +573,7 @@ namespace AnointedAutomation.ETL
                 specs.Add(new FieldMapSpec(fieldName, fieldName, null, null));
             }
 
-            DataSchema outputSchema = WithSchemaName(input.Schema, outputFields);
-            RowStore output = TransformationDataMapper.Map(input, specs, step.Name, spill, options, cancellationToken, false, out _);
-            TransformationStepCount count = new TransformationStepCount(stepIndex, step.Name, step.Kind, input.Rows.Count, output.Count, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-            return new TransformationStepOutcome(new TableState(outputSchema, output, origins, producers), count, new List<LookupIssue>());
+            return ExecuteMapColumns(step, stepIndex, input, options, spill, cancellationToken, new ColumnMap(outputFields, origins, producers, specs));
         }
 
         private static TransformationStepOutcome ExecuteRename(
@@ -578,10 +613,7 @@ namespace AnointedAutomation.ETL
                 specs.Add(new FieldMapSpec(field.Name, targetName, null, null));
             }
 
-            DataSchema outputSchema = WithSchemaName(input.Schema, outputFields);
-            RowStore output = TransformationDataMapper.Map(input, specs, step.Name, spill, options, cancellationToken, false, out _);
-            TransformationStepCount count = new TransformationStepCount(stepIndex, step.Name, step.Kind, input.Rows.Count, output.Count, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-            return new TransformationStepOutcome(new TableState(outputSchema, output, origins, producers), count, new List<LookupIssue>());
+            return ExecuteMapColumns(step, stepIndex, input, options, spill, cancellationToken, new ColumnMap(outputFields, origins, producers, specs));
         }
 
         private static TransformationStepOutcome ExecuteDrop(
@@ -623,10 +655,7 @@ namespace AnointedAutomation.ETL
                 throw new TransformationException(StepPrefix + step.Name + "' drops every field; a table must keep at least one field.");
             }
 
-            DataSchema outputSchema = WithSchemaName(input.Schema, outputFields);
-            RowStore output = TransformationDataMapper.Map(input, specs, step.Name, spill, options, cancellationToken, false, out _);
-            TransformationStepCount count = new TransformationStepCount(stepIndex, step.Name, step.Kind, input.Rows.Count, output.Count, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-            return new TransformationStepOutcome(new TableState(outputSchema, output, origins, producers), count, new List<LookupIssue>());
+            return ExecuteMapColumns(step, stepIndex, input, options, spill, cancellationToken, new ColumnMap(outputFields, origins, producers, specs));
         }
 
         private sealed class FilterCounters
@@ -717,7 +746,7 @@ namespace AnointedAutomation.ETL
                 if (string.Equals(field.Name, fieldName, StringComparison.Ordinal))
                 {
                     outputFields.Add(new FieldSchema(field.Name, step.TargetType, field.Required, step.TargetScale));
-                    specs.Add(new FieldMapSpec(field.Name, field.Name, new TransformationCastConverter(step.TargetType, step.TargetScale), null));
+                    specs.Add(new FieldMapSpec(field.Name, field.Name, new TransformationCastConverter(step.TargetType, step.TargetScale, fieldName, step.Name), null));
                 }
                 else
                 {
@@ -729,6 +758,18 @@ namespace AnointedAutomation.ETL
             DataSchema outputSchema = WithSchemaName(input.Schema, outputFields);
             int changed;
             RowStore output = TransformationDataMapper.Map(input, specs, step.Name, spill, options, cancellationToken, true, out changed);
+            return CompleteSingleField(step, stepIndex, input, outputSchema, output, fieldName, changed);
+        }
+
+        private static TransformationStepOutcome CompleteSingleField(
+            TransformationStep step,
+            int stepIndex,
+            TableState input,
+            DataSchema outputSchema,
+            RowStore output,
+            string fieldName,
+            int changed)
+        {
             Dictionary<string, List<string>> origins = CloneOrigins(input.Origins);
             Dictionary<string, string> producers = CloneProducers(input.Producers);
             producers[fieldName] = step.Name;
@@ -769,11 +810,7 @@ namespace AnointedAutomation.ETL
                 }
             }
 
-            Dictionary<string, List<string>> origins = CloneOrigins(input.Origins);
-            Dictionary<string, string> producers = CloneProducers(input.Producers);
-            producers[fieldName] = step.Name;
-            TransformationStepCount count = new TransformationStepCount(stepIndex, step.Name, step.Kind, input.Rows.Count, output.Count, 0, 0, 0, 0, 0, 0, 0, 0, applied);
-            return new TransformationStepOutcome(new TableState(input.Schema, output, origins, producers), count, new List<LookupIssue>());
+            return CompleteSingleField(step, stepIndex, input, input.Schema, output, fieldName, applied);
         }
 
         private static TransformationStepOutcome ExecuteSplit(

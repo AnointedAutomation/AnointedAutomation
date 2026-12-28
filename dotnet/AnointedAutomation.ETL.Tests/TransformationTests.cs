@@ -26,7 +26,7 @@ namespace AnointedAutomation.ETL.Tests
             TransformationRecipe restored = TransformationRecipe.FromJson(json);
 
             Assert.Equal(recipe.ComputeHash(), restored.ComputeHash());
-            Assert.Equal(TransformationRecipe.SupportedPlanVersion, restored.PlanVersion);
+            Assert.Equal(TransformationRecipe.SupportedRecipeVersion, restored.PlanVersion);
             Assert.Equal(recipe.Steps!.Count, restored.Steps!.Count);
             Assert.Equal(json, restored.ToJson());
 
@@ -115,7 +115,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe recipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "cast-plan",
                 SourceSchema = schema,
                 Steps = new List<TransformationStep>
@@ -141,7 +141,7 @@ namespace AnointedAutomation.ETL.Tests
 
             TransformationRecipe lossy = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "lossy",
                 SourceSchema = schema,
                 Steps = new List<TransformationStep> { CastStep("cast lossy", "price", FieldType.Decimal, 1) }
@@ -161,7 +161,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe recipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "distinct-plan",
                 SourceSchema = schema,
                 Steps = new List<TransformationStep>
@@ -197,7 +197,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe recipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "group-plan",
                 SourceSchema = schema,
                 Steps = new List<TransformationStep>
@@ -265,7 +265,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe recipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "pivot-plan",
                 SourceSchema = schema,
                 Steps = new List<TransformationStep>
@@ -339,7 +339,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe recipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "union-plan",
                 SourceSchema = primarySchema,
                 Steps = new List<TransformationStep>
@@ -395,7 +395,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe recipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "lookup-plan",
                 SourceSchema = leftSchema,
                 Steps = new List<TransformationStep>
@@ -478,7 +478,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe recipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "full-plan",
                 SourceSchema = leftSchema,
                 Steps = new List<TransformationStep>
@@ -549,7 +549,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe recipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "limit-plan",
                 SourceSchema = leftSchema,
                 Steps = new List<TransformationStep>
@@ -591,7 +591,7 @@ namespace AnointedAutomation.ETL.Tests
             DataSchema integerLeft = new DataSchema("left", new FieldSchema[] { new FieldSchema("k", FieldType.Integer, true, null) });
             TransformationRecipe mismatch = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "mismatch",
                 SourceSchema = integerLeft,
                 Steps = recipe.Steps
@@ -611,7 +611,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe castRecipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "bad-cast",
                 SourceSchema = schema,
                 Steps = new List<TransformationStep> { CastStep("cast", "f", FieldType.Integer, null) }
@@ -627,7 +627,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe filterRecipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "strict-filter",
                 SourceSchema = nullableSchema,
                 Steps = new List<TransformationStep>
@@ -657,7 +657,7 @@ namespace AnointedAutomation.ETL.Tests
 
             TransformationRecipe unknownKind = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "unknown-kind",
                 SourceSchema = schema,
                 Steps = new List<TransformationStep> { new TransformationStep { Name = "bad", Kind = TransformationStepKind.Unknown } }
@@ -676,7 +676,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe recipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "preview-plan",
                 SourceSchema = schema,
                 Steps = new List<TransformationStep>
@@ -749,7 +749,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe recipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "cancel-plan",
                 SourceSchema = schema,
                 Steps = new List<TransformationStep>
@@ -799,7 +799,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             return new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "large-plan",
                 SourceSchema = orderSchema,
                 Steps = new List<TransformationStep>
@@ -945,7 +945,7 @@ namespace AnointedAutomation.ETL.Tests
             });
             TransformationRecipe recipe = new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "cleanup-plan",
                 SourceSchema = leftSchema,
                 Steps = new List<TransformationStep>
@@ -1011,7 +1011,7 @@ namespace AnointedAutomation.ETL.Tests
         {
             return new TransformationRecipe
             {
-                PlanVersion = TransformationRecipe.SupportedPlanVersion,
+                PlanVersion = TransformationRecipe.SupportedRecipeVersion,
                 Name = "orders-shaping",
                 SourceSchema = OrderSchema(),
                 Steps = new List<TransformationStep>
