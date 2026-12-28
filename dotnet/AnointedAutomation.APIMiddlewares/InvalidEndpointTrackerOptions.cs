@@ -32,12 +32,6 @@ namespace AnointedAutomation.APIMiddleware
         [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public TimeSpan BanDuration { get; set; }
 
-        /// <summary>Alias for <see cref="TimeProvider"/>.</summary>
-        public TimeProvider? Clock { get => TimeProvider; set => TimeProvider = value; }
-
-        /// <summary>Alias for <see cref="TimeProvider"/>.</summary>
-        public TimeProvider? clock { get => TimeProvider; set => TimeProvider = value; }
-
         /// <summary>Gets or sets how many failures inside one window ban the IP.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int MaxAttemptsPerWindow { get; set; }

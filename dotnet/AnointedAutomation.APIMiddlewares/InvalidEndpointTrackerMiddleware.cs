@@ -53,7 +53,7 @@ namespace AnointedAutomation.APIMiddleware
         /// </summary>
         /// <param name="next">The next middleware in the pipeline.</param>
         /// <param name="options">The options; every value is required (see <see cref="InvalidEndpointTrackerOptions.Validate"/>).</param>
-        /// <param name="timeProvider">The clock to use; null falls back to the options clock or <see cref="TimeProvider.System"/>.</param>
+        /// <param name="timeProvider">The clock to use; null falls back to <see cref="InvalidEndpointTrackerOptions.TimeProvider"/> and then <see cref="TimeProvider.System"/>.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
         /// <exception cref="InvalidOperationException">Thrown when an option is missing or unusable.</exception>
         public InvalidEndpointTrackerMiddleware(RequestDelegate next, InvalidEndpointTrackerOptions options, TimeProvider? timeProvider)
@@ -72,18 +72,6 @@ namespace AnointedAutomation.APIMiddleware
             {
                 resolved = options.TimeProvider;
             }
-            else if (options.Clock != null)
-            {
-                resolved = options.Clock;
-            }
-            else if (options.clock != null)
-            {
-                resolved = options.clock;
-            }
-            else if (IPBlacklist.Time != null)
-            {
-                resolved = IPBlacklist.Time;
-            }
             else
             {
                 resolved = TimeProvider.System;
@@ -91,18 +79,12 @@ namespace AnointedAutomation.APIMiddleware
             TimeProvider = resolved;
         }
 
-        /// <summary>Alias for <see cref="TimeProvider"/>.</summary>
-        public TimeProvider Clock { get => TimeProvider; set => TimeProvider = value; }
-
-        /// <summary>Alias for <see cref="TimeProvider"/>.</summary>
-        public TimeProvider clock { get => TimeProvider; set => TimeProvider = value; }
-
         /// <summary>
-        /// Gets or sets the clock used for attempts, pruning, sweeps and offense tracking. Defaults to
-        /// <see cref="TimeProvider.System"/> when not supplied. Assigning a test clock isolates this tracker from
-        /// other instances.
+        /// Gets the clock used for attempts, pruning, sweeps and offense tracking. It is set once in the constructor
+        /// and never changes, so attempts recorded under one clock are pruned under the same clock. Defaults to
+        /// <see cref="TimeProvider.System"/> when no clock is supplied.
         /// </summary>
-        public TimeProvider TimeProvider { get; set; }
+        public TimeProvider TimeProvider { get; }
 
         /// <summary>Gets how many IPs currently have a window entry (used by tests).</summary>
         internal static int TrackedIpCount
