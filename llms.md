@@ -1666,7 +1666,7 @@ const { signIn } = useAnointedSignIn({ startUrl: "/api/auth/anointed/start" }); 
 
 `startUrl` is required (no default). The partner server (`@anointedautomation/sso`) holds the secret.
 
-### @anointedautomation/sso-next 0.1.1
+### @anointedautomation/sso-next 0.1.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-next
 - Runtime: Next.js App Router (Node 18+), server only. Depends on `@anointedautomation/sso`. On npm: `npm install @anointedautomation/sso-next`.

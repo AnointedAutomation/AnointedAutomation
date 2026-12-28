@@ -2893,7 +2893,7 @@
     },
     {
       "id": "@anointedautomation/sso-next",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "runtime": "Next.js App Router, Node 18+ (server only)",
       "published": true,
       "description": "Next.js App Router start, callback and back-channel logout route handlers built on @anointedautomation/sso.",
