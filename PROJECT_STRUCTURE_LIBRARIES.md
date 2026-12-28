@@ -986,6 +986,13 @@ Generic Socrata (SODA) open-data client with tie-safe keyset paging, an optional
 - Tests: `AnointedAutomation.OpenData.Tests`.
 - README.md: usage and reference.
 
+### 65. AnointedAutomation.ETL.Cli v1.0.0 (`dotnet/AnointedAutomation.ETL.Cli/`)
+Local data migration runner (`anointed-etl`): discover, validate, preview, dry-run, apply, status, cancel, resume, reconcile, verify, export, and a secure loopback host for graphical clients.
+
+- Key types: `MigrationEngine`, `MigrationCli`, `MigrationHost`, `MigrationPlan`, `MigrationJob`, `PathSecurity`, `RunId`, `FileJobStore`, `MigrationHostOptions`
+- Tests: `AnointedAutomation.ETL.Cli.Tests`.
+- README.md: setup, commands, API and UI integration.
+
 ### 64. AnointedAutomation.Ownership v1.0.0 (`dotnet/AnointedAutomation.Ownership/`)
 Explicit ownership contracts for .NET: ownership attributes, the allocation-free freestanding OwnershipCell state machine and the hosted Owner<T> with exclusive creation, adoption, move and exactly-once release.
 
