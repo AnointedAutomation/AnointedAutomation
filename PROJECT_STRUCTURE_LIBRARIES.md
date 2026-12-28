@@ -986,6 +986,13 @@ Generic Socrata (SODA) open-data client with tie-safe keyset paging, an optional
 - Tests: `AnointedAutomation.OpenData.Tests`.
 - README.md: usage and reference.
 
+### 64. AnointedAutomation.Ownership v1.0.0 (`dotnet/AnointedAutomation.Ownership/`)
+Explicit ownership contracts for .NET: ownership attributes, the allocation-free freestanding OwnershipCell state machine and the hosted Owner<T> with exclusive creation, adoption, move and exactly-once release.
+
+- Key types: `Owner`, `OwnershipCell`, `OwnershipResult`, `OwnershipViolationException`, `LinearAttribute`, `TransfersOwnershipAttribute`, `ReturnsOwnershipAttribute`, `OwnedFieldAttribute`, `ImmutableViewAttribute`, `ThreadShareableAttribute`, `ConcurrentInvocationAttribute`
+- Tests: `AnointedAutomation.Ownership.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

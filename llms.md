@@ -1559,6 +1559,21 @@ dotnet tool install -g AnointedAutomation.SolutionChecks
 aa-solution MySolution.sln Release
 ```
 
+### AnointedAutomation.Ownership 1.0.0
+
+Explicit ownership contracts for .NET: ownership attributes, the allocation-free OwnershipCell state machine (freestanding compatible) and the hosted Owner<T> with exclusive creation, adoption, move and exactly-once release. Checked contracts for the documented patterns, not proven memory safety.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Ownership`
+- Key types: `Owner`, `OwnershipCell`, `OwnershipResult`, `OwnershipViolationException`, `LinearAttribute`, `TransfersOwnershipAttribute`, `ReturnsOwnershipAttribute`, `OwnedFieldAttribute`, `ImmutableViewAttribute`, `ThreadShareableAttribute`, `ConcurrentInvocationAttribute`
+- Notes: `Owner<T>.Create(factory, release)` takes exclusive ownership of a new payload and `Owner<T>.Adopt(existing, release)` takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership/README.md)
+- Target: net10.0.
+
+```bash
+dotnet add package AnointedAutomation.Ownership
+```
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.1
