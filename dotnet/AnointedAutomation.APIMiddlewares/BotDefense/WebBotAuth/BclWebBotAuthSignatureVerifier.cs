@@ -81,13 +81,17 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             ArgumentNullException.ThrowIfNull(signatureBase);
             ArgumentNullException.ThrowIfNull(signature);
             string normalized = Normalize(algorithm);
-            return normalized switch
+            switch (normalized)
             {
-                "es256" => VerifyEcdsa(key, "P-256", HashAlgorithmName.SHA256, signatureBase, signature),
-                "es384" => VerifyEcdsa(key, "P-384", HashAlgorithmName.SHA384, signatureBase, signature),
-                "es512" => VerifyEcdsa(key, "P-521", HashAlgorithmName.SHA512, signatureBase, signature),
-                _ => VerifyRsaAlgorithm(normalized, key, signatureBase, signature)
-            };
+                case "es256":
+                    return VerifyEcdsa(key, "P-256", HashAlgorithmName.SHA256, signatureBase, signature);
+                case "es384":
+                    return VerifyEcdsa(key, "P-384", HashAlgorithmName.SHA384, signatureBase, signature);
+                case "es512":
+                    return VerifyEcdsa(key, "P-521", HashAlgorithmName.SHA512, signatureBase, signature);
+                default:
+                    return VerifyRsaAlgorithm(normalized, key, signatureBase, signature);
+            }
         }
 
         private static ECCurve CurveFor(string curve)
@@ -96,11 +100,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return ECCurve.NamedCurves.nistP384;
             }
-            if (string.Equals(curve, "P-521", StringComparison.Ordinal))
-            {
-                return ECCurve.NamedCurves.nistP521;
-            }
-            return ECCurve.NamedCurves.nistP256;
+            return string.Equals(curve, "P-521", StringComparison.Ordinal) ? ECCurve.NamedCurves.nistP521 : ECCurve.NamedCurves.nistP256;
         }
 
         private static string FailureMessage(string algorithm, WebBotAuthKey key)
@@ -122,43 +122,43 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
         }
 
-private static WebBotAuthSignatureCheck VerifyEcdsa(WebBotAuthKey key, string curve, HashAlgorithmName hash, byte[] signatureBase, byte[] signature)
-{
-    if (!string.Equals(key.Kty, "EC", StringComparison.OrdinalIgnoreCase) || key.X == null || key.Y == null)
-    {
-        return WebBotAuthSignatureCheck.Invalid;
-    }
-    if (key.Crv != null && !string.Equals(key.Crv, curve, StringComparison.OrdinalIgnoreCase))
-    {
-        return WebBotAuthSignatureCheck.Invalid;
-    }
-    try
-    {
-        using ECDsa ecdsa = ECDsa.Create(new ECParameters
+        private static WebBotAuthSignatureCheck VerifyEcdsa(WebBotAuthKey key, string curve, HashAlgorithmName hash, byte[] signatureBase, byte[] signature)
         {
-            Curve = CurveFor(curve),
-            Q = new ECPoint { X = Base64Url.Decode(key.X), Y = Base64Url.Decode(key.Y) }
-        });
-        return ecdsa.VerifyData(signatureBase, signature, hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)
-            ? WebBotAuthSignatureCheck.Valid
-            : WebBotAuthSignatureCheck.Invalid;
-    }
-    catch (CryptographicException ex)
-    {
-        IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("ECDSA", key), ex));
-        return WebBotAuthSignatureCheck.Invalid;
-    }
-    catch (FormatException ex)
-    {
-        IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("ECDSA", key), ex));
-        return WebBotAuthSignatureCheck.Invalid;
-    }
-    catch (ArgumentException ex)
-    {
-        IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("ECDSA", key), ex));
-        return WebBotAuthSignatureCheck.Invalid;
-    }
-}
+            if (!string.Equals(key.Kty, "EC", StringComparison.OrdinalIgnoreCase) || key.X == null || key.Y == null)
+            {
+                return WebBotAuthSignatureCheck.Invalid;
+            }
+            if (key.Crv != null && !string.Equals(key.Crv, curve, StringComparison.OrdinalIgnoreCase))
+            {
+                return WebBotAuthSignatureCheck.Invalid;
+            }
+            try
+            {
+                using ECDsa ecdsa = ECDsa.Create(new ECParameters
+                {
+                    Curve = CurveFor(curve),
+                    Q = new ECPoint { X = Base64Url.Decode(key.X), Y = Base64Url.Decode(key.Y) }
+                });
+                return ecdsa.VerifyData(signatureBase, signature, hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)
+                    ? WebBotAuthSignatureCheck.Valid
+                    : WebBotAuthSignatureCheck.Invalid;
+            }
+            catch (CryptographicException ex)
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("ECDSA", key), ex));
+                return WebBotAuthSignatureCheck.Invalid;
+            }
+            catch (FormatException ex)
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("ECDSA", key), ex));
+                return WebBotAuthSignatureCheck.Invalid;
+            }
+            catch (ArgumentException ex)
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("ECDSA", key), ex));
+                return WebBotAuthSignatureCheck.Invalid;
+            }
+        }
 
         private static WebBotAuthSignatureCheck VerifyNamedRsa(string normalized, WebBotAuthKey key, byte[] signatureBase, byte[] signature)
         {
@@ -190,11 +190,9 @@ private static WebBotAuthSignatureCheck VerifyEcdsa(WebBotAuthKey key, string cu
             try
             {
                 using RSA rsa = RSA.Create(new RSAParameters { Modulus = Base64Url.Decode(key.N), Exponent = Base64Url.Decode(key.E) });
-                if (rsa.VerifyData(signatureBase, signature, hash, padding))
-                {
-                    return WebBotAuthSignatureCheck.Valid;
-                }
-                return WebBotAuthSignatureCheck.Invalid;
+                return rsa.VerifyData(signatureBase, signature, hash, padding)
+                    ? WebBotAuthSignatureCheck.Valid
+                    : WebBotAuthSignatureCheck.Invalid;
             }
             catch (CryptographicException ex)
             {

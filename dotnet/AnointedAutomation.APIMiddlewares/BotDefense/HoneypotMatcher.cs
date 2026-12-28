@@ -87,7 +87,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 return HoneypotCategory.None;
             }
             string[] segments = path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            Rule? matched = _rules.FirstOrDefault(rule => rule.Matches(path, segments));
+            Rule? matched = _rules.Find(rule => rule.Matches(path, segments));
             return matched == null ? HoneypotCategory.None : matched.Category;
         }
 
@@ -104,8 +104,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private sealed class Rule
         {
-            private readonly List<string> _namePrefixes;
-            private readonly HashSet<string> _names;
+            private readonly List<string> _namePrefixes = new List<string>();
+            private readonly HashSet<string> _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             private readonly PathExemptions _paths;
 
             public Rule(HoneypotCategory category, IEnumerable<string>? paths, IEnumerable<string>? names)
@@ -114,14 +114,17 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 _paths = new PathExemptions(paths);
                 if (names != null)
                 {
-                    ILookup<bool, string> grouped = names.ToLookup(name => name.EndsWith("*", StringComparison.Ordinal));
-                    _namePrefixes = grouped[true].Select(name => name.Substring(0, name.Length - 1)).ToList();
-                    _names = grouped[false].ToHashSet(StringComparer.OrdinalIgnoreCase);
-                }
-                else
-                {
-                    _namePrefixes = new List<string>();
-                    _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (string name in names)
+                    {
+                        if (name.EndsWith("*", StringComparison.Ordinal))
+                        {
+                            _namePrefixes.Add(name.Substring(0, name.Length - 1));
+                        }
+                        else
+                        {
+                            _names.Add(name);
+                        }
+                    }
                 }
             }
 

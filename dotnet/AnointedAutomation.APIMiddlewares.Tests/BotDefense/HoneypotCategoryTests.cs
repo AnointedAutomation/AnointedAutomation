@@ -35,22 +35,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         }
 
         [Fact]
-        public void Validate_RejectsBadPath()
-        {
-            HoneypotPathOptions options = new HoneypotPathOptions();
-            options.Paths.Add("no-slash");
-            Assert.Throws<ArgumentException>(() => HoneypotMatcher.Validate(options));
-        }
-
-        [Fact]
-        public void Validate_RejectsBadExclude()
-        {
-            HoneypotPathOptions options = new HoneypotPathOptions();
-            options.Exclude.Add("no-slash");
-            Assert.Throws<ArgumentException>(() => HoneypotMatcher.Validate(options));
-        }
-
-        [Fact]
         public void CustomPathsAndNames_AreAddedOnTopOfEnabledCategories()
         {
             HoneypotPathOptions options = new HoneypotPathOptions();
@@ -158,6 +142,22 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         public void Secrets_MatchByDefault(string path)
         {
             Assert.Equal(HoneypotCategory.Secrets, Match(new HoneypotPathOptions(), path));
+        }
+
+        [Fact]
+        public void Validate_RejectsBadExclude()
+        {
+            HoneypotPathOptions options = new HoneypotPathOptions();
+            options.Exclude.Add("no-slash");
+            Assert.Throws<ArgumentException>(() => HoneypotMatcher.Validate(options));
+        }
+
+        [Fact]
+        public void Validate_RejectsBadPath()
+        {
+            HoneypotPathOptions options = new HoneypotPathOptions();
+            options.Paths.Add("no-slash");
+            Assert.Throws<ArgumentException>(() => HoneypotMatcher.Validate(options));
         }
 
         [Fact]
