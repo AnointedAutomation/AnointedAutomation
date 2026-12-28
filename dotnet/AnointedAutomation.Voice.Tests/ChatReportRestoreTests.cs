@@ -33,8 +33,19 @@ namespace AnointedAutomation.Voice.Tests
             message[0] = 0xFF;
 
             // Assert
-            Assert.Equal(ChatTestSupport.Fill(1, 16), report.MessageId.ToArray());
-            AssertCopiedArrays(report);
+            AssertRestoredIdentity(report, "r1", "carol", "alice", "device-a");
+            AssertRestoredArrays(
+                report,
+                ChatTestSupport.Fill(1, 16),
+                9L,
+                ChatTestSupport.Fill(2, 32),
+                ChatTestSupport.Fill(3, 32));
+            AssertRestoredRemaining(
+                report,
+                ChatTestSupport.Fill(4, 32),
+                ChatTestSupport.Fill(5, 10),
+                Created,
+                ChatReportState.Open);
         }
 
         /// <summary>A blank id is refused.</summary>
@@ -108,15 +119,19 @@ namespace AnointedAutomation.Voice.Tests
             ChatReport report = Build("r1", 16, 32, 32, 32, Created, ChatReportState.Dismissed);
 
             // Assert
-            Assert.Equal("r1", report.Id);
-            Assert.Equal("carol", report.ReporterUserId);
-            Assert.Equal("alice", report.SenderUserId);
-            Assert.Equal("device-a", report.SenderDeviceId);
-            Assert.Equal(ChatTestSupport.Fill(1, 16), report.MessageId.ToArray());
-            Assert.Equal(9L, report.ServerTimeMs);
-            AssertCopiedArrays(report);
-            Assert.Equal(Created, report.CreatedUtc);
-            Assert.Equal(ChatReportState.Dismissed, report.State);
+            AssertRestoredIdentity(report, "r1", "carol", "alice", "device-a");
+            AssertRestoredArrays(
+                report,
+                ChatTestSupport.Fill(1, 16),
+                9L,
+                ChatTestSupport.Fill(2, 32),
+                ChatTestSupport.Fill(3, 32));
+            AssertRestoredRemaining(
+                report,
+                ChatTestSupport.Fill(4, 32),
+                ChatTestSupport.Fill(5, 10),
+                Created,
+                ChatReportState.Dismissed);
         }
 
         /// <summary>An undefined state is refused.</summary>
@@ -144,12 +159,43 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Throws<ArgumentNullException>(() => new ChatReportSummary(null!));
         }
 
-        private static void AssertCopiedArrays(ChatReport report)
+        private static void AssertRestoredArrays(
+            ChatReport report,
+            byte[] messageId,
+            long serverTimeMs,
+            byte[] commitment,
+            byte[] stamp)
         {
-            Assert.Equal(ChatTestSupport.Fill(2, 32), report.Commitment.ToArray());
-            Assert.Equal(ChatTestSupport.Fill(3, 32), report.Stamp.ToArray());
-            Assert.Equal(ChatTestSupport.Fill(4, 32), report.FrankingKey.ToArray());
-            Assert.Equal(ChatTestSupport.Fill(5, 10), report.Message.ToArray());
+            Assert.Equal(messageId, report.MessageId.ToArray());
+            Assert.Equal(serverTimeMs, report.ServerTimeMs);
+            Assert.Equal(commitment, report.Commitment.ToArray());
+            Assert.Equal(stamp, report.Stamp.ToArray());
+        }
+
+        private static void AssertRestoredIdentity(
+            ChatReport report,
+            string id,
+            string reporterUserId,
+            string senderUserId,
+            string senderDeviceId)
+        {
+            Assert.Equal(id, report.Id);
+            Assert.Equal(reporterUserId, report.ReporterUserId);
+            Assert.Equal(senderUserId, report.SenderUserId);
+            Assert.Equal(senderDeviceId, report.SenderDeviceId);
+        }
+
+        private static void AssertRestoredRemaining(
+            ChatReport report,
+            byte[] frankingKey,
+            byte[] message,
+            DateTimeOffset createdUtc,
+            ChatReportState state)
+        {
+            Assert.Equal(frankingKey, report.FrankingKey.ToArray());
+            Assert.Equal(message, report.Message.ToArray());
+            Assert.Equal(createdUtc, report.CreatedUtc);
+            Assert.Equal(state, report.State);
         }
 
         private static void AssertSameReport(ChatReport expected, ChatReport actual)
