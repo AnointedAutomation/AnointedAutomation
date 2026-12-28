@@ -399,6 +399,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 {
                     throw new InvalidOperationException("BotDefense HoneypotPaths.ResponseStatus must be an HTTP status code.");
                 }
+                _ = PathExemptions.Parse(HoneypotPaths.Exclude);
+                _ = PathExemptions.Parse(HoneypotPaths.Paths);
             }
         }
 
