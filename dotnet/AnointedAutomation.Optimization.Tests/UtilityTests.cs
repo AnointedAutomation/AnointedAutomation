@@ -9,6 +9,7 @@ using System.Data;
 using System.IO;
 using System.Linq;
 using AnointedAutomation.Optimization;
+using AnointedAutomation.ETL;
 using Xunit;
 
 namespace AnointedAutomation.Optimization.Tests

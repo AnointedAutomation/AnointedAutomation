@@ -6,7 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
-using AnointedAutomation.Optimization;
+using AnointedAutomation.ETL;
 using Xunit;
 
 namespace AnointedAutomation.Optimization.Tests

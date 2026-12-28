@@ -3,12 +3,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
+using AnointedAutomation.ETL;
 
 namespace AnointedAutomation.Reporting
 {
     /// <summary>
     /// Writes a <see cref="ReportTable"/> as RFC 4180 CSV to a caller-supplied <see cref="TextWriter"/>.
+    /// Cell quoting is delegated to the shared <see cref="AnointedAutomation.ETL.CsvField"/> primitive.
     /// </summary>
     public static class CsvTableWriter
     {
@@ -58,28 +59,7 @@ namespace AnointedAutomation.Reporting
 
         private static string QuoteField(string field)
         {
-            if (field.IndexOfAny(new char[] { ',', '"', '\r', '\n' }) < 0)
-            {
-                return field;
-            }
-
-            StringBuilder builder = new StringBuilder(field.Length + 2);
-            builder.Append('"');
-            for (int index = 0; index < field.Length; index++)
-            {
-                char ch = field[index];
-                if (ch == '"')
-                {
-                    builder.Append("\"\"");
-                }
-                else
-                {
-                    builder.Append(ch);
-                }
-            }
-
-            builder.Append('"');
-            return builder.ToString();
+            return CsvField.Quote(field, ',');
         }
 
         private static void WriteHeaderRow(IReadOnlyList<string> headers, TextWriter writer)

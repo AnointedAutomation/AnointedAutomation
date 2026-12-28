@@ -28,4 +28,9 @@
     <InternalsVisibleTo Include="AnointedAutomation.AdGrantsCompliance.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\AnointedAutomation.ETL\AnointedAutomation.ETL.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
+  </ItemGroup>
+
 </Project>

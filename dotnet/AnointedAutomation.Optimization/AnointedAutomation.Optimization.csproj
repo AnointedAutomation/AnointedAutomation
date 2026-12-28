@@ -41,5 +41,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../AnointedAutomation.Utility/AnointedAutomation.Utility.csproj" />
+    <ProjectReference Include="../AnointedAutomation.ETL/AnointedAutomation.ETL.csproj" />
   </ItemGroup>
 </Project>
