@@ -11,6 +11,10 @@ namespace AnointedAutomation.ETL.Cli.Tests
 {
     public class MigrationEngineTests
     {
+
+
+
+
         [Fact]
         public void Apply_RejectsAlteredDigest()
         {
@@ -43,6 +47,29 @@ namespace AnointedAutomation.ETL.Cli.Tests
                 Assert.Equal(5, job.Counts.Written);
                 string[] lines = await File.ReadAllLinesAsync(plan.TargetPath);
                 Assert.Equal(5, lines.Length);
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void Cancel_QueuedJob_EndsCancelled()
+        {
+            // Assumption: cancelling a queued job sets its status to Cancelled.
+            string dir = TempDir();
+            try
+            {
+                MigrationPlan plan = CreatePlan(dir, 3);
+                MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
+                string runId = "cancel-queued-run";
+                MigrationJob job = engine.StartApply(runId, plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode);
+                Assert.Equal(MigrationJobStatus.Running, job.Status);
+
+                engine.Cancel(runId);
+                MigrationJob cancelled = engine.Status(runId);
+                Assert.Equal(MigrationJobStatus.Cancelled, cancelled.Status);
             }
             finally
             {
@@ -105,6 +132,36 @@ namespace AnointedAutomation.ETL.Cli.Tests
         }
 
         [Fact]
+        public void InvalidRunId_WithDotDot_Throws()
+        {
+            // Assumption: a run id containing ".." is rejected.
+            string dir = TempDir();
+            try
+            {
+                Assert.Throws<ArgumentException>(() => MigrationEngine.ValidateRunId(".."));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void InvalidRunId_WithPathSeparator_Throws()
+        {
+            // Assumption: a run id containing path separator is rejected.
+            string dir = TempDir();
+            try
+            {
+                Assert.Throws<ArgumentException>(() => MigrationEngine.ValidateRunId("sub/dir"));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
         public void PathSecurity_AllowedRoot()
         {
             // Assumption: a path inside an allowed root is accepted.
@@ -137,6 +194,28 @@ namespace AnointedAutomation.ETL.Cli.Tests
                 System.Collections.Generic.List<System.Text.Json.Nodes.JsonObject> preview = MigrationEngine.Preview(plan);
                 Assert.Equal(2, preview.Count);
                 Assert.False(File.Exists(target));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void SecondApply_OnActiveRunId_Rejected()
+        {
+            // Assumption: a second apply on an active run id is rejected.
+            string dir = TempDir();
+            try
+            {
+                MigrationPlan plan = CreatePlan(dir, 3);
+                MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
+                string runId = "active-run-id";
+
+                MigrationJob first = engine.StartApply(runId, plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode);
+                Assert.Equal(MigrationJobStatus.Running, first.Status);
+
+                Assert.Throws<InvalidOperationException>(() => engine.StartApply(runId, plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode));
             }
             finally
             {
@@ -241,119 +320,42 @@ namespace AnointedAutomation.ETL.Cli.Tests
             throw new InvalidOperationException("Timed out waiting for run " + runId + ".");
         }
 
-private sealed class CancelOnCheckpointStore : IJobStore
-    {
-        private readonly IJobStore inner;
-        private bool triggered;
-        private Action<string>? onCheckpoint;
-
-        public CancelOnCheckpointStore(IJobStore inner)
+        private sealed class CancelOnCheckpointStore : IJobStore
         {
-            this.inner = inner;
-        }
+            private readonly IJobStore inner;
+            private bool triggered;
+            private Action<string>? onCheckpoint;
 
-        public string[] List()
-        {
-            return this.inner.List();
-        }
-
-        public MigrationJob? Load(string runId)
-        {
-            return this.inner.Load(runId);
-        }
-
-        public void Save(MigrationJob job)
-        {
-            this.inner.Save(job);
-            Action<string>? callback = this.onCheckpoint;
-            if (!this.triggered && job.Status == MigrationJobStatus.Running && job.LastProcessedIndex > 0 && callback != null)
+            public CancelOnCheckpointStore(IJobStore inner)
             {
-                this.triggered = true;
-                callback(job.RunId);
+                this.inner = inner;
+            }
+
+            public string[] List()
+            {
+                return this.inner.List();
+            }
+
+            public MigrationJob? Load(string runId)
+            {
+                return this.inner.Load(runId);
+            }
+
+            public void Save(MigrationJob job)
+            {
+                this.inner.Save(job);
+                Action<string>? callback = this.onCheckpoint;
+                if (!this.triggered && job.Status == MigrationJobStatus.Running && job.LastProcessedIndex > 0 && callback != null)
+                {
+                    this.triggered = true;
+                    callback(job.RunId);
+                }
+            }
+
+            public void SetOnCheckpoint(Action<string> callback)
+            {
+                this.onCheckpoint = callback;
             }
         }
-
-        public void SetOnCheckpoint(Action<string> callback)
-        {
-            this.onCheckpoint = callback;
-        }
     }
-
-    [Fact]
-    public void Cancel_QueuedJob_EndsCancelled()
-    {
-        // Assumption: cancelling a queued job sets its status to Cancelled.
-        string dir = TempDir();
-        try
-        {
-            MigrationPlan plan = CreatePlan(dir, 3);
-            MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
-            string runId = "cancel-queued-run";
-            MigrationJob job = engine.StartApply(runId, plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode);
-            Assert.Equal(MigrationJobStatus.Running, job.Status);
-
-            engine.Cancel(runId);
-            MigrationJob cancelled = engine.Status(runId);
-            Assert.Equal(MigrationJobStatus.Cancelled, cancelled.Status);
-        }
-        finally
-        {
-            Directory.Delete(dir, true);
-        }
-    }
-
-    [Fact]
-    public void SecondApply_OnActiveRunId_Rejected()
-    {
-        // Assumption: a second apply on an active run id is rejected.
-        string dir = TempDir();
-        try
-        {
-            MigrationPlan plan = CreatePlan(dir, 3);
-            MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
-            string runId = "active-run-id";
-
-            MigrationJob first = engine.StartApply(runId, plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode);
-            Assert.Equal(MigrationJobStatus.Running, first.Status);
-
-            Assert.Throws<InvalidOperationException>(() => engine.StartApply(runId, plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode));
-        }
-        finally
-        {
-            Directory.Delete(dir, true);
-        }
-    }
-
-    [Fact]
-    public void InvalidRunId_WithDotDot_Throws()
-    {
-        // Assumption: a run id containing ".." is rejected.
-        string dir = TempDir();
-        try
-        {
-            MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
-            Assert.Throws<ArgumentException>(() => engine.ValidateRunId(".."));
-        }
-        finally
-        {
-            Directory.Delete(dir, true);
-        }
-    }
-
-    [Fact]
-    public void InvalidRunId_WithPathSeparator_Throws()
-    {
-        // Assumption: a run id containing path separator is rejected.
-        string dir = TempDir();
-        try
-        {
-            MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
-            Assert.Throws<ArgumentException>(() => engine.ValidateRunId("sub/dir"));
-        }
-        finally
-        {
-            Directory.Delete(dir, true);
-        }
-    }
-}
 }

@@ -19,7 +19,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
                 Assert.Throws<ArgumentException>(() => new FileJobStore(" "));
                 FileJobStore store = new FileJobStore(Path.Combine(dir, "jobs"));
                 Assert.Throws<ArgumentException>(() => store.Load(""));
-                Assert.Throws<InvalidOperationException>(() => store.Save(new MigrationJob()));
+                Assert.Throws<ArgumentException>(() => store.Save(new MigrationJob()));
             }
             finally
             {

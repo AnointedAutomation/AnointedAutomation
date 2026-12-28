@@ -79,7 +79,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <inheritdoc />
         public MigrationJob? Load(string runId)
         {
-            MigrationEngine.ValidateRunId(runId);
+            RunId.Validate(runId);
             string path = Path.Combine(this.directory, runId + ".json");
             if (!File.Exists(path))
             {
@@ -98,7 +98,7 @@ namespace AnointedAutomation.ETL.Cli
                 throw new ArgumentNullException(nameof(job));
             }
 
-            MigrationEngine.ValidateRunId(job.RunId);
+            RunId.Validate(job.RunId);
             string path = Path.Combine(this.directory, job.RunId + ".json");
             string tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             string json = JsonSerializer.Serialize(job, new JsonSerializerOptions { WriteIndented = true });
@@ -123,9 +123,5 @@ namespace AnointedAutomation.ETL.Cli
             File.Move(tempPath, path, true);
         }
 
-        private static void ValidateRunId(string runId, string paramName)
-        {
-            if (string.IsNullOrWhiteSpace(runId))
-            {
-                throw new ArgumentException("The run id is required.", paramName);
-            }
+    }
+}

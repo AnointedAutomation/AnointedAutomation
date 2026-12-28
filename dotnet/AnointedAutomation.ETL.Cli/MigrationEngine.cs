@@ -104,6 +104,14 @@ namespace AnointedAutomation.ETL.Cli
             if (this.cancellationSources.TryGetValue(runId, out CancellationTokenSource? cancellationTokenSource))
             {
                 cancellationTokenSource.Cancel();
+                MigrationJob? currentJob = this.store.Load(runId);
+                if (currentJob != null && currentJob.Status == MigrationJobStatus.Running)
+                {
+                    currentJob.Status = MigrationJobStatus.Cancelled;
+                    currentJob.UpdatedAt = DateTimeOffset.UtcNow;
+                    this.store.Save(currentJob);
+                }
+
                 return;
             }
 
@@ -334,7 +342,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <returns>The running job record.</returns>
         public MigrationJob StartApply(string runId, MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode)
         {
-            ValidateRunId(runId);
+            RunId.Validate(runId);
             ValidateApplyRequest(plan, approvedDigest, approvedTarget, approvedMode);
             MigrationJob? existing = this.store.Load(runId);
             if (existing != null && IsActive(existing.Status))
@@ -354,8 +362,9 @@ namespace AnointedAutomation.ETL.Cli
             {
                 job = this.CreateRunningJob(runId, plan);
             }
-            catch
+            catch (Exception ex)
             {
+                LogMessage.Error("MigrationEngine: creating the running job failed.", ex, ("runId", runId));
                 this.RemoveCancellation(runId);
                 throw;
             }
@@ -454,21 +463,6 @@ namespace AnointedAutomation.ETL.Cli
             job.Counts.Written++;
         }
 
-        private MigrationJob CreateRunningJob(string runId, MigrationPlan plan)
-        {
-            MigrationJob? loadedJob = this.store.Load(runId);
-            MigrationJob job = loadedJob == null ? new MigrationJob() : loadedJob;
-            job.RunId = runId;
-            job.PlanDigest = plan.ComputeDigest();
-            job.PlanPath = plan.SourcePath;
-            job.Status = MigrationJobStatus.Running;
-            job.Error = null;
-            job.SourceChecksum = ComputeChecksum(plan.SourcePath);
-            job.UpdatedAt = DateTimeOffset.UtcNow;
-            this.store.Save(job);
-            return job;
-        }
-
         internal static bool IsActive(MigrationJobStatus status)
         {
             return status == MigrationJobStatus.Running;
@@ -518,6 +512,69 @@ namespace AnointedAutomation.ETL.Cli
             }
 
             return target;
+        }
+
+        internal static void SaveTarget(string path, Dictionary<string, JsonObject> target)
+        {
+            string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            string temp = path + ".tmp";
+            using (StreamWriter writer = new StreamWriter(temp, false, new UTF8Encoding(false)))
+            {
+                foreach (KeyValuePair<string, JsonObject> pair in target)
+                {
+                    writer.WriteLine(pair.Value.ToJsonString());
+                }
+            }
+
+            File.Move(temp, path, true);
+        }
+        internal static void ValidateApplyRequest(MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode)
+        {
+            if (plan == null)
+            {
+                throw new ArgumentNullException(nameof(plan));
+            }
+
+            plan.Validate();
+            string digest = plan.ComputeDigest();
+            if (!string.Equals(digest, approvedDigest, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("The plan digest does not match the approved digest.");
+            }
+
+            if (!string.Equals(Path.GetFullPath(plan.TargetPath), Path.GetFullPath(approvedTarget), StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("The target path does not match the approved target.");
+            }
+
+            if (!string.Equals(plan.Mode, approvedMode, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("The mode does not match the approved mode.");
+            }
+        }
+
+        internal static void ValidateRunId(string runId)
+        {
+            RunId.Validate(runId);
+        }
+        private MigrationJob CreateRunningJob(string runId, MigrationPlan plan)
+        {
+            MigrationJob? loadedJob = this.store.Load(runId);
+            MigrationJob job = loadedJob == null ? new MigrationJob() : loadedJob;
+            job.RunId = runId;
+            job.PlanDigest = plan.ComputeDigest();
+            job.PlanPath = plan.SourcePath;
+            job.Status = MigrationJobStatus.Running;
+            job.Error = null;
+            job.SourceChecksum = ComputeChecksum(plan.SourcePath);
+            job.UpdatedAt = DateTimeOffset.UtcNow;
+            this.store.Save(job);
+            return job;
         }
 
         private void MarkTerminal(MigrationJob job, MigrationJobStatus status, string? error)
@@ -622,6 +679,7 @@ namespace AnointedAutomation.ETL.Cli
                 await Task.Yield();
             }
 
+            ct.ThrowIfCancellationRequested();
             SaveTarget(plan.TargetPath, target);
             job.Status = MigrationJobStatus.Completed;
             job.TargetChecksum = ComputeChecksum(plan.TargetPath);
@@ -629,72 +687,6 @@ namespace AnointedAutomation.ETL.Cli
             this.store.Save(job);
         }
 
-        internal static void SaveTarget(string path, Dictionary<string, JsonObject> target)
-        {
-            string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            string temp = path + ".tmp";
-            using (StreamWriter writer = new StreamWriter(temp, false, new UTF8Encoding(false)))
-            {
-                foreach (KeyValuePair<string, JsonObject> pair in target)
-                {
-                    writer.WriteLine(pair.Value.ToJsonString());
-                }
-            }
-
-            File.Move(temp, path, true);
-        }
-        internal static void ValidateApplyRequest(MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode)
-        {
-            if (plan == null)
-            {
-                throw new ArgumentNullException(nameof(plan));
-            }
-
-            plan.Validate();
-            string digest = plan.ComputeDigest();
-            if (!string.Equals(digest, approvedDigest, StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("The plan digest does not match the approved digest.");
-            }
-
-            if (!string.Equals(Path.GetFullPath(plan.TargetPath), Path.GetFullPath(approvedTarget), StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("The target path does not match the approved target.");
-            }
-
-            if (!string.Equals(plan.Mode, approvedMode, StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("The mode does not match the approved mode.");
-            }
-        }
-
-        internal static void ValidateRunId(string runId)
-        {
-            if (string.IsNullOrWhiteSpace(runId))
-            {
-                throw new ArgumentException("The run id is required.", nameof(runId));
-            }
-
-            if (runId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            {
-                throw new ArgumentException("The run id is invalid.", nameof(runId));
-            }
-
-            if (runId.IndexOf(Path.DirectorySeparatorChar) >= 0 || runId.IndexOf(Path.AltDirectorySeparatorChar) >= 0)
-            {
-                throw new ArgumentException("The run id is invalid.", nameof(runId));
-            }
-
-            if (string.Equals(runId, ".", StringComparison.Ordinal) || string.Equals(runId, "..", StringComparison.Ordinal))
-            {
-                throw new ArgumentException("The run id is invalid.", nameof(runId));
-            }
-        }
 
     }
 }
