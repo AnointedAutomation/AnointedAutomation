@@ -1479,6 +1479,34 @@
       "notes": "Dotnet tool with check, claude-hook, mcp and serve commands; JSON Lines judgment store; function-calling adapter."
     },
     {
+      "id": "AnointedAutomation.ETL.Cli",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Local data migration runner CLI and secure loopback host contract.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.ETL.Cli",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL.Cli",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL.Cli/README.md",
+      "dependencies": {
+        "nuget": [
+          "Microsoft.AspNetCore.App"
+        ],
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.ETL.Cli"
+      ],
+      "keyTypes": [
+        "MigrationEngine",
+        "MigrationCli",
+        "MigrationHost",
+        "MigrationPlan",
+        "MigrationJob"
+      ],
+      "notes": "Local data migration runner with discover, validate, preview, dry-run, apply, status, cancel, resume, verify, export and serve commands."
+    },
+    {
       "id": "AnointedAutomation.DataQuality",
       "version": "1.0.1",
       "targetFramework": "net10.0",
