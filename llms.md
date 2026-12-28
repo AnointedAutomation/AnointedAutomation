@@ -1774,12 +1774,12 @@ const gift = new Gift({
 
 ## Python package
 
-### anointedautomation-sso 0.2.0
+### anointedautomation-sso 0.3.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/python/anointed-sso
 - Runtime: Python 3.10+, server only. On PyPI: `pip install anointedautomation-sso`.
 
-Server-side OpenID Connect kit (code + PKCE) for Python with Django, FastAPI/Starlette and Flask adapters, back-channel logout and a session status client. Key exports: `AnointedClient`, `SessionStatusClient`, `SessionTimingOptions`, `process_backchannel_logout`, `safe_return_to`.
+Server-side OpenID Connect kit (code + PKCE) for Python with Django, FastAPI/Starlette and Flask adapters, back-channel logout and a session status client. Key exports: `AnointedClient`, `ClientOptions`, `SessionStatusClient`, `SessionTimingOptions`, `process_backchannel_logout`, `safe_return_to`. `AnointedClient` takes `issuer`, `client_id`, `redirect_uri`, `client_secret` and `options=ClientOptions(...)` for every other setting (scope, cookie, return-to allowlists, timings, transport and clock); the former per-setting keyword arguments were removed in 0.3.0.
 
 ## PHP package
 

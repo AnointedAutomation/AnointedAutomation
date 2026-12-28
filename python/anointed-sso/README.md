@@ -60,8 +60,28 @@ Other calls: `refresh(refresh_token, expected_sub=...)` (a new refresh token eac
 `revoke(token)`, `fetch_user_info(access_token)`, `build_logout_url(id_token_hint=..., post_logout_redirect_uri=...)`,
 `take_new_user_password(sub)` (the one-time password generated for a brand new account on your site; hash it yourself).
 
-`return_to` is open-redirect safe: same-site paths only, unless you list `allowed_return_origins` (for example
-`["https://www.example.com", "https://*.example.com"]`) or an `is_allowed_return_to` predicate. Even then it is https only.
+`return_to` is open-redirect safe: same-site paths only, unless you list `ClientOptions(allowed_return_origins=[...])`
+(for example `["https://www.example.com", "https://*.example.com"]`) or an `is_allowed_return_to` predicate. Even then it
+is https only.
+
+Every optional setting lives in `ClientOptions`, passed as `options=`:
+
+```python
+from anointedautomation_sso import AnointedClient, ClientOptions
+
+client = AnointedClient(
+    issuer=ANOINTED_ISSUER,
+    client_id=require_env("ANOINTED_OAUTH_CLIENT_ID"),
+    client_secret=require_env("ANOINTED_OAUTH_CLIENT_SECRET"),
+    redirect_uri=require_env("ANOINTED_OAUTH_REDIRECT_URI"),
+    options=ClientOptions(scope="openid email profile", allowed_return_origins=["https://www.example.com"]),
+)
+```
+
+`ClientOptions()` gives the same defaults the former keyword arguments had. In 0.3.0 the `allowed_redirect_uris`,
+`allowed_return_origins`, `is_allowed_return_to`, `scope`, `require_verified_email`, `cookie_name`, `cookie_path`,
+`cookie_domain`, `flow_ttl_seconds`, `clock_skew_seconds`, `metadata_ttl_seconds`, `http_timeout_seconds`, `http` and
+`now` keyword arguments of `AnointedClient` were removed; pass them through `options=ClientOptions(...)` instead.
 
 ## Flask
 

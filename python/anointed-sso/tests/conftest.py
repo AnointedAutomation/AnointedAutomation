@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
-from anointedautomation_sso import ANOINTED_ISSUER, AnointedClient
+from anointedautomation_sso import ANOINTED_ISSUER, AnointedClient, ClientOptions
 from anointedautomation_sso.http import HttpResponse
 
 CLIENT_ID = "aa_testkey"
@@ -131,8 +131,7 @@ def client(provider: Provider) -> AnointedClient:
         client_id=CLIENT_ID,
         client_secret=CLIENT_SECRET,
         redirect_uri=REDIRECT_URI,
-        http=provider,
-        now=lambda: NOW,
+        options=ClientOptions(http=provider, now=lambda: NOW),
     )
 
 

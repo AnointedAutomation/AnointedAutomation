@@ -19,6 +19,7 @@ from ..backchannel import LOGOUT_TOKEN_FIELD, process_backchannel_logout
 from ..client import AnointedClient, LogoutToken, SignInResult
 from ..errors import AnointedSsoError
 from ..replay import InMemoryLogoutReplayStore, LogoutReplayStore
+from ._cookie import set_flow_cookie
 
 _log = logging.getLogger("anointedautomation_sso")
 
@@ -48,16 +49,7 @@ class AnointedViews:
         self.backchannel_logout = csrf_exempt(require_POST(self._backchannel_logout))
 
     def _apply_cookie(self, response: HttpResponse, value: str, options: dict) -> HttpResponse:
-        response.set_cookie(
-            self._client.cookie_name,
-            value,
-            max_age=int(options["max_age"]),
-            path=options["path"],
-            domain=options["domain"],
-            secure=options["secure"],
-            httponly=options["http_only"],
-            samesite=options["same_site"],
-        )
+        set_flow_cookie(response, self._client.cookie_name, value, options)
         response["Cache-Control"] = "no-store"
         return response
 
