@@ -29,6 +29,11 @@ dotnet add package AnointedAutomation.ETL
 | `SchemaSampler` / `SchemaSample` / `FieldValueKindCounts` | Bounded read (1 to 1,000,000 records) that counts missing, null and empty values per field and counts the observed JSON value kinds (string, number, true/false, array, object). `FieldSample.TypeMismatch` is true when an observed kind does not fit the declared `FieldType` or list shape, such as numbers in a declared string field. No value is recorded; the caller supplies the timeout through the cancellation token. |
 | `MigrationPlanValidator` / `MigrationPlanValidation` | Versioned validation of a plan against both profiles: key crosswalk, types, decimal precision/scale, datetime time zones, nullability, array shape, dropped and renamed fields, references, capabilities, deterministic parent-first order and reference cycles. It performs no writes and creates no DDL. |
 | `MigrationPlanApproval` | Pins the plan hash and both schema fingerprints. `IsCurrentFor` returns false after the plan, the source or the target schema changes. |
+| `ConnectionProfile` / `TrustPolicy` | Typed endpoint metadata (provider, host, port, database, TLS trust policy) with validated host, provider and database names. Carries no secrets. |
+| `CredentialRef` | Opaque credential reference (provider id + key). No get-secret API, no implicit string cast, masked `ToString()`. Safe to store in plan metadata. |
+| `ICredentialProvider` | Resolves a secret at execution time. Built-ins: `InMemoryCredentialProvider`, `CachingCredentialProvider`, `NoCredentialProvider`; OS keychain/vault via `IKeychainCredentialProvider` / `KeychainCredentialProvider`. |
+| `ConnectionIdentityProbe` / `ICredentialIdentityInspector` | Probes the read and write identities separately and rejects a privilege mismatch or a shared identity. |
+| `ConnectionStringRedactor` | Masks passwords in connection strings/DSNs and secret values in error text. |
 
 ## Example
 
@@ -87,7 +92,7 @@ SchemaSample sample = await SchemaSampler.SampleAsync(sourceAdapter, source, "or
 - Altered plan or source fingerprint requires revalidation (`ExpectedSourceFingerprint` / plan hash mismatch).
 - Duplicate keys: Error/Quarantine/KeepFirst (explicit). Fuzzy ambiguity is reported, never auto-merged; comparison is blocked (not O(n²) full scan).
 - Verification reports counts/readback presence; a count match alone does not prove correctness. No universal atomic rollback; compensation is provider-specific and out of scope.
-- No secrets/PII are recorded in row messages/evidence by the engine; adapters must also avoid logging raw credentials.
+- No secrets/PII are recorded in row messages/evidence by the engine; adapters must also avoid logging raw credentials. Credential references are opaque and secrets are resolved only by an `ICredentialProvider` at execution time.
 
 ## Compatibility matrix (core)
 
@@ -104,6 +109,77 @@ SchemaSample sample = await SchemaSampler.SampleAsync(sourceAdapter, source, "or
 | Progress | Optional `IProgress<MigrationProgress>` reports each processed row and the source total. |
 | Changed source | The engine indexes the source first, then streams it. A record that appears, disappears or changes order between the passes fails the run. |
 | Concurrency | Caller controls execution; engine processes bounded batches sequentially. |
+
+## Secure local connection profiles and credentials
+
+A `ConnectionProfile` is metadata only. It holds the provider, host, port, database, the TLS
+`TrustPolicy` and two opaque `CredentialRef` values (one for read, one for write). Host, provider
+and database names are validated on construction: a scheme, path, query, whitespace or control
+character is rejected (`ArgumentException` names the parameter).
+
+A `CredentialRef` holds a provider id and a key, never the secret. It has no get-secret API and no
+implicit string conversions, and `ToString()` returns `*****`. Secrets stay inside an
+`ICredentialProvider` and are resolved only at execution time, so a serialized migration plan
+never contains a secret. `ConnectionStringRedactor.Redact` masks passwords in DSNs and
+`ConnectionStringRedactor.RedactSecret` masks secret values in exception text; probe exceptions
+are redacted before they are thrown.
+
+### Credential providers
+
+- `InMemoryCredentialProvider` keeps secrets in memory only and is `IDisposable`; dispose clears
+them. Secrets are keyed by the explicit credential key from the reference (never a hash), the key
+and value are validated (null or empty throws), and the provider rejects references that name a
+different `ProviderId`, so source and destination providers stay isolated. It supports `AddSecret`,
+`RotateSecret`, `RevokeSecret`, `DeleteSecret` and `ClearSecrets`.
+- `CachingCredentialProvider` wraps another provider and caches resolved secrets for a bounded
+duration. After the duration expires (or after `Invalidate`/`InvalidateAll`), the next read sees a
+rotated or revoked secret, which covers a caller that is paused while the secret rotates. Every
+async method honors the cancellation token.
+- `NoCredentialProvider` always fails secure; it never returns a secret.
+- `IKeychainCredentialProvider` / `KeychainCredentialProvider` is the OS keychain or customer
+vault contract. `KeychainCredentialProvider` checks `IsAvailableAsync` before every read and throws
+`KeychainUnavailableException` when the keychain is locked, missing or unavailable, without any
+plaintext fallback.
+
+`ConnectionProfile.BuildDsn` takes the role (read or write), the database username from the
+resolved credential and the resolved secret. Values are quoted and escaped, so a secret with `;`,
+`=` or quotes cannot add or override DSN keys. `ConnectionStringRedactor.Redact` masks URI
+passwords up to the last `@` before the path, and key-value secrets containing `;` (quoted or
+bare) are masked up to the next known connection string key.
+
+Platform notes for keychain implementations:
+
+- **Windows:** back `KeychainCredentialProvider` with Windows Credential Manager or DPAPI. Report
+  `Platform = "windows"`. If the vault is unavailable or locked, return `false` from
+  `IsAvailableAsync`; do not read a plaintext file.
+- **macOS:** back it with the macOS Keychain (`SecItemCopyMatching`). Report
+  `Platform = "macos"`. A denied or locked keychain must fail the availability check and resolve
+  with `KeychainUnavailableException`.
+- **Linux:** back it with the Secret Service (libsecret) or a configured vault. Report
+  `Platform = "linux"`. When no Secret Service session exists (headless or locked), return `false`
+  from `IsAvailableAsync` and fail secure; do not read environment variables or files as a fallback.
+
+### TLS and certificate validation
+
+`TrustPolicy.RequireSsl` is the single source of truth for TLS on a profile. `AllowInvalidCertificate`
+requires TLS to be enabled. `TrustPolicy.ValidateCertificate` rejects an expired or not-yet-valid
+certificate, a subject that does not match the host (or one of `AllowedSubjectNames`), and a
+certificate that does not chain to a trusted root (a self-signed certificate is rejected) with
+`TlsCertificateValidationException` unless `AllowInvalidCertificate` is true. Expiry uses an
+injectable `TimeProvider` (default `TimeProvider.System`); an optional `X509ChainPolicy` covers a
+private trust store. `AllowedSubjectNames` is copied into a read-only list on construction and
+rejects a null array.
+
+### Identity probe
+
+Use `ConnectionIdentityProbe` with separate read and write providers and an
+`ICredentialIdentityInspector`: it resolves the read secret from the read provider, inspects the
+read identity, then resolves the write secret from the write provider and inspects the write
+identity. It throws `CredentialProbeException` when the read identity cannot read, the read
+identity can write (privilege mismatch), the write identity cannot write, or both credentials
+resolve to the same identity. All probe exceptions honor cancellation and redact secrets. Every
+catch logs the redacted message with the provider id and credential key at Warning before it
+rethrows.
 
 ## License
 
