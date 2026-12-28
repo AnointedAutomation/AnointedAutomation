@@ -130,15 +130,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 verified = await ResolveAndConfirmAsync(address, hostSuffixes, cancellationToken).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
-            {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
-                return false;
-            }
+catch (Exception ex) when (!ExceptionPolicy.CanRecover(ex))
+{
+    throw;
+}
+catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+{
+    IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
+    return false;
+}
             Remember(key, verified);
             return verified;
         }
