@@ -3,6 +3,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL
 {
@@ -243,6 +244,7 @@ namespace AnointedAutomation.ETL
             catch (Exception ex)
             {
                 string message = "Could not resolve the " + role + " credential '" + credential.ProviderId + "/" + credential.Key + "': " + ConnectionStringRedactor.Redact(ex.Message);
+                LogMessage.Warning(message, ex, ("provider", credential.ProviderId), ("credential", credential.Key));
                 throw new CredentialProbeException(message, ex);
             }
 
@@ -253,6 +255,7 @@ namespace AnointedAutomation.ETL
             catch (Exception ex)
             {
                 string message = ConnectionStringRedactor.Redact(ConnectionStringRedactor.RedactSecret(ex.Message, secret));
+                LogMessage.Warning(message, ex, ("provider", credential.ProviderId), ("credential", credential.Key), ("role", role));
                 throw new CredentialProbeException(message, ex);
             }
         }

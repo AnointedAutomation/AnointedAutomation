@@ -9,6 +9,31 @@ namespace AnointedAutomation.ETL
     /// <summary>Masks secrets in connection strings, data source names (DSNs) and error text.</summary>
     public static class ConnectionStringRedactor
     {
+        private static readonly HashSet<string> KnownKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "application name",
+            "command timeout",
+            "connect timeout",
+            "data source",
+            "database",
+            "datasource",
+            "encrypt",
+            "host",
+            "initial catalog",
+            "integrated security",
+            "persist security info",
+            "port",
+            "provider",
+            "server",
+            "ssl",
+            "sslmode",
+            "timeout",
+            "trustservercertificate",
+            "uid",
+            "user",
+            "user id",
+            "username"
+        };
         private static readonly string[] SecretKeys = new string[] { "password", "pwd", "secret", "token", "apikey", "api_key" };
 
         /// <summary>Replaces known secret keys and URI passwords in a connection string with *****.</summary>
@@ -68,29 +93,85 @@ namespace AnointedAutomation.ETL
 
         private static string RedactKeyValuePairs(string text)
         {
-            string[] parts = text.Split(';');
+            List<string> segments = SplitSegments(text);
             StringBuilder builder = new StringBuilder(text.Length);
-            for (int i = 0; i < parts.Length; i++)
+            bool skippingSecret = false;
+            for (int i = 0; i < segments.Count; i++)
             {
-                if (i > 0)
+                string segment = segments[i];
+                int equals = segment.IndexOf('=');
+                string key = equals > 0 ? segment.Substring(0, equals).Trim() : string.Empty;
+                if (EqualsFound(equals) && IsSecretKey(key))
                 {
-                    builder.Append(';');
+                    AppendSegment(builder, i, key + "=*****");
+                    skippingSecret = true;
                 }
-
-                string part = parts[i];
-                int equals = part.IndexOf('=');
-                if (equals > 0 && IsSecretKey(part.Substring(0, equals)))
+                else if (skippingSecret)
                 {
-                    builder.Append(part.Substring(0, equals));
-                    builder.Append("=*****");
+                    if (EqualsFound(equals) && KnownKeys.Contains(key))
+                    {
+                        skippingSecret = false;
+                        AppendSegment(builder, i, segment);
+                    }
                 }
                 else
                 {
-                    builder.Append(part);
+                    AppendSegment(builder, i, segment);
                 }
             }
 
             return builder.ToString();
+        }
+
+        private static bool EqualsFound(int equals)
+        {
+            return equals > 0;
+        }
+
+        private static void AppendSegment(StringBuilder builder, int index, string value)
+        {
+            if (index > 0)
+            {
+                builder.Append(';');
+            }
+
+            builder.Append(value);
+        }
+
+        private static List<string> SplitSegments(string text)
+        {
+            List<string> segments = new List<string>();
+            StringBuilder current = new StringBuilder();
+            char quote = '\0';
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (quote != '\0')
+                {
+                    current.Append(c);
+                    if (c == quote)
+                    {
+                        quote = '\0';
+                    }
+                }
+                else if (c == '"' || c == '\'')
+                {
+                    quote = c;
+                    current.Append(c);
+                }
+                else if (c == ';')
+                {
+                    segments.Add(current.ToString());
+                    current.Clear();
+                }
+                else
+                {
+                    current.Append(c);
+                }
+            }
+
+            segments.Add(current.ToString());
+            return segments;
         }
 
         private static string RedactUriPassword(string text)
@@ -104,8 +185,8 @@ namespace AnointedAutomation.ETL
             int authorityStart = scheme + 3;
             int authorityEnd = text.IndexOf('/', authorityStart);
             int searchEnd = authorityEnd < 0 ? text.Length : authorityEnd;
-            int at = text.IndexOf('@', authorityStart);
-            if (at < 0 || at >= searchEnd)
+            int at = text.LastIndexOf('@', searchEnd - 1);
+            if (at < authorityStart || at >= searchEnd)
             {
                 return text;
             }

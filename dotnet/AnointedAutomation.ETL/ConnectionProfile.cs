@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Data.Common;
 using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography.X509Certificates;
@@ -131,26 +132,47 @@ namespace AnointedAutomation.ETL
         public CredentialRef WriteCredentials { get; }
 
         /// <summary>
-        /// Builds a connection string with a secret resolved at execution time. Never log the result;
-        /// pass it through <see cref="ConnectionStringRedactor.Redact"/> before any log or error message.
+        /// Builds a connection string for a role with a resolved credential. Values are quoted and
+        /// escaped, so a secret containing ';', '=' or quotes cannot add or override DSN keys.
+        /// Never log the result; pass it through <see cref="ConnectionStringRedactor.Redact"/> before
+        /// any log or error message.
         /// </summary>
-        /// <param name="secret">The resolved write secret; must not be empty.</param>
+        /// <param name="role">The connection role, read or write; <see cref="CredentialRole.Unknown"/> is illegal.</param>
+        /// <param name="username">The database username from the resolved credential; must not be empty.</param>
+        /// <param name="secret">The resolved secret; must not be empty.</param>
         /// <returns>The connection string.</returns>
-        /// <exception cref="ArgumentException">Thrown when the secret is empty.</exception>
-        public string BuildDsn(string secret)
+        /// <exception cref="ArgumentException">Thrown when the role, username or secret is empty.</exception>
+        public string BuildDsn(CredentialRole role, string username, string secret)
         {
+            if (role != CredentialRole.Read && role != CredentialRole.Write)
+            {
+                throw new ArgumentException("The role must be read or write.", nameof(role));
+            }
+
+            if (string.IsNullOrWhiteSpace(username))
+            {
+                throw new ArgumentException("The username must not be empty.", nameof(username));
+            }
+
+            if (ContainsAny(username, ";=\"'\r\n") || ContainsWhitespaceOrControl(username))
+            {
+                throw new ArgumentException("The username contains an illegal character.", nameof(username));
+            }
+
             if (string.IsNullOrWhiteSpace(secret))
             {
                 throw new ArgumentException("The secret must not be empty.", nameof(secret));
             }
 
-            return "Provider=" + Provider
-                + ";Host=" + Host
-                + ";Port=" + Port.ToString(CultureInfo.InvariantCulture)
-                + ";Database=" + Database
-                + ";Username=" + WriteCredentials.Key
-                + ";Password=" + secret
-                + ";SSL=" + (TrustPolicy.RequireSsl ? "true" : "false");
+            DbConnectionStringBuilder builder = new DbConnectionStringBuilder();
+            builder["Provider"] = Provider;
+            builder["Host"] = Host;
+            builder["Port"] = Port.ToString(CultureInfo.InvariantCulture);
+            builder["Database"] = Database;
+            builder["Username"] = username;
+            builder["Password"] = secret;
+            builder["SSL"] = TrustPolicy.RequireSsl ? "true" : "false";
+            return builder.ConnectionString;
         }
 
         /// <summary>Returns a redacted description of the endpoint; it never contains a secret.</summary>
@@ -241,6 +263,9 @@ namespace AnointedAutomation.ETL
     /// </summary>
     public sealed class TrustPolicy
     {
+        private readonly X509ChainPolicy? _chainPolicy;
+        private readonly TimeProvider _timeProvider;
+
         /// <summary>Creates a trust policy.</summary>
         /// <param name="requireSsl">When true, TLS is required.</param>
         /// <param name="allowInvalidCertificate">When true, certificate validation is skipped. Requires TLS.</param>
@@ -248,7 +273,25 @@ namespace AnointedAutomation.ETL
         /// <exception cref="ArgumentNullException">Thrown when the subject name list is null.</exception>
         /// <exception cref="ArgumentException">Thrown when a subject name is empty or invalid.</exception>
         public TrustPolicy(bool requireSsl = true, bool allowInvalidCertificate = false, params string[] allowedSubjectNames)
+            : this(requireSsl, allowInvalidCertificate, TimeProvider.System, null, allowedSubjectNames)
         {
+        }
+
+        /// <summary>Creates a trust policy with an explicit clock for certificate expiry checks.</summary>
+        /// <param name="requireSsl">When true, TLS is required.</param>
+        /// <param name="allowInvalidCertificate">When true, certificate validation is skipped. Requires TLS.</param>
+        /// <param name="timeProvider">The clock used for certificate validity checks.</param>
+        /// <param name="chainPolicy">Optional chain policy; null uses the system trust store with revocation checks off.</param>
+        /// <param name="allowedSubjectNames">Optional allowed subject name(s). The list is copied.</param>
+        /// <exception cref="ArgumentNullException">Thrown when the clock or the subject name list is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when a subject name is empty or invalid.</exception>
+        public TrustPolicy(bool requireSsl, bool allowInvalidCertificate, TimeProvider timeProvider, X509ChainPolicy? chainPolicy, params string[] allowedSubjectNames)
+        {
+            if (timeProvider == null)
+            {
+                throw new ArgumentNullException(nameof(timeProvider));
+            }
+
             if (allowedSubjectNames == null)
             {
                 throw new ArgumentNullException(nameof(allowedSubjectNames));
@@ -274,6 +317,8 @@ namespace AnointedAutomation.ETL
             RequireSsl = requireSsl;
             AllowInvalidCertificate = allowInvalidCertificate;
             AllowedSubjectNames = new ReadOnlyCollection<string>(copy);
+            _chainPolicy = chainPolicy;
+            _timeProvider = timeProvider;
         }
 
         /// <summary>Gets the immutable allowed subject names for certificate validation.</summary>
@@ -285,12 +330,12 @@ namespace AnointedAutomation.ETL
         /// <summary>Gets whether TLS is required.</summary>
         public bool RequireSsl { get; }
 
-        /// <summary>Validates a certificate against this trust policy and a host name.</summary>
+        /// <summary>Validates a certificate against this trust policy, building the certificate chain.</summary>
         /// <param name="certificate">The server certificate to check.</param>
         /// <param name="host">The endpoint host name to match when no allowed subject names are set.</param>
         /// <exception cref="ArgumentNullException">Thrown when the certificate is null.</exception>
         /// <exception cref="ArgumentException">Thrown when the host is empty.</exception>
-        /// <exception cref="TlsCertificateValidationException">Thrown when the certificate is expired, not yet valid or does not match the host or allowed subject names.</exception>
+        /// <exception cref="TlsCertificateValidationException">Thrown when the certificate is expired, not yet valid, does not match the host or allowed subject names, or does not chain to a trusted root.</exception>
         public void ValidateCertificate(X509Certificate2 certificate, string host)
         {
             if (certificate == null)
@@ -308,28 +353,75 @@ namespace AnointedAutomation.ETL
                 return;
             }
 
-            DateTime nowUtc = DateTime.UtcNow;
+            RequireValidityTime(certificate, host);
+            RequireMatchingName(certificate, host);
+            RequireTrustedChain(certificate, host);
+        }
+
+        private void RequireValidityTime(X509Certificate2 certificate, string host)
+        {
+            DateTime nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
             if (certificate.NotBefore.ToUniversalTime() > nowUtc || certificate.NotAfter.ToUniversalTime() < nowUtc)
             {
                 throw new TlsCertificateValidationException("The certificate for host '" + host + "' is expired or not yet valid.");
             }
+        }
 
+        private void RequireMatchingName(X509Certificate2 certificate, string host)
+        {
             if (AllowedSubjectNames.Count > 0)
             {
+                bool matched = false;
                 for (int i = 0; i < AllowedSubjectNames.Count; i++)
                 {
                     if (MatchesName(certificate, AllowedSubjectNames[i]))
                     {
-                        return;
+                        matched = true;
+                        break;
                     }
                 }
 
-                throw new TlsCertificateValidationException("The certificate for host '" + host + "' does not match an allowed subject name.");
+                if (!matched)
+                {
+                    throw new TlsCertificateValidationException("The certificate for host '" + host + "' does not match an allowed subject name.");
+                }
+
+                return;
             }
 
             if (!MatchesName(certificate, host))
             {
                 throw new TlsCertificateValidationException("The certificate subject does not match host '" + host + "'.");
+            }
+        }
+
+        private void RequireTrustedChain(X509Certificate2 certificate, string host)
+        {
+            using (X509Chain chain = new X509Chain())
+            {
+                if (_chainPolicy != null)
+                {
+                    chain.ChainPolicy = _chainPolicy.Clone();
+                }
+                else
+                {
+                    chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+                }
+
+                chain.ChainPolicy.VerificationTime = _timeProvider.GetUtcNow().UtcDateTime;
+
+                if (chain.Build(certificate))
+                {
+                    return;
+                }
+
+                string status = "unknown";
+                if (chain.ChainStatus.Length > 0)
+                {
+                    status = chain.ChainStatus[0].Status.ToString();
+                }
+
+                throw new TlsCertificateValidationException("The certificate for host '" + host + "' does not chain to a trusted root (" + status + ").");
             }
         }
 

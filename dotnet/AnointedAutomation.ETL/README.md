@@ -141,6 +141,12 @@ vault contract. `KeychainCredentialProvider` checks `IsAvailableAsync` before ev
 `KeychainUnavailableException` when the keychain is locked, missing or unavailable, without any
 plaintext fallback.
 
+`ConnectionProfile.BuildDsn` takes the role (read or write), the database username from the
+resolved credential and the resolved secret. Values are quoted and escaped, so a secret with `;`,
+`=` or quotes cannot add or override DSN keys. `ConnectionStringRedactor.Redact` masks URI
+passwords up to the last `@` before the path, and key-value secrets containing `;` (quoted or
+bare) are masked up to the next known connection string key.
+
 Platform notes for keychain implementations:
 
 - **Windows:** back `KeychainCredentialProvider` with Windows Credential Manager or DPAPI. Report
@@ -157,9 +163,12 @@ Platform notes for keychain implementations:
 
 `TrustPolicy.RequireSsl` is the single source of truth for TLS on a profile. `AllowInvalidCertificate`
 requires TLS to be enabled. `TrustPolicy.ValidateCertificate` rejects an expired or not-yet-valid
-certificate and a subject that does not match the host (or one of `AllowedSubjectNames`) with
-`TlsCertificateValidationException` unless `AllowInvalidCertificate` is true. `AllowedSubjectNames`
-is copied into a read-only list on construction and rejects a null array.
+certificate, a subject that does not match the host (or one of `AllowedSubjectNames`), and a
+certificate that does not chain to a trusted root (a self-signed certificate is rejected) with
+`TlsCertificateValidationException` unless `AllowInvalidCertificate` is true. Expiry uses an
+injectable `TimeProvider` (default `TimeProvider.System`); an optional `X509ChainPolicy` covers a
+private trust store. `AllowedSubjectNames` is copied into a read-only list on construction and
+rejects a null array.
 
 ### Identity probe
 
@@ -168,7 +177,9 @@ Use `ConnectionIdentityProbe` with separate read and write providers and an
 read identity, then resolves the write secret from the write provider and inspects the write
 identity. It throws `CredentialProbeException` when the read identity cannot read, the read
 identity can write (privilege mismatch), the write identity cannot write, or both credentials
-resolve to the same identity. All probe exceptions honor cancellation and redact secrets.
+resolve to the same identity. All probe exceptions honor cancellation and redact secrets. Every
+catch logs the redacted message with the provider id and credential key at Warning before it
+rethrows.
 
 ## License
 

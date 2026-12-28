@@ -7,6 +7,28 @@ using System.Threading.Tasks;
 
 namespace AnointedAutomation.ETL
 {
+    /// <summary>Shared checks for opaque credential references.</summary>
+    internal static class CredentialRefValidation
+    {
+        /// <summary>Checks that the reference is not null and names the expected provider.</summary>
+        /// <param name="credentialRef">The reference to check.</param>
+        /// <param name="providerId">The provider id the reference must name.</param>
+        /// <exception cref="ArgumentNullException">Thrown when the reference is null.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the reference names a different provider.</exception>
+        internal static void EnsureProvider(CredentialRef credentialRef, string providerId)
+        {
+            if (credentialRef == null)
+            {
+                throw new ArgumentNullException(nameof(credentialRef));
+            }
+
+            if (!string.Equals(credentialRef.ProviderId, providerId, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("The credential reference targets provider '" + credentialRef.ProviderId + "', not '" + providerId + "'.");
+            }
+        }
+    }
+
     /// <summary>
     /// Provides secret values for <see cref="CredentialRef"/> resolution at execution time.
     /// Secret material stays inside the provider and is never stored in a migration plan.
@@ -87,7 +109,7 @@ namespace AnointedAutomation.ETL
         public async Task<string> ResolveAsync(CredentialRef credentialRef, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ValidateRef(credentialRef);
+            CredentialRefValidation.EnsureProvider(credentialRef, ProviderId);
             bool available = await IsAvailableAsync(cancellationToken).ConfigureAwait(false);
             if (!available)
             {
@@ -110,7 +132,7 @@ namespace AnointedAutomation.ETL
         public async ValueTask<(bool success, string? secret)> TryResolveAsync(CredentialRef credentialRef, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ValidateRef(credentialRef);
+            CredentialRefValidation.EnsureProvider(credentialRef, ProviderId);
             bool available = await IsAvailableAsync(cancellationToken).ConfigureAwait(false);
             if (!available)
             {
@@ -132,18 +154,6 @@ namespace AnointedAutomation.ETL
         /// <returns>The secret, or null when the entry does not exist.</returns>
         protected abstract Task<string?> ReadSecretAsync(CredentialRef credentialRef, CancellationToken cancellationToken = default);
 
-        private void ValidateRef(CredentialRef credentialRef)
-        {
-            if (credentialRef == null)
-            {
-                throw new ArgumentNullException(nameof(credentialRef));
-            }
-
-            if (!string.Equals(credentialRef.ProviderId, ProviderId, StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("The credential reference targets provider '" + credentialRef.ProviderId + "', not '" + ProviderId + "'.");
-            }
-        }
     }
 
     /// <summary>
@@ -232,7 +242,7 @@ namespace AnointedAutomation.ETL
         public Task<string> ResolveAsync(CredentialRef credentialRef, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ValidateRef(credentialRef);
+            CredentialRefValidation.EnsureProvider(credentialRef, ProviderId);
             lock (_lock)
             {
                 if (_disposed)
@@ -300,7 +310,7 @@ namespace AnointedAutomation.ETL
         public ValueTask<(bool success, string? secret)> TryResolveAsync(CredentialRef credentialRef, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ValidateRef(credentialRef);
+            CredentialRefValidation.EnsureProvider(credentialRef, ProviderId);
             lock (_lock)
             {
                 if (_disposed || _revoked.Contains(credentialRef.Key))
@@ -330,19 +340,6 @@ namespace AnointedAutomation.ETL
             if (string.IsNullOrWhiteSpace(key))
             {
                 throw new ArgumentException("The credential key must not be empty.", nameof(key));
-            }
-        }
-
-        private void ValidateRef(CredentialRef credentialRef)
-        {
-            if (credentialRef == null)
-            {
-                throw new ArgumentNullException(nameof(credentialRef));
-            }
-
-            if (!string.Equals(credentialRef.ProviderId, ProviderId, StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("The credential reference targets provider '" + credentialRef.ProviderId + "', not '" + ProviderId + "'.");
             }
         }
 
@@ -553,7 +550,7 @@ namespace AnointedAutomation.ETL
         public Task<string> ResolveAsync(CredentialRef credentialRef, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ValidateRef(credentialRef);
+            ValidateCredentialRef(credentialRef);
             return Task.FromException<string>(new InvalidOperationException("No credential provider configured; cannot resolve secret."));
         }
 
@@ -561,11 +558,11 @@ namespace AnointedAutomation.ETL
         public ValueTask<(bool success, string? secret)> TryResolveAsync(CredentialRef credentialRef, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ValidateRef(credentialRef);
+            ValidateCredentialRef(credentialRef);
             return new ValueTask<(bool success, string? secret)>((false, null));
         }
 
-        private static void ValidateRef(CredentialRef credentialRef)
+        private static void ValidateCredentialRef(CredentialRef credentialRef)
         {
             if (credentialRef == null)
             {
