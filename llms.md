@@ -314,7 +314,7 @@ Offline grant writing kit for .NET with no runtime dependencies: a versioned ans
 - Notes: an answer version is numbered from 1 with no gaps and `Latest` names the current one; `Add` creates version 1, `AddVersion` creates the highest number plus one and makes it latest, `Rollback` moves the latest pointer to an earlier version without deleting history, and `Retire`/`Unretire` take an answer out of `FindByTags` and back; tags are trimmed, lower-case, distinct and sorted in ordinal order, `RenameTag` and `MergeTags` update every matching answer and return the count; a template field is filled from exactly one of `SourcePath` or `BankTag`, and a `Transform` needs a `SourcePath`; `ReportTemplate` supports schema version 1 and rejects a field id used in two sections; time comes only from `IGrantClock`, and `FixedGrantClock` and `AnswerVersion` reject a date with a non-zero offset. Constructors throw `ArgumentException` naming the field and value; a normal outcome is a `MappingFinding`, never an exception. `TemplateLoader.FromJson` and `TemplateLoader.FromYaml` load the same `ReportTemplate` from JSON or from the documented YAML subset (block mappings and sequences, plain, single-quoted and double-quoted scalars, literal and folded block strings, `#` comments, 2-space indent only, no anchors, aliases, tags or flow style) and reject a bad template with `GrantKitFormatException` naming the 1-based line and column: duplicate key, unknown key, missing `required`, unknown type or unit, a limit below 1, both or neither of `source` and `bankTag`, an empty `sections` or `fields` list, a `schemaVersion` other than 1, and a transform that `TransformRegistry.Parse` refuses: an unknown name, a missing argument, an argument where none belongs, or a bad argument (`sum`, `count`, `average`, `percent:<path>`, `join:<separator>`, `date-format:<.NET format>`, `round:<0-6>`, `currency:<ISO 4217>`). A `MappedField` has text or null, and an answer id exactly when it has the answer version that filled it. `MarkdownRenderer`, `TextRenderer` and `JsonRenderer` write the template's section and field order, then the summary, with LF line endings and one trailing newline, so the same report gives the same bytes; a missing field is the line `Missing: Label (id)` in Markdown and text and `"text": null` in JSON, and no placeholder syntax is ever written. A renderer refuses a report whose `TemplateId` differs from the template id, or that names a field the template does not have, with an `ArgumentException`. Everything this section describes is in 1.0.0: the answer bank (#873), the template loaders (#875), the renderers (#878), the program data paths and transforms (#918), the mapper (#876), trimming (#1026) and the Candid-shaped organization profile (#1028). The README carries a worked example that a test runs (#880), and `CHANGELOG.md` lists every feature by issue number.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.GrantKit (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.GrantKit/README.md)
 
-### AnointedAutomation.AdGrantsCompliance 1.0.2
+### AnointedAutomation.AdGrantsCompliance 1.0.3
 
 Offline Google Ad Grants policy compliance linter: it reads the CSV exports a person downloads from Google Ads into an account snapshot and checks the program policy rules, each finding citing its policy page and the date that page was checked. The report renders as text, Markdown, JSON or a SARIF 2.1.0 log, and a fingerprint baseline suppresses known findings. No Google Ads API, OAuth or network, and no changes to the account.
 
@@ -770,7 +770,7 @@ IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(normalized,
 DuplicateReport duplicates = DataQualityEngine.FindDuplicates(normalized, new string[] { "name" });
 ```
 
-### AnointedAutomation.Reporting 1.0.1
+### AnointedAutomation.Reporting 1.0.2
 
 Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.
 
@@ -937,7 +937,7 @@ string json = ComplianceJson.Serialize(run);
 ```
 
 
-### AnointedAutomation.ETL 1.1.0
+### AnointedAutomation.ETL 1.1.1
 - Provider-neutral resumable extract/transform/load engine: declarative plans, source/target schema profiles with keys, unique indexes, references, constraints and provider metadata, versioned plan validation with deterministic dependency order and approval expiry, schema compatibility validation with MigrationPlan.ValidateSchemaCompatibility, deterministic mapping/validation, dry-run, checkpointed idempotent apply, verify, and machine-readable summaries. Also shared CSV/DataTable/IDataReader/typed conversion utilities (CsvRecordReader, CsvRecordWriter, CsvOptions, DataTableConverter, DataReaderConverter, ChunkDataReader, JsonFlattener).
 - Target frameworks: net10.0
 - NuGet dependencies: (none)
@@ -1142,7 +1142,7 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => JsonCasingConvention.Configure(o.JsonSerializerOptions));
 ```
 
-### AnointedAutomation.Optimization 1.1.2
+### AnointedAutomation.Optimization 1.1.3
 
 Everyday data helpers: chunking, CSV and DataTable, JSON flattening, safe field reads. Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe BsonDocument field accessors.
 
