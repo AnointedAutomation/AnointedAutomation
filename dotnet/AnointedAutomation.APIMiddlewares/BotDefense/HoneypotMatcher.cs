@@ -86,8 +86,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 return HoneypotCategory.None;
             }
-string[] segments = path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
-             Rule? matched = _rules.Where(rule => rule.Matches(path, segments)).FirstOrDefault();
+            string[] segments = path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            Rule? matched = _rules.FirstOrDefault(rule => rule.Matches(path, segments));
             return matched == null ? HoneypotCategory.None : matched.Category;
         }
 

@@ -135,28 +135,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw;
             }
-catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-             {
-                 throw;
-             }
-             catch (HttpRequestException ex) when (ExceptionPolicy.CanRecover(ex))
-             {
-                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
-                 throw;
-             }
-             catch (TaskCanceledException ex) when (ExceptionPolicy.CanRecover(ex))
-             {
-                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
-                 throw;
-             }
-             catch (Exception ex)
-             {
-                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
-                 if (!ExceptionPolicy.CanRecover(ex))
-                 {
-                     throw;
-                 }
-             }
+            catch (Exception ex)
+            {
+                if (!ExceptionPolicy.CanRecover(ex))
+                {
+                    throw;
+                }
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + AddressLog.ForLog(address.ToString()) + "; treating as unverified. " + AddressLog.DescribeFailure(ex)));
+                return false;
+            }
             Remember(key, verified);
             return verified;
         }

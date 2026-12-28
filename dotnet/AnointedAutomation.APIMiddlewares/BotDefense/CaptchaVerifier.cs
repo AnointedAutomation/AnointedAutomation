@@ -200,32 +200,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw;
             }
-catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-             {
-                 throw;
-             }
-             catch (HttpRequestException ex) when (ExceptionPolicy.CanRecover(ex))
-             {
-                 IPBlacklistMiddleware.AddLog(LogMessage.Error("Captcha verification with " + _provider + " failed; rejecting the token (fail closed).", ex));
-                 throw;
-             }
-             catch (TaskCanceledException ex) when (ExceptionPolicy.CanRecover(ex))
-             {
-                 IPBlacklistMiddleware.AddLog(LogMessage.Error("Captcha verification with " + _provider + " failed; rejecting the token (fail closed).", ex));
-                 throw;
-             }
-catch (Exception ex)
-              {
-                  IPBlacklistMiddleware.AddLog(LogMessage.Error("Captcha verification with " + _provider + " failed; rejecting the token (fail closed).", ex));
-                  if (!ExceptionPolicy.CanRecover(ex))
-                  {
-                      throw;
-                  }
-                  else
-                  {
-                      return new CaptchaResult { Success = false, Reason = "Captcha verification failed" };
-                  }
-              }
+            catch (Exception ex)
+            {
+                if (!ExceptionPolicy.CanRecover(ex))
+                {
+                    throw;
+                }
+                IPBlacklistMiddleware.AddLog(LogMessage.Error("Captcha verification with " + _provider + " failed; rejecting the token (fail closed).", ex));
+                return new CaptchaResult { Success = false, Reason = "captcha provider unavailable" };
+            }
         }
 
         private static string ErrorCodes(JsonElement root)

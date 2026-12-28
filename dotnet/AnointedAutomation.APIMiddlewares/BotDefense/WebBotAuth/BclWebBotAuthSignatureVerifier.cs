@@ -113,19 +113,18 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return "Web Bot Auth " + algorithm + " verification failed for key '" + keyId + "'.";
         }
 
-private static HashAlgorithmName HashFor(string normalized)
-{
-    // Extract the hash algorithm part after the curve identifier (e.g., "384" from "P-384")
-    string curvePart = normalized.Substring(2);
-    
-    // Use a dictionary for efficient lookup instead of switch
-    return curvePart switch
-    {
-        "384" => HashAlgorithmName.SHA384,
-        "512" => HashAlgorithmName.SHA512,
-        _ => HashAlgorithmName.SHA256
-    };
-}
+        private static HashAlgorithmName HashFor(string normalized)
+        {
+            // Return the hash algorithm for an RSA signature algorithm name
+            // (rs256/rs384/rs512 and ps256/ps384/ps512 map to SHA256/SHA384/SHA512).
+            string curvePart = normalized.Substring(2);
+            return curvePart switch
+            {
+                "384" => HashAlgorithmName.SHA384,
+                "512" => HashAlgorithmName.SHA512,
+                _ => HashAlgorithmName.SHA256
+            };
+        }
 
         private static WebBotAuthSignatureCheck VerifyEcdsa(WebBotAuthKey key, string curve, HashAlgorithmName hash, byte[] signatureBase, byte[] signature)
         {
