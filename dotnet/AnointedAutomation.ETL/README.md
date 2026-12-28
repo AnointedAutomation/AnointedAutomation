@@ -11,7 +11,7 @@ dotnet add package AnointedAutomation.ETL
 ```
 
 - Target framework: `net10.0`
-- Dependencies: `AnointedAutomation.DataMapper`, `AnointedAutomation.DataQuality`, `AnointedAutomation.Matching`, `AnointedAutomation.GraphTheory`
+- Dependencies: `AnointedAutomation.DataMapper`, `AnointedAutomation.DataQuality`, `AnointedAutomation.Matching`, `AnointedAutomation.GraphTheory`, `AnointedAutomation.Logging`, `AnointedAutomation.RulesEngine`
 
 ## CSV / DataTable / IDataReader utilities
 
@@ -55,6 +55,9 @@ CsvRecordWriter.PublishNewFile("output.csv", CsvRecordReader.Read(sr, new CsvOpt
 | `ICredentialProvider` | Resolves a secret at execution time. Built-ins: `InMemoryCredentialProvider`, `CachingCredentialProvider`, `NoCredentialProvider`; OS keychain/vault via `IKeychainCredentialProvider` / `KeychainCredentialProvider`. |
 | `ConnectionIdentityProbe` / `ICredentialIdentityInspector` | Probes the read and write identities separately and rejects a privilege mismatch or a shared identity. |
 | `ConnectionStringRedactor` | Masks passwords in connection strings/DSNs and secret values in error text. |
+| `TransformationRecipe` / `TransformationStep` | Versioned declarative recipe for typed business transformations: select, rename, drop, filter, cast, default, normalize, split, concatenate, union, lookup, distinct, group/aggregate, pivot, unpivot and stable sort. `ToJson`/`FromJson` round-trip and `ComputeHash` gives a stable digest. GroupAggregate uses `TransformationAggregateKind` (count, sum, min, max, average). |
+| `TransformationEngine` / `TransformationOptions` | Runs a recipe with bounded memory and expansion limits. Working stores spill to a protected local directory when they exceed `MaxInMemoryRows`; the directory is removed after success, cancellation or failure. `RunAsync` returns the full result; `PreviewAsync` returns the first declared rows plus full counts and lineage. |
+| `TransformationTable` / `TransformationResult` / `TransformationPreview` | Named input tables for Union and Lookup; deterministic output rows, exact per-step counts (`TransformationStepCount`), final field lineage (`FieldLineageEntry`) and lookup issues (`LookupIssue`, key hash only). |
 
 ## Example
 
@@ -108,6 +111,50 @@ SchemaSample sample = await SchemaSampler.SampleAsync(sourceAdapter, source, "or
 - CSV reading is strict: empty or duplicate headers and rows whose cell count differs from the header throw `CsvException`. Cell values are preserved exactly (no trimming, no header rewriting). Quoted fields, CR/LF/CRLF, BOM, Unicode and leading zeros round-trip.
 - Type conversion in `DataTableConverter` / `DataReaderConverter` mapping logs conversion failures and sets the property to null/default, matching the legacy Optimization behavior.
 - `ChunkDataReader` and `JsonFlattener` remain available under `AnointedAutomation.Optimization` as forwarding wrappers for compatibility.
+
+## Typed business transformations and lookup joins
+
+`TransformationEngine` executes a versioned declarative recipe over the primary rows and named tables. Per-row select/rename/drop/cast/default/split/concatenate steps reuse `AnointedAutomation.DataMapper` mapping and converters; normalize uses `AnointedAutomation.DataQuality` normalizers; filter conditions compile to `AnointedAutomation.RulesEngine` three-valued typed expressions; group/aggregate follows the Reporting count, sum, min, max and average decimal semantics (first-appearance group order, missing distinct from null) with an internal accumulator, so `ETL` does not reference `Reporting` (Reporting depends on ETL for its shared CSV primitive). No parallel SQL engine, scripting runtime or reporting clone is introduced.
+
+```csharp
+TransformationRecipe recipe = new TransformationRecipe
+{
+    PlanVersion = TransformationRecipe.SupportedPlanVersion,
+    Name = "orders-shaping",
+    SourceSchema = new DataSchema("orders", new[]
+    {
+        new FieldSchema("order_id", FieldType.String, required: true, scale: null),
+        new FieldSchema("sku", FieldType.String, required: true, scale: null),
+        new FieldSchema("unit_price", FieldType.String, required: true, scale: null)
+    }),
+    Steps = new List<TransformationStep>
+    {
+        new TransformationStep { Name = "cast price", Kind = TransformationStepKind.Cast, SourceField = "unit_price", TargetType = FieldType.Decimal, TargetScale = 2 },
+        new TransformationStep
+        {
+            Name = "suppliers",
+            Kind = TransformationStepKind.Lookup,
+            TableName = "suppliers",
+            LeftKeyFields = new List<string> { "sku" },
+            RightKeyFields = new List<string> { "sku" },
+            JoinKind = LookupJoinKind.Left,
+            Cardinality = LookupCardinality.OneToOne,
+            RightPrefix = "sup_",
+            RightFields = new List<string> { "supplier", "list_price" }
+        }
+    }
+};
+string json = recipe.ToJson();
+TransformationRecipe restored = TransformationRecipe.FromJson(json);
+TransformationResult result = await TransformationEngine.RunAsync(restored, orders, tables, new TransformationOptions { MaxInMemoryRows = 10000 }, cancellationToken);
+```
+
+- Explicit lookup cardinality (`OneToOne`, `OneToMany`, `ManyToMany`) and join kind (`Inner`, `Left`, `Full`). One-to-one duplicate right keys are reported as ambiguous (`LookupIssue` with reason `ambiguous-right-key`); missing keys are reported as `missing-key`. Issues carry a SHA-256 key hash only, never raw business keys. Left rows are not silently dropped or multiplied: ambiguous/unmatched left rows are kept once for left/full joins, counted in `UnmatchedLeftRows` / `AmbiguousLookups`, and right-only rows are counted in `UnmatchedRightRows` / `RightOnlyRows`.
+- `MaxExpansionPerKey` and `MaxExpansionRows` stop one-to-many or many-to-many expansion with `TransformationLimitExceededException` before unbounded output is produced.
+- Missing, null and empty are preserved: missing fields stay absent, explicit nulls stay null unless a Default step applies, and empty strings stay empty. Decimal scale and UTC instants are preserved; lossy casts and missing offsets fail with `TransformationException`.
+- Filters use the three-valued result of RulesEngine conditions; `IndeterminatePolicy` is `Exclude`, `Include` or `Error`, with indeterminate rows counted. Condition, cast, split, concatenate and lookup type mismatches fail with clear messages that name the step, row index and field, without raw business values.
+- Joins and sort are bounded by partitioning into spill files and external merge sort under `SpillDirectory` (system temp by default, owner-only permissions on non-Windows). Each run cleans its spill directory on success, cancellation and failure. Output order is deterministic and stable.
+- `TransformationResult.StepCounts` reconciles filtered, distinct, joined, expanded and aggregated counts per step; `Lineage` names source fields and the producing step for every final field.
 
 ## Safety and limits
 

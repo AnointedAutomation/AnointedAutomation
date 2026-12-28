@@ -10,7 +10,7 @@
     <Title>AnointedAutomation.ETL</Title>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
-    <Description>Provider-neutral, resumable extract/transform/load engine: declarative plans, schema profiling and capability adapters, versioned plan validation, deterministic mapping and dependency order, dry-run, checkpointed idempotent apply, verify, and machine-readable run summaries without external services.</Description>
+    <Description>Provider-neutral, resumable extract/transform/load engine: declarative plans, schema profiling and capability adapters, versioned plan validation, deterministic mapping and dependency order, dry-run, checkpointed idempotent apply, verify, machine-readable run summaries, and versioned typed transformation recipes with bounded lookup joins.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
     <Version>1.1.1</Version>
     <PackageTags>etl;migration;data-migration;extract;transform;load;idempotent;resume</PackageTags>
@@ -30,6 +30,7 @@
     <ProjectReference Include="..\AnointedAutomation.GraphTheory\AnointedAutomation.GraphTheory.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Matching\AnointedAutomation.Matching.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.RulesEngine\AnointedAutomation.RulesEngine.csproj" />
   </ItemGroup>
 
 </Project>
