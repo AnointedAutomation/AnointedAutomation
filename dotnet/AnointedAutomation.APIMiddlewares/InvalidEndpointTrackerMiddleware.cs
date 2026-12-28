@@ -44,13 +44,65 @@ namespace AnointedAutomation.APIMiddleware
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
         /// <exception cref="InvalidOperationException">Thrown when an option is missing or unusable.</exception>
         public InvalidEndpointTrackerMiddleware(RequestDelegate next, InvalidEndpointTrackerOptions options)
+            : this(next, options, null)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="InvalidEndpointTrackerMiddleware"/> class with an explicit clock.
+        /// </summary>
+        /// <param name="next">The next middleware in the pipeline.</param>
+        /// <param name="options">The options; every value is required (see <see cref="InvalidEndpointTrackerOptions.Validate"/>).</param>
+        /// <param name="timeProvider">The clock to use; null falls back to the options clock or <see cref="TimeProvider.System"/>.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when an option is missing or unusable.</exception>
+        public InvalidEndpointTrackerMiddleware(RequestDelegate next, InvalidEndpointTrackerOptions options, TimeProvider? timeProvider)
         {
             ArgumentNullException.ThrowIfNull(next);
             ArgumentNullException.ThrowIfNull(options);
             options.Validate();
             _next = next;
             _options = options;
+            TimeProvider resolved;
+            if (timeProvider != null)
+            {
+                resolved = timeProvider;
+            }
+            else if (options.TimeProvider != null)
+            {
+                resolved = options.TimeProvider;
+            }
+            else if (options.Clock != null)
+            {
+                resolved = options.Clock;
+            }
+            else if (options.clock != null)
+            {
+                resolved = options.clock;
+            }
+            else if (IPBlacklist.Time != null)
+            {
+                resolved = IPBlacklist.Time;
+            }
+            else
+            {
+                resolved = TimeProvider.System;
+            }
+            TimeProvider = resolved;
         }
+
+        /// <summary>Alias for <see cref="TimeProvider"/>.</summary>
+        public TimeProvider Clock { get => TimeProvider; set => TimeProvider = value; }
+
+        /// <summary>Alias for <see cref="TimeProvider"/>.</summary>
+        public TimeProvider clock { get => TimeProvider; set => TimeProvider = value; }
+
+        /// <summary>
+        /// Gets or sets the clock used for attempts, pruning, sweeps and offense tracking. Defaults to
+        /// <see cref="TimeProvider.System"/> when not supplied. Assigning a test clock isolates this tracker from
+        /// other instances.
+        /// </summary>
+        public TimeProvider TimeProvider { get; set; }
 
         /// <summary>Gets how many IPs currently have a window entry (used by tests).</summary>
         internal static int TrackedIpCount
@@ -82,7 +134,7 @@ namespace AnointedAutomation.APIMiddleware
             string requestedPath = context.Request.Path;
 
             string? trustedCaller = null;
-            if (IPBlacklist.IsIPBlocked(clientIP))
+            if (IPBlacklist.IsIPBlocked(clientIP, TimeProvider))
             {
                 trustedCaller = await TrustedCallerResolver.ResolveFromServicesAsync(context, clientIP, Source);
                 if (trustedCaller == null)
@@ -94,7 +146,7 @@ namespace AnointedAutomation.APIMiddleware
                 // Owner ruling: a request that authenticated successfully is never banned, so its ban is not enforced.
                 if (TrustedCallerResolver.FirstIpBlacklistBypass(context))
                 {
-                    LogBanNotEnforced(clientIP, trustedCaller, context);
+                    LogBanNotEnforced(clientIP, trustedCaller, context, TimeProvider);
                 }
             }
 
@@ -117,7 +169,7 @@ namespace AnointedAutomation.APIMiddleware
             }
             lock (attempts.Gate)
             {
-                Prune(attempts, IPBlacklist.Time.GetUtcNow());
+                Prune(attempts, TimeProvider.GetUtcNow());
                 return attempts.Hits.Count;
             }
         }
@@ -234,10 +286,10 @@ namespace AnointedAutomation.APIMiddleware
             return trustedCaller != null;
         }
 
-        private static void LogBanNotEnforced(string clientIP, string trustedCaller, HttpContext context)
+        private static void LogBanNotEnforced(string clientIP, string trustedCaller, HttpContext context, TimeProvider clock)
         {
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "InvalidEndpointTracker: ban on " + AddressLog.ForLog(clientIP) + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
+                "InvalidEndpointTracker: ban on " + AddressLog.ForLog(clientIP) + " (" + IPBlacklist.GetBlockReason(clientIP, clock) + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
         }
 
         private TimeSpan OffenseMemory()
@@ -268,7 +320,7 @@ namespace AnointedAutomation.APIMiddleware
                 return;
             }
 
-            DateTimeOffset now = IPBlacklist.Time.GetUtcNow();
+            DateTimeOffset now = TimeProvider.GetUtcNow();
             int count;
             string[] paths;
             while (true)
@@ -314,7 +366,8 @@ namespace AnointedAutomation.APIMiddleware
                 IPBlacklist.AddBannedIP(
                     ipAddress,
                     $"Blocked after repeated unauthorized attempts on paths: {allPaths}. Failed attempts in {_options.AttemptWindow}: {count}. Ban {offense.Count}, lasts {duration}.",
-                    duration
+                    duration,
+                    TimeProvider
                 );
                 IPBlacklistMiddleware.AddLog(
                     LogMessage.Warning(
@@ -330,7 +383,7 @@ namespace AnointedAutomation.APIMiddleware
         /// </summary>
         private void SweepIfDue()
         {
-            DateTimeOffset now = IPBlacklist.Time.GetUtcNow();
+            DateTimeOffset now = TimeProvider.GetUtcNow();
             long last = Interlocked.Read(ref _lastSweepTicks);
             if (now.UtcTicks - last < _options.AttemptWindow.Ticks)
             {
@@ -361,7 +414,7 @@ namespace AnointedAutomation.APIMiddleware
                     _offenses.TryRemove(pair);
                 }
             }
-            IPBlacklist.RemoveExpired();
+            IPBlacklist.RemoveExpired(TimeProvider);
         }
         private sealed class IpAttempts
         {

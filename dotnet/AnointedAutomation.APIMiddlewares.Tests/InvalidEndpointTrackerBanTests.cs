@@ -152,6 +152,22 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         }
 
         [Fact]
+        public async Task FirstOffense_BanDurationUnchanged()
+        {
+            InvalidEndpointTrackerMiddleware middleware = Build(StatusCodes.Status401Unauthorized);
+            for (int i = 0; i < 10; i++)
+            {
+                await Hit(middleware, Ip, "/api/secret");
+            }
+            Assert.True(IPBlacklist.IsIPBlocked(Ip, _clock));
+
+            _clock.Advance(TimeSpan.FromMinutes(14));
+            Assert.True(IPBlacklist.IsIPBlocked(Ip, _clock));
+            _clock.Advance(TimeSpan.FromMinutes(2));
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
+        }
+
+        [Fact]
         public async Task Forbidden403ProducedByIpBlacklistMiddlewareDownstream_DoesNotCount()
         {
             InvalidEndpointTrackerMiddleware middleware = Build(
@@ -254,6 +270,21 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         }
 
         [Fact]
+        public async Task SlidingWindow_ExpiresAtTheBoundary()
+        {
+            InvalidEndpointTrackerMiddleware middleware = Build(StatusCodes.Status401Unauthorized);
+            for (int i = 0; i < 9; i++)
+            {
+                await Hit(middleware, Ip, "/api/secret");
+            }
+            _clock.Advance(TimeSpan.FromMinutes(10));
+            await Hit(middleware, Ip, "/api/secret");
+
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
+            Assert.Equal(1, middleware.GetAttemptCount(Ip));
+        }
+
+        [Fact]
         public async Task StaleIps_AreEvictedWithoutAGlobalClear()
         {
             InvalidEndpointTrackerMiddleware middleware = Build(StatusCodes.Status401Unauthorized);
@@ -280,6 +311,36 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             }
 
             Assert.False(IPBlacklist.IsIPBlocked(Ip));
+            Assert.True(middleware.GetAttemptCount(Ip) < 10);
+        }
+
+        [Fact]
+        public async Task TenRefusalsAcrossNineMinutes_BanOnce()
+        {
+            InvalidEndpointTrackerMiddleware middleware = Build(StatusCodes.Status401Unauthorized);
+            for (int i = 0; i < 10; i++)
+            {
+                await Hit(middleware, Ip, "/api/secret");
+                if (i < 9)
+                {
+                    _clock.Advance(TimeSpan.FromMinutes(1));
+                }
+            }
+
+            Assert.True(IPBlacklist.IsIPBlocked(Ip, _clock));
+        }
+
+        [Fact]
+        public async Task TenRefusalsAcrossTwentySevenMinutes_NeverBan()
+        {
+            InvalidEndpointTrackerMiddleware middleware = Build(StatusCodes.Status401Unauthorized);
+            for (int i = 0; i < 10; i++)
+            {
+                await Hit(middleware, Ip, "/api/secret");
+                _clock.Advance(TimeSpan.FromMinutes(3));
+            }
+
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
             Assert.True(middleware.GetAttemptCount(Ip) < 10);
         }
 

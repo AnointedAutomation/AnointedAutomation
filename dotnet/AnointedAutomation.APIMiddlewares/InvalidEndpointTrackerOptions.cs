@@ -32,6 +32,12 @@ namespace AnointedAutomation.APIMiddleware
         [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public TimeSpan BanDuration { get; set; }
 
+        /// <summary>Alias for <see cref="TimeProvider"/>.</summary>
+        public TimeProvider? Clock { get => TimeProvider; set => TimeProvider = value; }
+
+        /// <summary>Alias for <see cref="TimeProvider"/>.</summary>
+        public TimeProvider? clock { get => TimeProvider; set => TimeProvider = value; }
+
         /// <summary>Gets or sets how many failures inside one window ban the IP.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int MaxAttemptsPerWindow { get; set; }
@@ -48,6 +54,12 @@ namespace AnointedAutomation.APIMiddleware
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public double RepeatBanMultiplier { get; set; }
+
+        /// <summary>
+        /// Gets or sets the clock used for attempts, pruning, sweeps and offense tracking. Null defaults to
+        /// <see cref="TimeProvider.System"/>.
+        /// </summary>
+        public TimeProvider? TimeProvider { get; set; }
 
         /// <summary>
         /// Throws when the options cannot work, so a bad configuration crashes at startup.

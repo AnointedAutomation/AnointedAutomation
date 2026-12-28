@@ -24,8 +24,8 @@ namespace AnointedAutomation.APIMiddleware.Objects
 
         private static ConcurrentDictionary<string, BanEntry> blacklistedIPs = NewMap();
 
-        /// <summary>The clock used for ban expiry and the invalid-endpoint sliding window. Replace it to advance time in tests; <see cref="ClearBlacklist"/> restores the system clock.</summary>
-        public static TimeProvider Time { get; set; } = TimeProvider.System;
+        /// <summary>The clock used for ban expiry. Tests in this assembly may replace it; production code uses <see cref="TimeProvider.System"/>. Prefer passing a <see cref="TimeProvider"/> to the time-dependent methods instead of mutating this value.</summary>
+        internal static TimeProvider Time { get; set; } = TimeProvider.System;
 
         // Event declaration for when a new IP is added
         /// <summary>
@@ -57,16 +57,18 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// <param name="ip">The IP address to ban.</param>
         /// <param name="reason">The reason for banning the IP.</param>
         /// <param name="duration">How long the ban lasts. Must be positive.</param>
+        /// <param name="clock">The clock used to compute the expiry; null uses the shared clock.</param>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="duration"/> is not positive.</exception>
-        public static void AddBannedIP(string? ip, string? reason, TimeSpan duration)
+        public static void AddBannedIP(string? ip, string? reason, TimeSpan duration, TimeProvider? clock = null)
         {
             if (duration <= TimeSpan.Zero)
             {
                 throw new ArgumentOutOfRangeException(nameof(duration), duration, "A ban duration must be positive.");
             }
-            DateTimeOffset now = Time.GetUtcNow();
+            TimeProvider resolved = ResolveClock(clock);
+            DateTimeOffset now = resolved.GetUtcNow();
             DateTimeOffset expiresAt = duration >= DateTimeOffset.MaxValue - now ? DateTimeOffset.MaxValue : now + duration;
-            Add(ip, reason, expiresAt);
+            Add(ip, reason, expiresAt, resolved);
         }
 
         // Method to clear all blacklisted IPs (for testing purposes)
@@ -87,10 +89,11 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// Gets the reason why an IP address is blocked.
         /// </summary>
         /// <param name="ipAddress">The IP address to check.</param>
+        /// <param name="clock">The clock used to test expiry; null uses the shared clock.</param>
         /// <returns>The reason for blocking the IP, or null if the IP is not blocked (an expired ban counts as not blocked).</returns>
-        public static string? GetBlockReason(string? ipAddress)
+        public static string? GetBlockReason(string? ipAddress, TimeProvider? clock = null)
         {
-            BanEntry? entry = GetActive(ipAddress);
+            BanEntry? entry = GetActive(ipAddress, clock);
             return entry == null ? null : entry.Reason;
         }
 
@@ -100,10 +103,11 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// dropped on the spot.
         /// </summary>
         /// <param name="ipAddress">The IP address to check.</param>
+        /// <param name="clock">The clock used to test expiry; null uses the shared clock.</param>
         /// <returns>True if the IP is blocked, false otherwise.</returns>
-        public static bool IsIPBlocked(string? ipAddress)
+        public static bool IsIPBlocked(string? ipAddress, TimeProvider? clock = null)
         {
-            BanEntry? entry = GetActive(ipAddress);
+            BanEntry? entry = GetActive(ipAddress, clock);
             if (entry == null)
             {
                 return false;
@@ -152,9 +156,10 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// Drops every ban whose expiry has passed, so IPs that never come back do not stay in memory.
         /// </summary>
         /// <returns>The number of bans dropped.</returns>
-        public static int RemoveExpired()
+        public static int RemoveExpired(TimeProvider? clock = null)
         {
-            DateTimeOffset now = Time.GetUtcNow();
+            TimeProvider resolved = ResolveClock(clock);
+            DateTimeOffset now = resolved.GetUtcNow();
             ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
             return map.Count(pair => !pair.Value.IsActive(now) && map.TryRemove(pair));
         }
@@ -169,16 +174,18 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// <see cref="BannedIP.ExpiresAt"/> is a permanent ban, and no event is raised.
         /// </summary>
         /// <param name="bans">The complete list of bans that should be in force.</param>
+        /// <param name="clock">The clock used to test expiry; null uses the shared clock.</param>
         /// <returns>The number of IP addresses now blocked.</returns>
         /// <exception cref="ArgumentNullException">Thrown when the list or one of its entries is null.</exception>
         /// <exception cref="ArgumentException">Thrown when an entry has neither an IPv4 nor an IPv6 address.</exception>
-        public static int ReplaceAll(IEnumerable<BannedIP> bans)
+        public static int ReplaceAll(IEnumerable<BannedIP> bans, TimeProvider? clock = null)
         {
             if (bans == null)
             {
                 throw new ArgumentNullException(nameof(bans));
             }
-            DateTimeOffset now = Time.GetUtcNow();
+            TimeProvider resolved = ResolveClock(clock);
+            DateTimeOffset now = resolved.GetUtcNow();
             ConcurrentDictionary<string, BanEntry> fresh = NewMap();
             foreach (BannedIP ban in bans)
             {
@@ -202,7 +209,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
             return fresh.Count;
         }
 
-        private static void Add(string? ip, string? reason, DateTimeOffset? expiresAt)
+        private static void Add(string? ip, string? reason, DateTimeOffset? expiresAt, TimeProvider? clock = null)
         {
             if (string.IsNullOrWhiteSpace(ip))
             {
@@ -220,7 +227,8 @@ namespace AnointedAutomation.APIMiddleware.Objects
                 return;
             }
 
-            DateTimeOffset now = Time.GetUtcNow();
+            TimeProvider resolved = ResolveClock(clock);
+            DateTimeOffset now = resolved.GetUtcNow();
             BanEntry entry = new BanEntry(reason, expiresAt);
             ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
             while (true)
@@ -277,7 +285,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
             return candidate.Value > existing.Value;
         }
 
-        private static BanEntry? GetActive(string? ipAddress)
+        private static BanEntry? GetActive(string? ipAddress, TimeProvider? clock = null)
         {
             if (string.IsNullOrWhiteSpace(ipAddress))
             {
@@ -289,7 +297,8 @@ namespace AnointedAutomation.APIMiddleware.Objects
             {
                 return null;
             }
-            if (entry.IsActive(Time.GetUtcNow()))
+            TimeProvider resolved = ResolveClock(clock);
+            if (entry.IsActive(resolved.GetUtcNow()))
             {
                 return entry;
             }
@@ -309,6 +318,19 @@ namespace AnointedAutomation.APIMiddleware.Objects
         private static ConcurrentDictionary<string, BanEntry> NewMap()
         {
             return new ConcurrentDictionary<string, BanEntry>(StringComparer.Ordinal);
+        }
+
+        private static TimeProvider ResolveClock(TimeProvider? clock)
+        {
+            if (clock != null)
+            {
+                return clock;
+            }
+            if (Time != null)
+            {
+                return Time;
+            }
+            return TimeProvider.System;
         }
         private sealed class BanEntry
         {
