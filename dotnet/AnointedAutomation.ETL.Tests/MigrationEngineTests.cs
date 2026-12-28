@@ -384,7 +384,7 @@ namespace AnointedAutomation.ETL.Tests
             SchemaCompatibility result = new MigrationPlan(spec).ValidateSchemaCompatibility("src", "dst");
 
             Assert.False(result.IsCompatible);
-            Assert.Equal(new string[] { "Mapping 'id' → target field not found in target schema." }, result.Issues);
+            Assert.Equal(new string[] { "Mapping 'id' → 'missing': target field not found in target schema." }, result.Issues);
         }
 
         /// <summary>Proves a required mapping to an optional target field is rejected while the same mapping without required is accepted (MC/DC on the required-flag condition).</summary>

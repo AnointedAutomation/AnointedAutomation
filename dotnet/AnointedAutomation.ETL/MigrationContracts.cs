@@ -310,7 +310,7 @@ namespace AnointedAutomation.ETL
             FieldSchema? targetField = TargetSchema.FirstOrDefault(tf => string.Equals(tf.Name, mapping.TargetPath, StringComparison.OrdinalIgnoreCase));
             if (targetField == null)
             {
-                issues.Add("Mapping '" + mapping.SourcePath + "' → target field not found in target schema.");
+                issues.Add("Mapping '" + mapping.SourcePath + "' → '" + mapping.TargetPath + "': target field not found in target schema.");
                 return;
             }
 
