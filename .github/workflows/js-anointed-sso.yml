@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   node:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
@@ -45,7 +45,7 @@ jobs:
         run: npm test
 
   deno:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
@@ -65,7 +65,7 @@ jobs:
         run: deno test --allow-net --no-check test/deno/smoke.ts
 
   types:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
