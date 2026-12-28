@@ -2855,6 +2855,7 @@
       "dependencies": [],
       "keyExports": [
         "createAnointedClient",
+        "validateAnointedClient",
         "createWebHandlers",
         "createExpressHandlers",
         "AnointedSsoError",

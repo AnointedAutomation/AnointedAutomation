@@ -260,8 +260,11 @@ export interface WebHandlers {
 
 /** Request -> Response handlers for Next.js App Router, Base44 / Deno, Cloudflare Workers, Bun, Hono. */
 export declare function createWebHandlers(client: AnointedClient, options?: WebHandlerOptions): WebHandlers;
+
+/** Validate that a value is an Anointed client (fail fast). Throws an `AnointedSsoError` with code `config` when it is not. */
 export declare function validateAnointedClient(client: unknown): void;
 
+/** Build a 302 redirect `Response`, resolving `target` against `request.url`. Appends any `setCookies`. */
 export declare function redirectTo(request: Request, target: string, setCookies?: string[]): Response;
 
 /** Minimal shapes of the node:http / Express request and response the Express adapter uses. */

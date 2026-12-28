@@ -15,17 +15,6 @@ export const DEFAULT_RETURN_TO_PARAM = "returnTo";
  * @returns {string}  The return parameter name (default `returnTo`).
  * @throws {AnointedSsoError} `config`
  */
-/**
- * @summary    Validate that a value is an Anointed client (fail fast).
- * @param {unknown} client
- * @returns {void}
- * @throws {AnointedSsoError} `config`
- */
-export function validateAnointedClient(client) {
-  if (typeof client !== "object" || client === null || typeof client.createAuthorizeRequest !== "function" || typeof client.handleCallback !== "function") {
-    throw new AnointedSsoError("config", "client must be the result of createAnointedClient()");
-  }
-}
 
 export function validateCommonOptions(options) {
   if (typeof options !== "object" || options === null) throw new AnointedSsoError("config", "options must be an object");
@@ -39,6 +28,18 @@ export function validateCommonOptions(options) {
     throw new AnointedSsoError("config", "returnToParam must be a non-empty string");
   }
   return options.returnToParam;
+}
+
+/**
+ * @summary    Validate that a value is an Anointed client (fail fast).
+ * @param {unknown} client
+ * @returns {void}
+ * @throws {AnointedSsoError} `config`
+ */
+export function validateAnointedClient(client) {
+  if (typeof client !== "object" || client === null || typeof client.createAuthorizeRequest !== "function" || typeof client.handleCallback !== "function") {
+    throw new AnointedSsoError("config", "client must be the result of createAnointedClient()");
+  }
 }
 
 /** Error codes caused by the user or their browser (stale tab, declined consent): logged at "warn", not "error". */

@@ -3,8 +3,7 @@
 
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { BACKCHANNEL_LOGOUT_EVENT, createAnointedClient } from "@anointedautomation/sso";
-import { redirectTo } from "@anointedautomation/sso";
+import { BACKCHANNEL_LOGOUT_EVENT, createAnointedClient, redirectTo } from "@anointedautomation/sso";
 import { createAnointedRouteHandlers } from "../src/index.js";
 import { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, startFakeIdp } from "../../anointed-sso/test/helpers/fakeIdp.js";
 import { makeLogoutToken } from "../../anointed-sso/test/helpers/logoutToken.js";
