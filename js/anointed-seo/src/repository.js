@@ -351,11 +351,12 @@ function matchRemix(segments, file, extension) {
     return null;
   }
 
-  const parts = collectRemixParts(segments, routes + 1);
-  if (parts === null) {
+  const directoryParts = collectRemixParts(segments, routes + 1);
+  if (directoryParts === null) {
     return null;
   }
-  if (appendRemixNameParts(name, parts) === null) {
+  const parts = appendRemixNameParts(name, directoryParts);
+  if (parts === null) {
     return null;
   }
 
@@ -387,6 +388,7 @@ function collectRemixParts(segments, start) {
 }
 
 function appendRemixNameParts(name, parts) {
+  const combined = [...parts];
   let index = false;
   for (const part of name.split(".")) {
     if (part.toLowerCase() === "_index" || part.toLowerCase() === "index") {
@@ -398,13 +400,13 @@ function appendRemixNameParts(name, parts) {
       return null;
     }
     if (converted !== "") {
-      parts.push(converted);
+      combined.push(converted);
     }
   }
-  if (parts.length === 0 && !index) {
+  if (combined.length === 0 && !index) {
     return null;
   }
-  return parts;
+  return combined;
 }
 
 function convertRemixSegment(segment) {
