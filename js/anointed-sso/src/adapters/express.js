@@ -2,8 +2,8 @@
 // Express (and plain node:http) route handlers. Uses only the node:http request/response API, so it needs
 // no cookie-parser or body-parser and also works with Connect-style frameworks.
 
-import { AnointedSsoError } from "../errors.js";
 import { parseCookieHeader } from "../cookies.js";
+import { verifyLogoutTokenOrLog } from "./logout.js";
 import { defaultFailureStatus, describeError, levelOf, requireOnSignedIn, resolveLogger, validateCommonOptions } from "./options.js";
 
 const MAX_LOGOUT_BODY_BYTES = 64 * 1024;
@@ -170,19 +170,15 @@ export function createExpressHandlers(client, options = {}) {
       sendStatus(res, 400);
       return;
     }
-    let verified;
-    try {
-      verified = await client.verifyLogoutToken(logoutToken);
-    } catch (err) {
-      const status = err instanceof AnointedSsoError && err.code === "logout_token_invalid" ? 400 : 500;
-      logger(levelOf(err), "anointed-sso back-channel logout verify failed", { ...describeError(err), answered: status });
-      sendStatus(res, status);
+    const result = await verifyLogoutTokenOrLog(client, logoutToken, logger);
+    if (result.status !== undefined) {
+      sendStatus(res, result.status);
       return;
     }
     try {
-      await options.onLogout(verified, req);
+      await options.onLogout(result.verified, req);
     } catch (err) {
-      logger("error", "anointed-sso onLogout handler threw", { jti: verified.jti, ...describeError(err) });
+      logger("error", "anointed-sso onLogout handler threw", { jti: result.verified.jti, ...describeError(err) });
       sendStatus(res, 500);
       return;
     }

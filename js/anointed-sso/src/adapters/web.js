@@ -4,6 +4,7 @@
 
 import { AnointedSsoError } from "../errors.js";
 import { parseCookieHeader } from "../cookies.js";
+import { verifyLogoutTokenOrLog } from "./logout.js";
 import { defaultFailureStatus, describeError, levelOf, requireOnSignedIn, resolveLogger, validateCommonOptions } from "./options.js";
 
 /**
@@ -157,18 +158,14 @@ export function createWebHandlers(client, options = {}) {
       return new Response(null, { status: 400, headers: noStore });
     }
     if (logoutToken === null || logoutToken === "") return new Response(null, { status: 400, headers: noStore });
-    let verified;
-    try {
-      verified = await client.verifyLogoutToken(logoutToken);
-    } catch (err) {
-      const status = err instanceof AnointedSsoError && err.code === "logout_token_invalid" ? 400 : 500;
-      logger(levelOf(err), "anointed-sso back-channel logout verify failed", { ...describeError(err), answered: status });
-      return new Response(null, { status, headers: noStore });
+    const result = await verifyLogoutTokenOrLog(client, logoutToken, logger);
+    if (result.status !== undefined) {
+      return new Response(null, { status: result.status, headers: noStore });
     }
     try {
-      await options.onLogout(verified, request);
+      await options.onLogout(result.verified, request);
     } catch (err) {
-      logger("error", "anointed-sso onLogout handler threw", { jti: verified.jti, ...describeError(err) });
+      logger("error", "anointed-sso onLogout handler threw", { jti: result.verified.jti, ...describeError(err) });
       return new Response(null, { status: 500, headers: noStore });
     }
     return new Response(null, { status: 200, headers: noStore });
