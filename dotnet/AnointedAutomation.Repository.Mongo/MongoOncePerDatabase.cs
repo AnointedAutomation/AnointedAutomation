@@ -80,6 +80,26 @@ namespace AnointedAutomation.Repository.Mongo
             return RunAsync(scope, database.DatabaseNamespace.DatabaseName, work);
         }
 
+        /// <summary>
+        /// Same as <see cref="RunAsync(string, string, Func{Task})"/>, keyed by <see cref="IMongoHelper.DbName"/> read now. A routing helper
+        /// (for example a <see cref="DelegatingMongoHelper"/>) resolves its database name per call, so the key is read at call time.
+        /// </summary>
+        /// <param name="scope">What the work is (a name unique to the setup step).</param>
+        /// <param name="mongo">The helper whose database the work is for; required.</param>
+        /// <param name="work">The work; an exception removes the entry so the next call runs it again.</param>
+        /// <returns>A task representing the asynchronous operation.</returns>
+        /// <exception cref="InvalidOperationException">The helper has no database name.</exception>
+        public static Task RunAsync(string scope, IMongoHelper mongo, Func<Task> work)
+        {
+            ArgumentNullException.ThrowIfNull(mongo);
+            string? name = mongo.DbName;
+            if (string.IsNullOrEmpty(name))
+            {
+                throw new InvalidOperationException($"MongoOncePerDatabase: the helper has no database name for scope {scope}.");
+            }
+            return RunAsync(scope, name, work);
+        }
+
         private static string Key(string scope, string databaseName)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(scope);

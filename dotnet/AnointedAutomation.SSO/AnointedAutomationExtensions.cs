@@ -17,7 +17,7 @@ namespace AnointedAutomation.SSO
     /// <summary>
     /// Registers "Sign in with Anointed Automation" on top of the standard ASP.NET Core OpenID Connect handler.
     /// </summary>
-    public static class AnointedAutomationExtensions
+    public static partial class AnointedAutomationExtensions
     {
         /// <summary>The named HttpClient used to read discovery and the JWKS for Logout Token validation.</summary>
         public const string MetadataHttpClientName = "AnointedAutomation.SSO.Metadata";
@@ -79,27 +79,6 @@ namespace AnointedAutomation.SSO
             RegisterLogoutServices(builder.Services, anointed);
 
             return builder.AddOpenIdConnect(authenticationScheme, displayName, oidc => ApplyTo(anointed, oidc));
-        }
-
-        /// <summary>
-        /// Builds the discovery and JWKS cache the Logout Token validator reads signing keys from.
-        /// </summary>
-        /// <param name="httpClient">The client used for discovery and JWKS requests.</param>
-        /// <param name="issuer">The issuer whose discovery document is read.</param>
-        /// <returns>A configuration manager over https discovery.</returns>
-        public static IConfigurationManager<OpenIdConnectConfiguration> CreateConfigurationManager(HttpClient httpClient, string issuer)
-        {
-            if (httpClient == null)
-            {
-                throw new ArgumentNullException(nameof(httpClient));
-            }
-            if (string.IsNullOrWhiteSpace(issuer))
-            {
-                throw new ArgumentException("An issuer is required.", nameof(issuer));
-            }
-            string metadataAddress = issuer.TrimEnd('/') + "/.well-known/openid-configuration";
-            HttpDocumentRetriever retriever = new HttpDocumentRetriever(httpClient) { RequireHttps = true };
-            return new ConfigurationManager<OpenIdConnectConfiguration>(metadataAddress, new OpenIdConnectConfigurationRetriever(), retriever);
         }
 
         /// <summary>

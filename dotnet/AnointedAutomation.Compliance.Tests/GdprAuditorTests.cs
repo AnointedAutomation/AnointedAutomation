@@ -6,6 +6,8 @@ using System.IO;
 using System.Reflection;
 using Xunit;
 
+using static AnointedAutomation.Compliance.Tests.ComplianceFixtures;
+
 namespace AnointedAutomation.Compliance.Tests
 {
     /// <summary>
@@ -331,14 +333,7 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(ComplianceRun.DisclaimerText, run.Disclaimer);
             Assert.Equal(GdprControlCatalog.All.Count, run.Controls.Count);
 
-            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (ControlResult control in run.Controls)
-            {
-                Assert.True(ids.Add(control.ControlId), "Control " + control.ControlId + " appears twice.");
-            }
-
-            ComplianceRun roundTripped = ComplianceJson.Deserialize(ComplianceJson.Serialize(run));
-            Assert.Equal(run.Controls.Count, roundTripped.Controls.Count);
+            ComplianceRun roundTripped = AuditAssertions.RoundTrip(run);
             Assert.Equal(ComplianceFramework.Gdpr, roundTripped.framework);
         }
 
@@ -752,25 +747,6 @@ namespace AnointedAutomation.Compliance.Tests
             string root = Path.Combine(AppContext.BaseDirectory, "Fixtures", "gdpr", name);
             Assert.True(Directory.Exists(root), "The fixture is missing: " + root);
             return GdprAuditor.Audit(new CollectorContext(root), "1.0.0");
-        }
-
-        /// <summary>
-        /// Finds one control in a run by id.
-        /// </summary>
-        /// <param name="run">The run to search.</param>
-        /// <param name="controlId">The id to find.</param>
-        /// <returns>The control.</returns>
-        private static ControlResult FindControl(ComplianceRun run, string controlId)
-        {
-            foreach (ControlResult control in run.Controls)
-            {
-                if (string.Equals(control.ControlId, controlId, StringComparison.Ordinal))
-                {
-                    return control;
-                }
-            }
-
-            throw new InvalidOperationException("The run has no control " + controlId + ".");
         }
 
         /// <summary>

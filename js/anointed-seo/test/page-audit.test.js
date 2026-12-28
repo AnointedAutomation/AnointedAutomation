@@ -79,6 +79,36 @@ function site(extraRoutes = {}) {
   return routes;
 }
 
+/** A fake site with count sitemap pages, each answering a complete page. */
+function pagedFakeSite(count) {
+  const urls = Array.from({ length: count }, (_, index) => `${ORIGIN}/page-${index}`);
+  const routes = site({ [`${ORIGIN}/sitemap.xml`]: () => answer(sitemap(urls), "application/xml") });
+  for (const url of urls) {
+    routes[url] = () => answer(page(`A complete page title for page number ${url}`, DESCRIPTION, url));
+  }
+  return { urls, handler: fakeSite(routes) };
+}
+
+/** A fake site with two complete pages and optional extra routes. */
+function twoPageSite(extraRoutes = {}) {
+  return fakeSite(site({
+    [`${ORIGIN}/one`]: () => answer(page("A complete page title for the first page", DESCRIPTION, `${ORIGIN}/one`)),
+    [`${ORIGIN}/two`]: () => answer(page("A complete page title for the second page", DESCRIPTION, `${ORIGIN}/two`)),
+    ...extraRoutes,
+  }));
+}
+
+/** Audits a list of page URLs against a fake site. */
+function auditList(handler, urls, extra = {}) {
+  return auditPages(`${ORIGIN}/`, {
+    fetch: handler.fetchImpl,
+    resolveHost: PUBLIC_RESOLVER,
+    checkLinks: false,
+    ...extra,
+    pages: { source: "list", urls },
+  });
+}
+
 /**
  * Proves three sitemap pages land in order with the title and duplicate-description findings on the right pages.
  */
@@ -110,12 +140,7 @@ test("ThreePages_FindingsOnRightPagesAndSummaryCounts", async () => {
 
 /** Proves the cap fetches exactly MaxPages pages, reports the skipped count and adds the capped finding. */
 test("Cap25Of60_Fetches25SkipsAndCaps", async () => {
-  const urls = Array.from({ length: 60 }, (_, index) => `${ORIGIN}/page-${index}`);
-  const routes = site({ [`${ORIGIN}/sitemap.xml`]: () => answer(sitemap(urls), "application/xml") });
-  for (const url of urls) {
-    routes[url] = () => answer(page(`A complete page title for page number ${url}`, DESCRIPTION, url));
-  }
-  const handler = fakeSite(routes);
+  const { handler } = pagedFakeSite(60);
 
   const result = await auditPages(`${ORIGIN}/`, {
     fetch: handler.fetchImpl,
@@ -132,12 +157,7 @@ test("Cap25Of60_Fetches25SkipsAndCaps", async () => {
 
 /** Proves link integrity gets the capped page list, so a URL skipped by MaxPages is never requested. */
 test("Cap25Of60_WithLinkIntegrity_RequestsOnly25Pages", async () => {
-  const urls = Array.from({ length: 60 }, (_, index) => `${ORIGIN}/page-${index}`);
-  const routes = site({ [`${ORIGIN}/sitemap.xml`]: () => answer(sitemap(urls), "application/xml") });
-  for (const url of urls) {
-    routes[url] = () => answer(page(`A complete page title for page number ${url}`, DESCRIPTION, url));
-  }
-  const handler = fakeSite(routes);
+  const { handler } = pagedFakeSite(60);
 
   const result = await auditPages(`${ORIGIN}/`, {
     fetch: handler.fetchImpl,
@@ -174,17 +194,9 @@ test("NullSource_Throws", async () => {
 
 /** Proves a list-mode URL on another host is never requested and yields the foreign-host finding. */
 test("ListModeForeignHost_NotRequested", async () => {
-  const handler = fakeSite(site({
-    [`${ORIGIN}/one`]: () => answer(page("A complete page title for the first page", DESCRIPTION, `${ORIGIN}/one`)),
-    [`${ORIGIN}/two`]: () => answer(page("A complete page title for the second page", DESCRIPTION, `${ORIGIN}/two`)),
-  }));
+  const handler = twoPageSite();
 
-  const result = await auditPages(`${ORIGIN}/`, {
-    fetch: handler.fetchImpl,
-    resolveHost: PUBLIC_RESOLVER,
-    checkLinks: false,
-    pages: { source: "list", urls: [`${ORIGIN}/one`, "https://other.example/page", `${ORIGIN}/two`] },
-  });
+  const result = await auditList(handler, [`${ORIGIN}/one`, "https://other.example/page", `${ORIGIN}/two`]);
 
   assert.equal(result.pages.length, 2);
   assert.ok(!handler.requests.some((url) => url.includes("other.example")));
@@ -195,12 +207,7 @@ test("ListModeForeignHost_NotRequested", async () => {
 test("NotFoundPage_UnreachableAndCountsFailed", async () => {
   const handler = fakeSite(site());
 
-  const result = await auditPages(`${ORIGIN}/`, {
-    fetch: handler.fetchImpl,
-    resolveHost: PUBLIC_RESOLVER,
-    checkLinks: false,
-    pages: { source: "list", urls: [`${ORIGIN}/missing`] },
-  });
+  const result = await auditList(handler, [`${ORIGIN}/missing`]);
 
   assert.equal(result.pages.length, 1);
   assert.ok(result.pages[0].findings.some((finding) => finding.code === "audit.page.unreachable"));
@@ -214,12 +221,7 @@ test("RedirectedPage_ReportsRedirectedWithFinalUrl", async () => {
     [`${ORIGIN}/new`]: () => answer(page("A complete page title for the new page", DESCRIPTION, `${ORIGIN}/new`)),
   }));
 
-  const result = await auditPages(`${ORIGIN}/`, {
-    fetch: handler.fetchImpl,
-    resolveHost: PUBLIC_RESOLVER,
-    checkLinks: false,
-    pages: { source: "list", urls: [`${ORIGIN}/old`] },
-  });
+  const result = await auditList(handler, [`${ORIGIN}/old`]);
 
   assert.equal(result.pages[0].finalUrl, `${ORIGIN}/new`);
   assert.equal(result.pages[0].redirectCount, 1);
@@ -233,12 +235,7 @@ test("DuplicateTitles_OneCrossPageFinding", async () => {
     [`${ORIGIN}/two`]: () => answer(page("A shared page title for two pages", DESCRIPTION, `${ORIGIN}/two`)),
   }));
 
-  const result = await auditPages(`${ORIGIN}/`, {
-    fetch: handler.fetchImpl,
-    resolveHost: PUBLIC_RESOLVER,
-    checkLinks: false,
-    pages: { source: "list", urls: [`${ORIGIN}/one`, `${ORIGIN}/two`] },
-  });
+  const result = await auditList(handler, [`${ORIGIN}/one`, `${ORIGIN}/two`]);
 
   assert.equal(result.summary.crossPageFindings.filter((finding) => finding.code === "meta.title.duplicate").length, 1);
 });
@@ -249,12 +246,7 @@ test("PrivateHop_NotRequestedAndBlocked", async () => {
     [`${ORIGIN}/old`]: () => answer("", "text/plain", 301, { location: "http://127.0.0.1/private" }),
   }));
 
-  const result = await auditPages(`${ORIGIN}/`, {
-    fetch: handler.fetchImpl,
-    resolveHost: PUBLIC_RESOLVER,
-    checkLinks: false,
-    pages: { source: "list", urls: [`${ORIGIN}/old`] },
-  });
+  const result = await auditList(handler, [`${ORIGIN}/old`]);
 
   assert.ok(!handler.requests.some((url) => url.includes("127.0.0.1")));
   assert.ok(result.pages[0].findings.some((finding) => finding.code === "audit.fetch.blocked"));
@@ -277,13 +269,7 @@ test("OversizeBody_ReadOnlyToMaxPageBytes", async () => {
     [`${ORIGIN}/big`]: () => new Response(big, { status: 200, headers: { "content-type": "text/html" } }),
   }));
 
-  const result = await auditPages(`${ORIGIN}/`, {
-    fetch: handler.fetchImpl,
-    resolveHost: PUBLIC_RESOLVER,
-    checkLinks: false,
-    maxPageBytes: 1000,
-    pages: { source: "list", urls: [`${ORIGIN}/big`] },
-  });
+  const result = await auditList(handler, [`${ORIGIN}/big`], { maxPageBytes: 1000 });
 
   assert.equal(result.pages.length, 1);
   assert.ok(delivered < 5_000_000, `read ${delivered} bytes`);
@@ -292,12 +278,7 @@ test("OversizeBody_ReadOnlyToMaxPageBytes", async () => {
 
 /** Proves the page crawl never has more requests in flight than the configured concurrency. */
 test("ConcurrencyNeverExceedsSetting", async () => {
-  const urls = Array.from({ length: 8 }, (_, index) => `${ORIGIN}/page-${index}`);
-  const routes = site({ [`${ORIGIN}/sitemap.xml`]: () => answer(sitemap(urls), "application/xml") });
-  for (const url of urls) {
-    routes[url] = () => answer(page(`A complete page title for page number ${url}`, DESCRIPTION, url));
-  }
-  const handler = fakeSite(routes);
+  const { handler } = pagedFakeSite(8);
 
   await auditPages(`${ORIGIN}/`, {
     fetch: handler.fetchImpl,
@@ -385,14 +366,11 @@ const expectedJson = `{
 
 /** Proves two runs against the same fake site produce byte-identical JSON, and that the fixture matches .NET. */
 test("TwoRuns_ByteIdenticalJson", async () => {
-  const handler = fakeSite(site({
-    [`${ORIGIN}/one`]: () => answer(page("A complete page title for the first page", DESCRIPTION, `${ORIGIN}/one`)),
-    [`${ORIGIN}/two`]: () => answer(page("A complete page title for the second page", DESCRIPTION, `${ORIGIN}/two`)),
-  }));
-  const pages = { source: "list", urls: [`${ORIGIN}/one`, `${ORIGIN}/two`] };
+  const handler = twoPageSite();
+  const urls = [`${ORIGIN}/one`, `${ORIGIN}/two`];
 
-  const first = await auditPages(`${ORIGIN}/`, { fetch: handler.fetchImpl, resolveHost: PUBLIC_RESOLVER, checkLinks: false, pages });
-  const second = await auditPages(`${ORIGIN}/`, { fetch: handler.fetchImpl, resolveHost: PUBLIC_RESOLVER, checkLinks: false, pages });
+  const first = await auditList(handler, urls);
+  const second = await auditList(handler, urls);
 
   assert.equal(first.toJson(), second.toJson());
   assert.equal(first.toJson(), expectedJson);
@@ -400,11 +378,9 @@ test("TwoRuns_ByteIdenticalJson", async () => {
 
 /** Proves no page URL is requested twice when the link integrity step also runs. */
 test("WithLinkIntegrity_NoUrlRequestedTwice", async () => {
-  const handler = fakeSite(site({
-    [`${ORIGIN}/one`]: () => answer(page("A complete page title for the first page", DESCRIPTION, `${ORIGIN}/one`)),
-    [`${ORIGIN}/two`]: () => answer(page("A complete page title for the second page", DESCRIPTION, `${ORIGIN}/two`)),
+  const handler = twoPageSite({
     [`${ORIGIN}/sitemap.xml`]: () => answer(sitemap([`${ORIGIN}/one`, `${ORIGIN}/two`]), "application/xml"),
-  }));
+  });
 
   await auditPages(`${ORIGIN}/`, {
     fetch: handler.fetchImpl,
@@ -434,4 +410,17 @@ test("auditSiteToText_Unchanged", async () => {
   ].join("\n");
 
   assert.equal(result.toText(), expected);
+});
+
+/** Proves auditPages checks concurrency before maxUrls and still validates both, so the first invalid option wins. */
+test("ValidationOrder_ConcurrencyBeforeMaxUrls", async () => {
+  const list = { source: "list", urls: [`${ORIGIN}/`] };
+  await assert.rejects(
+    () => auditPages(`${ORIGIN}/`, { resolveHost: PUBLIC_RESOLVER, pages: list, concurrency: 0, maxUrls: -1 }),
+    /concurrency must be a whole number from 1 to 16/,
+  );
+  await assert.rejects(
+    () => auditPages(`${ORIGIN}/`, { resolveHost: PUBLIC_RESOLVER, pages: list, concurrency: 4, maxUrls: -1 }),
+    /maxUrls must be a whole number that is 0 or more/,
+  );
 });

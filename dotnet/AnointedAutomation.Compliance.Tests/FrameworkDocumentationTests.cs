@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using Xunit;
 
+using static AnointedAutomation.Compliance.Tests.ComplianceFixtures;
+
 namespace AnointedAutomation.Compliance.Tests
 {
     /// <summary>
@@ -145,26 +147,6 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Contains("Fixtures/frameworks/clean", text);
             Assert.Contains("shared/SKILL.md", text);
             Assert.Contains("anointed-compliance run", text);
-        }
-
-        /// <summary>
-        /// The catalog for a framework.
-        /// </summary>
-        /// <param name="framework">The framework name.</param>
-        /// <returns>The catalog.</returns>
-        private static IReadOnlyList<FrameworkControlDefinition> Catalog(string framework)
-        {
-            switch (framework)
-            {
-                case "soc2":
-                    return Soc2ControlCatalog.All;
-                case "iso27001":
-                    return Iso27001ControlCatalog.All;
-                case "hipaa":
-                    return HipaaControlCatalog.All;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(framework), framework, "Unknown framework.");
-            }
         }
 
         /// <summary>

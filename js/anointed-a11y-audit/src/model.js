@@ -43,6 +43,74 @@ const MAX_SNIPPET_LENGTH = 200;
 /** The longest snippet kept, in characters, after escaping. */
 export const MAX_SNIPPET = MAX_SNIPPET_LENGTH;
 
+/** Asserts value is a non-empty string, throwing a clear TypeError otherwise. */
+function requireNonEmptyString(value, message) {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new TypeError(message);
+  }
+}
+
+/** Asserts level is A or AA. */
+function requireLevel(level) {
+  if (level !== A11yLevel.A && level !== A11yLevel.AA) {
+    throw new TypeError("A rule needs a conformance level of A or AA.");
+  }
+}
+
+/** Asserts impact is Minor, Moderate, Serious or Critical. */
+function requireImpact(impact, message) {
+  if (!Number.isInteger(impact) || impact < A11yImpact.Minor || impact > A11yImpact.Critical) {
+    throw new TypeError(message);
+  }
+}
+
+/** Asserts help URL points at a W3C Understanding page. */
+function requireHelpUrl(helpUrl) {
+  if (typeof helpUrl !== "string" || !helpUrl.startsWith(HELP_URL_PREFIX)) {
+    throw new TypeError(`A rule help URL must start with ${HELP_URL_PREFIX}.`);
+  }
+}
+
+/** Asserts every criterion matches major.minor.sub, for example 1.1.1. */
+function requireCriteria(criteria) {
+  if (!Array.isArray(criteria) || criteria.length === 0) {
+    throw new TypeError("A rule needs at least one WCAG success criterion.");
+  }
+  for (const criterion of criteria) {
+    if (typeof criterion !== "string" || !CRITERION.test(criterion)) {
+      throw new TypeError(`The WCAG success criterion '${criterion}' is not major.minor.sub, for example 1.1.1.`);
+    }
+  }
+}
+
+/** Asserts status is Failed or NeedsReview. */
+function requireStatus(status) {
+  if (status !== A11yStatus.Failed && status !== A11yStatus.NeedsReview) {
+    throw new TypeError("A finding needs a status of Failed or NeedsReview.");
+  }
+}
+
+/** Asserts line is 1-based. */
+function requireLine(line) {
+  if (!Number.isInteger(line) || line < 1) {
+    throw new TypeError("A finding line is 1-based.");
+  }
+}
+
+/** Asserts column is 1-based. */
+function requireColumn(column) {
+  if (!Number.isInteger(column) || column < 1) {
+    throw new TypeError("A finding column is 1-based.");
+  }
+}
+
+/** Asserts source is Native, Axe or Both. */
+function requireSource(source) {
+  if (!Number.isInteger(source) || source < A11ySource.Native || source > A11ySource.Both) {
+    throw new TypeError("A finding needs a source.");
+  }
+}
+
 /**
  * Escapes HTML the way the .NET WebUtility.HtmlEncode does, so both stacks print the same snippet.
  * @param {string} value The text to escape.
@@ -68,29 +136,12 @@ export class A11yRule {
    * @param {string} helpUrl The W3C Understanding page, under https://www.w3.org/WAI/WCAG22/Understanding/.
    */
   constructor(id, criteria, level, impact, help, helpUrl) {
-    if (typeof id !== "string" || id.trim() === "") {
-      throw new TypeError("A rule needs an id.");
-    }
-    if (!Array.isArray(criteria) || criteria.length === 0) {
-      throw new TypeError("A rule needs at least one WCAG success criterion.");
-    }
-    if (level !== A11yLevel.A && level !== A11yLevel.AA) {
-      throw new TypeError("A rule needs a conformance level of A or AA.");
-    }
-    if (!Number.isInteger(impact) || impact < A11yImpact.Minor || impact > A11yImpact.Critical) {
-      throw new TypeError("A rule needs an impact.");
-    }
-    if (typeof help !== "string" || help.trim() === "") {
-      throw new TypeError("A rule needs help text.");
-    }
-    if (typeof helpUrl !== "string" || !helpUrl.startsWith(HELP_URL_PREFIX)) {
-      throw new TypeError(`A rule help URL must start with ${HELP_URL_PREFIX}.`);
-    }
-    for (const criterion of criteria) {
-      if (typeof criterion !== "string" || !CRITERION.test(criterion)) {
-        throw new TypeError(`The WCAG success criterion '${criterion}' is not major.minor.sub, for example 1.1.1.`);
-      }
-    }
+    requireNonEmptyString(id, "A rule needs an id.");
+    requireCriteria(criteria);
+    requireLevel(level);
+    requireImpact(impact, "A rule needs an impact.");
+    requireNonEmptyString(help, "A rule needs help text.");
+    requireHelpUrl(helpUrl);
     this.id = id;
     this.criteria = [...criteria];
     this.level = level;
@@ -121,30 +172,18 @@ export class A11yFinding {
    * @param {string|null} elementText The element's own visible text, or null when it has none.
    * @param {string|null} headingText The text of the nearest heading before the element, or null when there is none.
    */
-  constructor(ruleId, status, impact, pageUrl, path, snippet, message, line, column, source, elementText = null, headingText = null) {
-    if (typeof ruleId !== "string" || ruleId.trim() === "") {
-      throw new TypeError("A finding needs a rule id.");
-    }
-    if (status !== A11yStatus.Failed && status !== A11yStatus.NeedsReview) {
-      throw new TypeError("A finding needs a status of Failed or NeedsReview.");
-    }
-    if (!Number.isInteger(impact) || impact < A11yImpact.Minor || impact > A11yImpact.Critical) {
-      throw new TypeError("A finding needs an impact.");
-    }
-    for (const [value, label] of [[pageUrl, "page URL"], [path, "selector path"], [snippet, "HTML snippet"], [message, "message"]]) {
-      if (typeof value !== "string" || value.trim() === "") {
-        throw new TypeError(`A finding needs a ${label}.`);
-      }
-    }
-    if (!Number.isInteger(line) || line < 1) {
-      throw new TypeError("A finding line is 1-based.");
-    }
-    if (!Number.isInteger(column) || column < 1) {
-      throw new TypeError("A finding column is 1-based.");
-    }
-    if (!Number.isInteger(source) || source < A11ySource.Native || source > A11ySource.Both) {
-      throw new TypeError("A finding needs a source.");
-    }
+  constructor(ruleId, status, impact, pageUrl, path, ...rest) {
+    const [snippet, message, line, column, source, elementText, headingText] = rest;
+    requireNonEmptyString(ruleId, "A finding needs a rule id.");
+    requireStatus(status);
+    requireImpact(impact, "A finding needs an impact.");
+    requireNonEmptyString(pageUrl, "A finding needs a page URL.");
+    requireNonEmptyString(path, "A finding needs a selector path.");
+    requireNonEmptyString(snippet, "A finding needs a HTML snippet.");
+    requireNonEmptyString(message, "A finding needs a message.");
+    requireLine(line);
+    requireColumn(column);
+    requireSource(source);
 
     this.ruleId = ruleId;
     this.status = status;
@@ -158,6 +197,32 @@ export class A11yFinding {
     this.source = source;
     this.elementText = typeof elementText === "string" && elementText.trim() !== "" ? elementText : null;
     this.headingText = typeof headingText === "string" && headingText.trim() !== "" ? headingText : null;
+  }
+
+  /**
+   * Builds a finding from one options object with the same fields as the positional constructor.
+   * @param {object} options The finding fields.
+   * @returns {A11yFinding} The finding.
+   */
+  static fromOptions(options) {
+    if (options === null || typeof options !== "object") {
+      throw new TypeError("A finding needs an options object.");
+    }
+    const {
+      ruleId,
+      status,
+      impact,
+      pageUrl,
+      path,
+      snippet,
+      message,
+      line,
+      column,
+      source,
+      elementText = null,
+      headingText = null,
+    } = options;
+    return new A11yFinding(ruleId, status, impact, pageUrl, path, snippet, message, line, column, source, elementText, headingText);
   }
 
   /** @returns {string} The finding as "[impact] ruleId: message (path)". */

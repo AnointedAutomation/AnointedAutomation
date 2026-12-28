@@ -57,3 +57,36 @@ test("Sarif_ImportedRuleHasNoHelpAndEscapesLikeDotNet", () => {
   assert.ok(document.includes("\\u003Ca href=\\u0022/x\\u0022\\u003E"));
   assert.equal(run.results[0].properties.snippet, "<a href=\"/x\">");
 });
+
+// Proves every jsonString branch matches the .NET JSON writer: the six short escapes, the six named Unicode
+// escapes, the \u fallback for control and non-ASCII units, and the printable pass-through.
+test("Sarif_EscapesEveryStringBranchLikeDotNet", () => {
+  const cases = [
+    ["backslash", "zq1\\zq2", String.raw`zq1\\zq2`],
+    ["line feed", "zq1\nzq2", String.raw`zq1\nzq2`],
+    ["carriage return", "zq1\rzq2", String.raw`zq1\rzq2`],
+    ["tab", "zq1\tzq2", String.raw`zq1\tzq2`],
+    ["backspace", "zq1\bzq2", String.raw`zq1\bzq2`],
+    ["form feed", "zq1\fbzq2", String.raw`zq1\fbzq2`],
+    ["plus", "zq1+zq2", String.raw`zq1\u002Bzq2`],
+    ["ampersand", "zq1&zq2", String.raw`zq1\u0026zq2`],
+    ["apostrophe", "zq1'zq2", String.raw`zq1\u0027zq2`],
+    ["less than", "zq1<zq2", String.raw`zq1\u003Czq2`],
+    ["greater than", "zq1>zq2", String.raw`zq1\u003Ezq2`],
+    ["double quote", "zq1\"zq2", String.raw`zq1\u0022zq2`],
+    ["control one", "zq1\u0001zq2", String.raw`zq1\u0001zq2`],
+    ["non-ASCII e acute", "zq1ézq2", String.raw`zq1\u00E9zq2`],
+    ["delete", "zq1\u007Fzq2", String.raw`zq1\u007Fzq2`],
+    ["tilde prints as itself", "zq1~zq2", String.raw`zq1~zq2`],
+    ["slash prints as itself", "zq1/zq2", String.raw`zq1/zq2`],
+  ];
+
+  for (const [name, snippet, expected] of cases) {
+    const site = scriptInSnippetSite();
+    site.pages[0].findings[0].snippet = snippet;
+    const document = toSarif(site);
+    const run = JSON.parse(document).runs[0];
+    assert.equal(run.results[0].properties.snippet, snippet, `${name}: the document must round-trip the snippet`);
+    assert.ok(document.includes(`"${expected}"`), `${name}: the document must escape it as ${expected}`);
+  }
+});

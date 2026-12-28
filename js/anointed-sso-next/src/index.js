@@ -3,4 +3,5 @@
 // a client component. All OpenID Connect work is done by @anointedautomation/sso; this package only shapes it
 // for the Next.js App Router.
 
-export { createAnointedRouteHandlers, redirectTo } from "./routeHandlers.js";
+export { createAnointedRouteHandlers } from "./routeHandlers.js";
+export { redirectTo } from "@anointedautomation/sso";

@@ -7,6 +7,9 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
+using static AnointedAutomation.Cryptography.AesGcm256;
+using static AnointedAutomation.Cryptography.ChannelTime;
+
 namespace AnointedAutomation.Cryptography
 {
     /// <summary>
@@ -16,7 +19,6 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public sealed class ChannelKeyring : IDisposable
     {
-        private const int KeyLength = 32;
 
         /// <summary>
         /// The largest epoch a keyring accepts.
@@ -37,7 +39,6 @@ namespace AnointedAutomation.Cryptography
         /// The number of days after which a rotation is due.
         /// </summary>
         public const int RotationIntervalDays = 7;
-        private const long SecondsPerDay = 86400;
         private readonly SortedDictionary<uint, KeyEntry> _entries = new SortedDictionary<uint, KeyEntry>();
         private readonly object _lock = new object();
         private bool _disposed;

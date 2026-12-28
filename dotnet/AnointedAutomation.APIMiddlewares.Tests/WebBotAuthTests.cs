@@ -15,6 +15,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Xunit;
 
+using static AnointedAutomation.APIMiddlewares.Tests.BotAuthFixtures;
+
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     /// <summary>
@@ -24,9 +26,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests
     /// </summary>
     public sealed class WebBotAuthTests
     {
-        private const string Agent = "https://agent.example";
-        private const string KeyId = "key-1";
-        private const string Target = "https://shop.example/pricing?plan=pro";
 
         private static readonly string[] DefaultCoveredComponents = new string[] { "@authority", "@target-uri", "signature-agent" };
 

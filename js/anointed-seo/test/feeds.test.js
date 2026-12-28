@@ -134,6 +134,25 @@ test("Merchant XML is RSS 2.0 with the Google namespace and escaped text", () =>
   assert.equal((xml.match(/<item>/g) || []).length, 2);
 });
 
+test("a variant attribute named after an Object.prototype member becomes a custom label", () => {
+  const product = new FeedProduct(
+    "sku-proto",
+    "Lamp",
+    "A lamp that is described for long enough to be useful to an agent.",
+    "https://shop.example/proto",
+    "https://shop.example/proto.png",
+  );
+  product.priceAmount = 10;
+  product.currency = "USD";
+  product.itemGroupId = "group-proto";
+  product.variantAttributes = JSON.parse('{"constructor": "X", "toString": "Y", "__proto__": "Z"}');
+
+  const xml = toMerchantXml([product], { link: "https://shop.example" });
+
+  assert.ok(xml.includes("g:custom_label_0"));
+  assert.ok(xml.includes("constructor: X"));
+});
+
 test("gzipped Merchant XML round-trips", () => {
   const products = catalog();
   const options = { link: "https://shop.example" };

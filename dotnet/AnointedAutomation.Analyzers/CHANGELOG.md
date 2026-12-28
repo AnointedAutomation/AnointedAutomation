@@ -1,5 +1,11 @@
 # Changelog: AnointedAutomation.Analyzers
 
+## 1.2.1
+
+- Internal refactor: move the symbol-type helper into `SymbolTypes` and the `build_property.IsTestProject` key into `AnalyzerPropertyKeys`; no public rule, diagnostic, option or behavior changed.
+- The README points at `AnointedAutomation.SolutionChecks` for the AA0020 cross-project duplicate check, which runs once per command-line solution build.
+- Note: `1.1.0` was prepared but never published. The `1.1.0` rule set (AA0011 through AA0018) shipped in `1.2.0`, which also adds AA0019, so `1.2.1` is the patch after that release.
+
 ## 1.2.0
 
 - Add AA0019 (Error): a method, constructor, local function or delegate with more than 7 parameters is reported unless a same-named overload with at most 7 parameters and at least the same accessibility exists. `aa0019.max_parameters` sets the maximum.

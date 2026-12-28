@@ -57,34 +57,67 @@ function write(value, level) {
     return value ? "true" : "false";
   }
   if (typeof value === "number") {
-    if (!Number.isSafeInteger(value)) {
-      throw new TypeError("A receipt document holds integer minor units only.");
-    }
-    return String(value);
+    return writeNumber(value);
   }
   if (typeof value === "string") {
     return quote(value);
   }
   if (Array.isArray(value)) {
-    if (value.length === 0) {
-      return "[]";
-    }
-    const inner = "  ".repeat(level + 1);
-    const items = value.map((item) => inner + write(item, level + 1));
-    return `[\n${items.join(",\n")}\n${"  ".repeat(level)}]`;
+    return writeArray(value, level);
   }
   if (typeof value === "object") {
-    const document = typeof value.toJSON === "function" ? value.toJSON() : value;
-    const names = Object.keys(document).filter((name) => document[name] !== undefined);
-    if (names.length === 0) {
-      return "{}";
-    }
-    const inner = "  ".repeat(level + 1);
-    const members = names.map((name) => `${inner}${quote(name)}: ${write(document[name], level + 1)}`);
-    return `{\n${members.join(",\n")}\n${"  ".repeat(level)}}`;
+    return writeObject(value, level);
   }
 
   throw new TypeError(`A receipt document cannot hold a ${typeof value}.`);
+}
+
+/**
+ * Writes an integer number of minor units.
+ *
+ * @param {number} value The number.
+ * @returns {string} The JSON number.
+ * @throws {TypeError} The number is not a safe integer.
+ */
+function writeNumber(value) {
+  if (!Number.isSafeInteger(value)) {
+    throw new TypeError("A receipt document holds integer minor units only.");
+  }
+  return String(value);
+}
+
+/**
+ * Writes an array with the package's indentation.
+ *
+ * @param {unknown[]} value The array.
+ * @param {number} level The current indentation level.
+ * @returns {string} The JSON array.
+ */
+function writeArray(value, level) {
+  if (value.length === 0) {
+    return "[]";
+  }
+  const inner = "  ".repeat(level + 1);
+  const items = value.map((item) => inner + write(item, level + 1));
+  return `[\n${items.join(",\n")}\n${"  ".repeat(level)}]`;
+}
+
+/**
+ * Writes an object with the package's fixed member order.
+ *
+ * @param {object} value The object.
+ * @param {number} level The current indentation level.
+ * @returns {string} The JSON object.
+ */
+function writeObject(value, level) {
+  const document = typeof value.toJSON === "function" ? value.toJSON() : value;
+  const names = Object.keys(document).filter((name) => document[name] !== undefined);
+  if (names.length === 0) {
+    return "{}";
+  }
+  const inner = "  ".repeat(level + 1);
+  const members = names.map((name) => `${inner}${quote(name)}: ${write(document[name], level + 1)}`);
+  return `{\n${members.join(",\n")}\n${"  ".repeat(level)}}`;
 }
 
 /**

@@ -52,34 +52,66 @@ export class DnsResult {
    *   answer carries records, or a non-servfail answer carries an error code.
    */
   constructor(status, records, error = null) {
-    if (!STATUSES.includes(status)) {
-      throw new TypeError("A DNS result needs a DnsStatus.");
-    }
-    if (!Array.isArray(records)) {
-      throw new TypeError("A DNS result needs a records array.");
-    }
-    for (const record of records) {
-      if (typeof record !== "string") {
-        throw new TypeError("A DNS record must be a string.");
-      }
-    }
-    if (status === DnsStatus.ok && records.length === 0) {
-      throw new TypeError("An ok DNS result needs at least one record.");
-    }
-    if (status !== DnsStatus.ok && records.length > 0) {
-      throw new TypeError("Only an ok DNS result carries records.");
-    }
-    if (error !== null && typeof error !== "string") {
-      throw new TypeError("A DNS error code must be a string.");
-    }
-    if (error !== null && status !== DnsStatus.servfail) {
-      throw new TypeError("Only a servfail DNS result carries an error code.");
-    }
+    validateStatus(status);
+    validateRecords(status, records);
+    validateError(status, error);
 
     this.status = status;
     this.records = Object.freeze([...records]);
     this.error = error;
     Object.freeze(this);
+  }
+}
+
+/**
+ * Rejects a status that is not one of the five outcomes.
+ *
+ * @param {string} status The status.
+ * @throws {TypeError} The status is unknown.
+ */
+function validateStatus(status) {
+  if (!STATUSES.includes(status)) {
+    throw new TypeError("A DNS result needs a DnsStatus.");
+  }
+}
+
+/**
+ * Checks the records list against the status.
+ *
+ * @param {string} status The status.
+ * @param {unknown} records The records value.
+ * @throws {TypeError} The list is not an array of strings, or its length does not match the status.
+ */
+function validateRecords(status, records) {
+  if (!Array.isArray(records)) {
+    throw new TypeError("A DNS result needs a records array.");
+  }
+  for (const record of records) {
+    if (typeof record !== "string") {
+      throw new TypeError("A DNS record must be a string.");
+    }
+  }
+  if (status === DnsStatus.ok && records.length === 0) {
+    throw new TypeError("An ok DNS result needs at least one record.");
+  }
+  if (status !== DnsStatus.ok && records.length > 0) {
+    throw new TypeError("Only an ok DNS result carries records.");
+  }
+}
+
+/**
+ * Checks the error code against the status.
+ *
+ * @param {string} status The status.
+ * @param {string|null} error The error code.
+ * @throws {TypeError} The code is not a string, or the status is not servfail.
+ */
+function validateError(status, error) {
+  if (error !== null && typeof error !== "string") {
+    throw new TypeError("A DNS error code must be a string.");
+  }
+  if (error !== null && status !== DnsStatus.servfail) {
+    throw new TypeError("Only a servfail DNS result carries an error code.");
   }
 }
 

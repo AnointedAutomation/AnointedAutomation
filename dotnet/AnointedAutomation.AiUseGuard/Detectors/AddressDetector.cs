@@ -4,6 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
+using static AnointedAutomation.AiUseGuard.Detectors.SpanOrdering;
+using static AnointedAutomation.Utility.Text.TextSegments;
+
 namespace AnointedAutomation.AiUseGuard.Detectors
 {
     /// <summary>
@@ -103,21 +106,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
             matches.Sort(CompareMatches);
             return matches.AsReadOnly();
-        }
-
-        /// <summary>Orders the matches by their start, and by length descending at the same start.</summary>
-        /// <param name="left">The first match.</param>
-        /// <param name="right">The second match.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(Detection left, Detection right)
-        {
-            int result = left.start.CompareTo(right.start);
-            if (result != 0)
-            {
-                return result;
-            }
-
-            return right.length.CompareTo(left.length);
         }
 
         /// <summary>Extends an address over an optional <c>, City</c>, <c>, ST</c> and ZIP, with or without ZIP+4.</summary>
@@ -418,21 +406,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 index++;
             }
             return index;
-        }
-
-        /// <summary>Skips the whitespace at an offset.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="index">The offset.</param>
-        /// <returns>The offset of the first character that is not whitespace.</returns>
-        private static int SkipSpaces(string text, int index)
-        {
-            int cursor = index;
-            while (cursor < text.Length && char.IsWhiteSpace(text[cursor]))
-            {
-                cursor++;
-            }
-
-            return cursor;
         }
 
         /// <summary>

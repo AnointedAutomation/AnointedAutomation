@@ -22,6 +22,42 @@ test("a missing title is an error", () => {
   assert.ok(codes(report).includes("meta.title.missing"));
 });
 
+test("title branches are mutually exclusive", () => {
+  const missing = new MetaChecker().check(
+    document('<meta name="description" content="A description long enough to pass the minimum length check in this test case." />'),
+  );
+  assert.ok(codes(missing).includes("meta.title.missing"));
+  assert.ok(!codes(missing).includes("meta.title.long"));
+  assert.ok(!codes(missing).includes("meta.title.short"));
+
+  const long = new MetaChecker().check(document(`<title>${"a".repeat(80)}</title>`));
+  assert.ok(codes(long).includes("meta.title.long"));
+  assert.ok(!codes(long).includes("meta.title.short"));
+
+  const short = new MetaChecker().check(document("<title>Hi</title>"));
+  assert.ok(codes(short).includes("meta.title.short"));
+  assert.ok(!codes(short).includes("meta.title.long"));
+});
+
+test("description branches are mutually exclusive", () => {
+  const missing = new MetaChecker().check(document("<title>A page title that is long enough</title>"));
+  assert.ok(codes(missing).includes("meta.description.missing"));
+  assert.ok(!codes(missing).includes("meta.description.long"));
+  assert.ok(!codes(missing).includes("meta.description.short"));
+
+  const long = new MetaChecker().check(
+    document(`<title>A page title that is long enough</title><meta name="description" content="${"a".repeat(200)}" />`),
+  );
+  assert.ok(codes(long).includes("meta.description.long"));
+  assert.ok(!codes(long).includes("meta.description.short"));
+
+  const short = new MetaChecker().check(
+    document('<title>A page title that is long enough</title><meta name="description" content="Short." />'),
+  );
+  assert.ok(codes(short).includes("meta.description.short"));
+  assert.ok(!codes(short).includes("meta.description.long"));
+});
+
 test("long and short titles warn", () => {
   const long = new MetaChecker().check(document(`<title>${"a".repeat(80)}</title>`));
   const short = new MetaChecker().check(document("<title>Hi</title>"));
@@ -282,4 +318,37 @@ test("a canonical on another page is still reported", () => {
   const report = checkMeta(document(head), { url: "https://example.com/" });
 
   assert.ok(codes(report).includes("meta.canonical.other"));
+});
+
+/**
+ * Proves the meta tag reader treats an empty description content as missing rather than short, so an empty value is
+ * not reported with the wrong code or length.
+ */
+test("treats an empty description as missing", () => {
+  const report = new MetaChecker().check(
+    document('<title>A page title that is long enough</title><meta name="description" content="" />'),
+  );
+
+  assert.ok(codes(report).includes("meta.description.missing"));
+  assert.ok(!codes(report).includes("meta.description.short"));
+});
+
+/**
+ * Proves the link reader accepts a rel attribute that lists several tokens, taking the canonical from
+ * `rel="canonical alternate"` instead of requiring the token to be the whole value.
+ */
+test("reads a canonical from a link whose rel lists several tokens", () => {
+  const head = MetaHead.parse('<link rel="canonical alternate" href="https://example.com/x">');
+
+  assert.deepEqual(head.canonicals, ["https://example.com/x"]);
+});
+
+/**
+ * Proves the link reader skips an alternate whose hreflang is empty, so a blank language tag never becomes a
+ * hreflang link that would fail reciprocity checks later.
+ */
+test("skips alternates with an empty hreflang", () => {
+  const head = MetaHead.parse('<link rel="alternate" hreflang="" href="https://example.com/e">');
+
+  assert.equal(head.alternates.length, 0);
 });

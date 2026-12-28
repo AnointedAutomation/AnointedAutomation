@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 
+using static AnointedAutomation.AiUseGuard.Detectors.SpanOrdering;
+
 namespace AnointedAutomation.AiUseGuard.Detectors
 {
     /// <summary>
@@ -319,21 +321,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return string.CompareOrdinal(string.Join(" ", left), string.Join(" ", right));
-        }
-
-        /// <summary>Orders the matches by their start, and by length descending at the same start.</summary>
-        /// <param name="left">The first match.</param>
-        /// <param name="right">The second match.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(Detection left, Detection right)
-        {
-            int result = left.start.CompareTo(right.start);
-            if (result != 0)
-            {
-                return result;
-            }
-
-            return right.length.CompareTo(left.length);
         }
 
         private static bool IsCandidate(List<Token> tokens, bool[] covered, int index)

@@ -8,6 +8,8 @@ using AnointedAutomation.A11yAudit.Axe;
 using AnointedAutomation.Logging;
 using Xunit;
 
+using static AnointedAutomation.Testing.AxeFixtures;
+
 namespace AnointedAutomation.A11yAudit.Tests
 {
     /// <summary>
@@ -332,21 +334,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             A11yRule rule = Assert.Single(page.ImportedRules);
 
             Assert.Equal(new[] { "1.4.3", "2.4.11" }, rule.Criteria);
-        }
-
-        /// <summary>Finds one axe fixture in the test output.</summary>
-        /// <param name="name">The fixture file name.</param>
-        /// <returns>The path.</returns>
-        /// <exception cref="InvalidOperationException">The build did not copy the fixture.</exception>
-        private static string Fixture(string name)
-        {
-            string path = Path.Combine(AppContext.BaseDirectory, "fixtures", "axe", name);
-            if (!File.Exists(path))
-            {
-                throw new InvalidOperationException("The axe fixture was not copied to the test output: " + path);
-            }
-
-            return path;
         }
 
         /// <summary>Merges the duplicate fixture into its page.</summary>

@@ -31,12 +31,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             {
                 await Hit(middleware, Ip, "/api/secret");
             }
-            Assert.False(IPBlacklist.IsIPBlocked(Ip));
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
 
             await Hit(middleware, Ip, "/api/secret");
 
-            Assert.True(IPBlacklist.IsIPBlocked(Ip));
-            Assert.Contains("repeated unauthorized attempts", IPBlacklist.GetBlockReason(Ip));
+            Assert.True(IPBlacklist.IsIPBlocked(Ip, _clock));
+            Assert.Contains("repeated unauthorized attempts", IPBlacklist.GetBlockReason(Ip, _clock));
         }
 
         [Fact]
@@ -46,6 +46,26 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             await Hit(middleware, Ip, "/api/x");
 
             Assert.Equal(1, middleware.GetAttemptCount(Ip));
+        }
+
+        [Fact]
+        public void BanExpiry_UsesTheClockPassedAtBanTime()
+        {
+            const string ip = "198.51.100.10";
+            TestClock clockA = new TestClock();
+            TestClock clockB = new TestClock();
+            IPBlacklist.ClearBlacklist();
+
+            IPBlacklist.AddBannedIP(ip, "manual", TimeSpan.FromMinutes(15), clockA);
+
+            Assert.True(IPBlacklist.IsIPBlocked(ip, clockA));
+
+            clockA.Advance(TimeSpan.FromMinutes(16));
+
+            Assert.True(IPBlacklist.IsIPBlocked(ip, clockB));
+            Assert.False(IPBlacklist.IsIPBlocked(ip, clockA));
+
+            IPBlacklist.ClearBlacklist();
         }
 
         [Fact]
@@ -63,7 +83,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             IPBlacklist.Remove(Ip);
 
             Assert.Equal(0, middleware.GetAttemptCount(Ip));
-            Assert.False(IPBlacklist.IsIPBlocked(Ip));
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
         }
 
         [Fact]
@@ -74,11 +94,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             {
                 await Hit(middleware, Ip, "/api/secret");
             }
-            Assert.True(IPBlacklist.IsIPBlocked(Ip));
+            Assert.True(IPBlacklist.IsIPBlocked(Ip, _clock));
 
             _clock.Advance(TimeSpan.FromMinutes(16));
 
-            Assert.False(IPBlacklist.IsIPBlocked(Ip));
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
             bool reached = false;
             InvalidEndpointTrackerMiddleware passing = new InvalidEndpointTrackerMiddleware(
                 context =>
@@ -102,7 +122,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                     await Hit(middleware, Ip, "/api/admin/emails/health", r => r.Headers.Cookie = TrackerTestOptions.CookieName + "=abc");
                 }
 
-                Assert.False(IPBlacklist.IsIPBlocked(Ip));
+                Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
                 Assert.Equal(0, middleware.GetAttemptCount(Ip));
             }
         }
@@ -116,7 +136,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 await Hit(middleware, Ip, "/api/admin/emails/health", r => r.Headers.Authorization = "Bearer token");
             }
 
-            Assert.False(IPBlacklist.IsIPBlocked(Ip));
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
             Assert.Equal(0, middleware.GetAttemptCount(Ip));
         }
 
@@ -133,7 +153,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             _clock.Advance(TimeSpan.FromDays(3650));
 
-            Assert.True(IPBlacklist.IsIPBlocked(Ip));
+            Assert.True(IPBlacklist.IsIPBlocked(Ip, _clock));
         }
 
         [Fact]
@@ -147,8 +167,24 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             _clock.Advance(TimeSpan.FromMinutes(11));
             await Hit(middleware, Ip, "/api/secret");
 
-            Assert.False(IPBlacklist.IsIPBlocked(Ip));
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
             Assert.Equal(1, middleware.GetAttemptCount(Ip));
+        }
+
+        [Fact]
+        public async Task FirstOffense_BanDurationUnchanged()
+        {
+            InvalidEndpointTrackerMiddleware middleware = Build(StatusCodes.Status401Unauthorized);
+            for (int i = 0; i < 10; i++)
+            {
+                await Hit(middleware, Ip, "/api/secret");
+            }
+            Assert.True(IPBlacklist.IsIPBlocked(Ip, _clock));
+
+            _clock.Advance(TimeSpan.FromMinutes(14));
+            Assert.True(IPBlacklist.IsIPBlocked(Ip, _clock));
+            _clock.Advance(TimeSpan.FromMinutes(2));
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
         }
 
         [Fact]
@@ -163,7 +199,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 await Hit(middleware, Ip, "/api/x");
             }
 
-            Assert.False(IPBlacklist.IsIPBlocked(Ip));
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
             Assert.Equal(0, middleware.GetAttemptCount(Ip));
         }
 
@@ -187,7 +223,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             }
             _clock.Advance(TimeSpan.FromMinutes(16));
 
-            Assert.False(IPBlacklist.IsIPBlocked(Ip), "back to the first-offense length of 15 minutes");
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock), "back to the first-offense length of 15 minutes");
         }
 
         [Fact]
@@ -245,12 +281,27 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 {
                     await Hit(middleware, Ip, "/api/secret");
                 }
-                Assert.True(IPBlacklist.IsIPBlocked(Ip));
+                Assert.True(IPBlacklist.IsIPBlocked(Ip, _clock));
                 _clock.Advance(duration - TimeSpan.FromSeconds(1));
-                Assert.True(IPBlacklist.IsIPBlocked(Ip), "still banned just before the end of " + duration);
+                Assert.True(IPBlacklist.IsIPBlocked(Ip, _clock), "still banned just before the end of " + duration);
                 _clock.Advance(TimeSpan.FromSeconds(2));
-                Assert.False(IPBlacklist.IsIPBlocked(Ip), "ban of " + duration + " must have ended");
+                Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock), "ban of " + duration + " must have ended");
             }
+        }
+
+        [Fact]
+        public async Task SlidingWindow_ExpiresAtTheBoundary()
+        {
+            InvalidEndpointTrackerMiddleware middleware = Build(StatusCodes.Status401Unauthorized);
+            for (int i = 0; i < 9; i++)
+            {
+                await Hit(middleware, Ip, "/api/secret");
+            }
+            _clock.Advance(TimeSpan.FromMinutes(10));
+            await Hit(middleware, Ip, "/api/secret");
+
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
+            Assert.Equal(1, middleware.GetAttemptCount(Ip));
         }
 
         [Fact]
@@ -279,12 +330,84 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 _clock.Advance(TimeSpan.FromMinutes(2));
             }
 
-            Assert.False(IPBlacklist.IsIPBlocked(Ip));
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
             Assert.True(middleware.GetAttemptCount(Ip) < 10);
         }
 
-        private static InvalidEndpointTrackerMiddleware Build(int status, Action<HttpContext>? extra = null)
+        [Fact]
+        public async Task TenRefusalsAcrossNineMinutes_BanOnce()
         {
+            InvalidEndpointTrackerMiddleware middleware = Build(StatusCodes.Status401Unauthorized);
+            for (int i = 0; i < 10; i++)
+            {
+                await Hit(middleware, Ip, "/api/secret");
+                if (i < 9)
+                {
+                    _clock.Advance(TimeSpan.FromMinutes(1));
+                }
+            }
+
+            Assert.True(IPBlacklist.IsIPBlocked(Ip, _clock));
+        }
+
+        [Fact]
+        public async Task TenRefusalsAcrossTwentySevenMinutes_NeverBan()
+        {
+            InvalidEndpointTrackerMiddleware middleware = Build(StatusCodes.Status401Unauthorized);
+            for (int i = 0; i < 10; i++)
+            {
+                await Hit(middleware, Ip, "/api/secret");
+                _clock.Advance(TimeSpan.FromMinutes(3));
+            }
+
+            Assert.False(IPBlacklist.IsIPBlocked(Ip, _clock));
+            Assert.True(middleware.GetAttemptCount(Ip) < 10);
+        }
+
+        [Fact]
+        public async Task TwoTrackers_WithDifferentClocks_UseTheirOwnClocks()
+        {
+            TestClock clockA = new TestClock();
+            TestClock clockB = new TestClock();
+            IPBlacklist.ClearBlacklist();
+            InvalidEndpointTrackerMiddleware.ClearFailedAttempts();
+
+            InvalidEndpointTrackerOptions optionsA = TrackerTestOptions.Create();
+            optionsA.TimeProvider = clockA;
+            InvalidEndpointTrackerMiddleware trackerA = new InvalidEndpointTrackerMiddleware(
+                context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                },
+                optionsA);
+
+            InvalidEndpointTrackerOptions optionsB = TrackerTestOptions.Create();
+            optionsB.TimeProvider = clockB;
+            InvalidEndpointTrackerMiddleware trackerB = new InvalidEndpointTrackerMiddleware(
+                context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                },
+                optionsB);
+
+            await trackerA.InvokeAsync(NewContext(Ip, "/api/secret"));
+            Assert.Equal(1, trackerA.GetAttemptCount(Ip));
+
+            clockA.Advance(TimeSpan.FromMinutes(11));
+
+            Assert.Equal(1, trackerB.GetAttemptCount(Ip));
+            Assert.Equal(0, trackerA.GetAttemptCount(Ip));
+
+            InvalidEndpointTrackerMiddleware.ClearFailedAttempts();
+            IPBlacklist.ClearBlacklist();
+        }
+
+        private InvalidEndpointTrackerMiddleware Build(int status, Action<HttpContext>? extra = null)
+        {
+            InvalidEndpointTrackerOptions options = TrackerTestOptions.Create();
+            options.TimeProvider = _clock;
             return new InvalidEndpointTrackerMiddleware(
                 context =>
                 {
@@ -295,7 +418,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                     }
                     return Task.CompletedTask;
                 },
-                TrackerTestOptions.Create());
+                options);
         }
 
         private static async Task Hit(InvalidEndpointTrackerMiddleware middleware, string ip, string path, Action<HttpRequest>? configure = null)
@@ -316,12 +439,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             return context;
         }
 
-        private void Reset()
+        private static void Reset()
         {
             IPBlacklist.ClearBlacklist();
             IPBlacklistMiddleware.ClearLogs();
             InvalidEndpointTrackerMiddleware.ClearFailedAttempts();
-            IPBlacklist.Time = _clock;
         }
     }
 }

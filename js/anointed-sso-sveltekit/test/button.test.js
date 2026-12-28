@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { compile } from "svelte/compiler";
 import { render } from "svelte/server";
-import { buildStartUrl, requireStartUrl } from "../src/startUrl.js";
+import { buildStartUrl, requireStartUrl } from "@anointedautomation/sso";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const source = readFileSync(new URL("../src/AnointedSignInButton.svelte", import.meta.url), "utf8");
@@ -18,7 +18,7 @@ const source = readFileSync(new URL("../src/AnointedSignInButton.svelte", import
  */
 async function loadButton() {
   const dir = mkdtempSync(root + "/.tmp-button-");
-  const { js } = compile(source.replace("./startUrl.js", fileURLToPath(new URL("../src/startUrl.js", import.meta.url))), { generate: "server", filename: "AnointedSignInButton.svelte" });
+  const { js } = compile(source, { generate: "server", filename: "AnointedSignInButton.svelte" });
   writeFileSync(dir + "/Button.js", js.code);
   const mod = await import(dir + "/Button.js");
   return { component: mod.default, cleanup: () => rmSync(dir, { recursive: true, force: true }) };

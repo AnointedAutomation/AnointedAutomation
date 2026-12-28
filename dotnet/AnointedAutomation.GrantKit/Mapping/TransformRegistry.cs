@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 
+using static AnointedAutomation.GrantKit.Mapping.JsonScalars;
+
 namespace AnointedAutomation.GrantKit.Mapping
 {
     /// <summary>
@@ -334,7 +336,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             List<string> items = new List<string>(values.Count);
             for (int i = 0; i < values.Count; i++)
             {
-                string? text = PlainText(values[i]);
+                string? text = StringForm(values[i]);
                 if (text == null)
                 {
                     return TypeMismatch("The transform 'join' needs plain values, but one value is an object or an array.");
@@ -399,22 +401,6 @@ namespace AnointedAutomation.GrantKit.Mapping
 
             decimal share = decimal.Round(ratio * 100m, 1, MidpointRounding.AwayFromZero);
             return Value(share.ToString("0.0", CultureInfo.InvariantCulture));
-        }
-
-        private static string? PlainText(JsonElement element)
-        {
-            if (element.ValueKind == JsonValueKind.String)
-            {
-                return element.GetString();
-            }
-            if (element.ValueKind == JsonValueKind.Number
-                || element.ValueKind == JsonValueKind.True
-                || element.ValueKind == JsonValueKind.False)
-            {
-                return element.GetRawText();
-            }
-
-            return null;
         }
 
         private static string RequiredArgument(TransformSpec spec, string what)

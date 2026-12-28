@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 using AnointedAutomation.Logging;
+using AnointedAutomation.Logging.Buffers;
 
 //Stewarded by Alexander Fields
 using MongoDB.Bson;
@@ -23,10 +24,8 @@ namespace AnointedAutomation.Repository.Mongo
     /// <summary>
     /// Helper class for MongoDB operations. Set the MongoDB Instance before using this class.
     /// </summary>
-    public class MongoHelper : IMongoHelper
+    public class MongoHelper : BufferedLogSource, IMongoHelper
     {
-        /// <summary>The most log messages kept in the in-memory buffer; older ones are dropped first.</summary>
-        public const int MaxBufferedLogs = 1000;
 
         /// <summary>The most write models sent in one bulk write round trip by <see cref="BulkWriteAsync{T}"/>.</summary>
         public const int MaxBulkWriteBatch = 1000;
@@ -206,6 +205,16 @@ namespace AnointedAutomation.Repository.Mongo
         {
             mongoLogs.Clear();
             LogCleared?.Invoke(null, System.EventArgs.Empty);
+        }
+
+        /// <inheritdoc/>
+        public async Task<bool> CollectionExistsAsync(string collectionName, CancellationToken cancellationToken)
+        {
+            if (Durability.NeedsTopology)
+            {
+                await ValidateAsync(cancellationToken);
+            }
+            return await MongoGatewayOps.CollectionExistsAsync(Database, collectionName, cancellationToken);
         }
 
         /// <summary>
@@ -407,10 +416,23 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <inheritdoc/>
+        public async Task<List<TField>> DistinctAsync<T, TField>(string collectionName, FieldDefinition<T, TField> field, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            IAsyncCursor<TField> cursor = await (await CollectionAsync<T>(collectionName, cancellationToken)).DistinctAsync(field, filter, cancellationToken: cancellationToken);
+            return await cursor.ToListAsync(cancellationToken);
+        }
+
+        /// <inheritdoc/>
         public async Task DropIndexAsync(string collectionName, string indexName, CancellationToken cancellationToken)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(indexName);
             await (await CollectionAsync<BsonDocument>(collectionName, cancellationToken)).Indexes.DropOneAsync(indexName, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<bool> DropIndexIfExistsAsync(string collectionName, string indexName, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.DropIndexIfExistsAsync(await CollectionAsync<BsonDocument>(collectionName, cancellationToken), indexName, cancellationToken);
         }
 
         // ---- Index management (additive) -----------------------------------
@@ -965,6 +987,12 @@ namespace AnointedAutomation.Repository.Mongo
             return await (await CollectionAsync<T>(collectionName, cancellationToken)).ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
         }
 
+        /// <inheritdoc/>
+        public async Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, bool isUpsert, CancellationToken cancellationToken)
+        {
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).ReplaceOneAsync(filter, document, new ReplaceOptions { IsUpsert = isUpsert }, cancellationToken);
+        }
+
         /// <summary>Runs <paramref name="callback"/> under the transaction mode; see <see cref="RunInTransactionAsync{TResult}"/>.</summary>
         /// <param name="callback">The work; the session is null when no transaction is used.</param>
         /// <param name="cancellationToken">Cancels validation, session start and the transaction.</param>
@@ -1171,20 +1199,13 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Adds a log message to the MongoDB operation logs. The buffer keeps at most <see cref="MaxBufferedLogs"/>
+        /// Adds a log message to the MongoDB operation logs. The buffer keeps at most <see cref="BufferedLogSource.MaxBufferedLogs"/>
         /// messages (oldest dropped first); every message also reaches <see cref="LogMessage.LogAdded"/> when created.
         /// </summary>
         /// <param name="logMessage">The log message to add.</param>
         protected static void AddLog(LogMessage logMessage)
         {
-            mongoLogs.Enqueue(logMessage);
-            while (mongoLogs.Count > MaxBufferedLogs)
-            {
-                if (!mongoLogs.TryDequeue(out _))
-                {
-                    break;
-                }
-            }
+            AppendLog(mongoLogs, logMessage);
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
 

@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Text;
 using AnointedAutomation.A11yAudit.Html;
 
+using static AnointedAutomation.A11yAudit.Rules.FormElements;
+
 namespace AnointedAutomation.A11yAudit.Rules
 {
     /// <summary>WCAG 1.3.5: an autocomplete value must be a sequence of HTML autofill tokens.</summary>
@@ -109,16 +111,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             return false;
-        }
-
-        /// <summary>Tells whether an element is a form control that can carry an autofill name.</summary>
-        /// <param name="element">The element to read.</param>
-        /// <returns>True for an input, a select or a textarea.</returns>
-        private static bool IsField(HtmlElement element)
-        {
-            return string.Equals(element.TagName, "input", StringComparison.Ordinal)
-                || string.Equals(element.TagName, "select", StringComparison.Ordinal)
-                || string.Equals(element.TagName, "textarea", StringComparison.Ordinal);
         }
 
         /// <summary>

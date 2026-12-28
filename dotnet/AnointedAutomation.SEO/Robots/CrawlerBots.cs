@@ -2,7 +2,7 @@
 
 using System;
 using System.Collections.Generic;
-using AnointedAutomation.Shared;
+using AnointedAutomation.WebCrawling;
 
 namespace AnointedAutomation.SEO.Robots
 {
@@ -146,7 +146,7 @@ namespace AnointedAutomation.SEO.Robots
     }
 
     /// <summary>
-    /// The crawler catalog for the SEO kit, built from the one shared catalog (<c>dotnet/Shared/CrawlerCatalog.cs</c>) that
+    /// The crawler catalog for the SEO kit, built from the one shared catalog (<c>dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs</c>) that
     /// APIMiddlewares also uses for its default good crawlers, so the robots.txt policy and crawler verification never
     /// drift. Grouped by <see cref="CrawlerCategory"/>: search engines are allowed by the default policy, and every AI
     /// crawler (training, search and citation, user triggered) is blocked (owner decision on #698, 2026-12-09).

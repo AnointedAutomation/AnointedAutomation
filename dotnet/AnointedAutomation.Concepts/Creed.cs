@@ -19,7 +19,7 @@ namespace AnointedAutomation.Concepts
     ///
     /// <para>
     /// <see cref="ToJson"/> is deterministic (ordinal ordering, fixed line endings), and
-    /// <see cref="ToPrompt"/> renders the same content as a Markdown system prompt. Added in 1.1.0.
+    /// <see cref="ToPrompt()"/> renders the same content as a Markdown system prompt. Added in 1.1.0.
     /// </para>
     /// </summary>
     public static class Creed
@@ -123,6 +123,7 @@ namespace AnointedAutomation.Concepts
                     writer.WriteString("version", LibraryVersion());
 
                     WriteGod(writer, trinity);
+                    WriteGospel(writer);
 
                     writer.WriteStartObject("love");
                     writer.WriteString("triad", "lover x beloved x bond");
@@ -184,6 +185,27 @@ namespace AnointedAutomation.Concepts
         /// <returns>The Markdown constitution.</returns>
         public static string ToPrompt()
         {
+            return ToPrompt(true);
+        }
+
+        internal static string LibraryVersion()
+        {
+            System.Version? version = typeof(Creed).Assembly.GetName().Version;
+            if (version == null)
+            {
+                throw new System.InvalidOperationException("The AnointedAutomation.Concepts assembly has no version.");
+            }
+
+            return version.ToString(3);
+        }
+
+        /// <summary>
+        /// Writes the creed prompt, with or without the moral concept and virtue tables.
+        /// </summary>
+        /// <param name="includeTables">Whether to write the moral concept and virtue tables.</param>
+        /// <returns>The Markdown constitution.</returns>
+        internal static string ToPrompt(bool includeTables)
+        {
             Trinity trinity = Trinity.Revealed();
             Love agape = Love.Agape();
             System.Text.StringBuilder md = new System.Text.StringBuilder();
@@ -206,7 +228,9 @@ namespace AnointedAutomation.Concepts
                 attributeNames.Add(attribute.Name);
             }
 
-            md.Append(string.Join(", ", attributeNames)).Append(".\n\n## Love\n\n");
+            md.Append(string.Join(", ", attributeNames)).Append(".\n");
+            AppendGospel(md);
+            md.Append("\n## Love\n\n");
             md.Append("God is love (1 John 4:8, 16). Love is a triad: a lover, a beloved, and the bond of love itself. ");
             md.Append("Love is a choice of the will: committed (1) or not (0). An uncommitted love does not act, whatever it feels (Deuteronomy 30:19; Joshua 24:15). ");
             md.Append("Complete love is agape, committed, and shared toward a third (condilectio).\n\n");
@@ -231,34 +255,9 @@ namespace AnointedAutomation.Concepts
                 number++;
             }
 
-            md.Append("\n## Moral concepts\n\n");
-            md.Append("| Name | Kind | Scripture | Gravity | Restoration | Upholds | Violates |\n");
-            md.Append("|---|---|---|---|---|---|---|\n");
-            foreach (MoralConcept concept in MoralConcepts())
+            if (includeTables)
             {
-                md.Append("| ").Append(concept.Name);
-                md.Append(" | ").Append(KindOf(concept));
-                md.Append(" | ").Append(concept.Scripture);
-                md.Append(" | ").Append(concept.Gravity.ToString());
-                md.Append(" | ").Append(concept.Restoration.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                md.Append(" | ").Append(string.Join(", ", FacetNames(concept, true)));
-                md.Append(" | ").Append(string.Join(", ", FacetNames(concept, false)));
-                md.Append(" |\n");
-            }
-
-            md.Append("\n## Virtues\n\n");
-            md.Append("| Id | Name | Category | Scripture | Greek | Hebrew | Note |\n");
-            md.Append("|---|---|---|---|---|---|---|\n");
-            foreach (VirtueEntry virtue in VirtueCatalog.All)
-            {
-                md.Append("| ").Append((uint)virtue.Id);
-                md.Append(" | ").Append(virtue.Name);
-                md.Append(" | ").Append(virtue.Category.ToString());
-                md.Append(" | ").Append(string.Join(", ", virtue.References));
-                md.Append(" | ").Append(virtue.GreekTerm);
-                md.Append(" | ").Append(virtue.HebrewTerm);
-                md.Append(" | ").Append(virtue.Note);
-                md.Append(" |\n");
+                AppendTables(md);
             }
 
             AppendCharter(md);
@@ -289,6 +288,49 @@ namespace AnointedAutomation.Concepts
             {
                 md.Append("- **").Append(facet.Id.ToString()).Append("** (").Append(facet.Tenet.ToString());
                 md.Append(", ").Append(facet.Verse.ToString()).Append("): ").Append(facet.Question).Append('\n');
+            }
+        }
+
+        private static void AppendGospel(System.Text.StringBuilder md)
+        {
+            md.Append("\n## The gospel\n\n");
+            foreach (GospelVerse verse in Gospel.Verses)
+            {
+                md.Append("- **").Append(verse.Heading).Append("** (").Append(verse.Reference.ToString()).Append("): ");
+                md.Append(verse.Text).Append('\n');
+            }
+        }
+
+        private static void AppendTables(System.Text.StringBuilder md)
+        {
+            md.Append("\n## Moral concepts\n\n");
+            md.Append("| Name | Kind | Scripture | Gravity | Restoration | Upholds | Violates |\n");
+            md.Append("|---|---|---|---|---|---|---|\n");
+            foreach (MoralConcept concept in MoralConcepts())
+            {
+                md.Append("| ").Append(concept.Name);
+                md.Append(" | ").Append(KindOf(concept));
+                md.Append(" | ").Append(concept.Scripture);
+                md.Append(" | ").Append(concept.Gravity.ToString());
+                md.Append(" | ").Append(concept.Restoration.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                md.Append(" | ").Append(string.Join(", ", FacetNames(concept, true)));
+                md.Append(" | ").Append(string.Join(", ", FacetNames(concept, false)));
+                md.Append(" |\n");
+            }
+
+            md.Append("\n## Virtues\n\n");
+            md.Append("| Id | Name | Category | Scripture | Greek | Hebrew | Note |\n");
+            md.Append("|---|---|---|---|---|---|---|\n");
+            foreach (VirtueEntry virtue in VirtueCatalog.All)
+            {
+                md.Append("| ").Append((uint)virtue.Id);
+                md.Append(" | ").Append(virtue.Name);
+                md.Append(" | ").Append(virtue.Category.ToString());
+                md.Append(" | ").Append(string.Join(", ", virtue.References));
+                md.Append(" | ").Append(virtue.GreekTerm);
+                md.Append(" | ").Append(virtue.HebrewTerm);
+                md.Append(" | ").Append(virtue.Note);
+                md.Append(" |\n");
             }
         }
 
@@ -333,17 +375,6 @@ namespace AnointedAutomation.Concepts
             }
 
             return instances;
-        }
-
-        private static string LibraryVersion()
-        {
-            System.Version? version = typeof(Creed).Assembly.GetName().Version;
-            if (version == null)
-            {
-                throw new System.InvalidOperationException("The AnointedAutomation.Concepts assembly has no version.");
-            }
-
-            return version.ToString(3);
         }
 
         private static List<PropertyInfo> LoveProperties()
@@ -459,6 +490,21 @@ namespace AnointedAutomation.Concepts
 
             writer.WriteEndArray();
             writer.WriteEndObject();
+        }
+
+        private static void WriteGospel(System.Text.Json.Utf8JsonWriter writer)
+        {
+            writer.WriteStartArray("gospel");
+            foreach (GospelVerse verse in Gospel.Verses)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("heading", verse.Heading);
+                writer.WriteString("reference", verse.Reference.ToString());
+                writer.WriteString("text", verse.Text);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
         }
 
         private static void WriteNames(System.Text.Json.Utf8JsonWriter writer, string name, IEnumerable<string> values)

@@ -471,43 +471,29 @@ export class SitePageAuditResult {
   toJson(): string;
 }
 
+export interface AuditOptions {
+  fetch?: typeof fetch;
+  paths?: Partial<{ robots: string; sitemap: string; llms: string; llmsJson: string; feeds: string[] }>;
+  checkMarkdown?: boolean;
+  /** Check every sitemap URL and canonical target for status, redirects and loops. Default true. */
+  checkLinks?: boolean;
+  /** How many sitemap URLs the link integrity step checks. 0 turns it off. Default 50. */
+  maxUrls?: number;
+  /** How many link integrity requests may be in flight at once (1 to 16). Default 4. */
+  concurrency?: number;
+  allowPrivateHosts?: boolean;
+  maxPageBytes?: number;
+  maxFileBytes?: number;
+  maxRedirects?: number;
+  resolveHost?: (host: string) => Promise<string[] | null>;
+}
+
 export function auditPages(
   siteUrl: string,
-  options: {
-    pages: PageAuditOptions;
-    fetch?: typeof fetch;
-    paths?: Partial<{ robots: string; sitemap: string; llms: string; llmsJson: string; feeds: string[] }>;
-    checkMarkdown?: boolean;
-    checkLinks?: boolean;
-    maxUrls?: number;
-    concurrency?: number;
-    allowPrivateHosts?: boolean;
-    maxPageBytes?: number;
-    maxFileBytes?: number;
-    maxRedirects?: number;
-    resolveHost?: (host: string) => Promise<string[] | null>;
-  },
+  options: AuditOptions & { pages: PageAuditOptions },
 ): Promise<SitePageAuditResult>;
 
-export function auditSite(
-  url: string,
-  options?: {
-    fetch?: typeof fetch;
-    paths?: Partial<{ robots: string; sitemap: string; llms: string; llmsJson: string; feeds: string[] }>;
-    checkMarkdown?: boolean;
-    /** Check every sitemap URL and canonical target for status, redirects and loops. Default true. */
-    checkLinks?: boolean;
-    /** How many sitemap URLs the link integrity step checks. 0 turns it off. Default 50. */
-    maxUrls?: number;
-    /** How many link integrity requests may be in flight at once (1 to 16). Default 4. */
-    concurrency?: number;
-    allowPrivateHosts?: boolean;
-    maxPageBytes?: number;
-    maxFileBytes?: number;
-    maxRedirects?: number;
-    resolveHost?: (host: string) => Promise<string[] | null>;
-  },
-): Promise<SeoAuditResult>;
+export function auditSite(url: string, options?: AuditOptions): Promise<SeoAuditResult>;
 
 export interface PublicEndpoint {
   path: string;
@@ -614,6 +600,13 @@ export type SeoLogger = (level: SeoLogLevel, id: string, message: string, cause?
 
 /** The prefix of every log line the kit writes. */
 export const LOG_PREFIX: string;
+/** Builds one kit's own log sink: the console writer and the four calls, so kits never share a logger. */
+export function createLogger(prefix: string): {
+  setLogger(logger: SeoLogger): void;
+  resetLogger(): void;
+  logWarning(id: string, message: string, cause?: unknown): void;
+  logError(id: string, message: string, cause?: unknown): void;
+};
 /** Routes the log lines of the kit to another sink. */
 export function setLogger(logger: SeoLogger): void;
 /** Puts the default console logger back. */

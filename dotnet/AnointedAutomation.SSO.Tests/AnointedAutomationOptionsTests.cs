@@ -272,23 +272,13 @@ namespace AnointedAutomation.SSO.Tests
         }
     }
 
-    public class AnointedClaimsTests
+    public partial class AnointedClaimsTests
     {
 
         [Fact]
         public void EmailVerified_Missing_False()
         {
             Assert.False(Principal(new Claim("sub", "u1")).IsAnointedEmailVerified());
-        }
-
-        [Theory]
-        [InlineData("true", true)]
-        [InlineData("True", true)]
-        [InlineData("false", false)]
-        [InlineData("yes", false)]
-        public void EmailVerified_OnlyTrueCounts(string value, bool expected)
-        {
-            Assert.Equal(expected, Principal(new Claim("email_verified", value)).IsAnointedEmailVerified());
         }
 
         [Fact]
@@ -310,15 +300,6 @@ namespace AnointedAutomation.SSO.Tests
         {
             ClaimsPrincipal principal = NullArgument.Of<ClaimsPrincipal>();
             Assert.Throws<ArgumentNullException>(() => principal.GetAnointedEmail());
-        }
-
-        [Fact]
-        public void Reads_Sub_Sid_Email()
-        {
-            ClaimsPrincipal principal = Principal(new Claim("sub", "u1"), new Claim("sid", "g1"), new Claim("email", "a@b.c"));
-            Assert.Equal("u1", principal.GetAnointedSubject());
-            Assert.Equal("g1", principal.GetAnointedSessionId());
-            Assert.Equal("a@b.c", principal.GetAnointedEmail());
         }
         /// <summary>A principal with the given claims.</summary>
         /// <param name="claims">The claims.</param>

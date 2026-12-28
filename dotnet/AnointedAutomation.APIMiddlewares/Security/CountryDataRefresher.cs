@@ -41,13 +41,9 @@ namespace AnointedAutomation.APIMiddleware.Security
         }
 
         /// <inheritdoc />
-        public async Task<string> FetchAsync(string url, CancellationToken cancellationToken)
+        public Task<string> FetchAsync(string url, CancellationToken cancellationToken)
         {
-            using (HttpResponseMessage response = await _client.GetAsync(url, cancellationToken).ConfigureAwait(false))
-            {
-                response.EnsureSuccessStatusCode();
-                return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            }
+            return HttpTextFetcher.FetchAsync(_client, url, cancellationToken);
         }
     }
 

@@ -67,6 +67,12 @@ Media has its own token bucket per sender, counted in payload bytes: `MediaBytes
 
 The relay never references `MediaCipher`, `MediaFrameAssembler` or `AesGcm256`; a test scans the IL of every server-side type to prove it.
 
+## Chat relay
+
+`ChatRelayServer` (namespace `AnointedAutomation.Voice.Chat`) moves end-to-end encrypted envelopes between devices without decrypting them. A device authenticates with a signed token whose user id is the account and whose room id is the device id; the first `PublishBundle` of a device id pins its identity key, and a newer connection for the same device replaces the older one with `Replaced`.
+
+**Sign in.** The host finishes OpenID Connect sign-in with `AnointedAutomation.SSO`, mints the relay token with `ChatDeviceTokens.IssueRelayToken` (300 seconds, one account `sub` and one 22 character device id from `ChatDeviceTokens.NewDeviceId`) and calls `ChatRelayServer.DisconnectAccount(sub)` on back-channel logout or account deletion, which closes every device of that account with `Invalidated` and keeps stored data. The numbered sequence is in [docs/CHAT_SIGN_IN.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/CHAT_SIGN_IN.md).
+
 ## Limits (VoiceServerOptions)
 
 Pre-auth 5 s, idle 30 s, write timeout 5 s, 64 audio frames per listener queue (drop oldest), 60 audio frames/s and 16 kB/s per sender, 256 kB/s of media per sender with a 512 kB burst and 256 media frames per listener queue, 16 connections per address, 5000 connections, 20000 rooms. Allowed sets and mutes the host API pushes belong to the room, not to a connection: a disconnect keeps them, and only Kick, Invalidate, CloseRoom or room eviction drops them. Each user's state expires 330 s after the later of their last push and last disconnect while they are not connected, and a room with no members and no state left is evicted (sweep, leave, or room cap). Audio only visits live listeners.
@@ -134,6 +140,27 @@ The relay never references `AesGcm256`, `X25519`, `MessageEnvelope`, `ChannelCry
 ### What the relay can see
 
 Envelopes are opaque, but the relay necessarily sees metadata: the authenticated sender, the recipient device ids, message sizes, send times and how often a device sends. It stores the sender commitment and its own stamp with each queued message, and a report releases the message and franking key to the owner. Treat the metadata as visible to the hosting operator and keep the message bodies encrypted end to end.
+
+### Chat client
+
+`ChatClient` speaks the relay protocol for apps. It carries sealed envelopes only: it never decrypts and never logs message bytes, keys or tokens.
+
+```csharp
+await using ChatClient client = new ChatClient("chat.example.org", 7443, null, TimeSpan.FromSeconds(10));
+client.MessageDelivered += (sender, args) => store.Save(args.Message);
+client.Disconnected += (sender, args) => ScheduleReconnect(args.Reason);
+await client.ConnectAsync(relayToken, cancellationToken);
+ChatStatus published = await client.PublishBundleAsync(bundle, cancellationToken);
+ChatFetchResult peer = await client.FetchBundleAsync("bob", cancellationToken);
+ChatStatus sent = await client.SendAsync(messageId, commitment, new[] { "device-b" }, envelope, cancellationToken);
+await client.AckAsync(deliveredMessageId, cancellationToken);
+```
+
+- Subscribe to `MessageDelivered` before `ConnectAsync`: queued messages arrive right after `HelloOk`. Handlers run on the read loop, so keep them short.
+- The third constructor argument is the certificate check, for pinning or tests; null uses the system trust store. The check is never skipped, and a refused certificate throws `AuthenticationException`.
+- Every call takes a `CancellationToken` and has the request timeout (`TimeoutException`). A refused token throws `ChatClientException` with `Reason == VoiceCloseReason.AuthFailed`.
+- A lost or closed connection ends every waiting call with `ChatClientException` and raises `Disconnected` once. There is no automatic reconnect: create a new client.
+- `PingAsync` waits for the matching pong; `ReportAsync` reports a delivered message with its franking key and disclosed bytes.
 
 ## Nullable reference types (0.2.0)
 

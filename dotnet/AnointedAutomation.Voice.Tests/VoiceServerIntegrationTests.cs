@@ -13,6 +13,8 @@ using System.Threading.Tasks;
 using AnointedAutomation.Voice;
 using Xunit;
 
+using static AnointedAutomation.Voice.Tests.VoiceFixtures;
+
 namespace AnointedAutomation.Voice.Tests
 {
     /// <summary>End-to-end over loopback TLS: authority, invalidate, limits and control auth.</summary>
@@ -250,40 +252,10 @@ namespace AnointedAutomation.Voice.Tests
             return VoiceControlClient.ConnectAsync("localhost", _server.LocalPort, ControlSecret, Tls(), Timeout());
         }
 
-        private static X509Certificate2 CreateCertificate()
-        {
-            using (RSA rsa = RSA.Create(2048))
-            {
-                CertificateRequest request = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-                SubjectAlternativeNameBuilder san = new SubjectAlternativeNameBuilder();
-                san.AddDnsName("localhost");
-                request.CertificateExtensions.Add(san.Build());
-                using (X509Certificate2 created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1)))
-                {
-                    return X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pkcs12), null);
-                }
-            }
-        }
-
         private Task<VoiceClient> Join(string user, string room)
         {
             string token = _issuer.Issue(user, room, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
             return VoiceClient.ConnectAsync("localhost", _server.LocalPort, token, Tls(), Timeout());
-        }
-
-        private static async Task<VoiceReceivedFrame> NextAudio(VoiceClient client, byte[] buffer, TimeSpan within)
-        {
-            using (CancellationTokenSource cts = new CancellationTokenSource(within))
-            {
-                while (true)
-                {
-                    VoiceReceivedFrame frame = await client.ReceiveAsync(buffer, cts.Token);
-                    if (!frame.Ok || frame.Type == VoiceFrameType.AudioOut || frame.Type == VoiceFrameType.Closing)
-                    {
-                        return frame;
-                    }
-                }
-            }
         }
 
         // BytesOut is incremented by each connection's own loop after its awaited write returns, so a frame the client has

@@ -71,6 +71,119 @@ namespace AnointedAutomation.Voice.Chat
             return true;
         }
 
+        /// <summary>Reads a BundleResult payload: status, device count, then each device bundle.</summary>
+        /// <param name="payload">The frame payload.</param>
+        /// <param name="status">The result status.</param>
+        /// <param name="devices">The device bundles, empty unless the status is Ok.</param>
+        /// <returns>True when the payload is well formed.</returns>
+        internal static bool TryReadBundleResult(ReadOnlySpan<byte> payload, out ChatStatus status, out IReadOnlyList<ChatDeviceBundle> devices)
+        {
+            status = ChatStatus.Unknown;
+            devices = Array.Empty<ChatDeviceBundle>();
+            if (payload.Length < 3)
+            {
+                return false;
+            }
+
+            ChatStatus parsedStatus = (ChatStatus)payload[0];
+            int count = BinaryPrimitives.ReadUInt16BigEndian(payload.Slice(1, 2));
+            int offset = 3;
+            List<ChatDeviceBundle> parsed = new List<ChatDeviceBundle>(count);
+            for (int index = 0; index < count; index++)
+            {
+                if (!TryReadString(payload, ref offset, out string? deviceId) || deviceId == null)
+                {
+                    return false;
+                }
+
+                if (payload.Length - offset < KeyLength + 4 + 4 + KeyLength + SignatureLength + 1)
+                {
+                    return false;
+                }
+
+                byte[] identity = payload.Slice(offset, KeyLength).ToArray();
+                offset += KeyLength;
+                uint registrationId = BinaryPrimitives.ReadUInt32BigEndian(payload.Slice(offset, 4));
+                offset += 4;
+                uint signedPrekeyId = BinaryPrimitives.ReadUInt32BigEndian(payload.Slice(offset, 4));
+                offset += 4;
+                byte[] signedPrekey = payload.Slice(offset, KeyLength).ToArray();
+                offset += KeyLength;
+                byte[] signature = payload.Slice(offset, SignatureLength).ToArray();
+                offset += SignatureLength;
+                byte hasOneTime = payload[offset];
+                offset++;
+                uint? oneTimeId = null;
+                byte[]? oneTimePublic = null;
+                if (hasOneTime == 1)
+                {
+                    if (payload.Length - offset < 4 + KeyLength)
+                    {
+                        return false;
+                    }
+
+                    oneTimeId = BinaryPrimitives.ReadUInt32BigEndian(payload.Slice(offset, 4));
+                    offset += 4;
+                    oneTimePublic = payload.Slice(offset, KeyLength).ToArray();
+                    offset += KeyLength;
+                }
+                else if (hasOneTime != 0)
+                {
+                    return false;
+                }
+
+                parsed.Add(new ChatDeviceBundle(deviceId, identity, registrationId, new ChatSignedPrekey(signedPrekeyId, signedPrekey, signature), oneTimeId, oneTimePublic));
+            }
+
+            if (offset != payload.Length)
+            {
+                return false;
+            }
+
+            status = parsedStatus;
+            devices = parsed;
+            return true;
+        }
+
+        /// <summary>Reads a Deliver payload written by <see cref="WriteDeliver"/>.</summary>
+        /// <param name="payload">The frame payload.</param>
+        /// <param name="message">The delivered sealed message.</param>
+        /// <returns>True when the payload is well formed.</returns>
+        internal static bool TryReadDeliver(ReadOnlySpan<byte> payload, out ChatQueuedMessage? message)
+        {
+            message = null;
+            if (payload.Length < MessageIdLength)
+            {
+                return false;
+            }
+
+            int offset = 0;
+            byte[] messageId = payload.Slice(offset, MessageIdLength).ToArray();
+            offset += MessageIdLength;
+            if (!TryReadString(payload, ref offset, out string? senderUserId)
+                || !TryReadString(payload, ref offset, out string? senderDeviceId)
+                || senderUserId == null
+                || senderDeviceId == null)
+            {
+                return false;
+            }
+
+            if (payload.Length - offset < 8 + CommitmentLength + StampLength)
+            {
+                return false;
+            }
+
+            long serverTimeMs = BinaryPrimitives.ReadInt64BigEndian(payload.Slice(offset, 8));
+            offset += 8;
+            byte[] commitment = payload.Slice(offset, CommitmentLength).ToArray();
+            offset += CommitmentLength;
+            byte[] stamp = payload.Slice(offset, StampLength).ToArray();
+            offset += StampLength;
+            byte[] envelope = payload.Slice(offset).ToArray();
+            message = new ChatQueuedMessage(messageId, senderUserId, senderDeviceId, serverTimeMs, commitment, stamp, envelope);
+            return true;
+        }
+
         internal static bool TryReadReport(ReadOnlySpan<byte> payload, string reporterUserId, out ChatReport? report)
         {
             report = null;
@@ -176,6 +289,28 @@ namespace AnointedAutomation.Voice.Chat
             return true;
         }
 
+        /// <summary>Writes a PublishBundle payload, the inverse of <see cref="TryReadBundle"/>.</summary>
+        /// <param name="bundle">The public bundle.</param>
+        /// <returns>The payload.</returns>
+        internal static byte[] WriteBundle(ChatBundle bundle)
+        {
+            int count = bundle.OneTimePrekeyIds.Count;
+            List<byte> buffer = new List<byte>(KeyLength + 4 + 4 + KeyLength + SignatureLength + 2 + (count * (4 + KeyLength)));
+            WriteBytes(buffer, bundle.IdentityKey.Span);
+            WriteUInt32(buffer, bundle.RegistrationId);
+            WriteUInt32(buffer, bundle.SignedPrekeyId);
+            WriteBytes(buffer, bundle.SignedPrekey.Span);
+            WriteBytes(buffer, bundle.SignedPrekeySignature.Span);
+            WriteUInt16(buffer, (ushort)count);
+            for (int index = 0; index < count; index++)
+            {
+                WriteUInt32(buffer, bundle.OneTimePrekeyIds[index]);
+                WriteBytes(buffer, bundle.OneTimePrekeyPublicKeys[index]);
+            }
+
+            return buffer.ToArray();
+        }
+
         internal static byte[] WriteBundleResult(ChatStatus status, IReadOnlyList<ChatDeviceBundle>? devices)
         {
             int count = devices == null ? 0 : devices.Count;
@@ -246,6 +381,48 @@ namespace AnointedAutomation.Voice.Chat
             messageId.CopyTo(result);
             result[MessageIdLength] = (byte)status;
             return result;
+        }
+
+        /// <summary>Writes a Report payload, the inverse of <see cref="TryReadReport"/>.</summary>
+        /// <param name="origin">The reported message's origin as delivered.</param>
+        /// <param name="commitment">The delivered franking commitment.</param>
+        /// <param name="stamp">The delivered server stamp.</param>
+        /// <param name="frankingKey">The franking key from the opened content.</param>
+        /// <param name="message">The disclosed message bytes.</param>
+        /// <returns>The payload.</returns>
+        internal static byte[] WriteReport(ChatMessageOrigin origin, ReadOnlySpan<byte> commitment, ReadOnlySpan<byte> stamp, ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
+        {
+            List<byte> buffer = new List<byte>(MessageIdLength + 2 + 256 + 8 + CommitmentLength + StampLength + CommitmentLength + message.Length);
+            WriteBytes(buffer, origin.MessageId);
+            WriteString(buffer, origin.SenderUserId);
+            WriteString(buffer, origin.SenderDeviceId);
+            WriteInt64(buffer, origin.ServerTimeMs);
+            WriteBytes(buffer, commitment);
+            WriteBytes(buffer, stamp);
+            WriteBytes(buffer, frankingKey);
+            WriteBytes(buffer, message);
+            return buffer.ToArray();
+        }
+
+        /// <summary>Writes a Send payload, the inverse of <see cref="TryReadSend"/>.</summary>
+        /// <param name="messageId">The 16-byte message id.</param>
+        /// <param name="commitment">The 32-byte franking commitment.</param>
+        /// <param name="recipientIds">The recipient device ids.</param>
+        /// <param name="envelope">The sealed envelope.</param>
+        /// <returns>The payload.</returns>
+        internal static byte[] WriteSend(ReadOnlySpan<byte> messageId, ReadOnlySpan<byte> commitment, IReadOnlyList<string> recipientIds, ReadOnlySpan<byte> envelope)
+        {
+            List<byte> buffer = new List<byte>(MessageIdLength + CommitmentLength + 1 + (recipientIds.Count * 32) + envelope.Length);
+            WriteBytes(buffer, messageId);
+            WriteBytes(buffer, commitment);
+            buffer.Add((byte)recipientIds.Count);
+            for (int index = 0; index < recipientIds.Count; index++)
+            {
+                WriteString(buffer, recipientIds[index]);
+            }
+
+            WriteBytes(buffer, envelope);
+            return buffer.ToArray();
         }
 
         internal static void WriteString(List<byte> buffer, string value)

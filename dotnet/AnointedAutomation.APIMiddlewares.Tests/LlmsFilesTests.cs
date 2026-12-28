@@ -9,6 +9,8 @@ using System.Text.Json;
 using System.Xml.Linq;
 using Xunit;
 
+using static AnointedAutomation.APIMiddlewares.Tests.RepositoryPaths;
+
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     /// <summary>
@@ -101,19 +103,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                         "llms.txt has no entry for " + id + " at version " + version + ".");
                 }
             }
-        }
-        private static string RepoRoot()
-        {
-            DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "llms.json")))
-            {
-                dir = dir.Parent;
-            }
-            if (dir == null)
-            {
-                throw new InvalidOperationException("llms.json not found above " + AppContext.BaseDirectory + ".");
-            }
-            return dir.FullName;
         }
 
         private static string RequireString(JsonElement element, string property)

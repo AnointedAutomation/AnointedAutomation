@@ -10,6 +10,8 @@ using System.Threading.Tasks;
 using AnointedAutomation.Deliverability.Dns;
 using Xunit;
 
+using static AnointedAutomation.Deliverability.Tests.Dns.DnsFixtures;
+
 namespace AnointedAutomation.Deliverability.Tests.Dns
 {
     /// <summary>
@@ -19,7 +21,6 @@ namespace AnointedAutomation.Deliverability.Tests.Dns
     /// </summary>
     public class UdpTcpDnsResolverTests
     {
-        private const ushort QueryId = 0x1234;
 
         /// <summary>
         /// Proves a caller that cancels its wait does not poison the per-run cache: a later caller with a live token

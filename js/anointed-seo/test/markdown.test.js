@@ -51,6 +51,12 @@ test("blank HTML converts to an empty document", () => {
   assert.equal(htmlToMarkdown("   "), "");
 });
 
+test("tag names that shadow Object.prototype do not crash the renderer", () => {
+  assert.equal(htmlToMarkdown("<p>a<constructor>b</constructor></p>"), "ab");
+  assert.equal(htmlToMarkdown("<p>a<toString>b</toString>c</p>"), "abc");
+  assert.equal(htmlToMarkdown("<p>a<valueOf>b</valueOf></p>"), "ab");
+});
+
 test("acceptsMarkdown respects q-values", () => {
   assert.equal(acceptsMarkdown("text/markdown"), true);
   assert.equal(acceptsMarkdown("text/markdown, text/html;q=0.5"), true);
@@ -164,4 +170,42 @@ test("the web handler returns a Response or null", async () => {
 
   const passthrough = await handler(new Request("https://example.com/pricing"));
   assert.equal(passthrough, null);
+});
+
+/**
+ * Proves the nested-skip helper tracks same-tag depth: a form nested inside a form is removed together with its
+ * parent, and the text between the closing tags is not leaked into the output.
+ */
+test("removes nested chrome tags completely", () => {
+  assert.equal(htmlToMarkdown("<form>a<form>b</form>c</form><p>keep</p>"), "keep");
+});
+
+/**
+ * Proves the attribute reader handles single quotes, whitespace around the equals sign, and unquoted values, which
+ * the img renderer depends on for alt and src.
+ */
+test("renders images with single quotes and spaced equals", () => {
+  assert.equal(htmlToMarkdown("<p><img alt='a b' src = 'img.png' ></p>"), "![a b](img.png)");
+  assert.equal(htmlToMarkdown("<p><img alt=x src=img.png></p>"), "![x](img.png)");
+});
+
+/**
+ * Proves the JSON-LD scanner keeps scanning past a non-JSON-LD script and still emits the later JSON-LD block, and
+ * that a script left open consumes the rest of the document without throwing.
+ */
+test("skips non JSON-LD scripts before a JSON-LD block", () => {
+  const markdown = htmlToMarkdown("<script>var x=1;</script><script type=\"application/ld+json\">{\"a\":1}</script><p>t</p>");
+  assert.ok(markdown.includes("## Structured data"));
+  assert.ok(markdown.includes('{"a":1}'));
+  assert.ok(!markdown.includes("var x=1"));
+  assert.equal(htmlToMarkdown("<script>var x=1;</script<p>t</p>"), "t");
+});
+
+/**
+ * Proves unknown tags are dropped as markup while their text content is kept, so the tag dispatch leaves custom
+ * elements as plain text instead of swallowing them.
+ */
+test("keeps the text of unknown tags", () => {
+  assert.equal(htmlToMarkdown("<custom-el>x</custom-el>"), "x");
+  assert.equal(htmlToMarkdown("<p>a<br>b</p><hr><p>c</p>"), "a\nb\n\n---\n\nc");
 });

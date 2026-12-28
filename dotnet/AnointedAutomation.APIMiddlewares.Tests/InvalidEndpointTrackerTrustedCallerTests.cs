@@ -233,11 +233,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             return services.BuildServiceProvider();
         }
 
-        private static InvalidEndpointTrackerMiddleware Tracker(int status, Action onNext)
+        private InvalidEndpointTrackerMiddleware Tracker(int status, Action onNext)
         {
+            InvalidEndpointTrackerOptions options = TrackerTestOptions.Create();
+            options.TimeProvider = _clock;
             return new InvalidEndpointTrackerMiddleware(
                 context => { onNext(); context.Response.StatusCode = status; return Task.CompletedTask; },
-                TrackerTestOptions.Create());
+                options);
         }
     }
 }

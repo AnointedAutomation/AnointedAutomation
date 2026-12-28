@@ -30,4 +30,7 @@
     <ProjectReference Include="..\AnointedAutomation.Concepts.Anthropic\AnointedAutomation.Concepts.Anthropic.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../AnointedAutomation.Testing/AnointedAutomation.Testing.csproj" />
+  </ItemGroup>
 </Project>

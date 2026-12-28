@@ -76,6 +76,13 @@ test("ParseCliArgs_UnknownFlag_Throws", () => {
   assert.throws(() => parseCliArgs(["https://example.com/", "--colour"]), (error) => error instanceof CliArgumentError && /--colour/.test(error.message));
 });
 
+// Proves a prototype-named positional argument is treated as the site, not as an option handler.
+test("ParseCliArgs_PrototypeNamedPositional_TreatedAsSite", () => {
+  const options = parseCliArgs(["toString"]);
+
+  assert.equal(options.siteUrl, "toString");
+});
+
 // Proves a flag with no value is refused and names the option.
 test("ParseCliArgs_MissingValue_Throws", () => {
   assert.throws(() => parseCliArgs(["https://example.com/", "--output"]), (error) => /--output needs a value/.test(error.message));

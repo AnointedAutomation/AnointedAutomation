@@ -14,7 +14,7 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// The length, in bytes, of an X25519 private key, public key and shared secret.
         /// </summary>
-        public const int KeyLength = 32;
+        public const int KeyLength = Field25519.Length;
 
         private const int ScalarBits = 255;
 

@@ -10,6 +10,8 @@ using System.Threading.Tasks;
 using AnointedAutomation.SEO.Audit;
 using Xunit;
 
+using static AnointedAutomation.SEO.Tests.PageFixtures;
+
 namespace AnointedAutomation.SEO.Tests
 {
     /// <summary>
@@ -18,7 +20,6 @@ namespace AnointedAutomation.SEO.Tests
     /// </summary>
     public sealed class LinkIntegrityTests
     {
-        private const string Origin = "https://example.com";
 
         /// <summary>Proves a child sitemap on a private address is reported as blocked and is never requested.</summary>
         [Fact]
@@ -464,17 +465,6 @@ namespace AnointedAutomation.SEO.Tests
                 .Add(Origin + "/llms.txt", "# Example\n", "text/plain")
                 .Add(Origin + "/llms.json", "{\"title\":\"Example\"}", "application/json")
                 .Add(Origin + "/openai.json", "{\"products\":[]}", "application/json");
-        }
-
-        private static string Sitemap(params string[] urls)
-        {
-            StringBuilder xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
-            for (int i = 0; i < urls.Length; i++)
-            {
-                xml.Append("<url><loc>").Append(urls[i]).Append("</loc></url>");
-            }
-            xml.Append("</urlset>");
-            return xml.ToString();
         }
 
         /// <summary>A fake site: exact URL answers, a default 404, a request log and an in-flight high water mark.</summary>

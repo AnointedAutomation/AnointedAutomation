@@ -49,6 +49,13 @@ function page(title) {
   return `<html lang="en"><head><title>${title}</title></head><body><main><h1>${title}</h1></main></body></html>`;
 }
 
+/** Craws example.com once and asserts its audited page pathnames are exactly the expected ones, in order; returns the outcome. */
+async function assertCrawledPathnames(fetcher, ...expected) {
+  const outcome = await crawlSite("https://example.com/", { fetcher });
+  assert.deepEqual(outcome.pages.map((entry) => new URL(entry.url).pathname), expected);
+  return outcome;
+}
+
 // Proves the host guard refuses loopback and private addresses.
 test("the host guard blocks internal addresses", () => {
   for (const host of ["localhost", "api.localhost", "127.0.0.1", "10.1.2.3", "192.168.1.4", "::1", "fd00::1"]) {
@@ -56,6 +63,17 @@ test("the host guard blocks internal addresses", () => {
   }
   assert.equal(isBlockedAddress("example.com"), false);
   assert.equal(isBlockedAddress("8.8.8.8"), false);
+});
+
+// Proves the host guard's IPv4 and IPv6 ranges block exactly their boundaries and pass the next address, and that
+// brackets are stripped.
+test("the host guard checks address boundaries", () => {
+  for (const host of ["[::1]", "0.0.0.0", "169.254.1.1", "172.16.0.1", "172.31.255.255", "100.64.0.1", "100.127.255.255", "fd00::1", "fe80::1", "::"]) {
+    assert.equal(isBlockedAddress(host), true, host);
+  }
+  for (const host of ["172.32.0.1", "100.128.0.1", "999.1.1.1", "2001:db8::1", "localhost.example.com"]) {
+    assert.equal(isBlockedAddress(host), false, host);
+  }
 });
 
 // Proves two spellings of one page normalize to one URL, so the crawl fetches it once.
@@ -88,9 +106,7 @@ test("the crawl reads same-host pages in document order", async () => {
     "/c": { body: page("c") },
   });
 
-  const outcome = await crawlSite("https://example.com/", { fetcher: site.fetcher });
-
-  assert.deepEqual(outcome.pages.map((entry) => new URL(entry.url).pathname), ["/", "/b", "/c"]);
+  await assertCrawledPathnames(site.fetcher, "/", "/b", "/c");
 });
 
 // Proves the page cap stops the crawl and its count says how many pages it left out.
@@ -116,9 +132,7 @@ test("the crawl obeys robots.txt", async () => {
     "/public": { body: page("public") },
   });
 
-  const outcome = await crawlSite("https://example.com/", { fetcher: site.fetcher });
-
-  assert.deepEqual(outcome.pages.map((entry) => new URL(entry.url).pathname), ["/", "/public"]);
+  const outcome = await assertCrawledPathnames(site.fetcher, "/", "/public");
   assert.equal(outcome.pagesSkippedByRobots, 1);
 });
 
@@ -156,6 +170,60 @@ test("the guarded fetch refuses a redirect off the host", async () => {
   assert.equal(answer.statusCode, null);
   assert.match(answer.failure, /leaves example\.com for other\.example/);
   assert.deepEqual(requested, ["https://example.com/old"]);
+});
+
+// Proves a redirect to a loopback or private host is a typed failure against the original URL: the crawler returns the
+// failure instead of crashing in bodyResult, and never reads the refused target.
+test("the guarded fetch returns a failed redirect to a blocked host", async () => {
+  const requested = [];
+  const read = async (url) => {
+    requested.push(url);
+    if (new URL(url).pathname === "/old") {
+      return { statusCode: 301, contentType: "text/html", body: Buffer.alloc(0), location: "http://127.0.0.1/target" };
+    }
+    return { statusCode: 200, contentType: "text/html", body: Buffer.from("<html></html>"), location: null };
+  };
+  const fetchOne = createGuardedFetch({ read, timeoutMs: 1000 });
+
+  const answer = await fetchOne("https://example.com/old");
+
+  assert.equal(answer.statusCode, null);
+  assert.match(answer.failure, /loopback or private/);
+  assert.deepEqual(requested, ["https://example.com/old"]);
+});
+
+// Proves a redirect target that cannot be read is a typed failure against the original URL instead of a crash: the fetch
+// returns the redirect target's failure rather than reading answer.body of a missing answer.
+test("the guarded fetch returns a failed redirect target instead of crashing", async () => {
+  const read = async (url) => {
+    if (new URL(url).pathname === "/target") {
+      throw new Error("ECONNREFUSED");
+    }
+    return { statusCode: 301, contentType: "text/html", body: Buffer.alloc(0), location: "/target" };
+  };
+  const fetchOne = createGuardedFetch({ read, timeoutMs: 1000 });
+
+  const answer = await fetchOne("https://example.com/old");
+
+  assert.equal(answer.statusCode, null);
+  assert.equal(answer.url, "https://example.com/old");
+  assert.match(answer.failure, /redirect target failed/);
+});
+
+// Proves the crawler resets which agent group applies between user-agent blocks: a later group for another agent cannot
+// leak its disallow rules onto this crawler once its own group has ended.
+test("the crawl resets robots rules between agent groups", async () => {
+  const site = fakeSite({
+    "/": { body: `<html lang="en"><head><title>home</title></head><body><main><a href="/private">P</a><a href="/public">U</a></main></body></html>` },
+    "/robots.txt": { body: "User-agent: anointed-a11y-audit\nDisallow: /private\n\nUser-agent: Googlebot\nDisallow: /\n", contentType: "text/plain" },
+    "/private": { body: page("private") },
+    "/public": { body: page("public") },
+  });
+
+  const outcome = await crawlSite("https://example.com/", { fetcher: site.fetcher });
+
+  assert.deepEqual(outcome.pages.map((entry) => new URL(entry.url).pathname), ["/", "/public"]);
+  assert.equal(outcome.pagesSkippedByRobots, 1);
 });
 
 // Proves the sitemap goes through the crawl planner of anointed-seo: same-origin pages only, once each, in sitemap order.

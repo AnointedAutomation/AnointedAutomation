@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { checkDmarc, DeliverabilitySeverity, DmarcPolicy, DmarcRecordSource } from "../src/index.js";
 import { DnsResult, DnsStatus } from "../src/dns.js";
+import { dns, txt } from "./dns-test-helpers.js";
 import { FakeDnsResolver } from "./fake-resolver.js";
 
 // Covers #840: the DMARC record at _dmarc.<domain>, the fall back to the organizational domain, the tag checks of
@@ -116,14 +117,12 @@ test("pNotSecond_SyntaxError", async () => {
 // Proves a subdomain whose name holds only a record that does not begin with v=DMARC1 still falls back to the
 // organizational record, because the discarded record neither blocks the fallback nor counts as a record.
 test("subdomain_BadVersionRecord_FallsBackToOrganizational", async () => {
-  const resolver = new FakeDnsResolver();
+  const resolver = organizationalResolver();
   resolver.set("TXT", "_dmarc.mail.example.com", txt("p=reject; v=DMARC1"));
-  resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; sp=quarantine; rua=mailto:d@example.com"));
 
   const result = await checkDmarc("mail.example.com", "example.com", resolver);
 
-  assert.equal(result.source, DmarcRecordSource.Organizational);
-  assert.equal(result.effectivePolicy, DmarcPolicy.Quarantine);
+  assertOrganizationalFallback(result);
   assert.equal(findingOf(result, "dmarc.multiple-records"), null);
   assert.equal(findingOf(result, "dmarc.missing"), null);
 });
@@ -180,13 +179,9 @@ test("externalRua_WithoutAuthorization_Warning", async () => {
 // Proves a subdomain with no record of its own uses the organizational record, reports its source as organizational and
 // applies sp rather than p to the subdomain (RFC 7489 section 6.6.3).
 test("subdomain_UsesOrganizationalRecord_SpApplied", async () => {
-  const resolver = new FakeDnsResolver();
-  resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; sp=quarantine; rua=mailto:d@example.com"));
+  const result = await checkDmarc("mail.example.com", "example.com", organizationalResolver());
 
-  const result = await checkDmarc("mail.example.com", "example.com", resolver);
-
-  assert.equal(result.source, DmarcRecordSource.Organizational);
-  assert.equal(result.effectivePolicy, DmarcPolicy.Quarantine);
+  assertOrganizationalFallback(result);
   assert.ok(result.record.includes("p=reject"));
 });
 
@@ -311,8 +306,16 @@ test("subdomainPolicyWeaker_Info", async () => {
   assert.equal(count(result, DeliverabilitySeverity.Error), 0);
 });
 
-function txt(...records) {
-  return new DnsResult(DnsStatus.ok, records);
+
+function organizationalResolver() {
+  const resolver = new FakeDnsResolver();
+  resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; sp=quarantine; rua=mailto:d@example.com"));
+  return resolver;
+}
+
+function assertOrganizationalFallback(result) {
+  assert.equal(result.source, DmarcRecordSource.Organizational);
+  assert.equal(result.effectivePolicy, DmarcPolicy.Quarantine);
 }
 
 function findingOf(result, code) {

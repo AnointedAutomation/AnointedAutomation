@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using Xunit;
 
+using static AnointedAutomation.Compliance.Tests.ComplianceFixtures;
+
 namespace AnointedAutomation.Compliance.Tests
 {
     /// <summary>
@@ -20,7 +22,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ApplePrivacyLabelDraft_CleanFixture_SaysNoTracking()
         {
-            string text = Audit("apple-clean").ApplePrivacyLabel.ToPasteText();
+            string text = AuditFixture("apple-clean").ApplePrivacyLabel.ToPasteText();
 
             Assert.Contains("Tracking: No", text);
             Assert.DoesNotContain("Advertising Data", text);
@@ -33,7 +35,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ApplePrivacyLabelDraft_ToPasteText_ListsTrackingAndAdvertising()
         {
-            AppStoreReadiness readiness = Audit("apple-gaps");
+            AppStoreReadiness readiness = AuditFixture("apple-gaps");
 
             string text = readiness.ApplePrivacyLabel.ToPasteText();
 
@@ -51,7 +53,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataCategoryDraft_MergedSignals_KeepOneRowPerDataType()
         {
-            AppStoreReadiness readiness = Audit("android-gaps");
+            AppStoreReadiness readiness = AuditFixture("android-gaps");
 
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (DataCategoryDraft item in readiness.GoogleDataSafety.DataCollected)
@@ -70,7 +72,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void GoogleDataSafetyDraft_ToPasteText_ListsCollectedAndShared()
         {
-            AppStoreReadiness readiness = Audit("android-gaps");
+            AppStoreReadiness readiness = AuditFixture("android-gaps");
 
             string text = readiness.GoogleDataSafety.ToPasteText();
 
@@ -88,7 +90,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ReadinessValidate_AppleRunWithAnotherFramework_Throws()
         {
-            AppStoreReadiness readiness = Audit("apple-clean");
+            AppStoreReadiness readiness = AuditFixture("apple-clean");
             readiness.Apple.framework = ComplianceFramework.Soc2;
 
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => readiness.Validate());
@@ -103,7 +105,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ReadinessValidate_DraftItemWithoutPurpose_Throws()
         {
-            AppStoreReadiness readiness = Audit("apple-clean");
+            AppStoreReadiness readiness = AuditFixture("apple-clean");
             readiness.ApplePrivacyLabel.DataCollected.Add(new DataCategoryDraft
             {
                 Category = "Identifiers",
@@ -123,7 +125,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ReadinessValidate_MissingGoogleDraft_Throws()
         {
-            AppStoreReadiness readiness = Audit("android-clean");
+            AppStoreReadiness readiness = AuditFixture("android-clean");
             readiness.GoogleDataSafety = NullArgument.Of<GoogleDataSafetyDraft>();
 
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => readiness.Validate());
@@ -138,24 +140,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ReadinessValidate_NullDraftItem_Throws()
         {
-            AppStoreReadiness readiness = Audit("apple-clean");
+            AppStoreReadiness readiness = AuditFixture("apple-clean");
             readiness.ApplePrivacyLabel.DataCollected.Add(NullArgument.Of<DataCategoryDraft>());
 
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => readiness.Validate());
 
             Assert.Contains("null data type", exception.Message);
-        }
-
-        /// <summary>
-        /// Audits a fixture directory.
-        /// </summary>
-        /// <param name="name">The fixture directory name.</param>
-        /// <returns>The readiness result.</returns>
-        private static AppStoreReadiness Audit(string name)
-        {
-            string root = Path.Combine(AppContext.BaseDirectory, "Fixtures", "appstore", name);
-            Assert.True(Directory.Exists(root), "The fixture is missing: " + root);
-            return AppStoreAuditor.Audit(new CollectorContext(root), "1.0.0");
         }
     }
 }

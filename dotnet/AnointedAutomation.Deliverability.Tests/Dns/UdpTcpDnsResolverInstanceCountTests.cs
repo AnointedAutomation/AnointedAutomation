@@ -45,7 +45,7 @@ namespace AnointedAutomation.Deliverability.Tests.Dns
             }
             public Task<byte[]?> SendUdpAsync(IPAddress server, byte[] query, TimeSpan timeout, CancellationToken ct)
             {
-                return Task.FromResult<byte[]?>(null);
+                return SendTcpAsync(server, query, timeout, ct);
             }
         }
     }

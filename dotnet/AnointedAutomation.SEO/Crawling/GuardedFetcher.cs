@@ -13,6 +13,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 
+using static AnointedAutomation.SEO.Crawling.CrawlUrls;
+
 namespace AnointedAutomation.SEO.Crawling
 {
     /// <summary>
@@ -44,7 +46,7 @@ namespace AnointedAutomation.SEO.Crawling
             HttpMessageHandler handler;
             if (supplied == null)
             {
-                handler = AnointedAutomation.Shared.HostGuard.CreateHandler(options.allowPrivateHosts, options.ResolveHost, null);
+                handler = AnointedAutomation.WebCrawling.HostGuard.CreateHandler(options.allowPrivateHosts, options.ResolveHost, null);
             }
             else
             {
@@ -245,17 +247,6 @@ namespace AnointedAutomation.SEO.Crawling
             }
         }
 
-        private static bool IsAbsoluteHttpUrl(string? url)
-        {
-            Uri? parsed;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out parsed))
-            {
-                return false;
-            }
-            return string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
-        }
-
         private static bool IsRedirect(int statusCode)
         {
             return statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308;
@@ -344,7 +335,7 @@ namespace AnointedAutomation.SEO.Crawling
         /// <exception cref="HttpRequestException">The host is private, unresolvable or has no addresses.</exception>
         private Task<IReadOnlyList<IPAddress>> ResolveGuardedAsync(string host, CancellationToken cancellationToken)
         {
-            return AnointedAutomation.Shared.HostGuard.ResolveAsync(host, options.allowPrivateHosts, options.ResolveHost, cancellationToken);
+            return AnointedAutomation.WebCrawling.HostGuard.ResolveAsync(host, options.allowPrivateHosts, options.ResolveHost, cancellationToken);
         }
 
         /// <summary>

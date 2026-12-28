@@ -9,9 +9,18 @@ using Xunit;
 namespace AnointedAutomation.A11yAudit.Tests
 {
     /// <summary>
+    /// Runs the HTML parser tests alone so the timing test is not skewed by parallel work.
+    /// </summary>
+    [CollectionDefinition("HtmlParser", DisableParallelization = true)]
+    public sealed class HtmlParserCollection
+    {
+    }
+
+    /// <summary>
     /// Covers #849: the dependency-free HTML parser. Every test proves one rule of the supported subset the package
     /// README lists, so a rule issue can rely on the tree it reads.
     /// </summary>
+    [Collection("HtmlParser")]
     public class HtmlParserTests
     {
 
@@ -91,27 +100,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Throws<ArgumentNullException>(() => HtmlDocument.Parse(null!));
         }
 
-        /// <summary>Proves a one megabyte page parses in under one second, so a full crawl stays fast.</summary>
-        [Fact]
-        public void Parse_OneMegabyteInput_UnderOneSecond()
-        {
-            StringBuilder builder = new StringBuilder(1024 * 1024 + 64);
-            string block = "<div class=\"a\"><p>text</p></div>";
-            while (builder.Length < 1024 * 1024)
-            {
-                builder.Append(block);
-            }
-
-            string html = builder.ToString();
-            Stopwatch watch = Stopwatch.StartNew();
-
-            HtmlDocument document = HtmlDocument.Parse(html);
-
-            watch.Stop();
-            Assert.NotNull(document.Root);
-            Assert.True(watch.ElapsedMilliseconds < 1000, "The parse took " + watch.ElapsedMilliseconds + " ms.");
-        }
-
         /// <summary>Proves script content and comments are skipped: the script keeps no children and neither reaches the page text.</summary>
         [Fact]
         public void Parse_ScriptAndComments_Skipped()
@@ -145,6 +133,55 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.DoesNotContain(document.AllElements, element => string.Equals(element.TagName, "img", StringComparison.Ordinal));
         }
 
+        /// <summary>
+        /// Proves parse time grows linearly with the number of top-level elements rather than quadratically: quadrupling
+        /// 4,000 top-level divs to 16,000 stays near four times the time, while the old per-item removal grew near sixteen
+        /// times. Both sizes are timed in the same run, each sample parses the page many times so timer noise is small,
+        /// and the best paired ratio of several runs is taken, so a busy machine does not fail the test.
+        /// </summary>
+        [Fact]
+        public void Parse_TopLevelElements_TimeGrowsLinearly()
+        {
+            const int smallCount = 4000;
+            const int largeCount = 16000;
+            const int runs = 7;
+            const int iterations = 20;
+            string small = TopLevelDivs(smallCount);
+            string large = TopLevelDivs(largeCount);
+
+            TimeParse(small, iterations);
+            TimeParse(large, iterations);
+
+            double bestRatio = double.MaxValue;
+            for (int i = 0; i < runs; i++)
+            {
+                long smallTicks;
+                long largeTicks;
+                if (i % 2 == 0)
+                {
+                    smallTicks = TimeParse(small, iterations);
+                    largeTicks = TimeParse(large, iterations);
+                }
+                else
+                {
+                    largeTicks = TimeParse(large, iterations);
+                    smallTicks = TimeParse(small, iterations);
+                }
+
+                Assert.True(smallTicks > 0, "The small page parsed too fast to time.");
+                double ratio = (double)largeTicks / smallTicks;
+                if (ratio < bestRatio)
+                {
+                    bestRatio = ratio;
+                }
+            }
+
+            Assert.True(
+                bestRatio < 10.0,
+                "Quadrupling the top-level elements took " + bestRatio.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    + " times as long; expected linear growth near 4.");
+        }
+
         /// <summary>Proves a void element never takes children, so the following element goes to the parent.</summary>
         [Fact]
         public void Parse_VoidElements_TakeNoChildren()
@@ -176,6 +213,37 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
 
             throw new InvalidOperationException("The page has no " + tagName + " element.");
+        }
+
+        /// <summary>Parses a page several times and returns the elapsed stopwatch ticks.</summary>
+        /// <param name="html">The HTML source.</param>
+        /// <param name="iterations">The number of parses to time together.</param>
+        /// <returns>The elapsed ticks.</returns>
+        private static long TimeParse(string html, int iterations)
+        {
+            Stopwatch watch = Stopwatch.StartNew();
+            for (int i = 0; i < iterations; i++)
+            {
+                HtmlDocument document = HtmlDocument.Parse(html);
+                Assert.NotNull(document.Root);
+            }
+
+            watch.Stop();
+            return watch.ElapsedTicks;
+        }
+
+        /// <summary>Builds a page whose root has the given number of top-level divs.</summary>
+        /// <param name="count">The number of top-level divs.</param>
+        /// <returns>The HTML source.</returns>
+        private static string TopLevelDivs(int count)
+        {
+            StringBuilder builder = new StringBuilder(count * 32);
+            for (int i = 0; i < count; i++)
+            {
+                builder.Append("<div class=\"a\"><p>text</p></div>");
+            }
+
+            return builder.ToString();
         }
     }
 }

@@ -219,6 +219,34 @@ export function isPublishable(products, target = FeedTarget.All) {
   return validateFeed(products, target).passed;
 }
 
+function optionalText(value) {
+  return blank(value) ? undefined : value;
+}
+
+function optionalCountries(value) {
+  if (!Array.isArray(value) || value.length === 0) {
+    return undefined;
+  }
+  return value;
+}
+
+function optionalBoolean(value) {
+  return typeof value === "boolean" ? value : undefined;
+}
+
+function hasVariantAttributes(product) {
+  return !blank(product.itemGroupId) && !!product.variantAttributes && Object.keys(product.variantAttributes).length > 0;
+}
+
+function removeUndefined(row) {
+  for (const key of Object.keys(row)) {
+    if (row[key] === undefined) {
+      delete row[key];
+    }
+  }
+  return row;
+}
+
 /**
  * Maps one variant to its feed row, without empty columns. The variant axes stay an object here; TSV serializes them.
  *
@@ -229,36 +257,30 @@ export function toRow(product) {
   if (!product) {
     throw new TypeError("toRow() takes a FeedProduct.");
   }
-  const hasVariants = !blank(product.itemGroupId) && product.variantAttributes && Object.keys(product.variantAttributes).length > 0;
-  const row = {
+  const hasVariants = hasVariantAttributes(product);
+  return removeUndefined({
     item_id: product.id,
     title: product.title,
     description: product.description,
     url: product.link,
     image_url: product.imageLink,
-    brand: blank(product.brand) ? undefined : product.brand,
-    seller_name: blank(product.sellerName) ? undefined : product.sellerName,
-    availability: blank(product.availability) ? undefined : product.availability,
+    brand: optionalText(product.brand),
+    seller_name: optionalText(product.sellerName),
+    availability: optionalText(product.availability),
     price: priceText(product.priceAmount, product.currency),
-    target_countries: Array.isArray(product.targetCountries) && product.targetCountries.length > 0 ? product.targetCountries : undefined,
-    store_country: blank(product.storeCountry) ? undefined : product.storeCountry,
-    condition: blank(product.condition) ? undefined : product.condition,
+    target_countries: optionalCountries(product.targetCountries),
+    store_country: optionalText(product.storeCountry),
+    condition: optionalText(product.condition),
     sale_price: priceText(product.salePriceAmount, product.currency),
-    group_id: blank(product.itemGroupId) ? undefined : product.itemGroupId,
+    group_id: optionalText(product.itemGroupId),
     listing_has_variations: hasVariants ? true : undefined,
     variant_dict: hasVariants ? product.variantAttributes : undefined,
-    offer_id: blank(product.offerId) ? undefined : product.offerId,
-    gtin: blank(product.gtin) ? undefined : product.gtin,
-    mpn: blank(product.mpn) ? undefined : product.mpn,
-    seller_url: blank(product.sellerUrl) ? undefined : product.sellerUrl,
-    is_eligible_search: typeof product.isEligibleSearch === "boolean" ? product.isEligibleSearch : undefined,
-  };
-  for (const key of Object.keys(row)) {
-    if (row[key] === undefined) {
-      delete row[key];
-    }
-  }
-  return row;
+    offer_id: optionalText(product.offerId),
+    gtin: optionalText(product.gtin),
+    mpn: optionalText(product.mpn),
+    seller_url: optionalText(product.sellerUrl),
+    is_eligible_search: optionalBoolean(product.isEligibleSearch),
+  });
 }
 
 /**
@@ -339,26 +361,43 @@ export function toGzippedMerchantXml(products, options = {}) {
   return gzipSync(Buffer.from(toMerchantXml(products, options), "utf8"));
 }
 
+function variantAxisElement(name) {
+  if (name === "color" || name === "colour") {
+    return "g:color";
+  }
+  if (name === "size") {
+    return "g:size";
+  }
+  if (name === "gender") {
+    return "g:gender";
+  }
+  if (name === "age_group" || name === "agegroup") {
+    return "g:age_group";
+  }
+  return null;
+}
+
+function pushVariantAxis(lines, rawName, value) {
+  const name = String(rawName).trim().toLowerCase();
+  if (!value) {
+    return;
+  }
+  const elementName = variantAxisElement(name);
+  if (elementName) {
+    pushOptional(lines, elementName, value);
+    return;
+  }
+  if (rawName.trim()) {
+    pushOptional(lines, "g:custom_label_0", `${rawName}: ${value}`);
+  }
+}
+
 function pushVariantAxes(lines, attributes) {
   if (!attributes) {
     return;
   }
   for (const [rawName, value] of Object.entries(attributes)) {
-    const name = String(rawName).trim().toLowerCase();
-    if (!value) {
-      continue;
-    }
-    if (name === "color" || name === "colour") {
-      pushOptional(lines, "g:color", value);
-    } else if (name === "size") {
-      pushOptional(lines, "g:size", value);
-    } else if (name === "gender") {
-      pushOptional(lines, "g:gender", value);
-    } else if (name === "age_group" || name === "agegroup") {
-      pushOptional(lines, "g:age_group", value);
-    } else if (rawName.trim()) {
-      pushOptional(lines, "g:custom_label_0", `${rawName}: ${value}`);
-    }
+    pushVariantAxis(lines, rawName, value);
   }
 }
 

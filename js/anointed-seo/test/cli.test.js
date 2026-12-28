@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createServer } from "node:net";
 import { CLI_EXIT, CLI_USAGE, parseCliArgs, runSeoCli } from "../src/cli.js";
+import { startRebindTarget, stubFetch, sharedSiteFiles } from "./test-helpers.js";
 
 const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -21,45 +21,13 @@ const page =
   '<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Example"}</script>' +
   '</body></html>';
 
-function stubFetch(pages, onChange) {
-  return async (url, init = {}) => {
-    const accept = init.headers?.accept;
-    if (onChange) {
-      onChange(url, accept);
-    }
-    const key = accept ? `${url} ${accept}` : url;
-    const answer = pages[key] ?? pages[url];
-    if (!answer) {
-      return new Response("not found", { status: 404, headers: { "content-type": "text/plain" } });
-    }
-    return new Response(answer.body, {
-      status: answer.status ?? 200,
-      headers: {
-        "content-type": answer.contentType ?? "text/html",
-        ...(answer.vary ? { vary: answer.vary } : {}),
-      },
-    });
-  };
-}
-
 const completeSite = {
   "https://example.com/": { body: page, contentType: "text/html; charset=utf-8" },
   "https://example.com/robots.txt": {
     body: "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\nUser-agent: GPTBot\nDisallow: /\n",
     contentType: "text/plain",
   },
-  "https://example.com/sitemap.xml": {
-    body: '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>',
-    contentType: "application/xml",
-  },
-  "https://example.com/llms.txt": { body: "# Example\n\n> Pricing and docs.\n", contentType: "text/plain" },
-  "https://example.com/llms.json": { body: '{"title":"Example"}', contentType: "application/json" },
-  "https://example.com/openai.json": { body: '{"products":[]}', contentType: "application/json" },
-  "https://example.com/ text/markdown": {
-    body: "# Example\n",
-    contentType: "text/markdown; charset=utf-8",
-    vary: "Accept",
-  },
+  ...sharedSiteFiles,
 };
 
 function capture() {
@@ -413,26 +381,15 @@ test("BadConcurrency_ExitCode2", async () => {
 });
 
 test("without an injected fetch the CLI connects through the guarded resolver", async () => {
-  let connections = 0;
-  const server = createServer((socket) => {
-    connections += 1;
-    socket.destroy();
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
-  let lookups = 0;
-  const resolveHost = async () => {
-    lookups += 1;
-    return lookups === 1 ? ["93.184.216.34"] : ["127.0.0.1"];
-  };
+  const target = await startRebindTarget();
   try {
-    const result = await run([`https://rebind.example:${port}/`, "--json"], undefined, resolveHost);
+    const result = await run([`https://rebind.example:${target.port}/`, "--json"], undefined, target.resolveHost);
 
     assert.equal(result.exitCode, CLI_EXIT.Failed);
-    assert.equal(connections, 0, "the private address was never connected to");
+    assert.equal(target.connections, 0, "the private address was never connected to");
     assert.match(result.stdout, /non-public address/);
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    await target.close();
   }
 });
 
@@ -459,12 +416,15 @@ const pagesSite = {
   "https://example.com/two": { body: auditPage("a".repeat(62), "https://example.com/two"), contentType: "text/html" },
 };
 
+async function runPagesJson() {
+  const result = await run(["https://example.com/", "--pages", "--json"], stubFetch(pagesSite));
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  return JSON.parse(result.stdout);
+}
+
 /** Proves --pages audits the sitemap pages and prints the multi-page JSON model. */
 test("PagesFlag", async () => {
-  const result = await run(["https://example.com/", "--pages", "--json"], stubFetch(pagesSite));
-
-  assert.equal(result.exitCode, CLI_EXIT.Passed);
-  const json = JSON.parse(result.stdout);
+  const json = await runPagesJson();
   assert.equal(json.pages.length, 2);
   assert.equal(json.summary.pagesAudited, 2);
 });
@@ -517,9 +477,6 @@ test("FailUnderUsesPageScoreMin", async () => {
 
 /** Proves the multi-page JSON has the model's top-level fields. */
 test("JsonShape", async () => {
-  const result = await run(["https://example.com/", "--pages", "--json"], stubFetch(pagesSite));
-
-  assert.equal(result.exitCode, CLI_EXIT.Passed);
-  const json = JSON.parse(result.stdout);
+  const json = await runPagesJson();
   assert.deepEqual(Object.keys(json), ["url", "score", "findings", "pages", "summary"]);
 });

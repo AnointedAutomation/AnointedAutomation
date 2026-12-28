@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
+using AnointedAutomation.Concepts.Providers;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -21,16 +22,13 @@ namespace AnointedAutomation.Concepts.Anthropic
     /// The Claude implementation of the core <see cref="ILanguageModel"/> port, through the official Anthropic .NET SDK.
     /// One <see cref="Complete(string, CancellationToken)"/> call is one Messages API request: the core prompt already asks for everything at once,
     /// and the reply is constrained to the core reply schema with structured outputs. 429, 408, 5xx, overload, network
-    /// errors and timeouts are retried with exponential backoff up to <see cref="AnthropicLanguageModelOptions.MaxAttempts"/>
+    /// errors and timeouts are retried with exponential backoff up to <see cref="ProviderOptions.MaxAttempts"/>
     /// and then raised as <see cref="AnthropicTransientException"/>; 401 and 403 raise
     /// <see cref="AnthropicConfigurationException"/> at once. Answers are not cached here: HybridReasoner caches by
     /// prompt and model. The API key is never logged.
     /// </summary>
     public sealed class AnthropicLanguageModel : IStructuredLanguageModel
     {
-        internal const string SystemInstruction =
-            "You answer for the AnointedAutomation.Concepts reasoning engine. Reply with exactly one JSON object that matches "
-            + "the JSON schema in the user's message, answering every field in this single reply. No prose, no code fences.";
 
         private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
         private readonly int maxAttempts;
@@ -89,12 +87,7 @@ namespace AnointedAutomation.Concepts.Anthropic
         /// <inheritdoc />
         public Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
         {
-            if (string.IsNullOrWhiteSpace(replySchema))
-            {
-                throw new ArgumentException("The reply schema is empty.", nameof(replySchema));
-            }
-
-            return CompleteWith(prompt, schemas.GetOrAdd(replySchema, ReplySchemaFormat.Create), ct);
+            return CompleteWith(prompt, ProviderCompletion.Schema(replySchema, schemas, ReplySchemaFormat.Create), ct);
         }
 
         private async Task<string> CompleteWith(string prompt, Dictionary<string, JsonElement> replySchema, CancellationToken ct)
@@ -108,7 +101,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             {
                 Model = model,
                 MaxTokens = maxTokens,
-                System = SystemInstruction,
+                System = ProviderCompletion.SystemInstruction,
                 Messages = [new UserMessageParam { Content = prompt }],
                 OutputConfig = new OutputConfig { Format = new JsonOutputFormat { Schema = replySchema } },
             };

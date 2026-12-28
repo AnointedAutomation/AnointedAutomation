@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Text;
 using System.Text.Unicode;
 
+using static AnointedAutomation.Cryptography.ChannelTime;
+
 namespace AnointedAutomation.Cryptography
 {
     /// <summary>
@@ -26,7 +28,6 @@ namespace AnointedAutomation.Cryptography
         public const int ExpireDays = 30;
 
         private const int MessageIdLength = 16;
-        private const long SecondsPerDay = 86400;
         private readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private readonly object _lock = new object();
         private readonly Queue<string> _order = new Queue<string>();

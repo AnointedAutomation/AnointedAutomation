@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using Xunit;
 
+using static AnointedAutomation.Compliance.Tests.ComplianceFixtures;
+
 namespace AnointedAutomation.Compliance.Tests
 {
     /// <summary>
@@ -38,12 +40,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_FailsCatchThatCallsLogHelperWithoutException()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Jobs/AmazonReviewDailyChainStep.cs",
                 "public class AmazonReviewDailyChainStep\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            OutcomeLog.LogFailure(\"review chain failed\");\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Finding finding = Assert.Single(control.Findings);
@@ -57,12 +59,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_FailsCatchThatSwallowsTheException()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Worker.cs.txt",
                 "public class Worker\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception)\n        {\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Fail, control.status);
             Finding finding = Assert.Single(control.Findings);
@@ -78,10 +80,10 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_FailsEmptyCatchWhoseVariableIsNamedError()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/app.js", "function run() {\n  try {\n    work();\n  } catch (error) {}\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Fail, control.status);
             Finding finding = Assert.Single(control.Findings);
@@ -95,12 +97,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_FailsLoginCallWithCaughtVariable()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/app.js",
                 "function run() {\n  try {\n    work();\n  } catch (e) {\n    login(e);\n  }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.Single(control.Findings);
@@ -112,12 +114,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_FailsMathLogWithCaughtVariable()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/app.js",
                 "function run() {\n  try {\n    work();\n  } catch (e) {\n    return Math.log(e);\n  }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.Single(control.Findings);
@@ -130,10 +132,10 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_IgnoresCatchWordInAString()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Words.cs.txt", "public class Words\n{\n    private const string Keyword = \"catch\";\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.NotApplicable, control.status);
             Assert.Empty(control.Findings);
@@ -146,12 +148,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_IgnoresShutdownCancellation()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Worker.cs.txt",
                 "public class Worker\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (OperationCanceledException)\n        {\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.NotApplicable, control.status);
             Assert.Empty(control.Findings);
@@ -165,7 +167,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_IgnoresTestSources()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/test/kotlin/SignInTest.kt",
                 "class SignInTest {\n    private fun code(block: () -> Unit): String {\n        try {\n            block()\n        } catch (e: SignInException) {\n            return e.code\n        }\n        return \"\"\n    }\n}\n");
@@ -173,7 +175,7 @@ namespace AnointedAutomation.Compliance.Tests
                 "src/Payments/Client.Tests/ClientTests.cs",
                 "public class ClientTests\n{\n    private void ExpectThrow()\n    {\n        try\n        {\n            Work();\n        }\n        catch (System.Exception)\n        {\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.NotApplicable, control.status);
             Assert.Empty(control.Findings);
@@ -187,12 +189,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsCatchNextToLogLikeWords()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Shop.cs.txt",
                 "public class Shop\n{\n    public void Load()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception)\n        {\n            catalog.Write(record);\n        }\n\n        dialog.Show(report);\n        auditTrace.Record(report);\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.Equal(9, Assert.Single(control.Findings).line);
@@ -205,12 +207,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsCatchThatHandsTheExceptionToAHandler()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Client.cs.txt",
                 "public class Client\n{\n    public int Send()\n    {\n        try\n        {\n            return Work();\n        }\n        catch (Exception ex)\n        {\n            return Report(ex);\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.NotEmpty(control.Findings);
@@ -224,12 +226,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsCatchThatRedirectsToLoginWithTheException()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Auth/SignInStep.cs.txt",
                 "public class SignInStep\n{\n    public object Run()\n    {\n        try\n        {\n            return Read();\n        }\n        catch (Exception ex)\n        {\n            return RedirectToLogin(ex);\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.Equal(9, Assert.Single(control.Findings).line);
@@ -242,12 +244,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsCatchThatRethrows()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Worker.cs.txt",
                 "public class Worker\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception)\n        {\n            throw;\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.NotEmpty(control.Findings);
@@ -260,12 +262,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsCatchThatReturnsTheExceptionMessage()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Api.cs.txt",
                 "public class Api\n{\n    public object Get()\n    {\n        try\n        {\n            return Read();\n        }\n        catch (Exception ex)\n        {\n            return BadRequest(ex.Message);\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.Single(control.Findings);
@@ -278,12 +280,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsCatchThatThrowsANewException()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Client.kt",
                 "class Client {\n    fun open() {\n        try {\n            connect()\n        } catch (e: Exception) {\n            throw SignInException(\"no browser\")\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.NotEmpty(control.Findings);
@@ -297,12 +299,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsCatchWhoseClauseNamesAnErrorType()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Parser.cs.txt",
                 "public class Parser\n{\n    public int Parse(string text)\n    {\n        try\n        {\n            return int.Parse(text);\n        }\n        catch (FormatError)\n        {\n            return 0;\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.Equal(9, Assert.Single(control.Findings).line);
@@ -315,12 +317,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsLogHelperGivenNoExceptionOrOnlyItsMessage()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Worker.cs.txt",
                 "public class Worker\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            LogTickFailure(\"tick failed\");\n        }\n\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            OutcomeLog.LogFailure(\"failed\", ex.Message);\n        }\n\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            LoginAgain(ex);\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.Equal(3, control.Findings.Count);
@@ -333,12 +335,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsPromiseCatchThatRejectsWithTheError()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/open.js",
                 "function open(startUrl) {\n  return new Promise((resolve, reject) => {\n    Promise.resolve(opener(startUrl)).catch((error) => {\n      reject(error);\n    });\n  });\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.NotEmpty(control.Findings);
@@ -352,12 +354,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsPromiseHandlerThatMentionsCancellation()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/app.js",
                 "fetch(url).catch(error => {\n  if (error instanceof CancellationException) {\n    stop();\n  } else {\n    render(error);\n  }\n});\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.Equal("src/app.js", Assert.Single(control.Findings).FilePath);
@@ -370,12 +372,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsTypeOnlyCatchThatCallsALogHelper()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Worker.cs.txt",
                 "public class Worker\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception)\n        {\n            LogFailure(\"work failed\");\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.Equal(9, Assert.Single(control.Findings).line);
@@ -388,13 +390,13 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PartialsWrapAndRethrowInCSharpAndKotlin()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Store.cs.txt",
                 "public class Store\n{\n    public void Save()\n    {\n        try\n        {\n            Work();\n        }\n        catch (IOException ex)\n        {\n            throw new StoreException(\"save failed\", ex);\n        }\n    }\n}\n");
             root.Write("src/Client.kt", "class Client {\n    fun open() {\n        try {\n            connect()\n        } catch (e: Exception) {\n            throw SignInException(\"no browser\", e)\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Partial, control.status);
             Assert.Equal(2, control.Findings.Count);
@@ -406,12 +408,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PassesBareLoggerCallableWithCaughtVariable()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/app.js",
                 "function run() {\n  try {\n    work();\n  } catch (err) {\n    logger(\"warn\", \"x\", { e: err });\n  }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
@@ -424,12 +426,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PassesCatchThatLogsTheException()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Worker.cs.txt",
                 "public class Worker\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            logger.LogError(ex, \"work failed\");\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
@@ -443,7 +445,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PassesCatchThatPassesExceptionToLogHelper()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Jobs/amazon/AmazonReviewDailyChainStep.cs",
                 "public class AmazonReviewDailyChainStep\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            OutcomeLog.LogFailure(\"review chain failed\", ex);\n        }\n    }\n}\n");
@@ -451,7 +453,7 @@ namespace AnointedAutomation.Compliance.Tests
                 "src/Discord/DiscordGatewayBackgroundService.cs",
                 "public class DiscordGatewayBackgroundService\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            LogTickFailure(n, ex);\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
@@ -463,12 +465,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PassesJsCamelLogHelperWithCaughtVariable()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/app.js",
                 "function run() {\n  try {\n    work();\n  } catch (error) {\n    logWarning(\"a.b\", \"x\", error);\n  }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
@@ -481,12 +483,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PassesKotlinCatchThatCallsTheAppLogSink()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/SignIn.kt",
                 "class SignIn {\n    fun open() {\n        try {\n            launch()\n        } catch (e: ActivityNotFoundException) {\n            AnointedLog.logWarning(\"SignIn.open\", \"no browser\", e)\n            throw SignInException(\"no browser\")\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
@@ -499,12 +501,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PassesKotlinCatchThatPassesTheExceptionToALogHelper()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Client.kt",
                 "class Client {\n    fun open() {\n        try {\n            connect()\n        } catch (e: Exception) {\n            LogFailure(e)\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
@@ -517,7 +519,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PassesLogHelperGivenTheExceptionToStringOrPromiseError()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/ChainStep.cs.txt",
                 "public class ChainStep\n{\n    public void Run(int n)\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            OutcomeLog.LogFailure(\"review chain step failed\", ex);\n        }\n\n        try\n        {\n            Work();\n        }\n        catch (InvalidOperationException failure)\n        {\n            LogTickFailure(n, failure);\n        }\n    }\n}\n");
@@ -526,7 +528,7 @@ namespace AnointedAutomation.Compliance.Tests
                 "src/AuditController.cs.txt",
                 "public class AuditController\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (ShippingAuditException ex)\n        {\n            AddFailureLogContext(\"error\", ex.ToString());\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
@@ -538,12 +540,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PassesPhpArrowLoggerCall()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Handler.php",
                 "<?php\nfunction run() {\n    try {\n        work();\n    } catch (Throwable $e) {\n        $this->logger->error('x', ['exception' => $e]);\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
@@ -555,12 +557,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PassesPhpStaticLogCall()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Controller.php",
                 "<?php\nfunction run() {\n    try {\n        work();\n    } catch (Throwable $e) {\n        Log::warning('x', ['exception' => $e]);\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
@@ -573,13 +575,13 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PassesPromiseCatchAndFilteredCatchThatLog()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/app.js", "fetch(url)\n  .then(read)\n  .catch(err => console.error(err));\n");
             root.Write(
                 "src/Worker.cs.txt",
                 "public class Worker\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex) when (ex is not OperationCanceledException)\n        {\n            auditLog.LogError(ex, \"work failed\");\n        }\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
@@ -592,12 +594,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ErrorLogging_PassesPromiseCatchThatPassesTheErrorToALogHelper()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/app.js",
                 "fetch(url).catch(err => {\n  LogFailure(\"fetch failed\", err);\n});\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
@@ -610,10 +612,10 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void KeyRotation_FailsCredentialWithoutRotation()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Settings.cs.txt", "public class Settings\n{\n    private const string Password = \"S3cr3t!\";\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-C1-KEY-ROTATION");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-C1-KEY-ROTATION");
 
             Assert.Equal(ControlStatus.Fail, control.status);
             Assert.Contains("rotation", Assert.Single(control.Findings).Message);
@@ -625,12 +627,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void KeyRotation_FailsWhenOnlyImageAndLogRotationAreMentioned()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Settings.cs.txt", "public class Settings\n{\n    private const string Password = \"S3cr3t!\";\n}\n");
             root.Write("src/Image.cs.txt", "public class Image\n{\n    public void Rotate(int degrees)\n    {\n        rotation = degrees;\n    }\n}\n");
             root.Write("ops/logs.md", "# Logs\n\nLog rotation runs nightly.\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-C1-KEY-ROTATION");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-C1-KEY-ROTATION");
 
             Assert.Equal(ControlStatus.Fail, control.status);
             Assert.Equal("src/Settings.cs.txt", Assert.Single(control.Findings).FilePath);
@@ -642,11 +644,11 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void KeyRotation_PassesDocumentedRotationSchedule()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Settings.cs.txt", "public class Settings\n{\n    private const string Password = \"S3cr3t!\";\n}\n");
             root.Write("ops/keys.md", "# Keys\n\nThe rotation schedule rotates every credential each quarter.\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-C1-KEY-ROTATION");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-C1-KEY-ROTATION");
 
             Assert.Equal(ControlStatus.Pass, control.status);
         }
@@ -658,12 +660,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void LeastPrivilege_FailsEndpointWithoutRoleOrPolicy()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Api.cs.txt",
                 "public class Api\n{\n    [HttpGet(\"/orders\")]\n    public string Get()\n    {\n        return \"ok\";\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
 
             Assert.Equal(ControlStatus.Fail, control.status);
             Assert.Contains("role, permission or policy", Assert.Single(control.Findings).Message);
@@ -676,14 +678,14 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void LeastPrivilege_FailsLibraryThatShipsADeploymentArtifact()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("package.json", "{ \"name\": \"example-service\" }\n");
             root.Write("Dockerfile", "FROM mcr.microsoft.com/dotnet/aspnet:10.0\n");
             root.Write(
                 "src/Api.cs.txt",
                 "public class Api\n{\n    [HttpGet(\"/orders\")]\n    public string Get()\n    {\n        return \"ok\";\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
 
             Assert.Equal(ControlStatus.Fail, control.status);
             Assert.Equal("src/Api.cs.txt", Assert.Single(control.Findings).FilePath);
@@ -696,7 +698,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void LeastPrivilege_FailsWhenOnlyCorsPolicyAndDiScopeExist()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Api.cs.txt",
                 "public class Api\n{\n    [HttpGet(\"/orders\")]\n    public string Get()\n    {\n        return \"ok\";\n    }\n}\n");
@@ -704,7 +706,7 @@ namespace AnointedAutomation.Compliance.Tests
                 "src/Startup.cs.txt",
                 "public class Startup\n{\n    public void Configure(IServiceCollection services)\n    {\n        services.AddCors(o => o.AddPolicy(\"web\", p => p.AllowAnyOrigin()));\n        services.AddScoped<IClock, Clock>(); // scope, claims, permission\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
 
             Assert.Equal(ControlStatus.Fail, control.status);
             Assert.Equal("src/Api.cs.txt", Assert.Single(control.Findings).FilePath);
@@ -718,13 +720,13 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void LeastPrivilege_NotApplicableForLibraryCheckout()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("package.json", "{ \"name\": \"example-sdk\" }\n");
             root.Write(
                 "src/Api.cs.txt",
                 "public class Api\n{\n    [HttpGet(\"/orders\")]\n    public string Get()\n    {\n        return \"ok\";\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
 
             Assert.Equal(ControlStatus.NotApplicable, control.status);
             Assert.NotEmpty(control.Evidence);
@@ -737,12 +739,12 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void LeastPrivilege_PassesEndpointWithRoleAttribute()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Api.cs.txt",
                 "public class Api\n{\n    [HttpGet(\"/orders\")]\n    [Authorize(Roles = \"admin\")]\n    public string Get()\n    {\n        return \"ok\";\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
 
             Assert.Equal(ControlStatus.Pass, control.status);
         }
@@ -768,77 +770,16 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void Mfa_FailsAuthenticationWithoutASecondFactor()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Startup.cs.txt",
                 "public class Startup\n{\n    public void ConfigureServices(IServiceCollection services)\n    {\n        services.AddAuthentication(\"Bearer\").AddJwtBearer();\n    }\n}\n");
 
-            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-MFA");
+            ControlResult control = FindControl(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-MFA");
 
             Assert.Equal(ControlStatus.Fail, control.status);
             Assert.Contains("multi-factor", Assert.Single(control.Findings).Message);
         }
 
-        /// <summary>
-        /// Finds one control in a run by id.
-        /// </summary>
-        /// <param name="run">The run to search.</param>
-        /// <param name="controlId">The id to find.</param>
-        /// <returns>The control.</returns>
-        private static ControlResult Find(ComplianceRun run, string controlId)
-        {
-            foreach (ControlResult control in run.Controls)
-            {
-                if (string.Equals(control.ControlId, controlId, StringComparison.Ordinal))
-                {
-                    return control;
-                }
-            }
-
-            throw new InvalidOperationException("The run has no control " + controlId + ".");
-        }
-
-        /// <summary>
-        /// A throwaway checkout root, removed when the test finishes.
-        /// </summary>
-        private sealed class TempRoot : IDisposable
-        {
-            /// <summary>
-            /// Creates the root.
-            /// </summary>
-            public TempRoot()
-            {
-                Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aa-soc2-" + Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(Path);
-            }
-
-            /// <summary>
-            /// The root path.
-            /// </summary>
-            public string Path { get; }
-
-            /// <summary>
-            /// Removes the root.
-            /// </summary>
-            public void Dispose()
-            {
-                if (Directory.Exists(Path))
-                {
-                    Directory.Delete(Path, true);
-                }
-            }
-
-            /// <summary>
-            /// Writes a file under the root, creating its directory.
-            /// </summary>
-            /// <param name="relativePath">The file path relative to the root.</param>
-            /// <param name="text">The contents.</param>
-            public void Write(string relativePath, string text)
-            {
-                string path = System.IO.Path.Combine(Path, relativePath);
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-                File.WriteAllText(path, text);
-            }
-        }
     }
 }

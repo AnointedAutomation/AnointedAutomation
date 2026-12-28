@@ -4,21 +4,11 @@
 //   deno test --allow-net test/deno/smoke.ts
 
 import { createAnointedClient, createWebHandlers } from "../../src/index.js";
+import { bytesToBase64Url } from "../../src/encoding.js";
 
 const CLIENT_ID = "aa_deno_smoke";
 const CLIENT_SECRET = "test-only-secret-not-real";
 const REDIRECT_URI = "http://localhost:8787/auth/anointed/callback";
-
-/**
- * @summary    Unpadded base64url of bytes.
- * @param {Uint8Array} bytes
- * @returns {string}
- */
-function b64url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 /**
  * @summary    Throw when a condition does not hold.
@@ -42,10 +32,10 @@ Deno.test("full sign-in flow on Deno through the Web adapter", async () => {
 
   const signJwt = async (claims: Record<string, unknown>): Promise<string> => {
     const enc = new TextEncoder();
-    const head = b64url(enc.encode(JSON.stringify({ alg: "RS256", kid: "d1", typ: "JWT" })));
-    const body = b64url(enc.encode(JSON.stringify(claims)));
+    const head = bytesToBase64Url(enc.encode(JSON.stringify({ alg: "RS256", kid: "d1", typ: "JWT" })));
+    const body = bytesToBase64Url(enc.encode(JSON.stringify(claims)));
     const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", keyPair.privateKey, enc.encode(`${head}.${body}`));
-    return `${head}.${body}.${b64url(new Uint8Array(sig))}`;
+    return `${head}.${body}.${bytesToBase64Url(new Uint8Array(sig))}`;
   };
 
   const server = Deno.serve({ port: 0, hostname: "127.0.0.1", onListen() {} }, async (req) => {
@@ -64,7 +54,7 @@ Deno.test("full sign-in flow on Deno through the Web adapter", async () => {
       const form = new URLSearchParams(await req.text());
       const record = codes.get(String(form.get("code")));
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(form.get("code_verifier"))));
-      if (record === undefined || b64url(new Uint8Array(digest)) !== record.challenge || form.get("client_secret") !== CLIENT_SECRET) {
+      if (record === undefined || bytesToBase64Url(new Uint8Array(digest)) !== record.challenge || form.get("client_secret") !== CLIENT_SECRET) {
         return Response.json({ error: "invalid_grant" }, { status: 400 });
       }
       const now = Math.floor(Date.now() / 1000);

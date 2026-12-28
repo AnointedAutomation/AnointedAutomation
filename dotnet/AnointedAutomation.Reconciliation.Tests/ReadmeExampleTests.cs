@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using static AnointedAutomation.Testing.ReadmeFixture;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -12,9 +13,8 @@ namespace AnointedAutomation.Reconciliation.Tests
     /// Proves the README quick start runs as written and the README carries the faith line as its second line, so
     /// a reader who pastes the block gets the output the comments promise.
     /// </summary>
-    public sealed class ReadmeExampleTests
+    public sealed partial class ReadmeExampleTests
     {
-        private const string FaithLine = "Jesus is King ✝️";
 
         /// <summary>
         /// Runs the README quick start as written and checks the four lines its comments promise: one match, the
@@ -74,28 +74,6 @@ namespace AnointedAutomation.Reconciliation.Tests
             Assert.StartsWith("# ", lines[0]);
             Assert.True(lines.Length > 2);
             Assert.Equal(FaithLine, lines[2].TrimEnd('\r'));
-        }
-
-        /// <summary>
-        /// Walks up from the test binary until the repository root, recognised by its llms.json, is found.
-        /// </summary>
-        /// <returns>The full path of the repository root.</returns>
-        private static string RepositoryRoot()
-        {
-            string path = AppContext.BaseDirectory;
-            while (!File.Exists(Path.Combine(path, "llms.json")))
-            {
-                DirectoryInfo? parent = Directory.GetParent(path);
-                if (parent == null)
-                {
-                    throw new InvalidOperationException(
-                        "No llms.json above " + AppContext.BaseDirectory + ", so the repository root was not found.");
-                }
-
-                path = parent.FullName;
-            }
-
-            return path;
         }
     }
 }

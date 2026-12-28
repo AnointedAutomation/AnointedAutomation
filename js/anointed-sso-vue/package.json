@@ -1,6 +1,6 @@
 {
   "name": "@anointedautomation/sso-vue",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Sign in with Anointed Automation for Vue 3: an accessible brand-styled sign-in button and a useAnointedSignIn composable that send the browser to your server's start route. No secrets client side.",
   "type": "module",
   "main": "./src/index.js",
@@ -19,6 +19,9 @@
   "sideEffects": false,
   "engines": {
     "node": ">=18"
+  },
+  "dependencies": {
+    "@anointedautomation/sso": "^0.3.1"
   },
   "scripts": {
     "pretest": "node scripts/ensure-deps.mjs",

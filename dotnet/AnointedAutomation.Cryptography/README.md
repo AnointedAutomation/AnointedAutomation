@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-Open source cryptography building blocks for .NET: X25519 and Ed25519, PBKDF2 and HKDF, AES-256-GCM, group channel messages, device linking, message franking and the wire encodings around them. The primitives wrap the base class library, and the tests prove them against RFC, NIST and Wycheproof vectors. This package is the cryptography behind the open release gate for the chat relay and device linking.
+Open source cryptography building blocks for .NET: X25519 and Ed25519, PBKDF2 and HKDF, AES-256-GCM, ChaCha20-Poly1305, group channel messages, device linking, message franking and the wire encodings around them. AES-256-GCM, PBKDF2 and HKDF wrap the base class library; X25519, Ed25519 and ChaCha20-Poly1305 are implemented in this package under security review #743, and the tests prove them against RFC, NIST and Wycheproof vectors. This package is the cryptography behind the open release gate for the chat relay and device linking.
 
 ## Status
 
@@ -66,6 +66,9 @@ Console.WriteLine(authenticated);
 | `ChannelHeader` | The readable part of a channel message: epoch, sender and message id. |
 | `ChannelKeyring` | The channel keys of every epoch this device still needs. The newest encrypts, the older ones stay readable. |
 | `ChannelOpenResult` | The result of opening a channel message: an error value and, only on success, the authenticated content. |
+| `ChaCha20` | The ChaCha20 stream cipher from RFC 8439 with a 96 bit nonce and a 32 bit block counter. |
+| `ChaChaPolyAead` | AEAD_CHACHA20_POLY1305 from RFC 8439, binding the ciphertext to its associated data. |
+| `CryptoBytes` | Shared byte helpers: hex and base64url encodings, constant-time compare, concatenation and zeroing. |
 | `CryptographyInfo` | The fixed sizes this package uses across its primitives. |
 | `DeviceLink` | Links a second device from an existing one through a short lived request and a six digit approval code that both devices show. |
 | `DeviceProof` | Signs and verifies the proof a device presents when it registers, accepted inside a five minute window. |
@@ -91,6 +94,7 @@ Console.WriteLine(authenticated);
 | `FrankingMetadata` | Sender and relay receive time for report verification. |
 | `MessageFranking` | The franking pieces a relay uses without ever seeing a message, and the report that reveals the key. |
 | `Pbkdf2` | PBKDF2 from RFC 8018 with HMAC-SHA-256 and HMAC-SHA-512. |
+| `Poly1305` | The Poly1305 one-time authenticator from RFC 8439 in 26 bit limb form. |
 | `ReplayLedger` | Remembers the channel messages already accepted, so the same ciphertext cannot be opened twice. |
 | `VoiceKeys` | Derives the key that encrypts one voice channel in one epoch from the group channel key. |
 | `WireEncoding` | Text encodings for keys and wire values: padded base64 and lower case hex, with strict decoding rules. |

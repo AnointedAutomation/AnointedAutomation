@@ -13,14 +13,32 @@ import { ruleRegistry } from "./registry.js";
 /** The SARIF version this writer produces. */
 export const SARIF_VERSION = "2.1.0";
 
-const USES = [
+const USES = new Map([
+  [0x5C, "\\\\"],
+  [0x0A, "\\n"],
+  [0x0D, "\\r"],
+  [0x09, "\\t"],
+  [0x08, "\\b"],
+  [0x0C, "\\f"],
   [0x2B, "\\u002B"],
   [0x26, "\\u0026"],
   [0x27, "\\u0027"],
   [0x3C, "\\u003C"],
   [0x3E, "\\u003E"],
   [0x22, "\\u0022"],
-];
+]);
+
+/** The escaped form of one code unit, or null when it prints as itself. */
+function escapedUnit(unit) {
+  const replacement = USES.get(unit);
+  if (replacement !== undefined) {
+    return replacement;
+  }
+  if (unit < 0x20 || unit > 0x7E) {
+    return `\\u${unit.toString(16).toUpperCase().padStart(4, "0")}`;
+  }
+  return null;
+}
 
 /** Escapes one string the way the .NET JSON writer does, so both stacks write the same bytes. */
 function jsonString(value) {
@@ -30,41 +48,12 @@ function jsonString(value) {
 
   let escaped = "\"";
   for (let index = 0; index < value.length; index++) {
-    const unit = value.charCodeAt(index);
-    if (unit === 0x5C) {
-      escaped = `${escaped}\\\\`;
-      continue;
+    const replacement = escapedUnit(value.charCodeAt(index));
+    if (replacement !== null) {
+      escaped += replacement;
+    } else {
+      escaped += value[index];
     }
-    if (unit === 0x0A) {
-      escaped = `${escaped}\\n`;
-      continue;
-    }
-    if (unit === 0x0D) {
-      escaped = `${escaped}\\r`;
-      continue;
-    }
-    if (unit === 0x09) {
-      escaped = `${escaped}\\t`;
-      continue;
-    }
-    if (unit === 0x08) {
-      escaped = `${escaped}\\b`;
-      continue;
-    }
-    if (unit === 0x0C) {
-      escaped = `${escaped}\\f`;
-      continue;
-    }
-    const special = USES.find((entry) => entry[0] === unit);
-    if (special !== undefined) {
-      escaped = escaped + special[1];
-      continue;
-    }
-    if (unit < 0x20 || unit > 0x7E) {
-      escaped = `${escaped}\\u${unit.toString(16).toUpperCase().padStart(4, "0")}`;
-      continue;
-    }
-    escaped = escaped + value[index];
   }
   return `${escaped}"`;
 }

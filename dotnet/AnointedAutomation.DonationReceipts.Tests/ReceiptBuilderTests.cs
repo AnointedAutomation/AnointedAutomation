@@ -7,6 +7,8 @@ using AnointedAutomation.DonationReceipts.Receipts;
 using AnointedAutomation.DonationReceipts.Rules;
 using Xunit;
 
+using static AnointedAutomation.DonationReceipts.Tests.GiftFixtures;
+
 namespace AnointedAutomation.DonationReceipts.Tests
 {
     /// <summary>
@@ -419,18 +421,6 @@ namespace AnointedAutomation.DonationReceipts.Tests
         private static PostalAddress Address()
         {
             return new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
-        }
-
-        private static Gift CashGift(long amountMinor, IReadOnlyList<GiftBenefit> benefits)
-        {
-            return new Gift(
-                "gift-1",
-                "donor-1",
-                new DateOnly(2026, 12, 1),
-                (GiftKind.Cash, amountMinor, "USD"),
-                (null, NonCashCategory.None),
-                null,
-                benefits);
         }
 
         private static Donor Donor()

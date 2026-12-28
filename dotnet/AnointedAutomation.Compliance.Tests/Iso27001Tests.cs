@@ -22,7 +22,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void AssetInventory_FailsWhenDataIsHandledWithoutAnyManifest()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Customer.cs.txt", "public class Customer { public string Email { get; set; } }\n");
 
             ControlResult control = Find(root, "ISO27001-A.5.9-ASSET-INVENTORY");
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void AssetInventory_PassesOnDependencyManifest()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("package.json", "{ \"name\": \"example-service\", \"dependencies\": {} }\n");
             root.Write("src/Customer.cs.txt", "public class Customer { public string Email { get; set; } }\n");
 
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void Audit_ReturnsOneResultPerCatalogControl()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
 
             ComplianceRun run = Iso27001Auditor.Audit(new CollectorContext(root.Path), "1.0.0");
@@ -83,7 +83,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ChangeManagement_FailsWithoutAPipeline()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Api.cs.txt", "public class Api { public int Count { get; set; } }\n");
 
             ControlResult control = Find(root, "ISO27001-A.8.32-CHANGE-MANAGEMENT");
@@ -99,7 +99,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ChangeManagement_FailsWithoutAReviewRequirement()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(".github/workflows/ci.yml", "name: ci\non:\n  pull_request:\njobs:\n  test:\n    steps:\n      - run: dotnet test\n");
             root.Write("src/Api.cs.txt", "public class Api { public int Count { get; set; } }\n");
 
@@ -116,7 +116,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ChangeManagement_PassesWithAPipelineAndCodeOwners()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(".github/workflows/ci.yml", "name: ci\non:\n  pull_request:\njobs:\n  test:\n    steps:\n      - run: dotnet test\n");
             root.Write(".github/CODEOWNERS", "* @owner\n");
             root.Write("src/Api.cs.txt", "public class Api { public int Count { get; set; } }\n");
@@ -134,7 +134,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void Classification_FailsInventoryWithoutAClassification()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "data-inventory.yaml",
                 "personalData:\n  - field: customer.email\n    purpose: sign-in\n    retention: 12 months\n");
@@ -152,7 +152,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void Classification_NotApplicableWithoutAnInventory()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Customer.cs.txt", "public class Customer { public string Email { get; set; } }\n");
 
             ControlResult control = Find(root, "ISO27001-A.5.12-CLASSIFICATION");
@@ -169,7 +169,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void Classification_PassesClassifiedInventory()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "data-inventory.yaml",
                 "personalData:\n  - field: customer.email\n    classification: confidential\n    purpose: sign-in\n    retention: 12 months\n");
@@ -187,7 +187,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ConfigurationManagement_FailsAnInsecureDefault()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("appsettings.json", "{\n  \"Debug\": true\n}\n");
 
             ControlResult control = Find(root, "ISO27001-A.8.9-CONFIGURATION-MANAGEMENT");
@@ -205,7 +205,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ConfigurationManagement_FailsOnHttpOnlyFalseInJsonConfig()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("appsettings.json", "{\n  \"Cookie\": {\n    \"httpOnly\": false\n  }\n}\n");
 
             ControlResult control = Find(root, "ISO27001-A.8.9-CONFIGURATION-MANAGEMENT");
@@ -223,7 +223,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ConfigurationManagement_IgnoresHttpOnlyFalseNamedArgumentInCode()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "AnointedAutomation.API/Services/Auth/SessionCookie.cs",
                 "public class SessionCookie\n{\n    public void Append(string name, string value)\n    {\n        AppendCookie(name, value, httpOnly: false);\n    }\n}\n");
@@ -240,7 +240,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void ConfigurationManagement_PassesACleanBaseline()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("appsettings.json", "{\n  \"Logging\": { \"LogLevel\": \"Warning\" }\n}\n");
 
             ControlResult control = Find(root, "ISO27001-A.8.9-CONFIGURATION-MANAGEMENT");
@@ -256,7 +256,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataLeakagePrevention_FailsALoggedSecret()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Diagnostics.cs.txt",
                 "public class Diagnostics\n{\n    public void Record(string secret)\n    {\n        trace.Write(secret);\n    }\n}\n");
@@ -276,7 +276,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataLeakagePrevention_PassesWhenNoSecretIsLogged()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Worker.cs.txt",
                 "public class Worker\n{\n    public void Run()\n    {\n        auditLog.LogInformation(\"work started\");\n    }\n}\n");
@@ -294,7 +294,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataLeakage_FailsOnInterpolatedPasswordVariable()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Services/SessionService.cs.txt",
                 "public class SessionService\n{\n    public void Record(string password)\n    {\n        _logger.LogWarning($\"Session could not be renewed with {password}\");\n    }\n}\n");
@@ -314,7 +314,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataLeakage_FailsOnLogCallInsideAnotherCall()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Services/WrappedLogger.cs.txt",
                 "public class WrappedLogger\n{\n    public object Report(string secret)\n    {\n        return Wrap(log.Error(secret));\n    }\n}\n");
@@ -334,7 +334,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataLeakage_FailsOnLogCallInsideCondition()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Services/ConditionalLogger.cs.txt",
                 "public class ConditionalLogger\n{\n    public void Report(string password)\n    {\n        if (password.Length > 0) Console.WriteLine(password);\n    }\n}\n");
@@ -355,7 +355,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataLeakage_FailsOnLogCallInsideLambda()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Services/LambdaLogger.cs.txt",
                 "public class LambdaLogger\n{\n    public async Task Record(string apiKey)\n    {\n        await Task.Run(() => _logger.LogWarning(\"k {0}\", apiKey));\n    }\n}\n");
@@ -375,7 +375,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataLeakage_IgnoresConstructorCallWithSecretArgument()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "AnointedAutomation.API/Webhooks/PrintfulWebhooks.cs.txt",
                 "public class PrintfulWebhooks\n{\n    public void Track(string secret)\n    {\n        PrintfulWebhookState state = new PrintfulWebhookState(secret, \"issued\");\n    }\n}\n");
@@ -393,7 +393,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataLeakage_IgnoresMethodDeclarationWithSecretParameter()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Utilities/HashUtil.cs.txt",
                 "public class HashUtil\n{\n    private static string LogFingerprint(string? secret) => Hash(secret);\n}\n");
@@ -412,7 +412,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataLeakage_IgnoresSecondConstructorCallWithSecretArgument()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "AnointedAutomation.API/Webhooks/PrintfulWebhooks.cs.txt",
                 "public class PrintfulWebhooks\n{\n    public object Create(string secret)\n    {\n        return new PrintifyWebhookSignature(secret);\n    }\n}\n");
@@ -430,7 +430,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataLeakage_IgnoresSecretWordInsideLogMessageText()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Services/PasswordResetService.cs.txt",
                 "public class PasswordResetService\n{\n    public void Refuse(User user)\n    {\n        _logger.LogWarning(\"Reset refused (wrong current password) for user {UserId}\", user.UserId);\n    }\n}\n");
@@ -449,7 +449,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void DataLeakage_IgnoresSignatureVerifyCallWithSecretArgument()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "AnointedAutomation.API/Webhooks/PrintifyWebhooks.cs.txt",
                 "public class PrintifyWebhooks\n{\n    public bool Verify(string rawBody, Auth auth, string secret)\n    {\n        return PrintifyWebhookSignature.Verify(rawBody, auth.Signature, secret);\n    }\n}\n");
@@ -468,7 +468,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void HumanEvidence_IgnoresWordsThatMerelyContainTheAbbreviation()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("docs/notes.md", "A reasonable soap and a standard calendar, with secondary notes.\n");
 
             Assert.DoesNotContain(Find(root, "ISO27001-STATEMENT-OF-APPLICABILITY").Evidence, item => string.Equals(item.Kind, "document", StringComparison.Ordinal));
@@ -482,7 +482,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void HumanEvidence_MatchesTheAbbreviationAsAWholeWord()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("docs/soa.md", "The SoA was approved by the steering committee.\n");
             root.Write("docs/nda.md", "Signed NDA on file.\n");
 
@@ -502,7 +502,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void PrivilegedAccess_FailsAdminRouteWithoutAGuard()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Admin.cs.txt",
                 "public class AdminApi\n{\n    [HttpGet(\"/admin/users\")]\n    public string All()\n    {\n        return \"all\";\n    }\n}\n");
@@ -522,7 +522,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void PrivilegedAccess_NotApplicableWithoutAPrivilegedRoute()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Api.cs.txt",
                 "public class Api\n{\n    [HttpGet(\"/orders\")]\n    public string Get()\n    {\n        return \"ok\";\n    }\n}\n");
@@ -540,7 +540,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void PrivilegedAccess_PassesGuardedAdminRoute()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Admin.cs.txt",
                 "public class AdminApi\n{\n    [Authorize(Roles = \"admin\")]\n    [HttpGet(\"/admin/users\")]\n    public string All()\n    {\n        return \"all\";\n    }\n}\n");
@@ -558,7 +558,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureAuthentication_FailsPlaintextCredentialComparison()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Check.cs.txt",
                 "public class PasswordCheck\n{\n    public bool Check(string password, string storedPassword)\n    {\n        return password == storedPassword;\n    }\n}\n");
@@ -578,7 +578,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureAuthentication_IgnoresANullCheckOnASecret()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Voice.cs.txt",
                 "public class Voice\n{\n    public void Require(byte[] secret)\n    {\n        if (secret == null || secret.Length < 32)\n        {\n            throw new ArgumentException(\"short\");\n        }\n    }\n}\n");
@@ -596,7 +596,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureAuthentication_IgnoresTestHarnesses()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/tests/PasswordTests.cs",
                 "public class PasswordTests\n{\n    public bool Check(string password, string storedPassword)\n    {\n        return password == storedPassword;\n    }\n}\n");
@@ -614,7 +614,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureAuthentication_PartialsAuthenticationWithoutAStrongFactor()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Startup.cs.txt",
                 "public class Startup\n{\n    public void ConfigureServices(IServiceCollection services)\n    {\n        services.AddAuthentication(\"Bearer\").AddJwtBearer();\n    }\n}\n");
@@ -632,7 +632,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureAuthentication_PassesPkce()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Client.cs.txt",
                 "public class Client\n{\n    public string Build()\n    {\n        return code_challenge;\n    }\n}\n");
@@ -650,7 +650,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureCoding_AuditKeyConcatenation_DeleteColon_IsNotAQuery()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/MerchantDiscountsController.cs.txt",
                 "public class MerchantDiscountsController\n{\n    [HttpGet(\"/merchants/{id}/discounts\")]\n    public string AuditKey(string id)\n    {\n        return \"delete:\" + id;\n    }\n}\n");
@@ -668,7 +668,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureCoding_DeleteFromConcatenation_StillFails()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Discounts.cs.txt",
                 "public class Discounts\n{\n    [HttpGet(\"/discounts\")]\n    public string Delete(string id)\n    {\n        return database.ExecuteQuery(\"delete from discounts where id = \" + id);\n    }\n}\n");
@@ -688,7 +688,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureCoding_FailsAQueryBuiltByConcatenation()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Search.cs.txt",
                 "public class SearchApi\n{\n    [HttpGet(\"/search\")]\n    public string Search(string term)\n    {\n        return database.ExecuteQuery(\"select * from patients where name = '\" + term + \"'\");\n    }\n}\n");
@@ -708,7 +708,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureCoding_FromSqlRawWithConcatenation_StillFails()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Discounts.cs.txt",
                 "public class Discounts\n{\n    [HttpGet(\"/discounts\")]\n    public string All(string column)\n    {\n        return context.Discounts.FromSqlRaw(\"select \" + column + \" from discounts\").ToList().ToString();\n    }\n}\n");
@@ -727,7 +727,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureCoding_PassesAParameterisedQuery()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Search.cs.txt",
                 "public class SearchApi\n{\n    public string Search(string term)\n    {\n        return database.ExecuteQuery(\"select * from patients where name = {0}\", term);\n    }\n}\n");
@@ -745,7 +745,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureCoding_ProseMessageWithUpdateWord_IsNotAQuery()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/MerchantSubscriptionsController.cs.txt",
                 "public class MerchantSubscriptionsController\n{\n    [HttpGet(\"/merchants/{id}/subscriptions\")]\n    public string Error(string name)\n    {\n        return \"Could not update \" + name + \" because the subscription is active.\";\n    }\n}\n");
@@ -763,7 +763,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecureDevelopment_FailsWithoutSecurityTesting()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Api.cs.txt",
                 "public class Api\n{\n    [HttpGet(\"/orders\")]\n    public string Get(string id)\n    {\n        if (!RequestValidator.IsValid(id))\n        {\n            return \"bad\";\n        }\n\n        return \"ok\";\n    }\n}\n");
@@ -781,7 +781,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecurityRequirements_FailsAnEndpointWithoutValidation()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Api.cs.txt",
                 "public class Api\n{\n    [HttpGet(\"/orders\")]\n    public string Get()\n    {\n        return \"ok\";\n    }\n}\n");
@@ -798,7 +798,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecurityRequirements_NotApplicableWithoutAnEndpoint()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Model.cs.txt", "public class Model { public int Id { get; set; } }\n");
 
             ControlResult control = Find(root, "ISO27001-A.8.26-SECURITY-REQUIREMENTS");
@@ -813,7 +813,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecurityRequirements_PassesAnEndpointWithValidation()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(
                 "src/Api.cs.txt",
                 "public class Api\n{\n    [HttpGet(\"/orders\")]\n    public string Get(string id)\n    {\n        if (!RequestValidator.IsValid(id))\n        {\n            return \"bad\";\n        }\n\n        return \"ok\";\n    }\n}\n");
@@ -831,7 +831,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecurityTesting_FailsWithoutAScanner()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Api.cs.txt", "public class Api { public int Count { get; set; } }\n");
 
             ControlResult control = Find(root, "ISO27001-A.8.29-SECURITY-TESTING");
@@ -846,7 +846,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void SecurityTesting_PassesOnAScannerConfiguration()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write(".github/workflows/codeql.yml", "name: codeql\non: pull_request\njobs:\n  analyze:\n    steps:\n      - uses: github/codeql-action/init@v3\n");
             root.Write("src/Api.cs.txt", "public class Api { public int Count { get; set; } }\n");
 
@@ -863,7 +863,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void StatementOfApplicability_ListsOneEntryPerControl()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("package.json", "{ \"name\": \"example-service\" }\n");
             ComplianceRun run = Iso27001Auditor.Audit(new CollectorContext(root.Path), "1.0.0");
 
@@ -890,7 +890,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void StatementOfApplicability_MarkdownRendersEveryControl()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
             ComplianceRun run = Iso27001Auditor.Audit(new CollectorContext(root.Path), "1.0.0");
 
@@ -912,7 +912,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void StatementOfApplicability_MarksANotApplicableControlAsAnExclusion()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
             ComplianceRun run = Iso27001Auditor.Audit(new CollectorContext(root.Path), "1.0.0");
 
@@ -953,7 +953,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void StatementOfApplicability_RejectsAnotherFrameworkAndANullRun()
         {
-            using TempRoot root = new TempRoot();
+            using AuditTempRoot root = new AuditTempRoot();
             root.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
             ComplianceRun soc2 = Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0");
 
@@ -968,7 +968,7 @@ namespace AnointedAutomation.Compliance.Tests
         /// <param name="root">The throwaway checkout.</param>
         /// <param name="controlId">The control id.</param>
         /// <returns>The control result.</returns>
-        private static ControlResult Find(TempRoot root, string controlId)
+        private static ControlResult Find(AuditTempRoot root, string controlId)
         {
             ComplianceRun run = Iso27001Auditor.Audit(new CollectorContext(root.Path), "1.0.0");
             foreach (ControlResult control in run.Controls)
@@ -1001,47 +1001,5 @@ namespace AnointedAutomation.Compliance.Tests
             throw new InvalidOperationException("The draft has no entry " + controlId + ".");
         }
 
-        /// <summary>
-        /// A throwaway checkout root, removed when the test finishes.
-        /// </summary>
-        private sealed class TempRoot : IDisposable
-        {
-            /// <summary>
-            /// Creates the root.
-            /// </summary>
-            public TempRoot()
-            {
-                Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aa-iso27001-" + Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(Path);
-            }
-
-            /// <summary>
-            /// The root path.
-            /// </summary>
-            public string Path { get; }
-
-            /// <summary>
-            /// Removes the root.
-            /// </summary>
-            public void Dispose()
-            {
-                if (Directory.Exists(Path))
-                {
-                    Directory.Delete(Path, true);
-                }
-            }
-
-            /// <summary>
-            /// Writes a file under the root, creating its directory.
-            /// </summary>
-            /// <param name="relativePath">The file path relative to the root.</param>
-            /// <param name="text">The contents.</param>
-            public void Write(string relativePath, string text)
-            {
-                string path = System.IO.Path.Combine(Path, relativePath);
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-                File.WriteAllText(path, text);
-            }
-        }
     }
 }

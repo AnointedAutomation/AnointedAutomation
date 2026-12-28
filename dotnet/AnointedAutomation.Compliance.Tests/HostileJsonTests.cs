@@ -6,6 +6,8 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
+using static AnointedAutomation.Compliance.Tests.ComplianceFixtures;
+
 namespace AnointedAutomation.Compliance.Tests
 {
     /// <summary>
@@ -433,23 +435,6 @@ namespace AnointedAutomation.Compliance.Tests
 
             Assert.Contains("AC-01", exception.Message);
             Assert.Equal("Finding AC-01 has an undefined severity 99.", exception.Message);
-        }
-
-        /// <summary>
-        /// Builds a minimal run that validates.
-        /// </summary>
-        /// <returns>A valid run with no controls.</returns>
-        private static ComplianceRun ValidRun()
-        {
-            return new ComplianceRun
-            {
-                Id = "run-1",
-                framework = ComplianceFramework.Soc2,
-                startedAt = new DateTimeOffset(2026, 12, 7, 11, 0, 0, TimeSpan.Zero),
-                finishedAt = new DateTimeOffset(2026, 12, 7, 11, 5, 0, TimeSpan.Zero),
-                RootPath = "/repo",
-                ToolVersion = "1.0.0"
-            };
         }
     }
 }

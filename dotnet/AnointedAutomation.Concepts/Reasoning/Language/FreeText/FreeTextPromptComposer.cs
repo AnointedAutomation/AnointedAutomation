@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using AnointedAutomation.Concepts.ScriptureGrounding;
 
 namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
 {
@@ -62,6 +63,27 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         public static ComposedPrompt Compose(FreeTextQuestion question)
         {
             ReasoningGuard.NotNull(question, nameof(question));
+            string body = Body(question);
+            byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(body));
+            return new ComposedPrompt("freetext-" + Convert.ToHexStringLower(hash).Substring(0, 16), body);
+        }
+
+        /// <summary>
+        /// Composes the prompt for a question with the grounding profile's core prompt (rules and creed) ahead of it.
+        /// The id is a hash of the whole text, so it differs from the id without a profile.
+        /// </summary>
+        /// <param name="question">The question.</param>
+        /// <param name="profile">The grounding profile.</param>
+        /// <returns>The prompt and its id.</returns>
+        public static ComposedPrompt Compose(FreeTextQuestion question, GroundingProfile profile)
+        {
+            ReasoningGuard.NotNull(question, nameof(question));
+            ReasoningGuard.NotNull(profile, nameof(profile));
+            return profile.Prefix("freetext-", Body(question));
+        }
+
+        private static string Body(FreeTextQuestion question)
+        {
             StringBuilder text = new StringBuilder();
             text.Append("You are answering a question from Scripture for the AnointedAutomation.Concepts reasoning engine.\n\n");
             text.Append("Mode: ").Append(question.Mode).Append('\n');
@@ -83,9 +105,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
             text.Append("- \"originalLanguageWords\": the Hebrew, Aramaic or Greek words the answer reasons from: \"lemma\" in its own script, ");
             text.Append("\"transliteration\" in Latin letters, \"gloss\" its plain English meaning, \"reference\" one verse where it appears (same form as \"scripture\"). ");
             text.Append("Never invent a word.\n");
-            string body = text.ToString();
-            byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(body));
-            return new ComposedPrompt("freetext-" + Convert.ToHexStringLower(hash).Substring(0, 16), body);
+            return text.ToString();
         }
 
         private static string ModeInstruction(AskMode mode)

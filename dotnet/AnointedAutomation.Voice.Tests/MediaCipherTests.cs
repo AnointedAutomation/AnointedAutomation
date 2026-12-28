@@ -7,6 +7,8 @@ using AnointedAutomation.Cryptography;
 using AnointedAutomation.Voice.Media;
 using Xunit;
 
+using static AnointedAutomation.Voice.Tests.VoiceFixtures;
+
 namespace AnointedAutomation.Voice.Tests
 {
     /// <summary>Sealing and opening audio and media fragments, nonce uniqueness and the epoch separation.</summary>
@@ -326,14 +328,7 @@ namespace AnointedAutomation.Voice.Tests
 
         private static MediaCipher Cipher(uint epoch, uint streamId, string sender)
         {
-            return new MediaCipher(EpochKey(epoch), sender, streamId);
-        }
-
-        private static byte[] EpochKey(uint epoch)
-        {
-            byte[] key = new byte[VoiceKeys.KeyLength];
-            VoiceKeys.DeriveVoiceChannelKey(ChannelKey, "channel-1", epoch, key);
-            return key;
+            return new MediaCipher(EpochKey(ChannelKey, epoch), sender, streamId);
         }
     }
 }

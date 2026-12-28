@@ -11,12 +11,13 @@ using System.Threading.Tasks;
 using AnointedAutomation.SEO.IndexNow;
 using Xunit;
 
+using static AnointedAutomation.Testing.TestKey;
+
 namespace AnointedAutomation.SEO.Tests
 {
     /// <summary>Covers the IndexNow client of issue #693.</summary>
     public sealed class IndexNowTests
     {
-        private const string Key = "0123456789abcdef0123456789abcdef";
 
         /// <summary>The caller's cancellation while the body is read is rethrown, not reported as a read failure.</summary>
         [Fact]

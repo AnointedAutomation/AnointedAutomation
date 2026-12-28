@@ -10,6 +10,8 @@ using AnointedAutomation.A11yAudit.Cli;
 using AnointedAutomation.A11yAudit.Crawl;
 using Xunit;
 
+using static AnointedAutomation.A11yAudit.Cli.Tests.CrawlFixtures;
+
 namespace AnointedAutomation.A11yAudit.Cli.Tests
 {
     /// <summary>
@@ -19,9 +21,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
     /// </summary>
     public class OneRunManyFormatsTests
     {
-        /// <summary>A page that fails two rules, so every report has something to list.</summary>
-        private const string BrokenPage =
-            "<html lang=\"en\"><head><title>Broken</title></head><body><main><img src=\"a.png\"><form><input type=\"text\" name=\"n\"></form></main></body></html>";
 
         /// <summary>Proves one format into <c>--out-dir</c> writes one file, so the folder holds what the call asked for.</summary>
         [Fact]
@@ -170,15 +169,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             {
                 Directory.Delete(directory, true);
             }
-        }
-
-        /// <summary>Creates an empty temporary directory for a test's files.</summary>
-        /// <returns>The directory path.</returns>
-        private static string NewDirectory()
-        {
-            string directory = Path.Combine(Path.GetTempPath(), "a11y-cli-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            return directory;
         }
 
         /// <summary>Runs one audit over a counting transport and answers with the exit code.</summary>

@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using Xunit;
 
+using static AnointedAutomation.Testing.TextOccurrences;
+
 namespace AnointedAutomation.DonationReceipts.Tests
 {
     /// <summary>
@@ -72,19 +74,6 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Contains("\"receiptNumber\": \"R-000001\"", expected, StringComparison.Ordinal);
             Assert.Contains("\"receiptNumber\": \"R-002000\"", expected, StringComparison.Ordinal);
             Assert.Contains("\"cashTotalMinor\": 4001000", expected, StringComparison.Ordinal);
-        }
-
-        private static int CountOf(string text, string value)
-        {
-            int count = 0;
-            int index = text.IndexOf(value, StringComparison.Ordinal);
-            while (index >= 0)
-            {
-                count++;
-                index = text.IndexOf(value, index + value.Length, StringComparison.Ordinal);
-            }
-
-            return count;
         }
     }
 }

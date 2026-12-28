@@ -47,26 +47,38 @@ function page(url, findings) {
 }
 
 /** Builds one failed finding. */
-function finding(ruleId, impact, path, snippet, message, line, elementText = null, headingText = null) {
-  return new A11yFinding(
+function finding(ruleId, impact, path, snippet, message, line, options = {}) {
+  const { elementText = null, headingText = null } = options;
+  return A11yFinding.fromOptions({
     ruleId,
-    A11yStatus.Failed,
+    status: A11yStatus.Failed,
     impact,
-    SITE_URL,
+    pageUrl: SITE_URL,
     path,
     snippet,
     message,
     line,
-    1,
-    A11ySource.Native,
+    column: 1,
+    source: A11ySource.Native,
     elementText,
     headingText,
-  );
+  });
 }
 
 /** Builds one needs-review finding. */
 function review(ruleId, impact, path, snippet, message, line) {
-  return new A11yFinding(ruleId, A11yStatus.NeedsReview, impact, SITE_URL, path, snippet, message, line, 1, A11ySource.Native);
+  return A11yFinding.fromOptions({
+    ruleId,
+    status: A11yStatus.NeedsReview,
+    impact,
+    pageUrl: SITE_URL,
+    path,
+    snippet,
+    message,
+    line,
+    column: 1,
+    source: A11ySource.Native,
+  });
 }
 
 /** A site with two pages and no findings at all. */
@@ -81,10 +93,10 @@ export function cleanSite() {
 export function eachImpactSite() {
   return site([
     page("https://example.com/", [
-      finding("img-alt", 4, "html > body > main > img:nth-of-type(1)", "<img src=\"team.jpg\">", "Give the image a short alt text.", 12, null, "Our team"),
-      finding("form-label", 3, "html > body > main > form:nth-of-type(1) > input:nth-of-type(1)", "<input type=\"email\" name=\"email\">", "Give the form field a label.", 20, "Sign up", null),
-      finding("heading-order", 2, "html > body > main > h4:nth-of-type(1)", "<h4>Directions</h4>", "Do not skip a heading level.", 30, null, "Directions"),
-      finding("link-in-text-block", 1, "html > body > main > p:nth-of-type(2) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 40, "Give", null),
+      finding("img-alt", 4, "html > body > main > img:nth-of-type(1)", "<img src=\"team.jpg\">", "Give the image a short alt text.", 12, { elementText: null, headingText: "Our team" }),
+      finding("form-label", 3, "html > body > main > form:nth-of-type(1) > input:nth-of-type(1)", "<input type=\"email\" name=\"email\">", "Give the form field a label.", 20, { elementText: "Sign up", headingText: null }),
+      finding("heading-order", 2, "html > body > main > h4:nth-of-type(1)", "<h4>Directions</h4>", "Do not skip a heading level.", 30, { elementText: null, headingText: "Directions" }),
+      finding("link-in-text-block", 1, "html > body > main > p:nth-of-type(2) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 40, { elementText: "Give", headingText: null }),
     ]),
     page("https://example.com/about", []),
   ]);
@@ -116,7 +128,7 @@ export function tiedFixesSite() {
 export function oneMinorSite() {
   return site([
     page("https://example.com/", [
-      finding("link-in-text-block", 1, "html > body > main > p:nth-of-type(1) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 8, "Give", null),
+      finding("link-in-text-block", 1, "html > body > main > p:nth-of-type(1) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 8, { elementText: "Give", headingText: null }),
     ]),
   ]);
 }
@@ -125,8 +137,8 @@ export function oneMinorSite() {
 export function whereOrderSite() {
   return site([
     page("https://example.com/", [
-      finding("link-in-text-block", 1, "html > body > main > p:nth-of-type(1) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 8, "Give", "Ways to give"),
-      finding("img-alt", 4, "html > body > main > img:nth-of-type(1)", "<img src=\"team.jpg\">", "Give the image a short alt text.", 12, null, "Our team"),
+      finding("link-in-text-block", 1, "html > body > main > p:nth-of-type(1) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 8, { elementText: "Give", headingText: "Ways to give" }),
+      finding("img-alt", 4, "html > body > main > img:nth-of-type(1)", "<img src=\"team.jpg\">", "Give the image a short alt text.", 12, { elementText: null, headingText: "Our team" }),
       finding("form-label", 3, "html > body > main > form:nth-of-type(1) > input:nth-of-type(1)", "<input type=\"email\" name=\"email\">", "Give the form field a label.", 20),
     ]),
   ]);

@@ -10,6 +10,8 @@ using AnointedAutomation.A11yAudit.Cli;
 using AnointedAutomation.A11yAudit.Crawl;
 using Xunit;
 
+using static AnointedAutomation.A11yAudit.Cli.Tests.CrawlFixtures;
+
 namespace AnointedAutomation.A11yAudit.Cli.Tests
 {
     /// <summary>
@@ -19,9 +21,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
     /// </summary>
     public class TrialFlagTests
     {
-        /// <summary>A page that fails two rules, so the gate has something to count.</summary>
-        private const string BrokenPage =
-            "<html lang=\"en\"><head><title>Broken</title></head><body><main><img src=\"a.png\"><form><input type=\"text\" name=\"n\"></form></main></body></html>";
 
         /// <summary>Proves a delay above the range is refused with the option name, so a typo cannot pause a run for hours.</summary>
         [Fact]
@@ -305,32 +304,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
 
             Assert.Equal(2, exitCode);
             Assert.Contains("--user-agent needs a value", error.ToString());
-        }
-
-        /// <summary>Answers every path with one page and no robots.txt or sitemap, so a CLI test never touches the network.</summary>
-        /// <param name="html">The page body of the site.</param>
-        /// <returns>The transport.</returns>
-        private static CrawlHttpHandler Handler(string html)
-        {
-            return (Uri uri, CancellationToken cancellationToken) =>
-            {
-                if (string.Equals(uri.AbsolutePath, "/robots.txt", StringComparison.Ordinal)
-                    || string.Equals(uri.AbsolutePath, "/sitemap.xml", StringComparison.Ordinal))
-                {
-                    return Task.FromResult(new CrawlHttpResponse(404, "text/plain", Array.Empty<byte>(), null));
-                }
-
-                return Task.FromResult(new CrawlHttpResponse(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), null));
-            };
-        }
-
-        /// <summary>Creates an empty temporary directory for a test's files.</summary>
-        /// <returns>The directory path.</returns>
-        private static string NewDirectory()
-        {
-            string directory = Path.Combine(Path.GetTempPath(), "a11y-cli-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            return directory;
         }
 
         /// <summary>Reads how many pages the JSON report audited.</summary>

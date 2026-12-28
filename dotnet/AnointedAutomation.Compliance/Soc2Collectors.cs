@@ -6,6 +6,9 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 
+using static AnointedAutomation.Compliance.AuditFindingLimits;
+using static AnointedAutomation.Utility.Text.TextSegments;
+
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
@@ -191,11 +194,6 @@ namespace AnointedAutomation.Compliance
         /// The catch keyword.
         /// </summary>
         private const string CatchKeyword = "catch";
-
-        /// <summary>
-        /// The maximum number of findings one control reports.
-        /// </summary>
-        private const int MaxFindings = 20;
 
         /// <summary>
         /// The C# exception filter keyword that may follow a catch clause.
@@ -402,7 +400,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The body, or null when the keyword does not open a catch block (for example a word in a string).</returns>
         private static string? CatchBody(string text, int position)
         {
-            int cursor = SkipWhitespace(text, position);
+            int cursor = SkipSpaces(text, position);
             string? clause = null;
             if (cursor < text.Length && text[cursor] == '(')
             {
@@ -413,7 +411,7 @@ namespace AnointedAutomation.Compliance
                 }
 
                 clause = text.Substring(cursor + 1, close - cursor - 1);
-                cursor = SkipWhitespace(text, close + 1);
+                cursor = SkipSpaces(text, close + 1);
                 cursor = SkipExceptionFilter(text, cursor);
                 if (cursor < 0)
                 {
@@ -454,7 +452,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The clause, or null when the keyword does not open one.</returns>
         private static string? CatchClause(string text, int position)
         {
-            int cursor = SkipWhitespace(text, position);
+            int cursor = SkipSpaces(text, position);
             if (cursor >= text.Length || text[cursor] != '(')
             {
                 return null;
@@ -696,7 +694,7 @@ namespace AnointedAutomation.Compliance
                 return position;
             }
 
-            int open = SkipWhitespace(text, after);
+            int open = SkipSpaces(text, after);
             if (open >= text.Length || text[open] != '(')
             {
                 return position;
@@ -708,24 +706,7 @@ namespace AnointedAutomation.Compliance
                 return -1;
             }
 
-            return SkipWhitespace(text, close + 1);
-        }
-
-        /// <summary>
-        /// Skips white space, line breaks included.
-        /// </summary>
-        /// <param name="text">The whole file text.</param>
-        /// <param name="position">The position to start from.</param>
-        /// <returns>The first position that is not white space.</returns>
-        private static int SkipWhitespace(string text, int position)
-        {
-            int cursor = position;
-            while (cursor < text.Length && char.IsWhiteSpace(text[cursor]))
-            {
-                cursor++;
-            }
-
-            return cursor;
+            return SkipSpaces(text, close + 1);
         }
     }
 

@@ -131,10 +131,7 @@ namespace AnointedAutomation.Scheduling.Tests
             DateTimeOffset after = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
             List<DateTimeOffset> occurrences = RecurrenceCalculator.Take(rule, after, 3).ToList();
 
-            Assert.Equal(3, occurrences.Count);
-            Assert.Equal(new DateTimeOffset(2027, 1, 31, 15, 0, 0, TimeSpan.Zero), occurrences[0]);
-            Assert.Equal(new DateTimeOffset(2027, 2, 28, 15, 0, 0, TimeSpan.Zero), occurrences[1]);
-            Assert.Equal(new DateTimeOffset(2027, 3, 31, 14, 0, 0, TimeSpan.Zero), occurrences[2]);
+            AssertMonthEnds(occurrences);
         }
 
         /// <summary>Proves the arithmetic start index works: anchor 2000-01-01 daily, after 2027-06-01 finishes under 50ms.</summary>
@@ -204,10 +201,7 @@ namespace AnointedAutomation.Scheduling.Tests
             DateTimeOffset after = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
             IReadOnlyList<DateTimeOffset> occurrences = RecurrenceCalculator.Take(rule, after, 3);
 
-            Assert.Equal(3, occurrences.Count);
-            Assert.Equal(new DateTimeOffset(2027, 1, 31, 15, 0, 0, TimeSpan.Zero), occurrences[0]);
-            Assert.Equal(new DateTimeOffset(2027, 2, 28, 15, 0, 0, TimeSpan.Zero), occurrences[1]);
-            Assert.Equal(new DateTimeOffset(2027, 3, 31, 14, 0, 0, TimeSpan.Zero), occurrences[2]);
+            AssertMonthEnds(occurrences);
         }
 
         /// <summary>Proves monthly 31st in leap year clamps to Feb 29.</summary>
@@ -228,5 +222,13 @@ namespace AnointedAutomation.Scheduling.Tests
             Assert.Equal(new DateTimeOffset(2028, 1, 31, 15, 0, 0, TimeSpan.Zero), occurrences[0]);
             Assert.Equal(new DateTimeOffset(2028, 2, 29, 15, 0, 0, TimeSpan.Zero), occurrences[1]);
         }
+        private static void AssertMonthEnds(IReadOnlyList<DateTimeOffset> occurrences)
+        {
+            Assert.Equal(3, occurrences.Count);
+            Assert.Equal(new DateTimeOffset(2027, 1, 31, 15, 0, 0, TimeSpan.Zero), occurrences[0]);
+            Assert.Equal(new DateTimeOffset(2027, 2, 28, 15, 0, 0, TimeSpan.Zero), occurrences[1]);
+            Assert.Equal(new DateTimeOffset(2027, 3, 31, 14, 0, 0, TimeSpan.Zero), occurrences[2]);
+        }
+
     }
 }

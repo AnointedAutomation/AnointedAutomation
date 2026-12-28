@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { checkDkim, DeliverabilitySeverity, DkimCommonSelectors } from "../src/index.js";
 import { DnsResult, DnsStatus } from "../src/dns.js";
+import { countOf, dns, required, selectorOf, txt } from "./dns-test-helpers.js";
 import { FakeDnsResolver } from "./fake-resolver.js";
 import { BadBase64, Ed25519, Rsa1024, Rsa2048, Rsa512 } from "./dkim-fixtures.js";
 
@@ -195,26 +196,4 @@ function resolverWith(publicKey) {
   return resolver;
 }
 
-function txt(...records) {
-  return new DnsResult(DnsStatus.ok, records);
-}
 
-function dns(...records) {
-  return new DnsResult(DnsStatus.ok, records);
-}
-
-function selectorOf(result, name) {
-  const selector = result.selectors.find((candidate) => candidate.selector === name);
-  assert.ok(selector, `no selector result for ${name}`);
-  return selector;
-}
-
-function required(result, code) {
-  const finding = result.findings.find((candidate) => candidate.code === code);
-  assert.ok(finding, `no finding has the code ${code}`);
-  return finding;
-}
-
-function countOf(result, severity) {
-  return result.findings.filter((finding) => finding.severity === severity).length;
-}

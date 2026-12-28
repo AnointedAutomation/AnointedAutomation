@@ -51,14 +51,5 @@ namespace AnointedAutomation.Concepts.Tests.Virtues
                 Assert.Contains("| " + entry.Name + " | ", prompt);
             }
         }
-
-        [Fact]
-        public void VirtueOutput_HasNoLongDashes()
-        {
-            string all = Creed.ToJson() + Creed.ToPrompt();
-
-            Assert.DoesNotContain("\u2014", all);
-            Assert.DoesNotContain("\u2013", all);
-        }
     }
 }

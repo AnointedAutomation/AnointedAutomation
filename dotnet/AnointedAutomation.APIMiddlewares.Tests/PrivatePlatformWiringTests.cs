@@ -7,7 +7,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 using Xunit;
+
+using static AnointedAutomation.APIMiddlewares.Tests.RepositoryPaths;
 
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
@@ -103,20 +106,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             return offenders;
         }
 
-        private static string RepoRoot()
-        {
-            DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "llms.json")))
-            {
-                dir = dir.Parent;
-            }
-            if (dir == null)
-            {
-                throw new InvalidOperationException("llms.json not found above " + AppContext.BaseDirectory + ".");
-            }
-            return dir.FullName;
-        }
-
         /// <summary>Every file the public tree ships as documentation or source, without build output.</summary>
         private static async Task<IEnumerable<string>> ScannedFiles(string root)
         {
@@ -156,6 +145,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             }
             catch (OperationCanceledException ex)
             {
+                LogMessage.Warning("PrivatePlatformWiringTests: git ls-files timed out.", ex);
                 if (!process.HasExited)
                 {
                     process.Kill(true);

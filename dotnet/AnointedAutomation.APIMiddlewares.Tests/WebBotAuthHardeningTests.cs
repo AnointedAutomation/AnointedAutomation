@@ -19,6 +19,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
 
+using static AnointedAutomation.APIMiddlewares.Tests.BotAuthFixtures;
+
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     /// <summary>
@@ -29,9 +31,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests
     [Collection("Sequential")]
     public sealed class WebBotAuthHardeningTests
     {
-        private const string Agent = "https://agent.example";
-        private const string KeyId = "key-1";
-        private const string Target = "https://shop.example/pricing?plan=pro";
 
         private DateTimeOffset _now = new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
 

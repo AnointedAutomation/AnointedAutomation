@@ -40,6 +40,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             _defaults = mock.Object;
         }
 
+
+
         [Fact]
         public async Task CreateCollection_BlankName_Throws()
         {
@@ -122,6 +124,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             AssertMoneyConcern(rig.Applied);
         }
 
+
+
+
+
+
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -186,7 +194,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [Fact]
         public async Task EnsureIndexesRecreating_ConflictInOne_DropsAndRecreatesOnlyTheConflictingIndex()
         {
-            MongoCommandException conflict = IndexConflict();
+            MongoCommandException conflict = GatewayIndexFixtures.IndexConflict();
             CreateIndexModel<TestDoc> conflicting = new CreateIndexModel<TestDoc>(
                 Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true });
             CreateIndexModel<TestDoc> untouched = new CreateIndexModel<TestDoc>(
@@ -415,124 +423,21 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(JobStatus.Running, untouched.Status);
         }
 
-        [Fact]
-        public void OncePerDatabase_BlankScopeOrDatabase_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => MongoOncePerDatabase.Run(" ", "tenant_a", () => { }));
-            Assert.Throws<ArgumentException>(() => MongoOncePerDatabase.Run("scope", "", () => { }));
-        }
 
-        [Fact]
-        public async Task OncePerDatabase_ConcurrentCallersOfAFailedRun_AllFailAndTheNextCallRetries()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-            TaskCompletionSource release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Func<Task> failing = async () =>
-            {
-                Interlocked.Increment(ref runs);
-                await release.Task;
-                throw new InvalidOperationException("boom");
-            };
 
-            Task[] callers = Enumerable.Range(0, 8).Select(_ => Task.Run(() => MongoOncePerDatabase.RunAsync(scope, "tenant_a", failing))).ToArray();
-            await Task.Delay(100);
-            release.SetResult();
-            foreach (Task caller in callers)
-            {
-                await Assert.ThrowsAsync<InvalidOperationException>(() => caller);
-            }
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { Interlocked.Increment(ref runs); return Task.CompletedTask; });
 
-            Assert.Equal(2, runs);
-            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
-        }
 
-        [Fact]
-        public async Task OncePerDatabase_ConcurrentFirstCallers_RunTheWorkOnce()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-            TaskCompletionSource release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Func<Task> work = async () =>
-            {
-                Interlocked.Increment(ref runs);
-                await release.Task;
-            };
 
-            Task[] callers = Enumerable.Range(0, 16).Select(_ => Task.Run(() => MongoOncePerDatabase.RunAsync(scope, "tenant_a", work))).ToArray();
-            await Task.Delay(100);
-            Assert.False(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
-            release.SetResult();
-            await Task.WhenAll(callers);
 
-            Assert.Equal(1, runs);
-            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
-        }
 
-        [Fact]
-        public async Task OncePerDatabase_DifferentDatabaseNames_EachRunOnce()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
 
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_b", () => { runs++; return Task.CompletedTask; });
 
-            Assert.Equal(2, runs);
-        }
-
-        [Fact]
-        public async Task OncePerDatabase_FailedWork_IsNotMarkedAndRunsAgain()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-
-            await Assert.ThrowsAsync<InvalidOperationException>(() => MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; throw new InvalidOperationException("boom"); }));
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
-
-            Assert.Equal(2, runs);
-            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
-        }
-
-        [Fact]
-        public async Task OncePerDatabase_KeyedByTheDatabaseOfADatabaseHandle()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-
-            await MongoOncePerDatabase.RunAsync(scope, _database, () => { runs++; return Task.CompletedTask; });
-            await MongoOncePerDatabase.RunAsync(scope, _database.DatabaseNamespace.DatabaseName, () => { runs++; return Task.CompletedTask; });
-
-            Assert.Equal(1, runs);
-        }
-
-        [Fact]
-        public void OncePerDatabase_Run_RunsSynchronousWorkOnce()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-
-            MongoOncePerDatabase.Run(scope, "tenant_a", () => runs++);
-            MongoOncePerDatabase.Run(scope, "tenant_a", () => runs++);
-
-            Assert.Equal(1, runs);
-        }
 
         // ---- MongoOncePerDatabase ----
 
-        [Fact]
-        public async Task OncePerDatabase_SameScopeAndDatabase_RunsOnce()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
 
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
 
-            Assert.Equal(1, runs);
-            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
-        }
+
 
         [Fact]
         public async Task TryInsert_AppliesTheOperationPolicyOnTopOfTheCollectionWriteConcern()
@@ -545,10 +450,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             WriteConcern? applied = null;
             collection.Setup(c => c.WithWriteConcern(It.IsAny<WriteConcern>())).Callback<WriteConcern>(w => applied = w).Returns(scoped.Object);
             scoped.Setup(c => c.InsertOneAsync(It.IsAny<TestDoc>(), It.IsAny<InsertOneOptions>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-            Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
-            database.Setup(d => d.GetCollection<TestDoc>("docs", It.IsAny<MongoCollectionSettings>())).Returns(collection.Object);
-            Mock<IMongoHelper> mock = new Mock<IMongoHelper> { CallBase = true };
-            mock.SetupGet(h => h.Database).Returns(database.Object);
+            Mock<IMongoHelper> mock = InsertHelper(collection);
 
             bool inserted = await mock.Object.TryInsertAsync("docs", Doc("a", 1), new MongoDurabilityPolicy(MongoWriteConcernMode.W1, true), CancellationToken.None);
 
@@ -568,10 +470,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             collection.SetupGet(c => c.Settings).Returns(new MongoCollectionSettings());
             collection.SetupGet(c => c.CollectionNamespace).Returns(new CollectionNamespace("db", "docs"));
             collection.Setup(c => c.InsertOneAsync(It.IsAny<TestDoc>(), It.IsAny<InsertOneOptions>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-            Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
-            database.Setup(d => d.GetCollection<TestDoc>("docs", It.IsAny<MongoCollectionSettings>())).Returns(collection.Object);
-            Mock<IMongoHelper> mock = new Mock<IMongoHelper> { CallBase = true };
-            mock.SetupGet(h => h.Database).Returns(database.Object);
+            Mock<IMongoHelper> mock = InsertHelper(collection);
 
             await mock.Object.TryInsertAsync("docs", Doc("a", 1), MongoDurabilityPolicy.Default, CancellationToken.None);
 
@@ -683,11 +582,13 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             return new TestDoc { Id = ObjectId.GenerateNewId().ToString(), Name = name, Value = value };
         }
 
-        private static MongoCommandException IndexConflict()
+        private static Mock<IMongoHelper> InsertHelper(Mock<IMongoCollection<TestDoc>> collection)
         {
-            ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(1), new DnsEndPoint("localhost", 27017)));
-            return new MongoCommandException(connection, "index conflict", new BsonDocument("createIndexes", "c"),
-                new BsonDocument { { "ok", 0 }, { "code", 85 }, { "codeName", "IndexOptionsConflict" } });
+            Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
+            database.Setup(d => d.GetCollection<TestDoc>("docs", It.IsAny<MongoCollectionSettings>())).Returns(collection.Object);
+            Mock<IMongoHelper> mock = new Mock<IMongoHelper> { CallBase = true };
+            mock.SetupGet(h => h.Database).Returns(database.Object);
+            return mock;
         }
 
         private static string NewCollection() => "o_" + Guid.NewGuid().ToString("N");
@@ -795,6 +696,26 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             public Mock<IMongoCollection<TestDoc>> Collection { get; } = new Mock<IMongoCollection<TestDoc>>();
             public IMongoHelper Helper { get; }
             public Mock<IMongoCollection<TestDoc>> Scoped { get; } = new Mock<IMongoCollection<TestDoc>>();
+        }
+    }
+
+    /// <summary>Builds index errors and reads index names for gateway tests.</summary>
+    internal static class GatewayIndexFixtures
+    {
+        internal static MongoCommandException IndexConflict()
+        {
+            ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(1), new DnsEndPoint("localhost", 27017)));
+            return new MongoCommandException(connection, "index conflict", new BsonDocument("createIndexes", "c"),
+                new BsonDocument { { "ok", 0 }, { "code", 85 }, { "codeName", "IndexOptionsConflict" } });
+        }
+
+        internal static async Task<List<string>> IndexNamesAsync(IMongoDatabase database, string collection)
+        {
+            using (IAsyncCursor<BsonDocument> cursor = await database.GetCollection<BsonDocument>(collection).Indexes.ListAsync())
+            {
+                List<BsonDocument> indexes = await cursor.ToListAsync();
+                return indexes.Select(i => i["name"].AsString).ToList();
+            }
         }
     }
 }

@@ -6,7 +6,7 @@ using System.IO;
 using AnointedAutomation.SEO;
 using AnointedAutomation.SEO.Audit;
 using AnointedAutomation.SEO.Robots;
-using AnointedAutomation.Shared;
+using AnointedAutomation.WebCrawling;
 using Xunit;
 
 namespace AnointedAutomation.SEO.Tests
@@ -252,7 +252,7 @@ namespace AnointedAutomation.SEO.Tests
             DirectoryInfo dotnet = FindDotnetRoot();
             string seo = File.ReadAllText(Path.Combine(dotnet.FullName, "AnointedAutomation.SEO", "AnointedAutomation.SEO.csproj"));
             string middlewares = File.ReadAllText(Path.Combine(dotnet.FullName, "AnointedAutomation.APIMiddlewares", "AnointedAutomation.APIMiddlewares.csproj"));
-            const string link = "<Compile Include=\"..\\Shared\\CrawlerCatalog.cs\" Link=\"Shared\\CrawlerCatalog.cs\" />";
+            const string link = "<ProjectReference Include=\"../AnointedAutomation.WebCrawling/AnointedAutomation.WebCrawling.csproj\" />";
 
             Assert.Contains(link, seo, StringComparison.Ordinal);
             Assert.Contains(link, middlewares, StringComparison.Ordinal);
@@ -296,13 +296,13 @@ namespace AnointedAutomation.SEO.Tests
             DirectoryInfo? directory = new DirectoryInfo(AppContext.BaseDirectory);
             while (directory != null)
             {
-                if (File.Exists(Path.Combine(directory.FullName, "Shared", "CrawlerCatalog.cs")))
+                if (File.Exists(Path.Combine(directory.FullName, "AnointedAutomation.WebCrawling", "CrawlerCatalog.cs")))
                 {
                     return directory;
                 }
                 directory = directory.Parent;
             }
-            throw new InvalidOperationException("dotnet/Shared/CrawlerCatalog.cs was not found above the test output.");
+            throw new InvalidOperationException("dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs was not found above the test output.");
         }
     }
 }

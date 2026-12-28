@@ -23,6 +23,8 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Xunit;
 
+using static AnointedAutomation.SSO.UI.Tests.CookieHeaders;
+
 namespace AnointedAutomation.SSO.UI.Tests
 {
     /// <summary>Sign-out with an OpenID Connect challenge scheme: RP-initiated logout at the provider.</summary>
@@ -90,11 +92,6 @@ namespace AnointedAutomation.SSO.UI.Tests
             HttpResponseMessage response = await ScriptSignOutAsync(host.GetTestClient());
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
             await host.StopAsync();
-        }
-
-        private static string Cookies(HttpResponseMessage response)
-        {
-            return string.Join("; ", response.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]));
         }
 
         private static async Task<HttpResponseMessage> ScriptSignOutAsync(HttpClient client)

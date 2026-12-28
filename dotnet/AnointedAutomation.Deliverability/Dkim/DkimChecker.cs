@@ -9,6 +9,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Deliverability.Dns;
 
+using static AnointedAutomation.Deliverability.Dkim.DkimKeySizes;
+using static AnointedAutomation.Deliverability.Dkim.DnsNames;
+
 namespace AnointedAutomation.Deliverability.Dkim
 {
     /// <summary>
@@ -23,7 +26,6 @@ namespace AnointedAutomation.Deliverability.Dkim
     /// </summary>
     public static class DkimChecker
     {
-        private const int Ed25519KeyBits = 256;
         private const int Ed25519KeyBytes = 32;
         private const string KeyRecordPrefix = "The key record of ";
 
@@ -311,19 +313,6 @@ namespace AnointedAutomation.Deliverability.Dkim
                 any = true;
             }
             return any;
-        }
-
-        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
-        /// <param name="name">The name.</param>
-        /// <returns>The normalized name.</returns>
-        private static string NormalizeName(string name)
-        {
-            string trimmed = name.Trim();
-            if (trimmed.EndsWith(".", StringComparison.Ordinal))
-            {
-                trimmed = trimmed.Substring(0, trimmed.Length - 1);
-            }
-            return trimmed.ToLowerInvariant();
         }
 
         /// <summary>Normalizes selector names: trimmed, lower case, no duplicates, in the caller's order.</summary>

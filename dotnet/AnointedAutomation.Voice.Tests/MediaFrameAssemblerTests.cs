@@ -9,6 +9,8 @@ using AnointedAutomation.Voice;
 using AnointedAutomation.Voice.Media;
 using Xunit;
 
+using static AnointedAutomation.Voice.Tests.VoiceFixtures;
+
 namespace AnointedAutomation.Voice.Tests
 {
     /// <summary>Reassembling encrypted fragments into whole plain frames, including drops and the oldest-first cap.</summary>
@@ -21,8 +23,8 @@ namespace AnointedAutomation.Voice.Tests
         public void Add_FifthIncompleteFrame_DropsTheOldest()
         {
             // Arrange
-            using (MediaCipher cipher = new MediaCipher(EpochKey(1), "speaker", 9))
-            using (MediaFrameAssembler assembler = new MediaFrameAssembler(EpochKey(1)))
+            using (MediaCipher cipher = new MediaCipher(EpochKey(ChannelKey, 1), "speaker", 9))
+            using (MediaFrameAssembler assembler = new MediaFrameAssembler(EpochKey(ChannelKey, 1)))
             {
                 byte[][] firstFragments = new byte[5][];
                 byte[][] secondFragments = new byte[5][];
@@ -58,8 +60,8 @@ namespace AnointedAutomation.Voice.Tests
         public void Add_FragmentWithAnotherCount_IsRejectedWithoutThrowing()
         {
             // Arrange
-            using (MediaCipher cipher = new MediaCipher(EpochKey(1), "speaker", 13))
-            using (MediaFrameAssembler assembler = new MediaFrameAssembler(EpochKey(1)))
+            using (MediaCipher cipher = new MediaCipher(EpochKey(ChannelKey, 1), "speaker", 13))
+            using (MediaFrameAssembler assembler = new MediaFrameAssembler(EpochKey(ChannelKey, 1)))
             {
                 byte[] first = Seal(cipher, VoiceProtocol.MediaTrackCamera, 0, 0, 0, 2, new byte[] { 1 });
                 byte[] disagreeing = Seal(cipher, VoiceProtocol.MediaTrackCamera, 0, 0, 3, 4, new byte[] { 4 });
@@ -86,8 +88,8 @@ namespace AnointedAutomation.Voice.Tests
             byte[] first = Enumerable.Range(0, 300).Select(i => (byte)i).ToArray();
             byte[] next = Enumerable.Range(0, 120).Select(i => (byte)(i + 1)).ToArray();
 
-            using (MediaCipher cipher = new MediaCipher(EpochKey(1), "speaker", 7))
-            using (MediaFrameAssembler assembler = new MediaFrameAssembler(EpochKey(1)))
+            using (MediaCipher cipher = new MediaCipher(EpochKey(ChannelKey, 1), "speaker", 7))
+            using (MediaFrameAssembler assembler = new MediaFrameAssembler(EpochKey(ChannelKey, 1)))
             {
                 byte[][] frag0 = new byte[3][];
                 for (ushort i = 0; i < 3; i++)
@@ -119,8 +121,8 @@ namespace AnointedAutomation.Voice.Tests
         public void Add_TamperedFragment_IsRejected()
         {
             // Arrange
-            using (MediaCipher cipher = new MediaCipher(EpochKey(1), "speaker", 11))
-            using (MediaFrameAssembler assembler = new MediaFrameAssembler(EpochKey(1)))
+            using (MediaCipher cipher = new MediaCipher(EpochKey(ChannelKey, 1), "speaker", 11))
+            using (MediaFrameAssembler assembler = new MediaFrameAssembler(EpochKey(ChannelKey, 1)))
             {
                 byte[] sealedFragment = Seal(cipher, VoiceProtocol.MediaTrackCamera, 0, 0, 0, 1, new byte[] { 1, 2, 3 });
                 sealedFragment[sealedFragment.Length - 1] ^= 0x01;
@@ -145,8 +147,8 @@ namespace AnointedAutomation.Voice.Tests
                 plain[i] = (byte)(i % 251);
             }
 
-            using (MediaCipher cipher = new MediaCipher(EpochKey(1), "speaker", 42))
-            using (MediaFrameAssembler assembler = new MediaFrameAssembler(EpochKey(1)))
+            using (MediaCipher cipher = new MediaCipher(EpochKey(ChannelKey, 1), "speaker", 42))
+            using (MediaFrameAssembler assembler = new MediaFrameAssembler(EpochKey(ChannelKey, 1)))
             {
                 byte[][] sealedFragments = new byte[3][];
                 for (ushort i = 0; i < 3; i++)
@@ -173,28 +175,9 @@ namespace AnointedAutomation.Voice.Tests
             }
         }
 
-        private static byte[] EpochKey(uint epoch)
-        {
-            byte[] key = new byte[VoiceKeys.KeyLength];
-            VoiceKeys.DeriveVoiceChannelKey(ChannelKey, "channel-1", epoch, key);
-            return key;
-        }
-
         private static byte[] MediaOut(string sender, byte[] payload)
         {
             return VoiceProtocol.BuildMediaOut(Encoding.ASCII.GetBytes(sender), payload);
-        }
-
-        private static byte[] Payload(byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount, ReadOnlySpan<byte> sealedFragment)
-        {
-            byte[] payload = new byte[VoiceProtocol.MediaHeaderSize + sealedFragment.Length];
-            payload[0] = track;
-            payload[1] = flags;
-            BinaryPrimitives.WriteUInt32BigEndian(payload.AsSpan(2, 4), frameId);
-            BinaryPrimitives.WriteUInt16BigEndian(payload.AsSpan(6, 2), fragmentIndex);
-            BinaryPrimitives.WriteUInt16BigEndian(payload.AsSpan(8, 2), fragmentCount);
-            sealedFragment.CopyTo(payload.AsSpan(VoiceProtocol.MediaHeaderSize));
-            return payload;
         }
 
         private static byte[] Seal(MediaCipher cipher, byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount, ReadOnlySpan<byte> plain)

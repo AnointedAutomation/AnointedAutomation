@@ -6,6 +6,8 @@ using System.Text.Json;
 using AnointedAutomation.Cryptography;
 using Xunit;
 
+using static AnointedAutomation.Testing.ByteFixtures;
+
 namespace AnointedAutomation.Cryptography.Tests
 {
     /// <summary>Proves group channel messages round trip and refuse every alteration, replay and forgery.</summary>
@@ -219,17 +221,6 @@ namespace AnointedAutomation.Cryptography.Tests
         private static byte[] Encrypt(ChannelKeyring keyring, IdentityKeys sender, byte[] content)
         {
             return ChannelCrypto.Encrypt(content, ChannelId, keyring, new SenderIdentity(sender, "user-1", "device-a"));
-        }
-
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
         }
 
         private static ChannelKeyring Keyring(uint epoch, byte[] key)

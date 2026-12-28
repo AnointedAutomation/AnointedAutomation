@@ -6,6 +6,8 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 
+using static AnointedAutomation.Analyzers.SymbolTypes;
+
 namespace AnointedAutomation.Analyzers
 {
     /// <summary>
@@ -245,25 +247,6 @@ namespace AnointedAutomation.Analyzers
             }
 
             context.ReportDiagnostic(Diagnostic.Create(Rule, location, TypeNames.Display(type)));
-        }
-
-        private static ITypeSymbol? TypeOf(ISymbol? symbol)
-        {
-            switch (symbol)
-            {
-                case ILocalSymbol local:
-                    return local.Type;
-                case IFieldSymbol field:
-                    return field.Type;
-                case IPropertySymbol property:
-                    return property.Type;
-                case IParameterSymbol parameter:
-                    return parameter.Type;
-                case IEventSymbol eventSymbol:
-                    return eventSymbol.Type;
-                default:
-                    return null;
-            }
         }
 
         private static ITypeSymbol? TypeOfDesignation(SemanticModel model, VariableDesignationSyntax? designation)

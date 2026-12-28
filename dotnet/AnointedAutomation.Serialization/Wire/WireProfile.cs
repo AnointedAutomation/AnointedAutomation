@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 
+using static AnointedAutomation.Serialization.Wire.WireSegments;
+
 namespace AnointedAutomation.Serialization.Wire
 {
     /// <summary>
@@ -14,7 +16,6 @@ namespace AnointedAutomation.Serialization.Wire
     {
         private const string AllObjects = "**";
         private const string AnyKey = "*";
-        private const string ArrayElement = "[]";
 
         private readonly bool _everyObjectOpaque;
         private readonly IReadOnlyList<string[]> _opaqueSegments;

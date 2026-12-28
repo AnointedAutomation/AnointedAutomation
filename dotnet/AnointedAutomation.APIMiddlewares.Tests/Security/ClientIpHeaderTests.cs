@@ -22,6 +22,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
 
+using static AnointedAutomation.APIMiddlewares.Tests.Security.ForwardingFixtures;
+
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     /// <summary>
@@ -34,7 +36,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
     {
         private const string Client = "71.236.11.10";
         private const string Edge = "89.222.1.7";
-        private const string Header = "X-Real-IP";
 
         private static readonly IpNetworkList Proxies = IpNetworkList.Parse(new string[] { "89.222.0.0/16" });
 
@@ -291,6 +292,15 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         }
 
         [Fact]
+        public void Resolver_HeaderFromPrivateNetworkPeerIsStillBelieved()
+        {
+            DefaultHttpContext context = Make("fd12::1", "198.51.100.20", null);
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+            Assert.NotNull(resolved);
+            Assert.Equal("198.51.100.20", resolved.ToString());
+        }
+
+        [Fact]
         public void Resolver_IgnoresXForwardedForWhenTheHeaderIsSet_EvenFromATrustedProxy()
         {
             DefaultHttpContext context = Make(Edge, Client, "198.51.100.77, " + Edge);
@@ -306,6 +316,30 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
             Assert.NotNull(resolved);
             Assert.Equal(Edge, resolved.ToString());
+        }
+
+        [Fact]
+        public void Resolver_MissingHeaderFromPrivateNetworkPeerUsesThePeerWithoutWarning()
+        {
+            DefaultHttpContext context = Make("fd12:3456::1", null, "198.51.100.77");
+            using (WarningCapture capture = new WarningCapture(context.Request.Path))
+            {
+                IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+                Assert.NotNull(resolved);
+                Assert.Equal("fd12:3456::1", resolved.ToString());
+                Assert.Empty(capture.Seen);
+            }
+        }
+
+        [Fact]
+        public void Resolver_MissingHeaderFromSharedEdgeHopStillWarns()
+        {
+            DefaultHttpContext context = Make("100.64.0.9", null, null);
+            using (WarningCapture capture = new WarningCapture(context.Request.Path))
+            {
+                ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+                Assert.Single(capture.Seen);
+            }
         }
 
         [Fact]

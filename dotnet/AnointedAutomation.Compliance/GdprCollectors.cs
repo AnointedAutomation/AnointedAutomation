@@ -6,13 +6,16 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using static AnointedAutomation.Compliance.EvidenceFindingLimits;
+using static AnointedAutomation.Utility.Text.TextSegments;
+
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
     /// The base of every GDPR control collector: it owns the scan, stamps the catalog title on the result and offers the
     /// little helpers each control repeats.
     /// </summary>
-    internal abstract class GdprCollector : IComplianceCollector
+    internal abstract class GdprCollector : EvidenceCollector
     {
 
         /// <summary>
@@ -31,12 +34,12 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// The stable id of the control, which is also its rule id.
         /// </summary>
-        public abstract string ControlId { get; }
+        public abstract override string ControlId { get; }
 
         /// <summary>
         /// The catalog definition of the control.
         /// </summary>
-        protected GdprControlDefinition Definition
+        protected override GdprControlDefinition Definition
         {
             get
             {
@@ -54,29 +57,6 @@ namespace AnointedAutomation.Compliance
         /// The checkout scan.
         /// </summary>
         protected GdprProjectScan Scan { get; }
-
-        /// <summary>
-        /// Runs the control over the checkout.
-        /// </summary>
-        /// <param name="context">The checkout to inspect.</param>
-        /// <returns>The control result, with its id and catalog title already set.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
-        public ControlResult Collect(CollectorContext context)
-        {
-            if (context == null)
-            {
-                throw new ArgumentNullException(nameof(context));
-            }
-
-            ControlResult result = new ControlResult
-            {
-                ControlId = ControlId,
-                Title = Definition.Title
-            };
-
-            CollectCore(result);
-            return result;
-        }
 
         /// <summary>
         /// Builds a finding at the first file and line that carries a token, or with no location when no file does.
@@ -117,12 +97,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Fills the result the collector was given.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected abstract void CollectCore(ControlResult result);
-
-        /// <summary>
         /// Lists the personal data kinds the scan detected, in scan order.
         /// </summary>
         /// <returns>The field names, or an empty string when none was found.</returns>
@@ -138,86 +112,12 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Builds a finding at a known file and line.
-        /// </summary>
-        /// <param name="filePath">The repository relative path of the file.</param>
-        /// <param name="line">The one based line, or 0 for the whole file.</param>
-        /// <param name="severity">The severity.</param>
-        /// <param name="message">What is wrong.</param>
-        /// <returns>The finding.</returns>
-        protected Finding InFile(string filePath, int line, FindingSeverity severity, string message)
-        {
-            return new Finding
-            {
-                RuleId = ControlId,
-                severity = severity,
-                Message = message,
-                Remediation = Definition.Remediation,
-                FilePath = filePath,
-                line = line
-            };
-        }
-
-        /// <summary>
         /// Marks a control as needing a document or attestation a person must supply.
         /// </summary>
         /// <param name="result">The result to fill.</param>
         protected static void NeedsHuman(ControlResult result)
         {
             result.status = ControlStatus.NeedsHumanEvidence;
-        }
-
-        /// <summary>
-        /// Marks a control as not applying to this checkout and records why.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="reason">Why the control does not apply.</param>
-        protected static void NotApplicable(ControlResult result, string reason)
-        {
-            result.status = ControlStatus.NotApplicable;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "scan",
-                Description = reason,
-                FilePath = null,
-                line = 0
-            });
-        }
-
-        /// <summary>
-        /// Marks a control as passing and records what proves it.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="description">What the evidence shows.</param>
-        protected static void Pass(ControlResult result, string description)
-        {
-            result.status = ControlStatus.Pass;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "scan",
-                Description = description,
-                FilePath = null,
-                line = 0
-            });
-        }
-
-        /// <summary>
-        /// Marks a control as passing and records the file that proves it.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="description">What the evidence shows.</param>
-        /// <param name="filePath">The repository relative path of the file.</param>
-        /// <param name="line">The one based line, or 0 for the whole file.</param>
-        protected static void Pass(ControlResult result, string description, string filePath, int line)
-        {
-            result.status = ControlStatus.Pass;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "source",
-                Description = description,
-                FilePath = filePath,
-                line = line
-            });
         }
 
         /// <summary>
@@ -803,10 +703,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GdprRetentionJobCollector : GdprCollector
     {
-        /// <summary>
-        /// The words that show data is removed.
-        /// </summary>
-        private static readonly string[] DeletionTokens = { "delete", "purge", "erase", "anonymi", "remove" };
 
         /// <summary>
         /// The words that show the removal runs on a schedule.
@@ -833,7 +729,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            ScannedFile? job = FindRetentionJob();
+            ScannedFile? job = FindRetentionJob(Scan.CodeFiles());
             if (job == null)
             {
                 result.status = ControlStatus.Fail;
@@ -864,28 +760,6 @@ namespace AnointedAutomation.Compliance
 
             Pass(result, "A scheduled retention job deletes personal data when its retention period ends.", job.Path, line);
         }
-
-        /// <summary>
-        /// Finds the first source file that deletes personal data by retention.
-        /// </summary>
-        /// <returns>The file, or null when none was found.</returns>
-        private ScannedFile? FindRetentionJob()
-        {
-            foreach (ScannedFile file in Scan.CodeFiles())
-            {
-                if (!file.Contains("retention") && !file.Contains("retain"))
-                {
-                    continue;
-                }
-
-                if (DeletionTokens.Any(token => file.Contains(token)))
-                {
-                    return file;
-                }
-            }
-
-            return null;
-        }
     }
 
     /// <summary>
@@ -893,10 +767,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GdprLogPiiCollector : GdprCollector
     {
-        /// <summary>
-        /// The maximum number of findings one control reports, so a large checkout cannot flood the report.
-        /// </summary>
-        private const int MaxFindings = 25;
 
         /// <summary>
         /// Matches an identifier chain such as <c>user.Email</c>, <c>request?.RemoteIp</c> or <c>ex.GetType().FullName</c>.
@@ -1539,10 +1409,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GdprPrivacyByDefaultCollector : GdprCollector
     {
-        /// <summary>
-        /// The maximum number of findings one control reports.
-        /// </summary>
-        private const int MaxFindings = 25;
 
         /// <summary>
         /// Matches a line that turns something on, so only a line that assigns true is split into the segments of the
@@ -1687,20 +1553,6 @@ namespace AnointedAutomation.Compliance
 
             List<string> segments = SegmentsOf(name);
             return !RemovesTrackingParameters(segments) && HasProcessingDefault(segments);
-        }
-
-        /// <summary>
-        /// Adds the segment being read to the list and starts a new one.
-        /// </summary>
-        /// <param name="segments">The segments read so far.</param>
-        /// <param name="current">The segment being read.</param>
-        private static void Flush(List<string> segments, StringBuilder current)
-        {
-            if (current.Length > 0)
-            {
-                segments.Add(current.ToString());
-                current.Clear();
-            }
         }
 
         /// <summary>Checks a setting name for a privacy switch without an opt-out marker.</summary>

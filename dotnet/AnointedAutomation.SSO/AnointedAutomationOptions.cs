@@ -14,7 +14,7 @@ namespace AnointedAutomation.SSO
     /// <see cref="CallbackPath"/> are required and have no defaults; <see cref="Validate"/> throws when one is
     /// missing so a misconfigured app fails at startup.
     /// </summary>
-    public class AnointedAutomationOptions
+    public partial class AnointedAutomationOptions
     {
         /// <summary>
         /// Extra scopes on top of <c>openid</c> (and <c>email</c>), such as <c>profile</c> or <c>offline_access</c>.
@@ -66,22 +66,6 @@ namespace AnointedAutomation.SSO
         /// <summary>Store the tokens in the authentication properties. Default false; turn it on only if you call userinfo or refresh later.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public bool SaveTokens { get; set; }
-
-        /// <summary>The scopes that will be requested, in order and without duplicates.</summary>
-        /// <returns>openid, then email when requested, then the additional scopes.</returns>
-        public IReadOnlyList<string> GetScopes()
-        {
-            List<string> scopes = new List<string> { AnointedAutomationDefaults.OpenIdScope };
-            if (RequestEmail)
-            {
-                scopes.Add(AnointedAutomationDefaults.EmailScope);
-            }
-            foreach (string scope in AdditionalScopes.Where(candidate => !scopes.Contains(candidate, StringComparer.Ordinal)))
-            {
-                scopes.Add(scope);
-            }
-            return scopes;
-        }
 
         /// <summary>
         /// Throws <see cref="InvalidOperationException"/> naming the first missing or invalid setting.

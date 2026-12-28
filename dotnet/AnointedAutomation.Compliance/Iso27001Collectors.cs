@@ -7,6 +7,8 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using static AnointedAutomation.Compliance.AuditFindingLimits;
+
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
@@ -749,10 +751,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class IsoSecureAuthenticationCollector : SharedCollector
     {
-        /// <summary>
-        /// The maximum number of findings one control reports.
-        /// </summary>
-        private const int MaxFindings = 20;
 
         /// <summary>
         /// Creates the collector.
@@ -866,10 +864,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class IsoConfigurationManagementCollector : SharedCollector
     {
-        /// <summary>
-        /// The maximum number of findings one control reports.
-        /// </summary>
-        private const int MaxFindings = 20;
 
         /// <summary>
         /// Creates the collector.
@@ -977,10 +971,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class IsoDataLeakagePreventionCollector : SharedCollector
     {
-        /// <summary>
-        /// The maximum number of findings one control reports.
-        /// </summary>
-        private const int MaxFindings = 20;
 
         /// <summary>
         /// Creates the collector.
@@ -1212,10 +1202,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class IsoSecureCodingCollector : SharedCollector
     {
-        /// <summary>
-        /// The maximum number of findings one control reports.
-        /// </summary>
-        private const int MaxFindings = 20;
 
         /// <summary>
         /// Creates the collector.

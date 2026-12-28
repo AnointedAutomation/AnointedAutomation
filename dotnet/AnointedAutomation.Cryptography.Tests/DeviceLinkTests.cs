@@ -8,6 +8,8 @@ using System.Text.Json;
 using AnointedAutomation.Cryptography;
 using Xunit;
 
+using static AnointedAutomation.Testing.ByteFixtures;
+
 namespace AnointedAutomation.Cryptography.Tests
 {
     /// <summary>Proves device link requests, URIs, sealed grants and the approval code behave and refuse every bad input.</summary>
@@ -204,17 +206,6 @@ namespace AnointedAutomation.Cryptography.Tests
 
             // Assert
             Assert.Equal(0, accepted);
-        }
-
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
         }
 
         private static string UriOf(byte[] payload)

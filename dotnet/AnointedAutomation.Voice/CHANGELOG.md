@@ -1,5 +1,19 @@
 # Changelog: AnointedAutomation.Voice
 
+## 1.2.0 (unreleased)
+
+Restore saved chat reports. Additive.
+
+- `ChatReport.Restore(id, reporterUserId, origin, commitment, stamp, frankingKey, message, createdUtc, state)` and the short form `ChatReport.Restore(id, content, createdUtc, state)`: an `IChatStore` outside the package rebuilds a saved report with its id, creation time and state. Lengths are checked (message id 16, commitment, stamp and franking key 32 bytes), the id must not be blank, `createdUtc` must have offset zero and `state` must be defined. Arrays are copied. The setters stay internal.
+- `ChatReportSummary(ChatReport)` is now public, so such a store can answer `ListReportsAsync`.
+
+## 1.1.0 (unreleased)
+
+Chat client. Additive.
+
+- `ChatClient`: connects to `ChatRelayServer` over TLS and sends Hello, PublishBundle, FetchBundle, Send, Ack, Ping and Report, with the `MessageDelivered` and `Disconnected` events. Every call takes a `CancellationToken` and has a timeout; a lost connection ends every waiting call with `ChatClientException` and raises `Disconnected` once. No automatic reconnect. The certificate check is passed in and never skipped.
+- New public types: `ChatClientException`, `ChatDeliveredEventArgs`, `ChatDisconnectedEventArgs`, `ChatFetchResult`. `ChatCodec` stays internal.
+
 ## 1.0.0 (unreleased)
 
 Breaking API changes require recompilation. The serialized fields and chat frame layout are unchanged.
@@ -8,6 +22,12 @@ Breaking API changes require recompilation. The serialized fields and chat frame
 - In `ChatDeviceBundle`, replace the three consecutive signed prekey arguments with `new ChatSignedPrekey(signedPrekeyId, signedPrekey, signedPrekeySignature)`.
 - In `ChatReport`, keep the reporter first and pass `new ChatMessageOrigin(senderUserId, senderDeviceId, messageId, serverTimeMs)` next. Keep the remaining four arguments in order.
 - Both input structs hold references until the receiving constructor copies the byte arrays. Construct them at the call site.
+
+Chat sign-in with Anointed Automation accounts. Additive.
+
+- `ChatDeviceTokens`: `NewDeviceId()` (22 character base64url id from 16 random bytes), `IsValidDeviceId` and `IssueRelayToken`, a 300 second relay token for one account subject and one device id.
+- `ChatRelayServer.DisconnectAccount(accountSubject)`: closes every connection of one account with `Invalidated` and returns how many it closed; stored data is kept.
+- `docs/CHAT_SIGN_IN.md`: the sign-in sequence from OpenID Connect to the first relay frame.
 
 End-to-end encrypted call media: audio, video and screen share now travel as ciphertext, and the relay forwards video and screen share as opaque, fragmented media frames. Media keys are derived from the voice channel key, so the relay cannot hear or see a call.
 

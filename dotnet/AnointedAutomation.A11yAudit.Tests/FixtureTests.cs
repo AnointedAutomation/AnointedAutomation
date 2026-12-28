@@ -10,6 +10,8 @@ using System.Text.Json;
 using AnointedAutomation.A11yAudit;
 using Xunit;
 
+using static AnointedAutomation.A11yAudit.Tests.FixturePaths;
+
 namespace AnointedAutomation.A11yAudit.Tests
 {
     /// <summary>
@@ -503,21 +505,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
 
             return table.ToString().TrimEnd('\n');
-        }
-
-        /// <summary>Finds the repository root from the path of this source file.</summary>
-        /// <param name="sourceFile">The path the compiler recorded for this file.</param>
-        /// <returns>The repository root.</returns>
-        /// <exception cref="InvalidOperationException">The source path has no directory.</exception>
-        private static string RepositoryRoot([CallerFilePath] string sourceFile = "")
-        {
-            string? directory = Path.GetDirectoryName(sourceFile);
-            if (directory == null)
-            {
-                throw new InvalidOperationException("The test source file has no directory, so the repository root cannot be found.");
-            }
-
-            return Path.GetFullPath(Path.Combine(directory, "..", ".."));
         }
 
         /// <summary>Reads the rule ids of a coverage row.</summary>

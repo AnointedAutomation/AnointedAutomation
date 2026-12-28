@@ -221,6 +221,21 @@ export declare function safeReturnTo(
 export declare function parseCookieHeader(header: string | null | undefined): Record<string, string>;
 export declare function serializeCookie(name: string, value: string, options: CookieOptions): string;
 
+/**
+ * Validate the `startUrl` option. Fail fast: there is no default start route.
+ * @throws {Error} when `startUrl` is not a non-empty string
+ */
+export declare function requireStartUrl(startUrl: unknown): string;
+
+/**
+ * Build the URL of the start route with `?returnTo=<target>` when a target is given.
+ * Keeps existing query parameters and any hash. A relative `startUrl` stays relative.
+ * @param startUrl Path or absolute URL of the server's start route.
+ * @param [returnTo] Where to land after sign-in. Omit for none.
+ * @param [returnToParam] Query parameter the server reads. Must match the server's `returnToParam`. Default `returnTo`.
+ */
+export declare function buildStartUrl(startUrl: string, returnTo?: string | null, returnToParam?: string): string;
+
 export interface WebHandlerOptions {
   /**
    * Required by `callback` only (it throws a `config` error without one). Create YOUR session from
@@ -245,6 +260,12 @@ export interface WebHandlers {
 
 /** Request -> Response handlers for Next.js App Router, Base44 / Deno, Cloudflare Workers, Bun, Hono. */
 export declare function createWebHandlers(client: AnointedClient, options?: WebHandlerOptions): WebHandlers;
+
+/** Validate that a value is an Anointed client (fail fast). Throws an `AnointedSsoError` with code `config` when it is not. */
+export declare function validateAnointedClient(client: unknown): void;
+
+/** Build a 302 redirect `Response`, resolving `target` against `request.url`. Appends any `setCookies`. */
+export declare function redirectTo(request: Request, target: string, setCookies?: string[]): Response;
 
 /** Minimal shapes of the node:http / Express request and response the Express adapter uses. */
 export interface NodeRequestLike {

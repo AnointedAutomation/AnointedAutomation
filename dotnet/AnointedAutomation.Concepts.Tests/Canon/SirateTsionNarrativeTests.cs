@@ -58,8 +58,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Order commands that heretics and false teachers who corrupt the doctrine of the
             // apostles be rejected. (Sirate Tsion, against false teaching and heresy)
             // Deceit and rebellion against the truth, sowing division in the Church.
-            OracleHarness.Sin(OracleHarness.Witness("false teachers corrupt the apostolic doctrine and lead the flock astray",
-                new Deceit(), new FalseWitness(), new Rebellion(), new SowingDiscord(), new Blasphemy()));
+            ClergyAssertions.CondemnFalseTeaching();
         }
 
         [Fact]
@@ -125,8 +124,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Order forbids the clergy from drunkenness, fornication, and filthy living, and
             // commands the deposing of such. (Sirate Tsion, on the discipline of the clergy)
             // Debauchery defiling the holy office: drunkenness, immorality, and impurity.
-            OracleHarness.Sin(OracleHarness.Witness("a clergyman given to drunkenness and fornication defiles his office",
-                new Drunkenness(), new SexualImmorality(), new Debauchery(), new Impurity(), new Defilement()));
+            ClergyAssertions.CondemnImmorality();
         }
 
         [Fact]

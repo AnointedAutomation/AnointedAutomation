@@ -43,4 +43,7 @@
     <ProjectReference Include="..\AnointedAutomation.Analyzers.CodeFixes\AnointedAutomation.Analyzers.CodeFixes.csproj" Aliases="CodeFixes" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\AnointedAutomation.Analyzers\AnalyzerPropertyKeys.cs" Link="Analyzers\AnalyzerPropertyKeys.cs" />
+  </ItemGroup>
 </Project>

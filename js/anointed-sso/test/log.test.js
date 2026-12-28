@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { logError, logWarning, markReported, resetLogger, setLogger, wasReported, withoutMessage } from "../src/log.js";
+import { assertMarkReportedContract } from "./mark-reported-test-helpers.js";
 
 /** Proves the sink receives the level, id, message and cause of a warning and of an error. */
 test("setLogger_routesWarningAndError", () => {
@@ -43,10 +44,5 @@ test("withoutMessage_keepsTheTypeAndDropsTheMessage", () => {
 
 /** Proves only objects can be marked, and an unmarked error reads as not yet logged. */
 test("markReported_marksObjectsOnly", () => {
-  const error = new Error("x");
-  assert.equal(wasReported(error), false);
-  assert.equal(markReported(error), error);
-  assert.equal(wasReported(error), true);
-  assert.equal(markReported("text"), "text");
-  assert.equal(wasReported("text"), false);
+  assertMarkReportedContract({ assert, markReported, wasReported });
 });

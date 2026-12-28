@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
+using static AnointedAutomation.AiUseGuard.Detectors.DetectionOrdering;
+
 namespace AnointedAutomation.AiUseGuard.Detectors
 {
     /// <summary>
@@ -123,24 +125,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 match.Length,
                 value,
                 confidence));
-        }
-
-        /// <summary>Orders two matches by start, then by length from longest to shortest.</summary>
-        /// <param name="left">The first match.</param>
-        /// <param name="right">The second match.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(Detection left, Detection right)
-        {
-            if (left.start != right.start)
-            {
-                return left.start.CompareTo(right.start);
-            }
-            if (left.length != right.length)
-            {
-                return right.length.CompareTo(left.length);
-            }
-
-            return string.CompareOrdinal(left.DetectorId, right.DetectorId);
         }
 
         /// <summary>Tells whether a cue ends within 32 characters before a match.</summary>

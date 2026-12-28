@@ -13,12 +13,12 @@ export interface AnointedRouteHandlerOptions {
   client: AnointedClient;
   /** Create YOUR session from `result.user.sub` and return a Response (see `redirectTo`). */
   onSignedIn: (result: CallbackResult, request: Request, context: OnSignedInContext) => Response | Promise<Response>;
+  /** Query parameter `start` reads the return target from. Default "returnTo". */
+  returnToParam?: string;
   /** Default: a plain 400. Branch on `error.code`; never echo `error.message` to users. */
   onError?: (error: unknown, request: Request) => Response | Promise<Response>;
   /** Needed for `backchannelLogout`. End every session for `logout.sub` / `logout.sid`. */
   onLogout?: (logout: LogoutNotice, request: Request) => void | Promise<void>;
-  /** Query parameter `start` reads the return target from. Default "returnTo". */
-  returnToParam?: string;
 }
 
 export interface AnointedRouteHandlers {

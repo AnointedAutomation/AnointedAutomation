@@ -11,6 +11,8 @@ using AnointedAutomation.SEO;
 using AnointedAutomation.SEO.Sitemaps;
 using Xunit;
 
+using static AnointedAutomation.SEO.Tests.FeedAssertions;
+
 namespace AnointedAutomation.SEO.Tests
 {
     /// <summary>Covers the sitemap builder of issue #692.</summary>
@@ -460,27 +462,6 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "sitemap.priority.range", StringComparison.Ordinal));
             Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "sitemap.video.source", StringComparison.Ordinal));
             Assert.Throws<InvalidOperationException>(() => builder.Build());
-        }
-
-        private static int CountOccurrences(string text, string value)
-        {
-            int count = 0;
-            int index = 0;
-            while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
-            {
-                count++;
-                index += value.Length;
-            }
-            return count;
-        }
-
-        private static string Unzip(byte[] bytes)
-        {
-            using (GZipStream gzip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress))
-            using (StreamReader reader = new StreamReader(gzip, Encoding.UTF8))
-            {
-                return reader.ReadToEnd();
-            }
         }
 
         /// <summary>Validates a document and returns every error and warning, so an unvalidated element also fails.</summary>

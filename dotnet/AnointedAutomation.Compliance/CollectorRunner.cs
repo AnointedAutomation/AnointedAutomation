@@ -25,6 +25,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="collectors">The collectors to run, in order.</param>
         /// <returns>The validated run. A collector that throws becomes a Fail control with a <c>COLLECTOR-FAILED</c> finding instead of stopping the run.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="toolVersion"/>, <paramref name="context"/>, <paramref name="collectors"/> or one of its entries is null.</exception>
+        /// <exception cref="OperationCanceledException">The context's token was canceled; no partial run is returned.</exception>
         /// <exception cref="ArgumentException">A collector has no <see cref="IComplianceCollector.ControlId"/>; the message names its index.</exception>
         public static ComplianceRun Run(ComplianceFramework framework, string toolVersion, CollectorContext context, IReadOnlyList<IComplianceCollector> collectors)
         {
@@ -67,6 +68,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (IComplianceCollector collector in collectors)
             {
+                context.CancellationToken.ThrowIfCancellationRequested();
                 run.Controls.Add(CollectOne(collector, context));
             }
 
@@ -97,7 +99,7 @@ namespace AnointedAutomation.Compliance
 
                 return result;
             }
-            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex) && !typeof(OperationCanceledException).IsAssignableFrom(ex.GetType()))
             {
                 LogMessage.Error($"CollectorRunner: collector {collector.ControlId} threw and was recorded as failed.", ex);
 
@@ -108,11 +110,14 @@ namespace AnointedAutomation.Compliance
                     status = ControlStatus.Fail
                 };
 
+                // The remediation and path never carry the exception's own message, which can hold rooted paths; the
+                // AuditRunner contract shows only these fields to a caller.
                 failed.Findings.Add(new Finding
                 {
                     RuleId = CollectorFailedRuleId,
                     Message = ex.Message,
-                    FilePath = string.Empty,
+                    Remediation = AuditRunner.DescribeFailure(ex),
+                    FilePath = AuditRunner.FailurePath(ex),
                     line = 0,
                     severity = FindingSeverity.Critical
                 });

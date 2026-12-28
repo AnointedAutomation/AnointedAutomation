@@ -17,14 +17,14 @@ Open-source .NET / NuGet libraries by Anointed Automation Corporation, stewarded
 
 ## Packages
 
-### AnointedAutomation.Algorithms 1.1.6
+### AnointedAutomation.Algorithms 1.1.7
 
 Encode QR codes in pure C# with no native or third party dependency. Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, exp decay, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.
 
 - Depends on: NuGet none; AnointedAutomation none
-- Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Timing`
-- Key types: `QrEncoder`, `QrMatrix`, `QrErrorCorrectionLevel`, `CircularArithmetic`, `InterpolationMath`, `RangeMath`, `BinaryMath`, `AngleConversion`, `SrgbColor`, `AlgorithmCatalog`, `AlgorithmInfo`, `AlgorithmAttribute`, `TopologicalSort`, `StableBucket`, `Backoff`
-- Notes: QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. Backoff.CappedExponentialTicks(baseTicks, maxTicks, attempt) doubles the delay for each attempt and returns maxTicks as soon as another doubling would pass maxTicks, so a huge attempt number never overflows; its catalog name is capped-exponential-backoff. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name.
+- Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Timing`, `AnointedAutomation.Algorithms.Sequences`, `AnointedAutomation.Algorithms.Verification`
+- Key types: `QrEncoder`, `QrMatrix`, `QrErrorCorrectionLevel`, `CircularArithmetic`, `InterpolationMath`, `RangeMath`, `BinaryMath`, `AngleConversion`, `SrgbColor`, `AlgorithmCatalog`, `AlgorithmInfo`, `AlgorithmAttribute`, `TopologicalSort`, `StableBucket`, `Backoff`, `SequenceDiff`, `SequenceEdit`, `SequenceEditKind`, `FindThenRefute`, `Finding`, `IRefuter`, `RefutationResult`, `RefutationVerdict`, `StatisticalTest`, `VerifiedFinding`, `FindThenRefuteResult`
+- Notes: QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. Backoff.CappedExponentialTicks(baseTicks, maxTicks, attempt) doubles the delay for each attempt and returns maxTicks as soon as another doubling would pass maxTicks, so a huge attempt number never overflows; its catalog name is capped-exponential-backoff. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name. SequenceDiff provides the Myers sequence comparison. FindThenRefute.RunAsync(findings, refuter, maxConcurrency, maxAuxiliaryRescues, onRefuterError, token) runs an independent IRefuter on each Finding (RefutedIf required, prediction locks at start, auxiliaries apart from the core claim, Benjamini-Hochberg for statistical findings) and splits them into Survivors, Refuted, Weakened and Untestable; act only on Survivors. It is in the catalog as find-then-refute with inProcessOnly set, so anointed-algo does not offer it.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Algorithms (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Algorithms/README.md)
 
 ```bash
@@ -40,7 +40,7 @@ int size = matrix.Size;
 ```
 
 
-### AnointedAutomation.Algorithms.Cli 1.0.1
+### AnointedAutomation.Algorithms.Cli 1.0.2
 
 Run any algorithm of the AnointedAutomation.Algorithms catalog from a shell and print an exact, machine-readable result.
 
@@ -78,14 +78,14 @@ Quantity speed = new Quantity(100.0, Units.Meter) / new Quantity(10.0, Units.Sec
 ```
 
 
-### AnointedAutomation.Firecrawl 1.0.1
+### AnointedAutomation.Firecrawl 1.1.0
 
-Typed Firecrawl v2 client for deterministic product extraction and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries.
+Typed Firecrawl v2 client for deterministic product extraction, web search with optional markdown and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.Firecrawl`
-- Key types: `FirecrawlClient`, `FirecrawlProductResult`, `FirecrawlVariant`, `FirecrawlPrice`, `FirecrawlSale`, `FirecrawlAvailability`, `FirecrawlCreditUsage`, `FirecrawlException`, `FirecrawlFailure`
-- Notes: `FirecrawlClient(http, apiKey, requestTimeout)` requires a nonblank key and a positive timeout (default 60 seconds) and owns no `HttpClient`; caller cancellation propagates as `OperationCanceledException`, while a per-request timeout throws `FirecrawlException` with `kind == FirecrawlFailure.Transient` and the cancellation exception as `InnerException`. `GetCreditUsageAsync` reads `remainingCredits`, optional `planCredits`, `billingPeriodStart` and `billingPeriodEnd`. `ScrapeProductAsync` only accepts a public HTTPS URL (rejects other schemes, loopback and user info), posts `formats: ["product"]` with Bearer auth, and requires `success == true`, `metadata.creditsUsed`, an object `product`, an array `product.variants`, and a string `product.title`; missing required data throws `FirecrawlException` with `FirecrawlFailure.Permanent` instead of a fallback default. HTTP 402 is `PaymentRequired`, 429 is `RateLimited`, 5xx, network errors and timeouts are `Transient`, and other non-success statuses, invalid JSON and invalid responses are `Permanent`; `retryAfter` carries the Retry-After delta or date. The client never retries automatically and the exception message includes no response body or API key. `FirecrawlAvailability.inStock` is nullable because unknown stock is not sold out.
+- Key types: `FirecrawlClient`, `FirecrawlSearchResult`, `FirecrawlProductResult`, `FirecrawlVariant`, `FirecrawlPrice`, `FirecrawlSale`, `FirecrawlAvailability`, `FirecrawlCreditUsage`, `FirecrawlException`, `FirecrawlFailure`
+- Notes: `FirecrawlClient(http, apiKey, requestTimeout)` requires a nonblank key and a positive timeout (default 60 seconds) and owns no `HttpClient`; caller cancellation propagates as `OperationCanceledException`, while a per-request timeout throws `FirecrawlException` with `kind == FirecrawlFailure.Transient` and the cancellation exception as `InnerException`. `GetCreditUsageAsync` reads `remainingCredits`, optional `planCredits`, `billingPeriodStart` and `billingPeriodEnd`. `ScrapeProductAsync` only accepts a public HTTPS URL (rejects other schemes, loopback and user info), posts `formats: ["product"]` with Bearer auth, and requires `success == true`, `metadata.creditsUsed`, an object `product`, an array `product.variants`, and a string `product.title`; missing required data throws `FirecrawlException` with `FirecrawlFailure.Permanent` instead of a fallback default. HTTP 402 is `PaymentRequired`, 429 is `RateLimited`, 5xx, network errors and timeouts are `Transient`, and other non-success statuses, invalid JSON and invalid responses are `Permanent`; `retryAfter` carries the Retry-After delta or date. The client never retries automatically and the exception message includes no response body or API key. `FirecrawlAvailability.inStock` is nullable because unknown stock is not sold out. `SearchAsync(query, limit, scrapeMarkdown, ct)` posts to `/v2/search` (query 1 to 500 characters, limit 1 to 20, markdown scrapeOptions only when asked) and maps `data.web[]` in order, skipping results without `url`.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Firecrawl (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Firecrawl/README.md)
 
 ```bash
@@ -103,6 +103,45 @@ FirecrawlCreditUsage usage = await client.GetCreditUsageAsync();
 FirecrawlProductResult product = await client.ScrapeProductAsync("https://example.org/product/1");
 ```
 
+
+### AnointedAutomation.OpenData 1.0.0
+
+Generic Socrata (SODA) open-data client: tie-safe keyset paging on (watermark field, :id), optional X-App-Token, per-request timeout, no retries and no logging.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.OpenData.Socrata`
+- Key types: `SocrataClient`, `SocrataQuery`, `SocrataPage`, `SocrataException`, `SocrataRateLimitedException`
+- Notes: SocrataClient(http, appToken, requestTimeout) rejects a blank token; SocrataClient(http, requestTimeout) sends no token; both need a positive timeout and owns no HttpClient. GetPageAsync validates the SocrataQuery (https domain, four-by-four dataset id, ^[a-z_][a-z0-9_]*$ field, limit 1..50000, watermark value and row id both set or both null) and resumes with (f > 'v') OR (f = 'v' AND :id > 'r') ordered by f ASC, :id ASC; values are SoQL literals with ' doubled. SocrataPage carries cloned rows plus LastWatermarkValue and LastRowId (null on an empty page). GetWhereAsync does one filtered read. HTTP 429 throws SocrataRateLimitedException (RetryAfterSeconds, null when absent); other non-success statuses or a non-array body throw SocrataException (StatusCode, first 500 body characters); the request timeout throws TimeoutException; caller cancellation throws OperationCanceledException.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.OpenData (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.OpenData/README.md)
+
+```bash
+dotnet add package AnointedAutomation.OpenData
+```
+
+
+### AnointedAutomation.Diffing 1.0.0
+
+Structured differences for text, JSON and plain .NET objects: line changes with positions, JSON Pointer paths that distinguish a missing key from null, ordered or keyed arrays, and cycle-safe object comparison. Pure, synchronous, in-memory, with no third-party dependencies. Bounded Myers diff for text and sequences, with an ArgumentException when the edit bound is exceeded.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Algorithms
+- Namespaces: `AnointedAutomation.Diffing`
+- Key types: `TextDiffer`, `NewlineMode`, `LineChange`, `JsonDiffer`, `JsonDiffOptions`, `JsonChange`, `ObjectDiffer`, `ChangeKind`
+- Notes: `TextDiffer.Diff(before, after, mode, maxEdits)` reports added and removed lines with 1-based line numbers, and `NewlineMode.Normalize` treats `\r\n` and `\r` as `\n` while `Exact` splits on `\n` only. `JsonDiffer.Diff(before, after, options)` reports changes by RFC 6901 JSON Pointer path, distinguishes a missing key from a null value, compares objects by property name, compares arrays by index or by a key property configured with `JsonDiffOptions`, and compares numbers as decimals. `ObjectDiffer.Diff(before, after, options, maxDepth)` compares .NET objects through cycle-safe JSON serialization. Caller programming errors throw `ArgumentNullException` or `ArgumentException`; problems in caller data are returned as findings, never thrown.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Diffing (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Diffing/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Diffing
+```
+
+```csharp
+using System.Collections.Generic;
+using System.Text.Json.Nodes;
+using AnointedAutomation.Diffing;
+
+JsonNode? before = JsonNode.Parse("{\"a\":1,\"b\":2}");
+JsonNode? after = JsonNode.Parse("{\"a\":1,\"b\":3}");
+IReadOnlyList<JsonChange> changes = JsonDiffer.Diff(before, after, new JsonDiffOptions(new Dictionary<string, string>(StringComparer.Ordinal)));
+```
 
 ### AnointedAutomation.Matching 1.0.0
 
@@ -152,7 +191,7 @@ TopologicalSortResult<string> sorted = TopologicalSort.Sort(graph);
 ```
 
 
-### AnointedAutomation.Pipelines 1.0.1
+### AnointedAutomation.Pipelines 1.0.2
 
 Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.
 
@@ -216,7 +255,7 @@ RuleDecision decision = result.Decision; // True
 ```
 
 
-### AnointedAutomation.AiUseGuard 2.0.0
+### AnointedAutomation.AiUseGuard 2.0.1
 
 Pass PolicyIdentity to PolicyOptions and PolicyIntroduction to PolicyText. Use named properties and recompile callers.
 
@@ -250,18 +289,18 @@ await auditor.RecordAsync(result, prompt, "call-1", CancellationToken.None);
 // result.MaskedText: "Mail [REDACTED:email]."
 ```
 
-### AnointedAutomation.SEO 1.4.0
+### AnointedAutomation.SEO 1.4.1
 
-Agent and search readiness for .NET with one runtime dependency, AnointedAutomation.Logging. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
+Agent and search readiness for .NET with AnointedAutomation.Logging and AnointedAutomation.Utility. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.SEO` (results), `.Sitemaps`, `.IndexNow`, `.JsonLd`, `.Meta`, `.Redirects`, `.Llms`, `.Robots`, `.Markdown`, `.Feeds`, `.Audit`, `.Crawling`, `.WellKnown`
 - Key types: `SeoReport`, `SeoFinding`, `SecurityTxtBuilder`, `SecurityTxt`, `ChangePasswordRedirect`, `ApiCatalogBuilder`, `ApiCatalog`, `WellKnownPaths`, `SitemapBuilder`, `SitemapAgentResources`, `SitemapSet`, `SitemapIndex`, `IndexNowClient`, `IndexNowEngineResult`, `IndexNowKey`, `JsonLdProduct`, `MetaChecker`, `RedirectTable`, `CanonicalUrl`, `LlmsTxtBuilder`, `RobotsPolicyBuilder`, `MarkdownNegotiation`, `AcpFeedBuilder`, `MerchantFeedBuilder`, `FeedTarget`, `SeoAudit`, `PageAuditOptions`, `PageSource`, `SitePageAuditResult`, `PageAuditEntry`, `PageAuditSummary`, `RepositoryAudit`, `RepositoryAuditResult`, `RepositoryAuditOptions`, `PublicEndpoint`, `RepositoryResource`, `GuardedFetcher`, `GuardedFetchOptions`, `FetchAnswer`, `SitemapUrlReader`, `CrawlPlanner`, `CrawlPlan`
 - Key members: `AuditResource.Failure` (why a request failed or was refused), `SeoAuditOptions.MaxSitemapBytes` (sitemap read cap, default the 50 MB protocol limit; a file over its cap is reported as `audit.file.over_cap`, not validated), `SitemapBuilder.ProtocolMaxUrls` (50,000), `SitemapBuilder.ProtocolMaxBytes` (52,428,800), `CrawlPlanner.HardPageCeiling` (500)
-- Notes: since 1.4.0 the `WellKnown` namespace builds and checks the `/.well-known` discovery files: `SecurityTxtBuilder` / `SecurityTxt` (RFC 9116, LF output with a trailing LF, `Validate(text, now)` reporting `wellknown.security.*`), `ChangePasswordRedirect` (W3C, provisional in IANA, 302, 303 or 307 only) and `ApiCatalogBuilder` / `ApiCatalog` (RFC 9727 linkset, compact JSON, `wellknown.api-catalog.*`), with `WellKnownPaths` holding the three paths and their content types; the same API and finding codes exist in @anointedautomation/anointed-seo, held equal by a golden parity test. Since 1.1.0 the live audit checks every sitemap URL and canonical target for status, redirects and redirect or canonical loops (`audit.sitemap-url.*`, `audit.canonical.*`, `audit.redirect-canonical-loop`, `audit.links.capped`), tuned with `SeoAuditOptions.MaxUrls`, `Concurrency` and `CheckLinks`. Since 1.3.0 the audit's fetch and crawl planning are public in `AnointedAutomation.SEO.Crawling`: `GuardedFetcher` (byte cap with a truncation flag, redirect cap, timeout, User-Agent, host guard on every hop with `allowPrivateHosts` off by default, a per-run cache, `GetManyAsync` with 1 to 16 in flight in input order), `FetchAnswer`, `SitemapUrlReader.ReadUrls` and `CrawlPlanner.Plan` (same origin, each URL once, input order, `HardPageCeiling` 500). Since 1.2.0 `SeoAudit.CheckPagesAsync` audits the sitemap's pages or an explicit list (`PageAuditOptions`: `Source`, `Urls`, `MaxPages` 25, `Concurrency` 4) and returns `SitePageAuditResult` with per-page entries and a summary; a page on another host is `audit.page.foreign-host`, a redirect is `audit.page.redirected`, a non-200 page is `audit.page.unreachable` and the page cap adds `audit.pages.capped`. Errors cost 25 points, warnings 8 and info 1, floored at 0. The sitemap builder adds every enabled agent resource automatically (llms.txt, llms-full.txt, llms.json, Markdown page versions, product feeds, MCP/API docs), enforces the news extension's 1,000-URL and 48-hour limits, and a core document validates against the sitemaps.org 0.9 XSD; `BuildSite` builds the sitemap index automatically when the set splits. IndexNow submits to api.indexnow.org, Bing and Yandex in one call (`IndexNowEngineResult` per engine) and `UseIndexNowKey` serves the key file. `MetaChecker.CheckUrlAsync` reports the HTTP status and `X-Robots-Tag`; `RedirectTable.Validate` checks the whole table for loops and long chains. `RepositoryAudit.Check` audits a local repository with no network: it maps page and API routes from Next.js App and Pages Router, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions, checks robots.txt, sitemap.xml (including a local sitemap index), llms files, product feeds and static HTML meta/JSON-LD, and reports routes missing from the sitemap. Product feeds use `FeedTarget`: `AcpFeedBuilder` renders OpenAI's flat ChatGPT upload schema (JSONL or TSV, one row per variant) and `MerchantFeedBuilder` renders Google Merchant RSS 2.0; `AcpFeedBuilder` is not the nested ACP `Product` resource. Web Bot Auth lives in `AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth` and plugs into its `ICrawlerVerifier`; .NET has no Ed25519, so EdDSA needs a host supplied `IWebBotAuthSignatureVerifier` (ECDSA P-256/P-384 and RSA verify in the box). robots.txt default (owner decision on #698): `RobotsPolicyBuilder.SearchEnginesOnly()` allows only search engines (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider) and disallows every AI crawler, training and AI search alike (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, Meta-ExternalAgent, OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User, Claude-User, Perplexity-User), adds User-agent: * Disallow: / and Content-Signal: search=yes, ai-input=no, ai-train=no; PointAgentsTo(url) adds a comment sending AI agents to the API or MCP server. BlockTrainingBots, AllowSearchAndCitationBots and NoteUserTriggeredFetchers are opt-in only. CrawlerBots (SearchEngines, Ai, Training, Search, UserFetchers) is built from the one crawler catalog shared with AnointedAutomation.APIMiddlewares (dotnet/Shared/CrawlerCatalog.cs, a linked source file), whose search engines are BotDefenseOptions.DefaultGoodCrawlers().
+- Notes: since 1.4.0 the `WellKnown` namespace builds and checks the `/.well-known` discovery files: `SecurityTxtBuilder` / `SecurityTxt` (RFC 9116, LF output with a trailing LF, `Validate(text, now)` reporting `wellknown.security.*`), `ChangePasswordRedirect` (W3C, provisional in IANA, 302, 303 or 307 only) and `ApiCatalogBuilder` / `ApiCatalog` (RFC 9727 linkset, compact JSON, `wellknown.api-catalog.*`), with `WellKnownPaths` holding the three paths and their content types; the same API and finding codes exist in @anointedautomation/anointed-seo, held equal by a golden parity test. Since 1.1.0 the live audit checks every sitemap URL and canonical target for status, redirects and redirect or canonical loops (`audit.sitemap-url.*`, `audit.canonical.*`, `audit.redirect-canonical-loop`, `audit.links.capped`), tuned with `SeoAuditOptions.MaxUrls`, `Concurrency` and `CheckLinks`. Since 1.3.0 the audit's fetch and crawl planning are public in `AnointedAutomation.SEO.Crawling`: `GuardedFetcher` (byte cap with a truncation flag, redirect cap, timeout, User-Agent, host guard on every hop with `allowPrivateHosts` off by default, a per-run cache, `GetManyAsync` with 1 to 16 in flight in input order), `FetchAnswer`, `SitemapUrlReader.ReadUrls` and `CrawlPlanner.Plan` (same origin, each URL once, input order, `HardPageCeiling` 500). Since 1.2.0 `SeoAudit.CheckPagesAsync` audits the sitemap's pages or an explicit list (`PageAuditOptions`: `Source`, `Urls`, `MaxPages` 25, `Concurrency` 4) and returns `SitePageAuditResult` with per-page entries and a summary; a page on another host is `audit.page.foreign-host`, a redirect is `audit.page.redirected`, a non-200 page is `audit.page.unreachable` and the page cap adds `audit.pages.capped`. Errors cost 25 points, warnings 8 and info 1, floored at 0. The sitemap builder adds every enabled agent resource automatically (llms.txt, llms-full.txt, llms.json, Markdown page versions, product feeds, MCP/API docs), enforces the news extension's 1,000-URL and 48-hour limits, and a core document validates against the sitemaps.org 0.9 XSD; `BuildSite` builds the sitemap index automatically when the set splits. IndexNow submits to api.indexnow.org, Bing and Yandex in one call (`IndexNowEngineResult` per engine) and `UseIndexNowKey` serves the key file. `MetaChecker.CheckUrlAsync` reports the HTTP status and `X-Robots-Tag`; `RedirectTable.Validate` checks the whole table for loops and long chains. `RepositoryAudit.Check` audits a local repository with no network: it maps page and API routes from Next.js App and Pages Router, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions, checks robots.txt, sitemap.xml (including a local sitemap index), llms files, product feeds and static HTML meta/JSON-LD, and reports routes missing from the sitemap. Product feeds use `FeedTarget`: `AcpFeedBuilder` renders OpenAI's flat ChatGPT upload schema (JSONL or TSV, one row per variant) and `MerchantFeedBuilder` renders Google Merchant RSS 2.0; `AcpFeedBuilder` is not the nested ACP `Product` resource. Web Bot Auth lives in `AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth` and plugs into its `ICrawlerVerifier`; .NET has no Ed25519, so EdDSA needs a host supplied `IWebBotAuthSignatureVerifier` (ECDSA P-256/P-384 and RSA verify in the box). robots.txt default (owner decision on #698): `RobotsPolicyBuilder.SearchEnginesOnly()` allows only search engines (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider) and disallows every AI crawler, training and AI search alike (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, Meta-ExternalAgent, OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User, Claude-User, Perplexity-User), adds User-agent: * Disallow: / and Content-Signal: search=yes, ai-input=no, ai-train=no; PointAgentsTo(url) adds a comment sending AI agents to the API or MCP server. BlockTrainingBots, AllowSearchAndCitationBots and NoteUserTriggeredFetchers are opt-in only. CrawlerBots (SearchEngines, Ai, Training, Search, UserFetchers) is built from the one crawler catalog shared with AnointedAutomation.APIMiddlewares (dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs, compiled into AnointedAutomation.WebCrawling.dll), whose search engines are BotDefenseOptions.DefaultGoodCrawlers().
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO/README.md)
 
-### AnointedAutomation.GrantKit 2.0.0
+### AnointedAutomation.GrantKit 2.0.1
 
 Offline grant writing kit for .NET with no runtime dependencies: a versioned answer bank with topic tags, tag rename and merge, rollback, retire and a lossless schema-versioned JSON import and export, funder report templates with sections, fields and word or character limits, a program-data mapper with typed findings, and an organization profile.
 
@@ -275,7 +314,7 @@ Offline grant writing kit for .NET with no runtime dependencies: a versioned ans
 - Notes: an answer version is numbered from 1 with no gaps and `Latest` names the current one; `Add` creates version 1, `AddVersion` creates the highest number plus one and makes it latest, `Rollback` moves the latest pointer to an earlier version without deleting history, and `Retire`/`Unretire` take an answer out of `FindByTags` and back; tags are trimmed, lower-case, distinct and sorted in ordinal order, `RenameTag` and `MergeTags` update every matching answer and return the count; a template field is filled from exactly one of `SourcePath` or `BankTag`, and a `Transform` needs a `SourcePath`; `ReportTemplate` supports schema version 1 and rejects a field id used in two sections; time comes only from `IGrantClock`, and `FixedGrantClock` and `AnswerVersion` reject a date with a non-zero offset. Constructors throw `ArgumentException` naming the field and value; a normal outcome is a `MappingFinding`, never an exception. `TemplateLoader.FromJson` and `TemplateLoader.FromYaml` load the same `ReportTemplate` from JSON or from the documented YAML subset (block mappings and sequences, plain, single-quoted and double-quoted scalars, literal and folded block strings, `#` comments, 2-space indent only, no anchors, aliases, tags or flow style) and reject a bad template with `GrantKitFormatException` naming the 1-based line and column: duplicate key, unknown key, missing `required`, unknown type or unit, a limit below 1, both or neither of `source` and `bankTag`, an empty `sections` or `fields` list, a `schemaVersion` other than 1, and a transform that `TransformRegistry.Parse` refuses: an unknown name, a missing argument, an argument where none belongs, or a bad argument (`sum`, `count`, `average`, `percent:<path>`, `join:<separator>`, `date-format:<.NET format>`, `round:<0-6>`, `currency:<ISO 4217>`). A `MappedField` has text or null, and an answer id exactly when it has the answer version that filled it. `MarkdownRenderer`, `TextRenderer` and `JsonRenderer` write the template's section and field order, then the summary, with LF line endings and one trailing newline, so the same report gives the same bytes; a missing field is the line `Missing: Label (id)` in Markdown and text and `"text": null` in JSON, and no placeholder syntax is ever written. A renderer refuses a report whose `TemplateId` differs from the template id, or that names a field the template does not have, with an `ArgumentException`. Everything this section describes is in 1.0.0: the answer bank (#873), the template loaders (#875), the renderers (#878), the program data paths and transforms (#918), the mapper (#876), trimming (#1026) and the Candid-shaped organization profile (#1028). The README carries a worked example that a test runs (#880), and `CHANGELOG.md` lists every feature by issue number.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.GrantKit (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.GrantKit/README.md)
 
-### AnointedAutomation.AdGrantsCompliance 1.0.1
+### AnointedAutomation.AdGrantsCompliance 1.0.2
 
 Offline Google Ad Grants policy compliance linter: it reads the CSV exports a person downloads from Google Ads into an account snapshot and checks the program policy rules, each finding citing its policy page and the date that page was checked. The report renders as text, Markdown, JSON or a SARIF 2.1.0 log, and a fingerprint baseline suppresses known findings. No Google Ads API, OAuth or network, and no changes to the account.
 
@@ -288,7 +327,7 @@ Offline Google Ad Grants policy compliance linter: it reads the CSV exports a pe
 - Reporting: `TextRenderer` writes one plain line per finding, then the counts; `MarkdownRenderer` writes one section per rule in rule id order with what the policy says (`PolicySummary`), why it matters (`WhyItMatters`), the findings, the source URL with the verified date, and the note `the current policy text does not fully confirm this rule; treat it as a risk.` on an unconfirmed rule; `SarifRenderer` writes a SARIF 2.1.0 log whose driver is `adgrants-lint` and whose results carry the finding fingerprint. `Baseline.Write` collects the error and warning fingerprints sorted ordinally, and `Baseline.Apply` removes the listed findings before you render, so a monthly run reports only what is new.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.AdGrantsCompliance (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance/README.md)
 
-### AnointedAutomation.AdGrantsCompliance.Cli 1.0.1
+### AnointedAutomation.AdGrantsCompliance.Cli 1.0.2
 
 The `adgrants-lint` dotnet tool: reads a folder of Google Ads CSV exports, runs the Ad Grants policy rules offline and prints a text, Markdown, JSON or SARIF 2.1.0 report with CI exit codes, a baseline and an options file.
 
@@ -316,9 +355,9 @@ RobotsPolicy policy = new RobotsPolicyBuilder()
 Console.WriteLine(policy.ToText());
 ```
 
-### AnointedAutomation.Deliverability 1.0.1
+### AnointedAutomation.Deliverability 1.0.2
 
-Email deliverability preflight for .NET with one runtime dependency, AnointedAutomation.Logging: a typed finding and report, and the `IDnsResolver` contract every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840), the unsubscribe header check per RFC 2369 and RFC 8058 (#841) and the 10DLC campaign preflight (#843) ship now; the other checks ship in the epic's child issues (#837 to #847).
+Email deliverability preflight for .NET with AnointedAutomation.Logging and AnointedAutomation.Utility: a typed finding and report, and the `IDnsResolver` contract every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840), the unsubscribe header check per RFC 2369 and RFC 8058 (#841) and the 10DLC campaign preflight (#843) ship now; the other checks ship in the epic's child issues (#837 to #847).
 
 
 - Readme: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability/README.md
@@ -347,7 +386,7 @@ DeliverabilityFinding finding = new DeliverabilityFinding(
 Console.WriteLine(finding); // [Error] spf.record.missing: The domain has no SPF record. (no TXT record at example.com) https://www.rfc-editor.org/rfc/rfc7208#section-3.4
 ```
 
-### AnointedAutomation.Deliverability.Cli 1.0.1
+### AnointedAutomation.Deliverability.Cli 1.0.2
 
 The `anointed-deliverability` dotnet tool for the email deliverability preflight.
 
@@ -429,7 +468,7 @@ app.UseSeoRedirects(options => options.EnforceCanonical = true);
 app.UseMarkdownNegotiation();
 ```
 
-### AnointedAutomation.SEO.Cli 1.2.1
+### AnointedAutomation.SEO.Cli 1.2.2
 
 The `anointed-seo` dotnet tool: audits a local repository offline (route map plus robots, sitemap, llms files, feeds and static HTML) or a URL for agent and search readiness, and prints a scored readable or JSON report.
 
@@ -444,7 +483,7 @@ dotnet tool install --global AnointedAutomation.SEO.Cli
 anointed-seo https://example.com --json --fail-under 80
 ```
 
-### AnointedAutomation.A11yAudit 1.2.1
+### AnointedAutomation.A11yAudit 1.2.2
 
 WCAG 2.2 AA site audit for .NET with no third-party runtime dependency. It crawls a site with guarded fetching, runs forty-six native page rules on each page's HTML and one site rule, imports axe-core JSON for the rendered-only checks, gates CI on the result and writes a plain-language report.
 
@@ -498,7 +537,7 @@ Full-text search in-process, without Lucene.NET or Elasticsearch. In-process ful
 dotnet add package AnointedAutomation.Search
 ```
 
-### AnointedAutomation.APIMiddlewares 6.0.0
+### AnointedAutomation.APIMiddlewares 6.1.0
 
 Pass only the next delegate to EndpointAccessMiddleware. Remove timeout, cleanMem and disposal calls. Request tracking still uses a five-minute window.
 
@@ -507,7 +546,7 @@ Drop-in request guards for small ASP.NET Core APIs: API key check, IP bans, 404/
 - Depends on: NuGet Microsoft.AspNetCore.App (framework reference); AnointedAutomation AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.APIMiddleware`, `AnointedAutomation.APIMiddleware.BotDefense`, `AnointedAutomation.APIMiddleware.Filters`, `AnointedAutomation.APIMiddleware.Objects`, `AnointedAutomation.APIMiddleware.Privacy`, `AnointedAutomation.APIMiddleware.Security`, `AnointedAutomation.APIMiddleware.Utility`
 - Key types: `DataSubjectAccessHandler`, `ApiKeyAuthMiddleware`, `IPBlacklistMiddleware`, `InvalidEndpointTrackerMiddleware`, `InvalidEndpointTrackerOptions`, `EndpointAccessMiddleware`, `IpAllowlistMiddleware`, `ClientIpOptions`, `ClientIpHeaderSetting`, `ClientIpExtensions`, `ClientIpResolver`, `TrustedProxySetting`, `CountryBlockMiddleware`, `CountryBlockOptions`, `CountryBlockExtensions`, `ICountryLookup`, `RirDelegatedCountryLookup`, `BotDefenseMiddleware`, `BotDefenseOptions`, `BotDefenseExtensions`, `FormBotGuard`, `HoneypotPathOptions`, `ZipBomb`, `IBanStore`, `BanRecord`, `BanCategory`, `HoneypotMatcher`, `HoneypotCategory`, `ICrawlerVerifier`, `ICaptchaVerifier`, `CaptchaVerifier`, `WebBotAuthVerifier`, `WebBotAuthOptions`, `WebBotAuthResult`, `IWebBotAuthSignatureVerifier`, `WebBotAuthCrawlerVerifier`, `GoodCrawler`, `HttpWebBotAuthKeyDirectoryClient`, `WebBotAuthServiceCollectionExtensions`, `ApiKeyAttribute`, `IPBlacklist`
-- Notes: DataSubjectAccessHandler.HandleAsync requires an authenticated issuer-qualified sub, a positive timeout and a host-authorized tenant-scoped export provider. Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. 1.2.0: ApiKeyAuthMiddleware throws ArgumentException when expectedKey is null or empty. 2.0.0 (breaking): IBanStore.BanAsync takes category, path and user agent; BanCategory added; HoneypotPathOptions members removed. 2.1.0: opt-in BotDefenseOptions.UnbanRequestUrl, UnbanLinkPaths, UnbanRequestPath and HoneypotPathOptions.Permanent (IBanStore.BanAsync gets TimeSpan.MaxValue for a permanent ban). Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed. Opt-in client IP header for hosts whose edge overwrites one (for example X-Real-IP): services.AddClientIpHeader("X-Real-IP") or ClientIpOptions.ClientIpHeader makes the blacklist, tracker, BotDefense, form guard, allowlist and country block read only that header (never X-Forwarded-For); a missing or malformed header logs a throttled Warning and uses the socket peer; unset keeps the old behavior. Breaking in 3.0.0: compiled with nullable reference types enabled; BanRecord.Ip and Reason and GoodCrawler.Name and UserAgentFragment and RouteRateLimit.PathPrefix are required; IBanStore.GetBanAsync returns Task<BanRecord?> and ICountryLookup.Lookup returns string?; ClientIpResolver.Resolve returns IPAddress?; config-bound options such as InvalidEndpointTrackerOptions.AuthCookieName, FormBotGuardOptions.SigningKey and CaptchaOptions.SecretKey are string? (Validate() still rejects a missing value); null arguments throw ArgumentNullException up front. 3.1.0: opt-in BotDefenseOptions.TrustedCaller (Func<HttpContext, Task<string?>>, code only) returns the id of a caller that authenticated successfully; a trusted caller is never banned by BotDefense, InvalidEndpointTrackerMiddleware or IPBlacklistMiddleware (existing bans not enforced with a Warning log, honeypot hit answers 404 with no ban or zip bomb, failures not counted); a throwing hook fails closed; runs at most once per request. See the package CHANGELOG.md. Breaking in 4.0.0: requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage members, e.Log) through IPBlacklistMiddleware.LogAdded and GetLogs(). 4.1.0: X-Forwarded-For is trusted only from the proxies listed with services.AddTrustedProxies (or, when that is unset, ForwardedHeadersOptions.KnownProxies/KnownIPNetworks from DI, whose built-in loopback defaults do not count), and then the right-most untrusted hop is used; loopback, private, link-local and unspecified addresses are never banned (IPBlacklist.ReplaceAll drops such entries from a shared list too), resolve to 198.51.100.255, and are never what a trusted proxy's forwarded claim names (the socket peer is); a forwarded or client IP header claiming such an address is ignored and logged as a possible spoofing probe. 4.2.0 (additive): Web Bot Auth verification for signed agent requests (WebBotAuthVerifier, WebBotAuthOptions, WebBotAuthResult, IWebBotAuthSignatureVerifier, WebBotAuthCrawlerVerifier, WebBotAuthServiceCollectionExtensions); the signature must cover @authority and @target-uri, carry the web-bot-auth tag and a created parameter; ECDSA P-256/P-384/P-521 and RSA verify in the box, EdDSA needs a host verifier. GoodCrawler.SignatureAgentOrigins lists the Web Bot Auth origins allowed to claim a good crawler; empty means none, so an unlisted origin never passes. WebBotAuthOptions.AllowPrivateHosts (off by default) and ResolveHost govern the guarded key-directory fetch, and HttpWebBotAuthKeyDirectoryClient.CreateHttpClient builds that guarded client; the client refuses private or unresolvable hosts and redirects, caps the body, and records LastFailure. BotDefenseOptions.DefaultGoodCrawlers() is built from the crawler catalog shared with AnointedAutomation.SEO (dotnet/Shared/CrawlerCatalog.cs): its search engines, the same five as before; AI crawlers are never default good crawlers.
+- Notes: DataSubjectAccessHandler.HandleAsync requires an authenticated issuer-qualified sub, a positive timeout and a host-authorized tenant-scoped export provider. Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. 1.2.0: ApiKeyAuthMiddleware throws ArgumentException when expectedKey is null or empty. 2.0.0 (breaking): IBanStore.BanAsync takes category, path and user agent; BanCategory added; HoneypotPathOptions members removed. 2.1.0: opt-in BotDefenseOptions.UnbanRequestUrl, UnbanLinkPaths, UnbanRequestPath and HoneypotPathOptions.Permanent (IBanStore.BanAsync gets TimeSpan.MaxValue for a permanent ban). Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed. Opt-in client IP header for hosts whose edge overwrites one (for example X-Real-IP): services.AddClientIpHeader("X-Real-IP") or ClientIpOptions.ClientIpHeader makes the blacklist, tracker, BotDefense, form guard, allowlist and country block read only that header (never X-Forwarded-For); a missing or malformed header logs a throttled Warning and uses the socket peer; unset keeps the old behavior. Breaking in 3.0.0: compiled with nullable reference types enabled; BanRecord.Ip and Reason and GoodCrawler.Name and UserAgentFragment and RouteRateLimit.PathPrefix are required; IBanStore.GetBanAsync returns Task<BanRecord?> and ICountryLookup.Lookup returns string?; ClientIpResolver.Resolve returns IPAddress?; config-bound options such as InvalidEndpointTrackerOptions.AuthCookieName, FormBotGuardOptions.SigningKey and CaptchaOptions.SecretKey are string? (Validate() still rejects a missing value); null arguments throw ArgumentNullException up front. 3.1.0: opt-in BotDefenseOptions.TrustedCaller (Func<HttpContext, Task<string?>>, code only) returns the id of a caller that authenticated successfully; a trusted caller is never banned by BotDefense, InvalidEndpointTrackerMiddleware or IPBlacklistMiddleware (existing bans not enforced with a Warning log, honeypot hit answers 404 with no ban or zip bomb, failures not counted); a throwing hook fails closed; runs at most once per request. See the package CHANGELOG.md. Breaking in 4.0.0: requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage members, e.Log) through IPBlacklistMiddleware.LogAdded and GetLogs(). 4.1.0: X-Forwarded-For is trusted only from the proxies listed with services.AddTrustedProxies (or, when that is unset, ForwardedHeadersOptions.KnownProxies/KnownIPNetworks from DI, whose built-in loopback defaults do not count), and then the right-most untrusted hop is used; loopback, private, link-local and unspecified addresses are never banned (IPBlacklist.ReplaceAll drops such entries from a shared list too), resolve to 198.51.100.255, and are never what a trusted proxy's forwarded claim names (the socket peer is); a forwarded or client IP header claiming such an address is ignored and logged as a possible spoofing probe. 4.2.0 (additive): Web Bot Auth verification for signed agent requests (WebBotAuthVerifier, WebBotAuthOptions, WebBotAuthResult, IWebBotAuthSignatureVerifier, WebBotAuthCrawlerVerifier, WebBotAuthServiceCollectionExtensions); the signature must cover @authority and @target-uri, carry the web-bot-auth tag and a created parameter; ECDSA P-256/P-384/P-521 and RSA verify in the box, EdDSA needs a host verifier. GoodCrawler.SignatureAgentOrigins lists the Web Bot Auth origins allowed to claim a good crawler; empty means none, so an unlisted origin never passes. WebBotAuthOptions.AllowPrivateHosts (off by default) and ResolveHost govern the guarded key-directory fetch, and HttpWebBotAuthKeyDirectoryClient.CreateHttpClient builds that guarded client; the client refuses private or unresolvable hosts and redirects, caps the body, and records LastFailure. BotDefenseOptions.DefaultGoodCrawlers() is built from the crawler catalog shared with AnointedAutomation.SEO (dotnet/AnointedAutomation.WebCrawling/CrawlerCatalog.cs): its search engines, the same five as before; AI crawlers are never default good crawlers. 6.1.0: exposes a public TimeProvider injection point on InvalidEndpointTrackerMiddleware via InvalidEndpointTrackerOptions.TimeProvider (get-only InvalidEndpointTrackerMiddleware.TimeProvider, set once in the constructor, defaulting to TimeProvider.System) used for attempts, pruning, sweeps and offense tracking; IPBlacklist.Time is now internal and IPBlacklist time-dependent methods (AddBannedIP, IsIPBlocked, GetBlockReason, RemoveExpired, ReplaceAll) accept an optional TimeProvider.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.APIMiddlewares (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.APIMiddlewares/README.md)
 
 ```bash
@@ -522,7 +561,7 @@ app.UseMiddleware<InvalidEndpointTrackerMiddleware>(trackerOptions); // InvalidE
 app.UseMiddleware<ApiKeyAuthMiddleware>("X-Api-Key", expectedKey, "/api");
 ```
 
-### AnointedAutomation.Concepts 5.0.0
+### AnointedAutomation.Concepts 5.3.0
 
 Use IBehaviorNode and IConcept, call both parsers statically, remove parser constructor arguments from reasoners and catch InterpretationRejectedException.
 
@@ -530,14 +569,17 @@ Theological concepts modeled as code, including a claim consistency engine. Mode
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.Logging
 - 5.0.0 requires named inputs for ConscienceResult (ConscienceEvidence), InterpretationEntry (InterpretationExchange) and VirtueEntry (VirtueTerms). Recompile callers and update constructor bindings.
+- 5.1.0 (additive) adds the gospel in Scripture's own words (KJV): `Gospel.Verses`, five `GospelVerse` values (`Heading`, `Reference`, `Text`: John 1:14, 1 Corinthians 15:3-4, Ephesians 2:8-9, Romans 10:9, John 14:6). `Creed.ToJson()` gains a `gospel` array after `god` and `Creed.ToPrompt()` a `## The gospel` section after `## God`.
+- 5.2.0 makes rejected replies safe to log: new `RejectionCode` (`Unknown = 0`, `EmptyReply = 1`, `MalformedJson = 2`, `WrongFields = 3`, `InvalidChoice = 4`, `InvalidNumber = 5`, `BlankField = 6`, `InvalidReference = 7`, `OutOfRange = 8`), new `InterpretationRejectedException(RejectionCode code, string field, string reply)` constructor and `Code`, `Field` and `Position` (`ReplyPosition`) properties, no inner exception, and one Error log with code, field, position, prompt id or action id, model and reply length. `Reason` wording changed and is built only from the code and field; `Reply` stays for local inspection and is never logged. All three parsers use it.
 - Breaking in 3.0.0: logs only through AnointedAutomation.Logging (`LogMessage`); `InterpretationParser.Parse` is now static. Subscribe to `LogMessage.LogAdded` to route the rejection logs.
 - Breaking in 4.0.0: compiled with nullable reference types enabled; Love, Agape, SacrificialLove and SelfSeekingLove take and expose string? Lover and Beloved, Bond.Third and the LoveAction members are string?, BehaviorResult.Action is LoveAction? and Situation.Description is string?; IInterpretationStore.Find and FindByQuery return Task<InterpretationEntry?> (implementers must change their signatures) and HybridResult.Entry is nullable; CanonFacts.TryGetFact, TryGetConcept and TryGetAttribute and SinCatalog.TryGet use [NotNullWhen(true)] out T?; InterpretationRejectedException takes Exception? inner; new SinEntry.RequiredCategory. See the package CHANGELOG.md.
 - 4.1.0 adds the virtue catalog: `VirtueCatalog` holds 59 Scripture-referenced virtues (the nine fruits of the Spirit first, with Greek and Hebrew terms), each with a stable `VirtueId`, a `VirtueCategory` and typed Scripture references; `VirtueCatalog.Concept(VirtueId)` returns the existing `MoralConcept` (`VirtueId.Love` is the `Love` triad and points to `Love.Agape()`), `SinEntry.OpposingVirtues` maps each sin to its opposing virtues, and `Creed.ToJson()` / `Creed.ToPrompt()` export the catalog.
 - 4.1.0 (breaking, shipped as a minor by owner decision) folds the hand-written virtue classes into the catalog: the 58 public virtue classes (`Compassion`, `SelfSacrifice`, `Atonement`, `Joy`, `Peace`, `SelfControl` and the rest) are removed, and every virtue is now a `VirtueCatalog` entry. `VirtueCatalog.Concept(VirtueId)` returns a `CataloguedVirtue` (a `MoralConcept` over its entry); `VirtueEntry` now carries `Restoration` and `UpholdsFacets`, so the former classes' facet stance and restoration moved into the catalog unchanged. `Creed.MoralConcepts()` and `CanonFacts` include the catalogued virtues, so the reasoners still answer about them. 5.0.0 also adds `AnointedAutomation.Concepts.Conscience`: `ConscienceCharter` holds the two tenets of Matthew 22:37-40 (`TenetOrder`: LoveGod, LoveNeighbor), all thirteen verses of 1 Corinthians 13 (KJV) in `FirstCorinthians13`, `John3_16`, and one `CharterFacet` per trait (id, tenet, verse, a question an agent answers, the existing `Love` member it models, its `VirtueId`s and `SinId`s), with `ConscienceCharter.Get` and `ForTenet`; a neighbor is any `IAgent` (`Neighbor`, `DescribedAgent`, no kind enum, Luke 10:25-37); `Creed.ToJson()` gains `conscienceCharter` and `Creed.ToPrompt()` a `## Conscience charter` section. See the package CHANGELOG.md.
 - The deterministic conscience gate (4.1.0): `ConscienceGate.Check(ConscienceAction)` is one pure, rules-only method with no AI, no I/O and no state. An action declares its traits from the closed `ActionTrait` enum (so nothing parses free text) and names every `Neighbor` it can affect. A clear sin blocks outright (deceit, taking without consent, harm, a false witness, exploiting someone vulnerable, extortion and fraud) and the `ConscienceResult` names the `SinId`s, the violated `CharterFacetId`s and their verses. `ConscienceVerdict.Allow` needs a non-empty trait list in which every trait is benign; everything else, including `ActionTrait.Unknown` and an empty list, is `ConscienceVerdict.NeedsJudgment`, so the gate never allows by default. `ConscienceSource` names the deciding layer (`Gate`, or `Judgment`), and `ConscienceVerdict.Escalate` is for the language layer.
-- Namespaces: `AnointedAutomation.Concepts`, `AnointedAutomation.Concepts.Conscience`, `AnointedAutomation.Concepts.Epistemics`, `AnointedAutomation.Concepts.Reasoning`, `AnointedAutomation.Concepts.Reasoning.Language`, `AnointedAutomation.Concepts.Reasoning.Hybrid`, `AnointedAutomation.Concepts.Reasoning.Language.FreeText`
-- Key types: `Love`, `LoveAction`, `Situation`, `MoralConcept`, `VirtueCatalog`, `VirtueEntry`, `VirtueId`, `VirtueCategory`, `CataloguedVirtue`, `ConscienceCharter`, `CharterFacet`, `CharterFacetId`, `CharterVerse`, `Tenet`, `Neighbor`, `IAgent`, `DescribedAgent`, `ActionTrait`, `ConscienceAction`, `ConscienceGate`, `ConscienceResult`, `ConscienceSource`, `ConscienceVerdict`, `ConscienceJudge`, `IJudgmentStore`, `InMemoryJudgmentStore`, `JudgmentRecord`, `JudgmentReply`, `ConscienceReplyParser`, `ConsciencePromptComposer`, `ActionKey`, `Conscience`, `Trinity`, `DivinePerson`, `Presence`, `Bond`, `Creed`, `EpistemicLedger`, `FoundationalClaim`, `SinCatalog`, `SinEntry`, `SinId`, `SinCategory`, `CataloguedSin`, `ScriptureReference`, `BibleBook`, `ISinConsequence<T>`, `SinConsequenceRegistry<T>`, `TruthValue`, `TruthLogic`, `ConceptRef`, `Assertion`, `Query`, `Answer`, `Provenance`, `IReasoner`, `CanonReasoner`, `CanonFacts`, `CanonFact`, `ICanonRule`, `CanonRules`, `LanguageReasoner`, `ILanguageModel`, `PromptComposer`, `InterpretationParser`, `Interpretation`, `InterpretationRejectedException`, `AnswerDescriber`, `HybridReasoner`, `InterpretationLedger`, `IInterpretationStore`, `InMemoryInterpretationStore`, `IPromotionPolicy`, `OwnerScope`, `FactPromotion`, `IStructuredLanguageModel`, `FreeTextQuestion`, `AskMode`, `FreeTextPromptComposer`, `FreeTextAnswerParser`, `FreeTextReasoner`, `FreeTextAnswer`, `OriginalLanguage`, `OriginalLanguageWord`
-- Notes: Mathematics supplies a catalog of FoundationalClaim values for the EpistemicLedger. 1.1.0 adds the Trinity (one essence, three distinct Persons, undivided works), the triadic coherence rule (ground x Word x Spirit), the love triad (lover x beloved x Bond) with a binary commitment gate, and `Creed.ToJson()` / `Creed.ToPrompt()` for AI system prompts. Sin catalog (additive): `SinCatalog` holds 668 Scripture-referenced entries (stable `SinId` values, no Unknown or 0 member (use `SinId?`); `SinEntry.Category` is a `SinCategory?` (null only for the omitted placeholder), `SinCategory` has no Unknown either; #367 is an omitted placeholder; the duplicate #566 is id 668), lookups by id, `SinCategory` and coarse `Enums.Sin`; `SinCatalog.Concept(id)` returns a `CataloguedSin` MoralConcept that `Reality.Witness` reads like any vice; consumers attach effects through `ISinConsequence<T>` / `SinConsequenceRegistry<T>`. Reasoning contracts (namespace `AnointedAutomation.Concepts.Reasoning`): `TruthValue` (Unknown = 0, True, False; Unknown is never False) with Kleene `TruthLogic`, `RelationKind`, `ConceptRef.Of(SinId|MoralConcept)`, `Assertion`, `Query`, `Justification`, `AnswerSource`, `VerificationStatus`, `Provenance` (all fields required), `Answer`, and `IReasoner.Ask(Query, CancellationToken)`. 2.1.0 adds `CanonReasoner`, the deterministic offline engine: `CanonFacts.Canon` (immutable index of Scripture-grounded facts), `ICanonRule` rules (`SinViolatesRule`, `CategoryRule`, `IsInstanceOfRule`, `WitnessRule`, `FactRule`), Unknown (never False) when nothing settles a query, and `ScriptureReference.Parse`. Breaking: `Proposition.Standing` and `Examination.Standing` are now `TruthValue` (were `bool?`). Only the owner can approve promoting an AI interpretation into a permanent fact. 2.2.0 adds `LanguageReasoner` (`Reasoning.Language`): an `ILanguageModel` port (no AI SDK or network in core), a deterministic `PromptComposer` that asks once for every field as one JSON object of an exact schema, a strict `InterpretationParser` that rejects any invalid reply with `InterpretationRejectedException` (logged in full, never patched), Language answers that are always Unverified, and `AnswerDescriber.Describe` for any answer. 2.3.0 adds `HybridReasoner` (`Reasoning.Hybrid`): canon first, and only on Unknown one language call per owner, query and model, kept in an owner-private `InterpretationLedger` (no cross-owner listing) and never inserted into `CanonFacts`; `Promote` needs an injected `IPromotionPolicy` (no default) and returns a `FactPromotion` for a reviewed catalog PR. 2.4.0 adds free-text asks (`Reasoning.Language.FreeText`): `FreeTextQuestion` (trimmed text, 1 to 2000 characters, `AskMode` BibleAnswer, BibleStudy or DreamAnalysis), `FreeTextPromptComposer` (one prompt with its own reply schema: answer, verdict, confidence, scripture, originalLanguageWords; reasons from Hebrew, Aramaic and Greek, English as NASB, dreams weighed against Scripture only, the question JSON-encoded as data), a strict `FreeTextAnswerParser` (rejects with `InterpretationRejectedException`, logged through LogMessage), `FreeTextReasoner` (exactly one call), and the `IStructuredLanguageModel` port (a reply schema per call).
+- 5.3.0 (additive) adds `AnointedAutomation.Concepts.ScriptureGrounding`: `GroundingRules.All`, `GroundingProfile` (`Current()`, `ContentHash`, `ToPrompt()`, `ToCorePrompt()`), profile overloads of `PromptComposer.Compose` and `FreeTextPromptComposer.Compose` plus reasoner constructors (existing prompts and ids unchanged), caller-supplied `IScriptureCorpus`, `CorpusEdition`, `CorpusVerse`, `QuoteVerifier`, `QuoteCheck`, `QuoteStatus`, `WordVerifier`, `WordCheck` and `GroundedAnswer` (interpretation always Unverified). Verified means the words are in that verse of that edition, not that an interpretation is right.
+- Namespaces: `AnointedAutomation.Concepts`, `AnointedAutomation.Concepts.Conscience`, `AnointedAutomation.Concepts.Epistemics`, `AnointedAutomation.Concepts.Reasoning`, `AnointedAutomation.Concepts.Reasoning.Language`, `AnointedAutomation.Concepts.Reasoning.Hybrid`, `AnointedAutomation.Concepts.Reasoning.Language.FreeText`, `AnointedAutomation.Concepts.ScriptureGrounding`
+- Key types: `Love`, `LoveAction`, `Situation`, `MoralConcept`, `VirtueCatalog`, `VirtueEntry`, `VirtueId`, `VirtueCategory`, `CataloguedVirtue`, `ConscienceCharter`, `CharterFacet`, `CharterFacetId`, `CharterVerse`, `Tenet`, `Neighbor`, `IAgent`, `DescribedAgent`, `ActionTrait`, `ConscienceAction`, `ConscienceGate`, `ConscienceResult`, `ConscienceSource`, `ConscienceVerdict`, `ConscienceJudge`, `IJudgmentStore`, `InMemoryJudgmentStore`, `JudgmentRecord`, `JudgmentReply`, `ConscienceReplyParser`, `ConsciencePromptComposer`, `ActionKey`, `Conscience`, `Trinity`, `DivinePerson`, `Presence`, `Bond`, `Creed`, `EpistemicLedger`, `FoundationalClaim`, `SinCatalog`, `SinEntry`, `SinId`, `SinCategory`, `CataloguedSin`, `ScriptureReference`, `BibleBook`, `ISinConsequence<T>`, `SinConsequenceRegistry<T>`, `TruthValue`, `TruthLogic`, `ConceptRef`, `Assertion`, `Query`, `Answer`, `Provenance`, `IReasoner`, `CanonReasoner`, `CanonFacts`, `CanonFact`, `ICanonRule`, `CanonRules`, `LanguageReasoner`, `ILanguageModel`, `PromptComposer`, `InterpretationParser`, `Interpretation`, `InterpretationRejectedException`, `RejectionCode`, `ReplyPosition`, `AnswerDescriber`, `HybridReasoner`, `InterpretationLedger`, `IInterpretationStore`, `InMemoryInterpretationStore`, `IPromotionPolicy`, `OwnerScope`, `FactPromotion`, `IStructuredLanguageModel`, `FreeTextQuestion`, `AskMode`, `FreeTextPromptComposer`, `FreeTextAnswerParser`, `FreeTextReasoner`, `FreeTextAnswer`, `OriginalLanguage`, `OriginalLanguageWord`
+- Notes: Mathematics supplies a catalog of FoundationalClaim values for the EpistemicLedger. 1.1.0 adds the Trinity (one essence, three distinct Persons, undivided works), the triadic coherence rule (ground x Word x Spirit), the love triad (lover x beloved x Bond) with a binary commitment gate, and `Creed.ToJson()` / `Creed.ToPrompt()` for AI system prompts. Sin catalog (additive): `SinCatalog` holds 668 Scripture-referenced entries (stable `SinId` values, no Unknown or 0 member (use `SinId?`); `SinEntry.Category` is a `SinCategory?` (null only for the omitted placeholder), `SinCategory` has no Unknown either; #367 is an omitted placeholder; the duplicate #566 is id 668), lookups by id, `SinCategory` and coarse `Enums.Sin`; `SinCatalog.Concept(id)` returns a `CataloguedSin` MoralConcept that `Reality.Witness` reads like any vice; consumers attach effects through `ISinConsequence<T>` / `SinConsequenceRegistry<T>`. Reasoning contracts (namespace `AnointedAutomation.Concepts.Reasoning`): `TruthValue` (Unknown = 0, True, False; Unknown is never False) with Kleene `TruthLogic`, `RelationKind`, `ConceptRef.Of(SinId|MoralConcept)`, `Assertion`, `Query`, `Justification`, `AnswerSource`, `VerificationStatus`, `Provenance` (all fields required), `Answer`, and `IReasoner.Ask(Query, CancellationToken)`. 2.1.0 adds `CanonReasoner`, the deterministic offline engine: `CanonFacts.Canon` (immutable index of Scripture-grounded facts), `ICanonRule` rules (`SinViolatesRule`, `CategoryRule`, `IsInstanceOfRule`, `WitnessRule`, `FactRule`), Unknown (never False) when nothing settles a query, and `ScriptureReference.Parse`. Breaking: `Proposition.Standing` and `Examination.Standing` are now `TruthValue` (were `bool?`). Only the owner can approve promoting an AI interpretation into a permanent fact. 2.2.0 adds `LanguageReasoner` (`Reasoning.Language`): an `ILanguageModel` port (no AI SDK or network in core), a deterministic `PromptComposer` that asks once for every field as one JSON object of an exact schema, a strict `InterpretationParser` that rejects any invalid reply with `InterpretationRejectedException` (code, field and position; logged once without reply text, never patched), Language answers that are always Unverified, and `AnswerDescriber.Describe` for any answer. 2.3.0 adds `HybridReasoner` (`Reasoning.Hybrid`): canon first, and only on Unknown one language call per owner, query and model, kept in an owner-private `InterpretationLedger` (no cross-owner listing) and never inserted into `CanonFacts`; `Promote` needs an injected `IPromotionPolicy` (no default) and returns a `FactPromotion` for a reviewed catalog PR. 2.4.0 adds free-text asks (`Reasoning.Language.FreeText`): `FreeTextQuestion` (trimmed text, 1 to 2000 characters, `AskMode` BibleAnswer, BibleStudy or DreamAnalysis), `FreeTextPromptComposer` (one prompt with its own reply schema: answer, verdict, confidence, scripture, originalLanguageWords; reasons from Hebrew, Aramaic and Greek, English as NASB, dreams weighed against Scripture only, the question JSON-encoded as data), a strict `FreeTextAnswerParser` (rejects with `InterpretationRejectedException`, logged through LogMessage), `FreeTextReasoner` (exactly one call), and the `IStructuredLanguageModel` port (a reply schema per call).
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Concepts (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Concepts/README.md)
 
 ```bash
@@ -554,14 +596,14 @@ Situation situation = new Situation("A stranger lies beaten by the road.")
 LoveAction action = agape.Decide(situation);
 ```
 
-### AnointedAutomation.Enums 1.1.0
+### AnointedAutomation.Enums 1.1.1
 
-One shared set of payment and moderation enums so models and services agree. Shared enumerations for AnointedAutomation packages: payment types, providers, transaction and subscription statuses, payment operations, card types, webhook events, and moderation categories.
+One shared set of payment and moderation enums so models and services agree. Shared enumerations for AnointedAutomation packages: payment types, providers, transaction and subscription statuses, payment operations, card types, webhook events, moderation categories, and sort direction for pagination.
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.Enums`
-- Key types: `PaymentProvider`, `PaymentType`, `TransactionStatus`, `SubscriptionStatus`, `CardType`, `WebhookEventType`, `Sin`
-- Notes: Used by Objects billing models.
+- Key types: `PaymentProvider`, `PaymentType`, `TransactionStatus`, `SubscriptionStatus`, `CardType`, `WebhookEventType`, `Sin`, `SortDirection`
+- Notes: Used by Objects billing models. 1.1.0 adds `SortDirection` for keyset pagination.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Enums (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Enums/README.md)
 
 ```bash
@@ -598,7 +640,7 @@ string svg = QrRenderer.ToSvg(matrix);
 byte[] png = QrRenderer.ToPng(matrix, moduleSize: 10);
 ```
 
-### AnointedAutomation.Logging 3.0.4
+### AnointedAutomation.Logging 3.0.5
 
 A tiny log record plus a static event you can route to any sink. A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.
 
@@ -621,7 +663,7 @@ LogMessage.MessageSourceSetter = "MyService";
 LogMessage msg = LogMessage.Error("Payment webhook failed");
 ```
 
-### AnointedAutomation.Concepts.Anthropic 3.0.3
+### AnointedAutomation.Concepts.Anthropic 3.0.4
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Claude through the official Anthropic .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed AnthropicTransientException and AnthropicConfigurationException (401/403, missing config), and services.AddAnthropicLanguageModel(section). The core never references it. 1.1.0 also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
 
@@ -643,7 +685,7 @@ using AnointedAutomation.Concepts.Anthropic;
 builder.Services.AddAnthropicLanguageModel(builder.Configuration.GetSection("Anthropic"));
 ```
 
-### AnointedAutomation.Concepts.Gemini 1.0.1
+### AnointedAutomation.Concepts.Gemini 1.0.2
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Gemini through the official Google Gen AI .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed GeminiTransientException and GeminiConfigurationException (401/403, missing config), and services.AddGeminiLanguageModel(section). The core never references it. Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
 
@@ -663,7 +705,7 @@ using AnointedAutomation.Concepts.Gemini;
 builder.Services.AddGeminiLanguageModel(builder.Configuration.GetSection("Gemini"));
 ```
 
-### AnointedAutomation.Concepts.OpenAI 1.0.1
+### AnointedAutomation.Concepts.OpenAI 1.0.2
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with OpenAI through the official OpenAI .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed OpenAITransientException and OpenAIConfigurationException (401/403, missing config), and services.AddOpenAILanguageModel(section). The core never references it. Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
 
@@ -681,6 +723,19 @@ dotnet add package AnointedAutomation.Concepts.OpenAI
 using AnointedAutomation.Concepts.OpenAI;
 
 builder.Services.AddOpenAILanguageModel(builder.Configuration.GetSection("OpenAI"));
+```
+
+### AnointedAutomation.Conscience.Cli 1.0.0
+
+A dotnet tool (`conscience`) that checks a proposed agent action against the conscience (love God, love neighbor) via `check`, `claude-hook`, `mcp` and `serve` commands, with a JSON Lines judgment store and a function-calling adapter. Builds on AnointedAutomation.Concepts.
+
+- Depends on: NuGet Microsoft.AspNetCore.App (framework); AnointedAutomation AnointedAutomation.Concepts, AnointedAutomation.Concepts.Anthropic, AnointedAutomation.Concepts.Gemini, AnointedAutomation.Concepts.OpenAI, AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Conscience.Cli`
+- Key types: `Conscience`, `ConscienceCli`, `ConscienceHost`, `ConscienceConfig`, `JsonLinesJudgmentStore`, `McpServer`, `HttpEndpoint`, `ClaudeCodeHook`
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Conscience.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Conscience.Cli/README.md)
+
+```bash
+dotnet tool install AnointedAutomation.Conscience.Cli
 ```
 
 ### AnointedAutomation.DataQuality 1.0.1
@@ -849,7 +904,7 @@ using AnointedAutomation.Mathematics;
 EpistemicLedger ledger = new EpistemicLedger(UniversalLaws.All);
 ```
 
-### AnointedAutomation.Compliance 1.0.3
+### AnointedAutomation.Compliance 1.0.4
 
 Typed results for an open-source compliance readiness audit: a run, its control results, findings and evidence, serialized to JSON, plus app-store readiness audits (Apple App Store, Google Play) with paste-ready privacy drafts. Readiness only, not a certification.
 
@@ -862,6 +917,7 @@ Typed results for an open-source compliance readiness audit: a run, its control 
 - SOC 2, ISO/IEC 27001 and HIPAA audits: `Soc2Auditor.Audit(context, toolVersion)`, `Iso27001Auditor.Audit(context, toolVersion)` and `HipaaAuditor.Audit(context, toolVersion)` each scan the checkout once and return one validated `ComplianceRun` (`framework` `Soc2`, `Iso27001` or `Hipaa`; ids `soc2`, `iso27001`, `hipaa`) with one `ControlResult` per control in `Soc2ControlCatalog`, `Iso27001ControlCatalog` or `HipaaControlCatalog`. They reuse the shared evidence collectors for hardcoded credentials, encryption at rest, encryption in transit, access control, audit logging, retention and deletion, backups, dependency vulnerabilities, incident-response documents and the data inventory. `skills/compliance/shared/SKILL.md` documents the shared checks; `skills/compliance/<framework>/SKILL.md` and `controls.yaml` mirror each catalog. `dotnet/AnointedAutomation.Compliance.Cli` runs the same auditors locally with `--fail-on new` against a baseline, and `.github/workflows/compliance-audit.yml` fails a pull request on a new `Fail`. Dependency advisories live in the embedded `Resources/dependency-advisories.json` data; no check calls a network service. Policies, training, risk analysis, change approval, physical security, supplier and business associate agreements, the Notice of Privacy Practices and accounting of disclosures report `NeedsHumanEvidence` with a checklist, never `Pass`, and a checkout with no backup configuration also does.
 - ISO 27001 Statement of Applicability: `StatementOfApplicabilityDraft.FromRun(run)` turns a finished ISO/IEC 27001 run into one `StatementOfApplicabilityEntry` per catalog control (Annex A reference, whether it applies, the status the run reported, the justification and the evidence). A control the run reported `NotApplicable` becomes an exclusion a person must justify, and the draft carries the readiness disclaimer. `ToMarkdown()` renders the draft as a review table a person edits and approves; it is not the approved statement. The CLI writes it with `--soa <file>`, which needs `--framework iso27001`, because a Statement of Applicability is an ISO/IEC 27001 document. `Validate()` refuses an empty draft, a null entry, an entry with no id, requirement, title, status or justification, and an exclusion the run never reported `NotApplicable`. The ISO/IEC 27001 catalog covers the ISMS clauses 4.3, 6.1.2, 6.1.3 and 9.3, the A.5 organisational controls (asset inventory, classification, access, authentication, supplier, incident and privacy), the A.6 people and A.7 physical controls as `NeedsHumanEvidence`, and the A.8 technological controls 8.2, 8.5, 8.8, 8.9, 8.10, 8.12, 8.13, 8.15, 8.16, 8.24, 8.25, 8.26, 8.27, 8.28, 8.29 and 8.32.
 - HIPAA: `HipaaAuditor.Audit` returns one `ControlResult` per control in `HipaaControlCatalog`, which maps the Security Rule and Privacy Rule provisions that leave code evidence: PHI detection in schemas and logs, access control and unique user IDs, audit controls, integrity, person or entity authentication, transmission security, encryption at rest, automatic logoff and session expiry, minimum-necessary queries, backups, retention and malware protection. Business associate agreements, risk analysis, workforce training, the contingency plan and its restore test, physical safeguards, policies, the Notice of Privacy Practices and accounting of disclosures stay `NeedsHumanEvidence` with a checklist.
+- Runner and tool contract: `AuditRunner.Run(request, cancellationToken)` is the shared in-process entry point (the CLI dispatches through `AuditRunner.AuditFramework`). `AuditProfiles.List()` gives stable ids (`soc2`, `iso27001`, `hipaa`, `gdpr`, `appstore-apple`, `appstore-google`) with aliases and artifacts; `AuditRequest` carries the checkout, profile, excludes, `maxFiles`, optional `BaselineFailingControls` and `includeArtifacts`; `AuditResult` (`AuditContract.Version` 1.0, `AuditContract.Serialize` validates first) reports `outcome` (`Passed`, `ControlsFailed`, `NeedsHumanEvidence`, `Incomplete`, `Canceled`, `InvalidRequest`), run id, tool and rule-set versions, scope, counts, `AuditControlSummary` entries and the disclaimer, and pages `AuditFinding` entries (project relative paths only, no evidence text) through `AuditResult.Page(cursor, size)`. `CollectorContext` accepts a `CancellationToken`.
 - Notes: `ComplianceJson.Serialize` and `Deserialize` validate the run first and write enums as their names. `SarifExport.ToSarif` validates the run and writes a SARIF 2.1.0 log (one rule per distinct rule id, severities mapped to `error`/`warning`/`note`, file paths repo-relative, the driver version omitted when the run has none) for upload to code scanning; the run validation rejects a finding with no rule id (`A finding has no rule id.`) and an undefined severity before the log is written, and `SarifExport` keeps an unreachable `MapLevel` guard that would otherwise refuse an undefined severity with `InvalidOperationException` rather than upload it as `none`. `ComplianceRun.Disclaimer` is get-only and always returns `DisclaimerText`, so JSON cannot blank it; `CountWithStatus` tallies the controls; `Validate` rejects undefined enum values, null collections and null entries, null non-nullable string members, invalid findings and evidence items, a run with no framework or a finish before its start, and a control with no id, no status, a pass carrying findings or a human evidence checklist, or `NeedsHumanEvidence` with an empty checklist. `Finding.Validate` rejects a finding with no rule id, an undefined or unknown severity or a negative line; `EvidenceItem.Validate` rejects evidence with a negative line.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Compliance (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Compliance/README.md)
 
@@ -880,7 +936,32 @@ run.Controls.Add(new ControlResult { ControlId = "CC6.1", Title = "Logical acces
 string json = ComplianceJson.Serialize(run);
 ```
 
-### AnointedAutomation.DataMapper 1.0.1
+
+### AnointedAutomation.ETL 1.1.0
+- Provider-neutral resumable extract/transform/load engine: declarative plans, source/target schema profiles with keys, unique indexes, references, constraints and provider metadata, versioned plan validation with deterministic dependency order and approval expiry, schema compatibility validation with MigrationPlan.ValidateSchemaCompatibility, deterministic mapping/validation, dry-run, checkpointed idempotent apply, verify, and machine-readable summaries.
+- Target frameworks: net10.0
+- NuGet dependencies: (none)
+- AnointedAutomation dependencies: AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.Matching, AnointedAutomation.GraphTheory
+- Namespaces: `AnointedAutomation.ETL`
+- Key types: `MigrationPlan`, `MigrationPlanSpec`, `SchemaCompatibility`, `MigrationEngine`, `ISourceAdapter`, `ITargetAdapter`, `ICheckpointStore`, `InMemoryCheckpointStore`, `RunSummary`, `RunSummarySpec`, `RowResult`, `RowOutcome`, `MigrationCheckpoint`, `DiscoveryReport`, `VerificationReport`, `DataSchema`, `FieldSchema`, `ProviderCapabilities`, `SchemaProfile`, `SchemaObjectProfile`, `FieldProfile`, `IndexProfile`, `ReferenceProfile`, `ConstraintProfile`, `ISchemaProfileProvider`, `SchemaProfiler`, `SchemaSampler`, `SchemaSample`, `FieldSample`, `FieldValueKindCounts`, `MigrationPlanValidator`, `MigrationPlanValidation`, `MigrationValidationOptions`, `MigrationPlanApproval`, `PlanFinding`, `ConnectionProfile`, `CredentialRef`, `TrustPolicy`, `ICredentialProvider`, `InMemoryCredentialProvider`, `CachingCredentialProvider`, `NoCredentialProvider`, `IKeychainCredentialProvider`, `KeychainCredentialProvider`, `ConnectionIdentityProbe`, `ICredentialIdentityInspector`, `ConnectionStringRedactor`
+- Notes: `SchemaProfile.Fingerprint()` is a stable schema digest. `MigrationPlanValidator.Validate` accepts only plan version `1.0`, performs no writes and creates no DDL; it reports key crosswalk, type, decimal precision/scale, datetime time zone, nullability, array shape, dropped/renamed field, reference, capability and cycle findings, plus `UnsupportedDimensions` for constraints and capabilities it cannot check. `FieldProfile.TimeZone` is the declared zone of a `DateTimeUtc` field and is part of the fingerprint; a different or one-sided zone is a finding. `MigrationPlanApproval.IsCurrentFor` is false after the plan or either schema changes. `SchemaSampler.SampleAsync` reads a bounded sample (1 to 1,000,000 records), records counts only and never values, and `FieldSample.TypeMismatch` is true when an observed JSON value kind does not fit the declared type or list shape. `CredentialRef` is an opaque provider id and key with no get-secret API; secrets resolve only through `ICredentialProvider` at execution time, and `ConnectionStringRedactor` masks secrets in connection strings and error text.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL/README.md)
+- NuGet: https://www.nuget.org/packages/AnointedAutomation.ETL
+- Version: 1.1.0
+
+Install:
+```bash
+dotnet add package AnointedAutomation.ETL
+```
+
+Example:
+```csharp
+MigrationPlan plan = new MigrationPlan(new MigrationPlanSpec { PlanVersion="1.0", Name="contacts", SourceSchemaName="csv", TargetSchemaName="db", SourceKeyField="id", TargetKeyField="id", ApplyMode=ApplyMode.Upsert, DuplicatePolicy=DuplicatePolicy.Quarantine, BatchSize=500, Mappings=new[]{ FieldMapping.Create("id","id").Required() }, TargetSchema=new[]{ new FieldSchema("id", FieldType.String, true, null) } });
+RunSummary dry = await new MigrationEngine(new InMemoryCheckpointStore()).RunAsync(plan, source, target, new MigrationRunOptions(true,false,null), ct);
+```
+
+Jesus is King ✝️
+### AnointedAutomation.DataMapper 1.0.2
 
 
 
@@ -958,7 +1039,7 @@ if (result.Success)
 
 ```
 
-### AnointedAutomation.Voice 1.0.0
+### AnointedAutomation.Voice 1.2.0
 
 FrankedContent now exposes CopyContent() and CopyCommitment(). DeviceLink.UriPrefix is read-only.
 
@@ -966,8 +1047,8 @@ Run your own voice relay over TLS/TCP (works where UDP is blocked). Open source 
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging, AnointedAutomation.Cryptography
 - Namespaces: `AnointedAutomation.Voice`, `AnointedAutomation.Voice.Chat`
-- Key types: `VoiceServer`, `VoiceServerOptions`, `VoiceTokenIssuer`, `VoiceTokenValidator`, `VoiceControlCommand`, `VoiceControlClient`, `VoiceClient`, `VoiceRegistry`, `VoiceRoom`, `BoundedFrameQueue`, `ChatRelayServer`, `ChatRelayOptions`, `ChatMetrics`, `IChatStore`, `InMemoryChatStore`, `ChatCodec`, `ChatFrameType`, `ChatStatus`, `ChatBundle`, `ChatDeviceBundle`, `ChatQueuedMessage`, `ChatReport`, `ChatReportSummary`, `ChatReportState`
-- Notes: `VoiceMetrics` (counters only, no ids or audio) reports BytesOut (bytes written to client and control sockets, framing included), RoomsActive (rooms held now) and PlayersActive (connected members across all rooms now) next to the existing counters. Rooms are opaque host-supplied ids; the user id comes only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Each product runs its own host using the package; spike client: `dotnet/AnointedAutomation.Voice.LoadClient` (not packed). Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md. Chat relay: the token room id is the device id; publishes verify the signed prekey with Ed25519, fetches claim one one-time prekey, sends are size/recipient/rate checked before anything is queued, deliveries wait in a per-device queue until Acknowledgement, and reports are accepted only when MessageFranking.VerifyReport matches. The relay sees sender/recipient metadata but never envelope contents. See the package README "Chat relay". AnointedAutomation.Cryptography 1.0.0 is a source-only project dependency. MessageFranking.VerifyReport now takes FrankingMetadata with SenderUserId, SenderDeviceId and ServerTimeMs. Pass messageId separately and recompile callers.
+- Key types: `VoiceServer`, `VoiceServerOptions`, `VoiceTokenIssuer`, `VoiceTokenValidator`, `VoiceControlCommand`, `VoiceControlClient`, `VoiceClient`, `VoiceRegistry`, `VoiceRoom`, `BoundedFrameQueue`, `ChatRelayServer`, `ChatClient`, `ChatClientException`, `ChatFetchResult`, `ChatDeliveredEventArgs`, `ChatDisconnectedEventArgs`, `ChatDeviceTokens`, `ChatRelayOptions`, `ChatMetrics`, `IChatStore`, `InMemoryChatStore`, `ChatCodec`, `ChatFrameType`, `ChatStatus`, `ChatBundle`, `ChatDeviceBundle`, `ChatQueuedMessage`, `ChatReport`, `ChatReportSummary`, `ChatReportState`
+- Notes: `VoiceMetrics` (counters only, no ids or audio) reports BytesOut (bytes written to client and control sockets, framing included), RoomsActive (rooms held now) and PlayersActive (connected members across all rooms now) next to the existing counters. Rooms are opaque host-supplied ids; the user id comes only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Each product runs its own host using the package; spike client: `dotnet/AnointedAutomation.Voice.LoadClient` (not packed). Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md. Chat relay: the token room id is the device id; publishes verify the signed prekey with Ed25519, fetches claim one one-time prekey, sends are size/recipient/rate checked before anything is queued, deliveries wait in a per-device queue until Acknowledgement, and reports are accepted only when MessageFranking.VerifyReport matches. The relay sees sender/recipient metadata but never envelope contents. Sign in: ChatDeviceTokens mints 300 second relay tokens for one account sub and one device id, and ChatRelayServer.DisconnectAccount closes an account's devices on logout (docs/CHAT_SIGN_IN.md). See the package README "Chat relay". AnointedAutomation.Cryptography 1.0.0 is a source-only project dependency. MessageFranking.VerifyReport now takes FrankingMetadata with SenderUserId, SenderDeviceId and ServerTimeMs. Pass messageId separately and recompile callers. `ChatClient(host, port, certificateValidation, requestTimeout)` is the relay client: subscribe to `MessageDelivered` and `Disconnected`, then `ConnectAsync(token, ct)`; `PublishBundleAsync`, `FetchBundleAsync` (returns `ChatFetchResult`), `SendAsync`, `AckAsync`, `PingAsync` and `ReportAsync` each take a `CancellationToken` and time out with `TimeoutException`; a refused token or lost connection throws `ChatClientException` with the `VoiceCloseReason`, and every waiting call ends when the connection is lost. It never decrypts, never logs message bytes, keys or tokens, never skips the certificate check and never reconnects on its own. `ChatReport.Restore(id, reporterUserId, origin, commitment, stamp, frankingKey, message, createdUtc, state)` (or `Restore(id, content, createdUtc, state)`) rebuilds a saved report for an `IChatStore` outside the package (lengths 16/32/32/32, non-blank id, UTC offset zero, defined state, arrays copied), and `new ChatReportSummary(report)` is public.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Voice/README.md)
 
 ```bash
@@ -1013,7 +1094,9 @@ RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "e
 // route.Channel is "sms" and route.Outcome is RouteOutcome.Preferred
 ```
 
-### AnointedAutomation.Objects 6.0.0
+### AnointedAutomation.Objects 6.0.1
+
+AnointedAutomation.Objects supplies AnointedClaims, AnointedLogoutValidationOptions, AnointedSessionCheck and AnointedSessionOutcome in the existing AnointedAutomation.SSO namespace. The ASP.NET Core SSO package forwards these types for existing callers. OWIN references the net472 Objects DLL and forwards the same contracts in AnointedAutomation.SSO.Owin.
 
 Use Sso for User.SSO, access PayeeInfo properties and use the converter in AnointedAutomation.Serialization.Newtonsoft.
 
@@ -1059,7 +1142,7 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => JsonCasingConvention.Configure(o.JsonSerializerOptions));
 ```
 
-### AnointedAutomation.Optimization 1.1.1
+### AnointedAutomation.Optimization 1.1.2
 
 Everyday data helpers: chunking, CSV and DataTable, JSON flattening, safe field reads. Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe BsonDocument field accessors.
 
@@ -1081,14 +1164,14 @@ int n = Roman.RomanToInteger("XLII");     // 42
 foreach (IEnumerable<int> batch in Enumerable.Range(1, 1000).ToChunks(250)) { }
 ```
 
-### AnointedAutomation.Repository.Mongo 6.0.0
+### AnointedAutomation.Repository.Mongo 6.2.0
 
 A thin, consistent Mongo layer: helper, repository base classes, casing and tolerant BSON maps. A MongoDB helper and generic repository base for .NET, with CRUD, paging, aggregation, index management, BSON class maps and casing conventions.
 
 - Depends on: NuGet MongoDB.Bson 3.12.0, MongoDB.Driver 3.12.0, MongoDB.Libmongocrypt 1.12.0, Newtonsoft.Json 13.0.4; AnointedAutomation AnointedAutomation.Logging, AnointedAutomation.Objects, AnointedAutomation.Optimization, AnointedAutomation.Serialization
 - Namespaces: `AnointedAutomation.Repository.Mongo`, `AnointedAutomation.Repository.Mongo.Bson`
 - Key types: `MongoHelper`, `IMongoHelper`, `DelegatingMongoHelper`, `MongoPaging`, `MongoStreaming`, `BulkWriteSummary`, `BulkWriteFailedException`, `MongoDurabilityOptions`, `MongoBlockCompressor`, `MongoOncePerDatabase`, `MongoLeasedQueueBase<TJob, TStatus>`, `MongoDurabilityPolicy`, `MongoReadOptions`, `MongoRepository<TDoc>`, `MongoDocument`, `TimestampedMongoRepository<TDoc>`, `HybridCasing`, `BsonClassMapRegistrar`
-- Notes: Call HybridCasing.Register once at startup, before any Mongo operation. MongoRepository<TDoc> is abstract (protected ctor taking IMongoHelper and a collection name). 2.0.0: MongoHelperConnector throws InvalidOperationException when the connection test fails; IMongoHelper adds GetDocumentIdsPageAsync(collection, skip, limit); GetPagedAsync rejects limit <= 0 and skip < 0. 2.1.0: DelegatingMongoHelper, an abstract IMongoHelper that forwards every member to protected abstract Current() (derive from it for routing helpers so new interface members need no code change). 6.0.0 removes whole-collection reads. Use GetDocumentIdsPageAsync or GetPagedAsync. 3.0.0 (major: IMongoHelper gained members; DelegatingMongoHelper subclasses need no change): BulkWriteAsync(collection, models, ordered=false) sends 1000 models per round trip and returns BulkWriteSummary; failed models raise BulkWriteFailedException (applied counts + each failure's index; unordered still runs every batch); bounded GetFilteredDocumentsAsync(collection, filter, sort, limit) and GetProjectedAsync(collection, filter, projection, sort, limit). 3.1.0 (additive, IMongoHelper unchanged; no options = 3.0.0 behavior): MongoDurabilityOptions (WriteConcern Default/W1/Majority, Journal bool?, Transactions Off/Auto/Required, ForCollections(names, MongoDurabilityPolicy.MoneyWrites)); separate MongoReadOptions(ReadPreference); MongoHelper and MongoHelperFactory constructor overloads take them; public MongoHelper.GetCollection<T> applies them; ValidateAsync runs hello and throws InvalidOperationException for Required or Majority on a standalone; RunInTransactionAsync honors the mode (Off and Auto-on-standalone: null session; transactions use the strictest configured policy's write concern, majority read concern for majority, primary reads; BuildTransactionOptions exposes them). 3.2.0 (additive; default interface bodies, so other IMongoHelper implementations keep compiling): collation overloads GetSingleAsync(collection, filter, collation), bounded GetFilteredDocumentsAsync(collection, filter, sort, limit, collation), CountAsync(collection, filter, collation), ExistsAsync(collection, filter, collation); a null collation throws ArgumentNullException. 3.3.0 (additive; default interface bodies): GetPageAsync(collection, filter, sort, page, pageSize) and ids-only GetDocumentIdPageAsync(collection, page, pageSize) return AnointedAutomation.Objects.PaginatedResponse<T> (1-based page, totalItems, totalPages); GetPageAsync counts the filter exactly (concurrently with the page read), GetDocumentIdPageAsync uses EstimatedDocumentCountAsync so totalItems is a metadata estimate; shared MongoPaging (MaxPageSize 1000) throws ArgumentOutOfRangeException on page < 1, pageSize outside 1..1000, or overflow. 3.4.0 (additive; default interface bodies): CancellationToken overloads GetPageAsync(collection, filter, sort, page, pageSize, cancellationToken) and GetDocumentIdPageAsync(collection, page, pageSize, cancellationToken) (also on MongoPaging); a cancelled token throws OperationCanceledException before any read, and the token reaches the Find, CountDocumentsAsync and EstimatedDocumentCountAsync; an oversized page (skip past int.MaxValue, computed in long) throws ArgumentOutOfRangeException, never overflows. Breaking in 4.0.0: compiled with nullable reference types enabled; MongoHelper.database throws InvalidOperationException when read before it is set and rejects null, dbName is string?; GetByIdAsync, GetSingleAsync, FindOneAndUpdateAsync and FindOneAndDeleteAsync return Task<T?> (repositories Task<TDoc?>); sort arguments are SortDefinition<T>? (null keeps natural order); RunInTransactionAsync callbacks take IClientSessionHandle?; TestConnection returns List<string>?. See the package CHANGELOG.md. Breaking in 5.0.0: IMongoHelper, MongoHelper and DelegatingMongoHelper database and dbName are Database and DbName; requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage). Stored LogMessage names change with the members: Message, MessageSource, LocalOperationName and so on are stored PascalCase (and _id, messageType, timeStamp, callerLineNumber as before), with the driver defaults and with HybridElementNameConvention alike; BsonClassMapRegistrar.RegisterClassMaps() no longer registers a LogMessage class map. Documents stored under the old lowercase names are not read back by the new names: migrate them or read them with your own class map. 5.1.0 (additive; default interface bodies, so other IMongoHelper implementations keep compiling; MongoHelper runs them through its durability policy and topology check, DelegatingMongoHelper forwards them): FindOneAndUpdateAsync(collection, filter, update, FindOneAndUpdateOptions<T,T>, cancellationToken) and FindOneAndDeleteAsync(collection, filter, FindOneAndDeleteOptions<T,T>, cancellationToken) (sort, projection, ReturnDocument, upsert); CountUpToAsync(collection, filter, limit, cancellationToken); AggregateAsync with AggregateOptions; GetProjectedPagedAsync(collection, filter, projection, sort, skip, limit, cancellationToken); StreamAsync and StreamProjectedAsync returning IAsyncEnumerable over a server cursor (batchSize at least 1; also the public static MongoStreaming type over an IMongoCollection); typed EnsureIndexAsync(collection, CreateIndexModel<T>, cancellationToken) returning the index name, EnsureIndexesAsync and DropIndexAsync (a spec conflict throws IndexKeySpecsConflict, it is not swallowed); CancellationToken overloads of GetSingleAsync, GetFilteredDocumentsAsync, GetProjectedAsync, CountAsync, ExistsAsync, AggregateAsync, CreateDocumentAsync, UpdateDocumentAsync, UpdateManyAsync, UpsertAsync, ReplaceDocumentAsync, DeleteDocumentAsync and DeleteManyAsync (the token reaches the topology check and the driver call). See the package CHANGELOG.md. 5.2.0 (additive; default interface bodies): TryInsertAsync(collection, document, MongoDurabilityPolicy, cancellationToken) inserts with a per-operation write concern and journal flag and returns false on a duplicate key; EnsureIndexRecreatingOnConflictAsync and EnsureIndexesRecreatingOnConflictAsync drop a same-named index with another spec (IndexOptionsConflict or IndexKeySpecsConflict) and recreate it; CreateCollectionAsync(collection, MongoBlockCompressor, cancellationToken) creates a missing collection with a WiredTiger block compressor (zstd, snappy or zlib); MongoOncePerDatabase runs setup work once per scope and database name; MongoLeasedQueueBase<TJob, TStatus> holds the claim, batch claim, lease and reclaim primitives of a leased work queue over IMongoHelper. UpdateDocumentAsync, UpdateManyAsync, UpsertAsync, FindOneAndUpdateAsync (with options), DeleteDocumentAsync and DeleteManyAsync also have overloads taking a MongoDurabilityPolicy before the cancellationToken, applied to that one operation on top of the collection write concern. 5.3.0 (breaking): the 18 shared BSON accessors (`Has`, `GetStringOr`, `GetStringOrNull`, `GetIntOr`, `GetLongOr`, `GetDoubleOr`, `GetBoolOr`, `GetDateTimeOr`, `GetNullableDateTime`, `GetTrimmedStringOrNull`, `GetNumberAsStringOrNull`, `GetDoubleCoercedOr`, `GetDoubleCoercedOrNull`, `GetBoolCoercedOrNull`, `AsStringOrNull`, `AsInt64Or`, `AsBooleanOr`, `AsNullableUtcDateTime`) are removed from `AnointedAutomation.Repository.Mongo.Bson.BsonValueExtensions` and now come from `AnointedAutomation.Optimization.BsonMap` (add `using AnointedAutomation.Optimization;`); the package references Optimization and keeps only its Mongo-specific readers. Behaviour is unchanged (the Repository.Mongo tests pinned it).
+- Notes: Call HybridCasing.Register once at startup, before any Mongo operation. MongoRepository<TDoc> is abstract (protected ctor taking IMongoHelper and a collection name). 2.0.0: MongoHelperConnector throws InvalidOperationException when the connection test fails; IMongoHelper adds GetDocumentIdsPageAsync(collection, skip, limit); GetPagedAsync rejects limit <= 0 and skip < 0. 2.1.0: DelegatingMongoHelper, an abstract IMongoHelper that forwards every member to protected abstract Current() (derive from it for routing helpers so new interface members need no code change). 6.0.0 removes whole-collection reads. Use GetDocumentIdsPageAsync or GetPagedAsync. 3.0.0 (major: IMongoHelper gained members; DelegatingMongoHelper subclasses need no change): BulkWriteAsync(collection, models, ordered=false) sends 1000 models per round trip and returns BulkWriteSummary; failed models raise BulkWriteFailedException (applied counts + each failure's index; unordered still runs every batch); bounded GetFilteredDocumentsAsync(collection, filter, sort, limit) and GetProjectedAsync(collection, filter, projection, sort, limit). 3.1.0 (additive, IMongoHelper unchanged; no options = 3.0.0 behavior): MongoDurabilityOptions (WriteConcern Default/W1/Majority, Journal bool?, Transactions Off/Auto/Required, ForCollections(names, MongoDurabilityPolicy.MoneyWrites)); separate MongoReadOptions(ReadPreference); MongoHelper and MongoHelperFactory constructor overloads take them; public MongoHelper.GetCollection<T> applies them; ValidateAsync runs hello and throws InvalidOperationException for Required or Majority on a standalone; RunInTransactionAsync honors the mode (Off and Auto-on-standalone: null session; transactions use the strictest configured policy's write concern, majority read concern for majority, primary reads; BuildTransactionOptions exposes them). 3.2.0 (additive; default interface bodies, so other IMongoHelper implementations keep compiling): collation overloads GetSingleAsync(collection, filter, collation), bounded GetFilteredDocumentsAsync(collection, filter, sort, limit, collation), CountAsync(collection, filter, collation), ExistsAsync(collection, filter, collation); a null collation throws ArgumentNullException. 3.3.0 (additive; default interface bodies): GetPageAsync(collection, filter, sort, page, pageSize) and ids-only GetDocumentIdPageAsync(collection, page, pageSize) return AnointedAutomation.Objects.PaginatedResponse<T> (1-based page, totalItems, totalPages); GetPageAsync counts the filter exactly (concurrently with the page read), GetDocumentIdPageAsync uses EstimatedDocumentCountAsync so totalItems is a metadata estimate; shared MongoPaging (MaxPageSize 1000) throws ArgumentOutOfRangeException on page < 1, pageSize outside 1..1000, or overflow. 3.4.0 (additive; default interface bodies): CancellationToken overloads GetPageAsync(collection, filter, sort, page, pageSize, cancellationToken) and GetDocumentIdPageAsync(collection, page, pageSize, cancellationToken) (also on MongoPaging); a cancelled token throws OperationCanceledException before any read, and the token reaches the Find, CountDocumentsAsync and EstimatedDocumentCountAsync; an oversized page (skip past int.MaxValue, computed in long) throws ArgumentOutOfRangeException, never overflows. Breaking in 4.0.0: compiled with nullable reference types enabled; MongoHelper.database throws InvalidOperationException when read before it is set and rejects null, dbName is string?; GetByIdAsync, GetSingleAsync, FindOneAndUpdateAsync and FindOneAndDeleteAsync return Task<T?> (repositories Task<TDoc?>); sort arguments are SortDefinition<T>? (null keeps natural order); RunInTransactionAsync callbacks take IClientSessionHandle?; TestConnection returns List<string>?. See the package CHANGELOG.md. Breaking in 5.0.0: IMongoHelper, MongoHelper and DelegatingMongoHelper database and dbName are Database and DbName; requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage). Stored LogMessage names change with the members: Message, MessageSource, LocalOperationName and so on are stored PascalCase (and _id, messageType, timeStamp, callerLineNumber as before), with the driver defaults and with HybridElementNameConvention alike; BsonClassMapRegistrar.RegisterClassMaps() no longer registers a LogMessage class map. Documents stored under the old lowercase names are not read back by the new names: migrate them or read them with your own class map. 5.1.0 (additive; default interface bodies, so other IMongoHelper implementations keep compiling; MongoHelper runs them through its durability policy and topology check, DelegatingMongoHelper forwards them): FindOneAndUpdateAsync(collection, filter, update, FindOneAndUpdateOptions<T,T>, cancellationToken) and FindOneAndDeleteAsync(collection, filter, FindOneAndDeleteOptions<T,T>, cancellationToken) (sort, projection, ReturnDocument, upsert); CountUpToAsync(collection, filter, limit, cancellationToken); AggregateAsync with AggregateOptions; GetProjectedPagedAsync(collection, filter, projection, sort, skip, limit, cancellationToken); StreamAsync and StreamProjectedAsync returning IAsyncEnumerable over a server cursor (batchSize at least 1; also the public static MongoStreaming type over an IMongoCollection); typed EnsureIndexAsync(collection, CreateIndexModel<T>, cancellationToken) returning the index name, EnsureIndexesAsync and DropIndexAsync (a spec conflict throws IndexKeySpecsConflict, it is not swallowed); CancellationToken overloads of GetSingleAsync, GetFilteredDocumentsAsync, GetProjectedAsync, CountAsync, ExistsAsync, AggregateAsync, CreateDocumentAsync, UpdateDocumentAsync, UpdateManyAsync, UpsertAsync, ReplaceDocumentAsync, DeleteDocumentAsync and DeleteManyAsync (the token reaches the topology check and the driver call). See the package CHANGELOG.md. 5.2.0 (additive; default interface bodies): TryInsertAsync(collection, document, MongoDurabilityPolicy, cancellationToken) inserts with a per-operation write concern and journal flag and returns false on a duplicate key; EnsureIndexRecreatingOnConflictAsync and EnsureIndexesRecreatingOnConflictAsync drop a same-named index with another spec (IndexOptionsConflict or IndexKeySpecsConflict) and recreate it; CreateCollectionAsync(collection, MongoBlockCompressor, cancellationToken) creates a missing collection with a WiredTiger block compressor (zstd, snappy or zlib); MongoOncePerDatabase runs setup work once per scope and database name; MongoLeasedQueueBase<TJob, TStatus> holds the claim, batch claim, lease and reclaim primitives of a leased work queue over IMongoHelper. UpdateDocumentAsync, UpdateManyAsync, UpsertAsync, FindOneAndUpdateAsync (with options), DeleteDocumentAsync and DeleteManyAsync also have overloads taking a MongoDurabilityPolicy before the cancellationToken, applied to that one operation on top of the collection write concern. 5.3.0 (breaking): the 18 shared BSON accessors (`Has`, `GetStringOr`, `GetStringOrNull`, `GetIntOr`, `GetLongOr`, `GetDoubleOr`, `GetBoolOr`, `GetDateTimeOr`, `GetNullableDateTime`, `GetTrimmedStringOrNull`, `GetNumberAsStringOrNull`, `GetDoubleCoercedOr`, `GetDoubleCoercedOrNull`, `GetBoolCoercedOrNull`, `AsStringOrNull`, `AsInt64Or`, `AsBooleanOr`, `AsNullableUtcDateTime`) are removed from `AnointedAutomation.Repository.Mongo.Bson.BsonValueExtensions` and now come from `AnointedAutomation.Optimization.BsonMap` (add `using AnointedAutomation.Optimization;`); the package references Optimization and keeps only its Mongo-specific readers. Behaviour is unchanged (the Repository.Mongo tests pinned it). 6.1.0 (additive): DropIndexIfExistsAsync, CollectionExistsAsync, an upserting ReplaceDocumentAsync, DistinctAsync with a CancellationToken and MongoOncePerDatabase.RunAsync(scope, IMongoHelper, work) (#1125). 6.2.0 (additive): BsonClassMapRegistrar.RegisterClassMaps registers an IPInfo class map beside User and stores User.timeOnline and IPInfo.timeOnline as BSON int64 whole seconds instead of the driver's default "hh:mm:ss" string; legacy "hh:mm:ss" strings still deserialize (#1717).
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Repository.Mongo (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.Mongo/README.md)
 
 ```bash
@@ -1106,7 +1189,7 @@ HybridCasing.Register("AnointedAutomation", Array.Empty<string>(),
 IMongoHelper mongo = new MongoHelper("mydb", connectionString);
 ```
 
-### AnointedAutomation.Repository.MySql 3.0.3
+### AnointedAutomation.Repository.MySql 3.0.4
 
 Generic EF Core repository for MySQL via Pomelo. A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.
 
@@ -1127,7 +1210,18 @@ GenericRepository<Customer> repo = new GenericRepository<Customer>(dbContext);
 Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
-### AnointedAutomation.Serialization 2.1.0
+
+### AnointedAutomation.Repository.Relational 0.1.0
+
+Provider-neutral ADO.NET input binding and bounded asynchronous row streaming.
+
+- Depends on: .NET 10 only
+- Namespaces: AnointedAutomation.Repository.Relational
+- Key types: RelationalCommand
+- Notes: AddInput binds typed parameters. StreamAsync owns the reader and leaves command and connection disposal to the caller.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Repository.Relational
+
+### AnointedAutomation.Serialization 2.1.1
 
 One home for naming rules, JSON presets and tolerant converters, shared by the other packages. Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.
 
@@ -1150,7 +1244,7 @@ builder.Services.AddControllers()
 string snake = JsonSerializer.Serialize(payload, JsonPresets.SnakeCase);
 ```
 
-### AnointedAutomation.Shopify 4.0.0
+### AnointedAutomation.Shopify 4.0.1
 
 Shopify REST models without pulling in a whole client library. Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.
 
@@ -1175,12 +1269,12 @@ Customer customer = JsonConvert.DeserializeObject<Customer>(json);
 long? id = customer.Id;
 ```
 
-### AnointedAutomation.SSO 4.0.0
+### AnointedAutomation.SSO 4.0.1
 
 BackchannelLogoutEvent is now a read-only field. Its exact OpenID event key is unchanged.
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO
-- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.Bcl.Cryptography, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging.
+- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.Bcl.Cryptography, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging, AnointedAutomation.Objects.
 - Breaking in 2.0.0: logs only through `LogMessage`; the `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors no longer take an `ILogger<T>`, and `AddAnointedAutomation` / `AddAnointedSessionStatus` no longer call `AddLogging()`.
 - Breaking in 3.0.0: compiled with nullable reference types enabled; `AnointedLogout.Jti` is `required`; `AnointedLogout.Sub` and `Sid`, `AnointedLogoutValidationResult.Logout` and `Error`, `GetAnointedEmail`, `GetAnointedSessionId` and `AnointedSessionCheck.Reason` are nullable; config-bound options such as `AnointedAutomationOptions.ClientId` and `ClientSecret` and `AnointedSessionStatusOptions.ApiKey` are `string?` (`Validate()` still rejects a missing value). See the package CHANGELOG.md.
 
@@ -1192,7 +1286,7 @@ builder.Services.AddAnointedSessionStatus(o => { ... });
 app.MapAnointedBackchannelLogout("/auth/anointed/backchannel-logout", async (logout, httpContext) => { ... });
 ```
 
-### AnointedAutomation.SSO.UI 3.0.0
+### AnointedAutomation.SSO.UI 3.0.1
 
 LogoUrl is now a read-only field. The image URL is unchanged.
 
@@ -1207,7 +1301,7 @@ app.MapAnointedAutomationAuth("/auth/anointed"); // GET start, POST sign-out, GE
 // Razor: <anointed-sign-in start-url="/auth/anointed/start" />  <anointed-sign-out action="/auth/anointed/sign-out" />
 ```
 
-### AnointedAutomation.SSO.Owin 4.0.0
+### AnointedAutomation.SSO.Owin 4.0.1
 
 BackchannelLogoutEvent and LogoUrl are now read-only fields. Replace compile-time uses with runtime comparisons.
 
@@ -1245,7 +1339,7 @@ IReadOnlyList<DateTimeOffset> occurrences = RecurrenceCalculator.Take(rule, Date
 // Returns the next 3 monthly occurrences clamped to month-end (Jan 31, Feb 28, Mar 31) as UTC DateTimeOffset.
 ```
 
-### AnointedAutomation.Templates 1.1.2
+### AnointedAutomation.Templates 1.1.3
 
 - Notes: Changed in 1.1.0: new apps start with nullable reference types enabled (Nullable is enable in the generated project); existing apps are not touched.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/templates/AnointedAutomation.Templates
@@ -1258,7 +1352,7 @@ dotnet new install AnointedAutomation.Templates
 dotnet new anointed-razor -n MyApp   # or anointed-blazor
 ```
 
-### AnointedAutomation.Analyzers 1.2.0
+### AnointedAutomation.Analyzers 1.2.1
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.Analyzers`
@@ -1277,6 +1371,20 @@ dotnet add package AnointedAutomation.Analyzers
 ```ini
 [*.cs]
 anointed_automation.sample_option = first;second
+```
+
+### AnointedAutomation.Analyzers.Cli 1.0.0
+
+- Depends on: NuGet `Microsoft.CodeAnalysis.Workspaces.MSBuild`, `Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.Build.Locator` (and the MSBuild assemblies, compile only); AnointedAutomation `AnointedAutomation.Analyzers`, `AnointedAutomation.Utility`
+- Namespaces: `AnointedAutomation.Analyzers.Cli`
+- Key types: `AnalyzerCli`, `AnalyzeCommand`, `AnalysisEngine`, `AnalyzerCatalog`, `MsBuildProjectLoader`, `ProjectOptionsProvider`, `Baseline`, `JsonReport`, `SarifReport`, `GlobPattern`, `Finding`
+- Notes: The `anointed-analyze` dotnet tool runs the AA rules over any solution or project on this machine without adding the analyzer package to it: it loads the target with `MSBuildWorkspace`, runs the analyzers the package ships (a project reference, so a new rule arrives without tool code), honors the repository `.editorconfig` (including `dotnet_diagnostic.*.severity` and `aa0001.allow_in_tests`), drops generated code and `--exclude` globs, and prints one summary line per rule plus the top 20 files. `--json` writes `[{ruleId, severity, path, line, column, message}]`, `--sarif` writes SARIF 2.1.0, `--write-baseline` records the current findings keyed by rule, path and message without line numbers, and `--baseline` reports and fails only on findings the file does not hold. Exit codes: 0 no (new) findings, 1 findings, 2 usage error, 3 no project loaded. It runs no workflow, deliberately: GitHub minutes cost money.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Analyzers.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers.Cli/README.md)
+- Target: net10.0.
+
+```bash
+dotnet tool install -g AnointedAutomation.Analyzers.Cli
+anointed-analyze ../MySolution.sln --baseline analyzers.baseline.json --sarif analyzers.sarif
 ```
 
 ### AnointedAutomation.Reconciliation 1.0.1
@@ -1306,7 +1414,7 @@ ReconciliationResult result = Reconciler.Reconcile(new[] { left }, new[] { right
 MatchedPair pair = result.Matched[0]; // 0.01 difference; per-currency totals balance
 ```
 
-### AnointedAutomation.StateMachines 1.0.1
+### AnointedAutomation.StateMachines 1.0.2
 
 Define states, triggers, guarded transitions and terminal states once, then ask `Fire(currentState, trigger)` for an explicit result. The library never stores or advances state itself. Pure, in-memory, no I/O and no clock reads.
 
@@ -1336,7 +1444,7 @@ TransitionResult<string, string> result = door.Fire("Closed", "Open");
 // result.Outcome is Accepted; result.ResultingState is "Open"
 ```
 
-### AnointedAutomation.Forms 1.0.0
+### AnointedAutomation.Forms 1.0.1
 
 Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.
 
@@ -1359,6 +1467,32 @@ FormField age = FormField.Number("contact.age", required: false, min: 0, max: 15
 FormSchema schema = FormSchema.Create("contact", new[] { name, age });
 JsonObject submission = new() { ["contact"] = new JsonObject { ["name"] = "A", ["age"] = 200 } };
 FormValidationResult result = FormValidator.Validate(schema, submission);
+```
+
+### AnointedAutomation.Pagination 1.0.0
+
+Validated offset page requests and results, and keyset (cursor) pagination over a caller-owned ordered dataset by sort key plus a unique tie-breaker, with versioned round-trippable cursor tokens.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Pagination`
+- Key types: `OffsetPageRequest`, `OffsetPage`, `KeysetCursor`, `KeysetPage`, `KeysetPager`, `CursorCodec`, `CursorFormatException`
+- Notes: `OffsetPageRequest` computes `Offset` as `(long)(pageNumber - 1) * pageSize` without overflow and `Limit` equals `PageSize`. `OffsetPage<T>.Create` validates item count and totals; a page past the end is valid and empty. `KeysetPager.Page` returns at most `pageSize` items plus `NextCursor` (null on the last page), verifies strict (sort key, id) ordering in the page direction, and refuses duplicates. `CursorCodec` uses padded-free base64url JSON `{"v":1,"k":...,"i":...,"d":"asc"|"desc"}` and throws `CursorFormatException` for malformed or direction-mismatched tokens while logging a Warning with the token length and exception.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Pagination (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Pagination/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Pagination
+```
+
+```csharp
+using AnointedAutomation.Enums;
+using AnointedAutomation.Pagination;
+
+OffsetPageRequest request = new OffsetPageRequest(pageNumber: 2, pageSize: 10, maxPageSize: 100);
+OffsetPage<string> page = OffsetPage<string>.Create(request, new[] { "eleven", "twelve" }, totalItems: 25);
+
+KeysetCursor<int, int> cursor = new KeysetCursor<int, int>(sortKey: 3, id: 3, direction: SortDirection.Ascending);
+string token = CursorCodec.Encode(cursor);
+KeysetCursor<int, int> decoded = CursorCodec.Decode<int, int>(token, SortDirection.Ascending);
 ```
 
 ### AnointedAutomation.Webhooks 1.0.1
@@ -1387,20 +1521,74 @@ if (intake.Outcome == IntakeOutcome.Accepted)
 }
 ```
 
+### AnointedAutomation.Utility 1.0.0
+
+Command exit codes, field validation messages and regex execution with timeout logging.
+
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Utility
+- Target: net10.0. Depends on AnointedAutomation.Logging.
+- Types: ExitCodes, RegexExecution
+
+### AnointedAutomation.WebCrawling 1.0.0
+
+Crawler identities and guarded outbound HTTP connections for SEO and middleware.
+
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.WebCrawling
+- Target: net10.0. Depends on AnointedAutomation.Logging.
+- Types: HostGuard
+
+### AnointedAutomation.Concepts.Providers 1.0.0
+
+Language model options, schema conversion and retry handling for AI providers.
+
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Concepts.Providers
+- Target: net10.0. Depends on AnointedAutomation.Concepts.
+- Types: ProviderOptions
+
+### AnointedAutomation.SolutionChecks 1.0.0
+
+The aa-solution tool checks evaluated C# sources within and across projects on solution Build and Rebuild. GitHub Actions runs AA0020 on pushes, pull requests and merge groups. Every detected duplicate fails the check. Individual project builds can bypass solution targets.
+
+- Depends on: NuGet Microsoft.Build, Microsoft.Build.Locator, Microsoft.CodeAnalysis.CSharp; AnointedAutomation none
+- Namespaces: `AnointedAutomation.SolutionChecks`
+- Key types: `Program`, `Scanner`
+- Notes: The tool is invoked by `Directory.Solution.targets` through the `CheckSolutionDuplicates` target after `Build`/`Rebuild`, passing the solution path and configuration. Methods require 40 syntax tokens, exact types 60 and four-statement windows 80. Models with at least two properties or positional parameters ignore the type name. Enums and constants use exact tokens. Generated headers and files ending in `.g.cs`, `.generated.cs` or `.designer.cs` are skipped. Exit code 0 means clean, 1 means duplicates. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SolutionChecks (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SolutionChecks/README.md)
+- Target: net10.0.
+
+```bash
+dotnet tool install -g AnointedAutomation.SolutionChecks
+aa-solution MySolution.sln Release
+```
+
+### AnointedAutomation.Ownership 1.0.0
+
+Explicit ownership contracts for .NET: ownership attributes, the allocation-free OwnershipCell state machine (freestanding compatible) and the hosted Owner<T> with exclusive creation, adoption, move and exactly-once release. Checked contracts for the documented patterns, not proven memory safety.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Ownership`
+- Key types: `Owner`, `OwnershipCell`, `OwnershipResult`, `OwnershipViolationException`, `LinearAttribute`, `TransfersOwnershipAttribute`, `ReturnsOwnershipAttribute`, `OwnedFieldAttribute`, `ImmutableViewAttribute`, `ThreadShareableAttribute`, `ConcurrentInvocationAttribute`
+- Notes: `Owner<T>.Create(factory, release)` takes exclusive ownership of a new payload and `Owner<T>.Adopt(existing, release)` takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership/README.md)
+- Target: net10.0.
+
+```bash
+dotnet add package AnointedAutomation.Ownership
+```
+
 ## JavaScript packages
 
-### @anointedautomation/anointed-seo 1.4.0
+### @anointedautomation/anointed-seo 1.4.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-seo
 - Runtime: Node 20+. No runtime dependencies.
 
-Agent and search readiness for Node 20+ with no runtime dependencies: sitemaps, robots.txt with AI presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirects, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), Web Bot Auth verification, a scored URL audit and an offline repository code audit. Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test). Key exports: SeoReport, checkMeta, SitemapBuilder, IndexNowClient, JsonLdProduct, RobotsPolicyBuilder, CrawlerBots, handleMarkdown, toAcpJsonLines, toMerchantXml, FeedTarget, verifyWebBotAuth, auditSite, auditRepository. Not on npm yet (checked 2026-12-09): clone the repository and run the audit CLI with `node cli.js` from `js/anointed-seo`. Every caught failure writes one log line at Warning or higher; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console.
+Agent and search readiness for Node 20+ with no runtime dependencies: sitemaps, robots.txt with AI presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirects, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), Web Bot Auth verification, a scored URL audit and an offline repository code audit. Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test). Key exports: SeoReport, checkMeta, SitemapBuilder, IndexNowClient, JsonLdProduct, RobotsPolicyBuilder, CrawlerBots, handleMarkdown, toAcpJsonLines, toMerchantXml, FeedTarget, verifyWebBotAuth, auditSite, auditRepository. Not on npm yet (checked 2026-12-09): clone the repository and run the audit CLI with `node cli.js` from `js/anointed-seo`. Every caught failure writes one log line at Warning or higher; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console. `createLogger(prefix)` builds a sink per kit, and the `./log` subpath exports it so other kits reuse the logger without sharing a sink.
 
-### @anointedautomation/anointed-a11y-audit 1.2.0
+### @anointedautomation/anointed-a11y-audit 1.2.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit
-- Runtime: Node 20+. One runtime dependency: `@anointedautomation/anointed-seo` (the guarded fetcher and the crawl
-  planner that the crawler reads through).
+- Runtime: Node 20+. One runtime dependency: `@anointedautomation/anointed-seo` 1.4.1 or later (the guarded fetcher
+  and the crawl planner that the crawler reads through, plus its `./log` subpath shared logger).
 - Not on npm yet: clone the repository and import `src/index.js` from `js/anointed-a11y-audit`.
 
 WCAG 2.2 AA audit kit and the npm mirror of `AnointedAutomation.A11yAudit`: the same native rules, the rule and
@@ -1415,7 +1603,8 @@ suite and render byte for byte. Key exports: `A11yRule`, `A11yFinding`, `A11yLev
 `renderReportHtml`, `plainText`, `allPlainText`, `hasPlainText`, `FixEase`, `countSyllables`, `countWords`,
 `fleschKincaidGrade`, `parseBaseline`, `baselineFromSite`, `evaluateGate`, `setLogger`, `resetLogger`, `logWarning`,
 `logError`. Every caught failure writes one log line at Warning or higher, with the id of the call, before it is
-handled. The `anointed-a11y` command writes text, Markdown, HTML, JSON or SARIF and exits 0 on a pass, 1 on a gate
+handled. `A11yFinding` keeps its 12-argument positional constructor and adds static `A11yFinding.fromOptions(options)`.
+The `anointed-a11y` command writes text, Markdown, HTML, JSON or SARIF and exits 0 on a pass, 1 on a gate
 failure and 2 on a bad argument.
 1.1.0 adds the callable command and the score. `parseCliArgs(argv)` reads the flags and `runA11yCli(argv, io)` returns
 the exit code, in the shape of `anointed-seo`'s CLI, and the root `cli.js` is the three-line `bin` that calls it. `CLI_EXIT`
@@ -1427,11 +1616,12 @@ are split into `src/report-text.js`, `src/report-md.js` and `src/report-html.js`
 names are `src/crawl.js`, `src/axe-import.js`, `src/report-text.js`, `src/report-md.js`, `src/report-html.js`,
 `src/baseline.js`, `src/score.js`, `src/sarif.js` and `src/cli.js`.
 
-### @anointedautomation/sso 0.3.0
+### @anointedautomation/sso 0.3.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso
 - Runtime: Node 18+, Deno (Base44 backend functions), edge runtimes. Zero dependencies. Server only.
 - On npm: `npm install @anointedautomation/sso`.
+- Also exports the shared URL helpers `buildStartUrl` and `requireStartUrl`, used by the React, Vue and SvelteKit kits to build the sign-in start URL, and the shared `redirectTo` 302 helper, and `validateAnointedClient` to assert a value is an Anointed client.
 
 "Sign in with Anointed Automation": an OpenID Connect client for the issuer `https://api.anointedautomation.net/`
 (authorization code + PKCE S256, state, nonce, RS256 ID tokens validated against the JWKS, RFC 9207 `iss` check,
@@ -1462,7 +1652,7 @@ app.get("/auth/anointed/callback", anointed.callback);
 `createWebHandlers` gives the same `start` / `callback` / `backchannelLogout` as `Request -> Response` handlers
 for Next.js App Router, Base44 and Workers. Failures are `AnointedSsoError` with a stable `code`. Every caught failure writes one log line at Warning or higher, and a rejected token is logged once; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console.
 
-### @anointedautomation/sso-react 0.1.3
+### @anointedautomation/sso-react 0.1.4
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-react
 - Runtime: browser and SSR, peer dependency react >=18. No secrets, no OIDC logic. On npm: `npm install @anointedautomation/sso-react`.
@@ -1476,7 +1666,7 @@ const { signIn } = useAnointedSignIn({ startUrl: "/api/auth/anointed/start" }); 
 
 `startUrl` is required (no default). The partner server (`@anointedautomation/sso`) holds the secret.
 
-### @anointedautomation/sso-next 0.1.1
+### @anointedautomation/sso-next 0.1.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-next
 - Runtime: Next.js App Router (Node 18+), server only. Depends on `@anointedautomation/sso`. On npm: `npm install @anointedautomation/sso-next`.
@@ -1498,42 +1688,42 @@ const anointed = createAnointedRouteHandlers({
 // .../backchannel-logout/route.js:          export const POST = anointed.backchannelLogout; (needs onLogout)
 ```
 
-### @anointedautomation/sso-vue 0.1.4
+### @anointedautomation/sso-vue 0.1.5
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-vue
 - Runtime: Vue 3 (browser). On npm: `npm install @anointedautomation/sso-vue`.
 
 Vue 3 sign-in button and useAnointedSignIn composable that send the browser to the partner server's start route. No secrets client side. Key exports: `AnointedSignInButton`, `useAnointedSignIn`, `buildStartUrl`.
 
-### @anointedautomation/sso-nuxt 0.1.2
+### @anointedautomation/sso-nuxt 0.1.3
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-nuxt
 - Runtime: Nuxt 3 and 4 (Nitro/h3 server). Depends on @anointedautomation/sso. On npm: `npm install @anointedautomation/sso-nuxt`.
 
 Nuxt server routes (start, callback, logout, back-channel logout) built on @anointedautomation/sso. Server only. Key exports: `createAnointedEventHandlers`, `redirectTo`.
 
-### @anointedautomation/sso-angular 0.1.8
+### @anointedautomation/sso-angular 0.1.9
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-angular
 - Runtime: Angular 17+ (browser). On npm: `npm install @anointedautomation/sso-angular`.
 
 Angular standalone sign-in button, AnointedSignInService and provideAnointedSignIn() that send the browser to the partner server's start route. No secrets client side. Key exports: `AnointedSignInButtonComponent`, `AnointedSignInService`, `provideAnointedSignIn`, `buildStartUrl`.
 
-### @anointedautomation/sso-sveltekit 0.1.1
+### @anointedautomation/sso-sveltekit 0.1.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-sveltekit
 - Runtime: SvelteKit 2 + Svelte 5. Depends on @anointedautomation/sso. On npm: `npm install @anointedautomation/sso-sveltekit`.
 
 SvelteKit start, callback, logout and back-channel logout handlers (handle hook or +server.js) built on @anointedautomation/sso, plus a sign-in button (./client). Key exports: `createAnointedHandle`, `createAnointedHandlers`, `redirectTo`, `AnointedSignInButton`.
 
-### @anointedautomation/sso-react-native 0.2.0
+### @anointedautomation/sso-react-native 0.2.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-react-native
 - Runtime: React Native / Expo. On npm: `npm install @anointedautomation/sso-react-native`.
 
 React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app. Key exports: `AnointedSignInButton`, `useAnointedSignIn`, `createAnointedSignIn`, `createExpoOpener`, `createLinkingOpener`. Required: call `setLogger(sink)` with a sink that sends to your backend before `createAnointedSignIn`, `createExpoOpener` or `createLinkingOpener`, which refuse to run without one (the kit never prints to a device console); `resetLogger()` removes the sink.
 
-### @anointedautomation/anointed-deliverability 1.0.1
+### @anointedautomation/anointed-deliverability 1.0.2
 
 - Readme: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-deliverability/README.md
 - Fix guide: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md
@@ -1555,7 +1745,7 @@ const finding = new DeliverabilityFinding(
 );
 ```
 
-### @anointedautomation/anointed-donation-receipts 1.0.0
+### @anointedautomation/anointed-donation-receipts 1.0.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-donation-receipts
 - Runtime: Node 20+. Zero dependencies.
@@ -1584,28 +1774,28 @@ const gift = new Gift({
 
 ## Python package
 
-### anointedautomation-sso 0.1.3
+### anointedautomation-sso 0.2.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/python/anointed-sso
 - Runtime: Python 3.10+, server only. On PyPI: `pip install anointedautomation-sso`.
 
-Server-side OpenID Connect kit (code + PKCE) for Python with Django, FastAPI/Starlette and Flask adapters, back-channel logout and a session status client. Key exports: `AnointedClient`, `SessionStatusClient`, `process_backchannel_logout`, `safe_return_to`.
+Server-side OpenID Connect kit (code + PKCE) for Python with Django, FastAPI/Starlette and Flask adapters, back-channel logout and a session status client. Key exports: `AnointedClient`, `SessionStatusClient`, `SessionTimingOptions`, `process_backchannel_logout`, `safe_return_to`.
 
 ## PHP package
 
-### anointedautomation/sso 0.1.5
+### anointedautomation/sso 0.1.6
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/php/anointed-sso
-- Runtime: PHP 8.1+, Laravel optional. Install: `composer require anointedautomation/sso` (on Packagist, 0.1.5; versions come from repo git tags shared with the Swift package; manifest is the root composer.json).
+- Runtime: PHP 8.1+, Laravel optional. Install: `composer require anointedautomation/sso` (on Packagist, 0.1.6; versions come from repo git tags shared with the Swift package; manifest is the root composer.json).
 
 Sign in with Anointed Automation for PHP and Laravel: code + PKCE S256, ID token verification, logout and back-channel logout. Key classes: `Client`, `SsoConfig`, `BackchannelLogoutHandler`, `AnointedSsoServiceProvider` (Laravel). `Client` takes a PSR-3 `LoggerInterface` as its second constructor argument (`new Client($config, $logger, ...)`) and `SessionStatusClient` as its third (`new SessionStatusClient($apiKey, $appName, $logger, ...)`); the Laravel service provider passes the container's logger.
 
 ## Swift package
 
-### AnointedSSO 0.1.5
+### AnointedSSO 0.1.6
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/swift/AnointedSSO
-- Install: Swift Package Manager (git tag 0.1.5), `https://github.com/AnointedAutomation/AnointedAutomation`, product `AnointedSSO`. iOS 15+, macOS 12+. Zero dependencies.
+- Install: Swift Package Manager (git tag 0.1.6), `https://github.com/AnointedAutomation/AnointedAutomation`, product `AnointedSSO`. iOS 15+, macOS 12+. Zero dependencies.
 - The app never holds the client secret: `AnointedSignIn` opens the partner's own server start route (`@anointedautomation/sso`) in `ASWebAuthenticationSession`; the server finishes OIDC and redirects to the app's callback, carrying the `aa_state` the package checks.
 - Callbacks: `.https(host:path:)` (universal link, iOS 17.4+) or `.scheme(name, via:)` (an https server route that forwards the query to `name://anointed-sign-in`).
 

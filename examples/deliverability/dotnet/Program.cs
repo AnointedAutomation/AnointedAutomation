@@ -68,18 +68,48 @@ namespace DeliverabilityExample
     /// </summary>
     internal sealed class ExampleResolver : IDnsResolver
     {
-        private static readonly IReadOnlyList<string> SpfRecords = new string[]
-        {
-            "v=spf1 include:nil1.example.org include:nil2.example.org include:nil3.example.org -all"
-        };
-
         private static readonly IReadOnlyList<string> DmarcRecords = new string[]
         {
             "v=DMARC1; p=none; rua=mailto:dmarc@example.org"
         };
 
+        private static readonly IReadOnlyList<string> SpfRecords = new string[]
+        {
+            "v=spf1 include:nil1.example.org include:nil2.example.org include:nil3.example.org -all"
+        };
+
         /// <inheritdoc />
-        public Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct)
+        public Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct = default)
+        {
+            return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
+        }
+
+        /// <inheritdoc />
+        public Task<DnsResult> QueryAAsync(string name, CancellationToken ct = default)
+        {
+            return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
+        }
+
+        /// <inheritdoc />
+        public Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct = default)
+        {
+            return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
+        }
+
+        /// <inheritdoc />
+        public Task<DnsResult> QueryMxAsync(string name, CancellationToken ct = default)
+        {
+            return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
+        }
+
+        /// <inheritdoc />
+        public Task<DnsResult> QueryPtrAsync(string ipAddress, CancellationToken ct = default)
+        {
+            return Task.FromResult(new DnsResult(DnsStatus.NxDomain, Array.Empty<string>()));
+        }
+
+        /// <inheritdoc />
+        public Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct = default)
         {
             if (string.Equals(name, "example.org", StringComparison.Ordinal))
             {
@@ -92,36 +122,6 @@ namespace DeliverabilityExample
             }
 
             return Task.FromResult(new DnsResult(DnsStatus.NxDomain, Array.Empty<string>()));
-        }
-
-        /// <inheritdoc />
-        public Task<DnsResult> QueryAAsync(string name, CancellationToken ct)
-        {
-            return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
-        }
-
-        /// <inheritdoc />
-        public Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct)
-        {
-            return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
-        }
-
-        /// <inheritdoc />
-        public Task<DnsResult> QueryMxAsync(string name, CancellationToken ct)
-        {
-            return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
-        }
-
-        /// <inheritdoc />
-        public Task<DnsResult> QueryPtrAsync(string ipAddress, CancellationToken ct)
-        {
-            return Task.FromResult(new DnsResult(DnsStatus.NxDomain, Array.Empty<string>()));
-        }
-
-        /// <inheritdoc />
-        public Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct)
-        {
-            return Task.FromResult(new DnsResult(DnsStatus.NoData, Array.Empty<string>()));
         }
     }
 }

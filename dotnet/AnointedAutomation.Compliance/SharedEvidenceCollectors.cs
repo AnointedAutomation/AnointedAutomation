@@ -5,13 +5,15 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
+using static AnointedAutomation.Compliance.EvidenceFindingLimits;
+
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
     /// The base of every shared evidence collector: it owns the scan, stamps the catalog title on the result and offers
     /// the little helpers each control repeats.
     /// </summary>
-    internal abstract class SharedCollector : IComplianceCollector
+    internal abstract class SharedCollector : EvidenceCollector
     {
         /// <summary>
         /// Creates a collector over one shared scan.
@@ -27,40 +29,17 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// The stable id of the control, which is also its rule id.
         /// </summary>
-        public string ControlId => Definition.Id;
+        public override string ControlId => Definition.Id;
 
         /// <summary>
         /// The catalog definition of the control.
         /// </summary>
-        protected FrameworkControlDefinition Definition { get; }
+        protected override FrameworkControlDefinition Definition { get; }
 
         /// <summary>
         /// The checkout scan.
         /// </summary>
         protected SharedEvidenceScan Scan { get; }
-
-        /// <summary>
-        /// Runs the control over the checkout.
-        /// </summary>
-        /// <param name="context">The checkout to inspect.</param>
-        /// <returns>The control result, with its id and catalog title already set.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
-        public ControlResult Collect(CollectorContext context)
-        {
-            if (context == null)
-            {
-                throw new ArgumentNullException(nameof(context));
-            }
-
-            ControlResult result = new ControlResult
-            {
-                ControlId = ControlId,
-                Title = Definition.Title
-            };
-
-            CollectCore(result);
-            return result;
-        }
 
         /// <summary>
         /// Builds a finding at the first source or configuration file that carries a token, or with no location when no
@@ -91,12 +70,6 @@ namespace AnointedAutomation.Compliance
 
             return InFile(file.Path, 1, severity, message);
         }
-
-        /// <summary>
-        /// Fills the result the collector was given.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected abstract void CollectCore(ControlResult result);
 
         /// <summary>
         /// Marks a control as failing with one finding.
@@ -198,27 +171,6 @@ namespace AnointedAutomation.Compliance
             return tokens.FirstOrDefault(token => file.Contains(token));
         }
 
-        /// <summary>
-        /// Builds a finding at a known file and line.
-        /// </summary>
-        /// <param name="filePath">The repository relative path of the file.</param>
-        /// <param name="line">The one based line, or 0 for the whole file.</param>
-        /// <param name="severity">The severity.</param>
-        /// <param name="message">What is wrong.</param>
-        /// <returns>The finding.</returns>
-        protected Finding InFile(string filePath, int line, FindingSeverity severity, string message)
-        {
-            return new Finding
-            {
-                RuleId = ControlId,
-                severity = severity,
-                Message = message,
-                Remediation = Definition.Remediation,
-                FilePath = filePath,
-                line = line
-            };
-        }
-
         protected static bool IsCodeComment(string line)
         {
             string trimmed = line.Trim();
@@ -268,23 +220,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Marks a control as not applying to this checkout and records why.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="reason">Why the control does not apply.</param>
-        protected static void NotApplicable(ControlResult result, string reason)
-        {
-            result.status = ControlStatus.NotApplicable;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "scan",
-                Description = reason,
-                FilePath = null,
-                line = 0
-            });
-        }
-
-        /// <summary>
         /// Marks a control as partially meeting the requirement with one finding.
         /// </summary>
         /// <param name="result">The result to fill.</param>
@@ -294,42 +229,6 @@ namespace AnointedAutomation.Compliance
             result.status = ControlStatus.Partial;
             result.Findings.Add(finding);
         }
-
-        /// <summary>
-        /// Marks a control as passing and records what proves it.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="description">What the evidence shows.</param>
-        protected static void Pass(ControlResult result, string description)
-        {
-            result.status = ControlStatus.Pass;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "scan",
-                Description = description,
-                FilePath = null,
-                line = 0
-            });
-        }
-
-        /// <summary>
-        /// Marks a control as passing and records the file that proves it.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="description">What the evidence shows.</param>
-        /// <param name="filePath">The repository relative path of the file.</param>
-        /// <param name="line">The one based line, or 0 for the whole file.</param>
-        protected static void Pass(ControlResult result, string description, string filePath, int line)
-        {
-            result.status = ControlStatus.Pass;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "source",
-                Description = description,
-                FilePath = filePath,
-                line = line
-            });
-        }
     }
 
     /// <summary>
@@ -338,10 +237,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class SharedCredentialCollector : SharedCollector
     {
-        /// <summary>
-        /// The maximum number of findings one control reports.
-        /// </summary>
-        private const int MaxFindings = 25;
 
         /// <summary>
         /// Matches a credential-shaped assignment.
@@ -823,10 +718,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class SharedRetentionDeletionCollector : SharedCollector
     {
-        /// <summary>
-        /// The words that show data is removed.
-        /// </summary>
-        private static readonly string[] DeletionTokens = { "delete", "purge", "erase", "anonymi", "remove" };
 
         /// <summary>
         /// The words that show the removal runs on a schedule.
@@ -849,7 +740,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            ScannedFile? job = FindRetentionJob();
+            ScannedFile? job = FindRetentionJob(Scan.CodeFiles());
             if (job == null)
             {
                 Fail(result, At(
@@ -877,28 +768,6 @@ namespace AnointedAutomation.Compliance
             }
 
             Pass(result, "A scheduled job deletes data when its retention period ends.", job.Path, line);
-        }
-
-        /// <summary>
-        /// Finds the first source file that deletes data by retention.
-        /// </summary>
-        /// <returns>The file, or null when none was found.</returns>
-        private ScannedFile? FindRetentionJob()
-        {
-            foreach (ScannedFile file in Scan.CodeFiles())
-            {
-                if (!file.Contains("retention") && !file.Contains("retain"))
-                {
-                    continue;
-                }
-
-                if (DeletionTokens.Any(token => file.Contains(token)))
-                {
-                    return file;
-                }
-            }
-
-            return null;
         }
     }
 
@@ -958,10 +827,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class SharedDependencyVulnerabilityCollector : SharedCollector
     {
-        /// <summary>
-        /// The maximum number of findings one control reports.
-        /// </summary>
-        private const int MaxFindings = 25;
 
         /// <summary>
         /// Matches an Include attribute in a package file.

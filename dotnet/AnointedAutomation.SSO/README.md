@@ -23,6 +23,10 @@ Anointed Automation is a standard OpenID Connect provider:
 browser, a Blazor WebAssembly app, a MAUI or other mobile/desktop app, or anything else that runs on a user's
 device. Use it in your ASP.NET Core server.
 
+## Shared SSO contracts
+
+AnointedAutomation.Objects supplies AnointedClaims, AnointedLogoutValidationOptions, AnointedSessionCheck and AnointedSessionOutcome in the existing AnointedAutomation.SSO namespace. The ASP.NET Core SSO package forwards these types for existing callers. OWIN references the net472 Objects DLL and forwards the same contracts in AnointedAutomation.SSO.Owin.
+
 ## 5-minute quick start
 
 ### 1. Get your credentials

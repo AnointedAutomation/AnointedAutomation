@@ -13,6 +13,8 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using AnointedAutomation.Serialization.Naming;
 
+using static AnointedAutomation.Serialization.SystemTextJson.PropertyNames;
+
 namespace AnointedAutomation.Serialization.SystemTextJson
 {
     /// <summary>
@@ -85,13 +87,6 @@ namespace AnointedAutomation.Serialization.SystemTextJson
             };
             Configure(options);
             return options;
-        }
-
-        private static bool HasExplicitName(JsonPropertyInfo property)
-        {
-            ICustomAttributeProvider? provider = property.AttributeProvider;
-            return provider != null
-                && provider.GetCustomAttributes(typeof(JsonPropertyNameAttribute), inherit: true).Length > 0;
         }
 
         private static bool IsAnonymousType(Type type) =>

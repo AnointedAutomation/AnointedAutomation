@@ -12,6 +12,8 @@ using System.Xml.Linq;
 using AnointedAutomation.SEO.Meta;
 using AnointedAutomation.Logging;
 
+using static AnointedAutomation.SEO.Audit.AuditUrls;
+
 namespace AnointedAutomation.SEO.Audit
 {
     /// <summary>
@@ -27,7 +29,6 @@ namespace AnointedAutomation.SEO.Audit
         /// <summary>How many child sitemaps of a sitemap index are read, at most.</summary>
         internal const int MaxChildSitemaps = 5;
         private const string SitemapUrlPrefix = "The sitemap URL ";
-
 
         /// <summary>
         /// Reads the page URLs of a sitemap: a urlset's entries, or up to <see cref="MaxChildSitemaps"/> child sitemaps
@@ -612,14 +613,6 @@ namespace AnointedAutomation.SEO.Audit
                 return true;
             }
             return !string.Equals(target.DnsSafeHost, source.DnsSafeHost, StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>True when the value is an absolute http or https URL.</summary>
-        private static bool IsHttpUrl(string? url)
-        {
-            return Uri.TryCreate(url, UriKind.Absolute, out Uri? parsed)
-                && (string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                    || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
 
         /// <summary>True for a redirect status the audit reports but never follows on its own.</summary>

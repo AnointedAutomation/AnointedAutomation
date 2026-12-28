@@ -33,7 +33,7 @@ namespace AnointedAutomation.Voice.Tests
         {
             _options = new ChatRelayOptions();
             _options.Port = 0;
-            _options.PreAuthTimeout = TimeSpan.FromSeconds(1);
+            _options.PreAuthTimeout = TimeSpan.FromSeconds(5);
             _options.IdleTimeout = TimeSpan.FromSeconds(30);
             _options.WriteTimeout = TimeSpan.FromSeconds(5);
             _options.MaxConnectionsPerAddress = 500;
@@ -133,15 +133,27 @@ namespace AnointedAutomation.Voice.Tests
         public async Task Hello_MissingBeforePreAuthTimeout_ClosesWithAuthTimeout()
         {
             // Arrange
-            using ChatTestClient client = await ChatTestClient.OpenAsync(_server.LocalPort, Pin, Timeout);
+            ChatRelayOptions limited = CreateRelayOptions(0x7A);
+            limited.PreAuthTimeout = TimeSpan.FromSeconds(1);
+            InMemoryChatStore store = new InMemoryChatStore(limited);
+            using ChatRelayServer relay = new ChatRelayServer(limited, Certificate, new VoiceTokenValidator(TokenSecret), store);
+            relay.Start();
+            try
+            {
+                using ChatTestClient client = await ChatTestClient.OpenAsync(relay.LocalPort, Pin, Timeout);
 
-            // Act
-            ChatFrame frame = await client.ReceiveAsync(TimeSpan.FromSeconds(4));
+                // Act
+                ChatFrame frame = await client.ReceiveAsync(TimeSpan.FromSeconds(4));
 
-            // Assert
-            Assert.Equal(ChatFrameType.Closing, frame.Type);
-            Assert.Equal(VoiceCloseReason.AuthTimeout, (VoiceCloseReason)frame.Payload[0]);
-            Assert.Equal(1L, _server.Metrics.AuthFailures);
+                // Assert
+                Assert.Equal(ChatFrameType.Closing, frame.Type);
+                Assert.Equal(VoiceCloseReason.AuthTimeout, (VoiceCloseReason)frame.Payload[0]);
+                Assert.Equal(1L, relay.Metrics.AuthFailures);
+            }
+            finally
+            {
+                await relay.StopAsync();
+            }
         }
 
         public Task InitializeAsync()
@@ -511,21 +523,35 @@ namespace AnointedAutomation.Voice.Tests
         public async Task Send_TwentyOneInUnderOneSecond_ReturnsRateLimited()
         {
             // Arrange
-            using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
-            await PublishAsync(receiver, 0);
-            using ChatTestClient sender = await ConnectAsync("alice", "device-a");
-            ChatStatus last = ChatStatus.Unknown;
-
-            // Act
-            for (int index = 0; index < 21; index++)
+            ChatRelayOptions limited = CreateRelayOptions(0x7B);
+            limited.MaxConnectionsPerAddress = 100;
+            limited.SendsPerSecond = 5;
+            limited.SendBurst = 20;
+            InMemoryChatStore store = new InMemoryChatStore(limited);
+            using ChatRelayServer relay = new ChatRelayServer(limited, Certificate, new VoiceTokenValidator(TokenSecret), store, () => 0L);
+            relay.Start();
+            try
             {
-                byte[] messageId = new byte[16];
-                messageId[0] = (byte)index;
-                last = await SendAsync(sender, messageId, new[] { "device-b" }, new byte[] { 1 });
-            }
+                using ChatTestClient receiver = await ChatTestClient.ConnectAsync(relay.LocalPort, Token("bob", "device-b"), Pin, Timeout);
+                await PublishAsync(receiver, 0);
+                using ChatTestClient sender = await ChatTestClient.ConnectAsync(relay.LocalPort, Token("alice", "device-a"), Pin, Timeout);
+                ChatStatus last = ChatStatus.Unknown;
 
-            // Assert
-            Assert.Equal(ChatStatus.RateLimited, last);
+                // Act
+                for (int index = 0; index < 21; index++)
+                {
+                    byte[] messageId = new byte[16];
+                    messageId[0] = (byte)index;
+                    last = await SendAsync(sender, messageId, new[] { "device-b" }, new byte[] { 1 });
+                }
+
+                // Assert
+                Assert.Equal(ChatStatus.RateLimited, last);
+            }
+            finally
+            {
+                await relay.StopAsync();
+            }
         }
 
         /// <summary>Proves a send reaches two online devices with the exact envelope and the authenticated sender ids.</summary>
@@ -645,6 +671,18 @@ namespace AnointedAutomation.Voice.Tests
         private Task<ChatTestClient> ConnectAsync(string user, string device)
         {
             return ChatTestClient.ConnectAsync(_server.LocalPort, Token(user, device), Pin, Timeout);
+        }
+
+        private static ChatRelayOptions CreateRelayOptions(byte frankingFill)
+        {
+            ChatRelayOptions options = new ChatRelayOptions();
+            options.Port = 0;
+            options.PreAuthTimeout = TimeSpan.FromSeconds(5);
+            options.IdleTimeout = TimeSpan.FromSeconds(30);
+            options.WriteTimeout = TimeSpan.FromSeconds(5);
+            options.MaxConnectionsPerAddress = 500;
+            options.FrankingServerKey = ChatTestSupport.Fill(frankingFill, 32);
+            return options;
         }
 
         private static async Task<IReadOnlyList<ChatDeviceBundle>> FetchAsync(ChatTestClient client, string user)

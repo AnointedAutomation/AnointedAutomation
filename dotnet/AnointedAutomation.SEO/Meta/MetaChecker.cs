@@ -8,6 +8,8 @@ using System.Text;
 using System.Threading.Tasks;
 using AnointedAutomation.SEO.Redirects;
 
+using static AnointedAutomation.SEO.Llms.WebUrls;
+
 namespace AnointedAutomation.SEO.Meta
 {
     /// <summary>
@@ -174,7 +176,7 @@ namespace AnointedAutomation.SEO.Meta
             {
                 throw new ArgumentNullException(nameof(client));
             }
-            if (!IsAbsoluteHttpUrl(url))
+            if (!IsAbsoluteUrl(url))
             {
                 throw new ArgumentException("An absolute URL is required.", nameof(url));
             }
@@ -301,7 +303,7 @@ namespace AnointedAutomation.SEO.Meta
             for (int i = 0; i < head.Canonicals.Count; i++)
             {
                 string value = head.Canonicals[i];
-                if (!IsAbsoluteHttpUrl(value))
+                if (!IsAbsoluteUrl(value))
                 {
                     report.Add(new SeoFinding("meta.canonical.relative", SeoSeverity.Warning, "Canonical \"" + value + "\" is not an absolute URL.", page));
                 }
@@ -311,7 +313,7 @@ namespace AnointedAutomation.SEO.Meta
                 }
             }
 
-            if (page != null && IsAbsoluteHttpUrl(canonical)
+            if (page != null && IsAbsoluteUrl(canonical)
                 && !string.Equals(NormalizePage(page), NormalizePage(new Uri(canonical).AbsoluteUri), StringComparison.Ordinal))
             {
                 report.Add(new SeoFinding("meta.canonical.other", SeoSeverity.Info, "Canonical points at " + canonical + ", not at this page.", page));
@@ -561,12 +563,6 @@ namespace AnointedAutomation.SEO.Meta
         {
             string collapsed = InlineText.Collapse(value);
             return collapsed.ToLowerInvariant();
-        }
-
-        private static bool IsAbsoluteHttpUrl(string value)
-        {
-            return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
 
         private static bool IsAlpha(string value, int minLength, int maxLength)

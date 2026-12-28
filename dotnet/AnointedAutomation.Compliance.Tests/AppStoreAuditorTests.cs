@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using Xunit;
 
+using static AnointedAutomation.Compliance.Tests.ComplianceFixtures;
+
 namespace AnointedAutomation.Compliance.Tests
 {
     /// <summary>
@@ -337,37 +339,6 @@ namespace AnointedAutomation.Compliance.Tests
                     Directory.Delete(root, true);
                 }
             }
-        }
-
-        /// <summary>
-        /// Audits one fixture directory.
-        /// </summary>
-        /// <param name="name">The fixture directory name.</param>
-        /// <returns>The readiness result.</returns>
-        private static AppStoreReadiness AuditFixture(string name)
-        {
-            string root = Path.Combine(AppContext.BaseDirectory, "Fixtures", "appstore", name);
-            Assert.True(Directory.Exists(root), "The fixture is missing: " + root);
-            return AppStoreAuditor.Audit(new CollectorContext(root), "1.0.0");
-        }
-
-        /// <summary>
-        /// Finds one control in a run by id.
-        /// </summary>
-        /// <param name="run">The run to search.</param>
-        /// <param name="controlId">The id to find.</param>
-        /// <returns>The control.</returns>
-        private static ControlResult FindControl(ComplianceRun run, string controlId)
-        {
-            foreach (ControlResult control in run.Controls)
-            {
-                if (string.Equals(control.ControlId, controlId, StringComparison.Ordinal))
-                {
-                    return control;
-                }
-            }
-
-            throw new InvalidOperationException("The run has no control " + controlId + ".");
         }
 
         /// <summary>

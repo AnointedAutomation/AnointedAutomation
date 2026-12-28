@@ -17,20 +17,34 @@ export function parseCookieHeader(header) {
   const cookies = {};
   if (typeof header !== "string" || header === "") return cookies;
   for (const part of header.split(";")) {
-    const eq = part.indexOf("=");
-    if (eq <= 0) continue;
-    const name = part.slice(0, eq).trim();
-    if (name === "" || Object.prototype.hasOwnProperty.call(cookies, name)) continue;
-    let value = part.slice(eq + 1).trim();
-    if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) value = value.slice(1, -1);
+    const parsed = parseCookiePart(part);
+    if (parsed === null) continue;
+    if (Object.prototype.hasOwnProperty.call(cookies, parsed.name)) continue;
     try {
-      cookies[name] = decodeURIComponent(value);
+      cookies[parsed.name] = decodeURIComponent(parsed.value);
     } catch (err) {
-      logWarning("cookies.parseCookieHeader", `The value of the cookie ${name} is not valid percent-encoding, so it is kept as sent.`, err);
-      cookies[name] = value;
+      logWarning("cookies.parseCookieHeader", `The value of the cookie ${parsed.name} is not valid percent-encoding, so it is kept as sent.`, err);
+      cookies[parsed.name] = parsed.value;
     }
   }
   return cookies;
+}
+
+/**
+ * @summary    Parse one `Cookie` header part into a name and value, or null when it is not a cookie.
+ * @description
+ *   The first `=` splits name from value; an empty name is not a cookie. Surrounding quotes are stripped.
+ * @param {string} part
+ * @returns {{name: string, value: string} | null}
+ */
+function parseCookiePart(part) {
+  const eq = part.indexOf("=");
+  if (eq <= 0) return null;
+  const name = part.slice(0, eq).trim();
+  if (name === "") return null;
+  let value = part.slice(eq + 1).trim();
+  if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) value = value.slice(1, -1);
+  return { name, value };
 }
 
 /**

@@ -10,6 +10,8 @@ using AnointedAutomation.GrantKit.Rendering;
 using AnointedAutomation.GrantKit.Templates;
 using Xunit;
 
+using static AnointedAutomation.GrantKit.Tests.ReportFields;
+
 namespace AnointedAutomation.GrantKit.Tests
 {
     /// <summary>
@@ -315,19 +317,6 @@ namespace AnointedAutomation.GrantKit.Tests
         private static ProgramData EmptyData()
         {
             return ProgramData.FromJson("{ }");
-        }
-
-        private static MappedField Field(MappedReport report, string id)
-        {
-            for (int i = 0; i < report.Fields.Count; i++)
-            {
-                if (string.Equals(report.Fields[i].FieldId, id, StringComparison.Ordinal))
-                {
-                    return report.Fields[i];
-                }
-            }
-
-            throw new InvalidOperationException("The report has no field '" + id + "'.");
         }
 
         private static string Fixture(string relativePath)

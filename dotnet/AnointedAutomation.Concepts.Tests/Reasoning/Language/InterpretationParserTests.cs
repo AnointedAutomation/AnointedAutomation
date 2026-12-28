@@ -13,27 +13,31 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
     {
 
         [Theory]
-        [InlineData("reply-bad-truth.json", "truth must be")]
-        [InlineData("reply-confidence-out-of-range.json", "confidence must be")]
-        [InlineData("reply-invented-verse.json", "John has 21 chapters")]
-        [InlineData("reply-unknown-sin.json", "Gossiping About Elves")]
-        [InlineData("reply-extra-field.json", "unknown field 'mood'")]
-        [InlineData("reply-malformed.json", "malformed JSON")]
-        public void Parse_BadReply_RejectedAndLoggedInFull(string fixture, string expectedReason)
+        [InlineData("reply-bad-truth.json", RejectionCode.InvalidChoice, "truth")]
+        [InlineData("reply-confidence-out-of-range.json", RejectionCode.OutOfRange, "confidence")]
+        [InlineData("reply-invented-verse.json", RejectionCode.OutOfRange, "scripture")]
+        [InlineData("reply-unknown-sin.json", RejectionCode.InvalidChoice, "sinIds")]
+        [InlineData("reply-extra-field.json", RejectionCode.WrongFields, "reply")]
+        [InlineData("reply-malformed.json", RejectionCode.MalformedJson, "reply")]
+        public void Parse_BadReply_RejectedAndLoggedWithoutReply(string fixture, RejectionCode expectedCode, string expectedField)
         {
-            var logger = LogStoreCapture.Start();
+            using LogStoreCapture logger = LogStoreCapture.Start();
             string reply = LanguageKit.Golden(fixture);
 
             InterpretationRejectedException rejected = Assert.Throws<InterpretationRejectedException>(() => InterpretationParser.Parse(reply, "prompt-x", LanguageKit.ModelName));
 
             Assert.Equal(reply, rejected.Reply);
             Assert.DoesNotContain(reply, rejected.Message);
-            Assert.Contains(expectedReason, rejected.Reason);
+            Assert.Equal(expectedCode, rejected.Code);
+            Assert.Equal(expectedField, rejected.Field);
             var entry = Assert.Single(logger.Entries);
             Assert.Equal(MessageType.Error, entry.messageType);
             Assert.Equal(rejected.GetType().FullName, entry.ExceptionType);
-            Assert.Contains(reply, entry.Message);
+            Assert.DoesNotContain(reply, entry.Message);
             Assert.Contains("prompt-x", entry.Message);
+            Assert.Contains("code=" + expectedCode, entry.Message);
+            Assert.Contains("field=" + expectedField, entry.Message);
+            Assert.Contains("replyLength=" + reply.Length, entry.Message);
         }
 
         [Theory]

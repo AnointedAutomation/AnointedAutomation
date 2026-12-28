@@ -4,7 +4,9 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 
 - [AnointedAutomation.Algorithms](https://www.nuget.org/packages/AnointedAutomation.Algorithms/)
 - [AnointedAutomation.Algorithms.Cli](https://www.nuget.org/packages/AnointedAutomation.Algorithms.Cli/) (`anointed-algo` dotnet tool; publish after Algorithms)
+- [AnointedAutomation.Diffing](https://www.nuget.org/packages/AnointedAutomation.Diffing/) (publish after Algorithms)
 - [AnointedAutomation.Analyzers](https://www.nuget.org/packages/AnointedAutomation.Analyzers/) (Roslyn analyzers; a development dependency that ships in `analyzers/dotnet/cs`, so it has no `lib/` folder and no dependencies)
+- [AnointedAutomation.Analyzers.Cli](https://www.nuget.org/packages/AnointedAutomation.Analyzers.Cli/) (`anointed-analyze` dotnet tool, publish after Analyzers; runs the AA rules over any solution locally with JSON, SARIF and a baseline)
 - [AnointedAutomation.SEO](https://www.nuget.org/packages/AnointedAutomation.SEO/)
 - [AnointedAutomation.SEO.AspNetCore](https://www.nuget.org/packages/AnointedAutomation.SEO.AspNetCore/) (ASP.NET Core middleware; publish after SEO)
 - [AnointedAutomation.SEO.Cli](https://www.nuget.org/packages/AnointedAutomation.SEO.Cli/) (`anointed-seo` dotnet tool; publish after SEO)
@@ -23,6 +25,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Concepts.Anthropic](https://www.nuget.org/packages/AnointedAutomation.Concepts.Anthropic/) (optional Claude adapter; publish after Concepts)
 - [AnointedAutomation.Concepts.Gemini](https://www.nuget.org/packages/AnointedAutomation.Concepts.Gemini/) (optional Gemini adapter; publish after Concepts)
 - [AnointedAutomation.Concepts.OpenAI](https://www.nuget.org/packages/AnointedAutomation.Concepts.OpenAI/) (optional OpenAI adapter; publish after Concepts)
+- [AnointedAutomation.Conscience.Cli](https://www.nuget.org/packages/AnointedAutomation.Conscience.Cli/) (`conscience` dotnet tool; publish after Concepts)
 - [AnointedAutomation.AiUseGuard](https://www.nuget.org/packages/AnointedAutomation.AiUseGuard/) (prompt-side PII and sensitive-content redaction with an AI-use policy template; publish after Concepts)
 - [AnointedAutomation.Serialization](https://www.nuget.org/packages/AnointedAutomation.Serialization/)
 - [AnointedAutomation.Optimization](https://www.nuget.org/packages/AnointedAutomation.Optimization/) (publish after Serialization)
@@ -34,6 +37,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.GraphTheory](https://www.nuget.org/packages/AnointedAutomation.GraphTheory/) (publish after Algorithms)
 - [AnointedAutomation.Matching](https://www.nuget.org/packages/AnointedAutomation.Matching/) (rune-aware normalized edit-distance similarity, weighted multi-field scoring with per-field contributions and a threshold ranker that flags ambiguous candidates without merging)
 - [AnointedAutomation.DataMapper](https://www.nuget.org/packages/AnointedAutomation.DataMapper/) (publish after Algorithms)
+- [AnointedAutomation.ETL](https://www.nuget.org/packages/AnointedAutomation.ETL/) (publish after DataMapper, DataQuality, Matching, GraphTheory)
 - [AnointedAutomation.Mathematics](https://www.nuget.org/packages/AnointedAutomation.Mathematics/)
 - [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory/)
 - [AnointedAutomation.Compliance](https://www.nuget.org/packages/AnointedAutomation.Compliance/)
@@ -42,6 +46,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Objects.API](https://www.nuget.org/packages/AnointedAutomation.Objects.API/)
 - [AnointedAutomation.Repository.Mongo](https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo/)
 - [AnointedAutomation.Repository.MySql](https://www.nuget.org/packages/AnointedAutomation.Repository.MySql/)
+- [AnointedAutomation.Repository.Relational](https://www.nuget.org/packages/AnointedAutomation.Repository.Relational/)
 - [AnointedAutomation.SSO](https://www.nuget.org/packages/AnointedAutomation.SSO/)
 - [AnointedAutomation.SSO.Owin](https://www.nuget.org/packages/AnointedAutomation.SSO.Owin/) (.NET Framework 4.7.2; its tests also run on net48 in a Windows CI job)
 - [AnointedAutomation.SSO.UI](https://www.nuget.org/packages/AnointedAutomation.SSO.UI/)
@@ -49,13 +54,20 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Webhooks](https://www.nuget.org/packages/AnointedAutomation.Webhooks/) (provider-independent webhook delivery decisions with no I/O; publish after Algorithms and Logging)
 - [AnointedAutomation.Reconciliation](https://www.nuget.org/packages/AnointedAutomation.Reconciliation/) (match two record sets by key, currency and amount tolerance: matched pairs, unmatched records, conflicts, ambiguous sets and per-currency totals)
 - [AnointedAutomation.StateMachines](https://www.nuget.org/packages/AnointedAutomation.StateMachines/) (define states, triggers, guarded transitions and terminal states once, then ask `Fire(currentState, trigger)` for an explicit result without storing state)
+- [AnointedAutomation.Pagination](https://www.nuget.org/packages/AnointedAutomation.Pagination/) (validated offset page requests and results, keyset pagination by sort key plus a unique tie-breaker, and versioned round-trippable cursor tokens)
 - [AnointedAutomation.Forms](https://www.nuget.org/packages/AnointedAutomation.Forms/) (pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code)
 - [AnointedAutomation.Notifications](https://www.nuget.org/packages/AnointedAutomation.Notifications/) (channel-independent messages, validation findings, per-channel formatting and delivery-channel resolution from recipient preferences)
 - [AnointedAutomation.Pipelines](https://www.nuget.org/packages/AnointedAutomation.Pipelines/) (ordered sync and async processing stages with cancellation and one result naming the responsible stage; publish after Logging)
 - [AnointedAutomation.Workflows](https://www.nuget.org/packages/AnointedAutomation.Workflows/) (offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time; publish after Algorithms and StateMachines)
 - [AnointedAutomation.Units](https://www.nuget.org/packages/AnointedAutomation.Units/) (typed quantities with explicit units for length, mass, duration and temperature: conversion, dimension checks, absolute temperature versus temperature difference and derived dimensions through multiplication and division)
 - [AnointedAutomation.Firecrawl](https://www.nuget.org/packages/AnointedAutomation.Firecrawl/) (typed Firecrawl v2 client for product extraction and team credit usage: strict response validation, per-request timeout, Retry-After reporting and no automatic retries)
+- [AnointedAutomation.OpenData](https://www.nuget.org/packages/AnointedAutomation.OpenData/) (Socrata SODA open-data client: tie-safe keyset paging, optional app token, per-request timeout, no automatic retries and no logging)
 - [AnointedAutomation.RulesEngine](https://www.nuget.org/packages/AnointedAutomation.RulesEngine/) (evaluate typed conditions against supplied facts with three-valued logic, ordered evaluated expression ids and missing-fact, null-fact and type-mismatch problems)
+- [AnointedAutomation.Utility](https://www.nuget.org/packages/AnointedAutomation.Utility/) (Command exit codes, field validation messages and regex execution with timeout logging.)
+- [AnointedAutomation.WebCrawling](https://www.nuget.org/packages/AnointedAutomation.WebCrawling/) (Crawler identities and guarded outbound HTTP connections for SEO and middleware.)
+- [AnointedAutomation.Concepts.Providers](https://www.nuget.org/packages/AnointedAutomation.Concepts.Providers/) (Language model options, schema conversion and retry handling for AI providers.)
+- [AnointedAutomation.SolutionChecks](https://www.nuget.org/packages/AnointedAutomation.SolutionChecks/) (standalone `aa-solution` dotnet tool that checks C# duplicates within and across projects once per solution build; publish after the analyzers it reports against)
+- [AnointedAutomation.Ownership](https://www.nuget.org/packages/AnointedAutomation.Ownership/) (ownership attributes, the freestanding OwnershipCell state machine and the hosted Owner<T> with move and exactly-once release)
 
 `AnointedAutomation.Objects.Mongo` still exists on NuGet.org but no longer lives in this repository and is not
 published from it.
@@ -72,7 +84,7 @@ published from it.
    version on NuGet.org. Unchanged packages are skipped.
 
 Publish order: Serialization, Optimization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, SEO,
-SEO.AspNetCore, SEO.Cli, GrantKit, GraphTheory, AdGrantsCompliance, AdGrantsCompliance.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, AiUseGuard, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
+SEO.AspNetCore, SEO.Cli, GrantKit, GraphTheory, AdGrantsCompliance, AdGrantsCompliance.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, AiUseGuard, Analyzers, Analyzers.Cli, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
 `templates/AnointedAutomation.Templates/content/*/*.csproj`; our own packages are never pinned, and the
 version-increment workflow does not touch those references.
 

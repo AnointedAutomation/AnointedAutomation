@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
+using static AnointedAutomation.Compliance.ManifestTypes;
+
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
@@ -255,24 +257,6 @@ namespace AnointedAutomation.Compliance
             });
         }
 
-        /// <summary>
-        /// Collects the declared permissions of every manifest without duplicates.
-        /// </summary>
-        /// <returns>The permission names.</returns>
-        private List<string> AllPermissions()
-        {
-            List<string> permissions = new List<string>();
-            foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
-            {
-                foreach (string permission in manifest.Permissions.Where(permission => !permissions.Contains(permission)))
-                {
-                    permissions.Add(permission);
-                }
-            }
-
-            return permissions;
-        }
-
         private List<string> CheckPermissions(ControlResult result, List<string> permissions)
         {
             HashSet<string> flagged = new HashSet<string>(StringComparer.Ordinal);
@@ -412,40 +396,6 @@ namespace AnointedAutomation.Compliance
             });
             result.HumanEvidenceChecklist.Add("Complete the Play Console background location declaration and record the required video showing the feature.");
         }
-
-        /// <summary>
-        /// Collects the declared permissions of every manifest without duplicates.
-        /// </summary>
-        /// <returns>The permission names.</returns>
-        private List<string> AllPermissions()
-        {
-            List<string> permissions = new List<string>();
-            foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
-            {
-                foreach (string permission in manifest.Permissions.Where(permission => !permissions.Contains(permission)))
-                {
-                    permissions.Add(permission);
-                }
-            }
-
-            return permissions;
-        }
-
-        /// <summary>
-        /// Tells whether a comma separated foreground service type list contains a type.
-        /// </summary>
-        /// <param name="types">The declared types.</param>
-        /// <param name="wanted">The type to look for.</param>
-        /// <returns>True when the type is declared.</returns>
-        private static bool HasType(string types, string wanted)
-        {
-            if (string.IsNullOrWhiteSpace(types))
-            {
-                return false;
-            }
-
-            return types.Split(',').Any(type => string.Equals(type.Trim(), wanted, StringComparison.OrdinalIgnoreCase));
-        }
     }
 
     /// <summary>
@@ -579,22 +529,6 @@ namespace AnointedAutomation.Compliance
                     permissions.Add(permission);
                 }
             }
-        }
-
-        /// <summary>
-        /// Tells whether a comma separated foreground service type list contains a type.
-        /// </summary>
-        /// <param name="types">The declared types.</param>
-        /// <param name="wanted">The type to look for.</param>
-        /// <returns>True when the type is declared.</returns>
-        private static bool HasType(string types, string wanted)
-        {
-            if (string.IsNullOrWhiteSpace(types))
-            {
-                return false;
-            }
-
-            return types.Split(',').Any(type => string.Equals(type.Trim(), wanted, StringComparison.OrdinalIgnoreCase));
         }
     }
 

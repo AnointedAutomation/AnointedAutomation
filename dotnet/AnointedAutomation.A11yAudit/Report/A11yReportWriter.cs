@@ -6,6 +6,8 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 
+using static AnointedAutomation.A11yAudit.Report.RuleLookup;
+
 namespace AnointedAutomation.A11yAudit.Report
 {
     /// <summary>
@@ -399,23 +401,6 @@ namespace AnointedAutomation.A11yAudit.Report
             }
 
             return total;
-        }
-
-        /// <summary>Finds a rule of the kit by id, or null for an imported axe rule.</summary>
-        /// <param name="ruleId">The rule id.</param>
-        /// <returns>The rule, or null.</returns>
-        private static A11yRule? TryFindRule(string ruleId)
-        {
-            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
-            for (int i = 0; i < rules.Count; i++)
-            {
-                if (string.Equals(rules[i].Id, ruleId, StringComparison.Ordinal))
-                {
-                    return rules[i];
-                }
-            }
-
-            return null;
         }
 
         /// <summary>Writes one page's findings as text lines.</summary>

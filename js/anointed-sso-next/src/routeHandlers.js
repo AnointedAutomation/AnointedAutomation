@@ -1,25 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 // Next.js App Router route handlers on top of @anointedautomation/sso's createWebHandlers.
 
-import { AnointedSsoError, createWebHandlers } from "@anointedautomation/sso";
-
-/**
- * @summary    Build a 302 redirect Response, resolving a path against the request URL.
- * @description Use it inside `onSignedIn` to send the user on and attach YOUR session cookie(s).
- *              `target` is required (no default): pass `result.returnTo` after choosing your own landing page.
- * @param {Request} request
- * @param {string} target                 Path or absolute URL. The SSO client already validated `returnTo`.
- * @param {string[]} [setCookies]         Full `Set-Cookie` header values to append.
- * @returns {Response}
- */
-export function redirectTo(request, target, setCookies = []) {
-  if (typeof target !== "string" || target === "") {
-    throw new AnointedSsoError("config", "redirectTo needs a non-empty target");
-  }
-  const headers = new Headers({ location: new URL(target, request.url).toString(), "cache-control": "no-store" });
-  for (const cookie of setCookies) headers.append("set-cookie", cookie);
-  return new Response(null, { status: 302, headers });
-}
+import { AnointedSsoError, createWebHandlers, validateAnointedClient } from "@anointedautomation/sso";
 
 /**
  * @summary    Validate the options object of `createAnointedRouteHandlers` (fail fast, no defaults).
@@ -30,9 +12,7 @@ export function redirectTo(request, target, setCookies = []) {
 function validateOptions(options) {
   if (typeof options !== "object" || options === null) throw new AnointedSsoError("config", "options must be an object");
   const { client, onSignedIn } = options;
-  if (typeof client !== "object" || client === null || typeof client.createAuthorizeRequest !== "function" || typeof client.handleCallback !== "function") {
-    throw new AnointedSsoError("config", "client must be the result of createAnointedClient()");
-  }
+  validateAnointedClient(client);
   if (typeof onSignedIn !== "function") throw new AnointedSsoError("config", "onSignedIn is required");
 }
 
@@ -54,10 +34,12 @@ function validateOptions(options) {
 export function createAnointedRouteHandlers(options) {
   validateOptions(options);
   const { client, onSignedIn, onError, onLogout, returnToParam } = options;
-  const webOptions = { onSignedIn: (result, request) => onSignedIn(result, request, { client }) };
-  if (onError !== undefined) webOptions.onError = onError;
-  if (onLogout !== undefined) webOptions.onLogout = onLogout;
-  if (returnToParam !== undefined) webOptions.returnToParam = returnToParam;
+  const webOptions = {
+    onSignedIn: (result, request) => onSignedIn(result, request, { client }),
+    ...(onError === undefined ? {} : { onError }),
+    ...(onLogout === undefined ? {} : { onLogout }),
+    ...(returnToParam === undefined ? {} : { returnToParam }),
+  };
   const handlers = createWebHandlers(client, webOptions);
 
   /**

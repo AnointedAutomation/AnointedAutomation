@@ -8,6 +8,8 @@ using System.Text;
 using AnointedAutomation.Voice.Chat;
 using Xunit;
 
+using static AnointedAutomation.Testing.ByteFixtures;
+
 namespace AnointedAutomation.Voice.Tests
 {
     /// <summary>Proves each chat payload is read and written in the documented byte layout, and bad input is refused.</summary>
@@ -206,16 +208,6 @@ namespace AnointedAutomation.Voice.Tests
             }
 
             return payload.ToArray();
-        }
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
         }
 
         private static byte[] ReportPayload()

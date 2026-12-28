@@ -192,15 +192,8 @@ export async function run(argv, io) {
   const stdout = writerOf(io.stdout, "stdout");
   const stderr = writerOf(io.stderr, "stderr");
 
-  let options;
-  try {
-    options = parse(argv);
-  } catch (error) {
-    logError("The command line arguments could not be read, so the run stops.", error);
-    if (!(error instanceof UsageError)) {
-      throw error;
-    }
-    failWithUsage(stderr, error.message);
+  const options = parseCommandLine(argv, stderr);
+  if (options === null) {
     return USAGE_ERROR;
   }
 
@@ -209,16 +202,7 @@ export async function run(argv, io) {
     return PASSED;
   }
   if (options.version) {
-    let text;
-    try {
-      text = version();
-    } catch (error) {
-      logError("The package version could not be read, so the run stops with exit code 1.", error);
-      fail(stderr, error.message);
-      return FAILED;
-    }
-    stdout(`${text}\n`);
-    return PASSED;
+    return printVersion(stdout, stderr);
   }
 
   let report;
@@ -229,21 +213,7 @@ export async function run(argv, io) {
     return handleFailure(error, stderr);
   }
 
-  const severity = scoreCounts(report);
-  const score = options.command === Command.Check ? scoreOf(severity.errorCount, severity.warningCount) : null;
-
-  if (options.json) {
-    // One final line feed on every platform, so the report reads the same way everywhere.
-    stdout(`${renderJson(options, score, report)}\n`);
-  } else {
-    stdout(renderText(options, score, report.findings));
-  }
-
-  let passed = severity.errorCount === 0;
-  if (options.command === Command.Check && options.failUnder !== null && score < options.failUnder) {
-    passed = false;
-  }
-  return passed ? PASSED : FAILED;
+  return finishWithReport(options, report, stdout);
 }
 
 /**
@@ -415,6 +385,26 @@ function resolverOf(options, io) {
 }
 
 /**
+ * Parses the command line, or reports a usage error.
+ *
+ * @param {string[]} argv The command line.
+ * @param {Function} stderr The error writer.
+ * @returns {object|null} The parsed options, or null on a usage error.
+ */
+function parseCommandLine(argv, stderr) {
+  try {
+    return parse(argv);
+  } catch (error) {
+    logError("The command line arguments could not be read, so the run stops.", error);
+    if (!(error instanceof UsageError)) {
+      throw error;
+    }
+    failWithUsage(stderr, error.message);
+    return null;
+  }
+}
+
+/**
  * Parses the command line. Every value has meaning: `profile` is marketing or transactional and is never chosen by the
  * tool, and a null `spamRatePercent` or `timeoutMs` means the caller did not give them, not a hidden default.
  *
@@ -441,119 +431,15 @@ export function parse(args) {
     version: false,
   };
 
-  for (let index = 0; index < args.length; index++) {
-    const argument = args[index];
-    switch (argument) {
-      case "-h":
-      case "--help":
-        options.help = true;
-        break;
-      case "--version":
-        options.version = true;
-        break;
-      case "check":
-        setCommand(options, Command.Check, argument);
-        break;
-      case "headers":
-        setCommand(options, Command.Headers, argument);
-        break;
-      case "sms":
-        setCommand(options, Command.Sms, argument);
-        break;
-      case "--selector":
-        options.selectors.push(next(args, index, argument));
-        index++;
-        break;
-      case "--discover-selectors":
-        options.discoverSelectors = true;
-        break;
-      case "--sender-ip":
-        options.senderIps.push(next(args, index, argument));
-        index++;
-        break;
-      case "--marketing":
-        setProfile(options, MessageKind.Marketing, argument);
-        break;
-      case "--transactional":
-        setProfile(options, MessageKind.Transactional, argument);
-        break;
-      case "--bulk":
-        options.bulk = true;
-        break;
-      case "--spam-rate":
-        options.spamRatePercent = parseSpamRate(next(args, index, argument));
-        index++;
-        break;
-      case "--nameserver":
-        options.nameservers.push(next(args, index, argument));
-        index++;
-        break;
-      case "--timeout":
-        options.timeoutMs = parseTimeout(next(args, index, argument));
-        index++;
-        break;
-      case "--json":
-        options.json = true;
-        break;
-      case "--fail-under":
-        options.failUnder = parseScore(next(args, index, argument));
-        index++;
-        break;
-      default:
-        if (argument.startsWith("-")) {
-          if (argument === "-") {
-            setTarget(options, argument);
-            break;
-          }
-          throw new UsageError(`Unknown option: ${argument}.`);
-        }
-        setTarget(options, argument);
-        break;
-    }
+  let index = 0;
+  while (index < args.length) {
+    index = applyArgument(options, args, index);
   }
 
   if (options.help || options.version) {
     return options;
   }
-  if (options.command === Command.None) {
-    throw new UsageError("A command is required.");
-  }
-  if (options.target === null) {
-    if (options.command === Command.Check) {
-      throw new UsageError("A domain is required.");
-    }
-    if (options.command === Command.Headers) {
-      throw new UsageError("A header file or - is required.");
-    }
-    throw new UsageError("A registration file is required.");
-  }
-
-  const checkOnly = options.selectors.length > 0
-    || options.discoverSelectors
-    || options.senderIps.length > 0
-    || options.bulk
-    || options.spamRatePercent !== null
-    || options.failUnder !== null;
-  if (options.command !== Command.Check && checkOnly) {
-    throw new UsageError("The DKIM, sender, bulk, --spam-rate and --fail-under options apply only to check.");
-  }
-  if (options.command === Command.Sms && options.profileGiven) {
-    throw new UsageError("--marketing and --transactional apply only to check and headers.");
-  }
-  if (options.command === Command.Check) {
-    if (!options.profileGiven) {
-      throw new UsageError("check needs --marketing or --transactional.");
-    }
-    if (options.selectors.length === 0 && !options.discoverSelectors) {
-      throw new UsageError("check needs --selector or --discover-selectors.");
-    }
-  }
-  if (options.target === "-" && options.command !== Command.Headers) {
-    throw new UsageError("- reads standard input for headers only.");
-  }
-  if (options.command === Command.Headers && options.profile === MessageKind.None) {
-    options.profile = MessageKind.Marketing;
-  }
+  validateParsedOptions(options);
   return options;
 }
 
@@ -604,6 +490,165 @@ function setProfile(options, profile, argument) {
   options.profile = profile;
   options.profileGiven = true;
 }
+
+/**
+ * Applies one command line argument and returns the next index to read.
+ *
+ * @param {object} options The parsed options.
+ * @param {string[]} args The command line.
+ * @param {number} index The argument's index.
+ * @returns {number} The next index to read.
+ * @throws {UsageError} An argument is unknown, repeated or missing its value.
+ */
+function applyArgument(options, args, index) {
+  const argument = args[index];
+  const handler = ARGUMENT_HANDLERS.get(argument);
+  if (handler !== undefined) {
+    return handler(options, args, index);
+  }
+  if (argument.startsWith("-")) {
+    if (argument === "-") {
+      setTarget(options, argument);
+      return index + 1;
+    }
+    throw new UsageError(`Unknown option: ${argument}.`);
+  }
+  setTarget(options, argument);
+  return index + 1;
+}
+
+/**
+ * Checks the parsed options and applies the defaults that depend on them.
+ *
+ * @param {object} options The parsed options.
+ * @returns {void}
+ * @throws {UsageError} A required value is missing or an option is used in the wrong command.
+ */
+function validateParsedOptions(options) {
+  validateCommandAndTarget(options);
+  validateCheckOnlyOptions(options);
+  validateCheckCommand(options);
+  validateStdin(options);
+  applyHeadersDefault(options);
+}
+
+/**
+ * Validates that the command and target are present and valid for that command.
+ *
+ * @param {object} options The parsed options.
+ * @returns {void}
+ * @throws {UsageError} A command is missing or a required target is absent.
+ */
+function validateCommandAndTarget(options) {
+  if (options.command === Command.None) {
+    throw new UsageError("A command is required.");
+  }
+  if (options.target !== null) {
+    return;
+  }
+  if (options.command === Command.Check) {
+    throw new UsageError("A domain is required.");
+  }
+  if (options.command === Command.Headers) {
+    throw new UsageError("A header file or - is required.");
+  }
+  throw new UsageError("A registration file is required.");
+}
+
+/**
+ * Tells whether any option is restricted to the check command.
+ *
+ * @param {object} options The parsed options.
+ * @returns {boolean} True when a check-only option is set.
+ */
+function isCheckOnly(options) {
+  return options.selectors.length > 0
+    || options.discoverSelectors
+    || options.senderIps.length > 0
+    || options.bulk
+    || options.spamRatePercent !== null
+    || options.failUnder !== null;
+}
+
+/**
+ * Validates that check-only options are used with check and that profiles are not set for sms.
+ *
+ * @param {object} options The parsed options.
+ * @returns {void}
+ * @throws {UsageError} An option is used in a command that does not allow it.
+ */
+function validateCheckOnlyOptions(options) {
+  if (options.command !== Command.Check && isCheckOnly(options)) {
+    throw new UsageError("The DKIM, sender, bulk, --spam-rate and --fail-under options apply only to check.");
+  }
+  if (options.command === Command.Sms && options.profileGiven) {
+    throw new UsageError("--marketing and --transactional apply only to check and headers.");
+  }
+}
+
+/**
+ * Validates the options that only the check command accepts.
+ *
+ * @param {object} options The parsed options.
+ * @returns {void}
+ * @throws {UsageError} check is missing a profile or a selector source.
+ */
+function validateCheckCommand(options) {
+  if (options.command !== Command.Check) {
+    return;
+  }
+  if (!options.profileGiven) {
+    throw new UsageError("check needs --marketing or --transactional.");
+  }
+  if (options.selectors.length === 0 && !options.discoverSelectors) {
+    throw new UsageError("check needs --selector or --discover-selectors.");
+  }
+}
+
+/**
+ * Validates that standard input is read only by the headers command.
+ *
+ * @param {object} options The parsed options.
+ * @returns {void}
+ * @throws {UsageError} - is used outside the headers command.
+ */
+function validateStdin(options) {
+  if (options.target === "-" && options.command !== Command.Headers) {
+    throw new UsageError("- reads standard input for headers only.");
+  }
+}
+
+/**
+ * Applies the default profile used by the headers command.
+ *
+ * @param {object} options The parsed options.
+ * @returns {void}
+ */
+function applyHeadersDefault(options) {
+  if (options.command === Command.Headers && options.profile === MessageKind.None) {
+    options.profile = MessageKind.Marketing;
+  }
+}
+
+const ARGUMENT_HANDLERS = new Map([
+  ["-h", (options, args, index) => { options.help = true; return index + 1; }],
+  ["--help", (options, args, index) => { options.help = true; return index + 1; }],
+  ["--version", (options, args, index) => { options.version = true; return index + 1; }],
+  ["check", (options, args, index) => { setCommand(options, Command.Check, args[index]); return index + 1; }],
+  ["headers", (options, args, index) => { setCommand(options, Command.Headers, args[index]); return index + 1; }],
+  ["sms", (options, args, index) => { setCommand(options, Command.Sms, args[index]); return index + 1; }],
+  ["--selector", (options, args, index) => { options.selectors.push(next(args, index, args[index])); return index + 2; }],
+  ["--discover-selectors", (options, args, index) => { options.discoverSelectors = true; return index + 1; }],
+  ["--sender-ip", (options, args, index) => { options.senderIps.push(next(args, index, args[index])); return index + 2; }],
+  ["--marketing", (options, args, index) => { setProfile(options, MessageKind.Marketing, args[index]); return index + 1; }],
+  ["--transactional", (options, args, index) => { setProfile(options, MessageKind.Transactional, args[index]); return index + 1; }],
+  ["--bulk", (options, args, index) => { options.bulk = true; return index + 1; }],
+  ["--spam-rate", (options, args, index) => { options.spamRatePercent = parseSpamRate(next(args, index, args[index])); return index + 2; }],
+  ["--nameserver", (options, args, index) => { options.nameservers.push(next(args, index, args[index])); return index + 2; }],
+  ["--timeout", (options, args, index) => { options.timeoutMs = parseTimeout(next(args, index, args[index])); return index + 2; }],
+  ["--json", (options, args, index) => { options.json = true; return index + 1; }],
+  ["--fail-under", (options, args, index) => { options.failUnder = parseScore(next(args, index, args[index])); return index + 2; }],
+]);
 
 /**
  * Reads the value of an option.
@@ -694,6 +739,44 @@ function wholeNumber(value) {
 export function scoreOf(errorCount, warningCount) {
   const score = START_SCORE - (errorCount * ERROR_PENALTY) - (warningCount * WARNING_PENALTY);
   return score < 0 ? 0 : score;
+}
+
+/**
+ * Renders the report and tells whether the run passed.
+ *
+ * @param {object} options The parsed command line.
+ * @param {DeliverabilityReport} report The report.
+ * @param {Function} stdout The output writer.
+ * @returns {number} The exit code.
+ */
+function finishWithReport(options, report, stdout) {
+  const severity = scoreCounts(report);
+  const score = options.command === Command.Check ? scoreOf(severity.errorCount, severity.warningCount) : null;
+  if (options.json) {
+    // One final line feed on every platform, so the report reads the same way everywhere.
+    stdout(`${renderJson(options, score, report)}\n`);
+  } else {
+    stdout(renderText(options, score, report.findings));
+  }
+  return isPassed(options, score, severity) ? PASSED : FAILED;
+}
+
+/**
+ * Tells whether the run passed.
+ *
+ * @param {object} options The parsed command line.
+ * @param {number|null} score The score for a check run.
+ * @param {{errorCount: number}} severity The severity counts.
+ * @returns {boolean} True when the run passed.
+ */
+function isPassed(options, score, severity) {
+  if (severity.errorCount !== 0) {
+    return false;
+  }
+  if (options.command === Command.Check && options.failUnder !== null && score < options.failUnder) {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -796,6 +879,26 @@ function severityText(severity) {
     return "WARNING";
   }
   return "INFO";
+}
+
+/**
+ * Prints the tool version, or reports a failure when the manifest cannot be read.
+ *
+ * @param {Function} stdout The output writer.
+ * @param {Function} stderr The error writer.
+ * @returns {Promise<number>} The exit code.
+ */
+async function printVersion(stdout, stderr) {
+  let text;
+  try {
+    text = version();
+  } catch (error) {
+    logError("The package version could not be read, so the run stops with exit code 1.", error);
+    fail(stderr, error.message);
+    return FAILED;
+  }
+  stdout(`${text}\n`);
+  return PASSED;
 }
 
 /**

@@ -113,68 +113,18 @@ export function parseCliArgs(argv) {
 
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
-    switch (argument) {
-      case "--help":
-      case "-h":
-        options.help = true;
-        break;
-      case "--version":
-        options.version = true;
-        break;
-      case "--list-rules":
-        options.listRules = true;
-        break;
-      case "--format": {
-        const value = next(index, argument);
-        index++;
-        if (!FORMATS.has(value.toLowerCase())) {
-          throw new CliArgumentError(`The option --format takes text, markdown, html, json or sarif, not '${value}'.`);
-        }
-        options.format = value.toLowerCase() === "md" ? "markdown" : value.toLowerCase();
-        break;
-      }
-      case "--output":
-        options.outputPath = next(index, argument);
-        index++;
-        break;
-      case "--fail-under":
-        options.failUnder = number(next(index, argument), argument, 0, MAX_FAIL_UNDER);
-        index++;
-        break;
-      case "--max-pages":
-        options.maxPages = number(next(index, argument), argument, 1, 500);
-        index++;
-        break;
-      case "--delay-ms":
-        options.delayMs = number(next(index, argument), argument, 0, MAX_DELAY_MS);
-        index++;
-        break;
-      case "--url":
-        options.pageUrls.push(next(index, argument));
-        index++;
-        break;
-      case "--axe-results":
-        options.axePaths.push(next(index, argument));
-        index++;
-        break;
-      case "--baseline":
-        options.baselinePath = next(index, argument);
-        index++;
-        break;
-      case "--write-baseline":
-        options.writeBaselinePath = next(index, argument);
-        index++;
-        break;
-      default:
-        if (argument.startsWith("-")) {
-          throw new CliArgumentError(`Unknown option '${argument}'.`);
-        }
-        if (options.siteUrl !== null) {
-          throw new CliArgumentError(`The call names two sites ('${options.siteUrl}' and '${argument}'). Name one, and put extra pages after --url.`);
-        }
-        options.siteUrl = argument;
-        break;
+    const handler = OPTION_HANDLERS[argument];
+    if (handler !== undefined) {
+      index = handler(args, options, next, index, argument);
+      continue;
     }
+    if (argument.startsWith("-")) {
+      throw new CliArgumentError(`Unknown option '${argument}'.`);
+    }
+    if (options.siteUrl !== null) {
+      throw new CliArgumentError(`The call names two sites ('${options.siteUrl}' and '${argument}'). Name one, and put extra pages after --url.`);
+    }
+    options.siteUrl = argument;
   }
 
   if (!options.help && !options.version && !options.listRules && options.siteUrl === null) {
@@ -182,6 +132,59 @@ export function parseCliArgs(argv) {
   }
 
   return options;
+}
+
+const OPTION_HANDLERS = Object.assign(Object.create(null), {
+  "--help": flag("help"),
+  "-h": flag("help"),
+  "--version": flag("version"),
+  "--list-rules": flag("listRules"),
+  "--format": handleFormat,
+  "--output": take("outputPath"),
+  "--fail-under": takeNumber("failUnder", 0, MAX_FAIL_UNDER),
+  "--max-pages": takeNumber("maxPages", 1, 500),
+  "--delay-ms": takeNumber("delayMs", 0, MAX_DELAY_MS),
+  "--url": takeItem("pageUrls"),
+  "--axe-results": takeItem("axePaths"),
+  "--baseline": take("baselinePath"),
+  "--write-baseline": take("writeBaselinePath"),
+});
+
+function flag(key) {
+  return (args, options, next, index) => {
+    options[key] = true;
+    return index;
+  };
+}
+
+function take(key) {
+  return (args, options, next, index, argument) => {
+    options[key] = next(index, argument);
+    return index + 1;
+  };
+}
+
+function takeNumber(key, min, max) {
+  return (args, options, next, index, argument) => {
+    options[key] = number(next(index, argument), argument, min, max);
+    return index + 1;
+  };
+}
+
+function takeItem(key) {
+  return (args, options, next, index, argument) => {
+    options[key].push(next(index, argument));
+    return index + 1;
+  };
+}
+
+function handleFormat(args, options, next, index, argument) {
+  const value = next(index, argument);
+  if (!FORMATS.has(value.toLowerCase())) {
+    throw new CliArgumentError(`The option --format takes text, markdown, html, json or sarif, not '${value}'.`);
+  }
+  options.format = value.toLowerCase() === "md" ? "markdown" : value.toLowerCase();
+  return index + 1;
 }
 
 /** Writes every rule of the kit. */
@@ -214,25 +217,19 @@ function report(site, format) {
   }
 }
 
-/**
- * Runs the command, writing the report to stdout and problems to stderr.
- * @param {string[]} argv The arguments after the executable name.
- * @param {{stdout?: {write: Function}, stderr?: {write: Function}, fetcher?: Function}} [io] Where the answer goes, and an optional guarded fetch for a test.
- * @returns {Promise<number>} The process exit code.
- */
-export async function runA11yCli(argv, io = {}) {
-  const stdout = io.stdout === undefined ? process.stdout : io.stdout;
-  const stderr = io.stderr === undefined ? process.stderr : io.stderr;
-
-  let options;
+/** Parses the command line, turning a bad argument into exit code 2 and the usage text. */
+function parseOptions(argv, stderr) {
   try {
-    options = parseCliArgs(argv);
+    return { options: parseCliArgs(argv), exitCode: undefined };
   } catch (error) {
     logError("cli.parseArguments", "The arguments are invalid, so the tool stops with exit code 2.", error);
     stderr.write(`${error.message}\n\n${CLI_USAGE}`);
-    return CLI_EXIT.Usage;
+    return { options: null, exitCode: CLI_EXIT.Usage };
   }
+}
 
+/** Answers --help, --version and --list-rules, or returns undefined when the call is an audit. */
+function writeInfoOption(options, stdout) {
   if (options.help) {
     stdout.write(CLI_USAGE);
     return CLI_EXIT.Passed;
@@ -245,7 +242,11 @@ export async function runA11yCli(argv, io = {}) {
     rules(stdout);
     return CLI_EXIT.Passed;
   }
+  return undefined;
+}
 
+/** Reads the axe results files and the baseline, turning an unreadable input into exit code 2. */
+function loadInputs(options, stderr) {
   let imports = [];
   let baseline = null;
   try {
@@ -258,42 +259,87 @@ export async function runA11yCli(argv, io = {}) {
   } catch (error) {
     logError("cli.main", "An axe results file or the baseline could not be read, so the tool stops with exit code 2.", error);
     stderr.write(error instanceof AxeImportError ? `anointed-a11y: ${error.message}\n` : `${error.message}\n`);
-    return CLI_EXIT.Usage;
+    return { imports, baseline, exitCode: CLI_EXIT.Usage };
   }
+  return { imports, baseline, exitCode: undefined };
+}
 
-  let site;
+/** Runs the site audit, turning a failed audit into exit code 2. */
+async function runAudit(options, io, imports, stderr) {
   try {
-    site = await auditSite(options.siteUrl, {
+    const site = await auditSite(options.siteUrl, {
       maxPages: options.maxPages,
       delayMs: options.delayMs,
       pageUrls: options.pageUrls,
       axeImports: imports,
       fetcher: io.fetcher,
     });
+    return { site, exitCode: undefined };
   } catch (error) {
     logError("cli.main", "The audit of the site failed, so the tool stops with exit code 2.", error);
     stderr.write(`${error.message}\n`);
-    return CLI_EXIT.Usage;
+    return { site: null, exitCode: CLI_EXIT.Usage };
   }
+}
 
+/** Writes the report and, when asked, the baseline file. */
+function writeReport(site, options, stdout) {
   const text = report(site, options.format);
   if (options.outputPath === null) {
     stdout.write(text.endsWith("\n") ? text : `${text}\n`);
   } else {
     writeFileSync(options.outputPath, text);
   }
-
   if (options.writeBaselinePath !== null) {
     writeFileSync(options.writeBaselinePath, baselineFromSite(site).toJson());
   }
+}
 
-  const gate = evaluateGate(site, options.failUnder, baseline);
-  stderr.write(`anointed-a11y: read ${gate.pagesRead} of ${site.pagesAudited} `
-    + `page${site.pagesAudited === 1 ? "" : "s"}; `
-    + `${gate.newFailed} new problem${gate.newFailed === 1 ? "" : "s"} `
+/** Builds the one-line gate summary written to stderr. */
+function summaryLine(site, gate, delayMs) {
+  const pages = site.pagesAudited === 1 ? "" : "s";
+  const problems = gate.newFailed === 1 ? "" : "s";
+  const readNothing = gate.readNothing ? " No page could be read, so the gate fails." : "";
+  return `anointed-a11y: read ${gate.pagesRead} of ${site.pagesAudited} `
+    + `page${pages}; `
+    + `${gate.newFailed} new problem${problems} `
     + `(${gate.acceptedByBaseline} accepted by the baseline, ${gate.needsReview} to review), `
-    + `fail-under ${gate.failUnder}: ${gate.passed ? "pass" : "fail"}. ${pacingSuffix(options.delayMs)}.`
-    + `${gate.readNothing ? " No page could be read, so the gate fails." : ""}\n`);
+    + `fail-under ${gate.failUnder}: ${gate.passed ? "pass" : "fail"}. ${pacingSuffix(delayMs)}.`
+    + `${readNothing}\n`;
+}
 
+/**
+ * Runs the command, writing the report to stdout and problems to stderr.
+ * @param {string[]} argv The arguments after the executable name.
+ * @param {{stdout?: {write: Function}, stderr?: {write: Function}, fetcher?: Function}} [io] Where the answer goes, and an optional guarded fetch for a test.
+ * @returns {Promise<number>} The process exit code.
+ */
+export async function runA11yCli(argv, io = {}) {
+  const stdout = io.stdout === undefined ? process.stdout : io.stdout;
+  const stderr = io.stderr === undefined ? process.stderr : io.stderr;
+
+  const parsed = parseOptions(argv, stderr);
+  if (parsed.exitCode !== undefined) {
+    return parsed.exitCode;
+  }
+
+  const infoExit = writeInfoOption(parsed.options, stdout);
+  if (infoExit !== undefined) {
+    return infoExit;
+  }
+
+  const inputs = loadInputs(parsed.options, stderr);
+  if (inputs.exitCode !== undefined) {
+    return inputs.exitCode;
+  }
+
+  const audit = await runAudit(parsed.options, io, inputs.imports, stderr);
+  if (audit.exitCode !== undefined) {
+    return audit.exitCode;
+  }
+
+  writeReport(audit.site, parsed.options, stdout);
+  const gate = evaluateGate(audit.site, parsed.options.failUnder, inputs.baseline);
+  stderr.write(summaryLine(audit.site, gate, parsed.options.delayMs));
   return gate.passed ? CLI_EXIT.Passed : CLI_EXIT.GateFailed;
 }

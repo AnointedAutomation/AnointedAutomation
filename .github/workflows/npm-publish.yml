@@ -42,16 +42,28 @@ jobs:
       - name: Test, then publish changed packages
         run: |
           set -euo pipefail
-          PUBLISHED=""
+          PUBLISHED=()
+          FAILED=()
           for MANIFEST in js/*/package.json; do
-            DIR=$(dirname "$MANIFEST")
-            NAME=$(node -p "require('./$MANIFEST').name")
-            VERSION=$(node -p "require('./$MANIFEST').version")
-            PRIVATE=$(node -p "require('./$MANIFEST').private === true")
-            if [ "$PRIVATE" = "true" ]; then
-              echo "$NAME is private - skipping"
+            DIR=${MANIFEST%/*}
+            if ! META=$(node -e '
+              const pkg = require("./" + process.argv[1]);
+              if (pkg.private === true) process.exit(0);
+              for (const value of [pkg.name, pkg.version]) {
+                if (typeof value !== "string" || !value || /\s/.test(value)) {
+                  throw new Error("Expected package name and version");
+                }
+              }
+              console.log(pkg.name, pkg.version);
+            ' "$MANIFEST"); then
+              FAILED+=("$MANIFEST (manifest)")
               continue
             fi
+            if [[ -z "$META" ]]; then
+              echo "$MANIFEST is private - skipping"
+              continue
+            fi
+            read -r NAME VERSION <<< "$META"
 
             echo "Checking npm for $NAME@$VERSION..."
             # Ask the registry whether this EXACT name@version exists. Found = skip. E404 = publish. Any other
@@ -68,12 +80,28 @@ jobs:
             else
               echo "::warning::npm existence check for $NAME@$VERSION failed; publishing anyway, npm's duplicate refusal is the backstop"
             fi
-            (cd "$DIR" && npm test && npm publish --access public)
-            PUBLISHED="$PUBLISHED $NAME@$VERSION"
+            if ! (cd "$DIR" && npm test); then
+              FAILED+=("$NAME@$VERSION (test)")
+            elif ! (cd "$DIR" && npm publish --access public); then
+              FAILED+=("$NAME@$VERSION (publish)")
+            else
+              PUBLISHED+=("$NAME@$VERSION")
+            fi
           done
 
-          if [ -z "$PUBLISHED" ]; then
-            echo "No packages have version changes - nothing to publish"
-          else
-            echo "Published:$PUBLISHED"
-          fi
+          {
+            echo "### npm release"
+            if (( ${#PUBLISHED[@]} )); then
+              printf -- '- Published %s\n' "${PUBLISHED[@]}"
+            elif (( ! ${#FAILED[@]} )); then
+              echo "No packages have version changes - nothing to publish"
+            fi
+            if (( ${#FAILED[@]} )); then
+              printf -- '- Failed %s\n' "${FAILED[@]}"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          for failure in "${FAILED[@]}"; do
+            echo "::error::npm release failed for $failure"
+          done
+          exit "$(( ${#FAILED[@]} > 0 ))"

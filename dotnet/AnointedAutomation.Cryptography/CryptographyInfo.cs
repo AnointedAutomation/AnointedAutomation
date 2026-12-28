@@ -10,6 +10,6 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// The length, in bytes, of every symmetric key in this package.
         /// </summary>
-        public const int KeyLength = 32;
+        public const int KeyLength = AesGcm256.KeyLength;
     }
 }

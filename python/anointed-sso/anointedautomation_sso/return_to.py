@@ -44,10 +44,13 @@ class _Matcher(NamedTuple):
     port: Optional[int]
 
 
-def _compile_origin(entry: object) -> _Matcher:
+def _origin_entry(entry: object) -> str:
     if not isinstance(entry, str) or entry.strip() == "":
         raise AnointedSsoError("config", "allowed_return_origins entries must be non-empty strings")
-    wildcard = _WILDCARD.match(entry)
+    return entry
+
+
+def _origin_parts(entry: str, wildcard: Optional[re.Match[str]]) -> Tuple[str, str, Optional[int]]:
     parseable = entry if wildcard is None else f"{wildcard.group(1)}://wildcard-placeholder.{wildcard.group(2)}"
     try:
         parts = urlsplit(parseable)
@@ -56,16 +59,66 @@ def _compile_origin(entry: object) -> _Matcher:
         raise AnointedSsoError("config", f"allowed_return_origins entry {entry} is not a URL origin") from err
     if parts.username or parts.password or parts.path not in ("", "/") or parts.query or parts.fragment:
         raise AnointedSsoError("config", f"allowed_return_origins entry {entry} must be a bare origin")
-    scheme = parts.scheme.lower()
-    host = (parts.hostname or "").lower()
-    if scheme != "https" and not (scheme == "http" and wildcard is None and is_loopback_host(host)):
-        raise AnointedSsoError("config", f"allowed_return_origins entry {entry} must use https (http only for localhost)")
-    if wildcard is None:
-        return _Matcher(scheme, host, None, port)
+    return parts.scheme.lower(), (parts.hostname or "").lower(), port
+
+
+def _require_origin_scheme(entry: str, *, scheme: str, host: str, wildcard: Optional[re.Match[str]]) -> None:
+    if scheme == "https":
+        return
+    if scheme == "http" and wildcard is None and is_loopback_host(host):
+        return
+    raise AnointedSsoError("config", f"allowed_return_origins entry {entry} must use https (http only for localhost)")
+
+
+def _wildcard_suffix(entry: str, host: str) -> str:
     base = host[len("wildcard-placeholder."):]
     if "." not in base or base.startswith(".") or "*" in base:
         raise AnointedSsoError("config", f"allowed_return_origins wildcard {entry} must name a domain like *.example.com")
-    return _Matcher(scheme, None, f".{base}", port)
+    return f".{base}"
+
+
+def _compile_origin(entry: object) -> _Matcher:
+    origin = _origin_entry(entry)
+    wildcard = _WILDCARD.match(origin)
+    scheme, host, port = _origin_parts(origin, wildcard)
+    _require_origin_scheme(origin, scheme=scheme, host=host, wildcard=wildcard)
+    if wildcard is None:
+        return _Matcher(scheme, host, None, port)
+    return _Matcher(scheme, None, _wildcard_suffix(origin, host), port)
+
+
+def _matcher_matches(matcher: _Matcher, *, scheme: str, host: str, port: Optional[int]) -> bool:
+    if matcher.scheme != scheme or matcher.port != port:
+        return False
+    if matcher.host is not None:
+        return matcher.host == host
+    return matcher.suffix is not None and len(host) > len(matcher.suffix) and host.endswith(matcher.suffix)
+
+
+def _listed_origin(matchers: List[_Matcher], *, scheme: str, host: str, port: Optional[int]) -> bool:
+    for matcher in matchers:
+        if _matcher_matches(matcher, scheme=scheme, host=host, port=port):
+            return True
+    return False
+
+
+def _parse_absolute_return_to(value: object) -> Optional[Tuple[str, str, str, Optional[int]]]:
+    if not isinstance(value, str) or len(value) > MAX_RETURN_TO_LENGTH or _UNSAFE.search(value):
+        return None
+    if not _ABSOLUTE.match(value):
+        return None
+    try:
+        parts = urlsplit(value)
+        port = parts.port
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    if parts.username or parts.password or host == "":
+        return None
+    scheme = parts.scheme.lower()
+    if scheme != "https" and not (scheme == "http" and is_loopback_host(host)):
+        return None
+    return value, scheme, host, port
 
 
 def create_return_to_validator(
@@ -78,40 +131,18 @@ def create_return_to_validator(
     matchers: List[_Matcher] = [_compile_origin(e) for e in (allowed_return_origins or [])]
     absolute_allowed = len(matchers) > 0 or is_allowed_return_to is not None
 
-    def listed(scheme: str, host: str, port: Optional[int]) -> bool:
-        for m in matchers:
-            if m.scheme != scheme or m.port != port:
-                continue
-            if m.host is not None:
-                if m.host == host:
-                    return True
-            elif m.suffix is not None and len(host) > len(m.suffix) and host.endswith(m.suffix):
-                return True
-        return False
-
     def validate(value: object) -> Optional[str]:
         relative = safe_relative_path(value)
         if relative is not None or not absolute_allowed:
             return relative
-        if not isinstance(value, str) or len(value) > MAX_RETURN_TO_LENGTH or _UNSAFE.search(value):
+        parsed = _parse_absolute_return_to(value)
+        if parsed is None:
             return None
-        if not _ABSOLUTE.match(value):
-            return None
-        try:
-            parts = urlsplit(value)
-            port = parts.port
-        except ValueError:
-            return None
-        host = (parts.hostname or "").lower()
-        scheme = parts.scheme.lower()
-        if parts.username or parts.password or host == "":
-            return None
-        if scheme != "https" and not (scheme == "http" and is_loopback_host(host)):
-            return None
-        if listed(scheme, host, port):
-            return value
-        if is_allowed_return_to is not None and is_allowed_return_to(value) is True:
-            return value
+        url, scheme, host, port = parsed
+        if _listed_origin(matchers, scheme=scheme, host=host, port=port):
+            return url
+        if is_allowed_return_to is not None and is_allowed_return_to(url) is True:
+            return url
         return None
 
     return validate

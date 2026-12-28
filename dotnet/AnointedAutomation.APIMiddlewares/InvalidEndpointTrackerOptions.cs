@@ -50,6 +50,12 @@ namespace AnointedAutomation.APIMiddleware
         public double RepeatBanMultiplier { get; set; }
 
         /// <summary>
+        /// Gets or sets the clock used for attempts, pruning, sweeps and offense tracking. Null defaults to
+        /// <see cref="TimeProvider.System"/>.
+        /// </summary>
+        public TimeProvider? TimeProvider { get; set; }
+
+        /// <summary>
         /// Throws when the options cannot work, so a bad configuration crashes at startup.
         /// </summary>
         /// <exception cref="InvalidOperationException">Thrown when a value is missing or out of range.</exception>

@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.Testing.Providers;
 using System.Collections.Generic;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Microsoft.Extensions.Configuration;
@@ -51,7 +52,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
             {
                 ILanguageModel model = provider.GetRequiredService<ILanguageModel>();
                 Assert.IsType<GeminiLanguageModel>(model);
-                Assert.Equal("gemini/" + TestKit.ModelId, model.Name);
+                Assert.Equal("gemini/" + ProviderFixture.ModelId, model.Name);
             }
         }
 
@@ -60,7 +61,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
             return new Dictionary<string, string?>
             {
                 ["Gemini:ApiKey"] = TestKit.ApiKey,
-                ["Gemini:Model"] = TestKit.ModelId,
+                ["Gemini:Model"] = ProviderFixture.ModelId,
                 ["Gemini:MaxTokens"] = "4096",
                 ["Gemini:TimeoutSeconds"] = "60",
                 ["Gemini:MaxAttempts"] = "3",

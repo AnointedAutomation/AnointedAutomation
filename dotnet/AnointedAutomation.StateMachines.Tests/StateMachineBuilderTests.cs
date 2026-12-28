@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 
+using static AnointedAutomation.StateMachines.Tests.MachineFixtures;
+
 namespace AnointedAutomation.StateMachines.Tests
 {
     /// <summary>
@@ -167,12 +169,6 @@ namespace AnointedAutomation.StateMachines.Tests
             DefinitionProblem problem = Assert.Single(exception.Problems);
             Assert.Equal("unknown-target", problem.Code);
             Assert.Equal("open", problem.TransitionId);
-        }
-        private enum State
-        {
-            Closed,
-            Open,
-            Locked
         }
 
         private enum Trigger

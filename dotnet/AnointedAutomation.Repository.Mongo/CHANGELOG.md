@@ -1,5 +1,24 @@
 # Changelog: AnointedAutomation.Repository.Mongo
 
+## 6.2.0
+
+`User.timeOnline` and `IPInfo.timeOnline` are stored as whole seconds in an Int64 instead of the default driver string ("hh:mm:ss"), so a duration is a number (#1717).
+
+- `BsonClassMapRegistrar.RegisterUserClassMaps` sets the `User.timeOnline` member serializer to `TimeSpanSerializer(BsonType.Int64, TimeSpanUnits.Seconds)`.
+- A new `IPInfo` class map (`AutoMap`, `SetIgnoreExtraElements(true)`) uses the same serializer for `IPInfo.timeOnline`.
+- No global `TimeSpan` serializer is registered, so other consumers' `TimeSpan` fields keep the driver default.
+- Legacy string values still deserialize through the driver's `TimeSpanSerializer`, and `BsonClassMapRegistrarTests` proves it (`User_TimeOnline_ReadsLegacyString`). Stored documents keep their value until the data migration converts them.
+
+## 6.1.0
+
+Additive gateway operations. Every new `IMongoHelper` member has a default interface body, `MongoHelper` runs it through its durability policy and topology check, and `DelegatingMongoHelper` forwards it, so existing implementers and callers compile unchanged.
+
+- `DropIndexIfExistsAsync(collection, indexName, token)`: drops a typed index by name when it exists and returns `false` when the index (or its collection) was not present. A missing index or collection logs a warning with the namespace and index name.
+- `CollectionExistsAsync(collection, token)`: returns whether the named collection exists.
+- `ReplaceDocumentAsync(collection, filter, document, isUpsert, token)`: replaces the matching document, or inserts it when `isUpsert` is true and nothing matches.
+- `DistinctAsync(collection, field, filter, token)`: distinct values of a field for the filter, with a cancellation token.
+- `MongoOncePerDatabase.RunAsync(scope, IMongoHelper, work)`: runs setup work once per scope and the helper's `DbName`, keyed by the helper at call time (`RunAsync` overload alongside the existing database-name overload).
+
 ## 6.0.0 (breaking)
 
 - Replace GetAllDocumentsAsync and MongoRepository&lt;TDoc&gt;.GetAllAsync with repeated GetPagedAsync calls using a stable sort. For IDs only, page with GetDocumentIdsPageAsync.

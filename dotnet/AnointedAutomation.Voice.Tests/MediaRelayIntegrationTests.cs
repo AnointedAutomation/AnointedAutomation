@@ -16,6 +16,8 @@ using AnointedAutomation.Voice;
 using AnointedAutomation.Voice.Media;
 using Xunit;
 
+using static AnointedAutomation.Voice.Tests.VoiceFixtures;
+
 namespace AnointedAutomation.Voice.Tests
 {
     /// <summary>End-to-end media over loopback TLS: authority, mute, the media rate limit and the separate media queue.</summary>
@@ -259,21 +261,6 @@ namespace AnointedAutomation.Voice.Tests
             return VoiceControlClient.ConnectAsync("localhost", server.LocalPort, ControlSecret, Tls(), Timeout(10));
         }
 
-        private static X509Certificate2 CreateCertificate()
-        {
-            using (RSA rsa = RSA.Create(2048))
-            {
-                CertificateRequest request = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-                SubjectAlternativeNameBuilder san = new SubjectAlternativeNameBuilder();
-                san.AddDnsName("localhost");
-                request.CertificateExtensions.Add(san.Build());
-                using (X509Certificate2 created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1)))
-                {
-                    return X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pkcs12), null);
-                }
-            }
-        }
-
         private static async Task<int> DrainMediaAsync(VoiceClient listener, byte[] buffer)
         {
             int mediaReceived = 0;
@@ -312,21 +299,6 @@ namespace AnointedAutomation.Voice.Tests
             return VoiceClient.ConnectAsync("localhost", server.LocalPort, token, Tls(), Timeout(10));
         }
 
-        private static async Task<VoiceReceivedFrame> NextAudio(VoiceClient client, byte[] buffer, TimeSpan within)
-        {
-            using (CancellationTokenSource cts = new CancellationTokenSource(within))
-            {
-                while (true)
-                {
-                    VoiceReceivedFrame frame = await client.ReceiveAsync(buffer, cts.Token);
-                    if (!frame.Ok || frame.Type == VoiceFrameType.AudioOut || frame.Type == VoiceFrameType.Closing)
-                    {
-                        return frame;
-                    }
-                }
-            }
-        }
-
         private static async Task<VoiceReceivedFrame> NextMedia(VoiceClient client, byte[] buffer, TimeSpan within)
         {
             using (CancellationTokenSource cts = new CancellationTokenSource(within))
@@ -340,18 +312,6 @@ namespace AnointedAutomation.Voice.Tests
                     }
                 }
             }
-        }
-
-        private static byte[] Payload(byte track, byte flags, uint frameId, ushort fragmentIndex, ushort fragmentCount, ReadOnlySpan<byte> fragment)
-        {
-            byte[] payload = new byte[VoiceProtocol.MediaHeaderSize + fragment.Length];
-            payload[0] = track;
-            payload[1] = flags;
-            BinaryPrimitives.WriteUInt32BigEndian(payload.AsSpan(2, 4), frameId);
-            BinaryPrimitives.WriteUInt16BigEndian(payload.AsSpan(6, 2), fragmentIndex);
-            BinaryPrimitives.WriteUInt16BigEndian(payload.AsSpan(8, 2), fragmentCount);
-            fragment.CopyTo(payload.AsSpan(VoiceProtocol.MediaHeaderSize));
-            return payload;
         }
 
         private VoiceServer Start(VoiceServerOptions? options = null)

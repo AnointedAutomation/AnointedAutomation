@@ -6,12 +6,14 @@ using System.Threading.Tasks;
 using AnointedAutomation.Cryptography;
 using Xunit;
 
+using static AnointedAutomation.Cryptography.Tests.ChannelTestTime;
+using static AnointedAutomation.Testing.ByteFixtures;
+
 namespace AnointedAutomation.Cryptography.Tests
 {
     /// <summary>Proves the channel keyring's epoch rotation, retention window, serialization and malformed input rules.</summary>
     public class ChannelKeyringTests
     {
-        private const long Day = 86400;
 
         /// <summary>Proves 1000 random byte strings parse to null or a usable keyring and never throw.</summary>
         [Fact]
@@ -207,17 +209,6 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.True(restored.TryGetKey(2, second));
             Assert.Equal(Fill(0x11, 32), first);
             Assert.Equal(Fill(0x22, 32), second);
-        }
-
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
         }
     }
 }

@@ -30,7 +30,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             using (CancellationTokenSource cts = new CancellationTokenSource())
             {
                 await cts.CancelAsync();
-                FakeFetcher fetcher = new FakeFetcher { Throw = new OperationCanceledException(cts.Token) };
+                SecurityFetcherStub fetcher = new SecurityFetcherStub { Throw = new OperationCanceledException(cts.Token) };
                 await Assert.ThrowsAsync<OperationCanceledException>(() => new IpAllowlistRefresher(state, fetcher).RefreshAllAsync(cts.Token));
             }
             Assert.Empty(_logs.Get());
@@ -82,7 +82,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public async Task NetworkFailure_LogsErrorKeepsLastGoodListAndStaysClosed()
         {
             IpAllowlistState state = Cloudflare();
-            FakeFetcher fetcher = new FakeFetcher { Throw = new TestHttpRequestException() };
+            SecurityFetcherStub fetcher = new SecurityFetcherStub { Throw = new TestHttpRequestException() };
             int failures = await new IpAllowlistRefresher(state, fetcher).RefreshAllAsync(CancellationToken.None);
             Assert.Equal(1, failures);
             Assert.NotNull(Rule(state, "173.245.48.9"));
@@ -122,7 +122,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public async Task RefreshService_DoesNothingWhenRefreshDisabled()
         {
             IpAllowlistState state = Cloudflare();
-            FakeFetcher fetcher = new FakeFetcher { Throw = new InvalidOperationException("must not be called") };
+            SecurityFetcherStub fetcher = new SecurityFetcherStub { Throw = new InvalidOperationException("must not be called") };
             IpAllowlistRefreshService service = new IpAllowlistRefreshService(state, new IpAllowlistRefresher(state, fetcher));
             await service.StartAsync(CancellationToken.None);
             await service.StopAsync(CancellationToken.None);
@@ -135,7 +135,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             IpAllowlistOptions options = new IpAllowlistOptions { Enabled = true, RefreshEnabled = true, RefreshInterval = TimeSpan.FromMilliseconds(50) };
             options.Providers.Add("Cloudflare");
             IpAllowlistState state = new IpAllowlistState(options);
-            FakeFetcher fetcher = GoodCloudflare("198.18.0.0/15", "2001:db8::/32");
+            SecurityFetcherStub fetcher = GoodCloudflare("198.18.0.0/15", "2001:db8::/32");
             IpAllowlistRefreshService service = new IpAllowlistRefreshService(state, new IpAllowlistRefresher(state, fetcher));
             await service.StartAsync(CancellationToken.None);
             for (int i = 0; i < 100 && Rule(state, "198.18.1.1") == null; i++)
@@ -158,7 +158,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public async Task Success_ReplacesShippedListWithPublishedOne()
         {
             IpAllowlistState state = Cloudflare();
-            FakeFetcher fetcher = GoodCloudflare("198.18.0.0/15\n", "2001:db8::/32");
+            SecurityFetcherStub fetcher = GoodCloudflare("198.18.0.0/15\n", "2001:db8::/32");
             int failures = await new IpAllowlistRefresher(state, fetcher).RefreshAllAsync(CancellationToken.None);
             Assert.Equal(0, failures);
             Assert.NotNull(Rule(state, "198.18.1.1"));
@@ -188,9 +188,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             return new IpAllowlistState(options);
         }
 
-        private static FakeFetcher GoodCloudflare(string v4, string v6)
+        private static SecurityFetcherStub GoodCloudflare(string v4, string v6)
         {
-            FakeFetcher fetcher = new FakeFetcher();
+            SecurityFetcherStub fetcher = new SecurityFetcherStub();
             fetcher.Bodies["https://www.cloudflare.com/ips-v4"] = v4;
             fetcher.Bodies["https://www.cloudflare.com/ips-v6"] = v6;
             return fetcher;
@@ -199,23 +199,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         private static string? Rule(IpAllowlistState state, string address)
         {
             return state.FindAllowingRule(IPAddress.Parse(address), IPAddress.Parse(address));
-        }
-
-        private sealed class FakeFetcher : IProviderRangeFetcher
-        {
-            public int Calls;
-            public Dictionary<string, string> Bodies = new Dictionary<string, string>();
-            public Exception? Throw;
-
-            public Task<string> FetchAsync(string url, CancellationToken cancellationToken)
-            {
-                Calls++;
-                if (Throw != null)
-                {
-                    throw Throw;
-                }
-                return Task.FromResult(Bodies[url]);
-            }
         }
 
         public sealed class TestHttpRequestException : Exception

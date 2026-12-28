@@ -14,7 +14,7 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// The length, in bytes, of a derived voice channel key.
         /// </summary>
-        public const int KeyLength = 32;
+        public const int KeyLength = CryptographyInfo.KeyLength;
 
         private static readonly byte[] Label = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.VoiceKey");
 

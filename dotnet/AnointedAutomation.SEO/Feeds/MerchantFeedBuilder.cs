@@ -7,6 +7,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 
+using static AnointedAutomation.SEO.Feeds.FeedPrices;
+
 namespace AnointedAutomation.SEO.Feeds
 {
     /// <summary>
@@ -215,16 +217,6 @@ namespace AnointedAutomation.SEO.Feeds
                 default:
                     return null;
             }
-        }
-
-        private static string? PriceText(decimal? amount, string? currency)
-        {
-            if (!amount.HasValue)
-            {
-                return null;
-            }
-            string value = amount.Value.ToString("0.00", CultureInfo.InvariantCulture);
-            return string.IsNullOrWhiteSpace(currency) ? value : value + " " + currency;
         }
     }
 }

@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 import { ReceiptFinding } from "./models.js";
+import { compareFindings, ordinal } from "./ordering.js";
 
 /**
  * Why a donor belongs to a {@link Household}. The value is reported per member so staff can see what joined a
@@ -144,231 +145,15 @@ export const HouseholdResolver = Object.freeze({
    * @throws {TypeError} A donor is null, or a donor id repeats.
    */
   resolve(donors, options) {
-    if (!Array.isArray(donors)) {
-      throw new TypeError("HouseholdResolver.resolve needs a list of donors.");
-    }
-    if (!(options instanceof HouseholdOptions)) {
-      throw new TypeError("HouseholdResolver.resolve needs household options.");
-    }
-
-    const ordered = [];
-    for (const donor of donors) {
-      if (donor === null || donor === undefined) {
-        throw new TypeError("A donor must not be null.");
-      }
-      ordered.push(donor);
-    }
-    ordered.sort((left, right) => ordinal(left.id, right.id));
-
-    const count = ordered.length;
-    const indexById = new Map();
-    for (let i = 0; i < count; i += 1) {
-      if (indexById.has(ordered[i].id)) {
-        throw new TypeError(`Donor id ${ordered[i].id} appears more than once.`);
-      }
-      indexById.set(ordered[i].id, i);
-    }
-
-    const parent = ordered.map((_, i) => i);
-    const reasons = new Array(count).fill(HouseholdJoinReason.None);
-    const blockedPairs = buildBlockedPairs(options.doNotMerge, indexById);
-    const blockedPairsReported = new Set();
-    const findings = [];
-    const emailJoins = [];
-
-    const find = (index) => {
-      let root = index;
-      while (parent[root] !== root) {
-        root = parent[root];
-      }
-      let walk = index;
-      while (parent[walk] !== walk) {
-        const next = parent[walk];
-        parent[walk] = root;
-        walk = next;
-      }
-      return root;
-    };
-
-    const blockedPairFor = (leftRoot, rightRoot) => {
-      for (const pair of blockedPairs) {
-        const leftPairRoot = find(pair[0]);
-        const rightPairRoot = find(pair[1]);
-        if (leftPairRoot === rightPairRoot) {
-          continue;
-        }
-        if ((leftPairRoot === leftRoot && rightPairRoot === rightRoot)
-          || (leftPairRoot === rightRoot && rightPairRoot === leftRoot)) {
-          return pair;
-        }
-      }
-      return null;
-    };
-
-    const join = (first, joining, reason) => {
-      const firstRoot = find(first);
-      const joiningRoot = find(joining);
-      if (firstRoot === joiningRoot) {
-        return false;
-      }
-
-      const blocked = blockedPairFor(firstRoot, joiningRoot);
-      if (blocked !== null) {
-        const key = blocked.join("|");
-        if (!blockedPairsReported.has(key)) {
-          blockedPairsReported.add(key);
-          findings.push(new ReceiptFinding({
-            code: "household.do-not-merge-honored",
-            severity: "info",
-            message: `Donors ${ordered[blocked[0]].id} and ${ordered[blocked[1]].id} were kept in separate households because doNotMerge lists them.`,
-            subjectId: null,
-          }));
-        }
-        return false;
-      }
-
-      const root = firstRoot < joiningRoot ? firstRoot : joiningRoot;
-      const child = firstRoot < joiningRoot ? joiningRoot : firstRoot;
-      parent[child] = root;
-      if (reasons[first] === HouseholdJoinReason.None) {
-        reasons[first] = reason;
-      }
-      if (reasons[joining] === HouseholdJoinReason.None) {
-        reasons[joining] = reason;
-      }
-      return true;
-    };
-
-    const firstByHouseholdId = new Map();
-    for (let i = 0; i < count; i += 1) {
-      const householdId = ordered[i].householdId;
-      if (householdId === null || householdId === undefined || householdId.trim() === "") {
-        continue;
-      }
-      if (!firstByHouseholdId.has(householdId)) {
-        firstByHouseholdId.set(householdId, i);
-        continue;
-      }
-      join(firstByHouseholdId.get(householdId), i, HouseholdJoinReason.HouseholdId);
-    }
-
-    if (options.mergeBySharedEmail) {
-      const firstByEmail = new Map();
-      for (let i = 0; i < count; i += 1) {
-        for (const email of ordered[i].emails) {
-          const normalized = normalizeEmail(email, options.stripPlusTag);
-          if (normalized.length === 0) {
-            continue;
-          }
-          if (!firstByEmail.has(normalized)) {
-            firstByEmail.set(normalized, i);
-            continue;
-          }
-          const first = firstByEmail.get(normalized);
-          if (join(first, i, HouseholdJoinReason.SharedEmail)) {
-            emailJoins.push({ first, joining: i, email: normalized });
-          }
-        }
-      }
-    }
-
-    if (options.groupByAddress) {
-      const firstByAddress = new Map();
-      for (let i = 0; i < count; i += 1) {
-        const address = normalizeAddress(ordered[i].address);
-        if (address === null) {
-          continue;
-        }
-        const key = `${address}|${normalizeFamilyName(ordered[i].familyName)}`;
-        if (!firstByAddress.has(key)) {
-          firstByAddress.set(key, i);
-          continue;
-        }
-        join(firstByAddress.get(key), i, HouseholdJoinReason.AddressAndFamilyName);
-      }
-    }
-
-    const finalRoot = ordered.map((_, i) => find(i));
-    const idByRoot = new Map();
-    for (let i = 0; i < count; i += 1) {
-      if (finalRoot[i] !== i) {
-        continue;
-      }
-      const explicitId = ordered[i].householdId;
-      idByRoot.set(i, explicitId === null || explicitId === undefined || explicitId.trim() === ""
-        ? `hh-${ordered[i].id}`
-        : explicitId);
-    }
-
-    const membersByRoot = new Map();
-    for (let i = 0; i < count; i += 1) {
-      const root = finalRoot[i];
-      const reason = root === i ? HouseholdJoinReason.Primary : reasons[i];
-      if (!membersByRoot.has(root)) {
-        membersByRoot.set(root, []);
-      }
-      membersByRoot.get(root).push(new HouseholdMember({ donor: ordered[i], reason }));
-    }
-
-    const households = [];
-    for (let i = 0; i < count; i += 1) {
-      if (finalRoot[i] !== i) {
-        continue;
-      }
-      households.push(new Household({
-        id: idByRoot.get(i),
-        primary: ordered[i],
-        members: membersByRoot.get(i),
-      }));
-    }
-    households.sort((left, right) => ordinal(left.primary.id, right.primary.id));
-
-    for (const emailJoin of emailJoins) {
-      findings.push(new ReceiptFinding({
-        code: "household.shared-email",
-        severity: "warning",
-        message: `Donors ${ordered[emailJoin.first].id} and ${ordered[emailJoin.joining].id} share the email ${emailJoin.email}; review the household.`,
-        subjectId: idByRoot.get(finalRoot[emailJoin.joining]),
-      }));
-    }
-
-    findings.sort(compareFindings);
-    return new HouseholdResult({ households, findings });
+    const ordered = orderedDonors(donors, options);
+    const state = createResolverState(ordered, options);
+    joinByHouseholdId(state);
+    joinBySharedEmail(state, options);
+    joinByAddressAndFamilyName(state, options);
+    return buildHouseholdResult(state);
   },
 });
 
-/**
- * Compares two strings by UTF-16 code unit, which is what `CompareOrdinal` does in the .NET package.
- *
- * @param {string} left The first string.
- * @param {string} right The second string.
- * @returns {number} A negative, zero or positive number.
- */
-function ordinal(left, right) {
-  if (left === right) {
-    return 0;
-  }
-  return left < right ? -1 : 1;
-}
-
-/**
- * Orders findings by code, then subject, then message.
- *
- * @param {ReceiptFinding} left The first finding.
- * @param {ReceiptFinding} right The second finding.
- * @returns {number} A negative, zero or positive number.
- */
-function compareFindings(left, right) {
-  const byCode = ordinal(left.code, right.code);
-  if (byCode !== 0) {
-    return byCode;
-  }
-  const bySubject = ordinal(left.subjectId ?? "", right.subjectId ?? "");
-  if (bySubject !== 0) {
-    return bySubject;
-  }
-  return ordinal(left.message, right.message);
-}
 
 /**
  * Keeps the pairs of the options whose donors are both present, as index pairs in ascending order.
@@ -390,6 +175,339 @@ function buildBlockedPairs(pairs, indexById) {
   return blocked;
 }
 
+
+/**
+ * Validates input and returns donors sorted by id ordinally.
+ *
+ * @param {import("./models.js").Donor[]} donors The donors to group.
+ * @param {HouseholdOptions} options The grouping rules.
+ * @returns {import("./models.js").Donor[]} The sorted donors.
+ */
+function orderedDonors(donors, options) {
+  if (!Array.isArray(donors)) {
+    throw new TypeError("HouseholdResolver.resolve needs a list of donors.");
+  }
+  if (!(options instanceof HouseholdOptions)) {
+    throw new TypeError("HouseholdResolver.resolve needs household options.");
+  }
+  const ordered = [];
+  for (const donor of donors) {
+    if (donor === null || donor === undefined) {
+      throw new TypeError("A donor must not be null.");
+    }
+    ordered.push(donor);
+  }
+  ordered.sort((left, right) => ordinal(left.id, right.id));
+  return ordered;
+}
+
+/**
+ * Builds the mutable state the resolver uses while grouping donors.
+ *
+ * @param {import("./models.js").Donor[]} ordered The sorted donors.
+ * @param {HouseholdOptions} options The grouping rules.
+ * @returns {{ordered: import("./models.js").Donor[], count: number, parent: number[], reasons: string[], blockedPairs: Array<[number, number]>, blockedPairsReported: Set<string>, findings: ReceiptFinding[], emailJoins: Array<{first:number, joining:number, email:string}>, find: (index:number)=>number, join: (first:number, joining:number, reason:string)=>boolean}} The state.
+ */
+function createResolverState(ordered, options) {
+  const count = ordered.length;
+  const indexById = indexDonorsById(ordered);
+  const state = {
+    ordered,
+    count,
+    parent: ordered.map((_, i) => i),
+    reasons: new Array(count).fill(HouseholdJoinReason.None),
+    blockedPairs: buildBlockedPairs(options.doNotMerge, indexById),
+    blockedPairsReported: new Set(),
+    findings: [],
+    emailJoins: [],
+  };
+  state.find = (index) => findRoot(state.parent, index);
+  state.join = (first, joining, reason) => joinDonors(state, first, joining, reason);
+  return state;
+}
+
+/**
+ * Indexes donors by id and rejects duplicates.
+ *
+ * @param {import("./models.js").Donor[]} ordered The sorted donors.
+ * @returns {Map<string, number>} The donor index of each id.
+ */
+function indexDonorsById(ordered) {
+  const indexById = new Map();
+  for (let i = 0; i < ordered.length; i += 1) {
+    if (indexById.has(ordered[i].id)) {
+      throw new TypeError(`Donor id ${ordered[i].id} appears more than once.`);
+    }
+    indexById.set(ordered[i].id, i);
+  }
+  return indexById;
+}
+
+/**
+ * Finds the root of one donor in the disjoint-set structure.
+ *
+ * @param {number[]} parent The parent links.
+ * @param {number} index The donor index.
+ * @returns {number} The root index.
+ */
+function findRoot(parent, index) {
+  let root = index;
+  while (parent[root] !== root) {
+    root = parent[root];
+  }
+  let walk = index;
+  while (parent[walk] !== walk) {
+    const next = parent[walk];
+    parent[walk] = root;
+    walk = next;
+  }
+  return root;
+}
+
+/**
+ * Finds a blocked pair that covers the two roots, if any.
+ *
+ * @param {{blockedPairs: Array<[number, number]>, find: (index:number)=>number}} state The resolver state.
+ * @param {number} leftRoot A root index.
+ * @param {number} rightRoot A root index.
+ * @returns {[number, number] | null} The blocked pair.
+ */
+function blockedPairFor(state, leftRoot, rightRoot) {
+  for (const pair of state.blockedPairs) {
+    const leftPairRoot = state.find(pair[0]);
+    const rightPairRoot = state.find(pair[1]);
+    if (leftPairRoot === rightPairRoot) {
+      continue;
+    }
+    if ((leftPairRoot === leftRoot && rightPairRoot === rightRoot)
+      || (leftPairRoot === rightRoot && rightPairRoot === leftRoot)) {
+      return pair;
+    }
+  }
+  return null;
+}
+
+/**
+ * Records a doNotMerge finding once for a blocked pair.
+ *
+ * @param {{ordered: import("./models.js").Donor[], blockedPairsReported: Set<string>, findings: ReceiptFinding[]}} state The resolver state.
+ * @param {[number, number]} blocked The blocked pair.
+ * @returns {void}
+ */
+function reportBlockedPair(state, blocked) {
+  const key = blocked.join("|");
+  if (state.blockedPairsReported.has(key)) {
+    return;
+  }
+  state.blockedPairsReported.add(key);
+  state.findings.push(new ReceiptFinding({
+    code: "household.do-not-merge-honored",
+    severity: "info",
+    message: `Donors ${state.ordered[blocked[0]].id} and ${state.ordered[blocked[1]].id} were kept in separate households because doNotMerge lists them.`,
+    subjectId: null,
+  }));
+}
+
+/**
+ * Joins two donors when no doNotMerge pair blocks them.
+ *
+ * @param {{ordered: import("./models.js").Donor[], parent: number[], reasons: string[], blockedPairsReported: Set<string>, findings: ReceiptFinding[], find: (index:number)=>number}} state The resolver state.
+ * @param {number} first The earlier donor index.
+ * @param {number} joining The donor being joined.
+ * @param {string} reason The join reason.
+ * @returns {boolean} True when the donors were joined.
+ */
+function joinDonors(state, first, joining, reason) {
+  const firstRoot = state.find(first);
+  const joiningRoot = state.find(joining);
+  if (firstRoot === joiningRoot) {
+    return false;
+  }
+
+  const blocked = blockedPairFor(state, firstRoot, joiningRoot);
+  if (blocked !== null) {
+    reportBlockedPair(state, blocked);
+    return false;
+  }
+
+  const root = firstRoot < joiningRoot ? firstRoot : joiningRoot;
+  const child = firstRoot < joiningRoot ? joiningRoot : firstRoot;
+  state.parent[child] = root;
+  if (state.reasons[first] === HouseholdJoinReason.None) {
+    state.reasons[first] = reason;
+  }
+  if (state.reasons[joining] === HouseholdJoinReason.None) {
+    state.reasons[joining] = reason;
+  }
+  return true;
+}
+
+/**
+ * Joins donors that share an explicit household id.
+ *
+ * @param {{ordered: import("./models.js").Donor[], count: number, join: (first:number, joining:number, reason:string)=>boolean}} state The resolver state.
+ * @returns {void}
+ */
+function joinByHouseholdId(state) {
+  const firstByHouseholdId = new Map();
+  for (let i = 0; i < state.count; i += 1) {
+    const householdId = state.ordered[i].householdId;
+    if (householdId === null || householdId === undefined || householdId.trim() === "") {
+      continue;
+    }
+    if (!firstByHouseholdId.has(householdId)) {
+      firstByHouseholdId.set(householdId, i);
+      continue;
+    }
+    state.join(firstByHouseholdId.get(householdId), i, HouseholdJoinReason.HouseholdId);
+  }
+}
+
+/**
+ * Joins donors that share a normalized email address.
+ *
+ * @param {{ordered: import("./models.js").Donor[], count: number, join: (first:number, joining:number, reason:string)=>boolean, emailJoins: Array<{first:number, joining:number, email:string}>}} state The resolver state.
+ * @param {HouseholdOptions} options The grouping rules.
+ * @returns {void}
+ */
+function joinBySharedEmail(state, options) {
+  if (!options.mergeBySharedEmail) {
+    return;
+  }
+  const firstByEmail = new Map();
+  for (let i = 0; i < state.count; i += 1) {
+    for (const email of state.ordered[i].emails) {
+      const normalized = normalizeEmail(email, options.stripPlusTag);
+      if (normalized.length === 0) {
+        continue;
+      }
+      if (!firstByEmail.has(normalized)) {
+        firstByEmail.set(normalized, i);
+        continue;
+      }
+      const first = firstByEmail.get(normalized);
+      if (state.join(first, i, HouseholdJoinReason.SharedEmail)) {
+        state.emailJoins.push({ first, joining: i, email: normalized });
+      }
+    }
+  }
+}
+
+/**
+ * Joins donors that share a normalized postal address and family name.
+ *
+ * @param {{ordered: import("./models.js").Donor[], count: number, join: (first:number, joining:number, reason:string)=>boolean}} state The resolver state.
+ * @param {HouseholdOptions} options The grouping rules.
+ * @returns {void}
+ */
+function joinByAddressAndFamilyName(state, options) {
+  if (!options.groupByAddress) {
+    return;
+  }
+  const firstByAddress = new Map();
+  for (let i = 0; i < state.count; i += 1) {
+    const address = normalizeAddress(state.ordered[i].address);
+    if (address === null) {
+      continue;
+    }
+    const key = `${address}|${normalizeFamilyName(state.ordered[i].familyName)}`;
+    if (!firstByAddress.has(key)) {
+      firstByAddress.set(key, i);
+      continue;
+    }
+    state.join(firstByAddress.get(key), i, HouseholdJoinReason.AddressAndFamilyName);
+  }
+}
+
+/**
+ * Builds the final households and findings from the resolver state.
+ *
+ * @param {{ordered: import("./models.js").Donor[], count: number, parent: number[], reasons: string[], findings: ReceiptFinding[], emailJoins: Array<{first:number, joining:number, email:string}>, find: (index:number)=>number}} state The resolver state.
+ * @returns {HouseholdResult} The households and findings.
+ */
+function buildHouseholdResult(state) {
+  const finalRoot = state.ordered.map((_, i) => state.find(i));
+  const idByRoot = householdIdsByRoot(state.ordered, finalRoot);
+  const households = buildHouseholds(state.ordered, finalRoot, idByRoot, state.reasons);
+  households.sort((left, right) => ordinal(left.primary.id, right.primary.id));
+  addEmailJoinFindings(state, finalRoot, idByRoot);
+  state.findings.sort(compareFindings);
+  return new HouseholdResult({ households, findings: state.findings });
+}
+
+/**
+ * Chooses the stable id for each household root.
+ *
+ * @param {import("./models.js").Donor[]} ordered The sorted donors.
+ * @param {number[]} finalRoot The root index for each donor.
+ * @returns {Map<number, string>} Household ids by root.
+ */
+function householdIdsByRoot(ordered, finalRoot) {
+  const idByRoot = new Map();
+  for (let i = 0; i < ordered.length; i += 1) {
+    if (finalRoot[i] !== i) {
+      continue;
+    }
+    const explicitId = ordered[i].householdId;
+    idByRoot.set(i, explicitId === null || explicitId === undefined || explicitId.trim() === ""
+      ? `hh-${ordered[i].id}`
+      : explicitId);
+  }
+  return idByRoot;
+}
+
+/**
+ * Builds household objects from the resolved roots.
+ *
+ * @param {import("./models.js").Donor[]} ordered The sorted donors.
+ * @param {number[]} finalRoot The root index for each donor.
+ * @param {Map<number, string>} idByRoot Household ids by root.
+ * @param {string[]} reasons The join reason for each donor.
+ * @returns {Household[]} The households in root order.
+ */
+function buildHouseholds(ordered, finalRoot, idByRoot, reasons) {
+  const membersByRoot = new Map();
+  for (let i = 0; i < ordered.length; i += 1) {
+    const root = finalRoot[i];
+    const reason = root === i ? HouseholdJoinReason.Primary : reasons[i];
+    if (!membersByRoot.has(root)) {
+      membersByRoot.set(root, []);
+    }
+    membersByRoot.get(root).push(new HouseholdMember({ donor: ordered[i], reason }));
+  }
+
+  const households = [];
+  for (let i = 0; i < ordered.length; i += 1) {
+    if (finalRoot[i] !== i) {
+      continue;
+    }
+    households.push(new Household({
+      id: idByRoot.get(i),
+      primary: ordered[i],
+      members: membersByRoot.get(i),
+    }));
+  }
+  return households;
+}
+
+/**
+ * Adds the review findings for email-based joins.
+ *
+ * @param {{ordered: import("./models.js").Donor[], findings: ReceiptFinding[], emailJoins: Array<{first:number, joining:number, email:string}>}} state The resolver state.
+ * @param {number[]} finalRoot The root index for each donor.
+ * @param {Map<number, string>} idByRoot Household ids by root.
+ * @returns {void}
+ */
+function addEmailJoinFindings(state, finalRoot, idByRoot) {
+  for (const emailJoin of state.emailJoins) {
+    state.findings.push(new ReceiptFinding({
+      code: "household.shared-email",
+      severity: "warning",
+      message: `Donors ${state.ordered[emailJoin.first].id} and ${state.ordered[emailJoin.joining].id} share the email ${emailJoin.email}; review the household.`,
+      subjectId: idByRoot.get(finalRoot[emailJoin.joining]),
+    }));
+  }
+}
 /**
  * Trims and lower-cases an email address and, when asked, removes a plus tag from its local part.
  *

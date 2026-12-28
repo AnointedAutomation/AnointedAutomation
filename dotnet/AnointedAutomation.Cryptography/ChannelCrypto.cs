@@ -6,6 +6,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Unicode;
 
+using static AnointedAutomation.Cryptography.AesGcm256;
+
 namespace AnointedAutomation.Cryptography
 {
     /// <summary>
@@ -18,16 +20,13 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// The only format byte this library writes.
         /// </summary>
-        public const byte Format = 0x01;
-
-        private const int KeyLength = 32;
+        public const byte Format = WireFormats.Channel;
         private const int MaximumContentLength = int.MaxValue - 1024;
 
         /// <summary>
         /// The length, in bytes, of a channel message id.
         /// </summary>
         public const int MessageIdLength = 16;
-        private const int NonceLength = 12;
 
         /// <summary>
         /// The length, in bytes, of the sender signature.

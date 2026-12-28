@@ -6,6 +6,8 @@ using System.IO;
 using AnointedAutomation.Deliverability.Dns;
 using Xunit;
 
+using static AnointedAutomation.Deliverability.Tests.Dns.DnsFixtures;
+
 namespace AnointedAutomation.Deliverability.Tests.Dns
 {
     /// <summary>
@@ -15,7 +17,6 @@ namespace AnointedAutomation.Deliverability.Tests.Dns
     /// </summary>
     public class DnsMessageTests
     {
-        private const ushort QueryId = 0x1234;
         private const ushort TxtType = 16;
 
         /// <summary>Proves a query carries the name, the type and an EDNS0 record that advertises 4096 bytes.</summary>

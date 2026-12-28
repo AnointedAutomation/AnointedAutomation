@@ -3,29 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { auditSite } from "../src/audit.js";
+import { stubFetch, sharedSiteFiles } from "./test-helpers.js";
 
 const PUBLIC_ADDRESSES = ["93.184.216.34"];
 
 function audit(url, options = {}) {
   return auditSite(url, { resolveHost: async () => PUBLIC_ADDRESSES, ...options });
-}
-
-function stubFetch(pages) {
-  return async (url, init = {}) => {
-    const accept = init.headers?.accept;
-    const key = accept ? `${url} ${accept}` : url;
-    const answer = pages[key] ?? pages[url];
-    if (!answer) {
-      return new Response("not found", { status: 404, headers: { "content-type": "text/plain" } });
-    }
-    return new Response(answer.body, {
-      status: answer.status ?? 200,
-      headers: {
-        "content-type": answer.contentType ?? "text/html",
-        ...(answer.vary ? { vary: answer.vary } : {}),
-      },
-    });
-  };
 }
 
 function cappedResponse(counter) {
@@ -54,14 +37,7 @@ const completeSite = {
     body: "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\nUser-agent: GPTBot\nDisallow: /\n",
     contentType: "text/plain",
   },
-  "https://example.com/sitemap.xml": {
-    body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>`,
-    contentType: "application/xml",
-  },
-  "https://example.com/llms.txt": { body: "# Example\n\n> Pricing and docs.\n", contentType: "text/plain" },
-  "https://example.com/llms.json": { body: '{"title":"Example"}', contentType: "application/json" },
-  "https://example.com/openai.json": { body: '{"products":[]}', contentType: "application/json" },
-  "https://example.com/ text/markdown": { body: "# Example\n", contentType: "text/markdown; charset=utf-8", vary: "Accept" },
+  ...sharedSiteFiles,
 };
 
 test("a complete site passes with a perfect score and records the resources", async () => {
@@ -348,8 +324,7 @@ test("a private answer is a blocked refusal, not a DNS failure", async () => {
     resolveHost: async () => ["10.0.0.7"],
   });
 
-  assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
-  assert.ok(!result.report.findings.some((finding) => finding.code === "audit.page.unreachable"));
+  assertPrivateAddressBlocked(result);
 });
 
 test("a redirect to a loopback host is blocked before that host is requested", async () => {
@@ -368,9 +343,14 @@ test("a redirect to a loopback host is blocked before that host is requested", a
   const result = await audit("https://example.com/", { fetch });
 
   assert.ok(!requested.some((url) => url.includes("169.254.169.254")));
+  assertPrivateAddressBlocked(result);
+});
+
+/** Proves that a private address is blocked from being fetched, with standard assertions. */
+function assertPrivateAddressBlocked(result) {
   assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
   assert.ok(!result.report.findings.some((finding) => finding.code === "audit.page.unreachable"));
-});
+}
 
 test("a redirect loop ends at the configured limit", async () => {
   let requests = 0;
@@ -481,4 +461,16 @@ test("a body that cannot be read is reported with the error message", async () =
   const finding = result.report.findings.find((entry) => entry.code === "audit.page.unreachable");
   assert.ok(finding);
   assert.match(finding.message, /stream reset/);
+});
+
+/** Proves auditSite checks maxUrls before concurrency, so the first invalid option wins and both stay distinct. */
+test("ValidationOrder_MaxUrlsBeforeConcurrency", async () => {
+  await assert.rejects(
+    () => audit("https://example.com/", { maxUrls: -1, concurrency: 0 }),
+    /maxUrls must be a whole number that is 0 or more/,
+  );
+  await assert.rejects(
+    () => audit("https://example.com/", { maxUrls: 50, concurrency: 0 }),
+    /concurrency must be a whole number from 1 to 16/,
+  );
 });

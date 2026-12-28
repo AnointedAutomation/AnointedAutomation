@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.Testing.Providers;
 using System;
 using System.Text.Json;
 using System.Threading;
@@ -24,13 +25,13 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
         [Fact]
         public async Task Complete_SendsTheMaskedPromptThroughTheOpenAIAdapter()
         {
-            RecordedHandler handler = new RecordedHandler(() => TestKit.Success(TestKit.ValidReply));
+            RecordedHandler handler = new RecordedHandler(() => TestKit.Success(ProviderFixture.ValidReply));
             OpenAILanguageModel inner = new OpenAILanguageModel(handler, TestKit.Options());
             ILanguageModel guarded = Guard(inner);
 
             string reply = await guarded.Complete("Mail mary@example.org the notes.", CancellationToken.None);
 
-            Assert.Equal(TestKit.ValidReply, reply);
+            Assert.Equal(ProviderFixture.ValidReply, reply);
             Assert.Single(handler.Bodies);
             using (JsonDocument body = JsonDocument.Parse(handler.Bodies[0]))
             {
@@ -43,12 +44,12 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
         [Fact]
         public void Name_IsTheOpenAIAdapterName()
         {
-            RecordedHandler handler = new RecordedHandler(() => TestKit.Success(TestKit.ValidReply));
+            RecordedHandler handler = new RecordedHandler(() => TestKit.Success(ProviderFixture.ValidReply));
             OpenAILanguageModel inner = new OpenAILanguageModel(handler, TestKit.Options());
 
             ILanguageModel guarded = Guard(inner);
 
-            Assert.Equal("openai/" + TestKit.ModelId + "+aiuseguard", guarded.Name);
+            Assert.Equal("openai/" + ProviderFixture.ModelId + "+aiuseguard", guarded.Name);
         }
         private static RedactingLanguageModel Guard(OpenAILanguageModel inner)
         {

@@ -172,63 +172,105 @@ export const QuidProQuo = Object.freeze({
    * @throws {TypeError} The gift is not cash-type, or a benefit that needs a value has none.
    */
   evaluate(gift, texts, organizationIsReligious) {
-    if (!(texts instanceof StatementTexts)) {
-      throw new TypeError("QuidProQuo.evaluate needs statement texts.");
-    }
-
-    if (gift.kind === GiftKind.NonCash || gift.amountMinor === null || gift.amountMinor === undefined) {
-      throw new TypeError(`Gift ${gift.id} quid pro quo needs a cash-type gift with amountMinor.`);
-    }
+    assertQuidProQuoInput(gift, texts);
 
     const paymentMinor = gift.amountMinor;
-    let benefitValueMinor = 0;
-    let hasSubstantialBenefit = false;
-    for (const benefit of gift.benefits) {
-      if (benefit.isInsubstantial) {
-        continue;
-      }
-      if (organizationIsReligious && benefit.isIntangibleReligious) {
-        continue;
-      }
-      if (benefit.fairMarketValueMinor === null || benefit.fairMarketValueMinor === undefined) {
-        throw new TypeError(`Gift ${gift.id} benefit '${benefit.description}' needs fairMarketValueMinor.`);
-      }
-
-      benefitValueMinor += benefit.fairMarketValueMinor;
-      hasSubstantialBenefit = true;
-    }
-
-    const disclosureRequired = hasSubstantialBenefit && paymentMinor > IrsRules.quidProQuoThresholdMinor;
-    const deductibleMinor = Math.max(0, paymentMinor - benefitValueMinor);
-
-    const findings = [];
-    if (benefitValueMinor > paymentMinor) {
-      findings.push(new ReceiptFinding({
-        code: "qpq.benefit-exceeds-payment",
-        severity: "warning",
-        message: `Gift ${gift.id} benefit value ${usd(benefitValueMinor)} exceeds the payment ${usd(paymentMinor)}, so the deductible amount is zero.`,
-        subjectId: gift.id,
-      }));
-    }
-
-    let statement = null;
-    if (disclosureRequired) {
-      statement = new TokenReplacer({
-        payment: usd(paymentMinor),
-        value: usd(benefitValueMinor),
-      }).replace(texts.quidProQuo);
-    }
+    const benefit = sumReportableBenefitValue(gift, organizationIsReligious);
+    const disclosureRequired = benefit.hasSubstantialBenefit && paymentMinor > IrsRules.quidProQuoThresholdMinor;
+    const deductibleMinor = Math.max(0, paymentMinor - benefit.valueMinor);
 
     return new QuidProQuoResult({
       disclosureRequired,
       paymentMinor,
-      benefitValueMinor,
+      benefitValueMinor: benefit.valueMinor,
       deductibleMinor,
-      statement,
-      findings,
+      statement: disclosureStatement(disclosureRequired, texts, paymentMinor, benefit.valueMinor),
+      findings: quidProQuoFindings(gift, paymentMinor, benefit.valueMinor),
     });
   },
 });
+
+/**
+ * Validates quid pro quo evaluation input.
+ *
+ * @param {import("./models.js").Gift} gift The gift.
+ * @param {StatementTexts} texts The statement texts.
+ * @throws {TypeError} When input is invalid.
+ */
+function assertQuidProQuoInput(gift, texts) {
+  if (!(texts instanceof StatementTexts)) {
+    throw new TypeError("QuidProQuo.evaluate needs statement texts.");
+  }
+  if (gift.kind === GiftKind.NonCash || gift.amountMinor === null || gift.amountMinor === undefined) {
+    throw new TypeError(`Gift ${gift.id} quid pro quo needs a cash-type gift with amountMinor.`);
+  }
+}
+
+/**
+ * Sums reportable benefit value for a cash-type gift.
+ *
+ * @param {import("./models.js").Gift} gift The gift.
+ * @param {boolean} organizationIsReligious Whether intangible religious benefits are excluded.
+ * @returns {{ valueMinor: number, hasSubstantialBenefit: boolean }} The total and whether any substantial benefit exists.
+ * @throws {TypeError} A reportable benefit is missing a value.
+ */
+function sumReportableBenefitValue(gift, organizationIsReligious) {
+  let valueMinor = 0;
+  let hasSubstantialBenefit = false;
+  for (const benefit of gift.benefits) {
+    if (benefit.isInsubstantial) {
+      continue;
+    }
+    if (organizationIsReligious && benefit.isIntangibleReligious) {
+      continue;
+    }
+    if (benefit.fairMarketValueMinor === null || benefit.fairMarketValueMinor === undefined) {
+      throw new TypeError(`Gift ${gift.id} benefit '${benefit.description}' needs fairMarketValueMinor.`);
+    }
+    valueMinor += benefit.fairMarketValueMinor;
+    hasSubstantialBenefit = true;
+  }
+  return { valueMinor, hasSubstantialBenefit };
+}
+
+/**
+ * Builds the quid pro quo disclosure statement when required.
+ *
+ * @param {boolean} disclosureRequired Whether disclosure is required.
+ * @param {StatementTexts} texts The statement texts.
+ * @param {number} paymentMinor The payment amount.
+ * @param {number} benefitValueMinor The benefit value.
+ * @returns {string | null} The disclosure statement.
+ */
+function disclosureStatement(disclosureRequired, texts, paymentMinor, benefitValueMinor) {
+  if (!disclosureRequired) {
+    return null;
+  }
+  return new TokenReplacer({
+    payment: usd(paymentMinor),
+    value: usd(benefitValueMinor),
+  }).replace(texts.quidProQuo);
+}
+
+/**
+ * Builds quid pro quo findings.
+ *
+ * @param {import("./models.js").Gift} gift The gift.
+ * @param {number} paymentMinor The payment amount.
+ * @param {number} benefitValueMinor The benefit value.
+ * @returns {ReceiptFinding[]} The findings.
+ */
+function quidProQuoFindings(gift, paymentMinor, benefitValueMinor) {
+  if (benefitValueMinor <= paymentMinor) {
+    return [];
+  }
+  return [new ReceiptFinding({
+    code: "qpq.benefit-exceeds-payment",
+    severity: "warning",
+    message: `Gift ${gift.id} benefit value ${usd(benefitValueMinor)} exceeds the payment ${usd(paymentMinor)}, so the deductible amount is zero.`,
+    subjectId: gift.id,
+  })];
+}
 
 /**
  * The caller's test for a benefit of insubstantial value. The IRS adjusts those limits every year, so the library

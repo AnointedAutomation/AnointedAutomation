@@ -16,12 +16,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
+using static AnointedAutomation.Testing.TestKey;
+
 namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 {
     [Collection("Sequential")]
     public sealed class FormGuardAndCaptchaTests
     {
-        private const string Key = "0123456789abcdef0123456789abcdef";
 
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
         private DateTimeOffset _now = new DateTimeOffset(2026, 11, 2, 12, 0, 0, TimeSpan.Zero);

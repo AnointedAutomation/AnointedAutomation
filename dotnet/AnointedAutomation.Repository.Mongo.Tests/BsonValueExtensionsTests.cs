@@ -12,7 +12,7 @@ using Xunit;
 
 namespace AnointedAutomation.Repository.Mongo.Tests
 {
-    public class BsonValueExtensionsTests
+    public partial class BsonValueExtensionsTests
     {
 
         private static readonly DateTime When = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
@@ -58,23 +58,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(1.5, d.GetFiniteDoubleCoercedOrNull("floatStr"));
             Assert.Null(d.GetFiniteDoubleCoercedOrNull("nul"));
             Assert.Null(d.GetFiniteDoubleCoercedOrNull("t"));
-        }
-        /// <summary>
-        /// Proves GetLongOr logs a Warning with the OverflowException and returns the fallback when a Decimal128 is
-        /// outside the decimal range, instead of throwing.
-        /// </summary>
-        [Fact]
-        public void GetLongOr_Decimal128OutsideTheDecimalRange_LogsAWarningAndUsesTheFallback()
-        {
-            BsonDocument doc = new BsonDocument { { "huge", Decimal128.Parse("1E+100") } };
-
-            using (LogStoreCapture logs = LogStoreCapture.Start())
-            {
-                Assert.Equal(5L, doc.GetLongOr("huge", 5L));
-
-                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
-                Assert.Equal(typeof(OverflowException).FullName, log.ExceptionType);
-            }
         }
 
         /// <summary>

@@ -14,7 +14,7 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// The length, in bytes, of a reduced scalar.
         /// </summary>
-        internal const int Length = 32;
+        internal const int Length = Field25519.Length;
 
         private static readonly ulong[] GroupOrder =
         {

@@ -60,6 +60,11 @@ async function blockedTarget(url, settings) {
   if (isBlockedHostName(host)) {
     return { url, reason: null };
   }
+  return resolveHostBlocked(url, host, settings);
+}
+
+/** Resolves one host and reports it blocked when any answer is private or it cannot resolve. */
+async function resolveHostBlocked(url, host, settings) {
   let addresses;
   try {
     addresses = await settings.resolveHost(host);
@@ -90,25 +95,31 @@ async function readCapped(response, maxBytes) {
     const text = await response.text();
     return { text: text.slice(0, maxBytes), truncated: text.length > maxBytes };
   }
+  return readCappedStream(stream, maxBytes);
+}
+
+/** Reads at most maxBytes from a response stream, truncating it and reporting whether more bytes were available. */
+async function readCappedStream(stream, maxBytes) {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let bytes = 0;
   let text = "";
   let truncated = false;
   try {
-    while (bytes < maxBytes) {
+    while (bytes < maxBytes && !truncated) {
       const { done, value } = await reader.read();
       if (done) {
         break;
       }
       const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
       const remaining = maxBytes - bytes;
-      const slice = chunk.length > remaining ? chunk.subarray(0, remaining) : chunk;
-      bytes += slice.length;
-      text += decoder.decode(slice, { stream: true });
       if (chunk.length > remaining) {
+        text += decoder.decode(chunk.subarray(0, remaining), { stream: true });
+        bytes += remaining;
         truncated = true;
-        break;
+      } else {
+        text += decoder.decode(chunk, { stream: true });
+        bytes += chunk.length;
       }
     }
     if (!truncated && bytes >= maxBytes) {
@@ -119,12 +130,17 @@ async function readCapped(response, maxBytes) {
     text += decoder.decode();
     return { text, truncated };
   } finally {
-    try {
-      await reader.cancel();
-    } catch (error) {
-      logWarning("crawling.readCapped", "The response stream could not be cancelled after reading, so it is left to be released.", error);
-      // The stream was already released.
-    }
+    await cancelReader(reader);
+  }
+}
+
+/** Cancels a response stream, logging a failure because the stream is left to be released. */
+async function cancelReader(reader) {
+  try {
+    await reader.cancel();
+  } catch (error) {
+    logWarning("crawling.readCapped", "The response stream could not be cancelled after reading, so it is left to be released.", error);
+    // The stream was already released.
   }
 }
 
@@ -230,49 +246,78 @@ export function createGuardedFetcher(options) {
       if (blocked) {
         return emptyAnswer(blocked.url, blocked.reason, blocked.resolutionFailed === true);
       }
-      let response;
-      try {
-        response = await fetchImpl(current, initFor(accept));
-      } catch (error) {
-        logWarning("crawling.get", `The request to ${current} failed, so an empty answer is returned.`, error);
-        return emptyAnswer(null, `The request to ${current} failed: ${error.message}`);
+      const fetched = await fetchSafe(current, accept, initFor, fetchImpl);
+      if (fetched.error) {
+        return emptyAnswer(null, `The request to ${current} failed: ${fetched.error.message}`);
       }
+      const response = fetched.response;
       if (REDIRECT_STATUSES.has(response.status)) {
         const location = response.headers.get("location");
         if (location) {
-          try {
-            current = new URL(location, current).href;
-          } catch (error) {
-            logWarning("crawling.get", `The redirect from ${current} to ${location} is not a valid address, so an empty answer is returned.`, error);
-            return emptyAnswer(null, `The redirect from ${current} to ${location} is not a valid address: ${error.message}`);
+          const redirect = resolveRedirectUrl(current, location);
+          if (redirect.error) {
+            await cancelBody(response, current);
+            return emptyAnswer(null, `The redirect from ${current} to ${location} is not a valid address: ${redirect.error.message}`);
           }
-          try {
-            await response.body?.cancel();
-          } catch (error) {
-            logWarning("crawling.get", `The redirect body from ${current} could not be cancelled, so it is left to be released.`, error);
-            // The redirect body was already released.
-          }
+          await cancelBody(response, current);
+          current = redirect.url;
           continue;
         }
       }
-      try {
-        const capped = await readCapped(response, maxBytes);
-        return {
-          statusCode: response.status,
-          body: capped.text,
-          truncated: capped.truncated,
-          contentType: response.headers.get("content-type"),
-          vary: response.headers.get("vary"),
-          xRobotsTag: response.headers.get("x-robots-tag"),
-          blocked: null,
-          error: null,
-        };
-      } catch (error) {
-        logWarning("crawling.get", `The answer from ${current} could not be read, so an empty answer is returned.`, error);
-        return emptyAnswer(null, `The answer from ${current} could not be read: ${error.message}`);
-      }
+      return await readResponseBody(response, maxBytes, current);
     }
     return emptyAnswer(null, `More than ${settings.maxRedirects} redirects were followed from ${url}.`);
+  }
+
+  /** Sends one request, returning the response or the error so the caller can build an empty answer. */
+  async function fetchSafe(current, accept, initForFn, fetchImplFn) {
+    try {
+      const response = await fetchImplFn(current, initForFn(accept));
+      return { response, error: null };
+    } catch (error) {
+      logWarning("crawling.get", `The request to ${current} failed, so an empty answer is returned.`, error);
+      return { response: null, error };
+    }
+  }
+
+  /** Resolves a redirect Location against its request URL, reporting an invalid address instead of throwing. */
+  function resolveRedirectUrl(current, location) {
+    try {
+      return { url: new URL(location, current).href, error: null };
+    } catch (error) {
+      logWarning("crawling.get", `The redirect from ${current} to ${location} is not a valid address, so an empty answer is returned.`, error);
+      return { url: null, error };
+    }
+  }
+
+  /** Cancels a redirect response body, logging a failure because the body is left to be released. */
+  async function cancelBody(response, current) {
+    try {
+      await response.body?.cancel();
+    } catch (error) {
+      logWarning("crawling.get", `The redirect body from ${current} could not be cancelled, so it is left to be released.`, error);
+      // The redirect body was already released.
+    }
+  }
+
+  /** Reads and caps a response body into the shape get() returns, or an empty answer when reading fails. */
+  async function readResponseBody(response, maxBytes, current) {
+    try {
+      const capped = await readCapped(response, maxBytes);
+      return {
+        statusCode: response.status,
+        body: capped.text,
+        truncated: capped.truncated,
+        contentType: response.headers.get("content-type"),
+        vary: response.headers.get("vary"),
+        xRobotsTag: response.headers.get("x-robots-tag"),
+        blocked: null,
+        error: null,
+      };
+    } catch (error) {
+      logWarning("crawling.get", `The answer from ${current} could not be read, so an empty answer is returned.`, error);
+      return emptyAnswer(null, `The answer from ${current} could not be read: ${error.message}`);
+    }
   }
 
   /**
@@ -303,24 +348,11 @@ export function createGuardedFetcher(options) {
       return failedOnce(`The request to ${url} failed: ${error.message}`);
     }
     const statusCode = response.status;
-    let location = null;
-    if (REDIRECT_STATUSES.has(statusCode)) {
-      const header = response.headers.get("location");
-      if (header) {
-        try {
-          location = new URL(header, url).href;
-        } catch (error) {
-          logWarning("crawling.sendOnce", `The redirect from ${url} to ${header} is not a valid address, so a failed answer is returned.`, error);
-          return failedOnce(`The redirect from ${url} to ${header} is not a valid address: ${error.message}`);
-        }
-      }
-      try {
-        await response.body?.cancel();
-      } catch (error) {
-        logWarning("crawling.sendOnce", `The redirect body from ${url} could not be cancelled, so it is left to be released.`, error);
-        // The redirect body was already released.
-      }
+    const redirect = await resolveSendOnceRedirect(url, response);
+    if (redirect.invalid) {
+      return failedOnce(`The redirect from ${url} to ${redirect.header} is not a valid address: ${redirect.error.message}`);
     }
+    const location = redirect.location;
     let body = null;
     if (statusCode === 200) {
       try {
@@ -341,6 +373,34 @@ export function createGuardedFetcher(options) {
       blocked: null,
       blockedReason: null,
     };
+  }
+
+  /** Reads a redirect Location for sendOnce, cancelling the redirect body and reporting an invalid address. */
+  async function resolveSendOnceRedirect(url, response) {
+    const statusCode = response.status;
+    if (!REDIRECT_STATUSES.has(statusCode)) {
+      return { location: null, invalid: false, error: null, header: null };
+    }
+    const header = response.headers.get("location");
+    let location = null;
+    let invalid = false;
+    let error = null;
+    if (header) {
+      try {
+        location = new URL(header, url).href;
+      } catch (err) {
+        logWarning("crawling.sendOnce", `The redirect from ${url} to ${header} is not a valid address, so a failed answer is returned.`, err);
+        invalid = true;
+        error = err;
+      }
+    }
+    try {
+      await response.body?.cancel();
+    } catch (err) {
+      logWarning("crawling.sendOnce", `The redirect body from ${url} could not be cancelled, so it is left to be released.`, err);
+      // The redirect body was already released.
+    }
+    return { location, invalid, error, header };
   }
 
   async function getOnce(url, accept = null, maxBytes = settings.maxBytes) {
@@ -472,6 +532,28 @@ export function planCrawl(siteUrl, candidates, maxPages) {
   if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > HARD_PAGE_CEILING) {
     throw new RangeError(`planCrawl() maxPages must be a whole number from 1 to ${HARD_PAGE_CEILING}.`);
   }
+  const site = parseSiteUrl(siteUrl);
+  const urls = [];
+  const foreignHostUrls = [];
+  const seen = new Set();
+  const seenForeign = new Set();
+  for (const candidate of candidates) {
+    if (isSameOrigin(candidate, site)) {
+      if (!seen.has(candidate)) {
+        seen.add(candidate);
+        urls.push(candidate);
+      }
+    } else if (!seenForeign.has(candidate)) {
+      seenForeign.add(candidate);
+      foreignHostUrls.push(candidate);
+    }
+  }
+  const planned = urls.slice(0, maxPages);
+  return { urls: planned, foreignHostUrls, skippedByCap: urls.length - planned.length };
+}
+
+/** Parses and validates the site URL of planCrawl, throwing a TypeError naming the problem otherwise. */
+function parseSiteUrl(siteUrl) {
   let site;
   try {
     site = new URL(siteUrl);
@@ -482,26 +564,14 @@ export function planCrawl(siteUrl, candidates, maxPages) {
   if (site.protocol !== "http:" && site.protocol !== "https:") {
     throw new TypeError("planCrawl() needs an absolute http or https siteUrl.");
   }
-  const urls = [];
-  const foreignHostUrls = [];
-  const seen = new Set();
-  const seenForeign = new Set();
-  for (const candidate of candidates) {
-    const target = URL.canParse(candidate) ? new URL(candidate) : null;
-    const sameOrigin =
-      target !== null && target.protocol === site.protocol && target.host === site.host;
-    if (sameOrigin) {
-      if (!seen.has(candidate)) {
-        seen.add(candidate);
-        urls.push(candidate);
-      }
-      continue;
-    }
-    if (!seenForeign.has(candidate)) {
-      seenForeign.add(candidate);
-      foreignHostUrls.push(candidate);
-    }
+  return site;
+}
+
+/** True when a candidate parses and shares the site's protocol and host. */
+function isSameOrigin(candidate, site) {
+  if (!URL.canParse(candidate)) {
+    return false;
   }
-  const planned = urls.slice(0, maxPages);
-  return { urls: planned, foreignHostUrls, skippedByCap: urls.length - planned.length };
+  const target = new URL(candidate);
+  return target.protocol === site.protocol && target.host === site.host;
 }

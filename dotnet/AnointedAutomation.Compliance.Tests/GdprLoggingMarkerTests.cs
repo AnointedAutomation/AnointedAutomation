@@ -5,6 +5,8 @@ using System.IO;
 using System.Reflection;
 using Xunit;
 
+using static AnointedAutomation.Compliance.Tests.ComplianceFixtures;
+
 namespace AnointedAutomation.Compliance.Tests
 {
     /// <summary>
@@ -286,25 +288,6 @@ namespace AnointedAutomation.Compliance.Tests
             {
                 Assert.Contains(method, json, StringComparison.Ordinal);
             }
-        }
-
-        /// <summary>
-        /// Finds one control in a run by id.
-        /// </summary>
-        /// <param name="run">The run to search.</param>
-        /// <param name="controlId">The id to find.</param>
-        /// <returns>The control.</returns>
-        private static ControlResult FindControl(ComplianceRun run, string controlId)
-        {
-            foreach (ControlResult control in run.Controls)
-            {
-                if (string.Equals(control.ControlId, controlId, StringComparison.Ordinal))
-                {
-                    return control;
-                }
-            }
-
-            throw new InvalidOperationException("The run has no control " + controlId + ".");
         }
 
         /// <summary>

@@ -70,6 +70,20 @@ double half = InterpolationMath.Lerp(0, 10, 0.25); // a quarter of the way: 2.5
 double price = RangeMath.Snap(1.23, 0.05);         // rounded to five cents: 1.25
 ```
 
+### Find, then refute
+
+`FindThenRefute.RunAsync` checks candidate findings with an independent `IRefuter`. Each `Finding` states its core claim apart from its auxiliary assumptions, its evidence and warrant, a prediction that locks when testing starts, and the observation that would refute it (required). Statistical findings carry a `StatisticalTest`; several in one run are screened with Benjamini and Hochberg at their shared alpha. Act only on `Survivors`: `Weakened` (only an auxiliary broke) and `Untestable` are reported, never acted on.
+
+```csharp
+using AnointedAutomation.Algorithms.Verification;
+
+FindThenRefuteResult<Finding> result = await FindThenRefute.RunAsync(
+    findings, refuter, maxConcurrency: 4, maxAuxiliaryRescues: 1,
+    onRefuterError: (finding, error) => log.Warning(finding.Claim, error), cancellationToken);
+```
+
+It is listed in `AlgorithmCatalog` with `inProcessOnly` set, so the command-line tool does not offer it.
+
 Every algorithm in the library carries an `[Algorithm]` attribute that says, in plain words, the pattern it solves, its inputs, its output and one worked example. `AlgorithmCatalog.All` reads those attributes from the public static methods, so a person or a tool finds an algorithm by what it is for:
 
 ```csharp

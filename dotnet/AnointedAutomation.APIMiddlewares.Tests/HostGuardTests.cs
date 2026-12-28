@@ -7,7 +7,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
-using AnointedAutomation.Shared;
+using AnointedAutomation.WebCrawling;
 using Xunit;
 
 namespace AnointedAutomation.APIMiddlewares.Tests

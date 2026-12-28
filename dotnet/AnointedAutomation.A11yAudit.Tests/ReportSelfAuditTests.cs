@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using AnointedAutomation.A11yAudit;
 using Xunit;
 
+using static AnointedAutomation.Testing.TextOccurrences;
+
 namespace AnointedAutomation.A11yAudit.Tests
 {
     /// <summary>
@@ -43,23 +45,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.DoesNotContain("<script", html, StringComparison.Ordinal);
             Assert.DoesNotContain("<img", html, StringComparison.Ordinal);
             Assert.Contains("<h2>What this tool cannot check</h2>", html, StringComparison.Ordinal);
-        }
-
-        /// <summary>Counts how many times a value appears in a text.</summary>
-        /// <param name="text">The text to search.</param>
-        /// <param name="value">The value to count.</param>
-        /// <returns>The number of occurrences.</returns>
-        private static int CountOf(string text, string value)
-        {
-            int count = 0;
-            int index = text.IndexOf(value, StringComparison.Ordinal);
-            while (index >= 0)
-            {
-                count++;
-                index = text.IndexOf(value, index + value.Length, StringComparison.Ordinal);
-            }
-
-            return count;
         }
     }
 }

@@ -315,7 +315,7 @@ namespace AnointedAutomation.Logging
         /// <returns>The message.</returns>
         public static LogMessage Informational(string? message, Exception? exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Informational, message, exception, callerMemberName, callerFilePath, callerLineNumber);
+            return Info(message, exception, callerMemberName, callerFilePath, callerLineNumber);
         }
 
         /// <summary>
@@ -332,7 +332,7 @@ namespace AnointedAutomation.Logging
         /// <returns>The message.</returns>
         public static LogMessage Informational(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Informational, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return Info(message, p1, p2, p3, p4, callerMemberName, callerFilePath, callerLineNumber);
         }
 
         /// <summary>
@@ -350,7 +350,7 @@ namespace AnointedAutomation.Logging
         /// <returns>The message.</returns>
         public static LogMessage Informational(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Informational, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return Info(message, exception, p1, p2, p3, p4, callerMemberName, callerFilePath, callerLineNumber);
         }
 
         /// <summary>

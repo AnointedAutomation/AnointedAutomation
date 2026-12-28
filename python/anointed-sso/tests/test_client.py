@@ -65,6 +65,11 @@ def test_authorize_request_has_pkce_state_nonce(client, provider):
     assert q["code_challenge_method"] == "S256"
     assert q["prompt"] == "login" and q["login_hint"] == "a@b.c" and q["x"] == "1"
     assert q["state"] and q["nonce"] and q["state"] == auth.state
+
+
+def test_authorize_request_cookie_carries_flow(client, provider):
+    auth = client.create_authorize_request(return_to="/account", prompt="login", login_hint="a@b.c", extra_params={"x": "1"})
+    q = {k: v[0] for k, v in parse_qs(urlsplit(auth.url).query).items()}
     flow = client.decode_flow_cookie(auth.cookie_value)
     digest = hashlib.sha256(flow["verifier"].encode()).digest()
     assert base64.urlsafe_b64encode(digest).rstrip(b"=").decode() == q["code_challenge"]

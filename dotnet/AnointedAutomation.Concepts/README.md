@@ -225,6 +225,7 @@ Namespace: `AnointedAutomation.Concepts` (source folder `Trinity/` plus `Bond.cs
 | `Bond` | Love itself, the third member of lover x beloved x love (Augustine, De Trinitate VIII-IX). Carries the commitment gate: `Commit(reason)`, `Withdraw(reason)`, `State`, `IsCommitted`, `Gate` (1 or 0), auditable `History`, and condilectio via `ShareWith(third)` / `IsCondilectio(lover, beloved)` (Richard of St. Victor, De Trinitate III). |
 | `Commitment` / `CommitmentEvent` | Enum `Unknown` (0), `Committed`, `Withdrawn`; one recorded choice with `Sequence`, `State`, `Reason`. |
 | `Creed` | A constitution generated from the types: `Creed.ToJson()` (deterministic), `Creed.ToPrompt()` (Markdown system prompt), `MoralConcepts()`, `Attributes()`, `KindOf(concept)`, `DecisionRules`. |
+| `Gospel` / `GospelVerse` | The gospel in Scripture's own words (KJV, 5.1.0): `Gospel.Verses`, five whole verses (John 1:14, 1 Corinthians 15:3-4, Ephesians 2:8-9, Romans 10:9, John 14:6), each a `GospelVerse` with `Heading`, `Reference` and `Text`. `Creed.ToJson()` carries them as `gospel` right after `god`, and `Creed.ToPrompt()` as `## The gospel` right after `## God`. |
 
 Additions to existing types (marked "added in 1.1.0" in their XML docs): `Love.Bond`, `Love.Commit(string)`, `Love.Withdraw(string)`, `Love.Exists()`, `Love.IsComplete()`, `Love.ConstructedCommitment`; `Reality.Character`, `Reality.Witness(Act, Grounding, Presence)`; `Word.Speak(Act, Grounding, Presence)`; `Grounding.Life`, `Grounding.Groundless()`; `DivineCharacter.Facets`.
 
@@ -377,7 +378,7 @@ Console.WriteLine(AnswerDescriber.Describe(result.Answer));
 | Type | Description |
 |---|---|
 | `PromptComposer` | `Compose(Query)` gives deterministic English: the concept names, the Scripture the catalog ties to them, the context, and the exact JSON schema (`ReplySchema`) of the reply. It asks once for everything any consumer needs: classification, truth (`true`/`false`/`unknown`), confidence 0..1, explanation, scripture, candidate SinIds and suggested assertions. The prompt id is `prompt-` plus the first 16 hex digits of the SHA-256 of the text. |
-| `InterpretationParser` | Strict JSON parsing into an `Interpretation`. Malformed JSON, a missing, extra or repeated field, a truth outside the three values, a confidence outside [0,1], a scripture reference that fails `ScriptureReference.Parse` or its chapter bounds, or a SinId not in `SinCatalog` rejects the whole reply with `InterpretationRejectedException`, logged at Error with the full reply. A reply is never patched. |
+| `InterpretationParser` | Strict JSON parsing into an `Interpretation`. Malformed JSON, a missing, extra or repeated field, a truth outside the three values, a confidence outside [0,1], a scripture reference that fails `ScriptureReference.Parse` or its chapter bounds, or a SinId not in `SinCatalog` rejects the whole reply with `InterpretationRejectedException`, logged once at Error with the rejection code, field, position and reply length. `Reply` stays on the exception for deliberate local inspection and must not be logged. A reply is never patched. |
 | `LanguageReasoner` | `Ask` returns the `Answer`; `Interpret` also returns the full `Interpretation` (candidate sins, suggested assertions) so later steps reuse it instead of paying for a second call. Provenance is `(Language, model.Name, now, Unverified, prompt id)`; an answer is never Verified, only the owner promotes an interpretation into a fact. |
 | `AnswerDescriber` | `Describe(Answer)` renders any answer, canon or language, as plain text: the question, the truth and confidence, the source, the reasoning steps, the facts used and the Scripture. |
 
@@ -402,9 +403,22 @@ FactPromotion promotion = await ledger.Promote(new OwnerScope(chatId), result.En
 | `IPromotionPolicy` | Who may promote or reject. Required, with no implementation in core, so there is no permissive default. Only the canon's owner should be allowed to promote. |
 | `FactPromotion` | What `Promote` returns: the assertion, truth and Scripture to add to the source catalog in a reviewed PR. The entry becomes `VerifiedPendingCatalog`; the running `CanonFacts` never change. |
 
+## Scripture-first grounding and evidence checks (5.3.0)
+
+Namespace: `AnointedAutomation.Concepts.ScriptureGrounding` (source folder `Grounding/`). Everything runs offline, with no network, API key or model.
+
+- `GroundingProfile.Current()` is the premise given to a model: the ten `GroundingRules.All` and the creed (`Creed.ToJson()`), with `Id`, `Version` and a SHA-256 `ContentHash` that is the same for the same build. `ToPrompt()` is the rules then `Creed.ToPrompt()`; `ToCorePrompt()` drops the moral concept and virtue tables.
+- `PromptComposer.Compose(query, profile)` and `FreeTextPromptComposer.Compose(question, profile)` put `ToCorePrompt()` ahead of the question; `new LanguageReasoner(model, clock, profile)` and `new FreeTextReasoner(model, profile)` send it. The overloads without a profile produce byte-identical prompts and ids, so stored answers stay cached.
+- `QuoteVerifier.Verify(corpus, editionCode, reference, quote)` checks quoted words against an `IScriptureCorpus` you supply (no Bible text is bundled). Text is compared after NFC, whitespace collapse and curly-to-straight quotes only. A run of whole words is `VerifiedPartial` and always comes with the full verse. A missing edition is `EditionUnavailable`, never another edition's text.
+- `WordVerifier.Verify` keeps an original-language word only when its lemma occurs in the cited verse. `GroundedAnswer` wraps a `FreeTextAnswer` with the profile and the checks.
+
+`Verified` means the words are in that verse of that edition. It does not mean an interpretation is right: `GroundedAnswer.InterpretationStatus` is always `Unverified`, and only the owner promotes one.
+
+Licensing: quoting the NASB in an answer is covered by Lockman's AI quotation permission with attribution; bundling or indexing the NASB is not, so load only text you hold rights to. The tests use public domain and synthetic fixtures.
+
 ## Logging (3.0.0, breaking)
 
-This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. `InterpretationParser.Parse` is static, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Every rejected reply is logged at Error with the full reply; route those logs by subscribing to `LogMessage.LogAdded`.
+This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. `InterpretationParser.Parse` is static, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Every rejected reply is logged once at Error with the `RejectionCode`, schema field, position, prompt id or action id, model and reply length; the raw reply is never logged and `InterpretationRejectedException.ToString()` does not include it. `Reply` is kept for deliberate local inspection only. Route those logs by subscribing to `LogMessage.LogAdded`.
 
 ## Related packages
 

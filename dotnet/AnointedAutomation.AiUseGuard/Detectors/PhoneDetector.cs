@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
+using static AnointedAutomation.AiUseGuard.Detectors.DetectionOrdering;
+
 namespace AnointedAutomation.AiUseGuard.Detectors
 {
     /// <summary>
@@ -105,24 +107,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 match.Length,
                 match.Value,
                 confidence));
-        }
-
-        /// <summary>Orders two matches by start, then by length from longest to shortest.</summary>
-        /// <param name="left">The first match.</param>
-        /// <param name="right">The second match.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(Detection left, Detection right)
-        {
-            if (left.start != right.start)
-            {
-                return left.start.CompareTo(right.start);
-            }
-            if (left.length != right.length)
-            {
-                return right.length.CompareTo(left.length);
-            }
-
-            return string.CompareOrdinal(left.DetectorId, right.DetectorId);
         }
 
         /// <summary>The pattern of an E.164 number: a plus, a nonzero first digit and 8 to 15 digits in total.</summary>

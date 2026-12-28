@@ -84,6 +84,15 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The summed counts of every batch.</returns>
         Task<BulkWriteSummary> BulkWriteAsync<T>(string collectionName, IEnumerable<WriteModel<T>> models, bool ordered = false);
 
+        /// <summary>Whether a collection of this name exists in the database.</summary>
+        /// <param name="collectionName">The name of the collection; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>True when the collection exists.</returns>
+        async Task<bool> CollectionExistsAsync(string collectionName, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.CollectionExistsAsync(Database, collectionName, cancellationToken);
+        }
+
         /// <summary>
         /// Counts documents matching the filter WITHOUT loading them. Pass
         /// <see cref="FilterDefinition{T}.Empty"/> to count the whole collection.
@@ -286,6 +295,20 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The distinct field values.</returns>
         Task<List<TField>> DistinctAsync<T, TField>(string collectionName, FieldDefinition<T, TField> field, FilterDefinition<T> filter);
 
+        /// <summary><see cref="DistinctAsync{T, TField}(string, FieldDefinition{T, TField}, FilterDefinition{T})"/> observing a token.</summary>
+        /// <typeparam name="T">The source document type.</typeparam>
+        /// <typeparam name="TField">The field value type.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="field">The field to read distinct values from.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The distinct field values.</returns>
+        async Task<List<TField>> DistinctAsync<T, TField>(string collectionName, FieldDefinition<T, TField> field, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            IAsyncCursor<TField> cursor = await Database.GetCollection<T>(collectionName).DistinctAsync(field, filter, cancellationToken: cancellationToken);
+            return await cursor.ToListAsync(cancellationToken);
+        }
+
         /// <summary>
         /// Drops the named index. A missing index throws <see cref="MongoCommandException"/> with code name
         /// IndexNotFound, which the caller decides how to treat.
@@ -298,6 +321,20 @@ namespace AnointedAutomation.Repository.Mongo
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(indexName);
             await Database.GetCollection<BsonDocument>(collectionName).Indexes.DropOneAsync(indexName, cancellationToken);
+        }
+
+        // ---- More gateway operations (additive, default bodies, 6.1.0) ----------------------------------------------
+
+        /// <summary>
+        /// Drops the named index when it exists. A missing index is the goal state: it is logged at Warning and reported as false.
+        /// </summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="indexName">The name of the index; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>True when this call dropped the index; false when it was not present.</returns>
+        async Task<bool> DropIndexIfExistsAsync(string collectionName, string indexName, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.DropIndexIfExistsAsync(Database.GetCollection<BsonDocument>(collectionName), indexName, cancellationToken);
         }
 
         // ---- Index management (additive) -----------------------------------
@@ -838,6 +875,21 @@ namespace AnointedAutomation.Repository.Mongo
         async Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, CancellationToken cancellationToken)
         {
             return await Database.GetCollection<T>(collectionName).ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
+        }
+
+        /// <summary>
+        /// <see cref="ReplaceDocumentAsync{T}(string, FilterDefinition{T}, T, CancellationToken)"/> that can insert the document when nothing matches.
+        /// </summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="document">The replacement document.</param>
+        /// <param name="isUpsert">True inserts the document when the filter matches nothing; false leaves the collection unchanged then.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The replace result; <c>UpsertedId</c> is set when an upsert inserted the document.</returns>
+        async Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, bool isUpsert, CancellationToken cancellationToken)
+        {
+            return await Database.GetCollection<T>(collectionName).ReplaceOneAsync(filter, document, new ReplaceOptions { IsUpsert = isUpsert }, cancellationToken);
         }
 
         /// <summary>

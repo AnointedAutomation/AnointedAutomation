@@ -1,5 +1,32 @@
 # Changelog: AnointedAutomation.Concepts
 
+## 5.3.0
+Scripture-first grounding and evidence verification (#1903). Additive; existing prompts, prompt ids and public constructors are unchanged.
+
+- New namespace `AnointedAutomation.Concepts.ScriptureGrounding` (folder `Grounding/`; the namespace is not `Grounding` because the public `AnointedAutomation.Concepts.Grounding` class already owns that name).
+- `GroundingRules.All`: the ten grounding rules shipped to a model. `GroundingProfile.Current()`: `Id` (`christian-creed`), `Version`, `CreedJson` (`Creed.ToJson()`), `Rules` and `ContentHash` (lowercase hex SHA-256 of `CreedJson`, a line break and the rules joined by line breaks). `ToPrompt()` is the rules then `Creed.ToPrompt()`; `ToCorePrompt()` leaves out the moral concept and virtue tables.
+- New `PromptComposer.Compose(Query, GroundingProfile)` and `FreeTextPromptComposer.Compose(FreeTextQuestion, GroundingProfile)` put the core prompt ahead of the question. New `LanguageReasoner(model, clock, profile)` and `FreeTextReasoner(model, profile)` constructors send it.
+- Caller-supplied `IScriptureCorpus` (`FindEdition`, `FindVerses`), `CorpusEdition` (code, name, language, license, attribution, source URL, revision) and `CorpusVerse`. No Bible text is bundled.
+- `QuoteVerifier.Verify` returns a `QuoteCheck` with the stored full text and a `QuoteStatus` (`Unknown`, `Verified`, `VerifiedPartial`, `WordingMismatch`, `VerseNotFound`, `EditionUnavailable`). It compares after NFC, whitespace collapse and curly-to-straight quotes only, and never falls back to another edition.
+- `WordVerifier.Verify` keeps an original-language word only when its lemma occurs as a whole word in the cited verse. `GroundedAnswer` wraps a `FreeTextAnswer` with the profile and the checks; its `InterpretationStatus` is always `Unverified`.
+- Comments corrected: a parsed `ScriptureReference` is well formed, not proven to exist.
+
+## 5.2.0
+Rejected replies no longer put model text into logs or exceptions. `InterpretationRejectedException.Reason` wording changed: it is now built only from the rejection code and a schema field name, never raw values.
+
+- New `RejectionCode` enum (`Unknown = 0`, `EmptyReply = 1`, `MalformedJson = 2`, `WrongFields = 3`, `InvalidChoice = 4`, `InvalidNumber = 5`, `BlankField = 6`, `InvalidReference = 7`, `OutOfRange = 8`).
+- New `InterpretationRejectedException(RejectionCode code, string field, string reply)` constructor and `Code`, `Field` and `Position` (`ReplyPosition`, line and byte numbers for malformed JSON) properties. `Reason` and `Message` are built only from the code and field. No inner exception is attached. The old constructor stays for outside callers and sets `Unknown`; nothing in this library uses it any more.
+- `Reply` stays on the exception for deliberate local inspection; its XML comment says it may hold private text and must not be logged. `ToString()` does not include it.
+- `InterpretationParser`, `FreeTextAnswerParser` and `ConscienceReplyParser` log each rejection once at Error with code, field, position, prompt id or action id, model and reply length. Validation is unchanged.
+
+## 5.1.0
+Adds the gospel to the creed, in Scripture's own words (King James Version, public domain). Additive; no existing creed content changes.
+
+- New `Gospel.Verses`: an ordered `IReadOnlyList<GospelVerse>` of five whole verses with no paraphrase: John 1:14, 1 Corinthians 15:3-4, Ephesians 2:8-9, Romans 10:9 and John 14:6. Adding, removing or changing a verse needs an owner decision.
+- New `GospelVerse` record: `Heading`, `ScriptureReference Reference` and `Text`.
+- `Creed.ToJson()` gains a `gospel` array (`heading`, `reference`, `text`) directly after `god`, and `Creed.ToPrompt()` gains a `## The gospel` section directly after `## God`.
+- Adds the shared `ConscienceJson` action and result contract (`ReadAction`, `WriteResult`, `ActionSchema`, `ResultSchema`) used by the conscience CLI.
+
 ## 5.0.0
 Breaking changes. Implement IBehaviorNode and IConcept instead of inheriting the old abstract contracts. Call InterpretationParser.Parse and FreeTextAnswerParser.Parse statically. Omit parser arguments from both reasoners and catch InterpretationRejectedException.
 

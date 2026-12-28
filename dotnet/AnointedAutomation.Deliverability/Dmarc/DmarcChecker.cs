@@ -7,6 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Deliverability.Dns;
 
+using static AnointedAutomation.Deliverability.Dkim.DnsNames;
+
 namespace AnointedAutomation.Deliverability.Dmarc
 {
     /// <summary>
@@ -295,24 +297,11 @@ namespace AnointedAutomation.Deliverability.Dmarc
         {
             DeliverabilityReport report = new DeliverabilityReport();
             string name = "_dmarc." + domain;
-            DnsResult answer = await resolver.QueryTxtAsync(name, ct);
-
-            if (answer.Status == DnsStatus.Timeout || answer.Status == DnsStatus.ServerFail)
+            (string? record, DmarcResult? failure) = await QueryRecordAsync(domain, name, resolver, report, ct);
+            if (failure != null) return failure;
+            if (record != null)
             {
-                report.Add(DnsError("TXT", name, answer.Status));
-                return Unusable(domain, DmarcPolicy.None, report);
-            }
-
-            ReportMisplacedRecords(name, answer.Records, report);
-            List<string> records = SelectRecords(answer.Records);
-            if (records.Count > 1)
-            {
-                report.Add(MultipleRecords(name, records));
-                return Unusable(domain, DmarcPolicy.Missing, report);
-            }
-            if (records.Count == 1)
-            {
-                return await BuildAsync(domain, organizationalDomain, records[0], DmarcRecordSource.Domain, report, resolver, ct);
+                return await BuildAsync(domain, organizationalDomain, record, DmarcRecordSource.Domain, report, resolver, ct);
             }
 
             if (string.Equals(domain, organizationalDomain, StringComparison.Ordinal))
@@ -323,23 +312,11 @@ namespace AnointedAutomation.Deliverability.Dmarc
 
             // RFC 7489 section 6.6.3: no record at the subdomain means the organizational domain's record applies.
             string organizationalName = "_dmarc." + organizationalDomain;
-            DnsResult organizationalAnswer = await resolver.QueryTxtAsync(organizationalName, ct);
-            if (organizationalAnswer.Status == DnsStatus.Timeout || organizationalAnswer.Status == DnsStatus.ServerFail)
+            (string? organizationalRecord, DmarcResult? organizationalFailure) = await QueryRecordAsync(domain, organizationalName, resolver, report, ct);
+            if (organizationalFailure != null) return organizationalFailure;
+            if (organizationalRecord != null)
             {
-                report.Add(DnsError("TXT", organizationalName, organizationalAnswer.Status));
-                return Unusable(domain, DmarcPolicy.None, report);
-            }
-
-            ReportMisplacedRecords(organizationalName, organizationalAnswer.Records, report);
-            List<string> organizationalRecords = SelectRecords(organizationalAnswer.Records);
-            if (organizationalRecords.Count > 1)
-            {
-                report.Add(MultipleRecords(organizationalName, organizationalRecords));
-                return Unusable(domain, DmarcPolicy.Missing, report);
-            }
-            if (organizationalRecords.Count == 1)
-            {
-                return await BuildAsync(domain, organizationalDomain, organizationalRecords[0], DmarcRecordSource.Organizational, report, resolver, ct);
+                return await BuildAsync(domain, organizationalDomain, organizationalRecord, DmarcRecordSource.Organizational, report, resolver, ct);
             }
 
             report.Add(Missing(domain, organizationalDomain));
@@ -546,19 +523,6 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 FindingLinks.DmarcDiscovery);
         }
 
-        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
-        /// <param name="name">The name.</param>
-        /// <returns>The normalized name.</returns>
-        private static string NormalizeName(string name)
-        {
-            string trimmed = name.Trim();
-            if (trimmed.EndsWith(".", StringComparison.Ordinal))
-            {
-                trimmed = trimmed.Substring(0, trimmed.Length - 1);
-            }
-            return trimmed.ToLowerInvariant();
-        }
-
         /// <summary>Reads the tags of one record and reports the tag-level problems.</summary>
         /// <param name="publishingDomain">The domain that publishes the record.</param>
         /// <param name="record">The record text.</param>
@@ -758,6 +722,26 @@ namespace AnointedAutomation.Deliverability.Dmarc
             return null;
         }
 
+        private static async Task<(string? Record, DmarcResult? Failure)> QueryRecordAsync(string domain, string name, IDnsResolver resolver, DeliverabilityReport report, CancellationToken ct)
+        {
+            DnsResult answer = await resolver.QueryTxtAsync(name, ct);
+
+            if (answer.Status == DnsStatus.Timeout || answer.Status == DnsStatus.ServerFail)
+            {
+                report.Add(DnsError("TXT", name, answer.Status));
+                return (null, Unusable(domain, DmarcPolicy.None, report));
+            }
+
+            ReportMisplacedRecords(name, answer.Records, report);
+            List<string> records = SelectRecords(answer.Records);
+            if (records.Count > 1)
+            {
+                report.Add(MultipleRecords(name, records));
+                return (null, Unusable(domain, DmarcPolicy.Missing, report));
+            }
+            return (records.Count == 1 ? records[0] : null, null);
+        }
+
         /// <summary>
         /// Reports a TXT record that carries <c>v=DMARC1</c> outside the first tag position. Discovery discards such a
         /// record (RFC 7489 section 6.6.3), so it never decides the policy, but the order is still the publisher's
@@ -910,5 +894,6 @@ namespace AnointedAutomation.Deliverability.Dmarc
             [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string Value { get; set; } = string.Empty;
         }
+
     }
 }

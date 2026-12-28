@@ -29,6 +29,18 @@ export function validateCommonOptions(options) {
   return options.returnToParam;
 }
 
+/**
+ * @summary    Validate that a value is an Anointed client (fail fast).
+ * @param {unknown} client
+ * @returns {void}
+ * @throws {AnointedSsoError} `config`
+ */
+export function validateAnointedClient(client) {
+  if (typeof client !== "object" || client === null || typeof client.createAuthorizeRequest !== "function" || typeof client.handleCallback !== "function") {
+    throw new AnointedSsoError("config", "client must be the result of createAnointedClient()");
+  }
+}
+
 /** Error codes caused by the user or their browser (stale tab, declined consent): logged at "warn", not "error". */
 const USER_CAUSED_CODES = new Set([
   "flow_missing",

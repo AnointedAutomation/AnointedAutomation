@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -18,8 +19,15 @@ namespace AnointedAutomation.Firecrawl
         /// <summary>Firecrawl team credit usage endpoint.</summary>
         public const string CreditUsageEndpoint = "https://api.firecrawl.dev/v2/team/credit-usage";
 
+        private const int MaxSearchLimit = 20;
+
+        private const int MaxSearchQueryLength = 500;
+
         /// <summary>Firecrawl scrape endpoint.</summary>
         public const string ScrapeEndpoint = "https://api.firecrawl.dev/v2/scrape";
+
+        /// <summary>Firecrawl web search endpoint.</summary>
+        public const string SearchEndpoint = "https://api.firecrawl.dev/v2/search";
 
         /// <summary>The default timeout for one request, including the response body.</summary>
         public static readonly TimeSpan DefaultRequestTimeout = TimeSpan.FromSeconds(60);
@@ -70,7 +78,7 @@ namespace AnointedAutomation.Firecrawl
             }
             catch (JsonException exception)
             {
-                LogMessage.Warning(FormatFailure(request.Method, FirecrawlFailure.Permanent, exception));
+                LogMessage.Warning(FormatFailure(request, FirecrawlFailure.Permanent, exception));
                 throw new FirecrawlException(FirecrawlFailure.Permanent, null, exception);
             }
             if (usage == null)
@@ -122,7 +130,7 @@ namespace AnointedAutomation.Firecrawl
             }
             catch (JsonException exception)
             {
-                LogMessage.Warning(FormatFailure(request.Method, FirecrawlFailure.Permanent, exception));
+                LogMessage.Warning(FormatFailure(request, FirecrawlFailure.Permanent, exception));
                 throw new FirecrawlException(FirecrawlFailure.Permanent, null, exception);
             }
             if (parsedVariants == null)
@@ -131,6 +139,56 @@ namespace AnointedAutomation.Firecrawl
             }
 
             return new FirecrawlProductResult(title, parsedVariants, cost);
+        }
+
+        /// <summary>Searches the web, optionally scraping each result page as markdown. No automatic retries.</summary>
+        /// <param name="query">The search query, 1 to 500 characters.</param>
+        /// <param name="limit">The maximum number of results, 1 to 20.</param>
+        /// <param name="scrapeMarkdown">True to also return each page as markdown (costs scrape credits).</param>
+        /// <param name="ct">The cancellation token.</param>
+        /// <returns>The web results in the order Firecrawl returned them; results without a URL are skipped.</returns>
+        /// <exception cref="ArgumentException"><paramref name="query"/> is blank or longer than 500 characters.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="limit"/> is outside 1 to 20.</exception>
+        /// <exception cref="FirecrawlException">The request failed or the response was invalid.</exception>
+        public async Task<IReadOnlyList<FirecrawlSearchResult>> SearchAsync(string query, int limit, bool scrapeMarkdown, CancellationToken ct)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(query);
+            if (query.Length > MaxSearchQueryLength)
+            {
+                throw new ArgumentException("The query must be at most 500 characters.", nameof(query));
+            }
+            if (limit < 1 || limit > MaxSearchLimit)
+            {
+                throw new ArgumentOutOfRangeException(nameof(limit), "The limit must be from 1 to 20.");
+            }
+
+            object body = scrapeMarkdown
+                ? new { query, limit, scrapeOptions = new { formats = new[] { new { type = "markdown" } } } }
+                : new { query, limit };
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, SearchEndpoint)
+            {
+                Content = JsonContent.Create(body)
+            };
+            JsonElement data = await SendAsync(request, ct).ConfigureAwait(false);
+            if (!data.TryGetProperty("web", out JsonElement web) || web.ValueKind != JsonValueKind.Array)
+            {
+                throw new FirecrawlException(FirecrawlFailure.Permanent);
+            }
+
+            List<FirecrawlSearchResult> results = new List<FirecrawlSearchResult>(web.GetArrayLength());
+            foreach (JsonElement item in web.EnumerateArray())
+            {
+                string? url = ReadString(item, "url");
+                if (string.IsNullOrWhiteSpace(url))
+                {
+                    continue;
+                }
+
+                string? title = ReadString(item, "title");
+                results.Add(new FirecrawlSearchResult(url, title == null ? string.Empty : title, ReadString(item, "description"), ReadString(item, "markdown")));
+            }
+
+            return results;
         }
 
         /// <summary>Maps a non-success HTTP status to a failure class.</summary>
@@ -155,9 +213,10 @@ namespace AnointedAutomation.Firecrawl
         }
 
         /// <summary>Use only fixed endpoints and diagnostic metadata. Exception messages can contain request or page data.</summary>
-        private static string FormatFailure(HttpMethod method, FirecrawlFailure failure, Exception exception)
+        private static string FormatFailure(HttpRequestMessage request, FirecrawlFailure failure, Exception exception)
         {
-            string endpoint = method == HttpMethod.Get ? CreditUsageEndpoint : ScrapeEndpoint;
+            Uri? uri = request.RequestUri;
+            string endpoint = uri == null ? request.Method.Method : uri.AbsoluteUri;
             return $"Firecrawl {endpoint} {failure} failure ({exception.GetType().FullName}). {exception.StackTrace}";
         }
 
@@ -202,6 +261,20 @@ namespace AnointedAutomation.Firecrawl
             return null;
         }
 
+        /// <summary>Reads an optional string property.</summary>
+        /// <param name="item">The JSON object.</param>
+        /// <param name="name">The property name.</param>
+        /// <returns>The string, or null when absent or not a string.</returns>
+        private static string? ReadString(JsonElement item, string name)
+        {
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.String)
+            {
+                return null;
+            }
+
+            return value.GetString();
+        }
+
         /// <summary>Sends one authenticated request and unwraps the response data.</summary>
         /// <param name="request">The request to send.</param>
         /// <param name="ct">The caller cancellation token.</param>
@@ -235,17 +308,17 @@ namespace AnointedAutomation.Firecrawl
             }
             catch (HttpRequestException exception)
             {
-                LogMessage.Warning(FormatFailure(request.Method, FirecrawlFailure.Transient, exception));
+                LogMessage.Warning(FormatFailure(request, FirecrawlFailure.Transient, exception));
                 throw new FirecrawlException(FirecrawlFailure.Transient, null, exception);
             }
             catch (OperationCanceledException exception) when (!ct.IsCancellationRequested)
             {
-                LogMessage.Warning(FormatFailure(request.Method, FirecrawlFailure.Transient, exception));
+                LogMessage.Warning(FormatFailure(request, FirecrawlFailure.Transient, exception));
                 throw new FirecrawlException(FirecrawlFailure.Transient, null, exception);
             }
             catch (JsonException exception)
             {
-                LogMessage.Warning(FormatFailure(request.Method, FirecrawlFailure.Permanent, exception));
+                LogMessage.Warning(FormatFailure(request, FirecrawlFailure.Permanent, exception));
                 throw new FirecrawlException(FirecrawlFailure.Permanent, null, exception);
             }
         }
