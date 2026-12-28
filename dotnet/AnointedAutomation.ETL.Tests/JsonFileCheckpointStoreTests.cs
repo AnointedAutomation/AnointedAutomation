@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.ETL;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.ETL.Tests
@@ -93,6 +94,72 @@ namespace AnointedAutomation.ETL.Tests
                 InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => store.LoadAsync("plan-hash", "fp:1", CancellationToken.None));
                 Assert.Contains(corruptPath, error.Message, StringComparison.Ordinal);
                 Assert.Contains("plan-hash", error.Message, StringComparison.Ordinal);
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, recursive: true);
+                }
+            }
+        }
+
+        /// <summary>Proves loading a corrupt checkpoint logs a Warning (with the file path and plan hash) and the
+        /// JsonException before it throws the clear InvalidOperationException, so the failure is never silent.</summary>
+        [Fact]
+        public async Task LoadCorrupt_LogsWarningWithException()
+        {
+            string root = TempDir();
+            try
+            {
+                JsonFileCheckpointStore store = new JsonFileCheckpointStore(root);
+                MigrationCheckpoint checkpoint = CreateCheckpoint("plan-hash", "fp:1", "src-1",
+                    ("src-1", "tgt-1", RowOutcome.Written));
+
+                await store.SaveAsync(checkpoint, CancellationToken.None);
+
+                string corruptPath = Directory.EnumerateFiles(root, "*.json").First();
+                await File.WriteAllTextAsync(corruptPath, "{ not valid json ");
+
+                List<LogMessage> captured = new List<LogMessage>();
+                object gate = new object();
+                LogMessage.LogAddedEventHandler handler = (sender, e) =>
+                {
+                    lock (gate)
+                    {
+                        captured.Add(e.Log);
+                    }
+                };
+                LogMessage.LogAdded += handler;
+
+                try
+                {
+                    InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => store.LoadAsync("plan-hash", "fp:1", CancellationToken.None));
+                    Assert.Contains(corruptPath, error.Message, StringComparison.Ordinal);
+                    Assert.Contains("plan-hash", error.Message, StringComparison.Ordinal);
+
+                    LogMessage? logged = null;
+                    lock (gate)
+                    {
+                        foreach (LogMessage candidate in captured)
+                        {
+                            if (candidate.Message != null && candidate.Message.Contains("corrupt or truncated", StringComparison.Ordinal) && candidate.Message.Contains("plan-hash", StringComparison.Ordinal))
+                            {
+                                logged = candidate;
+                            }
+                        }
+                    }
+
+                    Assert.NotNull(logged);
+                    Assert.Equal(MessageType.Warning, logged.messageType);
+                    Assert.Contains(corruptPath, logged.Message, StringComparison.Ordinal);
+                    Assert.Contains("plan-hash", logged.Message, StringComparison.Ordinal);
+                    Assert.NotNull(logged.ExceptionType);
+                }
+                finally
+                {
+                    LogMessage.LogAdded -= handler;
+                }
             }
             finally
             {
