@@ -73,6 +73,8 @@ namespace AnointedAutomation.ETL
         public IReadOnlyDictionary<string, string> ProviderMetadata { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>Gets or sets the decimal scale for <see cref="FieldType.Decimal"/>.</summary>
         public int? Scale { get; set; }
+        /// <summary>Gets or sets the declared time zone identifier of a <see cref="FieldType.DateTimeUtc"/> field, or null when the provider declares none.</summary>
+        public string? TimeZone { get; set; }
         /// <summary>Gets or sets the provider-neutral type.</summary>
         public FieldType Type { get; set; }
     }
@@ -91,6 +93,7 @@ namespace AnointedAutomation.ETL
             if (spec.MaxLength != null && spec.MaxLength.Value < 1) { throw new ArgumentOutOfRangeException(nameof(spec), "The maximum length of '" + spec.Name + "' must be at least 1."); }
             if (spec.ProviderMetadata == null) { throw new ArgumentNullException(nameof(spec), "The provider metadata must be supplied; use an empty dictionary when the provider has none."); }
             ValidateNumericShape(spec);
+            ValidateTimeZoneShape(spec);
 
             IdentifierCaseInsensitive = spec.IdentifierCaseInsensitive;
             IsArray = spec.IsArray;
@@ -101,6 +104,7 @@ namespace AnointedAutomation.ETL
             Precision = spec.Precision;
             ProviderMetadata = CopyMetadata(spec.ProviderMetadata, spec.Name);
             Scale = spec.Scale;
+            TimeZone = spec.TimeZone;
             Type = spec.Type;
         }
 
@@ -140,6 +144,10 @@ namespace AnointedAutomation.ETL
         [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public int? Scale { get; }
 
+        /// <summary>Gets the declared time zone identifier of a datetime field, or null when the provider declares none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        public string? TimeZone { get; }
+
         /// <summary>Gets the provider-neutral type.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public FieldType Type { get; }
@@ -167,6 +175,13 @@ namespace AnointedAutomation.ETL
 
             if (spec.Scale != null) { throw new ArgumentException("Scale is only valid for Decimal field '" + spec.Name + "'.", nameof(spec)); }
             if (spec.Precision != null) { throw new ArgumentException("Precision is only valid for Decimal field '" + spec.Name + "'.", nameof(spec)); }
+        }
+
+        private static void ValidateTimeZoneShape(FieldProfileSpec spec)
+        {
+            if (spec.TimeZone == null) { return; }
+            if (spec.Type != FieldType.DateTimeUtc) { throw new ArgumentException("TimeZone is only valid for DateTimeUtc field '" + spec.Name + "'.", nameof(spec)); }
+            if (string.IsNullOrWhiteSpace(spec.TimeZone)) { throw new ArgumentException("The time zone of '" + spec.Name + "' must not be empty; use null when it is not declared.", nameof(spec)); }
         }
 
         private static void ValidateDecimalShape(FieldProfileSpec spec)
@@ -435,7 +450,7 @@ namespace AnointedAutomation.ETL
             get { return IdentifierCaseInsensitive ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal; }
         }
 
-        private IEqualityComparer<string> FieldComparer
+        internal IEqualityComparer<string> FieldComparer
         {
             get { return IdentifierCaseInsensitive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal; }
         }
@@ -626,6 +641,7 @@ namespace AnointedAutomation.ETL
             WriteNullableNumber(writer, "maxLength", field.MaxLength);
             WriteNullableNumber(writer, "precision", field.Precision);
             WriteNullableNumber(writer, "scale", field.Scale);
+            writer.WriteString("timeZone", field.TimeZone);
             WriteMetadata(writer, field.ProviderMetadata);
             writer.WriteEndObject();
         }

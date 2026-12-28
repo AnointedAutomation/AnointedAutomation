@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -59,6 +60,7 @@ namespace AnointedAutomation.ETL
                     Precision = null,
                     ProviderMetadata = new Dictionary<string, string>(StringComparer.Ordinal),
                     Scale = field.Scale,
+                    TimeZone = null,
                     Type = field.Type
                 };
                 fields.Add(new FieldProfile(spec));
@@ -80,6 +82,88 @@ namespace AnointedAutomation.ETL
         }
     }
 
+    /// <summary>
+    /// Counts of the JSON value kinds observed in one sampled field, checked against the declared field. No value is
+    /// ever recorded.
+    /// </summary>
+    public sealed class FieldValueKindCounts
+    {
+        /// <summary>Creates observed value kind counts and checks them against the declared field.</summary>
+        /// <param name="declaredType">The declared provider-neutral type of the field.</param>
+        /// <param name="isArray">True when the declared field holds a list of values.</param>
+        /// <param name="text">Records whose value is a JSON string.</param>
+        /// <param name="number">Records whose value is a JSON number.</param>
+        /// <param name="boolean">Records whose value is true or false.</param>
+        /// <param name="array">Records whose value is a JSON array.</param>
+        /// <param name="objects">Records whose value is a JSON object.</param>
+        public FieldValueKindCounts(FieldType declaredType, bool isArray, long text, long number, long boolean, long array, long objects)
+        {
+            if (declaredType == FieldType.Unknown) { throw new ArgumentException("The declared field type must be specified.", nameof(declaredType)); }
+            if (text < 0 || number < 0 || boolean < 0 || array < 0 || objects < 0) { throw new ArgumentOutOfRangeException(nameof(text), "The value kind counts must not be negative."); }
+            DeclaredType = declaredType;
+            IsArray = isArray;
+            Text = text;
+            Number = number;
+            Boolean = boolean;
+            Array = array;
+            Object = objects;
+            TypeMismatch = !MatchesDeclaredShape();
+        }
+
+        /// <summary>Gets the count of observed JSON arrays.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public long Array { get; }
+
+        /// <summary>Gets the count of observed true/false values.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public long Boolean { get; }
+
+        /// <summary>Gets the declared provider-neutral type the counts are checked against.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public FieldType DeclaredType { get; }
+
+        /// <summary>Gets whether the declared field holds a list of values.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public bool IsArray { get; }
+
+        /// <summary>Gets the count of observed JSON numbers.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public long Number { get; }
+
+        /// <summary>Gets the count of observed JSON objects.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public long Object { get; }
+
+        /// <summary>Gets the count of observed JSON strings.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public long Text { get; }
+
+        /// <summary>Gets whether an observed value kind does not fit the declared type and list shape, such as numbers in a declared string field.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public bool TypeMismatch { get; }
+
+        private bool MatchesDeclaredShape()
+        {
+            if (IsArray) { return Text == 0 && Number == 0 && Boolean == 0 && Object == 0; }
+            switch (DeclaredType)
+            {
+                case FieldType.Json:
+                    return true;
+                case FieldType.String:
+                case FieldType.DateTimeUtc:
+                case FieldType.Binary:
+                    return Number == 0 && Boolean == 0 && Array == 0 && Object == 0;
+                case FieldType.Integer:
+                case FieldType.Decimal:
+                    return Text == 0 && Boolean == 0 && Array == 0 && Object == 0;
+                case FieldType.Boolean:
+                    return Text == 0 && Number == 0 && Array == 0 && Object == 0;
+                default:
+                    throw new InvalidOperationException("The declared field type '" + DeclaredType + "' has no value kind rule.");
+            }
+        }
+    }
+
     /// <summary>One field's bounded sample counts. No value is ever recorded.</summary>
     public sealed class FieldSample
     {
@@ -89,15 +173,18 @@ namespace AnointedAutomation.ETL
         /// <param name="nullCount">Records where the property is present and null.</param>
         /// <param name="empty">Records where the value is an empty string, array or object.</param>
         /// <param name="observed">Records where the value is present and not null.</param>
-        public FieldSample(string fieldPath, long missing, long nullCount, long empty, long observed)
+        /// <param name="valueKinds">Observed value kind counts, checked against the declared field.</param>
+        public FieldSample(string fieldPath, long missing, long nullCount, long empty, long observed, FieldValueKindCounts valueKinds)
         {
             if (string.IsNullOrWhiteSpace(fieldPath)) { throw new ArgumentException("The field path must not be empty.", nameof(fieldPath)); }
             if (missing < 0 || nullCount < 0 || empty < 0 || observed < 0) { throw new ArgumentOutOfRangeException(nameof(fieldPath), "The sample counts of '" + fieldPath + "' must not be negative."); }
+            if (valueKinds == null) { throw new ArgumentNullException(nameof(valueKinds)); }
             Empty = empty;
             FieldPath = fieldPath;
             Missing = missing;
             NullCount = nullCount;
             Observed = observed;
+            ValueKinds = valueKinds;
         }
 
         /// <summary>Gets the count of empty values.</summary>
@@ -119,6 +206,14 @@ namespace AnointedAutomation.ETL
         /// <summary>Gets the count of present, non-null values.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public long Observed { get; }
+
+        /// <summary>Gets whether an observed value kind does not fit the declared type and list shape, such as numbers in a declared string field.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public bool TypeMismatch { get { return ValueKinds.TypeMismatch; } }
+
+        /// <summary>Gets the observed value kind counts.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public FieldValueKindCounts ValueKinds { get; }
     }
 
     /// <summary>A bounded sample of a source: count estimates only, never raw values.</summary>
@@ -193,22 +288,18 @@ namespace AnointedAutomation.ETL
             if (maxRecords < 1 || maxRecords > MaximumRecordBound) { throw new ArgumentOutOfRangeException(nameof(maxRecords), "The record bound must be from 1 to " + MaximumRecordBound + "."); }
 
             SchemaObjectProfile sampledObject = profile.RequireObject(objectName);
-            List<SamplePath> paths = new List<SamplePath>(sampledObject.Fields.Count);
+            List<FieldCounter> counters = new List<FieldCounter>(sampledObject.Fields.Count);
             for (int f = 0; f < sampledObject.Fields.Count; f++)
             {
-                paths.Add(new SamplePath(sampledObject.Name + "." + sampledObject.Fields[f].Name, sampledObject.Fields[f].Name));
+                counters.Add(new FieldCounter(sampledObject.Name + "." + sampledObject.Fields[f].Name, sampledObject.Fields[f]));
             }
 
-            long[] missing = new long[paths.Count];
-            long[] nulls = new long[paths.Count];
-            long[] empty = new long[paths.Count];
-            long[] observed = new long[paths.Count];
             int sampled = 0;
             bool reachedLimit = false;
             await foreach (SourceRecord record in source.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                CountRecord(record, paths, missing, nulls, empty, observed);
+                for (int c = 0; c < counters.Count; c++) { counters[c].Count(record.Data); }
                 sampled++;
                 if (sampled == maxRecords)
                 {
@@ -217,56 +308,35 @@ namespace AnointedAutomation.ETL
                 }
             }
 
-            List<FieldSample> fields = new List<FieldSample>(paths.Count);
-            for (int i = 0; i < paths.Count; i++)
-            {
-                fields.Add(new FieldSample(paths[i].Path, missing[i], nulls[i], empty[i], observed[i]));
-            }
+            List<FieldSample> fields = new List<FieldSample>(counters.Count);
+            for (int i = 0; i < counters.Count; i++) { fields.Add(counters[i].Build()); }
 
             return new SchemaSample(profile.Fingerprint(), maxRecords, sampled, reachedLimit, fields);
         }
 
-        private static void CountRecord(SourceRecord record, List<SamplePath> paths, long[] missing, long[] nulls, long[] empty, long[] observed)
-        {
-            for (int i = 0; i < paths.Count; i++)
-            {
-                SamplePath path = paths[i];
-                JsonNode? value = ReadPath(record.Data, path);
-                if (value == null)
-                {
-                    if (HasPath(record.Data, path)) { nulls[i]++; }
-                    else { missing[i]++; }
-                    continue;
-                }
-
-                if (IsEmpty(value)) { empty[i]++; }
-                observed[i]++;
-            }
-        }
-
-        private static JsonNode? ReadPath(JsonObject data, SamplePath path)
+        private static JsonNode? ReadPath(JsonObject data, string[] segments)
         {
             JsonNode? current = data;
-            for (int i = 0; i < path.Segments.Length; i++)
+            for (int i = 0; i < segments.Length; i++)
             {
                 JsonObject? obj = current as JsonObject;
                 if (obj == null) { return null; }
-                current = obj[path.Segments[i]];
+                current = obj[segments[i]];
                 if (current == null) { return null; }
             }
 
             return current;
         }
 
-        private static bool HasPath(JsonObject data, SamplePath path)
+        private static bool HasPath(JsonObject data, string[] segments)
         {
             JsonNode? current = data;
-            for (int i = 0; i < path.Segments.Length; i++)
+            for (int i = 0; i < segments.Length; i++)
             {
                 JsonObject? obj = current as JsonObject;
                 if (obj == null) { return false; }
-                if (!obj.ContainsKey(path.Segments[i])) { return false; }
-                current = obj[path.Segments[i]];
+                if (!obj.ContainsKey(segments[i])) { return false; }
+                current = obj[segments[i]];
             }
 
             return true;
@@ -280,17 +350,61 @@ namespace AnointedAutomation.ETL
             return false;
         }
 
-        private sealed class SamplePath
+        private sealed class FieldCounter
         {
-            internal SamplePath(string path, string fieldName)
+            private readonly FieldProfile field;
+            private readonly string path;
+            private readonly string[] segments;
+            private long array;
+            private long boolean;
+            private long empty;
+            private long missing;
+            private long nullCount;
+            private long number;
+            private long objects;
+            private long observed;
+            private long text;
+
+            internal FieldCounter(string path, FieldProfile field)
             {
-                Path = path;
-                Segments = new[] { fieldName };
+                this.field = field;
+                this.path = path;
+                segments = new[] { field.Name };
             }
 
-            internal string Path { get; }
+            internal void Count(JsonObject data)
+            {
+                JsonNode? value = ReadPath(data, segments);
+                if (value == null)
+                {
+                    if (HasPath(data, segments)) { nullCount++; }
+                    else { missing++; }
+                    return;
+                }
 
-            internal string[] Segments { get; }
+                if (IsEmpty(value)) { empty++; }
+                observed++;
+                CountKind(value.GetValueKind());
+            }
+
+            internal FieldSample Build()
+            {
+                return new FieldSample(path, missing, nullCount, empty, observed, new FieldValueKindCounts(field.Type, field.IsArray, text, number, boolean, array, objects));
+            }
+
+            private void CountKind(JsonValueKind kind)
+            {
+                switch (kind)
+                {
+                    case JsonValueKind.String: text++; return;
+                    case JsonValueKind.Number: number++; return;
+                    case JsonValueKind.True:
+                    case JsonValueKind.False: boolean++; return;
+                    case JsonValueKind.Array: array++; return;
+                    case JsonValueKind.Object: objects++; return;
+                    default: throw new InvalidOperationException("The sampled value of '" + path + "' has the JSON kind '" + kind + "', which has no count.");
+                }
+            }
         }
     }
 }
