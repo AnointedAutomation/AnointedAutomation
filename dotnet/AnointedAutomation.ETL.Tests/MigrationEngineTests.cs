@@ -444,6 +444,8 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(new string[] { "Target schema name 'other-dst' does not match the plan's 'dst'." }, result.Issues);
             Assert.Equal("src", result.SourceSchemaName);
             Assert.Equal("other-dst", result.TargetSchemaName);
+        }
+
         /// <summary>Proves source/target key sets and record content verify with canonical checksums when readback matches.</summary>
         [Fact]
         public async Task VerifyKeySets_MatchingKeysAndContent_Verifies()
