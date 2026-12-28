@@ -117,8 +117,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         {
             // Return the hash algorithm for an RSA signature algorithm name
             // (rs256/rs384/rs512 and ps256/ps384/ps512 map to SHA256/SHA384/SHA512).
-            string curvePart = normalized.Substring(2);
-            return curvePart switch
+            string bits = normalized.Substring(2);
+            return bits switch
             {
                 "384" => HashAlgorithmName.SHA384,
                 "512" => HashAlgorithmName.SHA512,

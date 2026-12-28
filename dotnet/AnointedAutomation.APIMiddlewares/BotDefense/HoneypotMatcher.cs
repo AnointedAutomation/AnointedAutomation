@@ -98,7 +98,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <exception cref="ArgumentException">Thrown when an extra path or an exclusion does not start with "/".</exception>
         internal static void Validate(HoneypotPathOptions options)
         {
-ArgumentNullException.ThrowIfNull(options);
+            ArgumentNullException.ThrowIfNull(options);
+            PathExemptions.Parse(options.Paths);
+            PathExemptions.Parse(options.Exclude);
         }
 
         private sealed class Rule

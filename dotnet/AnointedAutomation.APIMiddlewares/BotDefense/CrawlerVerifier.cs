@@ -7,7 +7,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
@@ -123,11 +122,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             string key = address + "|" + string.Join(",", hostSuffixes);
             KeyValuePair<DateTimeOffset, bool> cached;
             if (_cache.TryGetValue(key, out cached) && cached.Key > _clock())
-{
-                 return cached.Value;
-             }
-             bool verified = false;
-             try
+            {
+                return cached.Value;
+            }
+            bool verified;
+            try
              {
                 verified = await ResolveAndConfirmAsync(address, hostSuffixes, cancellationToken).ConfigureAwait(false);
             }
