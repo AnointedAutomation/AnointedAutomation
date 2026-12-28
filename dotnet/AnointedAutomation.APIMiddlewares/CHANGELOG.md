@@ -1,5 +1,9 @@
 # Changelog: AnointedAutomation.APIMiddlewares
 
+## 6.1.0
+
+- Expose a public `TimeProvider` injection point on `InvalidEndpointTrackerMiddleware` via `InvalidEndpointTrackerOptions.TimeProvider` (nullable, defaults to `TimeProvider.System`), captured once in the constructor into the get-only `InvalidEndpointTrackerMiddleware.TimeProvider`. The same clock drives attempts, pruning, sweeps and offense tracking, so a tracker instance is isolated from other instances and from wall-clock time. `IPBlacklist.Time` is now internal; its time-dependent methods (`AddBannedIP`, `IsIPBlocked`, `GetBlockReason`, `RemoveExpired`, `ReplaceAll`) accept an optional `TimeProvider`.
+
 ## 6.0.0 (breaking)
 
 - Replace [APIKey] and APIKeyAttribute with [ApiKey] and ApiKeyAttribute. Rejection logs omit client data. Key checks and unauthorized responses are unchanged.
