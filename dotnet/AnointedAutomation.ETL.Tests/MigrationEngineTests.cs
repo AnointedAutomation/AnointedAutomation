@@ -444,6 +444,113 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(new string[] { "Target schema name 'other-dst' does not match the plan's 'dst'." }, result.Issues);
             Assert.Equal("src", result.SourceSchemaName);
             Assert.Equal("other-dst", result.TargetSchemaName);
+        /// <summary>Proves source/target key sets and record content verify with canonical checksums when readback matches.</summary>
+        [Fact]
+        public async Task VerifyKeySets_MatchingKeysAndContent_Verifies()
+        {
+            List<SourceRecord> rows = BuildSimpleRows(3);
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget();
+            foreach (SourceRecord row in rows)
+            {
+                target.Stored[row.SourceId] = (JsonObject)row.Data.DeepClone();
+            }
+
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            KeySetVerificationReport report = await MigrationEngine.VerifyKeySetsAsync(plan, source, target, CancellationToken.None);
+
+            Assert.True(report.ReadBackSupported);
+            Assert.Equal(3, report.SourceRecordCount);
+            Assert.Equal(3, report.MatchedCount);
+            Assert.Equal(0, report.MissingFromTargetCount);
+            Assert.Equal(0, report.ChecksumMismatchCount);
+            Assert.True(report.KeySetsMatch);
+            Assert.True(report.ContentMatches);
+        }
+
+        /// <summary>Proves a source key missing from the target is reported and breaks key-set match.</summary>
+        [Fact]
+        public async Task VerifyKeySets_MissingFromTarget_ReportsMissing()
+        {
+            List<SourceRecord> rows = BuildSimpleRows(3);
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget();
+            target.Stored["1"] = (JsonObject)rows[0].Data.DeepClone();
+            target.Stored["2"] = (JsonObject)rows[1].Data.DeepClone();
+
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            KeySetVerificationReport report = await MigrationEngine.VerifyKeySetsAsync(plan, source, target, CancellationToken.None);
+
+            Assert.Equal(3, report.SourceRecordCount);
+            Assert.Equal(2, report.MatchedCount);
+            Assert.Equal(1, report.MissingFromTargetCount);
+            Assert.Equal(0, report.ChecksumMismatchCount);
+            Assert.False(report.KeySetsMatch);
+            Assert.False(report.ContentMatches);
+            Assert.Contains("3", report.MissingKeysSample);
+        }
+
+        /// <summary>Proves a target key present with different content is reported as a checksum mismatch.</summary>
+        [Fact]
+        public async Task VerifyKeySets_ChecksumMismatch_ReportsMismatch()
+        {
+            List<SourceRecord> rows = BuildSimpleRows(2);
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget();
+            target.Stored["1"] = (JsonObject)rows[0].Data.DeepClone();
+            JsonObject changed = (JsonObject)rows[1].Data.DeepClone();
+            changed["name"] = "Changed";
+            target.Stored["2"] = changed;
+
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            KeySetVerificationReport report = await MigrationEngine.VerifyKeySetsAsync(plan, source, target, CancellationToken.None);
+
+            Assert.Equal(2, report.SourceRecordCount);
+            Assert.Equal(1, report.MatchedCount);
+            Assert.Equal(0, report.MissingFromTargetCount);
+            Assert.Equal(1, report.ChecksumMismatchCount);
+            Assert.True(report.KeySetsMatch);
+            Assert.False(report.ContentMatches);
+            Assert.Contains("2", report.MismatchedKeysSample);
+        }
+
+        /// <summary>Proves readback-unsupported targets are reported as not verifiable.</summary>
+        [Fact]
+        public async Task VerifyKeySets_ReadbackNotSupported_ReportsNotSupported()
+        {
+            List<SourceRecord> rows = BuildSimpleRows(2);
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget { CanReadBackValue = false };
+
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            KeySetVerificationReport report = await MigrationEngine.VerifyKeySetsAsync(plan, source, target, CancellationToken.None);
+
+            Assert.False(report.ReadBackSupported);
+            Assert.Equal(2, report.SourceRecordCount);
+            Assert.Equal(0, report.MatchedCount);
+            Assert.Equal(0, report.MissingFromTargetCount);
+            Assert.False(report.ContentMatches);
+        }
+
+        /// <summary>Proves a source record without a source key counts as missing from the target.</summary>
+        [Fact]
+        public async Task VerifyKeySets_MissingSourceKey_CountsAsMissing()
+        {
+            List<SourceRecord> rows = new List<SourceRecord>
+            {
+                new SourceRecord("s1", JsonNode.Parse("{\"name\":\"NoId\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject())
+            };
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget();
+
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            KeySetVerificationReport report = await MigrationEngine.VerifyKeySetsAsync(plan, source, target, CancellationToken.None);
+
+            Assert.Equal(1, report.SourceRecordCount);
+            Assert.Equal(0, report.MatchedCount);
+            Assert.Equal(1, report.MissingFromTargetCount);
+            Assert.False(report.KeySetsMatch);
+            Assert.Contains("s1", report.MissingKeysSample);
         }
 
         private static SourceRecord Row(string id)
