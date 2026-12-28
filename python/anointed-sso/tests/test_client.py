@@ -10,9 +10,10 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from anointedautomation_sso._util import json_to_b64url
 from anointedautomation_sso.client import JWKS_REFETCH_COOLDOWN_SECONDS
 
-from anointedautomation_sso import ANOINTED_ISSUER, AnointedClient, AnointedSsoError, require_env
+from anointedautomation_sso import ANOINTED_ISSUER, AnointedClient, AnointedSsoError, ClientOptions, require_env
 from anointedautomation_sso.http import HttpResponse
 
 from .conftest import CLIENT_ID, CLIENT_SECRET, NOW, REDIRECT_URI, Provider, make_key, start_flow
@@ -37,11 +38,30 @@ def test_missing_required_config_raises():
         dict(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=""),
         dict(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri="http://app.example/cb"),
         dict(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI + "#frag"),
-        dict(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, scope="email"),
+        dict(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, options=ClientOptions(scope="email")),
         dict(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, client_secret=" "),
-        dict(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, cookie_name="bad name"),
+        dict(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, options=ClientOptions(cookie_name="bad name")),
+        dict(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, options="openid email"),
     ):
         assert code_of(lambda kw=kwargs: AnointedClient(**kw)) == "config"
+
+
+def test_options_must_be_client_options():
+    """Assumption: the client accepts only a ClientOptions instance, never a bare mapping or string."""
+    with pytest.raises(AnointedSsoError) as err:
+        AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, options={"scope": "openid email"})
+    assert err.value.code == "config" and "ClientOptions" in str(err.value)
+
+
+def test_default_client_options_match_the_former_defaults():
+    """Assumption: ClientOptions() holds exactly the defaults the former keyword arguments had."""
+    options = ClientOptions()
+    assert options.allowed_redirect_uris is None and options.allowed_return_origins is None
+    assert options.scope == "openid email" and options.require_verified_email is None
+    assert options.cookie_name == "aa_sso_flow" and options.cookie_path == "/" and options.cookie_domain is None
+    assert (options.flow_ttl_seconds, options.clock_skew_seconds) == (600, 60)
+    assert (options.metadata_ttl_seconds, options.http_timeout_seconds) == (3600, 10)
+    assert options.http is None and options.now is None
 
 
 def test_require_env(monkeypatch):
@@ -129,10 +149,22 @@ def test_state_checked_before_provider_error(client, provider):
 
 def test_flow_expired(provider):
     clock = [NOW]
-    c = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, redirect_uri=REDIRECT_URI, http=provider, now=lambda: clock[0])
+    c = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, redirect_uri=REDIRECT_URI, options=ClientOptions(http=provider, now=lambda: clock[0]))
     auth, state = start_flow(c, provider)
     clock[0] += 601
     assert code_of(lambda: callback(c, auth, state)) == "flow_expired"
+
+
+def test_flow_cookie_fields_must_be_present_and_numeric(client):
+    """Assumption: a flow cookie is accepted only when s, n and v are non-empty strings and t is a
+    number (a bool is not a timestamp)."""
+
+    def cookie(**fields) -> str:
+        return json_to_b64url({"s": "state", "n": "nonce", "v": "verifier", "t": NOW, **fields})
+
+    assert client.decode_flow_cookie(cookie()) is not None
+    for bad in ({"s": ""}, {"n": ""}, {"v": ""}, {"s": 1}, {"n": None}, {"t": "now"}, {"t": True}):
+        assert client.decode_flow_cookie(cookie(**bad)) is None, bad
 
 
 def test_matching_iss_accepted(client, provider):
@@ -187,7 +219,13 @@ def test_unverified_email_blocked_by_default_but_optional(client, provider):
     auth, state = start_flow(client, provider)
     provider.token_response = {"id_token": provider.id_token(email_verified=False)}
     assert code_of(lambda: callback(client, auth, state)) == "email_not_verified"
-    lenient = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, redirect_uri=REDIRECT_URI, http=provider, now=lambda: NOW, require_verified_email=False)
+    lenient = AnointedClient(
+        issuer=ANOINTED_ISSUER,
+        client_id=CLIENT_ID,
+        client_secret=CLIENT_SECRET,
+        redirect_uri=REDIRECT_URI,
+        options=ClientOptions(http=provider, now=lambda: NOW, require_verified_email=False),
+    )
     auth, state = start_flow(lenient, provider)
     provider.token_response = {"id_token": provider.id_token(email_verified=False)}
     user = callback(lenient, auth, state).user
@@ -204,7 +242,7 @@ def test_token_endpoint_error_carries_oauth_error(client, provider):
 
 
 def test_secret_required_for_exchange(provider):
-    c = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, http=provider, now=lambda: NOW)
+    c = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, options=ClientOptions(http=provider, now=lambda: NOW))
     auth, state = start_flow(c, provider)
     assert code_of(lambda: callback(c, auth, state)) == "config"
 
@@ -222,7 +260,7 @@ def test_jwks_refetched_once_on_key_rotation(client, provider):
 
 def test_forced_jwks_refetch_has_a_cooldown(provider):
     clock = [NOW]
-    c = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, http=provider, now=lambda: clock[0])
+    c = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, options=ClientOptions(http=provider, now=lambda: clock[0]))
 
     def fetches():
         return sum(1 for call in provider.calls if call[1].endswith("jwks.json"))
@@ -245,7 +283,7 @@ def test_discovery_cached_and_validated(client, provider):
     client.discover()
     assert sum(1 for c in provider.calls if c[1].endswith("openid-configuration")) == 1
     provider.discovery_override = {"issuer": "https://evil.example/"}
-    bad = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, http=provider, now=lambda: NOW)
+    bad = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, options=ClientOptions(http=provider, now=lambda: NOW))
     assert code_of(bad.discover) == "discovery"
     provider.discovery_override = {"code_challenge_methods_supported": ["plain"]}
     assert code_of(bad.discover) == "discovery"
@@ -257,7 +295,7 @@ def test_discovery_network_failure(provider):
     def boom(*a):
         raise OSError("down")
 
-    c = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, http=boom)
+    c = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, options=ClientOptions(http=boom))
     assert code_of(c.discover) == "discovery"
 
 
@@ -304,8 +342,8 @@ def test_redirect_uri_function_and_allowlist(provider):
         return f"https://{request}/auth/anointed/callback"
 
     c = AnointedClient(
-        issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, redirect_uri=resolver, http=provider, now=lambda: NOW,
-        allowed_redirect_uris=["https://a.example/auth/anointed/callback"],
+        issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, redirect_uri=resolver,
+        options=ClientOptions(http=provider, now=lambda: NOW, allowed_redirect_uris=["https://a.example/auth/anointed/callback"]),
     )
     assert c.create_authorize_request(request="a.example").redirect_uri == "https://a.example/auth/anointed/callback"
     assert code_of(lambda: c.create_authorize_request(request="b.example")) == "redirect_uri_rejected"
@@ -313,7 +351,9 @@ def test_redirect_uri_function_and_allowlist(provider):
 
 
 def test_loopback_http_allowed_cookie_not_secure(provider):
-    c = AnointedClient(issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri="http://localhost:3000/cb", http=provider, now=lambda: NOW)
+    c = AnointedClient(
+        issuer=ANOINTED_ISSUER, client_id=CLIENT_ID, redirect_uri="http://localhost:3000/cb", options=ClientOptions(http=provider, now=lambda: NOW)
+    )
     assert "Secure" not in c.create_authorize_request().set_cookie_header
 
 

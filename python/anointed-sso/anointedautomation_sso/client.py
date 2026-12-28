@@ -115,6 +115,44 @@ class LogoutToken:
     claims: Dict[str, Any] = field(repr=False)
 
 
+@dataclass(frozen=True)
+class ClientOptions:
+    """Every optional setting of :class:`AnointedClient`, so its constructor stays short.
+
+    A plain ``ClientOptions()`` gives the same defaults the former keyword arguments had.
+
+    :param allowed_redirect_uris: When set, every redirect URI must be exactly one of these.
+    :param allowed_return_origins: Origins an absolute ``return_to`` may point at.
+    :param is_allowed_return_to: Custom approval for an absolute ``return_to`` (still https only).
+    :param scope: Space separated; must include ``openid``. Default ``openid email``.
+    :param require_verified_email: Default True when the scope includes ``email``.
+    :param cookie_name: Name of the short-lived flow cookie.
+    :param cookie_path: Path of the flow cookie; must start with ``/``.
+    :param cookie_domain: Domain of the flow cookie; None keeps it host only.
+    :param flow_ttl_seconds: How long a started sign-in may take.
+    :param clock_skew_seconds: Allowed clock difference for token times.
+    :param metadata_ttl_seconds: How long discovery and JWKS stay cached.
+    :param http_timeout_seconds: Timeout of every issuer request.
+    :param http: Injectable transport (tests, proxies). Default: standard library.
+    :param now: Clock in seconds since the epoch (tests).
+    """
+
+    allowed_redirect_uris: Optional[List[str]] = None
+    allowed_return_origins: Optional[List[str]] = None
+    is_allowed_return_to: Optional[Callable[[str], bool]] = None
+    scope: str = DEFAULT_SCOPE
+    require_verified_email: Optional[bool] = None
+    cookie_name: str = "aa_sso_flow"
+    cookie_path: str = "/"
+    cookie_domain: Optional[str] = None
+    flow_ttl_seconds: float = 600
+    clock_skew_seconds: float = 60
+    metadata_ttl_seconds: float = 3600
+    http_timeout_seconds: float = 10
+    http: Optional[HttpTransport] = None
+    now: Optional[Callable[[], float]] = None
+
+
 def _require_string(value: Any, name: str) -> str:
     if not isinstance(value, str) or value.strip() == "":
         raise AnointedSsoError("config", f"{name} is required")
@@ -140,6 +178,94 @@ def _positive(value: Any, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
         raise AnointedSsoError("config", f"{name} must be a positive number")
     return value
+
+
+def _check_redirect_uri(value: Any, allowed: Optional[frozenset], code: str) -> Tuple[str, Any]:
+    if not isinstance(value, str) or value.strip() == "":
+        raise AnointedSsoError(code, "redirect_uri must be a non-empty string")
+    uri, parts = _parse_secure_url(value, "redirect_uri", code)
+    if allowed is not None and uri not in allowed:
+        raise AnointedSsoError(code, f"redirect_uri {uri} is not in allowed_redirect_uris")
+    return uri, parts
+
+
+def _check_client_secret(value: Any) -> Optional[str]:
+    if value is None:
+        return None
+    if not isinstance(value, str) or value.strip() == "":
+        raise AnointedSsoError("config", "client_secret must be a non-empty string when given")
+    return value
+
+
+def _check_allowed_redirect_uris(value: Any) -> Optional[frozenset]:
+    if value is None:
+        return None
+    if not isinstance(value, (list, tuple)) or len(value) == 0:
+        raise AnointedSsoError("config", "allowed_redirect_uris must be a non-empty list")
+    for entry in value:
+        _check_redirect_uri(entry, None, "config")
+    return frozenset(value)
+
+
+def _resolve_redirect_setting(redirect_uri: Any, allowed: Optional[frozenset]) -> Tuple[Optional[Callable[[Any], Any]], Optional[Tuple[str, Any]]]:
+    if callable(redirect_uri):
+        return redirect_uri, None
+    return None, _check_redirect_uri(_require_string(redirect_uri, "redirect_uri"), allowed, "config")
+
+
+def _check_scope(scope: Any) -> List[str]:
+    if not isinstance(scope, str):
+        raise AnointedSsoError("config", "scope must be a string")
+    scopes = [s for s in scope.split(" ") if s != ""]
+    if "openid" not in scopes:
+        raise AnointedSsoError("config", "scope must include openid")
+    return scopes
+
+
+def _check_cookie_name(value: Any) -> str:
+    if not isinstance(value, str) or value == "":
+        raise AnointedSsoError("config", "cookie_name must be a string")
+    return value
+
+
+def _check_cookie_path(value: Any) -> None:
+    if not isinstance(value, str) or not value.startswith("/"):
+        raise AnointedSsoError("config", "cookie_path must start with /")
+
+
+def _check_cookie_domain(value: Any) -> None:
+    if value is not None and (not isinstance(value, str) or value == ""):
+        raise AnointedSsoError("config", "cookie_domain must be a non-empty string")
+
+
+def _check_require_verified_email(value: Any, scopes: List[str]) -> bool:
+    if value is not None and not isinstance(value, bool):
+        raise AnointedSsoError("config", "require_verified_email must be a boolean")
+    return "email" in scopes if value is None else value
+
+
+def _check_callable(value: Any, name: str, default: Callable[..., Any]) -> Callable[..., Any]:
+    if value is None:
+        return default
+    if not callable(value):
+        raise AnointedSsoError("config", f"{name} must be callable")
+    return value
+
+
+def _build_cookie_options(options: ClientOptions, flow_ttl: float, *, secure: bool) -> Dict[str, Any]:
+    cookie_options: Dict[str, Any] = {
+        "path": options.cookie_path,
+        "max_age": flow_ttl,
+        "http_only": True,
+        "secure": secure,
+        "same_site": "Lax",
+        "domain": options.cookie_domain,
+    }
+    try:
+        serialize_cookie(options.cookie_name, "", cookie_options)
+    except ValueError as err:
+        raise AnointedSsoError("config", f"cookie_name {options.cookie_name} is not a valid cookie name") from err
+    return cookie_options
 
 
 def _is_number(value: Any) -> bool:
@@ -221,6 +347,89 @@ def _validate_logout_claims(
     return LogoutToken(sub, sid, jti, exp, payload)
 
 
+def _flow_cookie_body(value: Any) -> Optional[Dict[str, Any]]:
+    """The decoded flow cookie object, or None when the value is absent or not base64url JSON."""
+    if not isinstance(value, str) or value == "":
+        return None
+    try:
+        body = b64url_to_json(value)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return body if is_object(body) else None
+
+
+def _flow_cookie_fields(body: Dict[str, Any]) -> Optional[Tuple[str, str, str, float]]:
+    """``(state, nonce, verifier, created_at)`` from the flow cookie, or None when a field is wrong."""
+    state, nonce, verifier, created_at = body.get("s"), body.get("n"), body.get("v"), body.get("t")
+    if not (isinstance(state, str) and isinstance(nonce, str) and isinstance(verifier, str)):
+        return None
+    if isinstance(created_at, bool) or not isinstance(created_at, (int, float)):
+        return None
+    if state == "" or nonce == "" or verifier == "":
+        return None
+    return state, nonce, verifier, created_at
+
+
+def _callback_params(uri: str, url: Optional[str], query: Any) -> Dict[str, str]:
+    """The callback parameters from a callback URL or a query mapping/pairs."""
+    if isinstance(url, str):
+        return dict(parse_qsl(urlsplit(urljoin(uri, url)).query, keep_blank_values=True))
+    if query is not None:
+        items = query.items() if hasattr(query, "items") else query
+        return {k: v for k, v in items if isinstance(k, str) and isinstance(v, str)}
+    raise AnointedSsoError("config", "handle_callback needs url or query")
+
+
+def _require_flow_state(params: Dict[str, str], flow: Dict[str, Any], *, issuer: str, now: float, flow_ttl: float) -> None:
+    """Reject a callback whose state, age or ``iss`` does not match the flow."""
+    if not timing_safe_equal(params.get("state"), flow["state"]):
+        raise AnointedSsoError("state_mismatch", "state does not match the flow cookie")
+    if now - flow["created_at"] > flow_ttl:
+        raise AnointedSsoError("flow_expired", "the sign-in flow expired")
+    iss = params.get("iss")
+    if iss is not None and iss != issuer:
+        raise AnointedSsoError("issuer_mismatch", f"callback iss {iss} does not match {issuer}")
+
+
+def _require_callback_code(params: Dict[str, str]) -> str:
+    """The authorization code, after raising any provider ``error`` first."""
+    error = params.get("error")
+    if error is not None:
+        description = params.get("error_description")
+        message = error if description is None else f"{error}: {description}"
+        raise AnointedSsoError("access_denied" if error == "access_denied" else "provider_error", message, oauth_error=error)
+    code = params.get("code")
+    if code is None or code == "":
+        raise AnointedSsoError("missing_code", "the callback has no code")
+    return code
+
+
+def _post_partner_password(http: HttpTransport, url: str, body: bytes, timeout: float) -> Optional[HttpResponse]:
+    """POST the partner-password request; None on 404 (no password for this sub)."""
+    try:
+        response = http("POST", url, {"content-type": "application/json", "accept": "application/json"}, body, timeout)
+    except OSError as err:
+        raise AnointedSsoError("http", f"{url} request failed: {err}") from err
+    if response.status == 404:
+        return None
+    if not response.ok:
+        raise AnointedSsoError("http", f"{url} -> {response.status}", status=response.status)
+    return response
+
+
+def _password_from_envelope(response: HttpResponse, url: str) -> str:
+    """The one-time password inside a partner-password response envelope."""
+    try:
+        envelope = json.loads(response.body)
+    except ValueError as err:
+        raise AnointedSsoError("http", f"{url} returned invalid JSON") from err
+    data = envelope.get("Data") if is_object(envelope) else None
+    password = data.get("Password") if is_object(data) else None
+    if not isinstance(password, str) or password == "":
+        raise AnointedSsoError("http", f"{url} response has no password")
+    return password
+
+
 class AnointedClient:
     """A "Sign in with Anointed Automation" client.
 
@@ -233,13 +442,8 @@ class AnointedClient:
         returning it (one client can then serve several hosts). Every value must be https.
     :param client_secret: Server only. Not needed to start a sign-in; required by the code exchange,
         refresh, revoke and ``take_new_user_password``.
-    :param allowed_redirect_uris: When set, every redirect URI must be exactly one of these.
-    :param allowed_return_origins: Origins an absolute ``return_to`` may point at.
-    :param is_allowed_return_to: Custom approval for an absolute ``return_to`` (still https only).
-    :param scope: Space separated; must include ``openid``. Default ``openid email``.
-    :param require_verified_email: Default True when the scope includes ``email``.
-    :param http: Injectable transport (tests, proxies). Default: standard library.
-    :param now: Clock in seconds since the epoch (tests).
+    :param options: A :class:`ClientOptions` with every other setting; ``None`` uses the documented
+        defaults. ``options.http`` and ``options.now`` accept a transport and a clock (tests, proxies).
     """
 
     def __init__(
@@ -249,89 +453,39 @@ class AnointedClient:
         client_id: str,
         redirect_uri: Any,
         client_secret: Optional[str] = None,
-        allowed_redirect_uris: Optional[List[str]] = None,
-        allowed_return_origins: Optional[List[str]] = None,
-        is_allowed_return_to: Optional[Callable[[str], bool]] = None,
-        scope: str = DEFAULT_SCOPE,
-        require_verified_email: Optional[bool] = None,
-        cookie_name: str = "aa_sso_flow",
-        cookie_path: str = "/",
-        cookie_domain: Optional[str] = None,
-        flow_ttl_seconds: float = 600,
-        clock_skew_seconds: float = 60,
-        metadata_ttl_seconds: float = 3600,
-        http_timeout_seconds: float = 10,
-        http: Optional[HttpTransport] = None,
-        now: Optional[Callable[[], float]] = None,
+        options: Optional[ClientOptions] = None,
     ) -> None:
+        settings = ClientOptions() if options is None else options
+        if not isinstance(settings, ClientOptions):
+            raise AnointedSsoError("config", "options must be a ClientOptions")
         self.issuer = _require_string(issuer, "issuer")
         _parse_secure_url(self.issuer, "issuer", "config")
         self.client_id = _require_string(client_id, "client_id")
-        if client_secret is not None and (not isinstance(client_secret, str) or client_secret.strip() == ""):
-            raise AnointedSsoError("config", "client_secret must be a non-empty string when given")
-        self._client_secret = client_secret
+        self._client_secret = _check_client_secret(client_secret)
 
-        self._allowed_redirect_uris: Optional[frozenset] = None
-        if allowed_redirect_uris is not None:
-            if not isinstance(allowed_redirect_uris, (list, tuple)) or len(allowed_redirect_uris) == 0:
-                raise AnointedSsoError("config", "allowed_redirect_uris must be a non-empty list")
-            for entry in allowed_redirect_uris:
-                self._check_redirect_uri(entry, None, "config")
-            self._allowed_redirect_uris = frozenset(allowed_redirect_uris)
-
-        self._redirect_resolver: Optional[Callable[[Any], str]] = None
+        self._allowed_redirect_uris: Optional[frozenset] = _check_allowed_redirect_uris(settings.allowed_redirect_uris)
+        self._redirect_resolver: Optional[Callable[[Any], Any]] = None
         self._static_redirect: Optional[Tuple[str, Any]] = None
-        if callable(redirect_uri):
-            self._redirect_resolver = redirect_uri
-        else:
-            self._static_redirect = self._check_redirect_uri(
-                _require_string(redirect_uri, "redirect_uri"), self._allowed_redirect_uris, "config"
-            )
+        self._redirect_resolver, self._static_redirect = _resolve_redirect_setting(redirect_uri, self._allowed_redirect_uris)
         self.redirect_uri: Optional[str] = None if self._static_redirect is None else self._static_redirect[0]
 
-        self.validate_return_to = create_return_to_validator(allowed_return_origins, is_allowed_return_to)
+        self.validate_return_to = create_return_to_validator(settings.allowed_return_origins, settings.is_allowed_return_to)
 
-        if not isinstance(scope, str):
-            raise AnointedSsoError("config", "scope must be a string")
-        scopes = [s for s in scope.split(" ") if s != ""]
-        if "openid" not in scopes:
-            raise AnointedSsoError("config", "scope must include openid")
-        self.scope = " ".join(scopes)
-        self._scopes = scopes
+        self._scopes = _check_scope(settings.scope)
+        self.scope = " ".join(self._scopes)
+        self.cookie_name = _check_cookie_name(settings.cookie_name)
+        _check_cookie_path(settings.cookie_path)
+        _check_cookie_domain(settings.cookie_domain)
+        self._flow_ttl = _positive(settings.flow_ttl_seconds, "flow_ttl_seconds")
+        self._skew = _positive(settings.clock_skew_seconds, "clock_skew_seconds")
+        self._metadata_ttl = _positive(settings.metadata_ttl_seconds, "metadata_ttl_seconds")
+        self._http_timeout = _positive(settings.http_timeout_seconds, "http_timeout_seconds")
+        self._require_verified_email = _check_require_verified_email(settings.require_verified_email, self._scopes)
+        self._http: HttpTransport = _check_callable(settings.http, "http", urllib_transport)
+        self._clock: Callable[[], float] = _check_callable(settings.now, "now", time.time)
 
-        if not isinstance(cookie_name, str) or cookie_name == "":
-            raise AnointedSsoError("config", "cookie_name must be a string")
-        if not isinstance(cookie_path, str) or not cookie_path.startswith("/"):
-            raise AnointedSsoError("config", "cookie_path must start with /")
-        if cookie_domain is not None and (not isinstance(cookie_domain, str) or cookie_domain == ""):
-            raise AnointedSsoError("config", "cookie_domain must be a non-empty string")
-        self.cookie_name = cookie_name
-        self._flow_ttl = _positive(flow_ttl_seconds, "flow_ttl_seconds")
-        self._skew = _positive(clock_skew_seconds, "clock_skew_seconds")
-        self._metadata_ttl = _positive(metadata_ttl_seconds, "metadata_ttl_seconds")
-        self._http_timeout = _positive(http_timeout_seconds, "http_timeout_seconds")
-        if require_verified_email is not None and not isinstance(require_verified_email, bool):
-            raise AnointedSsoError("config", "require_verified_email must be a boolean")
-        self._require_verified_email = "email" in scopes if require_verified_email is None else require_verified_email
-        self._http: HttpTransport = urllib_transport if http is None else http
-        if not callable(self._http):
-            raise AnointedSsoError("config", "http must be callable")
-        self._clock: Callable[[], float] = time.time if now is None else now
-        if not callable(self._clock):
-            raise AnointedSsoError("config", "now must be callable")
-
-        self._cookie_options: Dict[str, Any] = {
-            "path": cookie_path,
-            "max_age": self._flow_ttl,
-            "http_only": True,
-            "secure": True if self._static_redirect is None else self._static_redirect[1].scheme == "https",
-            "same_site": "Lax",
-            "domain": cookie_domain,
-        }
-        try:
-            serialize_cookie(cookie_name, "", self._cookie_options)
-        except ValueError as err:
-            raise AnointedSsoError("config", f"cookie_name {cookie_name} is not a valid cookie name") from err
+        secure = True if self._static_redirect is None else self._static_redirect[1].scheme == "https"
+        self._cookie_options = _build_cookie_options(settings, self._flow_ttl, secure=secure)
 
         self._lock = threading.Lock()
         self._discovery: Optional[Tuple[Dict[str, Any], float]] = None
@@ -339,15 +493,6 @@ class AnointedClient:
         self._jwks_forced_at: Optional[float] = None
 
     # ---- internals -------------------------------------------------------------------------------
-
-    @staticmethod
-    def _check_redirect_uri(value: Any, allowed: Optional[frozenset], code: str) -> Tuple[str, Any]:
-        if not isinstance(value, str) or value.strip() == "":
-            raise AnointedSsoError(code, "redirect_uri must be a non-empty string")
-        uri, parts = _parse_secure_url(value, "redirect_uri", code)
-        if allowed is not None and uri not in allowed:
-            raise AnointedSsoError(code, f"redirect_uri {uri} is not in allowed_redirect_uris")
-        return uri, parts
 
     def _request_json(
         self,
@@ -489,13 +634,13 @@ class AnointedClient:
 
     def _resolve_redirect(self, redirect_uri: Optional[str], request: Any) -> Tuple[str, Any]:
         if redirect_uri is not None:
-            return self._check_redirect_uri(redirect_uri, self._allowed_redirect_uris, "redirect_uri_rejected")
+            return _check_redirect_uri(redirect_uri, self._allowed_redirect_uris, "redirect_uri_rejected")
         if self._redirect_resolver is not None:
             try:
                 value = self._redirect_resolver(request)
             except Exception as err:  # noqa: BLE001 - any resolver failure is a rejection
                 raise AnointedSsoError("redirect_uri_rejected", "the redirect_uri function raised") from err
-            return self._check_redirect_uri(value, self._allowed_redirect_uris, "redirect_uri_rejected")
+            return _check_redirect_uri(value, self._allowed_redirect_uris, "redirect_uri_rejected")
         assert self._static_redirect is not None
         return self._static_redirect
 
@@ -505,20 +650,14 @@ class AnointedClient:
 
     def decode_flow_cookie(self, value: Any) -> Optional[Dict[str, Any]]:
         """Decode the flow cookie value; None when absent or malformed."""
-        if not isinstance(value, str) or value == "":
+        body = _flow_cookie_body(value)
+        if body is None:
             return None
-        try:
-            body = b64url_to_json(value)
-        except (ValueError, UnicodeDecodeError):
+        fields = _flow_cookie_fields(body)
+        if fields is None:
             return None
-        if not is_object(body):
-            return None
-        s, n, v, t = body.get("s"), body.get("n"), body.get("v"), body.get("t")
-        if not (isinstance(s, str) and isinstance(n, str) and isinstance(v, str)):
-            return None
-        if isinstance(t, bool) or not isinstance(t, (int, float)) or s == "" or n == "" or v == "":
-            return None
-        return {"state": s, "nonce": n, "verifier": v, "created_at": t, "return_to": self.validate_return_to(body.get("r"))}
+        state, nonce, verifier, created_at = fields
+        return {"state": state, "nonce": nonce, "verifier": verifier, "created_at": created_at, "return_to": self.validate_return_to(body.get("r"))}
 
     # ---- public flow -----------------------------------------------------------------------------
 
@@ -598,32 +737,12 @@ class AnointedClient:
         :param query: The callback query as a mapping (``str -> str``) or ``(k, v)`` pairs, instead of ``url``.
         """
         uri, _ = self._resolve_redirect(redirect_uri, request)
-        if isinstance(url, str):
-            params: Dict[str, str] = dict(parse_qsl(urlsplit(urljoin(uri, url)).query, keep_blank_values=True))
-        elif query is not None:
-            items = query.items() if hasattr(query, "items") else query
-            params = {k: v for k, v in items if isinstance(k, str) and isinstance(v, str)}
-        else:
-            raise AnointedSsoError("config", "handle_callback needs url or query")
-
+        params = _callback_params(uri, url, query)
         flow = self.decode_flow_cookie(cookie_value)
         if flow is None:
             raise AnointedSsoError("flow_missing", "the sign-in flow cookie is missing or malformed")
-        if not timing_safe_equal(params.get("state"), flow["state"]):
-            raise AnointedSsoError("state_mismatch", "state does not match the flow cookie")
-        if self._clock() - flow["created_at"] > self._flow_ttl:
-            raise AnointedSsoError("flow_expired", "the sign-in flow expired")
-        iss = params.get("iss")
-        if iss is not None and iss != self.issuer:
-            raise AnointedSsoError("issuer_mismatch", f"callback iss {iss} does not match {self.issuer}")
-        error = params.get("error")
-        if error is not None:
-            description = params.get("error_description")
-            message = error if description is None else f"{error}: {description}"
-            raise AnointedSsoError("access_denied" if error == "access_denied" else "provider_error", message, oauth_error=error)
-        code = params.get("code")
-        if code is None or code == "":
-            raise AnointedSsoError("missing_code", "the callback has no code")
+        _require_flow_state(params, flow, issuer=self.issuer, now=self._clock(), flow_ttl=self._flow_ttl)
+        code = _require_callback_code(params)
 
         doc = self.discover()
         raw = self._post_form(
@@ -631,10 +750,14 @@ class AnointedClient:
             {"grant_type": "authorization_code", "code": code, "redirect_uri": uri, "code_verifier": flow["verifier"]},
             "token_exchange",
         )
+        claims = self._exchange_claims(raw, flow["nonce"])
+        return SignInResult(self._user_from_claims(claims), claims, self._normalize_tokens(raw), flow["return_to"])
+
+    def _exchange_claims(self, raw: Any, nonce: Optional[str]) -> Dict[str, Any]:
+        """The verified ID token claims from a token endpoint response."""
         if not is_object(raw) or not isinstance(raw.get("id_token"), str):
             raise AnointedSsoError("token_exchange", "the token response has no id_token")
-        claims = self._validate_id_token(raw["id_token"], flow["nonce"])
-        return SignInResult(self._user_from_claims(claims), claims, self._normalize_tokens(raw), flow["return_to"])
+        return self._validate_id_token(raw["id_token"], nonce)
 
     def refresh(self, refresh_token: str, *, expected_sub: Optional[str] = None) -> Tuple[AnointedTokens, Optional[Dict[str, Any]]]:
         """Refresh tokens (needs ``offline_access``). Each refresh returns a NEW refresh token.
@@ -691,23 +814,8 @@ class AnointedClient:
             raise AnointedSsoError("config", "client_secret is required to take a new user's password (server only)")
         url = f"{self.issuer.rstrip('/')}/api/oauth/partner-password"
         body = json.dumps({"clientId": self.client_id, "clientSecret": self._client_secret, "subject": sub}).encode("utf-8")
-        try:
-            response = self._http("POST", url, {"content-type": "application/json", "accept": "application/json"}, body, self._http_timeout)
-        except OSError as err:
-            raise AnointedSsoError("http", f"{url} request failed: {err}") from err
-        if response.status == 404:
-            return None
-        if not response.ok:
-            raise AnointedSsoError("http", f"{url} -> {response.status}", status=response.status)
-        try:
-            envelope = json.loads(response.body)
-        except ValueError as err:
-            raise AnointedSsoError("http", f"{url} returned invalid JSON") from err
-        data = envelope.get("Data") if is_object(envelope) else None
-        password = data.get("Password") if is_object(data) else None
-        if not isinstance(password, str) or password == "":
-            raise AnointedSsoError("http", f"{url} response has no password")
-        return password
+        response = _post_partner_password(self._http, url, body, self._http_timeout)
+        return None if response is None else _password_from_envelope(response, url)
 
     def build_logout_url(
         self,

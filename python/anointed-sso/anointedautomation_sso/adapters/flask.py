@@ -16,6 +16,7 @@ from ..backchannel import LOGOUT_TOKEN_FIELD, process_backchannel_logout
 from ..client import AnointedClient, LogoutToken, SignInResult
 from ..errors import AnointedSsoError
 from ..replay import InMemoryLogoutReplayStore, LogoutReplayStore
+from ._cookie import set_flow_cookie
 
 _log = logging.getLogger("anointedautomation_sso")
 
@@ -45,16 +46,7 @@ def create_blueprint(
     bp = Blueprint(name, __name__)
 
     def apply_cookie(response: Any, value: str, options: dict) -> Any:
-        response.set_cookie(
-            client.cookie_name,
-            value,
-            max_age=int(options["max_age"]),
-            path=options["path"],
-            domain=options["domain"],
-            secure=options["secure"],
-            httponly=options["http_only"],
-            samesite=options["same_site"],
-        )
+        set_flow_cookie(response, client.cookie_name, value, options)
         return response
 
     @bp.get("/start")

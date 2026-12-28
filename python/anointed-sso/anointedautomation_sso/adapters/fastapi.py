@@ -23,6 +23,7 @@ from ..backchannel import LOGOUT_TOKEN_FIELD, process_backchannel_logout
 from ..client import AnointedClient, LogoutToken, SignInResult
 from ..errors import AnointedSsoError
 from ..replay import InMemoryLogoutReplayStore, LogoutReplayStore
+from ._cookie import set_flow_cookie
 
 _log = logging.getLogger("anointedautomation_sso")
 
@@ -71,16 +72,7 @@ def create_routes(
     store = InMemoryLogoutReplayStore() if replay_store is None else replay_store
 
     def apply_cookie(response: Response, value: str, options: dict) -> Response:
-        response.set_cookie(
-            client.cookie_name,
-            value,
-            max_age=int(options["max_age"]),
-            path=options["path"],
-            domain=options["domain"],
-            secure=options["secure"],
-            httponly=options["http_only"],
-            samesite=options["same_site"].lower(),
-        )
+        set_flow_cookie(response, client.cookie_name, value, options, samesite=options["same_site"].lower())
         response.headers["Cache-Control"] = "no-store"
         return response
 

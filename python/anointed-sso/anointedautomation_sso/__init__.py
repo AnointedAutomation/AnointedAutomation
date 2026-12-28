@@ -17,6 +17,7 @@ from .client import (
     AnointedTokens,
     AnointedUser,
     AuthorizeRequest,
+    ClientOptions,
     LogoutToken,
     SignInResult,
     safe_return_to,
@@ -27,7 +28,7 @@ from .replay import InMemoryLogoutReplayStore, LogoutReplayStore
 from .return_to import create_return_to_validator
 from .session_status import SessionCheck, SessionOutcome, SessionStatusClient, SessionTimingOptions
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 
 def require_env(name: str) -> str:
@@ -48,6 +49,7 @@ __all__ = [
     "AnointedTokens",
     "AnointedUser",
     "AuthorizeRequest",
+    "ClientOptions",
     "HttpResponse",
     "HttpTransport",
     "InMemoryLogoutReplayStore",

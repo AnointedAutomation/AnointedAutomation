@@ -3032,7 +3032,7 @@
   "pythonPackages": [
     {
       "id": "anointedautomation-sso",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "runtime": "Python 3.10+ (server only)",
       "published": true,
       "description": "Server-side OpenID Connect kit (code + PKCE) for Python with Django, FastAPI/Starlette and Flask adapters, back-channel logout and a session status client.",
@@ -3040,12 +3040,14 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/python/anointed-sso/README.md",
       "keyExports": [
         "AnointedClient",
+        "ClientOptions",
         "SessionStatusClient",
         "SessionTimingOptions",
         "process_backchannel_logout",
         "safe_return_to",
         "require_env"
       ],
+      "constructor": "AnointedClient(issuer=, client_id=, redirect_uri=, client_secret=, options=ClientOptions(...)); every other setting (scope, cookie, return-to allowlists, timings, transport, clock) lives in ClientOptions.",
       "registry": "PyPI",
       "install": "pip install anointedautomation-sso"
     }
