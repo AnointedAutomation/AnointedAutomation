@@ -18,9 +18,6 @@ namespace AnointedAutomation.ETL
         /// <summary>The encoding used to open streams. Default UTF-8 without BOM.</summary>
         public Encoding Encoding { get; set; } = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
-        /// <summary>True to leave the caller's stream open after reading or writing.</summary>
-        public bool LeaveOpen { get; set; }
-
         /// <summary>True to reject rows whose cell count does not match the header column count. Default true.</summary>
         public bool StrictRowWidth { get; set; } = true;
 
@@ -36,8 +33,5 @@ namespace AnointedAutomation.ETL
         /// <summary>True to prefix fields that start with a formula character (<c>=</c>, <c>+</c>, <c>-</c>, <c>@</c>) with an apostrophe
         /// so spreadsheets do not evaluate them. Opt-in only: machine-import data is never silently altered. Default false.</summary>
         public bool SpreadsheetSafe { get; set; }
-
-        /// <summary>The culture used for any culture-sensitive parsing. Default invariant.</summary>
-        public CultureInfo Culture { get; set; } = CultureInfo.InvariantCulture;
     }
 }

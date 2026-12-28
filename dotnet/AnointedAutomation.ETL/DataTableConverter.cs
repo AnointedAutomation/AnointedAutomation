@@ -39,7 +39,7 @@ namespace AnointedAutomation.ETL
         public static DataTable ConvertCSVtoDataTable(Stream csvStream, char delimiter)
         {
             ArgumentNullException.ThrowIfNull(csvStream);
-            using StreamReader streamReader = new StreamReader(csvStream);
+            using StreamReader streamReader = new StreamReader(csvStream, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: false);
             return ReadDataTable(streamReader, delimiter);
         }
 
@@ -220,7 +220,7 @@ namespace AnointedAutomation.ETL
         {
             CsvOptions options = new CsvOptions { Delimiter = delimiter };
             DataTable dataTable = new DataTable();
-            IEnumerator<CsvRecord> enumerator = CsvRecordReader.Read(reader, options).GetEnumerator();
+            using IEnumerator<CsvRecord> enumerator = CsvRecordReader.Read(reader, options).GetEnumerator();
             if (!enumerator.MoveNext())
             {
                 return dataTable;

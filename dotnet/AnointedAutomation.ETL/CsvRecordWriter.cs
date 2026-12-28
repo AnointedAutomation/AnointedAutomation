@@ -27,11 +27,9 @@ namespace AnointedAutomation.ETL
             {
                 resolved = new CsvOptions();
             }
-            bool first = true;
             foreach (CsvRecord record in records)
             {
-                WriteRecord(writer, record, resolved, first);
-                first = false;
+                WriteRecord(writer, record, resolved);
             }
         }
 
@@ -70,11 +68,9 @@ namespace AnointedAutomation.ETL
             {
                 resolved = new CsvOptions();
             }
-            bool first = true;
             await foreach (CsvRecord record in records.WithCancellation(cancellationToken).ConfigureAwait(false))
             {
-                WriteRecord(writer, record, resolved, first);
-                first = false;
+                WriteRecord(writer, record, resolved);
             }
         }
 
@@ -103,8 +99,10 @@ namespace AnointedAutomation.ETL
             string tempPath = Path.Combine(directory, ".etl-tmp-" + Guid.NewGuid().ToString("N") + ".csv");
             try
             {
-                using StreamWriter writer = new StreamWriter(tempPath, append: false, resolved.Encoding);
-                Write(writer, records, resolved);
+                using (StreamWriter writer = new StreamWriter(tempPath, append: false, resolved.Encoding))
+                {
+                    Write(writer, records, resolved);
+                }
                 File.Move(tempPath, destinationPath, overwrite: true);
             }
             finally
@@ -116,12 +114,8 @@ namespace AnointedAutomation.ETL
             }
         }
 
-        private static void WriteRecord(TextWriter writer, CsvRecord record, CsvOptions options, bool first)
+        private static void WriteRecord(TextWriter writer, CsvRecord record, CsvOptions options)
         {
-            if (!first)
-            {
-                writer.Write(options.LineEnding);
-            }
             for (int cellIndex = 0; cellIndex < record.Cells.Count; cellIndex++)
             {
                 string value = record.Cells[cellIndex];

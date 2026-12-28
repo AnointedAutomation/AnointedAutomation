@@ -76,43 +76,46 @@ namespace AnointedAutomation.ETL
                     break;
                 }
                 CsvRecord? record = scan.Accept((char)read);
-                if (record is CsvRecord emitted)
+                if (record != null)
                 {
-                    yield return emitted;
+                    yield return record;
                 }
             }
 
             CsvRecord? final = scan.Finish();
-            if (final is CsvRecord emittedFinal)
+            if (final != null)
             {
-                yield return emittedFinal;
+                yield return final;
             }
         }
 
         private static async IAsyncEnumerable<CsvRecord> ReadAsyncIterator(TextReader reader, [EnumeratorCancellation] CancellationToken cancellationToken, CsvOptions options)
         {
             CsvScan scan = new CsvScan(options);
-            char[] buffer = new char[1];
+            char[] buffer = new char[4096];
 
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                int read = await reader.ReadAsync(buffer, 0, 1).ConfigureAwait(false);
+                int read = await reader.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false);
                 if (read <= 0)
                 {
                     break;
                 }
-                CsvRecord? record = scan.Accept(buffer[0]);
-                if (record is CsvRecord emitted)
+                for (int index = 0; index < read; index++)
                 {
-                    yield return emitted;
+                    CsvRecord? record = scan.Accept(buffer[index]);
+                    if (record != null)
+                    {
+                        yield return record;
+                    }
                 }
             }
 
             CsvRecord? final = scan.Finish();
-            if (final is CsvRecord emittedFinal)
+            if (final != null)
             {
-                yield return emittedFinal;
+                yield return final;
             }
         }
 
@@ -209,7 +212,7 @@ namespace AnointedAutomation.ETL
 
                 if (current == _options.Delimiter)
                 {
-                    _cells.Add(_field.ToString());
+                    _cells.Add(GetFieldValue());
                     _field.Clear();
                     _state = FieldStart;
                     return null;
@@ -232,7 +235,7 @@ namespace AnointedAutomation.ETL
             {
                 if (current == _options.Delimiter)
                 {
-                    _cells.Add(_field.ToString());
+                    _cells.Add(GetFieldValue());
                     _field.Clear();
                     _state = FieldStart;
                     return null;
@@ -276,7 +279,7 @@ namespace AnointedAutomation.ETL
                     return null;
                 }
 
-                _cells.Add(_field.ToString());
+                _cells.Add(GetFieldValue());
                 _field.Clear();
                 ValidateRowWidth();
                 CsvRecord record = new CsvRecord(_currentLogicalRow, _recordStartLine, _cells);
@@ -287,7 +290,7 @@ namespace AnointedAutomation.ETL
 
             private CsvRecord EndRecord()
             {
-                _cells.Add(_field.ToString());
+                _cells.Add(GetFieldValue());
                 _field.Clear();
                 ValidateRowWidth();
                 CsvRecord record = new CsvRecord(_currentLogicalRow, _recordStartLine, _cells);
@@ -299,11 +302,25 @@ namespace AnointedAutomation.ETL
                 return record;
             }
 
+            private string GetFieldValue()
+            {
+                string value = _field.ToString();
+                if (_options.TrimValues)
+                {
+                    return value.Trim();
+                }
+                return value;
+            }
+
             private void ValidateRowWidth()
             {
-                if (_options.ExpectedCellCount is int expected && _cells.Count != expected)
+                if (!_options.StrictRowWidth)
                 {
-                    throw new CsvException(_currentLogicalRow, _recordStartLine, "Row has " + _cells.Count + " cells but the header declares " + expected + ".");
+                    return;
+                }
+                if (_options.ExpectedCellCount.HasValue && _cells.Count != _options.ExpectedCellCount.Value)
+                {
+                    throw new CsvException(_currentLogicalRow, _recordStartLine, "Row has " + _cells.Count + " cells but the header declares " + _options.ExpectedCellCount.Value + ".");
                 }
             }
         }

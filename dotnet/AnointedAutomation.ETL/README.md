@@ -13,6 +13,27 @@ dotnet add package AnointedAutomation.ETL
 - Target framework: `net10.0`
 - Dependencies: `AnointedAutomation.DataMapper`, `AnointedAutomation.DataQuality`, `AnointedAutomation.Matching`, `AnointedAutomation.GraphTheory`
 
+## CSV / DataTable / IDataReader utilities
+
+These utilities were moved from `AnointedAutomation.Optimization` into ETL. Existing `AnointedAutomation.Optimization` names remain as thin forwarding wrappers for compatibility.
+
+```csharp
+// CSV -> DataTable (explicit string schema; header names preserved)
+DataTable table = DataTableConverter.ConvertCSVtoDataTable("input.csv", ',');
+
+// IDataReader -> CSV (streamed; no full table materialized)
+using IDataReader reader = command.ExecuteReader();
+DataReaderConverter.CreateCsvFromDataReader(reader, "output.csv", ',');
+
+// Streaming CSV read/write
+using StreamReader sr = new StreamReader("input.csv");
+foreach (CsvRecord record in CsvRecordReader.Read(sr, new CsvOptions { Delimiter = ',' }))
+{
+    // record.Cells in header order
+}
+CsvRecordWriter.PublishNewFile("output.csv", CsvRecordReader.Read(sr, new CsvOptions()));
+```
+
 ## What is inside
 
 | Type | Purpose |
@@ -81,6 +102,12 @@ SchemaSample sample = await SchemaSampler.SampleAsync(sourceAdapter, source, "or
 - Order comes from `AnointedAutomation.GraphTheory` over the target references, so parents are listed before children and the order is deterministic.
 - Check constraints, a provider without readback and explicit converters are reported in `UnsupportedDimensions`; they are surfaced, never ignored.
 - An approval is valid only while the plan hash and both profile fingerprints match the approved digests. A changed target schema invalidates it.
+
+## Behavior notes
+
+- CSV reading is strict: empty or duplicate headers and rows whose cell count differs from the header throw `CsvException`. Cell values are preserved exactly (no trimming, no header rewriting). Quoted fields, CR/LF/CRLF, BOM, Unicode and leading zeros round-trip.
+- Type conversion in `DataTableConverter` / `DataReaderConverter` mapping logs conversion failures and sets the property to null/default, matching the legacy Optimization behavior.
+- `ChunkDataReader` and `JsonFlattener` remain available under `AnointedAutomation.Optimization` as forwarding wrappers for compatibility.
 
 ## Safety and limits
 
