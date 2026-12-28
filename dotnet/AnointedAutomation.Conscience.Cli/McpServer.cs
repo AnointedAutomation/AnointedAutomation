@@ -27,6 +27,8 @@ namespace AnointedAutomation.Conscience.Cli
     {
         private const string MethodField = "method";
 
+        private const string RequestIdField = "requestId";
+
         private const string ToolName = "conscience_check";
 
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
@@ -276,6 +278,9 @@ namespace AnointedAutomation.Conscience.Cli
 
         private static async Task ProcessLineAsync(string line, TextWriter stdout, ConscienceEngine conscience)
         {
+            // Null until the request is parsed far enough to read them; the catches log what is known.
+            string? method = null;
+            string? requestId = null;
             try
             {
                 JsonElement request = JsonDocument.Parse(line).RootElement;
@@ -292,8 +297,9 @@ namespace AnointedAutomation.Conscience.Cli
                     return;
                 }
 
-                string method = methodName;
+                method = methodName;
                 JsonElement? id = request.TryGetProperty("id", out JsonElement idElement) ? idElement : (JsonElement?)null;
+                requestId = id.HasValue ? id.Value.GetRawText() : null;
                 JsonElement? @params = request.TryGetProperty("params", out JsonElement paramsElement) ? paramsElement : (JsonElement?)null;
 
                 await DispatchAsync(method, id, @params, stdout, conscience).ConfigureAwait(false);
@@ -305,27 +311,27 @@ namespace AnointedAutomation.Conscience.Cli
             }
             catch (InvalidOperationException ex)
             {
-                LogMessage.Error("McpServer: a JSON-RPC request failed (InvalidOperationException).", ex, (MethodField, "mcp"));
+                LogMessage.Error("McpServer: a JSON-RPC request failed (InvalidOperationException).", ex, (MethodField, method), (RequestIdField, requestId));
                 WriteInternalErrorResponse(stdout, null);
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Error("McpServer: a JSON-RPC request failed (ArgumentException).", ex, (MethodField, "mcp"));
+                LogMessage.Error("McpServer: a JSON-RPC request failed (ArgumentException).", ex, (MethodField, method), (RequestIdField, requestId));
                 WriteInternalErrorResponse(stdout, null);
             }
             catch (TimeoutException ex)
             {
-                LogMessage.Error("McpServer: a JSON-RPC request failed (TimeoutException).", ex, (MethodField, "mcp"));
+                LogMessage.Error("McpServer: a JSON-RPC request failed (TimeoutException).", ex, (MethodField, method), (RequestIdField, requestId));
                 WriteInternalErrorResponse(stdout, null);
             }
             catch (HttpRequestException ex)
             {
-                LogMessage.Error("McpServer: a JSON-RPC request failed (HttpRequestException).", ex, (MethodField, "mcp"));
+                LogMessage.Error("McpServer: a JSON-RPC request failed (HttpRequestException).", ex, (MethodField, method), (RequestIdField, requestId));
                 WriteInternalErrorResponse(stdout, null);
             }
             catch (TaskCanceledException ex)
             {
-                LogMessage.Error("McpServer: a JSON-RPC request failed (TaskCanceledException).", ex, (MethodField, "mcp"));
+                LogMessage.Error("McpServer: a JSON-RPC request failed (TaskCanceledException).", ex, (MethodField, method), (RequestIdField, requestId));
                 WriteInternalErrorResponse(stdout, null);
             }
         }

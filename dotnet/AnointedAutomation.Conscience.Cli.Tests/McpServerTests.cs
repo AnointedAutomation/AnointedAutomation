@@ -18,7 +18,7 @@ namespace AnointedAutomation.Conscience.Cli.Tests
     /// </summary>
     public sealed class McpServerTests
     {
-        /// <summary>Proves a request failure outside tools/call answers -32603 and is logged exactly once, in the catch.</summary>
+        /// <summary>Proves a request failure outside tools/call answers -32603 and is logged exactly once, in the catch, with its method and request id.</summary>
         [Fact]
         public async Task Request_TransportFailure_LogsOnce()
         {
@@ -33,6 +33,9 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             LogMessage log = Assert.Single(logs);
             Assert.Equal(MessageType.Error, log.messageType);
             Assert.StartsWith("McpServer: a JSON-RPC request failed", log.Message, StringComparison.Ordinal);
+            Assert.NotNull(log.StructuredProperties);
+            Assert.Equal("tools/call", log.StructuredProperties!["method"]);
+            Assert.Equal("1", log.StructuredProperties["requestId"]);
         }
 
         /// <summary>Proves the allow case for the MCP interface: a benign action returns Allow result text.</summary>
