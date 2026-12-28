@@ -9,9 +9,18 @@ using Xunit;
 namespace AnointedAutomation.A11yAudit.Tests
 {
     /// <summary>
+    /// Runs the HTML parser tests alone so the timing test is not skewed by parallel work.
+    /// </summary>
+    [CollectionDefinition("HtmlParser", DisableParallelization = true)]
+    public sealed class HtmlParserCollection
+    {
+    }
+
+    /// <summary>
     /// Covers #849: the dependency-free HTML parser. Every test proves one rule of the supported subset the package
     /// README lists, so a rule issue can rely on the tree it reads.
     /// </summary>
+    [Collection("HtmlParser")]
     public class HtmlParserTests
     {
 
@@ -92,21 +101,23 @@ namespace AnointedAutomation.A11yAudit.Tests
         }
 
         /// <summary>
-        /// Proves parse time grows linearly with the number of top-level elements rather than quadratically: doubling
-        /// 16,000 top-level divs to 32,000 (about one megabyte) stays near twice the time. Both sizes are timed in the
-        /// same run and the best of several runs is taken, so a busy machine does not fail the test.
+        /// Proves parse time grows linearly with the number of top-level elements rather than quadratically: quadrupling
+        /// 8,000 top-level divs to 32,000 stays near four times the time, while the old per-item removal grew near sixteen
+        /// times. Both sizes are timed in the same run, each sample parses the page several times to reduce timer noise,
+        /// and the best of several runs is taken, so a busy machine does not fail the test.
         /// </summary>
         [Fact]
         public void Parse_OneMegabyteInput_TimeGrowsLinearly()
         {
-            const int smallCount = 16000;
+            const int smallCount = 8000;
             const int largeCount = 32000;
-            const int runs = 4;
+            const int runs = 5;
+            const int iterations = 3;
             string small = TopLevelDivs(smallCount);
             string large = TopLevelDivs(largeCount);
 
-            HtmlDocument.Parse(small);
-            HtmlDocument.Parse(large);
+            TimeParse(small, iterations);
+            TimeParse(large, iterations);
 
             long bestSmallTicks = long.MaxValue;
             long bestLargeTicks = long.MaxValue;
@@ -114,22 +125,22 @@ namespace AnointedAutomation.A11yAudit.Tests
             {
                 if (i % 2 == 0)
                 {
-                    bestSmallTicks = Math.Min(bestSmallTicks, TimeParse(small));
-                    bestLargeTicks = Math.Min(bestLargeTicks, TimeParse(large));
+                    bestSmallTicks = Math.Min(bestSmallTicks, TimeParse(small, iterations));
+                    bestLargeTicks = Math.Min(bestLargeTicks, TimeParse(large, iterations));
                 }
                 else
                 {
-                    bestLargeTicks = Math.Min(bestLargeTicks, TimeParse(large));
-                    bestSmallTicks = Math.Min(bestSmallTicks, TimeParse(small));
+                    bestLargeTicks = Math.Min(bestLargeTicks, TimeParse(large, iterations));
+                    bestSmallTicks = Math.Min(bestSmallTicks, TimeParse(small, iterations));
                 }
             }
 
             Assert.True(bestSmallTicks > 0, "The small page parsed too fast to time.");
             double ratio = (double)bestLargeTicks / bestSmallTicks;
             Assert.True(
-                ratio < 3.0,
-                "Doubling the top-level elements took " + ratio.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-                    + " times as long; expected linear growth near 2.");
+                ratio < 8.0,
+                "Quadrupling the top-level elements took " + ratio.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    + " times as long; expected linear growth near 4.");
         }
 
         /// <summary>Proves script content and comments are skipped: the script keeps no children and neither reaches the page text.</summary>
@@ -198,15 +209,20 @@ namespace AnointedAutomation.A11yAudit.Tests
             throw new InvalidOperationException("The page has no " + tagName + " element.");
         }
 
-        /// <summary>Parses a page once and returns the elapsed stopwatch ticks.</summary>
+        /// <summary>Parses a page several times and returns the elapsed stopwatch ticks.</summary>
         /// <param name="html">The HTML source.</param>
+        /// <param name="iterations">The number of parses to time together.</param>
         /// <returns>The elapsed ticks.</returns>
-        private static long TimeParse(string html)
+        private static long TimeParse(string html, int iterations)
         {
             Stopwatch watch = Stopwatch.StartNew();
-            HtmlDocument document = HtmlDocument.Parse(html);
+            for (int i = 0; i < iterations; i++)
+            {
+                HtmlDocument document = HtmlDocument.Parse(html);
+                Assert.NotNull(document.Root);
+            }
+
             watch.Stop();
-            Assert.NotNull(document.Root);
             return watch.ElapsedTicks;
         }
 
