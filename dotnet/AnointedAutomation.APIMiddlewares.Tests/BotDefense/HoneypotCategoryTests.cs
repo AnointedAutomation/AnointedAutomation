@@ -6,7 +6,6 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware.BotDefense;
-using AnointedAutomation.APIMiddleware.Security;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -23,6 +22,15 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
             options.HoneypotPaths.Enabled = true;
             options.HoneypotPaths.Exclude.Add("no-slash");
+            Assert.Throws<ArgumentException>(() => options.Validate());
+        }
+
+        [Fact]
+        public void BadPaths_IsRejectedAtValidation()
+        {
+            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.Paths.Add("no-slash");
             Assert.Throws<ArgumentException>(() => options.Validate());
         }
 
@@ -137,30 +145,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         }
 
         [Fact]
-        public void Validate_AcceptsLeadingSlashPathsAndExclusions()
+        public void ValidHoneypotPathsAndExclusions_AreAcceptedByValidation()
         {
             BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
             options.HoneypotPaths.Enabled = true;
-            options.HoneypotPaths.Paths.Add("/custom-trap");
+            options.HoneypotPaths.Paths.Add("/extra-trap");
             options.HoneypotPaths.Exclude.Add("/.well-known");
             options.Validate();
-        }
-
-        [Fact]
-        public void Validate_AcceptsValidOptions()
-        {
-            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
-            options.HoneypotPaths.Enabled = true;
-            options.Validate();
-        }
-
-        [Fact]
-        public void Validate_RejectsPathWithoutLeadingSlash()
-        {
-            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
-            options.HoneypotPaths.Enabled = true;
-            options.HoneypotPaths.Paths.Add("no-slash");
-            Assert.Throws<ArgumentException>(() => options.Validate());
         }
 
         [Fact]

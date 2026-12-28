@@ -81,17 +81,19 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             ArgumentNullException.ThrowIfNull(signatureBase);
             ArgumentNullException.ThrowIfNull(signature);
             string normalized = Normalize(algorithm);
-            switch (normalized)
+            if (string.Equals(normalized, "es256", StringComparison.Ordinal))
             {
-                case "es256":
-                    return VerifyEcdsa(key, "P-256", HashAlgorithmName.SHA256, signatureBase, signature);
-                case "es384":
-                    return VerifyEcdsa(key, "P-384", HashAlgorithmName.SHA384, signatureBase, signature);
-                case "es512":
-                    return VerifyEcdsa(key, "P-521", HashAlgorithmName.SHA512, signatureBase, signature);
-                default:
-                    return VerifyRsaAlgorithm(normalized, key, signatureBase, signature);
+                return VerifyEcdsa(key, "P-256", HashAlgorithmName.SHA256, signatureBase, signature);
             }
+            if (string.Equals(normalized, "es384", StringComparison.Ordinal))
+            {
+                return VerifyEcdsa(key, "P-384", HashAlgorithmName.SHA384, signatureBase, signature);
+            }
+            if (string.Equals(normalized, "es512", StringComparison.Ordinal))
+            {
+                return VerifyEcdsa(key, "P-521", HashAlgorithmName.SHA512, signatureBase, signature);
+            }
+            return VerifyRsaAlgorithm(normalized, key, signatureBase, signature);
         }
 
         private static ECCurve CurveFor(string curve)
@@ -115,15 +117,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         private static HashAlgorithmName HashFor(string normalized)
         {
-            // Return the hash algorithm for an RSA signature algorithm name
-            // (rs256/rs384/rs512 and ps256/ps384/ps512 map to SHA256/SHA384/SHA512).
-            string bits = normalized.Substring(2);
-            return bits switch
+            switch (normalized.Substring(2))
             {
-                "384" => HashAlgorithmName.SHA384,
-                "512" => HashAlgorithmName.SHA512,
-                _ => HashAlgorithmName.SHA256
-            };
+                case "384":
+                    return HashAlgorithmName.SHA384;
+                case "512":
+                    return HashAlgorithmName.SHA512;
+                default:
+                    return HashAlgorithmName.SHA256;
+            }
         }
 
         private static WebBotAuthSignatureCheck VerifyEcdsa(WebBotAuthKey key, string curve, HashAlgorithmName hash, byte[] signatureBase, byte[] signature)

@@ -93,18 +93,29 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private sealed class Rule
         {
-            private readonly List<string> _namePrefixes = new List<string>();
-            private readonly HashSet<string> _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            private readonly List<string> _namePrefixes;
+            private readonly HashSet<string> _names;
             private readonly PathExemptions _paths;
 
             public Rule(HoneypotCategory category, IEnumerable<string>? paths, IEnumerable<string>? names)
             {
                 Category = category;
                 _paths = new PathExemptions(paths);
+                _namePrefixes = new List<string>();
+                _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 if (names != null)
                 {
-                    _namePrefixes = names.Where(name => name.EndsWith("*", StringComparison.Ordinal)).Select(name => name.Substring(0, name.Length - 1)).ToList();
-                    _names = names.Where(name => !name.EndsWith("*", StringComparison.Ordinal)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    foreach (string name in names)
+                    {
+                        if (name.EndsWith("*", StringComparison.Ordinal))
+                        {
+                            _namePrefixes.Add(name.Substring(0, name.Length - 1));
+                        }
+                        else
+                        {
+                            _names.Add(name);
+                        }
+                    }
                 }
             }
 
