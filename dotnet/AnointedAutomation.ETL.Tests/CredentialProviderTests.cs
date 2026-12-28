@@ -38,6 +38,26 @@ namespace AnointedAutomation.ETL.Tests
             }
         }
 
+        /// <summary>Proves a revoked inner secret stops resolving once the cache entry is invalidated.</summary>
+        [Fact]
+        public async Task CachingProvider_RevokeInner_AndInvalidate_StopsServingCachedSecret()
+        {
+            using (InMemoryCredentialProvider inner = new InMemoryCredentialProvider("source-keychain"))
+            using (CachingCredentialProvider caching = new CachingCredentialProvider(inner, TimeSpan.FromMinutes(5)))
+            {
+                CredentialRef read = new CredentialRef("source-keychain", "read");
+                inner.AddSecret("read", "first-secret");
+                Assert.Equal("first-secret", await caching.ResolveAsync(read, CancellationToken.None));
+
+                inner.RevokeSecret("read");
+                caching.Invalidate(read);
+                await Assert.ThrowsAsync<InvalidOperationException>(async () => await caching.ResolveAsync(read, CancellationToken.None));
+                (bool success, string? secret) result = await caching.TryResolveAsync(read, CancellationToken.None);
+                Assert.False(result.success);
+                Assert.Null(result.secret);
+            }
+        }
+
         /// <summary>Proves the caching provider validates arguments and cancels both resolve paths.</summary>
         [Fact]
         public async Task CachingProvider_RejectsBadArgumentsAndHonorsCancellation()

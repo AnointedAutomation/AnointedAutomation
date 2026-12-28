@@ -281,7 +281,7 @@ namespace AnointedAutomation.ETL
         /// <param name="requireSsl">When true, TLS is required.</param>
         /// <param name="allowInvalidCertificate">When true, certificate validation is skipped. Requires TLS.</param>
         /// <param name="timeProvider">The clock used for certificate validity checks.</param>
-        /// <param name="chainPolicy">Optional chain policy; null uses the system trust store with revocation checks off.</param>
+        /// <param name="chainPolicy">Optional chain policy; null uses the system trust store with online revocation checks.</param>
         /// <param name="allowedSubjectNames">Optional allowed subject name(s). The list is copied.</param>
         /// <exception cref="ArgumentNullException">Thrown when the clock or the subject name list is null.</exception>
         /// <exception cref="ArgumentException">Thrown when a subject name is empty or invalid.</exception>
@@ -405,7 +405,7 @@ namespace AnointedAutomation.ETL
                 }
                 else
                 {
-                    chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+                    chain.ChainPolicy.RevocationMode = X509RevocationMode.Online;
                 }
 
                 chain.ChainPolicy.VerificationTime = _timeProvider.GetUtcNow().UtcDateTime;
@@ -430,7 +430,8 @@ namespace AnointedAutomation.ETL
             X509SubjectAlternativeNameExtension? san = null;
             foreach (X509Extension extension in certificate.Extensions)
             {
-                if (extension is X509SubjectAlternativeNameExtension found)
+                X509SubjectAlternativeNameExtension? found = extension as X509SubjectAlternativeNameExtension;
+                if (found != null)
                 {
                     san = found;
                     break;

@@ -241,22 +241,30 @@ namespace AnointedAutomation.ETL
             {
                 secret = await provider.ResolveAsync(credential, cancellationToken).ConfigureAwait(false);
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
-                string message = "Could not resolve the " + role + " credential '" + credential.ProviderId + "/" + credential.Key + "': " + ConnectionStringRedactor.Redact(ex.Message);
-                LogMessage.Warning(message, ex, ("provider", credential.ProviderId), ("credential", credential.Key));
-                throw new CredentialProbeException(message, ex);
+                string message = "Could not resolve the " + role + " credential '" + credential.ProviderId + "/" + credential.Key + "': " + ex.GetType().Name + ": " + ConnectionStringRedactor.Redact(ex.Message);
+                LogMessage.Warning(message, ("provider", credential.ProviderId), ("credential", credential.Key), ("role", role), ("exceptionType", ex.GetType().Name));
+                throw new CredentialProbeException(message);
             }
 
             try
             {
                 return await _inspector.InspectAsync(profile, role, secret, cancellationToken).ConfigureAwait(false);
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
-                string message = ConnectionStringRedactor.Redact(ConnectionStringRedactor.RedactSecret(ex.Message, secret));
-                LogMessage.Warning(message, ex, ("provider", credential.ProviderId), ("credential", credential.Key), ("role", role));
-                throw new CredentialProbeException(message, ex);
+                string message = "Could not inspect the " + role + " credential '" + credential.ProviderId + "/" + credential.Key + "': " + ex.GetType().Name + ": " + ConnectionStringRedactor.Redact(ConnectionStringRedactor.RedactSecret(ex.Message, secret));
+                LogMessage.Warning(message, ("provider", credential.ProviderId), ("credential", credential.Key), ("role", role), ("exceptionType", ex.GetType().Name));
+                throw new CredentialProbeException(message);
             }
         }
     }

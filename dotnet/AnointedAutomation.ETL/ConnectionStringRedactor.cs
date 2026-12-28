@@ -183,10 +183,8 @@ namespace AnointedAutomation.ETL
             }
 
             int authorityStart = scheme + 3;
-            int authorityEnd = text.IndexOf('/', authorityStart);
-            int searchEnd = authorityEnd < 0 ? text.Length : authorityEnd;
-            int at = text.LastIndexOf('@', searchEnd - 1);
-            if (at < authorityStart || at >= searchEnd)
+            int at = text.LastIndexOf('@');
+            if (at < authorityStart)
             {
                 return text;
             }

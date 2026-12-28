@@ -354,8 +354,11 @@ namespace AnointedAutomation.ETL
 
     /// <summary>
     /// Caches resolved secrets for a bounded duration so a paused or long-running caller picks up
-    /// a rotated secret after the cache expires. The cache holds secrets in memory only and is
-    /// cleared on dispose. Cancellation is honored on every call.
+    /// a rotated secret after the cache expires. The cache does not observe a rotation or
+    /// revocation in the inner provider on its own: call <see cref="Invalidate"/> or
+    /// <see cref="InvalidateAll"/> right after a rotation or revocation so a revoked secret is no
+    /// longer served. The cache holds secrets in memory only and is cleared on dispose.
+    /// Cancellation is honored on every call.
     /// </summary>
     public sealed class CachingCredentialProvider : ICredentialProvider, IDisposable
     {
@@ -416,7 +419,7 @@ namespace AnointedAutomation.ETL
             }
         }
 
-        /// <summary>Removes one credential from the cache so the next resolution reads the current secret.</summary>
+        /// <summary>Removes one credential from the cache so the next resolution reads the current secret. Call this right after a rotation or revocation in the inner provider.</summary>
         /// <param name="credentialRef">The credential reference to invalidate.</param>
         /// <exception cref="ArgumentNullException">Thrown when the reference is null.</exception>
         public void Invalidate(CredentialRef credentialRef)

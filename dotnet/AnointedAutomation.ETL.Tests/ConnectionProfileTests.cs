@@ -133,6 +133,19 @@ namespace AnointedAutomation.ETL.Tests
             Assert.True(redacted.Contains("pg://user:*****@db.example.com:5432/app", StringComparison.Ordinal));
         }
 
+        /// <summary>Proves a URI password containing '/', '?' or '#' is masked while the host and path stay readable.</summary>
+        [Fact]
+        public void ConnectionStringRedactor_MasksUriPasswordWithPathAndQueryCharacters()
+        {
+            string[] passwords = new string[] { "pa/ssword", "pa?ssword", "pa#ssword" };
+            for (int i = 0; i < passwords.Length; i++)
+            {
+                string redacted = ConnectionStringRedactor.Redact("pg://user:" + passwords[i] + "@db.example.com:5432/app?ssl=false");
+                Assert.False(redacted.Contains(passwords[i], StringComparison.Ordinal), "The password must not leak.");
+                Assert.True(redacted.Contains("pg://user:*****@db.example.com:5432/app?ssl=false", StringComparison.Ordinal));
+            }
+        }
+
         /// <summary>Proves a key-value secret containing ';' is masked whether quoted or bare, up to the next known key.</summary>
         [Fact]
         public void ConnectionStringRedactor_MasksSecretsWithSemicolonsAndQuotes()

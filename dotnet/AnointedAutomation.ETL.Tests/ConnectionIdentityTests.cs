@@ -90,6 +90,26 @@ namespace AnointedAutomation.ETL.Tests
                 Assert.False(failure.Message.Contains("other", StringComparison.Ordinal));
                 Assert.False(failure.Message.Contains("s3cr3t", StringComparison.Ordinal));
                 Assert.True(failure.Message.Contains("*****", StringComparison.Ordinal));
+                Assert.Null(failure.InnerException);
+            }
+        }
+
+        /// <summary>Proves cancellation raised by the inspector propagates as OperationCanceledException, not CredentialProbeException.</summary>
+        [Fact]
+        public async Task Probe_CancellationDuringInspect_Propagates()
+        {
+            ConnectionProfile profile = CreateProfile();
+            using (InMemoryCredentialProvider source = new InMemoryCredentialProvider("source-keychain"))
+            using (InMemoryCredentialProvider destination = new InMemoryCredentialProvider("destination-keychain"))
+            {
+                source.AddSecret("read", "read-secret");
+                destination.AddSecret("write", "write-secret");
+                FakeInspector inspector = new FakeInspector((p, role, secret) =>
+                {
+                    throw new OperationCanceledException("The probe was cancelled.");
+                });
+                ConnectionIdentityProbe probe = new ConnectionIdentityProbe(source, destination, inspector);
+                await Assert.ThrowsAsync<OperationCanceledException>(async () => await probe.ProbeAsync(profile, CancellationToken.None));
             }
         }
 
