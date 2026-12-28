@@ -24,8 +24,8 @@ namespace AnointedAutomation.APIMiddleware.Objects
 
         private static ConcurrentDictionary<string, BanEntry> blacklistedIPs = NewMap();
 
-        /// <summary>The clock for ban expiry. Tests replace it; <see cref="ClearBlacklist"/> restores the system clock.</summary>
-        internal static TimeProvider Time { get; set; } = TimeProvider.System;
+        /// <summary>The clock used for ban expiry and the invalid-endpoint sliding window. Replace it to advance time in tests; <see cref="ClearBlacklist"/> restores the system clock.</summary>
+        public static TimeProvider Time { get; set; } = TimeProvider.System;
 
         // Event declaration for when a new IP is added
         /// <summary>
