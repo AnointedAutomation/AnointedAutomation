@@ -529,12 +529,14 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(2, report.SourceRecordCount);
             Assert.Equal(0, report.MatchedCount);
             Assert.Equal(0, report.MissingFromTargetCount);
+            Assert.Equal(2, report.UnverifiableCount);
+            Assert.False(report.KeySetsMatch);
             Assert.False(report.ContentMatches);
         }
 
-        /// <summary>Proves a source record without a source key counts as missing from the target.</summary>
+        /// <summary>Proves a source record without a source key is counted as a source problem, not target loss.</summary>
         [Fact]
-        public async Task VerifyKeySets_MissingSourceKey_CountsAsMissing()
+        public async Task VerifyKeySets_MissingSourceKey_CountsAsSourceProblemNotTargetLoss()
         {
             List<SourceRecord> rows = new List<SourceRecord>
             {
@@ -548,9 +550,11 @@ namespace AnointedAutomation.ETL.Tests
 
             Assert.Equal(1, report.SourceRecordCount);
             Assert.Equal(0, report.MatchedCount);
-            Assert.Equal(1, report.MissingFromTargetCount);
+            Assert.Equal(0, report.MissingFromTargetCount);
+            Assert.Equal(1, report.MissingSourceKeyCount);
             Assert.False(report.KeySetsMatch);
-            Assert.Contains("s1", report.MissingKeysSample);
+            Assert.DoesNotContain("s1", report.MissingKeysSample);
+            Assert.Contains("s1", report.MissingSourceKeysSample);
         }
 
         private static SourceRecord Row(string id)

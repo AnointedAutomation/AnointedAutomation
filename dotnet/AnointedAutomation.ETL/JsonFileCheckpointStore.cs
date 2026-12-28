@@ -14,7 +14,10 @@ namespace AnointedAutomation.ETL
     /// <summary>Durable, file-based checkpoint store for resumable migration runs.</summary>
     /// <remarks>Checkpoints survive process restarts because they are written to disk atomically
     /// (temp file then replace) and keyed by a hash of the plan hash and source fingerprint, so
-    /// file names are safe on every file system.</remarks>
+    /// file names are safe on every file system. The temp file is flushed to disk before the move
+    /// and uses a unique name so concurrent processes sharing the root do not collide. A single
+    /// writer per plan hash/source fingerprint key is required; the in-process lock serializes
+    /// callers within one process, but cross-process single-writer is a deployment concern.</remarks>
     public sealed class JsonFileCheckpointStore : ICheckpointStore
     {
         private readonly object gate = new object();
@@ -56,7 +59,7 @@ namespace AnointedAutomation.ETL
                 }
 
                 string json = File.ReadAllText(path);
-                MigrationCheckpoint? checkpoint = JsonSerializer.Deserialize<MigrationCheckpoint>(json);
+                MigrationCheckpoint? checkpoint = DeserializeCheckpoint(json, path, planHash);
                 return Task.FromResult<MigrationCheckpoint?>(checkpoint);
             }
         }
@@ -95,7 +98,7 @@ namespace AnointedAutomation.ETL
                 if (File.Exists(path))
                 {
                     string json = File.ReadAllText(path);
-                    existing = JsonSerializer.Deserialize<MigrationCheckpoint>(json);
+                    existing = DeserializeCheckpoint(json, path, checkpoint.PlanHash);
                 }
 
                 MigrationCheckpoint merged = Merge(existing, checkpoint);
@@ -138,11 +141,34 @@ namespace AnointedAutomation.ETL
             return new MigrationCheckpoint(delta.PlanHash, delta.SourceFingerprint, lastCommitted, mergedRows);
         }
 
+        private static MigrationCheckpoint DeserializeCheckpoint(string json, string path, string planHash)
+        {
+            try
+            {
+                MigrationCheckpoint? checkpoint = JsonSerializer.Deserialize<MigrationCheckpoint>(json);
+                if (checkpoint == null)
+                {
+                    throw new InvalidOperationException("The checkpoint file '" + path + "' for plan hash '" + planHash + "' is empty or contains no checkpoint data.");
+                }
+
+                return checkpoint;
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException("The checkpoint file '" + path + "' for plan hash '" + planHash + "' is corrupt or truncated and cannot be deserialized.", ex);
+            }
+        }
+
         private static void WriteAtomic(string path, MigrationCheckpoint checkpoint)
         {
-            string tempPath = path + ".tmp";
-            string json = JsonSerializer.Serialize(checkpoint);
-            File.WriteAllText(tempPath, json);
+            string tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(checkpoint));
+            using (FileStream stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(true);
+            }
+
             File.Move(tempPath, path, overwrite: true);
         }
 
