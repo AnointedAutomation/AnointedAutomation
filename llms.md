@@ -937,16 +937,17 @@ string json = ComplianceJson.Serialize(run);
 ```
 
 
-### AnointedAutomation.ETL 1.0.0
-- Provider-neutral resumable extract/transform/load engine: declarative plans, schema/capability adapters, deterministic mapping/validation, dry-run, checkpointed idempotent apply, verify, and machine-readable summaries.
+### AnointedAutomation.ETL 1.1.0
+- Provider-neutral resumable extract/transform/load engine: declarative plans, source/target schema profiles with keys, unique indexes, references, constraints and provider metadata, versioned plan validation with deterministic dependency order and approval expiry, deterministic mapping/validation, dry-run, checkpointed idempotent apply, verify, and machine-readable summaries.
 - Target frameworks: net10.0
 - NuGet dependencies: (none)
-- AnointedAutomation dependencies: AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.Matching
+- AnointedAutomation dependencies: AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.Matching, AnointedAutomation.GraphTheory
 - Namespaces: `AnointedAutomation.ETL`
-- Key types: `MigrationPlan`, `MigrationPlanSpec`, `MigrationEngine`, `ISourceAdapter`, `ITargetAdapter`, `ICheckpointStore`, `InMemoryCheckpointStore`, `RunSummary`, `RunSummarySpec`, `RowResult`, `RowOutcome`, `MigrationCheckpoint`, `DiscoveryReport`, `VerificationReport`, `DataSchema`, `FieldSchema`, `ProviderCapabilities`
+- Key types: `MigrationPlan`, `MigrationPlanSpec`, `MigrationEngine`, `ISourceAdapter`, `ITargetAdapter`, `ICheckpointStore`, `InMemoryCheckpointStore`, `RunSummary`, `RunSummarySpec`, `RowResult`, `RowOutcome`, `MigrationCheckpoint`, `DiscoveryReport`, `VerificationReport`, `DataSchema`, `FieldSchema`, `ProviderCapabilities`, `SchemaProfile`, `SchemaObjectProfile`, `FieldProfile`, `IndexProfile`, `ReferenceProfile`, `ConstraintProfile`, `ISchemaProfileProvider`, `SchemaProfiler`, `SchemaSampler`, `SchemaSample`, `FieldSample`, `FieldValueKindCounts`, `MigrationPlanValidator`, `MigrationPlanValidation`, `MigrationValidationOptions`, `MigrationPlanApproval`, `PlanFinding`
+- Notes: `SchemaProfile.Fingerprint()` is a stable schema digest. `MigrationPlanValidator.Validate` accepts only plan version `1.0`, performs no writes and creates no DDL; it reports key crosswalk, type, decimal precision/scale, datetime time zone, nullability, array shape, dropped/renamed field, reference, capability and cycle findings, plus `UnsupportedDimensions` for constraints and capabilities it cannot check. `FieldProfile.TimeZone` is the declared zone of a `DateTimeUtc` field and is part of the fingerprint; a different or one-sided zone is a finding. `MigrationPlanApproval.IsCurrentFor` is false after the plan or either schema changes. `SchemaSampler.SampleAsync` reads a bounded sample (1 to 1,000,000 records), records counts only and never values, and `FieldSample.TypeMismatch` is true when an observed JSON value kind does not fit the declared type or list shape.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL/README.md)
 - NuGet: https://www.nuget.org/packages/AnointedAutomation.ETL
-- Version: 1.0.0
+- Version: 1.1.0
 
 Install:
 ```bash
