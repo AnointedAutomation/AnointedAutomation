@@ -738,6 +738,19 @@ A dotnet tool (`conscience`) that checks a proposed agent action against the con
 dotnet tool install AnointedAutomation.Conscience.Cli
 ```
 
+### AnointedAutomation.ETL.Cli 1.0.0
+
+Local data migration runner CLI and secure loopback host contract.
+
+- Depends on: NuGet Microsoft.AspNetCore.App (framework); AnointedAutomation AnointedAutomation.Logging, AnointedAutomation.DataMapper, AnointedAutomation.DataQuality
+- Namespaces: `AnointedAutomation.ETL.Cli`
+- Key types: `MigrationEngine`, `MigrationCli`, `MigrationHost`, `MigrationPlan`, `MigrationJob`
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL.Cli/README.md)
+
+```bash
+dotnet tool install AnointedAutomation.ETL.Cli
+```
+
 ### AnointedAutomation.DataQuality 1.0.1
 
 Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.

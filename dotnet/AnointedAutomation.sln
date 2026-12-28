@@ -288,6 +288,9 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Repository.Relational.Tests", "AnointedAutomation.Repository.Relational.Tests\AnointedAutomation.Repository.Relational.Tests.csproj", "{07BFF372-F885-4B04-9458-8CB674F0BE18}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Repository.Relational", "AnointedAutomation.Repository.Relational\AnointedAutomation.Repository.Relational.csproj", "{741D31AF-8EAD-4BEB-AD57-46EE536BC245}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Cli.Tests", "AnointedAutomation.ETL.Cli.Tests\AnointedAutomation.ETL.Cli.Tests.csproj", "{79D1E3E2-017D-4743-A01A-A4AF859C8FA6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Cli", "AnointedAutomation.ETL.Cli\AnointedAutomation.ETL.Cli.csproj", "{6B8645B0-E102-4544-90F9-E93CA6FEB6CA}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Ownership", "AnointedAutomation.Ownership\AnointedAutomation.Ownership.csproj", "{EB3E70B2-2221-42B9-809B-2EDE64609285}"
 EndProject
