@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using AnointedAutomation.Optimization;
+using AnointedAutomation.ETL;
 using Xunit;
 
 namespace AnointedAutomation.Optimization.Tests

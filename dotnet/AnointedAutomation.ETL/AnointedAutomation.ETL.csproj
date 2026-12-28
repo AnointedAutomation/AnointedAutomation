@@ -28,6 +28,7 @@
     <ProjectReference Include="..\AnointedAutomation.DataMapper\AnointedAutomation.DataMapper.csproj" />
     <ProjectReference Include="..\AnointedAutomation.DataQuality\AnointedAutomation.DataQuality.csproj" />
     <ProjectReference Include="..\AnointedAutomation.GraphTheory\AnointedAutomation.GraphTheory.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Matching\AnointedAutomation.Matching.csproj" />
   </ItemGroup>
 

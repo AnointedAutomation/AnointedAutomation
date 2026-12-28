@@ -10,7 +10,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Text.Json;
 
-namespace AnointedAutomation.Optimization
+namespace AnointedAutomation.ETL
 {
     /// <summary>
     /// Flattens nested JSON into a single-level dictionary of underscore-joined keys, and turns a

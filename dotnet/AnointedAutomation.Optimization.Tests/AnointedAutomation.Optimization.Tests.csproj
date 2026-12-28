@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.Optimization\AnointedAutomation.Optimization.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.ETL\AnointedAutomation.ETL.csproj" />
   </ItemGroup>
 
 </Project>

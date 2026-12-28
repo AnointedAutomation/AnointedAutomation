@@ -8,7 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 
-namespace AnointedAutomation.Optimization
+namespace AnointedAutomation.ETL
 {
     /// <summary>
     /// An in-memory <see cref="IDataReader"/> over a set of rows, useful for feeding batched data
