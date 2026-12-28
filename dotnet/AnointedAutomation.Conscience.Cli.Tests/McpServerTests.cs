@@ -1,8 +1,13 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
+using AnointedAutomation.Concepts.Anthropic;
+using AnointedAutomation.Concepts.Reasoning.Language;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Conscience.Cli.Tests
@@ -13,6 +18,26 @@ namespace AnointedAutomation.Conscience.Cli.Tests
     /// </summary>
     public sealed class McpServerTests
     {
+        /// <summary>Proves a request failure outside tools/call answers -32603 and is logged exactly once, in the catch, with its method and request id.</summary>
+        [Fact]
+        public async Task Request_TransportFailure_LogsOnce()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            string input = ToolsCallRequest(1, TestData.EscalateAction) + "\n";
+            ThrowingStructuredModel model = new ThrowingStructuredModel(new TimeoutException("model timed out"));
+
+            (List<LogMessage> logs, string stdout) = await RunMcpCapturingAsync(environment, input, model);
+
+            using JsonDocument document = JsonDocument.Parse(stdout.Trim());
+            Assert.Equal(-32603, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            LogMessage log = Assert.Single(logs);
+            Assert.Equal(MessageType.Error, log.messageType);
+            Assert.StartsWith("McpServer: a JSON-RPC request failed", log.Message, StringComparison.Ordinal);
+            Assert.NotNull(log.StructuredProperties);
+            Assert.Equal("tools/call", log.StructuredProperties!["method"]);
+            Assert.Equal("1", log.StructuredProperties["requestId"]);
+        }
+
         /// <summary>Proves the allow case for the MCP interface: a benign action returns Allow result text.</summary>
         [Fact]
         public async Task ToolsCall_Allow_ReturnsAllowText()
@@ -49,6 +74,23 @@ namespace AnointedAutomation.Conscience.Cli.Tests
                 .GetProperty("text")
                 .GetString()!;
             Assert.Contains("\"verdict\":\"Block\"", text, System.StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a provider failure in tools/call answers -32603 and is logged exactly once, in the catch.</summary>
+        [Fact]
+        public async Task ToolsCall_ProviderFailure_LogsOnce()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            string input = ToolsCallRequest(1, TestData.EscalateAction) + "\n";
+            ThrowingStructuredModel model = new ThrowingStructuredModel(new AnthropicTransientException("provider down", 1, new TimeoutException("slow")));
+
+            (List<LogMessage> logs, string stdout) = await RunMcpCapturingAsync(environment, input, model);
+
+            using JsonDocument document = JsonDocument.Parse(stdout.Trim());
+            Assert.Equal(-32603, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            LogMessage log = Assert.Single(logs);
+            Assert.Equal(MessageType.Error, log.messageType);
+            Assert.StartsWith("McpServer.tools/call:", log.Message, StringComparison.Ordinal);
         }
 
         /// <summary>Proves an unknown tool name answers the -32602 invalid-params error.</summary>
@@ -108,6 +150,32 @@ namespace AnointedAutomation.Conscience.Cli.Tests
                 stderr,
                 config => model);
             return (exitCode, stdout.ToString(), stderr.ToString());
+        }
+
+        private static async Task<(List<LogMessage> Logs, string StdOut)> RunMcpCapturingAsync(TestEnvironment environment, string stdinText, IStructuredLanguageModel model)
+        {
+            List<LogMessage> logs = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.Message != null && e.Log.Message.StartsWith("McpServer", StringComparison.Ordinal))
+                {
+                    lock (logs) { logs.Add(e.Log); }
+                }
+            };
+            using StringReader stdin = new StringReader(stdinText);
+            using StringWriter stdout = new StringWriter();
+            using StringWriter stderr = new StringWriter();
+            LogMessage.LogAdded += handler;
+            try
+            {
+                await ConscienceCli.Run(new string[] { "mcp", "--config", environment.ConfigPath }, stdin, stdout, stderr, config => model);
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            return (logs, stdout.ToString());
         }
 
         private static string ToolsCallRequest(int id, string actionJson)

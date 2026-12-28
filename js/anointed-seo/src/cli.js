@@ -365,7 +365,8 @@ async function runAudit(target, pageMode, options, io, stderr) {
       : await auditSite(target, buildSiteOptions(options, timedFetch, resolveHost));
     return { result };
   } catch (error) {
-    return reportAuditError(target, error, stderr);
+    logError("cli.runSeoCli", `The audit of ${target} failed, so the tool stops.`, error);
+    return reportAuditError(error, stderr);
   }
 }
 
@@ -430,8 +431,7 @@ function buildSiteOptions(options, timedFetch, resolveHost) {
   };
 }
 
-function reportAuditError(target, error, stderr) {
-  logError("cli.runSeoCli", `The audit of ${target} failed, so the tool stops.`, error);
+function reportAuditError(error, stderr) {
   if (error instanceof TypeError) {
     stderr.write(`${error.message}\n`);
     return { exitCode: CLI_EXIT.Usage };

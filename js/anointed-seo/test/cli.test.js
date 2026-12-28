@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CLI_EXIT, CLI_USAGE, parseCliArgs, runSeoCli } from "../src/cli.js";
+import { resetLogger, setLogger } from "../src/log.js";
 import { startRebindTarget, stubFetch, sharedSiteFiles } from "./test-helpers.js";
 
 const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -479,4 +480,23 @@ test("FailUnderUsesPageScoreMin", async () => {
 test("JsonShape", async () => {
   const json = await runPagesJson();
   assert.deepEqual(Object.keys(json), ["url", "score", "findings", "pages", "summary"]);
+});
+
+/** Proves an audit that throws is logged exactly once, in the catch of runAudit, and keeps its exit code. */
+test("a thrown audit error is logged once", async () => {
+  const errors = [];
+  setLogger((level, id, message, cause) => {
+    if (level === "error") errors.push([id, message, cause]);
+  });
+  try {
+    const result = await run(["https://example.com/"], () => Promise.resolve(null));
+
+    assert.equal(result.exitCode, CLI_EXIT.Usage);
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0][0], "cli.runSeoCli");
+    assert.match(errors[0][1], /The audit of https:\/\/example\.com\/ failed/);
+    assert.ok(errors[0][2] instanceof TypeError);
+  } finally {
+    resetLogger();
+  }
 });

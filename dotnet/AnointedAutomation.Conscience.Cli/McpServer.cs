@@ -25,6 +25,10 @@ namespace AnointedAutomation.Conscience.Cli
     /// </summary>
     public static class McpServer
     {
+        private const string MethodField = "method";
+
+        private const string RequestIdField = "requestId";
+
         private const string ToolName = "conscience_check";
 
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
@@ -214,31 +218,38 @@ namespace AnointedAutomation.Conscience.Cli
             }
             catch (InterpretationRejectedException ex)
             {
-                WriteInternalError(stdout, id, ex);
+                LogMessage.Warning("McpServer.tools/call: the model reply was refused as an interpretation.", ex, ("tool", ToolName));
+                WriteInternalErrorResponse(stdout, id);
             }
             catch (AnthropicTransientException ex)
             {
-                WriteInternalError(stdout, id, ex);
+                LogMessage.Error("McpServer.tools/call: the conscience check failed (AnthropicTransientException).", ex, ("tool", ToolName));
+                WriteInternalErrorResponse(stdout, id);
             }
             catch (AnthropicConfigurationException ex)
             {
-                WriteInternalError(stdout, id, ex);
+                LogMessage.Error("McpServer.tools/call: the conscience check failed (AnthropicConfigurationException).", ex, ("tool", ToolName));
+                WriteInternalErrorResponse(stdout, id);
             }
             catch (OpenAITransientException ex)
             {
-                WriteInternalError(stdout, id, ex);
+                LogMessage.Error("McpServer.tools/call: the conscience check failed (OpenAITransientException).", ex, ("tool", ToolName));
+                WriteInternalErrorResponse(stdout, id);
             }
             catch (OpenAIConfigurationException ex)
             {
-                WriteInternalError(stdout, id, ex);
+                LogMessage.Error("McpServer.tools/call: the conscience check failed (OpenAIConfigurationException).", ex, ("tool", ToolName));
+                WriteInternalErrorResponse(stdout, id);
             }
             catch (GeminiTransientException ex)
             {
-                WriteInternalError(stdout, id, ex);
+                LogMessage.Error("McpServer.tools/call: the conscience check failed (GeminiTransientException).", ex, ("tool", ToolName));
+                WriteInternalErrorResponse(stdout, id);
             }
             catch (GeminiConfigurationException ex)
             {
-                WriteInternalError(stdout, id, ex);
+                LogMessage.Error("McpServer.tools/call: the conscience check failed (GeminiConfigurationException).", ex, ("tool", ToolName));
+                WriteInternalErrorResponse(stdout, id);
             }
         }
 
@@ -267,6 +278,9 @@ namespace AnointedAutomation.Conscience.Cli
 
         private static async Task ProcessLineAsync(string line, TextWriter stdout, ConscienceEngine conscience)
         {
+            // Null until the request is parsed far enough to read them; the catches log what is known.
+            string? method = null;
+            string? requestId = null;
             try
             {
                 JsonElement request = JsonDocument.Parse(line).RootElement;
@@ -283,36 +297,42 @@ namespace AnointedAutomation.Conscience.Cli
                     return;
                 }
 
-                string method = methodName;
+                method = methodName;
                 JsonElement? id = request.TryGetProperty("id", out JsonElement idElement) ? idElement : (JsonElement?)null;
+                requestId = id.HasValue ? id.Value.GetRawText() : null;
                 JsonElement? @params = request.TryGetProperty("params", out JsonElement paramsElement) ? paramsElement : (JsonElement?)null;
 
                 await DispatchAsync(method, id, @params, stdout, conscience).ConfigureAwait(false);
             }
             catch (JsonException ex)
             {
-                LogMessage.Warning("McpServer: a stdin line is not valid JSON-RPC JSON.", ex, ("method", "mcp"));
+                LogMessage.Warning("McpServer: a stdin line is not valid JSON-RPC JSON.", ex, (MethodField, "mcp"));
                 WriteErrorResponse(stdout, null, -32700, "Parse error: " + ex.Message);
             }
             catch (InvalidOperationException ex)
             {
-                WriteInternalError(stdout, null, ex);
+                LogMessage.Error("McpServer: a JSON-RPC request failed (InvalidOperationException).", ex, (MethodField, method), (RequestIdField, requestId));
+                WriteInternalErrorResponse(stdout, null);
             }
             catch (ArgumentException ex)
             {
-                WriteInternalError(stdout, null, ex);
+                LogMessage.Error("McpServer: a JSON-RPC request failed (ArgumentException).", ex, (MethodField, method), (RequestIdField, requestId));
+                WriteInternalErrorResponse(stdout, null);
             }
             catch (TimeoutException ex)
             {
-                WriteInternalError(stdout, null, ex);
+                LogMessage.Error("McpServer: a JSON-RPC request failed (TimeoutException).", ex, (MethodField, method), (RequestIdField, requestId));
+                WriteInternalErrorResponse(stdout, null);
             }
             catch (HttpRequestException ex)
             {
-                WriteInternalError(stdout, null, ex);
+                LogMessage.Error("McpServer: a JSON-RPC request failed (HttpRequestException).", ex, (MethodField, method), (RequestIdField, requestId));
+                WriteInternalErrorResponse(stdout, null);
             }
             catch (TaskCanceledException ex)
             {
-                WriteInternalError(stdout, null, ex);
+                LogMessage.Error("McpServer: a JSON-RPC request failed (TaskCanceledException).", ex, (MethodField, method), (RequestIdField, requestId));
+                WriteInternalErrorResponse(stdout, null);
             }
         }
 
@@ -327,9 +347,9 @@ namespace AnointedAutomation.Conscience.Cli
             WriteResponse(stdout, response);
         }
 
-        private static void WriteInternalError(TextWriter stdout, JsonElement? id, Exception ex)
+        /// <summary>Writes the JSON-RPC internal error answer. The caller logs the failure.</summary>
+        private static void WriteInternalErrorResponse(TextWriter stdout, JsonElement? id)
         {
-            LogMessage.Error("McpServer: unexpected error", ex);
             WriteErrorResponse(stdout, id, -32603, "Internal error.");
         }
 
