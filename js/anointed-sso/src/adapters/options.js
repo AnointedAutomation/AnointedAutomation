@@ -14,7 +14,7 @@ export const DEFAULT_RETURN_TO_PARAM = "returnTo";
  * @param {unknown} options
  * @returns {string}  The return parameter name (default `returnTo`).
  * @throws {AnointedSsoError} `config`
-*/
+ */
 export function validateCommonOptions(options) {
   if (typeof options !== "object" || options === null) throw new AnointedSsoError("config", "options must be an object");
   for (const key of ["onSignedIn", "onError", "onLogout", "logger"]) {
