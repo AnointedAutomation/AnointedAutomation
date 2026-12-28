@@ -37,7 +37,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.GraphTheory](https://www.nuget.org/packages/AnointedAutomation.GraphTheory/) (publish after Algorithms)
 - [AnointedAutomation.Matching](https://www.nuget.org/packages/AnointedAutomation.Matching/) (rune-aware normalized edit-distance similarity, weighted multi-field scoring with per-field contributions and a threshold ranker that flags ambiguous candidates without merging)
 - [AnointedAutomation.DataMapper](https://www.nuget.org/packages/AnointedAutomation.DataMapper/) (publish after Algorithms)
-- [AnointedAutomation.ETL](https://www.nuget.org/packages/AnointedAutomation.ETL/) (publish after DataMapper, DataQuality, Matching)
+- [AnointedAutomation.ETL](https://www.nuget.org/packages/AnointedAutomation.ETL/) (publish after DataMapper, DataQuality, Matching, GraphTheory)
 - [AnointedAutomation.Mathematics](https://www.nuget.org/packages/AnointedAutomation.Mathematics/)
 - [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory/)
 - [AnointedAutomation.Compliance](https://www.nuget.org/packages/AnointedAutomation.Compliance/)

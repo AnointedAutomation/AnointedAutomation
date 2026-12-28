@@ -1,0 +1,296 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AnointedAutomation.ETL
+{
+    /// <summary>An adapter that can report a full schema profile instead of a flat <see cref="DataSchema"/>.</summary>
+    public interface ISchemaProfileProvider
+    {
+        /// <summary>Discovers the full schema profile: objects, keys, indexes, references, constraints and metadata.</summary>
+        /// <param name="cancellationToken">Cancellation token; the caller supplies its timeout.</param>
+        /// <returns>The discovered profile.</returns>
+        Task<SchemaProfile> ProfileSchemaAsync(CancellationToken cancellationToken);
+    }
+
+    /// <summary>Builds a profile from data that a provider already discovered.</summary>
+    public static class SchemaProfiler
+    {
+        /// <summary>Builds a profile from a flat <see cref="DataSchema"/> that carries no provider metadata.</summary>
+        /// <param name="schema">Discovered schema; every field becomes one object field.</param>
+        /// <param name="kind">Whether the schema is a table or a collection.</param>
+        /// <param name="keyFieldName">The field that gives each row its identity.</param>
+        /// <param name="capabilities">Provider capabilities.</param>
+        /// <returns>The profile.</returns>
+        public static SchemaProfile FromDataSchema(DataSchema schema, SchemaObjectKind kind, string keyFieldName, ProviderCapabilities capabilities)
+        {
+            return FromDataSchema(schema, kind, keyFieldName, capabilities, new Dictionary<string, string>(StringComparer.Ordinal));
+        }
+
+        /// <summary>Builds a profile from a flat <see cref="DataSchema"/> and keeps provider metadata as opaque text.</summary>
+        /// <param name="schema">Discovered schema; every field becomes one object field.</param>
+        /// <param name="kind">Whether the schema is a table or a collection.</param>
+        /// <param name="keyFieldName">The field that gives each row its identity.</param>
+        /// <param name="capabilities">Provider capabilities.</param>
+        /// <param name="providerMetadata">Provider metadata; values are never evaluated.</param>
+        /// <returns>The profile.</returns>
+        public static SchemaProfile FromDataSchema(DataSchema schema, SchemaObjectKind kind, string keyFieldName, ProviderCapabilities capabilities, IReadOnlyDictionary<string, string> providerMetadata)
+        {
+            if (schema == null) { throw new ArgumentNullException(nameof(schema)); }
+            if (schema.Fields == null) { throw new ArgumentException("The schema must declare its fields.", nameof(schema)); }
+
+            List<FieldProfile> fields = new List<FieldProfile>(schema.Fields.Count);
+            for (int i = 0; i < schema.Fields.Count; i++)
+            {
+                FieldSchema field = schema.Fields[i];
+                FieldProfileSpec spec = new FieldProfileSpec
+                {
+                    IdentifierCaseInsensitive = false,
+                    IsArray = false,
+                    MaxLength = null,
+                    Name = field.Name,
+                    NativeType = field.Type.ToString(),
+                    Nullable = !field.Required,
+                    Precision = null,
+                    ProviderMetadata = new Dictionary<string, string>(StringComparer.Ordinal),
+                    Scale = field.Scale,
+                    Type = field.Type
+                };
+                fields.Add(new FieldProfile(spec));
+            }
+
+            SchemaObjectProfile profile = new SchemaObjectProfile(new SchemaObjectProfileSpec
+            {
+                Constraints = Array.Empty<ConstraintProfile>(),
+                Fields = fields,
+                IdentifierCaseInsensitive = false,
+                Indexes = Array.Empty<IndexProfile>(),
+                KeyFields = new[] { keyFieldName },
+                Kind = kind,
+                Name = schema.Name,
+                ProviderMetadata = providerMetadata,
+                References = Array.Empty<ReferenceProfile>()
+            });
+            return new SchemaProfile(schema.Name, schema.Name, capabilities, new[] { profile });
+        }
+    }
+
+    /// <summary>One field's bounded sample counts. No value is ever recorded.</summary>
+    public sealed class FieldSample
+    {
+        /// <summary>Creates a field sample.</summary>
+        /// <param name="fieldPath">The dotted field path.</param>
+        /// <param name="missing">Records where the property is absent.</param>
+        /// <param name="nullCount">Records where the property is present and null.</param>
+        /// <param name="empty">Records where the value is an empty string, array or object.</param>
+        /// <param name="observed">Records where the value is present and not null.</param>
+        public FieldSample(string fieldPath, long missing, long nullCount, long empty, long observed)
+        {
+            if (string.IsNullOrWhiteSpace(fieldPath)) { throw new ArgumentException("The field path must not be empty.", nameof(fieldPath)); }
+            if (missing < 0 || nullCount < 0 || empty < 0 || observed < 0) { throw new ArgumentOutOfRangeException(nameof(fieldPath), "The sample counts of '" + fieldPath + "' must not be negative."); }
+            Empty = empty;
+            FieldPath = fieldPath;
+            Missing = missing;
+            NullCount = nullCount;
+            Observed = observed;
+        }
+
+        /// <summary>Gets the count of empty values.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public long Empty { get; }
+
+        /// <summary>Gets the field path.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string FieldPath { get; }
+
+        /// <summary>Gets the count of records where the property is absent.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public long Missing { get; }
+
+        /// <summary>Gets the count of present null values.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public long NullCount { get; }
+
+        /// <summary>Gets the count of present, non-null values.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public long Observed { get; }
+    }
+
+    /// <summary>A bounded sample of a source: count estimates only, never raw values.</summary>
+    public sealed class SchemaSample
+    {
+        /// <summary>Creates a sample result.</summary>
+        /// <param name="schemaFingerprint">The profile fingerprint the sample belongs to.</param>
+        /// <param name="maxRecords">The read bound.</param>
+        /// <param name="sampledRecords">The number of records read.</param>
+        /// <param name="reachedLimit">True when the read stopped at the bound, so more records may exist.</param>
+        /// <param name="fields">Per-field counts.</param>
+        public SchemaSample(string schemaFingerprint, int maxRecords, int sampledRecords, bool reachedLimit, IReadOnlyList<FieldSample> fields)
+        {
+            if (string.IsNullOrWhiteSpace(schemaFingerprint)) { throw new ArgumentException("The schema fingerprint must not be empty.", nameof(schemaFingerprint)); }
+            if (maxRecords < 1) { throw new ArgumentOutOfRangeException(nameof(maxRecords), "The record bound must be at least 1."); }
+            if (sampledRecords < 0 || sampledRecords > maxRecords) { throw new ArgumentOutOfRangeException(nameof(sampledRecords), "The sampled count must be from 0 to the record bound."); }
+            if (fields == null) { throw new ArgumentNullException(nameof(fields)); }
+            for (int i = 0; i < fields.Count; i++)
+            {
+                if (fields[i] == null) { throw new ArgumentException("The sample contains a null field entry.", nameof(fields)); }
+            }
+
+            Fields = new ReadOnlyCollection<FieldSample>(new List<FieldSample>(fields));
+            MaxRecords = maxRecords;
+            ReachedLimit = reachedLimit;
+            SampledRecords = sampledRecords;
+            SchemaFingerprint = schemaFingerprint;
+        }
+
+        /// <summary>Gets the per-field counts.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public IReadOnlyList<FieldSample> Fields { get; }
+
+        /// <summary>Gets the read bound.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public int MaxRecords { get; }
+
+        /// <summary>Gets whether the read stopped at the bound, so more records may exist.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public bool ReachedLimit { get; }
+
+        /// <summary>Gets the number of records read.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public int SampledRecords { get; }
+
+        /// <summary>Gets the profile fingerprint the sample belongs to; a changed profile invalidates the estimate.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string SchemaFingerprint { get; }
+    }
+
+    /// <summary>Reads a bounded sample of a source and reports counts only.</summary>
+    public static class SchemaSampler
+    {
+        /// <summary>The largest record bound a caller may ask for.</summary>
+        public const int MaximumRecordBound = 1000000;
+
+        /// <summary>
+        /// Reads at most <paramref name="maxRecords"/> source records and counts missing, null and empty values per declared
+        /// field of one object. No value is stored or logged. The caller supplies the timeout through
+        /// <paramref name="cancellationToken"/>.
+        /// </summary>
+        /// <param name="source">Source adapter.</param>
+        /// <param name="profile">The profile that owns the sampled object.</param>
+        /// <param name="objectName">The object whose fields are sampled.</param>
+        /// <param name="maxRecords">Read bound from 1 to <see cref="MaximumRecordBound"/>.</param>
+        /// <param name="cancellationToken">Cancellation token with the caller's timeout.</param>
+        /// <returns>Counts only.</returns>
+        public static async Task<SchemaSample> SampleAsync(ISourceAdapter source, SchemaProfile profile, string objectName, int maxRecords, CancellationToken cancellationToken)
+        {
+            if (source == null) { throw new ArgumentNullException(nameof(source)); }
+            if (profile == null) { throw new ArgumentNullException(nameof(profile)); }
+            if (maxRecords < 1 || maxRecords > MaximumRecordBound) { throw new ArgumentOutOfRangeException(nameof(maxRecords), "The record bound must be from 1 to " + MaximumRecordBound + "."); }
+
+            SchemaObjectProfile sampledObject = profile.RequireObject(objectName);
+            List<SamplePath> paths = new List<SamplePath>(sampledObject.Fields.Count);
+            for (int f = 0; f < sampledObject.Fields.Count; f++)
+            {
+                paths.Add(new SamplePath(sampledObject.Name + "." + sampledObject.Fields[f].Name, sampledObject.Fields[f].Name));
+            }
+
+            long[] missing = new long[paths.Count];
+            long[] nulls = new long[paths.Count];
+            long[] empty = new long[paths.Count];
+            long[] observed = new long[paths.Count];
+            int sampled = 0;
+            bool reachedLimit = false;
+            await foreach (SourceRecord record in source.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                CountRecord(record, paths, missing, nulls, empty, observed);
+                sampled++;
+                if (sampled == maxRecords)
+                {
+                    reachedLimit = true;
+                    break;
+                }
+            }
+
+            List<FieldSample> fields = new List<FieldSample>(paths.Count);
+            for (int i = 0; i < paths.Count; i++)
+            {
+                fields.Add(new FieldSample(paths[i].Path, missing[i], nulls[i], empty[i], observed[i]));
+            }
+
+            return new SchemaSample(profile.Fingerprint(), maxRecords, sampled, reachedLimit, fields);
+        }
+
+        private static void CountRecord(SourceRecord record, List<SamplePath> paths, long[] missing, long[] nulls, long[] empty, long[] observed)
+        {
+            for (int i = 0; i < paths.Count; i++)
+            {
+                SamplePath path = paths[i];
+                JsonNode? value = ReadPath(record.Data, path);
+                if (value == null)
+                {
+                    if (HasPath(record.Data, path)) { nulls[i]++; }
+                    else { missing[i]++; }
+                    continue;
+                }
+
+                if (IsEmpty(value)) { empty[i]++; }
+                observed[i]++;
+            }
+        }
+
+        private static JsonNode? ReadPath(JsonObject data, SamplePath path)
+        {
+            JsonNode? current = data;
+            for (int i = 0; i < path.Segments.Length; i++)
+            {
+                JsonObject? obj = current as JsonObject;
+                if (obj == null) { return null; }
+                current = obj[path.Segments[i]];
+                if (current == null) { return null; }
+            }
+
+            return current;
+        }
+
+        private static bool HasPath(JsonObject data, SamplePath path)
+        {
+            JsonNode? current = data;
+            for (int i = 0; i < path.Segments.Length; i++)
+            {
+                JsonObject? obj = current as JsonObject;
+                if (obj == null) { return false; }
+                if (!obj.ContainsKey(path.Segments[i])) { return false; }
+                current = obj[path.Segments[i]];
+            }
+
+            return true;
+        }
+
+        private static bool IsEmpty(JsonNode value)
+        {
+            if (value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string? text)) { return text.Length == 0; }
+            if (value is JsonArray array) { return array.Count == 0; }
+            if (value is JsonObject obj) { return obj.Count == 0; }
+            return false;
+        }
+
+        private sealed class SamplePath
+        {
+            internal SamplePath(string path, string fieldName)
+            {
+                Path = path;
+                Segments = new[] { fieldName };
+            }
+
+            internal string Path { get; }
+
+            internal string[] Segments { get; }
+        }
+    }
+}

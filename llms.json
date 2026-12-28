@@ -1698,14 +1698,14 @@
     },
     {
       "id": "AnointedAutomation.ETL",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.ETL",
       "targetFrameworks": ["net10.0"],
       "nugetDependencies": [],
-      "anointedAutomationDependencies": ["AnointedAutomation.DataMapper","AnointedAutomation.DataQuality","AnointedAutomation.Matching"],
+      "anointedAutomationDependencies": ["AnointedAutomation.DataMapper","AnointedAutomation.DataQuality","AnointedAutomation.Matching","AnointedAutomation.GraphTheory"],
       "namespaces": ["AnointedAutomation.ETL"],
-      "keyTypes": ["MigrationPlan","MigrationPlanSpec","MigrationEngine","ISourceAdapter","ITargetAdapter","ICheckpointStore","InMemoryCheckpointStore","RunSummary","RunSummarySpec","RowResult","RowOutcome","MigrationCheckpoint","DiscoveryReport","VerificationReport","DataSchema","FieldSchema","ProviderCapabilities"],
-      "description": "Provider-neutral resumable extract/transform/load engine: declarative plans, schema/capability adapters, deterministic mapping/validation, dry-run, checkpointed idempotent apply, verify, and machine-readable run summaries.",
+      "keyTypes": ["MigrationPlan","MigrationPlanSpec","MigrationEngine","ISourceAdapter","ITargetAdapter","ICheckpointStore","InMemoryCheckpointStore","RunSummary","RunSummarySpec","RowResult","RowOutcome","MigrationCheckpoint","DiscoveryReport","VerificationReport","DataSchema","FieldSchema","ProviderCapabilities","SchemaProfile","SchemaObjectProfile","FieldProfile","IndexProfile","ReferenceProfile","ConstraintProfile","ISchemaProfileProvider","SchemaProfiler","SchemaSampler","SchemaSample","MigrationPlanValidator","MigrationPlanValidation","MigrationValidationOptions","MigrationPlanApproval","PlanFinding"],
+      "description": "Provider-neutral resumable extract/transform/load engine: declarative plans, source/target schema profiles with keys, unique indexes, references, constraints and provider metadata, versioned plan validation with deterministic dependency order and approval expiry, deterministic mapping/validation, dry-run, checkpointed idempotent apply, verify, and machine-readable run summaries. SchemaProfile.Fingerprint() is a stable digest; MigrationPlanValidator performs no writes and reports dropped/renamed fields, type, decimal, nullability, array, reference and capability findings plus UnsupportedDimensions; MigrationPlanApproval expires when the plan or either schema changes.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL/README.md"
     },

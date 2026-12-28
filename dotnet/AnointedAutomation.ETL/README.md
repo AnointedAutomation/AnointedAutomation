@@ -11,7 +11,7 @@ dotnet add package AnointedAutomation.ETL
 ```
 
 - Target framework: `net10.0`
-- Dependencies: `AnointedAutomation.DataMapper`, `AnointedAutomation.DataQuality`, `AnointedAutomation.Matching`
+- Dependencies: `AnointedAutomation.DataMapper`, `AnointedAutomation.DataQuality`, `AnointedAutomation.Matching`, `AnointedAutomation.GraphTheory`
 
 ## What is inside
 
@@ -23,6 +23,11 @@ dotnet add package AnointedAutomation.ETL
 | `RunSummary` / `RowResult` | Machine-readable per-row outcomes: written, skipped, quarantined, ambiguous, failed, unresolved. |
 | `MigrationCheckpoint` / `ICheckpointStore` | Resume state keyed by plan hash + source fingerprint. |
 | `DataSchema` / `FieldSchema` | Explicit field types (string/integer/decimal(scale)/boolean/utc datetime/base64 binary/json). |
+| `SchemaProfile` / `SchemaObjectProfile` | Reusable source/target profile: tables and collections, fields with provider type and provider-neutral type, keys, indexes, references, constraints, capabilities and opaque provider metadata. `Fingerprint()` gives a stable digest. |
+| `ISchemaProfileProvider` / `SchemaProfiler` | Adapters that can report a full profile implement `ISchemaProfileProvider`; `SchemaProfiler.FromDataSchema` builds a profile from a flat `DataSchema` when a provider has no richer discovery. |
+| `SchemaSampler` / `SchemaSample` | Bounded read (1 to 1,000,000 records) that counts missing, null and empty values per field. It records no value; the caller supplies the timeout through the cancellation token. |
+| `MigrationPlanValidator` / `MigrationPlanValidation` | Versioned validation of a plan against both profiles: key crosswalk, types, decimal precision/scale, nullability, array shape, dropped and renamed fields, references, capabilities, deterministic parent-first order and reference cycles. It performs no writes and creates no DDL. |
+| `MigrationPlanApproval` | Pins the plan hash and both schema fingerprints. `IsCurrentFor` returns false after the plan, the source or the target schema changes. |
 
 ## Example
 
@@ -46,6 +51,27 @@ RunSummary applied = await engine.RunAsync(plan, source, target, new MigrationRu
 VerificationReport verify = await engine.VerifyAsync(plan, applied.Rows, target, ct);
 ```
 
+## Schema profiler and plan validator
+
+```csharp
+SchemaProfile source = SchemaProfiler.FromDataSchema(sourceSchema, SchemaObjectKind.Table, "id", source.Capabilities);
+SchemaProfile target = SchemaProfiler.FromDataSchema(targetSchema, SchemaObjectKind.Table, "id", target.Capabilities);
+MigrationValidationOptions options = new MigrationValidationOptions(DroppedFieldPolicy.Error, ReferenceCyclePolicy.Reject, KeyMappingPolicy.CopySourceKey);
+MigrationPlanValidation validation = MigrationPlanValidator.Validate(plan, source, target, options);
+if (!validation.IsValid) { /* read validation.Findings; nothing was written */ }
+MigrationPlanApproval approval = validation.CreateApproval(plan);
+SchemaSample sample = await SchemaSampler.SampleAsync(sourceAdapter, source, "orders", 1000, cancellationToken);
+```
+
+- A provider profile keeps its own type names and metadata; the validator compares the provider-neutral `FieldType` and never requires two providers to use the same native type.
+- `MigrationPlanValidator.SupportedPlanVersion` is `1.0`; any other plan version is a blocking finding.
+- Dropped target fields are errors unless `DroppedFieldPolicy.Allow` acknowledges them; they are then warnings. A rename is any mapping whose source and target paths differ and is reported in `RenamedFields`.
+- A type change needs an explicit DataMapper converter. Decimal scale or precision that does not fit the target, a target length bound that may cut a value, an array/scalar change and null into a required target field are findings, never silent loss.
+- Reference cycles are rejected by default. `ReferenceCyclePolicy.StageDeferred` accepts a cycle only as a warning with `RequiresStaging = true`; the validator never creates staging DDL.
+- Order comes from `AnointedAutomation.GraphTheory` over the target references, so parents are listed before children and the order is deterministic.
+- Check constraints, a provider without readback and explicit converters are reported in `UnsupportedDimensions`; they are surfaced, never ignored.
+- An approval is valid only while the plan hash and both profile fingerprints match the approved digests. A changed target schema invalidates it.
+
 ## Safety and limits
 
 - No automatic DDL, CDC, or destructive sync. No delete by default. `ApplyMode` is Insert or Upsert only.
@@ -64,7 +90,9 @@ VerificationReport verify = await engine.VerifyAsync(plan, applied.Rows, target,
 |---|---|
 | Sources/targets | Any `ISourceAdapter` / `ITargetAdapter` (in-memory fixtures in tests; file/DB/SaaS adapters are separate packages). |
 | Modes | Insert, Upsert (idempotent by key). |
-| Schema | Explicit pre-existing target schema. No DDL. |
+| Schema | Explicit pre-existing target schema. No DDL. Profiles keep native types, keys, unique indexes, references, constraints and provider metadata. |
+| Schema validation | Versioned plan validation against both profiles, with a deterministic parent-first order; a reference cycle needs `ReferenceCyclePolicy.StageDeferred`; schemas with constraints that cannot be checked are listed in `UnsupportedDimensions`. |
+| Approval | Pinned to the plan hash and both schema fingerprints; a changed target schema invalidates it. |
 | Types | string, integer, decimal(scale), boolean, datetime-utc, binary(base64), json. |
 | Resume | Checkpoint by plan hash + source fingerprint; stable source id ordering. A Failed row is retried on resume; an Unresolved row stays blocked until readback proves the outcome, and the reconciled result is saved. |
 | Relationships | A foreign-key path maps like any other field (for example `owner.id` to `parentId`). Rows apply in stable source order, so a child whose parent is unresolved is blocked and never written without proof. |
