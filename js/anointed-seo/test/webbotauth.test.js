@@ -3,8 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
-import { createServer } from "node:net";
 import { resetLogger, setLogger } from "../src/log.js";
+import { startRebindTarget } from "./test-helpers.js";
 import {
   WebBotAuthNonceGuard,
   WebBotAuthRequest,
@@ -101,49 +101,34 @@ test("tampering with the target fails", async () => {
   assert.equal(result.status, WebBotAuthStatus.InvalidSignature);
 });
 
-test("a signature without @authority coverage is rejected", async () => {
+async function assertSignatureRejected(reasonPattern, opts = {}) {
   const { privateKey, jwk } = ecKey();
-  const signed = signRequest({ privateKey, components: ["@target-uri", "signature-agent"] });
+  const signed = signRequest({ privateKey, ...opts });
   const verifier = new WebBotAuthVerifier({ directoryClient: directory(jwk) });
   const result = await verifier.verify(signed);
+
   assert.equal(result.status, WebBotAuthStatus.InvalidSignature);
-  assert.match(result.reason, /@authority/);
+  assert.match(result.reason, reasonPattern);
+}
+
+test("a signature without @authority coverage is rejected", async () => {
+  await assertSignatureRejected(/@authority/, { components: ["@target-uri", "signature-agent"] });
 });
 
 test("a signature without @target-uri coverage is rejected", async () => {
-  const { privateKey, jwk } = ecKey();
-  const signed = signRequest({ privateKey, components: ["@authority", "signature-agent"] });
-  const verifier = new WebBotAuthVerifier({ directoryClient: directory(jwk) });
-  const result = await verifier.verify(signed);
-  assert.equal(result.status, WebBotAuthStatus.InvalidSignature);
-  assert.match(result.reason, /@target-uri/);
+  await assertSignatureRejected(/@target-uri/, { components: ["@authority", "signature-agent"] });
 });
 
 test("a signature without the web-bot-auth tag is rejected", async () => {
-  const { privateKey, jwk } = ecKey();
-  const signed = signRequest({ privateKey, tag: null });
-  const verifier = new WebBotAuthVerifier({ directoryClient: directory(jwk) });
-  const result = await verifier.verify(signed);
-  assert.equal(result.status, WebBotAuthStatus.InvalidSignature);
-  assert.match(result.reason, /web-bot-auth/);
+  await assertSignatureRejected(/web-bot-auth/, { tag: null });
 });
 
 test("a stale signature is rejected", async () => {
-  const { privateKey, jwk } = ecKey();
-  const signed = signRequest({ privateKey, created: nowSeconds() - 3600 });
-  const verifier = new WebBotAuthVerifier({ directoryClient: directory(jwk) });
-  const result = await verifier.verify(signed);
-  assert.equal(result.status, WebBotAuthStatus.InvalidSignature);
-  assert.match(result.reason, /older/i);
+  await assertSignatureRejected(/older/i, { created: nowSeconds() - 3600 });
 });
 
 test("an unknown key id is rejected", async () => {
-  const { privateKey, jwk } = ecKey();
-  const signed = signRequest({ privateKey, kid: "other-key" });
-  const verifier = new WebBotAuthVerifier({ directoryClient: directory(jwk) });
-  const result = await verifier.verify(signed);
-  assert.equal(result.status, WebBotAuthStatus.InvalidSignature);
-  assert.match(result.reason, /other-key/);
+  await assertSignatureRejected(/other-key/, { kid: "other-key" });
 });
 
 test("an unsigned request is reported", async () => {
@@ -226,40 +211,43 @@ test("the directory client fetches, parses and caches", async () => {
   assert.equal(client.lastFailure, null);
 });
 
-test("the directory client refuses a private agent origin", async () => {
+function directoryClient(resolveHost) {
   let calls = 0;
   const client = new HttpWebBotAuthKeyDirectoryClient({
     fetchImpl: async () => {
       calls += 1;
       return new Response("{\"keys\":[]}", { status: 200 });
     },
-    resolveHost: async () => ["93.184.216.34"],
+    resolveHost,
   });
+  return {
+    client,
+    get calls() {
+      return calls;
+    },
+  };
+}
 
-  const keys = await client.get("https://127.0.0.1");
+test("the directory client refuses a private agent origin", async () => {
+  const probe = directoryClient(async () => ["93.184.216.34"]);
+
+  const keys = await probe.client.get("https://127.0.0.1");
 
   assert.equal(keys, null);
-  assert.equal(calls, 0);
-  assert.match(client.lastFailure, /public/);
+  assert.equal(probe.calls, 0);
+  assert.match(probe.client.lastFailure, /public/);
 });
 
 test("the directory client treats a resolver failure as blocked", async () => {
-  let calls = 0;
-  const client = new HttpWebBotAuthKeyDirectoryClient({
-    fetchImpl: async () => {
-      calls += 1;
-      return new Response("{\"keys\":[]}", { status: 200 });
-    },
-    resolveHost: async () => {
-      throw new Error("resolver down");
-    },
+  const probe = directoryClient(async () => {
+    throw new Error("resolver down");
   });
 
-  const keys = await client.get(AGENT);
+  const keys = await probe.client.get(AGENT);
 
   assert.equal(keys, null);
-  assert.equal(calls, 0);
-  assert.match(client.lastFailure, /could not be resolved/);
+  assert.equal(probe.calls, 0);
+  assert.match(probe.client.lastFailure, /could not be resolved/);
 });
 
 test("an unreachable key directory logs a warning", async () => {
@@ -405,29 +393,17 @@ test("the same nonce from two agents or two keys is not a replay", async () => {
 });
 
 test("the default transport refuses a host that rebinds to a private address after the check", async () => {
-  let connections = 0;
-  const server = createServer((socket) => {
-    connections += 1;
-    socket.destroy();
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
-  let lookups = 0;
-  const client = new HttpWebBotAuthKeyDirectoryClient({
-    resolveHost: async () => {
-      lookups += 1;
-      return lookups === 1 ? ["93.184.216.34"] : ["127.0.0.1"];
-    },
-  });
+  const target = await startRebindTarget();
+  const client = new HttpWebBotAuthKeyDirectoryClient({ resolveHost: target.resolveHost });
   try {
-    const keys = await client.get(`https://rebind.example:${port}`);
+    const keys = await client.get(`https://rebind.example:${target.port}`);
 
     assert.equal(keys, null);
-    assert.ok(lookups >= 2, "the connect lookup resolved again through the guarded resolver");
-    assert.equal(connections, 0, "the private address was never connected to");
+    assert.ok(target.lookups >= 2, "the connect lookup resolved again through the guarded resolver");
+    assert.equal(target.connections, 0, "the private address was never connected to");
     assert.match(client.lastFailure, /non-public address/);
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    await target.close();
   }
 });
 
