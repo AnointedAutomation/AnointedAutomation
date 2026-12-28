@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Net.Http;
-using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -201,25 +200,14 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw;
             }
-            catch (HttpRequestException ex)
+            catch (Exception ex)
             {
-                return FailClosed(ex);
-            }
-            catch (JsonException ex)
-            {
-                return FailClosed(ex);
-            }
-            catch (FormatException ex)
-            {
-                return FailClosed(ex);
-            }
-            catch (IOException ex)
-            {
-                return FailClosed(ex);
-            }
-            catch (TaskCanceledException ex)
-            {
-                return FailClosed(ex);
+                IPBlacklistMiddleware.AddLog(LogMessage.Error("Captcha verification with " + _provider + " failed; rejecting the token (fail closed).", ex));
+                if (!ExceptionPolicy.CanRecover(ex))
+                {
+                    throw;
+                }
+                return new CaptchaResult { Success = false, Reason = "captcha provider unavailable" };
             }
         }
 
@@ -236,12 +224,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 return string.Join(",", list);
             }
             return "no error codes";
-        }
-
-        private CaptchaResult FailClosed(Exception ex)
-        {
-            IPBlacklistMiddleware.AddLog(LogMessage.Error("Captcha verification with " + _provider + " failed; rejecting the token (fail closed).", ex));
-            return new CaptchaResult { Success = false, Reason = "captcha provider unavailable" };
         }
 
         private CaptchaResult Interpret(string body)
