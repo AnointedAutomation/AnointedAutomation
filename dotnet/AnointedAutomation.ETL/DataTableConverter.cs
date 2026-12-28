@@ -219,33 +219,33 @@ namespace AnointedAutomation.ETL
         private static DataTable ReadDataTable(TextReader reader, char delimiter)
         {
             CsvOptions options = new CsvOptions { Delimiter = delimiter };
-            IReadOnlyList<CsvRecord> records = CsvRecordReader.ReadAll(reader, options);
-            if (records.Count == 0)
+            DataTable dataTable = new DataTable();
+            IEnumerator<CsvRecord> enumerator = CsvRecordReader.Read(reader, options).GetEnumerator();
+            if (!enumerator.MoveNext())
             {
-                return new DataTable();
+                return dataTable;
             }
 
-            DataTable dataTable = new DataTable();
-            CsvRecord header = records[0];
+            CsvRecord header = enumerator.Current;
             HashSet<string> seenHeaders = new HashSet<string>(StringComparer.Ordinal);
             foreach (string headerName in header.Cells)
             {
                 if (string.IsNullOrWhiteSpace(headerName))
                 {
-                    throw new CsvException(1, header.PhysicalLine, "An empty header is not allowed.");
+                    throw new CsvException(header.LogicalRow, header.PhysicalLine, "An empty header is not allowed.");
                 }
                 if (!seenHeaders.Add(headerName))
                 {
-                    throw new CsvException(1, header.PhysicalLine, "A duplicate header '" + headerName + "' is not allowed.");
+                    throw new CsvException(header.LogicalRow, header.PhysicalLine, "A duplicate header '" + headerName + "' is not allowed.");
                 }
                 dataTable.Columns.Add(headerName, typeof(string));
             }
 
             int expected = header.Cells.Count;
             options.ExpectedCellCount = expected;
-            for (int i = 1; i < records.Count; i++)
+            while (enumerator.MoveNext())
             {
-                CsvRecord record = records[i];
+                CsvRecord record = enumerator.Current;
                 DataRow row = dataTable.NewRow();
                 for (int j = 0; j < expected; j++)
                 {

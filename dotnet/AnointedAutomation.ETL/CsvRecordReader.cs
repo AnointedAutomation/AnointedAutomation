@@ -132,7 +132,6 @@ namespace AnointedAutomation.ETL
             private bool _first = true;
             private bool _lastWasCr;
             private int _line = 1;
-            private bool _quotedField;
             private int _recordStartLine = 1;
             private int _state = FieldStart;
 
@@ -201,13 +200,31 @@ namespace AnointedAutomation.ETL
             /// <summary>Handles the character immediately after a closing quote inside a quoted field.</summary>
             private CsvRecord? AcceptQuoteInQuoted(char current)
             {
-                if (current != '"')
+                if (current == '"')
                 {
-                    throw new CsvException(_currentLogicalRow, _recordStartLine, "Text follows a closing quote.");
+                    _field.Append(current);
+                    _state = Quoted;
+                    return null;
                 }
-                _field.Append(current);
-                _state = Quoted;
-                return null;
+
+                if (current == _options.Delimiter)
+                {
+                    _cells.Add(_field.ToString());
+                    _field.Clear();
+                    _state = FieldStart;
+                    return null;
+                }
+
+                if (current == '\r' || current == '\n')
+                {
+                    if (current == '\r')
+                    {
+                        _lastWasCr = true;
+                    }
+                    return EndRecord();
+                }
+
+                throw new CsvException(_currentLogicalRow, _recordStartLine, "Text follows a closing quote.");
             }
 
             /// <summary>Handles an unquoted character or a structural character.</summary>
@@ -223,13 +240,22 @@ namespace AnointedAutomation.ETL
 
                 if (current == '\r' || current == '\n')
                 {
+                    if (current == '\r')
+                    {
+                        _lastWasCr = true;
+                    }
                     return EndRecord();
                 }
 
                 if (current == '"')
                 {
-                    _quotedField = true;
-                    _state = Quoted;
+                    if (_state == FieldStart)
+                    {
+                        _state = Quoted;
+                        return null;
+                    }
+                    _field.Append(current);
+                    _state = Unquoted;
                     return null;
                 }
 
@@ -245,18 +271,18 @@ namespace AnointedAutomation.ETL
                 {
                     throw new CsvException(_currentLogicalRow, _recordStartLine, "A quoted field is not closed.");
                 }
-                if (_quotedField || _cells.Count > 0 || _field.Length > 0)
+                if (_state == FieldStart && _cells.Count == 0 && _field.Length == 0)
                 {
-                    _cells.Add(_field.ToString());
-                    _field.Clear();
-                    ValidateRowWidth();
-                    CsvRecord record = new CsvRecord(_currentLogicalRow, _recordStartLine, _cells);
-                    _cells.Clear();
-                    _quotedField = false;
-                    _state = FieldStart;
-                    return record;
+                    return null;
                 }
-                return null;
+
+                _cells.Add(_field.ToString());
+                _field.Clear();
+                ValidateRowWidth();
+                CsvRecord record = new CsvRecord(_currentLogicalRow, _recordStartLine, _cells);
+                _cells.Clear();
+                _state = FieldStart;
+                return record;
             }
 
             private CsvRecord EndRecord()
@@ -266,7 +292,6 @@ namespace AnointedAutomation.ETL
                 ValidateRowWidth();
                 CsvRecord record = new CsvRecord(_currentLogicalRow, _recordStartLine, _cells);
                 _cells.Clear();
-                _quotedField = false;
                 _state = FieldStart;
                 _line++;
                 _recordStartLine = _line;
