@@ -239,23 +239,30 @@ function walk(root, settings, report) {
       continue;
     }
     for (const entry of entries) {
-      const full = join(directory, entry.name);
-      if (entry.isDirectory()) {
-        if (!excluded.has(entry.name.toLowerCase())) {
-          pending.push(full);
-        }
-      } else if (entry.isFile()) {
-        if (files.length >= settings.maxFiles) {
-          report.add(new SeoFinding("repository.scan.truncated", SeoSeverity.Warning, `The scan stopped at ${settings.maxFiles} files, so later routes were not inspected.`, null));
-          files.sort();
-          return files;
-        }
-        files.push(full);
+      if (!processEntry(entry, directory, excluded, files, settings, report, pending)) {
+        return files;
       }
     }
   }
   files.sort();
   return files;
+}
+
+function processEntry(entry, directory, excluded, files, settings, report, pending) {
+  const full = join(directory, entry.name);
+  if (entry.isDirectory()) {
+    if (!excluded.has(entry.name.toLowerCase())) {
+      pending.push(full);
+    }
+  } else if (entry.isFile()) {
+    if (files.length >= settings.maxFiles) {
+      report.add(new SeoFinding("repository.scan.truncated", SeoSeverity.Warning, `The scan stopped at ${settings.maxFiles} files, so later routes were not inspected.`, null));
+      files.sort();
+      return false;
+    }
+    files.push(full);
+  }
+  return true;
 }
 
 function scanRoutes(files, root, report, reader) {
@@ -336,7 +343,7 @@ function matchRemix(segments, file, extension) {
     return null;
   }
   const routes = lastIndexOf(segments, "routes", segments.length - 2);
-  if (routes < 1 || routes >= segments.length - 1 || segments[routes - 1].toLowerCase() !== "app") {
+  if (!isRemixRoutesSegment(segments, routes)) {
     return null;
   }
   const name = basename(file, extension);
@@ -344,8 +351,31 @@ function matchRemix(segments, file, extension) {
     return null;
   }
 
+  const directoryParts = collectRemixParts(segments, routes + 1);
+  if (directoryParts === null) {
+    return null;
+  }
+  const parts = appendRemixNameParts(name, directoryParts);
+  if (parts === null) {
+    return null;
+  }
+
+  const api = parts.length > 0 && parts[0].toLowerCase() === "api";
+  return {
+    path: parts.length === 0 ? "/" : `/${parts.join("/")}`,
+    kind: api ? "api" : "page",
+    file: segments.join("/"),
+    framework: "remix",
+  };
+}
+
+function isRemixRoutesSegment(segments, routes) {
+  return routes >= 1 && routes < segments.length - 1 && segments[routes - 1].toLowerCase() === "app";
+}
+
+function collectRemixParts(segments, start) {
   const parts = [];
-  for (const segment of segments.slice(routes + 1, -1)) {
+  for (const segment of segments.slice(start, -1)) {
     const converted = convertRemixSegment(segment);
     if (converted === null) {
       return null;
@@ -354,6 +384,11 @@ function matchRemix(segments, file, extension) {
       parts.push(converted);
     }
   }
+  return parts;
+}
+
+function appendRemixNameParts(name, parts) {
+  const combined = [...parts];
   let index = false;
   for (const part of name.split(".")) {
     if (part.toLowerCase() === "_index" || part.toLowerCase() === "index") {
@@ -365,19 +400,13 @@ function matchRemix(segments, file, extension) {
       return null;
     }
     if (converted !== "") {
-      parts.push(converted);
+      combined.push(converted);
     }
   }
-  if (parts.length === 0 && !index) {
+  if (combined.length === 0 && !index) {
     return null;
   }
-  const api = parts.length > 0 && parts[0].toLowerCase() === "api";
-  return {
-    path: parts.length === 0 ? "/" : `/${parts.join("/")}`,
-    kind: api ? "api" : "page",
-    file: segments.join("/"),
-    framework: "remix",
-  };
+  return combined;
 }
 
 function convertRemixSegment(segment) {
@@ -536,37 +565,56 @@ function findSiteRoots(files, root, report, reader) {
     const relativePath = relative(root, file).split("\\").join("/");
     const name = basename(relativePath).toLowerCase();
     if (name.startsWith("vite.config.")) {
-      roots.add(dirname(relativePath) === "." ? "" : dirname(relativePath));
-    } else if (name === "package.json") {
-      try {
-        if (statSync(file).size <= 1000000) {
-          const text = reader.readFileSync(file, "utf8");
-          if (text.includes('"vite"') || text.includes("@vitejs/plugin-")) {
-            roots.add(dirname(relativePath) === "." ? "" : dirname(relativePath));
-          }
-        }
-      } catch (error) {
-        logWarning("repository.findViteRoots", `The package file ${relativePath} could not be read, so it is skipped and reported.`, error);
-        report.add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, `The route scanner could not read ${relativePath}: ${error.message}`, null));
-      }
+      roots.add(packageRoot(relativePath));
+    } else if (name === "package.json" && packageUsesVite(file, relativePath, report, reader)) {
+      roots.add(packageRoot(relativePath));
     }
   }
   return roots;
+}
+
+function packageRoot(relativePath) {
+  const directory = dirname(relativePath);
+  return directory === "." ? "" : directory;
+}
+
+function packageUsesVite(file, relativePath, report, reader) {
+  try {
+    if (statSync(file).size > 1000000) {
+      return false;
+    }
+    const text = reader.readFileSync(file, "utf8");
+    return text.includes('"vite"') || text.includes("@vitejs/plugin-");
+  } catch (error) {
+    logWarning("repository.findViteRoots", `The package file ${relativePath} could not be read, so it is skipped and reported.`, error);
+    report.add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, `The route scanner could not read ${relativePath}: ${error.message}`, null));
+    return false;
+  }
 }
 
 function matchViteHtml(relativePath, siteRoots) {
   if (extname(relativePath).toLowerCase() !== ".html" || siteRoots.size === 0) {
     return null;
   }
+  const matchedRoot = findViteRoot(relativePath, siteRoots);
+  if (matchedRoot === null) {
+    return null;
+  }
+  const path = viteHtmlPath(relativePath, matchedRoot);
+  return path === null ? null : { path, kind: "page", file: relativePath, framework: "vite" };
+}
+
+function findViteRoot(relativePath, siteRoots) {
   let matchedRoot = null;
   for (const siteRoot of siteRoots) {
     if (siteRoot === "" || (relativePath.startsWith(`${siteRoot}/`) && (matchedRoot === null || siteRoot.length > matchedRoot.length))) {
       matchedRoot = siteRoot;
     }
   }
-  if (matchedRoot === null) {
-    return null;
-  }
+  return matchedRoot;
+}
+
+function viteHtmlPath(relativePath, matchedRoot) {
   const underRoot = matchedRoot === "" ? relativePath : relativePath.slice(matchedRoot.length + 1);
   const parts = underRoot.split("/");
   const start = parts.length > 1 && ["public", "static", "www"].includes(parts[0].toLowerCase()) ? 1 : 0;
@@ -574,24 +622,19 @@ function matchViteHtml(relativePath, siteRoots) {
   if (name.startsWith("_") || ["404", "500"].includes(name.toLowerCase())) {
     return null;
   }
-  const path = buildPath(parts.slice(start, -1), name.toLowerCase() === "index" ? null : parts[parts.length - 1], false);
-  return path === null ? null : { path, kind: "page", file: relativePath, framework: "vite" };
+  return buildPath(parts.slice(start, -1), name.toLowerCase() === "index" ? null : parts[parts.length - 1], false);
 }
 
 function buildPath(directories, file, dropIndex = false) {
   const parts = [];
   for (const segment of directories) {
-    if (!segment || (segment.startsWith("(") && segment.endsWith(")")) || segment.startsWith("@")) {
-      continue;
-    }
-    if (segment.startsWith("_")) {
-      return null;
-    }
-    const converted = convertSegment(segment);
+    const converted = convertPathDirectory(segment);
     if (converted === null) {
       return null;
     }
-    parts.push(converted);
+    if (converted !== "") {
+      parts.push(converted);
+    }
   }
   if (file !== null && !(dropIndex && file.toLowerCase() === "index")) {
     const converted = convertSegment(file);
@@ -601,6 +644,16 @@ function buildPath(directories, file, dropIndex = false) {
     parts.push(converted);
   }
   return parts.length === 0 ? "/" : `/${parts.join("/")}`;
+}
+
+function convertPathDirectory(segment) {
+  if (!segment || (segment.startsWith("(") && segment.endsWith(")")) || segment.startsWith("@")) {
+    return "";
+  }
+  if (segment.startsWith("_")) {
+    return null;
+  }
+  return convertSegment(segment);
 }
 
 function convertSegment(segment) {
@@ -665,29 +718,35 @@ function readSitemap(path, root, locations, report, reportPath, visited) {
   }
 
   if (/<sitemapindex[\s>]/i.test(text)) {
-    let any = false;
-    for (const location of extractLocations(text, "sitemap")) {
-      any = true;
-      const local = resolveSitemapFile(root, location);
-      if (local === null) {
-        report.add(new SeoFinding("repository.sitemap.child-missing", SeoSeverity.Info, `A child sitemap is not in the repository: ${location}.`, reportPath));
-      } else {
-        readSitemap(local, root, locations, report, reportPath, visited);
-      }
-    }
-    return any || locations.size > 0;
+    return readSitemapIndex(text, root, locations, report, reportPath, visited);
   }
   if (!/<urlset[\s>]/i.test(text)) {
     report.add(new SeoFinding("sitemap.root.invalid", SeoSeverity.Error, "The sitemap is neither a urlset nor a sitemapindex.", reportPath));
     return false;
   }
+  addSitemapUrlLocations(text, locations);
+  return true;
+}
 
+function readSitemapIndex(text, root, locations, report, reportPath, visited) {
+  const childLocations = extractLocations(text, "sitemap");
+  for (const location of childLocations) {
+    const local = resolveSitemapFile(root, location);
+    if (local === null) {
+      report.add(new SeoFinding("repository.sitemap.child-missing", SeoSeverity.Info, `A child sitemap is not in the repository: ${location}.`, reportPath));
+    } else {
+      readSitemap(local, root, locations, report, reportPath, visited);
+    }
+  }
+  return childLocations.length > 0 || locations.size > 0;
+}
+
+function addSitemapUrlLocations(text, locations) {
   for (const location of extractLocations(text, "url")) {
     // A relative loc is used as a path.
     const pathValue = URL.canParse(location) ? new URL(location).pathname : location;
     locations.add(normalizePath(pathValue));
   }
-  return true;
 }
 
 function extractLocations(text, block) {
