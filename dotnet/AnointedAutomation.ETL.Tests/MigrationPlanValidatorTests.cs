@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -265,6 +266,70 @@ namespace AnointedAutomation.ETL.Tests
 
             Assert.True(result.IsValid);
             Assert.Equal(0, target.Writes);
+        }
+
+        /// <summary>Proves decimal into decimal compares integer digits (precision minus scale): DECIMAL(10,2) holds 8, so a target with 7 or 6 loses range and one with 8 does not.</summary>
+        [Theory]
+        [InlineData(10, 4, true)]
+        [InlineData(11, 4, true)]
+        [InlineData(12, 4, false)]
+        [InlineData(10, 2, false)]
+        public void DecimalIntoDecimal_ComparesIntegerDigits(int targetPrecision, int targetScale, bool expectLoss)
+        {
+            MigrationPlanValidation result = ValidateAmount(Field("amount", FieldType.Decimal, false, 2, 10), Field("amount", FieldType.Decimal, false, targetScale, targetPrecision));
+
+            Assert.Equal(expectLoss, result.Findings.Any(f => f.Code == PlanFindingCode.DecimalPrecisionLoss && f.Severity == PlanFindingSeverity.Error));
+            Assert.DoesNotContain(result.Findings, f => f.Code == PlanFindingCode.DecimalScaleLoss);
+        }
+
+        /// <summary>Proves integer into decimal warns unless the target holds 19 integer digits: DECIMAL(19,4) holds 15, DECIMAL(22,4) 18, DECIMAL(23,4) 19.</summary>
+        [Theory]
+        [InlineData(19, 4, true)]
+        [InlineData(22, 4, true)]
+        [InlineData(23, 4, false)]
+        [InlineData(19, 0, false)]
+        [InlineData(18, 0, true)]
+        public void IntegerIntoDecimal_NeedsNineteenIntegerDigits(int targetPrecision, int targetScale, bool expectWarning)
+        {
+            MigrationPlanValidation result = ValidateAmount(Field("amount", FieldType.Integer, false), Field("amount", FieldType.Decimal, false, targetScale, targetPrecision));
+
+            Assert.Equal(expectWarning, result.Findings.Any(f => f.Code == PlanFindingCode.DecimalPrecisionLoss && f.Severity == PlanFindingSeverity.Warning));
+            Assert.DoesNotContain(result.Findings, f => f.Code == PlanFindingCode.DecimalPrecisionUnknown);
+        }
+
+        /// <summary>Proves integer into a decimal with no declared precision is reported as unknown, not as safe.</summary>
+        [Fact]
+        public void IntegerIntoDecimal_UndeclaredPrecisionIsUnknown()
+        {
+            MigrationPlanValidation result = ValidateAmount(Field("amount", FieldType.Integer, false), Field("amount", FieldType.Decimal, false, 2));
+
+            Assert.Contains(result.Findings, f => f.Code == PlanFindingCode.DecimalPrecisionUnknown && f.Severity == PlanFindingSeverity.Warning);
+            Assert.DoesNotContain(result.Findings, f => f.Code == PlanFindingCode.DecimalPrecisionLoss);
+        }
+
+        /// <summary>Proves the key crosswalk matches the source key under the source object's case rule, so 'Id' maps the key 'id' on a case-insensitive source.</summary>
+        [Fact]
+        public void KeyCrosswalk_FollowsSourceCaseRule()
+        {
+            SchemaProfile caseInsensitive = Profile("crm", true, false, true, new[] { CaseInsensitiveTable("users", new[] { Field("Id", FieldType.String, false) }, new[] { "Id" }) });
+            SchemaProfile caseSensitive = Profile("crm", true, false, true, new[] { Table("users", new[] { Field("Id", FieldType.String, false) }, new[] { "Id" }) });
+            SchemaProfile target = Profile("warehouse", true, true, true, new[] { Table("users", new[] { Field("id", FieldType.String, false) }, new[] { "id" }) });
+            MigrationPlan plan = Plan("users", new[] { FieldMapping.Create("Id", "id").Required() });
+            MigrationValidationOptions options = Options(DroppedFieldPolicy.Error, ReferenceCyclePolicy.Reject, KeyMappingPolicy.CopySourceKey);
+
+            MigrationPlanValidation insensitive = MigrationPlanValidator.Validate(plan, caseInsensitive, target, options);
+            MigrationPlanValidation sensitive = MigrationPlanValidator.Validate(plan, caseSensitive, target, options);
+
+            Assert.DoesNotContain(insensitive.Findings, f => f.Code == PlanFindingCode.MissingKeyCrosswalk);
+            Assert.Contains(sensitive.Findings, f => f.Code == PlanFindingCode.MissingKeyCrosswalk);
+        }
+
+        private static MigrationPlanValidation ValidateAmount(FieldProfile sourceAmount, FieldProfile targetAmount)
+        {
+            SchemaProfile source = Profile("crm", true, false, true, new[] { Table("orders", new[] { Field("id", FieldType.String, false), sourceAmount }, new[] { "id" }) });
+            SchemaProfile target = Profile("warehouse", true, true, true, new[] { Table("orders", new[] { Field("id", FieldType.String, false), targetAmount }, new[] { "id" }) });
+            MigrationPlan plan = Plan("orders", new[] { FieldMapping.Create("id", "id").Required(), FieldMapping.Create("amount", "amount").Required() });
+            return MigrationPlanValidator.Validate(plan, source, target, Options(DroppedFieldPolicy.Error, ReferenceCyclePolicy.Reject, KeyMappingPolicy.CopySourceKey));
         }
 
         private static SchemaProfile EmployeesSource()

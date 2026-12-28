@@ -66,11 +66,12 @@ SchemaSample sample = await SchemaSampler.SampleAsync(sourceAdapter, source, "or
 - A provider profile keeps its own type names and metadata; the validator compares the provider-neutral `FieldType` and never requires two providers to use the same native type.
 - `MigrationPlanValidator.SupportedPlanVersion` is `1.0`; any other plan version is a blocking finding.
 - Dropped target fields are errors unless `DroppedFieldPolicy.Allow` acknowledges them; they are then warnings. A rename is any mapping whose source and target paths differ and is reported in `RenamedFields`.
-- A type change needs an explicit DataMapper converter. Decimal scale or precision that does not fit the target, a target length bound that may cut a value, an array/scalar change and null into a required target field are findings, never silent loss.
+- A type change needs an explicit DataMapper converter. Decimal scale or integer digits (precision minus scale) that do not fit the target, a target length bound that may cut a value, an array/scalar change and null into a required target field are findings, never silent loss.
 - A datetime mapping compares the declared `FieldProfile.TimeZone` of both sides. A different zone, or a zone declared on one side only, is an error without an explicit converter and a warning with one, so a value never shifts silently.
 - Sampling counts the JSON value kinds per field and reports `TypeMismatch` when the declared type or list shape does not fit what the source holds. Counts only: no value is read into the result.
 - Reference cycles are rejected by default. `ReferenceCyclePolicy.StageDeferred` accepts a cycle only as a warning with `RequiresStaging = true`; the validator never creates staging DDL. `Cycles` reports the first cycle found, not every cycle.
-- Field names follow the case rule of the object that declares them: a case-insensitive target counts `Email` and `email` as one field.
+- Field names follow the case rule of the object that declares them: a case-insensitive target counts `Email` and `email` as one field. The key crosswalk and the sampler follow the same rule.
+- An integer into a decimal needs 19 integer digits (precision minus scale) to hold every 64-bit value; fewer is a `DecimalPrecisionLoss` warning, and a target with no declared precision is a `DecimalPrecisionUnknown` warning, never treated as safe.
 - Order comes from `AnointedAutomation.GraphTheory` over the target references, so parents are listed before children and the order is deterministic.
 - Check constraints, a provider without readback and explicit converters are reported in `UnsupportedDimensions`; they are surfaced, never ignored.
 - An approval is valid only while the plan hash and both profile fingerprints match the approved digests. A changed target schema invalidates it.
