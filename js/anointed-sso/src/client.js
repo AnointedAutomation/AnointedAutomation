@@ -187,6 +187,210 @@ function checkRedirectUri(value, allowed, code) {
 }
 
 /**
+ * @summary    Read and validate the client secret, which is optional until a token request.
+ * @param {Record<string, unknown>} config
+ * @returns {string | null}
+ */
+function readClientSecret(config) {
+  if (config.clientSecret === undefined) return null;
+  if (typeof config.clientSecret !== "string" || config.clientSecret.trim() === "") {
+    throw new AnointedSsoError("config", "clientSecret must be a non-empty string when given");
+  }
+  return config.clientSecret;
+}
+
+/**
+ * @summary    Read the issuer and client id, which are always required.
+ * @param {Record<string, unknown>} config
+ * @returns {{issuer: string, clientId: string, clientSecret: string | null}}
+ */
+function readIdentity(config) {
+  const issuer = requireConfigString(config, "issuer");
+  parseSecureUrl(issuer, "issuer", "config");
+  const clientId = requireConfigString(config, "clientId");
+  return { issuer, clientId, clientSecret: readClientSecret(config) };
+}
+
+/**
+ * @summary    Read and validate the allowed redirect URIs, or null when the allowlist is not configured.
+ * @param {Record<string, unknown>} config
+ * @returns {Set<string> | null}
+ */
+function readAllowedRedirectUris(config) {
+  if (config.allowedRedirectUris === undefined) return null;
+  if (!Array.isArray(config.allowedRedirectUris) || config.allowedRedirectUris.length === 0) {
+    throw new AnointedSsoError("config", "allowedRedirectUris must be a non-empty array");
+  }
+  for (const entry of config.allowedRedirectUris) checkRedirectUri(entry, null, "config");
+  return new Set(config.allowedRedirectUris);
+}
+
+/**
+ * @summary    Read the configured redirect URI: a per-request resolver or one checked static value.
+ * @param {Record<string, unknown>} config
+ * @param {Set<string> | null} allowedRedirectUris
+ * @returns {{resolver: ((request: unknown) => string) | null, uri: string | null, url: URL | null}}
+ */
+function readConfiguredRedirect(config, allowedRedirectUris) {
+  if (typeof config.redirectUri === "function") {
+    return { resolver: config.redirectUri, uri: null, url: null };
+  }
+  const checked = checkRedirectUri(requireConfigString(config, "redirectUri"), allowedRedirectUris, "config");
+  return { resolver: null, uri: checked.uri, url: checked.url };
+}
+
+/**
+ * @summary    Read the space-separated scope and require the openid scope.
+ * @param {Record<string, unknown>} config
+ * @returns {string[]}
+ */
+function readScope(config) {
+  const scope = optionOrDefault(config, "scope");
+  if (typeof scope !== "string") throw new AnointedSsoError("config", "scope must be a string");
+  const scopes = scope.split(" ").filter((part) => part !== "");
+  if (!scopes.includes("openid")) throw new AnointedSsoError("config", "scope must include openid");
+  return scopes;
+}
+
+/**
+ * @summary    Read the flow cookie name, path and TTL options.
+ * @param {Record<string, unknown>} config
+ * @returns {{cookieName: string, cookiePath: string, flowTtlSeconds: number, clockSkewSeconds: number, metadataTtlSeconds: number}}
+ */
+function readCookieSettings(config) {
+  const cookieName = optionOrDefault(config, "cookieName");
+  const cookiePath = optionOrDefault(config, "cookiePath");
+  if (typeof cookieName !== "string" || cookieName === "") throw new AnointedSsoError("config", "cookieName must be a string");
+  if (typeof cookiePath !== "string" || !cookiePath.startsWith("/")) throw new AnointedSsoError("config", "cookiePath must start with /");
+  return {
+    cookieName,
+    cookiePath,
+    flowTtlSeconds: positiveNumberOption(config, "flowTtlSeconds"),
+    clockSkewSeconds: positiveNumberOption(config, "clockSkewSeconds"),
+    metadataTtlSeconds: positiveNumberOption(config, "metadataTtlSeconds"),
+  };
+}
+
+/**
+ * @summary    Read the fetch implementation, clock and email-verification policy.
+ * @param {Record<string, unknown>} config
+ * @returns {{fetchImpl: typeof fetch, clock: () => number, requireVerifiedEmail: boolean | undefined}}
+ */
+function readRuntimeSettings(config) {
+  const fetchImpl = config.fetch === undefined ? globalThis.fetch : config.fetch;
+  if (typeof fetchImpl !== "function") throw new AnointedSsoError("config", "no fetch implementation is available");
+  const clock = config.now === undefined ? () => Math.floor(Date.now() / 1000) : config.now;
+  if (typeof clock !== "function") throw new AnointedSsoError("config", "now must be a function");
+  if (config.requireVerifiedEmail !== undefined && typeof config.requireVerifiedEmail !== "boolean") {
+    throw new AnointedSsoError("config", "requireVerifiedEmail must be a boolean");
+  }
+  return { fetchImpl, clock, requireVerifiedEmail: config.requireVerifiedEmail };
+}
+
+/**
+ * @summary    Resolve the email-verification policy, defaulting to the email scope when not supplied.
+ * @param {Record<string, unknown>} config
+ * @param {string[]} scopes
+ * @returns {boolean}
+ */
+function resolveRequireVerifiedEmail(config, scopes) {
+  return config.requireVerifiedEmail === undefined ? scopes.includes("email") : config.requireVerifiedEmail;
+}
+
+/**
+ * @summary    Read the flow cookie domain, or undefined when the cookie is host-only.
+ * @param {Record<string, unknown>} config
+ * @returns {string | undefined}
+ */
+function readCookieDomain(config) {
+  if (config.cookieDomain === undefined) return undefined;
+  if (typeof config.cookieDomain !== "string" || config.cookieDomain === "") {
+    throw new AnointedSsoError("config", "cookieDomain must be a non-empty string");
+  }
+  return config.cookieDomain;
+}
+
+/**
+ * @summary    Build the flow cookie options, adding the configured domain when present.
+ * @param {{cookiePath: string, flowTtlSeconds: number, redirectUrl: URL | null, cookieDomain: string | undefined}} settings
+ * @returns {Record<string, unknown>}
+ */
+function buildCookieOptions({ cookiePath, flowTtlSeconds, redirectUrl, cookieDomain }) {
+  const cookieOptions = {
+    path: cookiePath,
+    maxAge: flowTtlSeconds,
+    httpOnly: true,
+    // With a per-request redirect URI the flow cookie's Secure flag follows the resolved URI; this default
+    // (used by clearFlowCookie) is Secure unless the static redirect URI is a plain-http localhost one.
+    secure: redirectUrl === null ? true : redirectUrl.protocol === "https:",
+    sameSite: "Lax",
+  };
+  if (cookieDomain !== undefined) cookieOptions.domain = cookieDomain;
+  return cookieOptions;
+}
+
+/**
+ * @summary    Serialize an empty value with the cookie name to fail at config time on an invalid name.
+ * @param {string} cookieName
+ * @param {Record<string, unknown>} cookieOptions
+ * @throws {AnointedSsoError} `config` when the cookie name is not valid.
+ */
+function assertValidCookieName(cookieName, cookieOptions) {
+  try {
+    serializeCookie(cookieName, "", cookieOptions);
+  } catch (err) {
+    logError("client.createAnointedClient", `cookieName ${cookieName} is not a valid cookie name, so the client is not created.`, err);
+    throw new AnointedSsoError("config", `cookieName ${cookieName} is not a valid cookie name`, { cause: err });
+  }
+}
+
+/**
+ * @summary    Validate the client configuration up front and return the settings the client closes over.
+ * @param {Record<string, unknown>} config
+ * @returns {Record<string, unknown>}
+ */
+function parseConfig(config) {
+  if (!isPlainObject(config)) throw new AnointedSsoError("config", "config object is required");
+  const identity = readIdentity(config);
+  const allowedRedirectUris = readAllowedRedirectUris(config);
+  const redirect = readConfiguredRedirect(config, allowedRedirectUris);
+  const validateReturnTo = createReturnToValidator({
+    allowedReturnOrigins: config.allowedReturnOrigins,
+    isAllowedReturnTo: config.isAllowedReturnTo,
+  });
+  const scopes = readScope(config);
+  const cookies = readCookieSettings(config);
+  const runtime = readRuntimeSettings(config);
+  return {
+    ...identity,
+    allowedRedirectUris,
+    redirectUri: redirect.uri,
+    redirectUrl: redirect.url,
+    redirectUriResolver: redirect.resolver,
+    validateReturnTo,
+    scopes,
+    ...cookies,
+    fetchImpl: runtime.fetchImpl,
+    clock: runtime.clock,
+    requireVerifiedEmail: resolveRequireVerifiedEmail(config, scopes),
+    cookieDomain: readCookieDomain(config),
+  };
+}
+
+/**
+ * @summary    Whether a decoded flow cookie has the required non-empty string claims and a numeric timestamp.
+ * @param {unknown} body
+ * @returns {boolean}
+ */
+function isFlowCookieBody(body) {
+  return isPlainObject(body)
+    && typeof body.s === "string" && body.s !== ""
+    && typeof body.n === "string" && body.n !== ""
+    && typeof body.v === "string" && body.v !== ""
+    && typeof body.t === "number";
+}
+
+/**
  * @summary    Create a "Sign in with Anointed Automation" client.
  * @description
  *   Validates the configuration immediately (fail fast). Discovery and JWKS are fetched lazily and cached
@@ -220,84 +424,29 @@ function checkRedirectUri(value, allowed, code) {
  * @throws {AnointedSsoError} `config` when anything is missing or invalid.
  */
 export function createAnointedClient(config) {
-  if (!isPlainObject(config)) throw new AnointedSsoError("config", "config object is required");
+  const {
+    issuer,
+    clientId,
+    clientSecret,
+    allowedRedirectUris,
+    redirectUri,
+    redirectUrl,
+    redirectUriResolver,
+    validateReturnTo,
+    scopes,
+    cookieName,
+    cookiePath,
+    flowTtlSeconds,
+    clockSkewSeconds,
+    metadataTtlSeconds,
+    fetchImpl,
+    clock,
+    requireVerifiedEmail,
+    cookieDomain,
+  } = parseConfig(config);
 
-  const issuer = requireConfigString(config, "issuer");
-  parseSecureUrl(issuer, "issuer", "config");
-  const clientId = requireConfigString(config, "clientId");
-  // Optional at construction so a start-only deployment needs no secret; required at the token endpoint.
-  if (config.clientSecret !== undefined && (typeof config.clientSecret !== "string" || config.clientSecret.trim() === "")) {
-    throw new AnointedSsoError("config", "clientSecret must be a non-empty string when given");
-  }
-  const clientSecret = config.clientSecret === undefined ? null : config.clientSecret;
-
-  let allowedRedirectUris = null;
-  if (config.allowedRedirectUris !== undefined) {
-    if (!Array.isArray(config.allowedRedirectUris) || config.allowedRedirectUris.length === 0) {
-      throw new AnointedSsoError("config", "allowedRedirectUris must be a non-empty array");
-    }
-    for (const entry of config.allowedRedirectUris) checkRedirectUri(entry, null, "config");
-    allowedRedirectUris = new Set(config.allowedRedirectUris);
-  }
-  const redirectUriResolver = typeof config.redirectUri === "function" ? config.redirectUri : null;
-  let redirectUri = null;
-  let redirectUrl = null;
-  if (redirectUriResolver === null) {
-    const checked = checkRedirectUri(requireConfigString(config, "redirectUri"), allowedRedirectUris, "config");
-    redirectUri = checked.uri;
-    redirectUrl = checked.url;
-  }
-
-  const validateReturnTo = createReturnToValidator({
-    allowedReturnOrigins: config.allowedReturnOrigins,
-    isAllowedReturnTo: config.isAllowedReturnTo,
-  });
-
-  const scope = optionOrDefault(config, "scope");
-  if (typeof scope !== "string") throw new AnointedSsoError("config", "scope must be a string");
-  const scopes = scope.split(" ").filter((part) => part !== "");
-  if (!scopes.includes("openid")) throw new AnointedSsoError("config", "scope must include openid");
-
-  const cookieName = optionOrDefault(config, "cookieName");
-  const cookiePath = optionOrDefault(config, "cookiePath");
-  if (typeof cookieName !== "string" || cookieName === "") throw new AnointedSsoError("config", "cookieName must be a string");
-  if (typeof cookiePath !== "string" || !cookiePath.startsWith("/")) throw new AnointedSsoError("config", "cookiePath must start with /");
-  const flowTtlSeconds = positiveNumberOption(config, "flowTtlSeconds");
-  const clockSkewSeconds = positiveNumberOption(config, "clockSkewSeconds");
-  const metadataTtlSeconds = positiveNumberOption(config, "metadataTtlSeconds");
-
-  const fetchImpl = config.fetch === undefined ? globalThis.fetch : config.fetch;
-  if (typeof fetchImpl !== "function") throw new AnointedSsoError("config", "no fetch implementation is available");
-  const clock = config.now === undefined ? () => Math.floor(Date.now() / 1000) : config.now;
-  if (typeof clock !== "function") throw new AnointedSsoError("config", "now must be a function");
-  if (config.requireVerifiedEmail !== undefined && typeof config.requireVerifiedEmail !== "boolean") {
-    throw new AnointedSsoError("config", "requireVerifiedEmail must be a boolean");
-  }
-  const requireVerifiedEmail =
-    config.requireVerifiedEmail === undefined ? scopes.includes("email") : config.requireVerifiedEmail;
-
-  const cookieOptions = {
-    path: cookiePath,
-    maxAge: flowTtlSeconds,
-    httpOnly: true,
-    // With a per-request redirect URI the flow cookie's Secure flag follows the resolved URI; this default
-    // (used by clearFlowCookie) is Secure unless the static redirect URI is a plain-http localhost one.
-    secure: redirectUrl === null ? true : redirectUrl.protocol === "https:",
-    sameSite: "Lax",
-  };
-  if (config.cookieDomain !== undefined) {
-    if (typeof config.cookieDomain !== "string" || config.cookieDomain === "") {
-      throw new AnointedSsoError("config", "cookieDomain must be a non-empty string");
-    }
-    cookieOptions.domain = config.cookieDomain;
-  }
-  // Throws now (config time) on an invalid cookie name rather than on the first sign-in.
-  try {
-    serializeCookie(cookieName, "", cookieOptions);
-  } catch (err) {
-    logError("client.createAnointedClient", `cookieName ${cookieName} is not a valid cookie name, so the client is not created.`, err);
-    throw new AnointedSsoError("config", `cookieName ${cookieName} is not a valid cookie name`, { cause: err });
-  }
+  const cookieOptions = buildCookieOptions({ cookiePath, flowTtlSeconds, redirectUrl, cookieDomain });
+  assertValidCookieName(cookieName, cookieOptions);
 
   let discoveryCache = null;
   let discoveryPending = null;
@@ -525,11 +674,7 @@ export function createAnointedClient(config) {
       logWarning("client.decodeFlowCookie", "The flow cookie is not base64url JSON, so it is treated as missing; only the error type is logged because the message can quote the cookie.", withoutMessage(err));
       return null;
     }
-    if (!isPlainObject(body)) return null;
-    if (typeof body.s !== "string" || typeof body.n !== "string" || typeof body.v !== "string" || typeof body.t !== "number") {
-      return null;
-    }
-    if (body.s === "" || body.n === "" || body.v === "") return null;
+    if (!isFlowCookieBody(body)) return null;
     return { state: body.s, nonce: body.n, verifier: body.v, createdAt: body.t, returnTo: validateReturnTo(body.r) };
   }
 

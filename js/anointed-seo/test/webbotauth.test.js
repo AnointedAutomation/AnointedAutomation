@@ -42,19 +42,18 @@ function signBytes(privateKey, data, algorithm) {
   return cryptoSign("sha256", data, { key: privateKey, dsaEncoding: "ieee-p1363" });
 }
 
-function signRequest({
-  privateKey,
-  kid = KEY_ID,
-  targetUri = TARGET,
-  created = nowSeconds(),
-  nonce = null,
-  expires = null,
-  components = ["@authority", "@target-uri", "signature-agent"],
-  agent = AGENT,
-  algorithm = "ecdsa-p256-sha256",
-  tag = "web-bot-auth",
-} = {}) {
-  const inner = `(${components.map((component) => `"${component}"`).join(" ")})`;
+const SIGN_REQUEST_DEFAULTS = {
+  kid: KEY_ID,
+  targetUri: TARGET,
+  nonce: null,
+  expires: null,
+  components: ["@authority", "@target-uri", "signature-agent"],
+  agent: AGENT,
+  algorithm: "ecdsa-p256-sha256",
+  tag: "web-bot-auth",
+};
+
+function signatureParams({ created, kid, algorithm, tag, nonce, expires }) {
   let params = `;created=${created};keyid="${kid}"`;
   if (algorithm) {
     params += `;alg="${algorithm}"`;
@@ -68,7 +67,10 @@ function signRequest({
   if (expires !== null) {
     params += `;expires=${expires}`;
   }
-  const signatureInput = `sig1=${inner}${params}`;
+  return params;
+}
+
+function signWithHeaders({ privateKey, targetUri, agent, algorithm, signatureInput }) {
   const headers = { "Signature-Agent": `"${agent}"`, "Signature-Input": signatureInput };
   const request = new WebBotAuthRequest("GET", targetUri, headers);
   const input = parseSignatureInput(signatureInput)[0];
@@ -77,8 +79,38 @@ function signRequest({
   return new WebBotAuthRequest("GET", targetUri, headers);
 }
 
+function withSignRequestDefaults(options) {
+  const provided = Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
+  return { ...SIGN_REQUEST_DEFAULTS, ...provided, created: options.created === undefined ? nowSeconds() : options.created };
+}
+
+function signRequest(options = {}) {
+  const { privateKey } = options;
+  const { kid, targetUri, nonce, expires, components, agent, algorithm, tag, created } = withSignRequestDefaults(options);
+  const inner = `(${components.map((component) => `"${component}"`).join(" ")})`;
+  const params = signatureParams({ created, kid, algorithm, tag, nonce, expires });
+  return signWithHeaders({ privateKey, targetUri, agent, algorithm, signatureInput: `sig1=${inner}${params}` });
+}
+
 function directory(jwk) {
   return { get: async (agent) => (jwk ? { agent, keys: [jwk] } : null) };
+}
+
+/**
+ * @summary    A key directory client that answers every fetch with an empty key set and counts the calls.
+ * @param {{ resolveHost?: (agent: string) => Promise<string[]> }} [options]
+ * @returns {{ client: HttpWebBotAuthKeyDirectoryClient, calls: () => number }}
+ */
+function emptyKeysDirectoryClient({ resolveHost = async () => ["93.184.216.34"] } = {}) {
+  let calls = 0;
+  const client = new HttpWebBotAuthKeyDirectoryClient({
+    fetchImpl: async () => {
+      calls += 1;
+      return new Response("{\"keys\":[]}", { status: 200 });
+    },
+    resolveHost,
+  });
+  return { client, calls: () => calls };
 }
 
 test("a signed request verifies", async () => {
@@ -211,43 +243,28 @@ test("the directory client fetches, parses and caches", async () => {
   assert.equal(client.lastFailure, null);
 });
 
-function directoryClient(resolveHost) {
-  let calls = 0;
-  const client = new HttpWebBotAuthKeyDirectoryClient({
-    fetchImpl: async () => {
-      calls += 1;
-      return new Response("{\"keys\":[]}", { status: 200 });
-    },
-    resolveHost,
-  });
-  return {
-    client,
-    get calls() {
-      return calls;
-    },
-  };
-}
-
 test("the directory client refuses a private agent origin", async () => {
-  const probe = directoryClient(async () => ["93.184.216.34"]);
+  const { client, calls } = emptyKeysDirectoryClient();
 
-  const keys = await probe.client.get("https://127.0.0.1");
+  const keys = await client.get("https://127.0.0.1");
 
   assert.equal(keys, null);
-  assert.equal(probe.calls, 0);
-  assert.match(probe.client.lastFailure, /public/);
+  assert.equal(calls(), 0);
+  assert.match(client.lastFailure, /public/);
 });
 
 test("the directory client treats a resolver failure as blocked", async () => {
-  const probe = directoryClient(async () => {
-    throw new Error("resolver down");
+  const { client, calls } = emptyKeysDirectoryClient({
+    resolveHost: async () => {
+      throw new Error("resolver down");
+    },
   });
 
-  const keys = await probe.client.get(AGENT);
+  const keys = await client.get(AGENT);
 
   assert.equal(keys, null);
-  assert.equal(probe.calls, 0);
-  assert.match(probe.client.lastFailure, /could not be resolved/);
+  assert.equal(calls(), 0);
+  assert.match(client.lastFailure, /could not be resolved/);
 });
 
 test("an unreachable key directory logs a warning", async () => {
