@@ -36,6 +36,7 @@ Org: AnointedAutomation on GitHub. Umbrella site: anointed.company.
 - `cd dotnet && dotnet build --configuration Release && dotnet test --configuration Release`
 - `cd js/anointed-sso && npm test`; `swift test`.
 - CI: `.github/workflows/build-and-test.yml`, `js-anointed-sso.yml`, `swift-anointed-sso.yml`, `codeql-analysis.yml`.
+- Runner images are pinned (`ubuntu-24.04`, `windows-2025`, `macos-15`); bump them deliberately in one reviewed change.
 
 ## Read only when needed
 | Doing | Read |

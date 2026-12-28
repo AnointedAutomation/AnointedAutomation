@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   phpunit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
@@ -64,7 +64,7 @@ jobs:
         run: vendor/bin/phpunit --testsuite core
 
   validate-root:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Checkout code
@@ -87,7 +87,7 @@ jobs:
           php -r '$r=json_decode(file_get_contents("composer.json"),true);$k=json_decode(file_get_contents("php/anointed-sso/composer.json"),true);foreach(["name","description","type","license","keywords","homepage","support","require","require-dev","suggest","extra"] as $f){if($r[$f]!==$k[$f]){fwrite(STDERR,"composer.json differs from php/anointed-sso/composer.json at $f\n");exit(1);}}'
 
   laravel:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
