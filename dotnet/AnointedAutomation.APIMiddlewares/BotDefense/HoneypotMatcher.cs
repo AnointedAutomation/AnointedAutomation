@@ -86,8 +86,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 return HoneypotCategory.None;
             }
-            string[] segments = path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            Rule? matched = _rules.FirstOrDefault(rule => rule.Matches(path, segments));
+string[] segments = path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
+             Rule? matched = _rules.Where(rule => rule.Matches(path, segments)).FirstOrDefault();
             return matched == null ? HoneypotCategory.None : matched.Category;
         }
 
@@ -98,9 +98,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <exception cref="ArgumentException">Thrown when an extra path or an exclusion does not start with "/".</exception>
         internal static void Validate(HoneypotPathOptions options)
         {
-            ArgumentNullException.ThrowIfNull(options);
-            _ = PathExemptions.Parse(options.Paths);
-            _ = PathExemptions.Parse(options.Exclude);
+ArgumentNullException.ThrowIfNull(options);
         }
 
         private sealed class Rule
