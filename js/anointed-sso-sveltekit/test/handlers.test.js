@@ -3,34 +3,24 @@
 
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import crypto from "node:crypto";
 import { BACKCHANNEL_LOGOUT_EVENT, createAnointedClient } from "@anointedautomation/sso";
 import { createAnointedHandle, createAnointedHandlers, redirectTo } from "../src/index.js";
 import { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, startFakeIdp } from "../../anointed-sso/test/helpers/fakeIdp.js";
+import { makeLogoutToken } from "../../anointed-sso/test/helpers/logoutToken.js";
 
 let idp;
 let client;
+let logoutToken;
 
 before(async () => {
   idp = await startFakeIdp();
   client = createAnointedClient({ issuer: idp.issuer, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, redirectUri: REDIRECT_URI });
+  logoutToken = makeLogoutToken({ idp, issuer: idp.issuer, clientId: CLIENT_ID, event: BACKCHANNEL_LOGOUT_EVENT });
 });
 
 after(async () => {
   await idp.close();
 });
-
-/**
- * @summary    A valid Logout Token signed by the fake provider.
- * @returns {string}
- */
-function logoutToken() {
-  const now = Math.floor(Date.now() / 1000);
-  return idp.sign(
-    { iss: idp.issuer, aud: CLIENT_ID, iat: now, exp: now + 120, jti: crypto.randomUUID(), sub: "4kT9xQ2mZ", sid: "grant-1", events: { [BACKCHANNEL_LOGOUT_EVENT]: {} } },
-    { typ: "logout+jwt" },
-  );
-}
 
 const signedIn = (result, request) => redirectTo(request, result.returnTo === null ? "/" : result.returnTo, [`app_session=${result.user.sub}; Path=/; HttpOnly`]);
 

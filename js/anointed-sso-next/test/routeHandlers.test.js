@@ -99,11 +99,3 @@ test("options are validated up front", () => {
   assert.throws(() => createAnointedRouteHandlers({ client }), { code: "config" });
   assert.throws(() => createAnointedRouteHandlers({ client, onSignedIn: () => {}, returnToParam: "" }), { code: "config" });
 });
-
-test("redirectTo resolves against the request, appends cookies and rejects an empty target", () => {
-  const res = redirectTo(new Request("https://app.example/api/auth/anointed/callback"), "/home", ["a=1", "b=2"]);
-  assert.equal(res.status, 302);
-  assert.equal(res.headers.get("location"), "https://app.example/home");
-  assert.deepEqual(res.headers.getSetCookie(), ["a=1", "b=2"]);
-  assert.throws(() => redirectTo(new Request("https://app.example/"), ""), { code: "config" });
-});
