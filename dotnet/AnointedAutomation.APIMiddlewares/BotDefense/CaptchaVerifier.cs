@@ -196,6 +196,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     return Interpret(body);
                 }
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex) when (!ExceptionPolicy.CanRecover(ex))
             {
                 throw;

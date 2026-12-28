@@ -130,6 +130,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 verified = await ResolveAndConfirmAsync(address, hostSuffixes, cancellationToken).ConfigureAwait(false);
             }
+catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+{
+    throw;
+}
 catch (Exception ex) when (!ExceptionPolicy.CanRecover(ex))
 {
     throw;

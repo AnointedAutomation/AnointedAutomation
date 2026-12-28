@@ -89,6 +89,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 id = await hook(context);
             }
+catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+{
+    throw;
+}
 catch (Exception ex) when (!ExceptionPolicy.CanRecover(ex))
 {
     throw;

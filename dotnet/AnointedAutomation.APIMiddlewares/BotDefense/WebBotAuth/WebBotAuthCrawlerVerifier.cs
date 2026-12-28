@@ -90,6 +90,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 result = await _verifier.VerifyAsync(WebBotAuthRequest.FromHttpRequest(context.Request), cancellationToken).ConfigureAwait(false);
             }
+catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+{
+    throw;
+}
 catch (Exception ex) when (!ExceptionPolicy.CanRecover(ex))
 {
     throw;
