@@ -1445,7 +1445,7 @@
     },
     {
       "id": "AnointedAutomation.Conscience.Cli",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Dotnet tool (conscience) that checks a proposed agent action against the conscience (love God, love neighbor) via check, claude-hook, mcp and serve commands.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Conscience.Cli",
@@ -2736,7 +2736,7 @@
     },
     {
       "id": "@anointedautomation/anointed-seo",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-seo",

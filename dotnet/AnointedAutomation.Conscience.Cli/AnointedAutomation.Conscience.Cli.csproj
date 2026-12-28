@@ -14,7 +14,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>Conscience CLI: check actions against the conscience (love God, love neighbor). Commands: check, claude-hook, mcp, serve.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <PackageTags>conscience;ethics;ai;cli;mcp;http;agent</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Conscience.Cli</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

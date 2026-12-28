@@ -725,7 +725,7 @@ using AnointedAutomation.Concepts.OpenAI;
 builder.Services.AddOpenAILanguageModel(builder.Configuration.GetSection("OpenAI"));
 ```
 
-### AnointedAutomation.Conscience.Cli 1.0.0
+### AnointedAutomation.Conscience.Cli 1.0.1
 
 A dotnet tool (`conscience`) that checks a proposed agent action against the conscience (love God, love neighbor) via `check`, `claude-hook`, `mcp` and `serve` commands, with a JSON Lines judgment store and a function-calling adapter. Builds on AnointedAutomation.Concepts.
 
@@ -1577,7 +1577,7 @@ dotnet add package AnointedAutomation.Ownership
 
 ## JavaScript packages
 
-### @anointedautomation/anointed-seo 1.4.1
+### @anointedautomation/anointed-seo 1.4.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-seo
 - Runtime: Node 20+. No runtime dependencies.
