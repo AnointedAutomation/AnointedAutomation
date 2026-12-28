@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CLI_EXIT, CLI_USAGE, parseCliArgs, runSeoCli } from "../src/cli.js";
@@ -55,6 +55,15 @@ function run(argv, fetchImpl, resolveHost = publicResolver) {
     stderr: stderr.text(),
   }));
 }
+
+/**
+ * Proves the npm bin entry names `cli.js` without a leading `./`, so npm publish does not rewrite the path with a
+ * "script name was cleaned" warning and the installed command points at the shipped CLI file.
+ */
+test("package.json bin path is normalized to the shipped cli.js", () => {
+  assert.equal(manifest.bin["anointed-seo"], "cli.js");
+  assert.ok(existsSync(new URL(`../${manifest.bin["anointed-seo"]}`, import.meta.url)));
+});
 
 test("a readable audit prints the score and passes", async () => {
   const result = await run(["https://example.com/"], stubFetch(completeSite));

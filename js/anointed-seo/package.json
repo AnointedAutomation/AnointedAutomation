@@ -6,7 +6,7 @@
   "main": "./src/index.js",
   "types": "./index.d.ts",
   "bin": {
-    "anointed-seo": "./cli.js"
+    "anointed-seo": "cli.js"
   },
   "exports": {
     ".": {
