@@ -89,21 +89,18 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 id = await hook(context);
             }
-catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
-{
-    throw;
-}
-catch (Exception ex) when (!ExceptionPolicy.CanRecover(ex))
-{
-    throw;
-}
-catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
-{
-    IPBlacklistMiddleware.AddLog(LogMessage.Error(
-        source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context)
-        + "; treating the caller as untrusted.", ex));
-    return null;
-}
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                // The client went away: not a hook failure, so it is neither logged as one nor cached as untrusted.
+                throw;
+            }
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Error(
+                    source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context)
+                    + "; treating the caller as untrusted.", ex));
+                return null;
+            }
             if (string.IsNullOrWhiteSpace(id))
             {
                 return null;
