@@ -91,18 +91,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return matched == null ? HoneypotCategory.None : matched.Category;
         }
 
-        /// <summary>
-        /// Validates the configured extra paths and exclusions without building a matcher.
-        /// </summary>
-        /// <param name="options">The honeypot options.</param>
-        /// <exception cref="ArgumentException">Thrown when an extra path or an exclusion does not start with "/".</exception>
-        internal static void Validate(HoneypotPathOptions options)
-        {
-            ArgumentNullException.ThrowIfNull(options);
-            PathExemptions.Parse(options.Paths);
-            PathExemptions.Parse(options.Exclude);
-        }
-
         private sealed class Rule
         {
             private readonly List<string> _namePrefixes = new List<string>();

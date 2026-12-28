@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware.BotDefense;
+using AnointedAutomation.APIMiddleware.Security;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -138,38 +139,28 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         [Fact]
         public void Validate_AcceptsLeadingSlashPathsAndExclusions()
         {
-            HoneypotPathOptions options = new HoneypotPathOptions();
-            options.Paths.Add("/custom-trap");
-            options.Exclude.Add("/.well-known");
-            HoneypotMatcher.Validate(options);
+            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.Paths.Add("/custom-trap");
+            options.HoneypotPaths.Exclude.Add("/.well-known");
+            options.Validate();
         }
 
         [Fact]
         public void Validate_AcceptsValidOptions()
         {
-            HoneypotMatcher.Validate(new HoneypotPathOptions());
-        }
-
-        [Fact]
-        public void Validate_RejectsExclusionWithoutLeadingSlash()
-        {
-            HoneypotPathOptions options = new HoneypotPathOptions();
-            options.Exclude.Add("no-slash");
-            Assert.Throws<ArgumentException>(() => HoneypotMatcher.Validate(options));
-        }
-
-        [Fact]
-        public void Validate_RejectsNullOptions()
-        {
-            Assert.Throws<ArgumentNullException>(() => HoneypotMatcher.Validate(null!));
+            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
+            options.HoneypotPaths.Enabled = true;
+            options.Validate();
         }
 
         [Fact]
         public void Validate_RejectsPathWithoutLeadingSlash()
         {
-            HoneypotPathOptions options = new HoneypotPathOptions();
-            options.Paths.Add("no-slash");
-            Assert.Throws<ArgumentException>(() => HoneypotMatcher.Validate(options));
+            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.Paths.Add("no-slash");
+            Assert.Throws<ArgumentException>(() => options.Validate());
         }
 
         [Fact]

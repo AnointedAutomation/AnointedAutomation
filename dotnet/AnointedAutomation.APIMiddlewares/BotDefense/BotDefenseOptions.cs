@@ -383,7 +383,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             if (HoneypotPaths.Enabled)
             {
                 // Validate the configured extra paths and exclusions.
-                HoneypotMatcher.Validate(HoneypotPaths);
+                PathExemptions.Parse(HoneypotPaths.Paths);
+                PathExemptions.Parse(HoneypotPaths.Exclude);
                 if (!HoneypotPaths.Permanent && HoneypotPaths.BanDuration <= TimeSpan.Zero)
                 {
                     throw new InvalidOperationException("BotDefense HoneypotPaths.BanDuration must be positive.");
