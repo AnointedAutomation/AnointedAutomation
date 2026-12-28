@@ -102,7 +102,9 @@ namespace AnointedAutomation.ETL
         /// <summary>The provider lacks a capability the plan needs.</summary>
         UnsupportedCapability = 22,
         /// <summary>A provider check constraint is preserved but not evaluated.</summary>
-        ConstraintNotEvaluated = 23
+        ConstraintNotEvaluated = 23,
+        /// <summary>The source and target declare different time zones for a datetime mapping.</summary>
+        TimeZoneConversion = 24
     }
 
     /// <summary>A schema dimension the validator reports on.</summary>
@@ -131,7 +133,9 @@ namespace AnointedAutomation.ETL
         /// <summary>The plan contract version.</summary>
         PlanVersion = 10,
         /// <summary>Mapping declarations.</summary>
-        Mapping = 11
+        Mapping = 11,
+        /// <summary>Declared time zones of datetime fields.</summary>
+        TimeZone = 12
     }
 
     /// <summary>Explicit operator choices for plan validation. Nothing is defaulted.</summary>
@@ -272,7 +276,7 @@ namespace AnointedAutomation.ETL
             IsValid = valid;
         }
 
-        /// <summary>Gets the reference cycles found in the target profile, in edge order.</summary>
+        /// <summary>Gets the first reference cycle found in the target profile, in edge order, or empty when the profile is acyclic.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IReadOnlyList<string> Cycles { get; }
 
@@ -394,7 +398,8 @@ namespace AnointedAutomation.ETL
         {
             SchemaObjectProfile sourceObject = state.SourceObject!;
             SchemaObjectProfile targetObject = state.TargetObject!;
-            HashSet<string> seenTargets = new HashSet<string>(StringComparer.Ordinal);
+            state.MappedTargetFields = new HashSet<string>(targetObject.FieldComparer);
+            HashSet<string> seenTargets = new HashSet<string>(targetObject.FieldComparer);
             for (int i = 0; i < state.Plan.Mappings.Count; i++)
             {
                 FieldMapping mapping = state.Plan.Mappings[i];
@@ -484,7 +489,41 @@ namespace AnointedAutomation.ETL
                 ValidateDecimalBounds(state, mapping, sourceField, targetField);
             }
 
+            if (sourceField.Type == FieldType.DateTimeUtc)
+            {
+                ValidateTimeZone(state, mapping, sourceField, targetField);
+            }
+
             ValidateMaxLength(state, mapping, sourceField, targetField);
+        }
+
+        private static void ValidateTimeZone(State state, FieldMapping mapping, FieldProfile sourceField, FieldProfile targetField)
+        {
+            if (string.Equals(sourceField.TimeZone, targetField.TimeZone, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (sourceField.TimeZone == null || targetField.TimeZone == null)
+            {
+                string declared = sourceField.TimeZone == null ? targetField.TimeZone! : sourceField.TimeZone;
+                string side = sourceField.TimeZone == null ? "target" : "source";
+                ReportTimeZone(state, mapping, "Only the " + side + " field declares the time zone '" + declared + "'.");
+                return;
+            }
+
+            ReportTimeZone(state, mapping, "The source time zone '" + sourceField.TimeZone + "' of '" + mapping.SourcePath + "' differs from the target time zone '" + targetField.TimeZone + "' of '" + mapping.TargetPath + "'.");
+        }
+
+        private static void ReportTimeZone(State state, FieldMapping mapping, string detail)
+        {
+            if (mapping.Converter == null)
+            {
+                state.AddError(PlanFindingCode.TimeZoneConversion, MigrationDimension.TimeZone, mapping.TargetPath, detail + " The mapping has no explicit converter, so the value would shift silently.");
+                return;
+            }
+
+            state.AddWarning(PlanFindingCode.TimeZoneConversion, MigrationDimension.TimeZone, mapping.TargetPath, detail + " The mapping converts the value explicitly.");
         }
 
         private static void ValidateDecimalBounds(State state, FieldMapping mapping, FieldProfile sourceField, FieldProfile targetField)
@@ -605,7 +644,7 @@ namespace AnointedAutomation.ETL
             for (int i = 0; i < state.Plan.Mappings.Count; i++)
             {
                 if (string.Equals(state.Plan.Mappings[i].SourcePath, sourcePath, StringComparison.Ordinal)
-                    && string.Equals(state.Plan.Mappings[i].TargetPath, targetPath, StringComparison.Ordinal))
+                    && string.Equals(state.Plan.Mappings[i].TargetPath, targetPath, state.TargetObject!.FieldComparison))
                 {
                     return true;
                 }
@@ -777,7 +816,7 @@ namespace AnointedAutomation.ETL
             internal List<PlanFinding> Findings { get; } = new List<PlanFinding>();
             internal bool HasBlockingSchema { get; set; }
             internal bool HasBlockingVersion { get; set; }
-            internal HashSet<string> MappedTargetFields { get; } = new HashSet<string>(StringComparer.Ordinal);
+            internal HashSet<string> MappedTargetFields { get; set; } = new HashSet<string>(StringComparer.Ordinal);
             internal HashSet<string> MappedTargetPaths { get; } = new HashSet<string>(StringComparer.Ordinal);
             internal MigrationValidationOptions Options { get; }
             internal MigrationPlan Plan { get; }

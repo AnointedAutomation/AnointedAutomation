@@ -25,8 +25,8 @@ dotnet add package AnointedAutomation.ETL
 | `DataSchema` / `FieldSchema` | Explicit field types (string/integer/decimal(scale)/boolean/utc datetime/base64 binary/json). |
 | `SchemaProfile` / `SchemaObjectProfile` | Reusable source/target profile: tables and collections, fields with provider type and provider-neutral type, keys, indexes, references, constraints, capabilities and opaque provider metadata. `Fingerprint()` gives a stable digest. |
 | `ISchemaProfileProvider` / `SchemaProfiler` | Adapters that can report a full profile implement `ISchemaProfileProvider`; `SchemaProfiler.FromDataSchema` builds a profile from a flat `DataSchema` when a provider has no richer discovery. |
-| `SchemaSampler` / `SchemaSample` | Bounded read (1 to 1,000,000 records) that counts missing, null and empty values per field. It records no value; the caller supplies the timeout through the cancellation token. |
-| `MigrationPlanValidator` / `MigrationPlanValidation` | Versioned validation of a plan against both profiles: key crosswalk, types, decimal precision/scale, nullability, array shape, dropped and renamed fields, references, capabilities, deterministic parent-first order and reference cycles. It performs no writes and creates no DDL. |
+| `SchemaSampler` / `SchemaSample` / `FieldValueKindCounts` | Bounded read (1 to 1,000,000 records) that counts missing, null and empty values per field and counts the observed JSON value kinds (string, number, true/false, array, object). `FieldSample.TypeMismatch` is true when an observed kind does not fit the declared `FieldType` or list shape, such as numbers in a declared string field. No value is recorded; the caller supplies the timeout through the cancellation token. |
+| `MigrationPlanValidator` / `MigrationPlanValidation` | Versioned validation of a plan against both profiles: key crosswalk, types, decimal precision/scale, datetime time zones, nullability, array shape, dropped and renamed fields, references, capabilities, deterministic parent-first order and reference cycles. It performs no writes and creates no DDL. |
 | `MigrationPlanApproval` | Pins the plan hash and both schema fingerprints. `IsCurrentFor` returns false after the plan, the source or the target schema changes. |
 
 ## Example
@@ -54,8 +54,8 @@ VerificationReport verify = await engine.VerifyAsync(plan, applied.Rows, target,
 ## Schema profiler and plan validator
 
 ```csharp
-SchemaProfile source = SchemaProfiler.FromDataSchema(sourceSchema, SchemaObjectKind.Table, "id", source.Capabilities);
-SchemaProfile target = SchemaProfiler.FromDataSchema(targetSchema, SchemaObjectKind.Table, "id", target.Capabilities);
+SchemaProfile source = SchemaProfiler.FromDataSchema(sourceSchema, SchemaObjectKind.Table, "id", sourceAdapter.Capabilities);
+SchemaProfile target = SchemaProfiler.FromDataSchema(targetSchema, SchemaObjectKind.Table, "id", targetAdapter.Capabilities);
 MigrationValidationOptions options = new MigrationValidationOptions(DroppedFieldPolicy.Error, ReferenceCyclePolicy.Reject, KeyMappingPolicy.CopySourceKey);
 MigrationPlanValidation validation = MigrationPlanValidator.Validate(plan, source, target, options);
 if (!validation.IsValid) { /* read validation.Findings; nothing was written */ }
@@ -67,7 +67,10 @@ SchemaSample sample = await SchemaSampler.SampleAsync(sourceAdapter, source, "or
 - `MigrationPlanValidator.SupportedPlanVersion` is `1.0`; any other plan version is a blocking finding.
 - Dropped target fields are errors unless `DroppedFieldPolicy.Allow` acknowledges them; they are then warnings. A rename is any mapping whose source and target paths differ and is reported in `RenamedFields`.
 - A type change needs an explicit DataMapper converter. Decimal scale or precision that does not fit the target, a target length bound that may cut a value, an array/scalar change and null into a required target field are findings, never silent loss.
-- Reference cycles are rejected by default. `ReferenceCyclePolicy.StageDeferred` accepts a cycle only as a warning with `RequiresStaging = true`; the validator never creates staging DDL.
+- A datetime mapping compares the declared `FieldProfile.TimeZone` of both sides. A different zone, or a zone declared on one side only, is an error without an explicit converter and a warning with one, so a value never shifts silently.
+- Sampling counts the JSON value kinds per field and reports `TypeMismatch` when the declared type or list shape does not fit what the source holds. Counts only: no value is read into the result.
+- Reference cycles are rejected by default. `ReferenceCyclePolicy.StageDeferred` accepts a cycle only as a warning with `RequiresStaging = true`; the validator never creates staging DDL. `Cycles` reports the first cycle found, not every cycle.
+- Field names follow the case rule of the object that declares them: a case-insensitive target counts `Email` and `email` as one field.
 - Order comes from `AnointedAutomation.GraphTheory` over the target references, so parents are listed before children and the order is deterministic.
 - Check constraints, a provider without readback and explicit converters are reported in `UnsupportedDimensions`; they are surfaced, never ignored.
 - An approval is valid only while the plan hash and both profile fingerprints match the approved digests. A changed target schema invalidates it.

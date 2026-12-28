@@ -18,25 +18,13 @@ namespace AnointedAutomation.ETL.Tests
         [Fact]
         public void RelationalPlan_ValidatesOrderAndCrosswalk()
         {
-            SchemaProfile source = Profile("crm", true, false, true, new[]
-            {
-                Table("employees", new[] { Field("id", FieldType.String, false), Field("name", FieldType.String, false), Field("deptId", FieldType.String, false) }, new[] { "id" })
-            });
-            SchemaProfile target = RelationalTarget();
-            MigrationPlan plan = Plan("employees", new[]
-            {
-                FieldMapping.Create("id", "id").Required(),
-                FieldMapping.Create("name", "name").Required(),
-                FieldMapping.Create("deptId", "departmentId").Required()
-            });
+            EmployeesMigration migration = ValidEmployeesMigration(RelationalTarget());
 
-            MigrationPlanValidation result = MigrationPlanValidator.Validate(plan, source, target, Options(DroppedFieldPolicy.Error, ReferenceCyclePolicy.Reject, KeyMappingPolicy.CopySourceKey));
-
-            Assert.True(result.IsValid);
-            Assert.Equal(new[] { "departments", "employees" }, result.TopologicalOrder);
-            Assert.Empty(result.Cycles);
-            Assert.Equal(new[] { "deptId->departmentId" }, result.RenamedFields);
-            Assert.True(result.CreateApproval(plan).IsCurrentFor(plan, source, target));
+            Assert.True(migration.Validation.IsValid);
+            Assert.Equal(new[] { "departments", "employees" }, migration.Validation.TopologicalOrder);
+            Assert.Empty(migration.Validation.Cycles);
+            Assert.Equal(new[] { "deptId->departmentId" }, migration.Validation.RenamedFields);
+            Assert.True(migration.Validation.CreateApproval(migration.PlanDefinition).IsCurrentFor(migration.PlanDefinition, migration.Source, migration.Target));
         }
 
         /// <summary>Proves a reference cycle is rejected by default and needs explicit staging; no DDL is created.</summary>
@@ -161,19 +149,8 @@ namespace AnointedAutomation.ETL.Tests
         [Fact]
         public void Approval_InvalidatesWhenTargetChanges()
         {
-            SchemaProfile source = Profile("crm", true, false, true, new[]
-            {
-                Table("employees", new[] { Field("id", FieldType.String, false), Field("name", FieldType.String, false), Field("deptId", FieldType.String, false) }, new[] { "id" })
-            });
-            SchemaProfile target = RelationalTarget();
-            MigrationPlan plan = Plan("employees", new[]
-            {
-                FieldMapping.Create("id", "id").Required(),
-                FieldMapping.Create("name", "name").Required(),
-                FieldMapping.Create("deptId", "departmentId").Required()
-            });
-            MigrationPlanValidation result = MigrationPlanValidator.Validate(plan, source, target, Options(DroppedFieldPolicy.Error, ReferenceCyclePolicy.Reject, KeyMappingPolicy.CopySourceKey));
-            MigrationPlanApproval approval = result.CreateApproval(plan);
+            EmployeesMigration migration = ValidEmployeesMigration(RelationalTarget());
+            MigrationPlanApproval approval = migration.Validation.CreateApproval(migration.PlanDefinition);
 
             SchemaProfile changedTarget = Profile("warehouse", true, true, true, new[]
             {
@@ -181,8 +158,54 @@ namespace AnointedAutomation.ETL.Tests
                 Table("employees", new[] { Field("id", FieldType.String, false), Field("name", FieldType.String, false), Field("departmentId", FieldType.String, false), Field("note", FieldType.String, true) }, new[] { "id" }, new[] { new ReferenceProfile("fk_emp_dept", "employees", new[] { "departmentId" }, "departments", new[] { "id" }, ReferenceAction.NoAction, ReferenceAction.Restrict) })
             });
 
-            Assert.True(approval.IsCurrentFor(plan, source, target));
-            Assert.False(approval.IsCurrentFor(plan, source, changedTarget));
+            Assert.True(approval.IsCurrentFor(migration.PlanDefinition, migration.Source, migration.Target));
+            Assert.False(approval.IsCurrentFor(migration.PlanDefinition, migration.Source, changedTarget));
+        }
+
+        /// <summary>Proves a declared time zone difference is an error without an explicit converter and a warning with one.</summary>
+        [Fact]
+        public void TimeZoneMismatch_NeedsExplicitConverter()
+        {
+            SchemaProfile source = Profile("crm", true, false, true, new[]
+            {
+                Table("employees", new[] { Field("id", FieldType.String, false), Field("createdAt", FieldType.DateTimeUtc, false, null, null, false, "UTC") }, new[] { "id" })
+            });
+            SchemaProfile target = Profile("warehouse", true, true, true, new[]
+            {
+                Table("employees", new[] { Field("id", FieldType.String, false), Field("createdAt", FieldType.DateTimeUtc, false, null, null, false, "America/Chicago") }, new[] { "id" })
+            });
+            MigrationPlan withoutConverter = Plan("employees", new[] { FieldMapping.Create("id", "id").Required(), FieldMapping.Create("createdAt", "createdAt").Required() });
+            MigrationPlan withConverter = Plan("employees", new[] { FieldMapping.Create("id", "id").Required(), FieldMapping.Create("createdAt", "createdAt").Required().WithConverter(new PassThroughConverter()) });
+
+            MigrationPlanValidation rejected = MigrationPlanValidator.Validate(withoutConverter, source, target, Options(DroppedFieldPolicy.Error, ReferenceCyclePolicy.Reject, KeyMappingPolicy.CopySourceKey));
+            MigrationPlanValidation converted = MigrationPlanValidator.Validate(withConverter, source, target, Options(DroppedFieldPolicy.Error, ReferenceCyclePolicy.Reject, KeyMappingPolicy.CopySourceKey));
+
+            Assert.False(rejected.IsValid);
+            Assert.Contains(rejected.Findings, f => f.Code == PlanFindingCode.TimeZoneConversion && f.Severity == PlanFindingSeverity.Error && f.Dimension == MigrationDimension.TimeZone);
+            Assert.True(converted.IsValid);
+            Assert.Contains(converted.Findings, f => f.Code == PlanFindingCode.TimeZoneConversion && f.Severity == PlanFindingSeverity.Warning);
+            Assert.Contains(MigrationDimension.TimeZone, converted.UnsupportedDimensions);
+        }
+
+        /// <summary>Proves a case-insensitive target counts a mapping by its own identifier rule, so a differently cased mapping is not reported as dropped or unmapped.</summary>
+        [Fact]
+        public void CaseInsensitiveTarget_CountsMappedFields()
+        {
+            SchemaProfile source = Profile("docs", true, false, true, new[]
+            {
+                Collection("users", new[] { Field("id", FieldType.String, false), Field("email", FieldType.String, false) }, new[] { "id" })
+            });
+            SchemaProfile target = Profile("warehouse", true, true, true, new[]
+            {
+                CaseInsensitiveTable("users", new[] { Field("id", FieldType.String, false), Field("email", FieldType.String, false) }, new[] { "id" })
+            });
+            MigrationPlan plan = Plan("users", new[] { FieldMapping.Create("id", "ID").Required(), FieldMapping.Create("email", "Email").Required() });
+
+            MigrationPlanValidation result = MigrationPlanValidator.Validate(plan, source, target, Options(DroppedFieldPolicy.Error, ReferenceCyclePolicy.Reject, KeyMappingPolicy.CopySourceKey));
+
+            Assert.True(result.IsValid);
+            Assert.DoesNotContain(result.Findings, f => f.Code == PlanFindingCode.DroppedTargetField);
+            Assert.DoesNotContain(result.Findings, f => f.Code == PlanFindingCode.MissingKeyCrosswalk);
         }
 
         /// <summary>Proves the validator rejects an unknown plan contract version.</summary>
@@ -244,6 +267,48 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(0, target.Writes);
         }
 
+        private static SchemaProfile EmployeesSource()
+        {
+            return Profile("crm", true, false, true, new[]
+            {
+                Table("employees", new[] { Field("id", FieldType.String, false), Field("name", FieldType.String, false), Field("deptId", FieldType.String, false) }, new[] { "id" })
+            });
+        }
+
+        private static MigrationPlan EmployeesPlan()
+        {
+            return Plan("employees", new[]
+            {
+                FieldMapping.Create("id", "id").Required(),
+                FieldMapping.Create("name", "name").Required(),
+                FieldMapping.Create("deptId", "departmentId").Required()
+            });
+        }
+
+        private static EmployeesMigration ValidEmployeesMigration(SchemaProfile target)
+        {
+            SchemaProfile source = EmployeesSource();
+            MigrationPlan plan = EmployeesPlan();
+            MigrationPlanValidation validation = MigrationPlanValidator.Validate(plan, source, target, Options(DroppedFieldPolicy.Error, ReferenceCyclePolicy.Reject, KeyMappingPolicy.CopySourceKey));
+            return new EmployeesMigration(source, target, plan, validation);
+        }
+
+        private static SchemaObjectProfile CaseInsensitiveTable(string name, FieldProfile[] fields, string[] keys)
+        {
+            return new SchemaObjectProfile(new SchemaObjectProfileSpec
+            {
+                Constraints = Array.Empty<ConstraintProfile>(),
+                Fields = fields,
+                IdentifierCaseInsensitive = true,
+                Indexes = Array.Empty<IndexProfile>(),
+                KeyFields = keys,
+                Kind = SchemaObjectKind.Table,
+                Name = name,
+                ProviderMetadata = new Dictionary<string, string>(StringComparer.Ordinal),
+                References = Array.Empty<ReferenceProfile>()
+            });
+        }
+
         private static SchemaProfile RelationalTarget()
         {
             return Profile("warehouse", true, true, true, new[]
@@ -276,7 +341,7 @@ namespace AnointedAutomation.ETL.Tests
             });
         }
 
-        private static FieldProfile Field(string name, FieldType type, bool nullable, int? scale = null, int? precision = null, bool isArray = false)
+        private static FieldProfile Field(string name, FieldType type, bool nullable, int? scale = null, int? precision = null, bool isArray = false, string? timeZone = null)
         {
             return new FieldProfile(new FieldProfileSpec
             {
@@ -289,6 +354,7 @@ namespace AnointedAutomation.ETL.Tests
                 Precision = precision,
                 ProviderMetadata = new Dictionary<string, string>(StringComparer.Ordinal),
                 Scale = scale,
+                TimeZone = timeZone,
                 Type = type
             });
         }
@@ -338,6 +404,32 @@ namespace AnointedAutomation.ETL.Tests
         private static SchemaProfile Profile(string name, bool canRead, bool canWrite, bool canReadBack, SchemaObjectProfile[] objects)
         {
             return new SchemaProfile(name, name, new ProviderCapabilities(canRead, canWrite, true, canReadBack, false), objects);
+        }
+
+        private sealed class EmployeesMigration
+        {
+            internal EmployeesMigration(SchemaProfile source, SchemaProfile target, MigrationPlan plan, MigrationPlanValidation validation)
+            {
+                Source = source;
+                Target = target;
+                PlanDefinition = plan;
+                Validation = validation;
+            }
+
+            internal MigrationPlan PlanDefinition { get; }
+            internal SchemaProfile Source { get; }
+            internal SchemaProfile Target { get; }
+            internal MigrationPlanValidation Validation { get; }
+        }
+
+        private sealed class PassThroughConverter : IValueConverter
+        {
+            public string Name { get { return "PassThroughConverter"; } }
+
+            public ConversionResult Convert(JsonNode? value)
+            {
+                return ConversionResult.Success(value);
+            }
         }
 
         private sealed class FakeSource : ISourceAdapter

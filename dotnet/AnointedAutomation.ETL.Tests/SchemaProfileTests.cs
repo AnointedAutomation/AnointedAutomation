@@ -131,6 +131,56 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(1, tags.Empty);
         }
 
+        /// <summary>Proves sampling counts JSON value kinds per field and flags a kind that does not fit the declared type or list shape.</summary>
+        [Fact]
+        public async Task Sample_ReportsMixedValueKinds()
+        {
+            List<SourceRecord> rows = new List<SourceRecord>
+            {
+                new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"amount\":12,\"tags\":[\"x\"],\"meta\":{\"k\":1}}")!.AsObject()),
+                new SourceRecord("2", JsonNode.Parse("{\"id\":\"2\",\"amount\":\"twelve\",\"tags\":[\"y\"],\"meta\":{\"k\":\"v\"}}")!.AsObject())
+            };
+            SchemaProfile profile = new SchemaProfile("src", "fake", new ProviderCapabilities(true, false, false, false, false), new[]
+            {
+                new SchemaObjectProfile(new SchemaObjectProfileSpec
+                {
+                    Fields = new[] { Field("id", FieldType.String, false, null, null), Field("amount", FieldType.Integer, true, null, null), Field("tags", FieldType.String, true, null, null), Field("meta", FieldType.Json, true, null, null) },
+                    Kind = SchemaObjectKind.Collection,
+                    KeyFields = new[] { "id" },
+                    Name = "docs",
+                    ProviderMetadata = new Dictionary<string, string>(StringComparer.Ordinal)
+                })
+            });
+
+            SchemaSample sample = await SchemaSampler.SampleAsync(new FakeSource(rows), profile, "docs", 10, CancellationToken.None);
+
+            FieldSample amount = sample.Fields[1];
+            Assert.Equal(1, amount.ValueKinds.Number);
+            Assert.Equal(1, amount.ValueKinds.Text);
+            Assert.True(amount.TypeMismatch);
+            FieldSample tags = sample.Fields[2];
+            Assert.Equal(2, tags.ValueKinds.Array);
+            Assert.True(tags.TypeMismatch);
+            FieldSample meta = sample.Fields[3];
+            Assert.Equal(2, meta.ValueKinds.Object);
+            Assert.False(meta.TypeMismatch);
+            Assert.False(sample.Fields[0].TypeMismatch);
+        }
+
+        /// <summary>Proves a declared time zone is kept, changes the fingerprint, and is refused on a non-datetime field.</summary>
+        [Fact]
+        public void Field_KeepsDeclaredTimeZone()
+        {
+            FieldProfile utc = Field("createdAt", FieldType.DateTimeUtc, false, null, null, "timestamp", "UTC");
+            FieldProfile chicago = Field("createdAt", FieldType.DateTimeUtc, false, null, null, "timestamp", "America/Chicago");
+            FieldProfile id = Field("id", FieldType.String, false, null, null);
+            IReadOnlyDictionary<string, string> metadata = new Dictionary<string, string>(StringComparer.Ordinal);
+
+            Assert.Equal("UTC", utc.TimeZone);
+            Assert.NotEqual(BuildProfile(new[] { id, utc }, new[] { "id" }, metadata).Fingerprint(), BuildProfile(new[] { id, chicago }, new[] { "id" }, metadata).Fingerprint());
+            Assert.Throws<ArgumentException>(() => Field("name", FieldType.String, false, null, null, "text", "UTC"));
+        }
+
         /// <summary>Proves sampling refuses a bound outside its declared range.</summary>
         [Fact]
         public async Task Sample_RejectsInvalidBound()
@@ -155,7 +205,7 @@ namespace AnointedAutomation.ETL.Tests
             return Field(name, type, nullable, scale, precision, type.ToString());
         }
 
-        private static FieldProfile Field(string name, FieldType type, bool nullable, int? scale, int? precision, string nativeType)
+        private static FieldProfile Field(string name, FieldType type, bool nullable, int? scale, int? precision, string nativeType, string? timeZone = null)
         {
             return new FieldProfile(new FieldProfileSpec
             {
@@ -168,6 +218,7 @@ namespace AnointedAutomation.ETL.Tests
                 Precision = precision,
                 ProviderMetadata = new Dictionary<string, string>(StringComparer.Ordinal) { { "provider", "fake" } },
                 Scale = scale,
+                TimeZone = timeZone,
                 Type = type
             });
         }

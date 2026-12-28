@@ -142,25 +142,55 @@ namespace AnointedAutomation.ETL
         [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public bool TypeMismatch { get; }
 
+        /// <summary>The value kinds a declared field accepts.</summary>
+        [Flags]
+        private enum KindMask
+        {
+            None = 0,
+            Text = 1,
+            Number = 2,
+            Boolean = 4,
+            Array = 8,
+            Object = 16
+        }
+
+        private static readonly IReadOnlyDictionary<FieldType, KindMask> ScalarKinds =
+            new Dictionary<FieldType, KindMask>
+            {
+                { FieldType.Json, KindMask.Text | KindMask.Number | KindMask.Boolean | KindMask.Array | KindMask.Object },
+                { FieldType.String, KindMask.Text },
+                { FieldType.DateTimeUtc, KindMask.Text },
+                { FieldType.Binary, KindMask.Text },
+                { FieldType.Integer, KindMask.Number },
+                { FieldType.Decimal, KindMask.Number },
+                { FieldType.Boolean, KindMask.Boolean }
+            };
+
         private bool MatchesDeclaredShape()
         {
-            if (IsArray) { return Text == 0 && Number == 0 && Boolean == 0 && Object == 0; }
-            switch (DeclaredType)
+            return (ObservedKinds() & ~AllowedKinds()) == 0;
+        }
+
+        private KindMask AllowedKinds()
+        {
+            if (IsArray) { return KindMask.Array; }
+            if (!ScalarKinds.TryGetValue(DeclaredType, out KindMask allowed))
             {
-                case FieldType.Json:
-                    return true;
-                case FieldType.String:
-                case FieldType.DateTimeUtc:
-                case FieldType.Binary:
-                    return Number == 0 && Boolean == 0 && Array == 0 && Object == 0;
-                case FieldType.Integer:
-                case FieldType.Decimal:
-                    return Text == 0 && Boolean == 0 && Array == 0 && Object == 0;
-                case FieldType.Boolean:
-                    return Text == 0 && Number == 0 && Array == 0 && Object == 0;
-                default:
-                    throw new InvalidOperationException("The declared field type '" + DeclaredType + "' has no value kind rule.");
+                throw new InvalidOperationException("The declared field type '" + DeclaredType + "' has no value kind rule.");
             }
+
+            return allowed;
+        }
+
+        private KindMask ObservedKinds()
+        {
+            KindMask observed = KindMask.None;
+            if (Text > 0) { observed |= KindMask.Text; }
+            if (Number > 0) { observed |= KindMask.Number; }
+            if (Boolean > 0) { observed |= KindMask.Boolean; }
+            if (Array > 0) { observed |= KindMask.Array; }
+            if (Object > 0) { observed |= KindMask.Object; }
+            return observed;
         }
     }
 
@@ -314,42 +344,6 @@ namespace AnointedAutomation.ETL
             return new SchemaSample(profile.Fingerprint(), maxRecords, sampled, reachedLimit, fields);
         }
 
-        private static JsonNode? ReadPath(JsonObject data, string[] segments)
-        {
-            JsonNode? current = data;
-            for (int i = 0; i < segments.Length; i++)
-            {
-                JsonObject? obj = current as JsonObject;
-                if (obj == null) { return null; }
-                current = obj[segments[i]];
-                if (current == null) { return null; }
-            }
-
-            return current;
-        }
-
-        private static bool HasPath(JsonObject data, string[] segments)
-        {
-            JsonNode? current = data;
-            for (int i = 0; i < segments.Length; i++)
-            {
-                JsonObject? obj = current as JsonObject;
-                if (obj == null) { return false; }
-                if (!obj.ContainsKey(segments[i])) { return false; }
-                current = obj[segments[i]];
-            }
-
-            return true;
-        }
-
-        private static bool IsEmpty(JsonNode value)
-        {
-            if (value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string? text)) { return text.Length == 0; }
-            if (value is JsonArray array) { return array.Count == 0; }
-            if (value is JsonObject obj) { return obj.Count == 0; }
-            return false;
-        }
-
         private sealed class FieldCounter
         {
             private readonly FieldProfile field;
@@ -390,6 +384,42 @@ namespace AnointedAutomation.ETL
             internal FieldSample Build()
             {
                 return new FieldSample(path, missing, nullCount, empty, observed, new FieldValueKindCounts(field.Type, field.IsArray, text, number, boolean, array, objects));
+            }
+
+            private static JsonNode? ReadPath(JsonObject data, string[] segments)
+            {
+                JsonNode? current = data;
+                for (int i = 0; i < segments.Length; i++)
+                {
+                    JsonObject? obj = current as JsonObject;
+                    if (obj == null) { return null; }
+                    current = obj[segments[i]];
+                    if (current == null) { return null; }
+                }
+
+                return current;
+            }
+
+            private static bool HasPath(JsonObject data, string[] segments)
+            {
+                JsonNode? current = data;
+                for (int i = 0; i < segments.Length; i++)
+                {
+                    JsonObject? obj = current as JsonObject;
+                    if (obj == null) { return false; }
+                    if (!obj.ContainsKey(segments[i])) { return false; }
+                    current = obj[segments[i]];
+                }
+
+                return true;
+            }
+
+            private static bool IsEmpty(JsonNode value)
+            {
+                if (value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string? text)) { return text.Length == 0; }
+                if (value is JsonArray array) { return array.Count == 0; }
+                if (value is JsonObject obj) { return obj.Count == 0; }
+                return false;
             }
 
             private void CountKind(JsonValueKind kind)

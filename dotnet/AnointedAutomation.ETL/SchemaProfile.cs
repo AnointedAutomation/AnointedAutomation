@@ -445,7 +445,7 @@ namespace AnointedAutomation.ETL
             }
         }
 
-        private StringComparison FieldComparison
+        internal StringComparison FieldComparison
         {
             get { return IdentifierCaseInsensitive ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal; }
         }
