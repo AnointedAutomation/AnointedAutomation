@@ -301,27 +301,9 @@ export class RobotsPolicy {
     if (this.groups.length === 0) {
       report.add(new SeoFinding("robots.policy.empty", SeoSeverity.Warning, "The policy has no user-agent groups."));
     }
-    if (this.sitemaps.length === 0) {
-      report.add(new SeoFinding("robots.sitemap.missing", SeoSeverity.Warning, "The policy declares no Sitemap line."));
-    } else {
-      for (const sitemap of this.sitemaps) {
-        if (!/^https?:\/\//i.test(sitemap)) {
-          report.add(new SeoFinding("robots.sitemap.relative", SeoSeverity.Error, `Sitemap "${sitemap}" is not an absolute http(s) URL.`, sitemap));
-        }
-      }
-    }
-
+    validateSitemaps(this.sitemaps, report);
     for (const group of this.groups) {
-      if (group.userAgents.length === 0) {
-        report.add(new SeoFinding("robots.group.empty", SeoSeverity.Error, "A group has no user agent."));
-        continue;
-      }
-      if (group.allows.length === 0 && group.disallows.length === 0) {
-        report.add(new SeoFinding("robots.group.no-rules", SeoSeverity.Error, `The group for ${group.userAgents.join(", ")} has no Allow or Disallow rule.`));
-      }
-      if (group.crawlDelay !== null && group.crawlDelay > 120) {
-        report.add(new SeoFinding("robots.crawl-delay.long", SeoSeverity.Warning, `Crawl-delay is ${group.crawlDelay} seconds; most crawlers ignore a delay over 120.`));
-      }
+      validateGroup(group, report);
     }
 
     if (this.search === ContentSignalValue.None && this.aiInput === ContentSignalValue.None && this.aiTrain === ContentSignalValue.None) {
@@ -336,40 +318,17 @@ export class RobotsPolicy {
    * @returns {string}
    */
   toText() {
-    const lines = [];
+    const lines = this.comments.map((comment) => `# ${comment}\n`);
 
-    for (const comment of this.comments) {
-      lines.push(`# ${comment}\n`);
-    }
     for (const group of this.groups) {
-      if (lines.length > 0) {
-        lines.push("\n");
-      }
-      for (const agent of group.userAgents) {
-        lines.push(`User-agent: ${agent}\n`);
-      }
-      for (const path of group.disallows) {
-        lines.push(`Disallow: ${path}\n`);
-      }
-      for (const path of group.allows) {
-        lines.push(`Allow: ${path}\n`);
-      }
-      if (group.crawlDelay !== null) {
-        lines.push(`Crawl-delay: ${group.crawlDelay}\n`);
-      }
+      appendBlock(lines, renderGroup(group));
     }
     for (const sitemap of this.sitemaps) {
-      if (lines.length > 0) {
-        lines.push("\n");
-      }
-      lines.push(`Sitemap: ${sitemap}\n`);
+      appendBlock(lines, [`Sitemap: ${sitemap}\n`]);
     }
     const signals = this.contentSignalLine();
     if (signals !== "") {
-      if (lines.length > 0) {
-        lines.push("\n");
-      }
-      lines.push(`User-agent: *\n${signals}`);
+      appendBlock(lines, [`User-agent: *\n${signals}`]);
     }
     return lines.join("");
   }
@@ -387,6 +346,55 @@ export class RobotsPolicy {
     }
     return parts.length === 0 ? "" : `Content-Signal: ${parts.join(", ")}\n`;
   }
+}
+
+function validateSitemaps(sitemaps, report) {
+  if (sitemaps.length === 0) {
+    report.add(new SeoFinding("robots.sitemap.missing", SeoSeverity.Warning, "The policy declares no Sitemap line."));
+    return;
+  }
+  for (const sitemap of sitemaps) {
+    if (!/^https?:\/\//i.test(sitemap)) {
+      report.add(new SeoFinding("robots.sitemap.relative", SeoSeverity.Error, `Sitemap "${sitemap}" is not an absolute http(s) URL.`, sitemap));
+    }
+  }
+}
+
+function validateGroup(group, report) {
+  if (group.userAgents.length === 0) {
+    report.add(new SeoFinding("robots.group.empty", SeoSeverity.Error, "A group has no user agent."));
+    return;
+  }
+  if (group.allows.length === 0 && group.disallows.length === 0) {
+    report.add(new SeoFinding("robots.group.no-rules", SeoSeverity.Error, `The group for ${group.userAgents.join(", ")} has no Allow or Disallow rule.`));
+  }
+  if (group.crawlDelay !== null && group.crawlDelay > 120) {
+    report.add(new SeoFinding("robots.crawl-delay.long", SeoSeverity.Warning, `Crawl-delay is ${group.crawlDelay} seconds; most crawlers ignore a delay over 120.`));
+  }
+}
+
+function renderGroup(group) {
+  const lines = [];
+  for (const agent of group.userAgents) {
+    lines.push(`User-agent: ${agent}\n`);
+  }
+  for (const path of group.disallows) {
+    lines.push(`Disallow: ${path}\n`);
+  }
+  for (const path of group.allows) {
+    lines.push(`Allow: ${path}\n`);
+  }
+  if (group.crawlDelay !== null) {
+    lines.push(`Crawl-delay: ${group.crawlDelay}\n`);
+  }
+  return lines;
+}
+
+function appendBlock(lines, block) {
+  if (lines.length > 0) {
+    lines.push("\n");
+  }
+  lines.push(...block);
 }
 
 /**
