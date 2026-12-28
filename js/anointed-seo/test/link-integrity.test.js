@@ -39,15 +39,25 @@ function emptySite() {
   };
 }
 
-/** The conventional files of a site whose sitemap lists the given URLs. */
-function site(...sitemapUrls) {
+/** The conventional files of a site, without a sitemap. */
+function siteWithoutSitemap() {
   return emptySite()
     .with(`${ORIGIN}/`, { body: page(`${ORIGIN}/`), contentType: "text/html" })
     .with(`${ORIGIN}/robots.txt`, { body: "User-agent: *\nAllow: /\n", contentType: "text/plain" })
-    .with(`${ORIGIN}/sitemap.xml`, { body: sitemap(...sitemapUrls), contentType: "application/xml" })
     .with(`${ORIGIN}/llms.txt`, { body: "# Example\n", contentType: "text/plain" })
     .with(`${ORIGIN}/llms.json`, { body: '{"title":"Example"}', contentType: "application/json" })
     .with(`${ORIGIN}/openai.json`, { body: '{"products":[]}', contentType: "application/json" });
+}
+
+/** The conventional files of a site with the given sitemap document. */
+function siteWithSitemap(sitemapBody) {
+  return siteWithoutSitemap()
+    .with(`${ORIGIN}/sitemap.xml`, { body: sitemapBody, contentType: "application/xml" });
+}
+
+/** The conventional files of a site whose sitemap lists the given URLs. */
+function site(...sitemapUrls) {
+  return siteWithSitemap(sitemap(...sitemapUrls));
 }
 
 /** A sitemap index that names the given child sitemap URLs. */
@@ -58,13 +68,7 @@ function indexXml(...children) {
 
 /** The conventional files of a site whose sitemap is an index of the given child sitemap URLs. */
 function siteIndex(...children) {
-  return emptySite()
-    .with(`${ORIGIN}/`, { body: page(`${ORIGIN}/`), contentType: "text/html" })
-    .with(`${ORIGIN}/robots.txt`, { body: "User-agent: *\nAllow: /\n", contentType: "text/plain" })
-    .with(`${ORIGIN}/sitemap.xml`, { body: indexXml(...children), contentType: "application/xml" })
-    .with(`${ORIGIN}/llms.txt`, { body: "# Example\n", contentType: "text/plain" })
-    .with(`${ORIGIN}/llms.json`, { body: '{"title":"Example"}', contentType: "application/json" })
-    .with(`${ORIGIN}/openai.json`, { body: '{"products":[]}', contentType: "application/json" });
+  return siteWithSitemap(indexXml(...children));
 }
 
 function fetchFor(fake) {
@@ -246,13 +250,7 @@ test("MutualCanonicals_ReportsCanonicalLoop", async () => {
  */
 test("Cap50Of120_Requests50SitemapUrlsAndAddsCapped", async () => {
   const urls = Array.from({ length: 120 }, (_, index) => `${ORIGIN}/page-${index}`);
-  const fake = emptySite()
-    .with(`${ORIGIN}/`, { body: page(`${ORIGIN}/`), contentType: "text/html" })
-    .with(`${ORIGIN}/robots.txt`, { body: "User-agent: *\nAllow: /\n", contentType: "text/plain" })
-    .with(`${ORIGIN}/llms.txt`, { body: "# Example\n", contentType: "text/plain" })
-    .with(`${ORIGIN}/llms.json`, { body: '{"title":"Example"}', contentType: "application/json" })
-    .with(`${ORIGIN}/openai.json`, { body: '{"products":[]}', contentType: "application/json" })
-    .with(`${ORIGIN}/sitemap.xml`, { body: sitemap(...urls), contentType: "application/xml" });
+  const fake = siteWithSitemap(sitemap(...urls));
   for (const url of urls) {
     fake.with(url, { body: page(url) });
   }
@@ -285,13 +283,7 @@ test("MaxUrlsZero_MakesNoExtraRequest", async () => {
  */
 test("ConcurrencyNeverExceedsSetting", async () => {
   const urls = Array.from({ length: 6 }, (_, index) => `${ORIGIN}/slow-${index}`);
-  const fake = emptySite()
-    .with(`${ORIGIN}/`, { body: page(`${ORIGIN}/`), contentType: "text/html" })
-    .with(`${ORIGIN}/robots.txt`, { body: "User-agent: *\nAllow: /\n", contentType: "text/plain" })
-    .with(`${ORIGIN}/llms.txt`, { body: "# Example\n", contentType: "text/plain" })
-    .with(`${ORIGIN}/llms.json`, { body: '{"title":"Example"}', contentType: "application/json" })
-    .with(`${ORIGIN}/openai.json`, { body: '{"products":[]}', contentType: "application/json" })
-    .with(`${ORIGIN}/sitemap.xml`, { body: sitemap(...urls), contentType: "application/xml" });
+  const fake = siteWithSitemap(sitemap(...urls));
   for (const url of urls) {
     fake.with(url, { body: page(url), delay: 40 });
   }
@@ -306,12 +298,7 @@ test("ConcurrencyNeverExceedsSetting", async () => {
  * Proves findings are added in sitemap order even when a later URL answers first.
  */
 test("OutputOrderEqualsSitemapOrder", async () => {
-  const fake = emptySite()
-    .with(`${ORIGIN}/`, { body: page(`${ORIGIN}/`), contentType: "text/html" })
-    .with(`${ORIGIN}/robots.txt`, { body: "User-agent: *\nAllow: /\n", contentType: "text/plain" })
-    .with(`${ORIGIN}/llms.txt`, { body: "# Example\n", contentType: "text/plain" })
-    .with(`${ORIGIN}/llms.json`, { body: '{"title":"Example"}', contentType: "application/json" })
-    .with(`${ORIGIN}/openai.json`, { body: '{"products":[]}', contentType: "application/json" })
+  const fake = siteWithoutSitemap()
     .with(`${ORIGIN}/first`, { status: 404, delay: 60 })
     .with(`${ORIGIN}/second`, { status: 404, delay: 30 })
     .with(`${ORIGIN}/sitemap.xml`, {

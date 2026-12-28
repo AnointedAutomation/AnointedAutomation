@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+import { createServer } from "node:net";
+
 export function stubFetch(pages, onChange) {
   return async (url, init = {}) => {
     const accept = init.headers?.accept;
@@ -35,5 +37,35 @@ export const sharedSiteFiles = {
     vary: "Accept",
   },
 };
+
+/**
+ * Starts a loopback server and a resolver that answers public first, then loopback, so a test can prove a
+ * rebinding host is refused before any connection reaches the server.
+ */
+export async function startRebindTarget() {
+  let connections = 0;
+  const server = createServer((socket) => {
+    connections += 1;
+    socket.destroy();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  let lookups = 0;
+  const resolveHost = async () => {
+    lookups += 1;
+    return lookups === 1 ? ["93.184.216.34"] : ["127.0.0.1"];
+  };
+  return {
+    port,
+    resolveHost,
+    get connections() {
+      return connections;
+    },
+    get lookups() {
+      return lookups;
+    },
+    close: () => new Promise((resolve) => server.close(resolve)),
+  };
+}
 
 // Jesus is King ✝️
