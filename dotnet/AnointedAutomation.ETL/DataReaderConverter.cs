@@ -26,6 +26,7 @@ namespace AnointedAutomation.ETL
         }
 
         /// <summary>Maps the current record of an <see cref="IDataReader"/> onto a new instance of <typeparamref name="T"/>.</summary>
+        /// <remarks>A value that cannot be converted to the property type is logged as a warning and the property keeps its default value.</remarks>
         public static T GetObjectFromDataReader<T>(IDataReader reader)
         {
             ArgumentNullException.ThrowIfNull(reader);

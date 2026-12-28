@@ -196,6 +196,7 @@ namespace AnointedAutomation.ETL
         }
 
         /// <summary>Maps a <see cref="DataRow"/> onto a new instance of <typeparamref name="T"/> by matching column names to writable properties.</summary>
+        /// <remarks>A value that cannot be converted to the property type is logged as a warning and the property keeps its default value.</remarks>
         public static T GetObjectFromDataRow<T>(DataRow dataRow)
         {
             ArgumentNullException.ThrowIfNull(dataRow);
@@ -306,6 +307,7 @@ namespace AnointedAutomation.ETL
                 }
                 else
                 {
+                    LogMessage.Warning($"ETL.AssignProperty: {declaringType}.{prop.Name} could not take a value as {prop.PropertyType.Name}; set to default");
                     prop.SetValue(obj, default(DateOnly));
                 }
                 return;
@@ -319,6 +321,7 @@ namespace AnointedAutomation.ETL
                 }
                 else
                 {
+                    LogMessage.Warning($"ETL.AssignProperty: {declaringType}.{prop.Name} could not take a value as {prop.PropertyType.Name}; set to default");
                     prop.SetValue(obj, default(DateTime));
                 }
                 return;

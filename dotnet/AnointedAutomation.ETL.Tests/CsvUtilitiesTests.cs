@@ -9,6 +9,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.ETL.Tests
@@ -225,6 +226,43 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal("x", rows[0].Name);
             Assert.Equal(1.5m, rows[0].Amount);
             Assert.Equal(new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Unspecified), rows[0].When);
+        }
+
+        [Fact]
+        public void ConvertDataTableToList_UnconvertibleValue_LogsWarningAndUsesDefault()
+        {
+            List<LogMessage> warnings = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.Message != null && e.Log.Message.Contains("Row.Amount", StringComparison.Ordinal))
+                {
+                    lock (warnings)
+                    {
+                        warnings.Add(e.Log);
+                    }
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                DataTable table = new DataTable();
+                table.Columns.Add("Name");
+                table.Columns.Add("Amount");
+                table.Rows.Add("kept", "not a number");
+
+                List<Row> rows = DataTableConverter.ConvertDataTableToList<Row>(table);
+
+                Assert.Single(rows);
+                Assert.Equal("kept", rows[0].Name);
+                Assert.Equal(0m, rows[0].Amount);
+                LogMessage warning = Assert.Single(warnings);
+                Assert.Equal(MessageType.Warning, warning.messageType);
+                Assert.Equal(typeof(FormatException).FullName, warning.ExceptionType);
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
         }
 
         [Fact]
