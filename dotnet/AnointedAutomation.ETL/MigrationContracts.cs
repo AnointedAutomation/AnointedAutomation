@@ -280,6 +280,46 @@ namespace AnointedAutomation.ETL
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
         }
 
+        /// <summary>Validates that the supplied schema names match the plan and that every mapping resolves to a declared target field.</summary>
+        /// <param name="sourceSchemaName">Discovered source schema name; must equal the plan's source schema name.</param>
+        /// <param name="targetSchemaName">Declared target schema name; must equal the plan's target schema name.</param>
+        /// <returns>Compatibility report with any mismatches.</returns>
+        public SchemaCompatibility ValidateSchemaCompatibility(string sourceSchemaName, string targetSchemaName)
+        {
+            List<string> issues = new List<string>();
+            if (!string.Equals(sourceSchemaName, SourceSchemaName, StringComparison.Ordinal))
+            {
+                issues.Add("Source schema name '" + sourceSchemaName + "' does not match the plan's '" + SourceSchemaName + "'.");
+            }
+
+            if (!string.Equals(targetSchemaName, TargetSchemaName, StringComparison.Ordinal))
+            {
+                issues.Add("Target schema name '" + targetSchemaName + "' does not match the plan's '" + TargetSchemaName + "'.");
+            }
+
+            foreach (FieldMapping mapping in Mappings)
+            {
+                AppendMappingIssue(issues, mapping);
+            }
+
+            return new SchemaCompatibility(issues.Count == 0, issues, sourceSchemaName, targetSchemaName);
+        }
+
+        private void AppendMappingIssue(List<string> issues, FieldMapping mapping)
+        {
+            FieldSchema? targetField = TargetSchema.FirstOrDefault(tf => string.Equals(tf.Name, mapping.TargetPath, StringComparison.OrdinalIgnoreCase));
+            if (targetField == null)
+            {
+                issues.Add("Mapping '" + mapping.SourcePath + "' → target field not found in target schema.");
+                return;
+            }
+
+            if (mapping.IsRequired && !targetField.Required)
+            {
+                issues.Add("Mapping '" + mapping.SourcePath + "' → '" + targetField.Name + "': target field is not required but mapping marks it as required.");
+            }
+        }
+
         private static IReadOnlyList<FieldMapping> CopyMappings(IReadOnlyList<FieldMapping> mappings)
         {
             if (mappings == null) { throw new ArgumentNullException(nameof(mappings)); }
@@ -387,6 +427,46 @@ namespace AnointedAutomation.ETL
 
             return default;
         }
+    }
+
+    /// <summary>Result of schema compatibility validation between source and target.</summary>
+    public sealed class SchemaCompatibility
+    {
+        /// <summary>Creates a compatibility report.</summary>
+        /// <param name="isCompatible">True when no compatibility issue was found.</param>
+        /// <param name="issues">Compatibility issues; empty when compatible.</param>
+        /// <param name="sourceSchemaName">Source schema name that was validated.</param>
+        /// <param name="targetSchemaName">Target schema name that was validated.</param>
+        public SchemaCompatibility(bool isCompatible, IReadOnlyList<string> issues, string sourceSchemaName, string targetSchemaName)
+        {
+            if (issues == null) { throw new ArgumentNullException(nameof(issues)); }
+            if (string.IsNullOrWhiteSpace(sourceSchemaName)) { throw new ArgumentException("The source schema name must not be empty.", nameof(sourceSchemaName)); }
+            if (string.IsNullOrWhiteSpace(targetSchemaName)) { throw new ArgumentException("The target schema name must not be empty.", nameof(targetSchemaName)); }
+            List<string> copy = new List<string>(issues.Count);
+            for (int i = 0; i < issues.Count; i++)
+            {
+                string issue = issues[i];
+                if (issue == null) { throw new ArgumentException("The issue list contains a null issue.", nameof(issues)); }
+                copy.Add(issue);
+            }
+
+            IsCompatible = isCompatible;
+            Issues = new ReadOnlyCollection<string>(copy);
+            SourceSchemaName = sourceSchemaName;
+            TargetSchemaName = targetSchemaName;
+        }
+
+        /// <summary>Gets whether the schemas are compatible.</summary>
+        public bool IsCompatible { get; }
+
+        /// <summary>Gets the compatibility issues.</summary>
+        public IReadOnlyList<string> Issues { get; }
+
+        /// <summary>Gets the source schema name.</summary>
+        public string SourceSchemaName { get; }
+
+        /// <summary>Gets the target schema name.</summary>
+        public string TargetSchemaName { get; }
     }
 
     /// <summary>Input values for creating a <see cref="MigrationPlan"/>.</summary>
