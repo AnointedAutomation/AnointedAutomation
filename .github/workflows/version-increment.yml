@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   version-check-and-increment:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
       run:

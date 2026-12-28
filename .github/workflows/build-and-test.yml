@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
       run:
@@ -47,7 +47,7 @@ jobs:
         run: dotnet build --no-restore --configuration Release
 
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
       run:
@@ -190,7 +190,7 @@ jobs:
 
   # AnointedAutomation.SSO.Owin targets .NET Framework 4.7.2; its tests target net48, which needs Windows.
   test-owin-windows:
-    runs-on: windows-2025
+    runs-on: windows-latest
     timeout-minutes: 20
     defaults:
       run:
@@ -216,7 +216,7 @@ jobs:
   # pins (issue #793). This is the workflow that runs
   # on pull requests, so the checks cannot be skipped by a PR that only edits .github/workflows.
   workflow-permissions:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
@@ -251,7 +251,7 @@ jobs:
   # every publishable .NET and npm package must be in every release list (publish workflows, publish script,
   # README, llms.*, PROJECT_STRUCTURE_LIBRARIES.md, PUBLISHING.md); see "Release checklist" in dotnet/PUBLISHING.md.
   package-lists:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
 
     steps:

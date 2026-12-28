@@ -12,7 +12,7 @@ permissions:
 jobs:
   duplicates:
     name: AA0020 solution duplicates
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
       run:
