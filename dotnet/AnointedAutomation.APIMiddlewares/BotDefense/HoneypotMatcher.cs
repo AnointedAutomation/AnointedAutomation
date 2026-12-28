@@ -3,7 +3,6 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using AnointedAutomation.APIMiddleware.Security;
 using Microsoft.AspNetCore.Http;
 
@@ -98,7 +97,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <exception cref="ArgumentException">Thrown when an extra path or an exclusion does not start with "/".</exception>
         public static void Validate(HoneypotPathOptions options)
         {
-            _ = PathExemptions.Parse(options == null ? throw new ArgumentNullException(nameof(options)) : options.Exclude);
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            _ = PathExemptions.Parse(options.Exclude);
             _ = PathExemptions.Parse(options.Paths);
         }
 
@@ -136,8 +139,18 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 {
                     return true;
                 }
-                return segments.Any(segment => _names.Contains(segment)
-                    || _namePrefixes.Any(prefix => segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
+                foreach (string segment in segments)
+                {
+                    if (_names.Contains(segment))
+                    {
+                        return true;
+                    }
+                    if (_namePrefixes.Exists(prefix => segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
         }
     }
