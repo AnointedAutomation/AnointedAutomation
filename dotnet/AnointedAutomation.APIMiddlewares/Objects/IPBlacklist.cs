@@ -326,11 +326,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
             {
                 return clock;
             }
-            if (Time != null)
-            {
-                return Time;
-            }
-            return TimeProvider.System;
+            return Time;
         }
         private sealed class BanEntry
         {

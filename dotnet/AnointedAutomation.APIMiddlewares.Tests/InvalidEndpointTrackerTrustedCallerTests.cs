@@ -239,8 +239,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             options.TimeProvider = _clock;
             return new InvalidEndpointTrackerMiddleware(
                 context => { onNext(); context.Response.StatusCode = status; return Task.CompletedTask; },
-                options,
-                _clock);
+                options);
         }
     }
 }

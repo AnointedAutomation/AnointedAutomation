@@ -364,6 +364,46 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.True(middleware.GetAttemptCount(Ip) < 10);
         }
 
+        [Fact]
+        public async Task TwoTrackers_WithDifferentClocks_UseTheirOwnClocks()
+        {
+            TestClock clockA = new TestClock();
+            TestClock clockB = new TestClock();
+            IPBlacklist.ClearBlacklist();
+            InvalidEndpointTrackerMiddleware.ClearFailedAttempts();
+
+            InvalidEndpointTrackerOptions optionsA = TrackerTestOptions.Create();
+            optionsA.TimeProvider = clockA;
+            InvalidEndpointTrackerMiddleware trackerA = new InvalidEndpointTrackerMiddleware(
+                context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                },
+                optionsA);
+
+            InvalidEndpointTrackerOptions optionsB = TrackerTestOptions.Create();
+            optionsB.TimeProvider = clockB;
+            InvalidEndpointTrackerMiddleware trackerB = new InvalidEndpointTrackerMiddleware(
+                context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                },
+                optionsB);
+
+            await trackerA.InvokeAsync(NewContext(Ip, "/api/secret"));
+            Assert.Equal(1, trackerA.GetAttemptCount(Ip));
+
+            clockA.Advance(TimeSpan.FromMinutes(11));
+
+            Assert.Equal(1, trackerB.GetAttemptCount(Ip));
+            Assert.Equal(0, trackerA.GetAttemptCount(Ip));
+
+            InvalidEndpointTrackerMiddleware.ClearFailedAttempts();
+            IPBlacklist.ClearBlacklist();
+        }
+
         private InvalidEndpointTrackerMiddleware Build(int status, Action<HttpContext>? extra = null)
         {
             InvalidEndpointTrackerOptions options = TrackerTestOptions.Create();
@@ -378,8 +418,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                     }
                     return Task.CompletedTask;
                 },
-                options,
-                _clock);
+                options);
         }
 
         private static async Task Hit(InvalidEndpointTrackerMiddleware middleware, string ip, string path, Action<HttpRequest>? configure = null)

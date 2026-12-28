@@ -44,19 +44,6 @@ namespace AnointedAutomation.APIMiddleware
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
         /// <exception cref="InvalidOperationException">Thrown when an option is missing or unusable.</exception>
         public InvalidEndpointTrackerMiddleware(RequestDelegate next, InvalidEndpointTrackerOptions options)
-            : this(next, options, null)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="InvalidEndpointTrackerMiddleware"/> class with an explicit clock.
-        /// </summary>
-        /// <param name="next">The next middleware in the pipeline.</param>
-        /// <param name="options">The options; every value is required (see <see cref="InvalidEndpointTrackerOptions.Validate"/>).</param>
-        /// <param name="timeProvider">The clock to use; null falls back to <see cref="InvalidEndpointTrackerOptions.TimeProvider"/> and then <see cref="TimeProvider.System"/>.</param>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
-        /// <exception cref="InvalidOperationException">Thrown when an option is missing or unusable.</exception>
-        public InvalidEndpointTrackerMiddleware(RequestDelegate next, InvalidEndpointTrackerOptions options, TimeProvider? timeProvider)
         {
             ArgumentNullException.ThrowIfNull(next);
             ArgumentNullException.ThrowIfNull(options);
@@ -64,11 +51,7 @@ namespace AnointedAutomation.APIMiddleware
             _next = next;
             _options = options;
             TimeProvider resolved;
-            if (timeProvider != null)
-            {
-                resolved = timeProvider;
-            }
-            else if (options.TimeProvider != null)
+            if (options.TimeProvider != null)
             {
                 resolved = options.TimeProvider;
             }
