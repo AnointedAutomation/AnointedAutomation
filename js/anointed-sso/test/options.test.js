@@ -8,6 +8,7 @@ import {
   createExpressHandlers,
   createWebHandlers,
   safeReturnTo,
+  validateAnointedClient,
 } from "../src/index.js";
 import { REDIRECT_URI } from "./helpers/fakeIdp.js";
 import { makeClient, rejectsWith } from "./helpers/client.js";
@@ -305,4 +306,32 @@ test("onSignedIn: start handlers need none; callback without one is a config err
   await express.start({ url: "/start", headers: {} }, node.res);
   assert.equal(node.res.statusCode, 302);
   await rejectsWith(express.callback({ url: "/cb", headers: {} }, node.res), "config");
+});
+
+// 7. validateAnointedClient
+
+test("validateAnointedClient accepts a real client", () => {
+  const client = makeClient(idp);
+  assert.doesNotThrow(() => validateAnointedClient(client));
+});
+
+test("validateAnointedClient accepts an object that exposes the two client methods", () => {
+  assert.doesNotThrow(() => validateAnointedClient({ createAuthorizeRequest() {}, handleCallback() {} }));
+});
+
+test("validateAnointedClient rejects null", () => {
+  assert.throws(() => validateAnointedClient(null), { code: "config" });
+});
+
+test("validateAnointedClient rejects a non-object", () => {
+  assert.throws(() => validateAnointedClient("nope"), { code: "config" });
+  assert.throws(() => validateAnointedClient(7), { code: "config" });
+});
+
+test("validateAnointedClient rejects an object missing createAuthorizeRequest", () => {
+  assert.throws(() => validateAnointedClient({ handleCallback() {} }), { code: "config" });
+});
+
+test("validateAnointedClient rejects an object missing handleCallback", () => {
+  assert.throws(() => validateAnointedClient({ createAuthorizeRequest() {} }), { code: "config" });
 });

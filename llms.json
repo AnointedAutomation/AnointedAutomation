@@ -2855,6 +2855,7 @@
       "dependencies": [],
       "keyExports": [
         "createAnointedClient",
+        "validateAnointedClient",
         "createWebHandlers",
         "createExpressHandlers",
         "AnointedSsoError",
@@ -2863,6 +2864,7 @@
         "safeReturnTo",
         "buildStartUrl",
         "requireStartUrl",
+        "redirectTo",
         "setLogger",
         "resetLogger"
       ],
