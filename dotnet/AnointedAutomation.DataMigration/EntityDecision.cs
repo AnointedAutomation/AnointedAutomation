@@ -34,7 +34,7 @@ namespace AnointedAutomation.DataMigration
             DateTimeOffset decidedAt)
         {
             ValidateRecordId(recordId);
-            ValidateGroupId(groupId);
+            MatchGroup.ValidateGroupId(groupId);
             ValidateDecision(decision);
             ValidateReasonCode(reasonCode);
             ValidateEvidenceFieldNames(evidenceFieldNames);
@@ -103,19 +103,6 @@ namespace AnointedAutomation.DataMigration
             if (object.ReferenceEquals(evidenceFieldNames, null))
             {
                 throw new ArgumentNullException(nameof(evidenceFieldNames));
-            }
-        }
-
-        private static void ValidateGroupId(string groupId)
-        {
-            if (object.ReferenceEquals(groupId, null))
-            {
-                throw new ArgumentNullException(nameof(groupId));
-            }
-
-            if (string.IsNullOrWhiteSpace(groupId))
-            {
-                throw new ArgumentException("The group id must not be empty or white space, but it is '" + groupId + "'.", nameof(groupId));
             }
         }
 

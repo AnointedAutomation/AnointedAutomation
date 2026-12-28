@@ -50,7 +50,7 @@ namespace AnointedAutomation.DataMigration
             Comparisons = score.Comparisons;
             TopContributions = topContributions;
             Decisions = decisions;
-            NeedsReview = ComputeNeedsReview(kind, survivorId);
+            NeedsReview = ComputeNeedsReview(kind, survivorId, decisions);
         }
 
         /// <summary>Gets the best fuzzy score in the group, or null when there is no fuzzy score.</summary>
@@ -64,6 +64,9 @@ namespace AnointedAutomation.DataMigration
 
         /// <summary>Gets the stable non-empty group id.</summary>
         public string GroupId { get; }
+
+        /// <summary>Gets whether the group stopped at a configured bound and needs review.</summary>
+        public bool IsIncomplete => Kind == MatchGroupKind.Incomplete;
 
         /// <summary>Gets the group kind.</summary>
         public MatchGroupKind Kind { get; }
@@ -80,10 +83,36 @@ namespace AnointedAutomation.DataMigration
         /// <summary>Gets the field contributions that drove the best score.</summary>
         public IReadOnlyList<FieldContribution> TopContributions { get; }
 
-        private static bool ComputeNeedsReview(MatchGroupKind kind, string? survivorId)
+        internal static void ValidateGroupId(string groupId)
         {
-            return kind == MatchGroupKind.Ambiguous || kind == MatchGroupKind.Manual ||
-                ((kind == MatchGroupKind.Exact || kind == MatchGroupKind.Fuzzy) && object.ReferenceEquals(survivorId, null));
+            if (object.ReferenceEquals(groupId, null))
+            {
+                throw new ArgumentNullException(nameof(groupId));
+            }
+
+            if (string.IsNullOrWhiteSpace(groupId))
+            {
+                throw new ArgumentException("The group id must not be empty or white space, but it is '" + groupId + "'.", nameof(groupId));
+            }
+        }
+
+        private static bool ComputeNeedsReview(MatchGroupKind kind, string? survivorId, IReadOnlyList<EntityDecision> decisions)
+        {
+            if (kind == MatchGroupKind.Ambiguous || kind == MatchGroupKind.Manual || kind == MatchGroupKind.Incomplete)
+            {
+                return true;
+            }
+
+            if (decisions.Count > 0)
+            {
+                ReviewDecision lastDecision = decisions[decisions.Count - 1].Decision;
+                if (lastDecision == ReviewDecision.Defer || lastDecision == ReviewDecision.Ambiguous)
+                {
+                    return true;
+                }
+            }
+
+            return (kind == MatchGroupKind.Exact || kind == MatchGroupKind.Fuzzy) && object.ReferenceEquals(survivorId, null);
         }
 
         private static List<MigrationRecord> CopyMembers(IReadOnlyList<MigrationRecord> members)
@@ -125,19 +154,6 @@ namespace AnointedAutomation.DataMigration
             if (decisions.Any(decision => object.ReferenceEquals(decision, null)))
             {
                 throw new ArgumentNullException(nameof(decisions), "The decisions list holds a null entry.");
-            }
-        }
-
-        private static void ValidateGroupId(string groupId)
-        {
-            if (object.ReferenceEquals(groupId, null))
-            {
-                throw new ArgumentNullException(nameof(groupId));
-            }
-
-            if (string.IsNullOrWhiteSpace(groupId))
-            {
-                throw new ArgumentException("The group id must not be empty or white space, but it is '" + groupId + "'.", nameof(groupId));
             }
         }
 

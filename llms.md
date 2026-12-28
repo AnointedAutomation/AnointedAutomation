@@ -1039,6 +1039,20 @@ if (result.Success)
 
 ```
 
+### AnointedAutomation.DataMigration 1.0.0
+
+Exact and fuzzy entity matching for data migration without silent loss or merging unrelated records: normalized exact identifiers and blocking keys, bounded pair scoring with `MatchScorer`, configurable ambiguity margin and candidate/comparison limits, deterministic survivor policies and reviewable groups with a typed reviewer decision contract.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.DataQuality, AnointedAutomation.Matching
+- Namespaces: `AnointedAutomation.DataMigration`
+- Key types: `MigrationRecord`, `MatchingConfiguration`, `DataMigrationEngine`, `SurvivorPolicy`, `ReviewDecision`, `MatchGroup`, `MatchGroupKind`, `EntityDecision`, `MatchingReport`
+- Notes: `DataMigrationEngine.Run(records, configuration)` returns a deterministic `MatchingReport` and never mutates input records. Exact ids and blocking keys are trimmed, NFC-composed and case-folded when `IgnoreCase` is on; missing exact ids are never proof of duplication. Non-exact records are compared only within normalized blocking blocks, bounded by `MaxCandidatesPerBlock` and `MaxComparisonsPerBlock`. A block over either bound becomes an `Incomplete` group in `ReviewQueue` with every member retained and `TruncatedBlockCount` reported, so nothing is silently dropped. Fuzzy groups come from accepted pair edges, leaving unrelated block members unmatched; groups whose top accepted scores are within `AmbiguityMargin` become `Ambiguous`. `SurvivorPolicy.KeepHighestScore` selects the earlier stable source index of the best-scoring pair. `DataMigrationEngine.ApplyDecisions(report, decisions)` validates and applies `Accept`, `Reject`, `Ambiguous` and `Defer` decisions into a new report without mutating the original; rejected groups retain best-score contributions and evidence lists field names only, never values.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DataMigration (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DataMigration/README.md)
+
+```bash
+dotnet add package AnointedAutomation.DataMigration
+```
+
 ### AnointedAutomation.Voice 1.2.0
 
 FrankedContent now exposes CopyContent() and CopyCommitment(). DeviceLink.UriPrefix is read-only.

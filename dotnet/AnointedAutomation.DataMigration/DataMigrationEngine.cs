@@ -4,32 +4,85 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using AnointedAutomation.DataQuality;
 using AnointedAutomation.Matching;
 
 namespace AnointedAutomation.DataMigration
 {
     /// <summary>
-    /// Exact and fuzzy entity matching for data migration. Records are matched by configurable exact identifier
+    /// Exact and fuzzy entity matching for data migration. Records are matched by normalized exact identifier
     /// fields, then by normalized composite blocking keys and bounded fuzzy candidate scoring. Nothing is merged
-    /// automatically unless the survivor policy expressly authorizes it; ambiguous and manual groups go to a
-    /// review queue with a typed decision contract.
+    /// automatically unless the survivor policy expressly authorizes it; ambiguous, incomplete and manual groups go
+    /// to a review queue with a typed decision contract.
     /// </summary>
     public sealed class DataMigrationEngine
     {
+        /// <summary>The version of the matching rules.</summary>
+        private const string EngineVersion = "1.0.0";
+
+        private static readonly WhitespaceCollapseNormalizer KeyWhitespaceNormalizer = new WhitespaceCollapseNormalizer();
+
         /// <summary>Creates an engine. All members are static, so instances are not required.</summary>
         private DataMigrationEngine()
         {
         }
 
         /// <summary>
+        /// Applies reviewer decisions to a report and returns a new report with updated group kinds, survivors and
+        /// review queue. Decisions are validated against the report before anything is applied; nothing is mutated.
+        /// </summary>
+        /// <param name="report">The matching report to update.</param>
+        /// <param name="decisions">The reviewer decisions to apply, in order.</param>
+        /// <returns>A new report carrying the updated groups and review queue.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="report"/> or <paramref name="decisions"/> is null, or the list holds a null entry.</exception>
+        /// <exception cref="ArgumentException">A decision names a group or member that is not in the report, an Accept decision has no valid survivor, or a non-Accept decision names a survivor.</exception>
+        public static MatchingReport ApplyDecisions(MatchingReport report, IReadOnlyList<EntityDecision> decisions)
+        {
+            if (object.ReferenceEquals(report, null))
+            {
+                throw new ArgumentNullException(nameof(report));
+            }
+
+            if (object.ReferenceEquals(decisions, null))
+            {
+                throw new ArgumentNullException(nameof(decisions));
+            }
+
+            Dictionary<string, MatchGroup> groupsById = BuildGroupById(report.Groups);
+            Dictionary<string, List<EntityDecision>> decisionsByGroup = BuildDecisionsByGroup(decisions, groupsById);
+            List<MatchGroup> updatedGroups = new List<MatchGroup>(report.Groups.Count);
+            foreach (MatchGroup group in report.Groups)
+            {
+                if (decisionsByGroup.TryGetValue(group.GroupId, out List<EntityDecision>? appliedDecisions))
+                {
+                    updatedGroups.Add(ApplyGroupDecisions(group, appliedDecisions));
+                }
+                else
+                {
+                    updatedGroups.Add(group);
+                }
+            }
+
+            List<MatchGroup> reviewQueue = updatedGroups.Where(group => group.NeedsReview).ToList();
+            return new MatchingReport(
+                report.EngineVersion,
+                report.Rules,
+                updatedGroups,
+                reviewQueue,
+                report.TotalComparisons,
+                report.TruncatedBlockCount);
+        }
+
+        /// <summary>
         /// Matches every record once and returns deterministic reviewable groups. Input records are never mutated
-        /// and comparisons are bounded by blocking, so the work is linear in the number of records plus the size of
-        /// each block, never all-pairs over the full input.
+        /// and comparisons are bounded by blocking and the configured per-block comparison bound, so the work is
+        /// never all-pairs over the full input. A block over a bound is routed to the review queue without dropping
+        /// any record.
         /// </summary>
         /// <param name="records">The source records to match, in stable order.</param>
-        /// <param name="configuration">The matching configuration; exact ids, blocking keys, fuzzy fields, threshold, ambiguity margin and survivor policy.</param>
-        /// <returns>A matching report with exact, fuzzy, ambiguous, rejected and unmatched groups.</returns>
+        /// <param name="configuration">The matching configuration; exact ids, blocking keys, fuzzy fields, threshold, ambiguity margin, bounds and survivor policy.</param>
+        /// <returns>A matching report with exact, fuzzy, ambiguous, rejected, incomplete and unmatched groups.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="records"/> or <paramref name="configuration"/> is null.</exception>
         public static MatchingReport Run(IReadOnlyList<MigrationRecord> records, MatchingConfiguration configuration)
         {
@@ -44,53 +97,164 @@ namespace AnointedAutomation.DataMigration
             }
 
             List<MigrationRecord> snapshot = new List<MigrationRecord>(records);
-            HashSet<string> matchedIds = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> assignedIds = new HashSet<string>(StringComparer.Ordinal);
             List<MatchGroup> groups = new List<MatchGroup>();
-            int totalComparisons = 0;
 
             if (configuration.ExactIdFields.Count > 0)
             {
-                AddExactGroups(snapshot, configuration, matchedIds, groups);
+                AddExactGroups(snapshot, configuration, assignedIds, groups);
             }
 
-            AddFuzzyGroups(snapshot, configuration, matchedIds, groups, ref totalComparisons);
-
-            foreach (MigrationRecord record in snapshot.Where(record => !matchedIds.Contains(record.SourceId)))
-            {
-                groups.Add(new MatchGroup(
-                    "unmatched:" + record.SourceId,
-                    new MigrationRecord[] { record },
-                    MatchGroupKind.Unmatched,
-                    null,
-                    new MatchGroup.MatchGroupScore(null, 0),
-                    Array.Empty<FieldContribution>(),
-                    Array.Empty<EntityDecision>()));
-            }
+            (int Comparisons, int TruncatedBlocks) fuzzy = AddFuzzyGroups(snapshot, configuration, assignedIds, groups);
+            AddUnmatchedGroups(snapshot, assignedIds, groups);
 
             List<MatchGroup> reviewQueue = groups.Where(group => group.NeedsReview).ToList();
             List<string> rules = BuildRules(configuration);
-
             return new MatchingReport(
-                "1.0.0",
+                EngineVersion,
                 rules,
                 groups,
                 reviewQueue,
-                totalComparisons);
+                fuzzy.Comparisons,
+                fuzzy.TruncatedBlocks);
+        }
+
+        private static (int Comparisons, bool Truncated) AddBlockGroups(
+            List<MigrationRecord> members,
+            MatchScorer<MigrationRecord> scorer,
+            MatchingConfiguration configuration,
+            List<MatchGroup> groups,
+            HashSet<string> assignedIds)
+        {
+            if (members.Count > configuration.MaxCandidatesPerBlock)
+            {
+                AddIncompleteGroup(
+                    members,
+                    groups,
+                    assignedIds,
+                    0,
+                    null,
+                    Array.Empty<FieldContribution>());
+                return (0, true);
+            }
+
+            BlockEvaluation evaluation = ScoreBlockPairs(members, scorer, configuration);
+            if (evaluation.ComparisonLimitReached)
+            {
+                AddIncompleteGroup(
+                    members,
+                    groups,
+                    assignedIds,
+                    evaluation.Comparisons,
+                    evaluation.BestObservedScore,
+                    evaluation.BestObservedContributions);
+                return (evaluation.Comparisons, false);
+            }
+
+            if (evaluation.AcceptedEdges.Count == 0)
+            {
+                groups.Add(new MatchGroup(
+                    "fuzzy:" + members[0].SourceId,
+                    members,
+                    MatchGroupKind.Rejected,
+                    null,
+                    new MatchGroup.MatchGroupScore(evaluation.BestObservedScore, evaluation.Comparisons),
+                    evaluation.BestObservedContributions,
+                    Array.Empty<EntityDecision>()));
+                MarkAssigned(members, assignedIds);
+                return (evaluation.Comparisons, false);
+            }
+
+            List<List<int>> components = CollectComponents(members.Count, evaluation.AcceptedEdges);
+            foreach (List<int> component in components)
+            {
+                AddComponentGroup(component, members, evaluation, configuration, groups, assignedIds);
+            }
+
+            return (evaluation.Comparisons, false);
+        }
+
+        private static void AddComponentGroup(
+            List<int> component,
+            List<MigrationRecord> members,
+            BlockEvaluation evaluation,
+            MatchingConfiguration configuration,
+            List<MatchGroup> groups,
+            HashSet<string> assignedIds)
+        {
+            List<MigrationRecord> componentMembers = new List<MigrationRecord>(component.Count);
+            foreach (int memberIndex in component)
+            {
+                componentMembers.Add(members[memberIndex]);
+            }
+
+            HashSet<int> memberIndices = new HashSet<int>(component);
+            AcceptedEdge bestEdge = FindBestEdge(evaluation.AcceptedEdges, memberIndices);
+            bool ambiguous = HasAmbiguity(
+                members.Count,
+                component,
+                evaluation.AcceptedEdges,
+                memberIndices,
+                configuration.AmbiguityMargin);
+            MatchGroupKind kind;
+            string? survivorId;
+            if (ambiguous)
+            {
+                kind = MatchGroupKind.Ambiguous;
+                survivorId = null;
+            }
+            else if (configuration.SurvivorPolicy == SurvivorPolicy.Manual)
+            {
+                kind = MatchGroupKind.Manual;
+                survivorId = null;
+            }
+            else
+            {
+                kind = MatchGroupKind.Fuzzy;
+                int bestFirstComponentIndex = component.IndexOf(bestEdge.FirstIndex);
+                int bestSecondComponentIndex = component.IndexOf(bestEdge.SecondIndex);
+                survivorId = PickSurvivor(
+                    componentMembers,
+                    configuration.SurvivorPolicy,
+                    bestFirstComponentIndex,
+                    bestSecondComponentIndex);
+            }
+
+            int componentComparisons = componentMembers.Count * (componentMembers.Count - 1) / 2;
+            groups.Add(new MatchGroup(
+                "fuzzy:" + componentMembers[0].SourceId,
+                componentMembers,
+                kind,
+                survivorId,
+                new MatchGroup.MatchGroupScore(bestEdge.Score, componentComparisons),
+                bestEdge.Contributions,
+                Array.Empty<EntityDecision>()));
+            MarkAssigned(componentMembers, assignedIds);
+        }
+
+        private static void AddDecisionToGroup(Dictionary<string, List<EntityDecision>> decisionsByGroup, EntityDecision decision)
+        {
+            if (!decisionsByGroup.TryGetValue(decision.GroupId, out List<EntityDecision>? groupDecisions))
+            {
+                groupDecisions = new List<EntityDecision>();
+                decisionsByGroup[decision.GroupId] = groupDecisions;
+            }
+
+            groupDecisions.Add(decision);
         }
 
         private static void AddExactGroups(
             List<MigrationRecord> snapshot,
             MatchingConfiguration configuration,
-            HashSet<string> matchedIds,
+            HashSet<string> assignedIds,
             List<MatchGroup> groups)
         {
             Dictionary<string, List<int>> byKey = new Dictionary<string, List<int>>(StringComparer.Ordinal);
             List<string> keyOrder = new List<string>();
-
             for (int index = 0; index < snapshot.Count; index++)
             {
                 MigrationRecord record = snapshot[index];
-                string[]? keyValues = ReadExactKey(record, configuration.ExactIdFields);
+                string[]? keyValues = ReadExactKey(record, configuration.ExactIdFields, configuration.IgnoreCase);
                 if (keyValues == null)
                 {
                     continue;
@@ -116,9 +280,8 @@ namespace AnointedAutomation.DataMigration
                 }
 
                 List<MigrationRecord> memberRecords = members.Select(index => snapshot[index]).ToList();
-                string? survivorId = PickSurvivor(memberRecords, configuration.SurvivorPolicy, null);
+                string? survivorId = PickSurvivor(memberRecords, configuration.SurvivorPolicy, null, null);
                 MatchGroupKind kind = configuration.SurvivorPolicy == SurvivorPolicy.Manual ? MatchGroupKind.Manual : MatchGroupKind.Exact;
-
                 groups.Add(new MatchGroup(
                     "exact:" + keyOrder[keyIndex],
                     memberRecords,
@@ -127,28 +290,22 @@ namespace AnointedAutomation.DataMigration
                     new MatchGroup.MatchGroupScore(null, 0),
                     Array.Empty<FieldContribution>(),
                     Array.Empty<EntityDecision>()));
-
-                foreach (MigrationRecord member in memberRecords)
-                {
-                    matchedIds.Add(member.SourceId);
-                }
+                MarkAssigned(memberRecords, assignedIds);
             }
         }
 
-        private static void AddFuzzyGroups(
+        private static (int Comparisons, int TruncatedBlocks) AddFuzzyGroups(
             List<MigrationRecord> snapshot,
             MatchingConfiguration configuration,
-            HashSet<string> matchedIds,
-            List<MatchGroup> groups,
-            ref int totalComparisons)
+            HashSet<string> assignedIds,
+            List<MatchGroup> groups)
         {
             if (configuration.BlockingFields.Count == 0 || configuration.FuzzyFields.Count == 0)
             {
-                return;
+                return (0, 0);
             }
 
-            GroupSink sink = new GroupSink(groups, matchedIds);
-            (List<IReadOnlyDictionary<string, string?>> BlockingRows, List<int> RowToRecord) blocking = BuildBlockingRows(snapshot, configuration, matchedIds);
+            (List<IReadOnlyDictionary<string, string?>> BlockingRows, List<int> RowToRecord) blocking = BuildBlockingRows(snapshot, configuration, assignedIds);
             DuplicateReport blockingReport = DataQualityEngine.FindDuplicates(blocking.BlockingRows, configuration.BlockingFields);
             MatchScorer<MigrationRecord> scorer = new MatchScorer<MigrationRecord>(
                 configuration.FuzzyFields,
@@ -156,27 +313,117 @@ namespace AnointedAutomation.DataMigration
                 configuration.Threshold,
                 configuration.AmbiguityMargin,
                 configuration.IgnoreCase);
-
+            int comparisons = 0;
+            int truncatedBlocks = 0;
             for (int groupIndex = 0; groupIndex < blockingReport.Groups.Count; groupIndex++)
             {
-                ScoreAndAddGroup(snapshot, blocking.RowToRecord, blockingReport.Groups[groupIndex], scorer, configuration, sink);
+                List<MigrationRecord> members = BuildMembers(snapshot, blocking.RowToRecord, blockingReport.Groups[groupIndex]);
+                (int Comparisons, bool Truncated) block = AddBlockGroups(members, scorer, configuration, groups, assignedIds);
+                comparisons += block.Comparisons;
+                if (block.Truncated)
+                {
+                    truncatedBlocks++;
+                }
             }
 
-            totalComparisons += sink.Comparisons;
+            return (comparisons, truncatedBlocks);
+        }
+
+        private static void AddIncompleteGroup(
+            List<MigrationRecord> members,
+            List<MatchGroup> groups,
+            HashSet<string> assignedIds,
+            int comparisons,
+            double? bestScore,
+            IReadOnlyList<FieldContribution> contributions)
+        {
+            groups.Add(new MatchGroup(
+                "fuzzy:" + members[0].SourceId,
+                members,
+                MatchGroupKind.Incomplete,
+                null,
+                new MatchGroup.MatchGroupScore(bestScore, comparisons),
+                contributions,
+                Array.Empty<EntityDecision>()));
+            MarkAssigned(members, assignedIds);
+        }
+
+        private static void AddUnmatchedGroups(
+            List<MigrationRecord> snapshot,
+            HashSet<string> assignedIds,
+            List<MatchGroup> groups)
+        {
+            foreach (MigrationRecord record in snapshot)
+            {
+                if (assignedIds.Contains(record.SourceId))
+                {
+                    continue;
+                }
+
+                groups.Add(new MatchGroup(
+                    "unmatched:" + record.SourceId,
+                    new MigrationRecord[] { record },
+                    MatchGroupKind.Unmatched,
+                    null,
+                    new MatchGroup.MatchGroupScore(null, 0),
+                    Array.Empty<FieldContribution>(),
+                    Array.Empty<EntityDecision>()));
+            }
+        }
+
+        private static MatchGroup ApplyGroupDecisions(MatchGroup group, List<EntityDecision> appliedDecisions)
+        {
+            List<EntityDecision> combinedDecisions = new List<EntityDecision>(group.Decisions.Count + appliedDecisions.Count);
+            combinedDecisions.AddRange(group.Decisions);
+            combinedDecisions.AddRange(appliedDecisions);
+            bool isExactGroup = group.Kind == MatchGroupKind.Exact ||
+                group.GroupId.StartsWith("exact:", StringComparison.Ordinal);
+            MatchGroupKind kind = group.Kind;
+            string? survivorId = group.SurvivorId;
+            foreach (EntityDecision decision in appliedDecisions)
+            {
+                switch (decision.Decision)
+                {
+                    case ReviewDecision.Accept:
+                        kind = isExactGroup ? MatchGroupKind.Exact : MatchGroupKind.Fuzzy;
+                        survivorId = decision.SurvivorId;
+                        break;
+                    case ReviewDecision.Reject:
+                        kind = MatchGroupKind.Rejected;
+                        survivorId = null;
+                        break;
+                    case ReviewDecision.Ambiguous:
+                        kind = MatchGroupKind.Ambiguous;
+                        survivorId = null;
+                        break;
+                    case ReviewDecision.Defer:
+                        break;
+                    default:
+                        throw new InvalidOperationException("The review decision '" + decision.Decision + "' is not supported.");
+                }
+            }
+
+            return new MatchGroup(
+                group.GroupId,
+                group.Members,
+                kind,
+                survivorId,
+                new MatchGroup.MatchGroupScore(group.BestScore, group.Comparisons),
+                group.TopContributions,
+                combinedDecisions);
         }
 
         private static (List<IReadOnlyDictionary<string, string?>> BlockingRows, List<int> RowToRecord) BuildBlockingRows(
             List<MigrationRecord> snapshot,
             MatchingConfiguration configuration,
-            HashSet<string> matchedIds)
+            HashSet<string> assignedIds)
         {
             List<IReadOnlyDictionary<string, string?>> blockingRows = new List<IReadOnlyDictionary<string, string?>>(snapshot.Count);
             List<int> rowToRecord = new List<int>(snapshot.Count);
-
             for (int index = 0; index < snapshot.Count; index++)
             {
                 MigrationRecord record = snapshot[index];
-                if (matchedIds.Contains(record.SourceId))
+                if (assignedIds.Contains(record.SourceId))
                 {
                     continue;
                 }
@@ -184,7 +431,15 @@ namespace AnointedAutomation.DataMigration
                 Dictionary<string, string?> row = new Dictionary<string, string?>(configuration.BlockingFields.Count, StringComparer.Ordinal);
                 for (int fieldIndex = 0; fieldIndex < configuration.BlockingFields.Count; fieldIndex++)
                 {
-                    row[configuration.BlockingFields[fieldIndex]] = record.Fields.TryGetValue(configuration.BlockingFields[fieldIndex], out string? value) ? value : null;
+                    string field = configuration.BlockingFields[fieldIndex];
+                    if (record.Fields.TryGetValue(field, out string? rawValue) && !string.IsNullOrWhiteSpace(rawValue))
+                    {
+                        row[field] = NormalizeKeyValue(rawValue, configuration.IgnoreCase);
+                    }
+                    else
+                    {
+                        row[field] = null;
+                    }
                 }
 
                 blockingRows.Add(row);
@@ -192,6 +447,37 @@ namespace AnointedAutomation.DataMigration
             }
 
             return (blockingRows, rowToRecord);
+        }
+
+        private static Dictionary<string, List<EntityDecision>> BuildDecisionsByGroup(
+            IReadOnlyList<EntityDecision> decisions,
+            Dictionary<string, MatchGroup> groupsById)
+        {
+            Dictionary<string, List<EntityDecision>> decisionsByGroup = new Dictionary<string, List<EntityDecision>>(StringComparer.Ordinal);
+            for (int index = 0; index < decisions.Count; index++)
+            {
+                EntityDecision decision = decisions[index];
+                if (object.ReferenceEquals(decision, null))
+                {
+                    throw new ArgumentNullException(nameof(decisions), "The decisions list holds a null entry.");
+                }
+
+                ValidateDecision(decision, groupsById, nameof(decisions));
+                AddDecisionToGroup(decisionsByGroup, decision);
+            }
+
+            return decisionsByGroup;
+        }
+
+        private static Dictionary<string, MatchGroup> BuildGroupById(IReadOnlyList<MatchGroup> groups)
+        {
+            Dictionary<string, MatchGroup> groupsById = new Dictionary<string, MatchGroup>(StringComparer.Ordinal);
+            foreach (MatchGroup group in groups)
+            {
+                groupsById[group.GroupId] = group;
+            }
+
+            return groupsById;
         }
 
         private static List<MigrationRecord> BuildMembers(List<MigrationRecord> snapshot, List<int> rowToRecord, DuplicateGroup duplicateGroup)
@@ -208,7 +494,7 @@ namespace AnointedAutomation.DataMigration
         private static List<string> BuildRules(MatchingConfiguration configuration)
         {
             List<string> rules = new List<string>();
-            rules.Add("engine-version=" + "1.0.0");
+            rules.Add("engine-version=" + EngineVersion);
             rules.Add("exact-id-fields=" + string.Join(",", configuration.ExactIdFields));
             rules.Add("blocking-fields=" + string.Join(",", configuration.BlockingFields));
             rules.Add("fuzzy-fields=" + string.Join(",", configuration.FuzzyFields.Select(field => field.Name)));
@@ -216,34 +502,167 @@ namespace AnointedAutomation.DataMigration
             rules.Add("ambiguity-margin=" + configuration.AmbiguityMargin.ToString(CultureInfo.InvariantCulture));
             rules.Add("ignore-case=" + configuration.IgnoreCase);
             rules.Add("max-candidates-per-block=" + configuration.MaxCandidatesPerBlock);
+            rules.Add("max-comparisons-per-block=" + configuration.MaxComparisonsPerBlock);
             rules.Add("survivor-policy=" + configuration.SurvivorPolicy);
             return rules;
         }
 
-        private static (MatchGroupKind Kind, string? SurvivorId) DecideKindAndSurvivor(PairScore best, IReadOnlyList<MigrationRecord> members, MatchingConfiguration configuration)
+        private static List<List<int>> CollectComponents(int memberCount, List<AcceptedEdge> acceptedEdges)
         {
-            if (best.AcceptedCount == 0)
+            int[] parent = new int[memberCount];
+            for (int index = 0; index < memberCount; index++)
             {
-                return (MatchGroupKind.Rejected, null);
+                parent[index] = index;
             }
 
-            if (best.AcceptedCount >= 2 && best.BestScore.HasValue && best.SecondBest.HasValue && best.BestScore.Value - best.SecondBest.Value <= configuration.AmbiguityMargin)
+            foreach (AcceptedEdge edge in acceptedEdges)
             {
-                return (MatchGroupKind.Ambiguous, null);
+                UnionRoots(parent, edge.FirstIndex, edge.SecondIndex);
             }
 
-            return (MatchGroupKind.Fuzzy, PickSurvivor(members, configuration.SurvivorPolicy, best.BestIndex));
+            Dictionary<int, List<int>> byRoot = new Dictionary<int, List<int>>();
+            List<int> rootOrder = new List<int>();
+            for (int index = 0; index < memberCount; index++)
+            {
+                int root = FindRoot(parent, index);
+                if (!byRoot.TryGetValue(root, out List<int>? component))
+                {
+                    component = new List<int>();
+                    byRoot[root] = component;
+                    rootOrder.Add(root);
+                }
+
+                component.Add(index);
+            }
+
+            List<List<int>> components = new List<List<int>>();
+            foreach (int root in rootOrder)
+            {
+                List<int> component = byRoot[root];
+                if (component.Count > 1)
+                {
+                    components.Add(component);
+                }
+            }
+
+            return components;
         }
 
-        private static void MarkMatched(IReadOnlyList<MigrationRecord> members, HashSet<string> matchedIds)
+        private static AcceptedEdge FindBestEdge(List<AcceptedEdge> acceptedEdges, HashSet<int> memberIndices)
+        {
+            AcceptedEdge? bestEdge = null;
+            foreach (AcceptedEdge edge in acceptedEdges)
+            {
+                if (memberIndices.Contains(edge.FirstIndex) && (bestEdge == null || edge.Score > bestEdge.Score))
+                {
+                    bestEdge = edge;
+                }
+            }
+
+            if (bestEdge == null)
+            {
+                throw new InvalidOperationException("A fuzzy component must contain at least one accepted edge.");
+            }
+
+            return bestEdge;
+        }
+
+        private static int FindRoot(int[] parent, int index)
+        {
+            int root = index;
+            while (parent[root] != root)
+            {
+                root = parent[root];
+            }
+
+            while (parent[index] != index)
+            {
+                int next = parent[index];
+                parent[index] = root;
+                index = next;
+            }
+
+            return root;
+        }
+
+        private static bool HasAmbiguity(
+            int memberCount,
+            List<int> component,
+            List<AcceptedEdge> acceptedEdges,
+            HashSet<int> memberIndices,
+            double ambiguityMargin)
+        {
+            double?[] topIncident = new double?[memberCount];
+            double?[] secondIncident = new double?[memberCount];
+            foreach (AcceptedEdge edge in acceptedEdges)
+            {
+                if (!memberIndices.Contains(edge.FirstIndex) || !memberIndices.Contains(edge.SecondIndex))
+                {
+                    continue;
+                }
+
+                UpdateIncident(topIncident, secondIncident, edge.FirstIndex, edge.Score);
+                UpdateIncident(topIncident, secondIncident, edge.SecondIndex, edge.Score);
+            }
+
+            foreach (int memberIndex in component)
+            {
+                double? top = topIncident[memberIndex];
+                double? second = secondIncident[memberIndex];
+                if (top.HasValue && second.HasValue && top.Value - second.Value <= ambiguityMargin)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static int HighestScoreIndex(int? bestFirstIndex, int? bestSecondIndex)
+        {
+            if (bestFirstIndex.HasValue && bestSecondIndex.HasValue)
+            {
+                return Math.Min(bestFirstIndex.Value, bestSecondIndex.Value);
+            }
+
+            if (bestFirstIndex.HasValue)
+            {
+                return bestFirstIndex.Value;
+            }
+
+            return 0;
+        }
+
+        private static void MarkAssigned(IReadOnlyList<MigrationRecord> members, HashSet<string> assignedIds)
         {
             foreach (MigrationRecord member in members)
             {
-                matchedIds.Add(member.SourceId);
+                assignedIds.Add(member.SourceId);
             }
         }
 
-        private static string? PickSurvivor(IReadOnlyList<MigrationRecord> members, SurvivorPolicy policy, int? preferredIndex)
+        private static string NormalizeKeyValue(string value, bool ignoreCase)
+        {
+            string? collapsed = KeyWhitespaceNormalizer.Normalize(value);
+            if (object.ReferenceEquals(collapsed, null))
+            {
+                throw new InvalidOperationException("A non-null key value normalized to null.");
+            }
+
+            string composed = collapsed.Normalize(NormalizationForm.FormC);
+            if (ignoreCase)
+            {
+                return composed.ToUpperInvariant();
+            }
+
+            return composed;
+        }
+
+        private static string? PickSurvivor(
+            IReadOnlyList<MigrationRecord> members,
+            SurvivorPolicy policy,
+            int? bestFirstIndex,
+            int? bestSecondIndex)
         {
             switch (policy)
             {
@@ -252,7 +671,7 @@ namespace AnointedAutomation.DataMigration
                 case SurvivorPolicy.KeepLast:
                     return members[members.Count - 1].SourceId;
                 case SurvivorPolicy.KeepHighestScore:
-                    return preferredIndex.HasValue ? members[preferredIndex.Value].SourceId : members[0].SourceId;
+                    return members[HighestScoreIndex(bestFirstIndex, bestSecondIndex)].SourceId;
                 case SurvivorPolicy.Manual:
                     return null;
                 default:
@@ -260,7 +679,7 @@ namespace AnointedAutomation.DataMigration
             }
         }
 
-        private static string[]? ReadExactKey(MigrationRecord record, IReadOnlyList<string> exactIdFields)
+        private static string[]? ReadExactKey(MigrationRecord record, IReadOnlyList<string> exactIdFields, bool ignoreCase)
         {
             string[] values = new string[exactIdFields.Count];
             for (int index = 0; index < exactIdFields.Count; index++)
@@ -270,188 +689,173 @@ namespace AnointedAutomation.DataMigration
                     return null;
                 }
 
-                values[index] = value;
+                values[index] = NormalizeKeyValue(value, ignoreCase);
             }
 
             return values;
         }
 
-        private static void ScoreAndAddGroup(
-            List<MigrationRecord> snapshot,
-            List<int> rowToRecord,
-            DuplicateGroup duplicateGroup,
-            MatchScorer<MigrationRecord> scorer,
-            MatchingConfiguration configuration,
-            GroupSink sink)
-        {
-            List<MigrationRecord> members = BuildMembers(snapshot, rowToRecord, duplicateGroup);
-
-            if (members.Count > configuration.MaxCandidatesPerBlock)
-            {
-                members = members.GetRange(0, configuration.MaxCandidatesPerBlock);
-            }
-
-            MatchGroup group = ScoreBlock(members, scorer, configuration);
-            sink.Groups.Add(group);
-            sink.Comparisons += group.Comparisons;
-            MarkMatched(members, sink.MatchedIds);
-        }
-
-        private sealed class GroupSink
-        {
-            public GroupSink(List<MatchGroup> groups, HashSet<string> matchedIds)
-            {
-                Groups = groups;
-                MatchedIds = matchedIds;
-            }
-
-            public int Comparisons { get; set; }
-            public List<MatchGroup> Groups { get; }
-            public HashSet<string> MatchedIds { get; }
-        }
-
-        private static PairScore ScoreBestPair(
+        private static BlockEvaluation ScoreBlockPairs(
             IReadOnlyList<MigrationRecord> members,
             MatchScorer<MigrationRecord> scorer,
             MatchingConfiguration configuration)
         {
-            BestPairState state = new BestPairState { Contributions = Array.Empty<FieldContribution>() };
-
+            BlockEvaluation evaluation = new BlockEvaluation();
             for (int first = 0; first < members.Count - 1; first++)
             {
                 for (int second = first + 1; second < members.Count; second++)
                 {
-                    state.Comparisons++;
-                    if (state.Comparisons > 1000)
+                    if (!TryScorePair(members, scorer, configuration, first, second, evaluation))
                     {
-                        return ToPairScore(state);
+                        return evaluation;
                     }
-
-                    UpdateBestPair(ref state, members[first], members[second], scorer, configuration.Threshold, first);
                 }
             }
 
-            return ToPairScore(state);
+            return evaluation;
         }
 
-        private static MatchGroup ScoreBlock(
+        private static bool TryScorePair(
             IReadOnlyList<MigrationRecord> members,
             MatchScorer<MigrationRecord> scorer,
-            MatchingConfiguration configuration)
+            MatchingConfiguration configuration,
+            int first,
+            int second,
+            BlockEvaluation evaluation)
         {
-            PairScore best = ScoreBestPair(members, scorer, configuration);
-            (MatchGroupKind kind, string? survivorId) = DecideKindAndSurvivor(best, members, configuration);
-
-            return new MatchGroup(
-                "fuzzy:" + members[0].SourceId,
-                members,
-                kind,
-                survivorId,
-                new MatchGroup.MatchGroupScore(best.BestScore, best.Comparisons),
-                best.Contributions,
-                Array.Empty<EntityDecision>());
-        }
-
-        private static PairScore ToPairScore(BestPairState state)
-        {
-            return new PairScore(state.Comparisons, state.AcceptedCount, state.BestScore, state.BestIndex, state.SecondBest, state.Contributions);
-        }
-
-        private static void UpdateBestPair(
-            ref BestPairState state,
-            MigrationRecord query,
-            MigrationRecord candidate,
-            MatchScorer<MigrationRecord> scorer,
-            double threshold,
-            int queryIndex)
-        {
-            MatchCandidate<MigrationRecord> scored = scorer.Score(query, candidate);
-            double? score = scored.Score;
-            if (!score.HasValue)
+            if (evaluation.Comparisons >= configuration.MaxComparisonsPerBlock)
             {
+                evaluation.ComparisonLimitReached = true;
+                return false;
+            }
+
+            evaluation.Comparisons++;
+            MatchCandidate<MigrationRecord> scored = scorer.Score(members[first], members[second]);
+            if (!scored.Score.HasValue)
+            {
+                return true;
+            }
+
+            double score = scored.Score.Value;
+            if (!evaluation.BestObservedScore.HasValue || score > evaluation.BestObservedScore.Value)
+            {
+                evaluation.BestObservedScore = score;
+                evaluation.BestObservedContributions = scored.Contributions;
+            }
+
+            if (score >= configuration.Threshold)
+            {
+                evaluation.AcceptedEdges.Add(new AcceptedEdge(first, second, score, scored.Contributions));
+            }
+
+            return true;
+        }
+
+        private static void UnionRoots(int[] parent, int first, int second)
+        {
+            int firstRoot = FindRoot(parent, first);
+            int secondRoot = FindRoot(parent, second);
+            if (firstRoot != secondRoot)
+            {
+                parent[secondRoot] = firstRoot;
+            }
+        }
+
+        private static void UpdateIncident(double?[] topIncident, double?[] secondIncident, int memberIndex, double score)
+        {
+            double? currentTop = topIncident[memberIndex];
+            if (!currentTop.HasValue || score > currentTop.Value)
+            {
+                secondIncident[memberIndex] = currentTop;
+                topIncident[memberIndex] = score;
                 return;
             }
 
-            if (score.Value >= threshold)
+            double? currentSecond = secondIncident[memberIndex];
+            if (!currentSecond.HasValue || score > currentSecond.Value)
             {
-                state.AcceptedCount++;
-                if (!state.BestScore.HasValue || score.Value > state.BestScore.Value)
-                {
-                    state.SecondBest = state.BestScore;
-                    state.BestScore = score.Value;
-                    state.BestIndex = queryIndex;
-                    state.Contributions = scored.Contributions;
-                }
-                else if (!state.SecondBest.HasValue || score.Value > state.SecondBest.Value)
-                {
-                    state.SecondBest = score.Value;
-                }
+                secondIncident[memberIndex] = score;
             }
         }
-    }
 
-    /// <summary>
-    /// Running best-pair state accumulated while scanning one blocking block.
-    /// </summary>
-    internal struct BestPairState
-    {
-        /// <summary>Gets or sets the number of accepted scores.</summary>
-        public int AcceptedCount { get; set; }
-
-        /// <summary>Gets or sets the index of the record involved in the best score.</summary>
-        public int BestIndex { get; set; }
-
-        /// <summary>Gets or sets the best score.</summary>
-        public double? BestScore { get; set; }
-
-        /// <summary>Gets or sets the number of comparisons performed.</summary>
-        public int Comparisons { get; set; }
-
-        /// <summary>Gets or sets the contributions of the best score.</summary>
-        public IReadOnlyList<FieldContribution> Contributions { get; set; }
-
-        /// <summary>Gets or sets the second best score.</summary>
-        public double? SecondBest { get; set; }
-    }
-
-    /// <summary>
-    /// The best scoring pair found within one blocking block.
-    /// </summary>
-    internal sealed class PairScore
-    {
-        /// <summary>Creates a pair score.</summary>
-        public PairScore(
-            int comparisons,
-            int acceptedCount,
-            double? bestScore,
-            int bestIndex,
-            double? secondBest,
-            IReadOnlyList<FieldContribution> contributions)
+        private static void ValidateDecision(
+            EntityDecision decision,
+            Dictionary<string, MatchGroup> groupsById,
+            string decisions)
         {
-            Comparisons = comparisons;
-            AcceptedCount = acceptedCount;
-            BestScore = bestScore;
-            BestIndex = bestIndex;
-            SecondBest = secondBest;
-            Contributions = contributions;
+            if (!groupsById.TryGetValue(decision.GroupId, out MatchGroup? targetGroup))
+            {
+                throw new ArgumentException(
+                    "The decision group id '" + decision.GroupId + "' does not exist in the report.",
+                    decisions);
+            }
+
+            bool memberFound = targetGroup.Members.Any(member => string.Equals(member.SourceId, decision.RecordId, StringComparison.Ordinal));
+            if (!memberFound)
+            {
+                throw new ArgumentException(
+                    "The decision record id '" + decision.RecordId + "' is not a member of group '" + decision.GroupId + "'.",
+                    decisions);
+            }
+
+            bool survivorFound = !object.ReferenceEquals(decision.SurvivorId, null) &&
+                targetGroup.Members.Any(member => string.Equals(member.SourceId, decision.SurvivorId, StringComparison.Ordinal));
+            if (decision.Decision == ReviewDecision.Accept)
+            {
+                if (object.ReferenceEquals(decision.SurvivorId, null))
+                {
+                    throw new ArgumentException("An Accept decision needs a survivor id.", decisions);
+                }
+
+                if (!survivorFound)
+                {
+                    throw new ArgumentException(
+                        "The survivor id '" + decision.SurvivorId + "' is not a member of group '" + decision.GroupId + "'.",
+                        decisions);
+                }
+            }
+            else if (!object.ReferenceEquals(decision.SurvivorId, null))
+            {
+                throw new ArgumentException("Only an Accept decision may name a survivor id.", decisions);
+            }
         }
 
-        /// <summary>Gets the number of accepted scores.</summary>
-        public int AcceptedCount { get; }
+        private sealed class AcceptedEdge
+        {
+            public AcceptedEdge(int firstIndex, int secondIndex, double score, IReadOnlyList<FieldContribution> contributions)
+            {
+                FirstIndex = firstIndex;
+                SecondIndex = secondIndex;
+                Score = score;
+                Contributions = contributions;
+            }
 
-        /// <summary>Gets the index of the record involved in the best score.</summary>
-        public int BestIndex { get; }
+            public IReadOnlyList<FieldContribution> Contributions { get; }
 
-        /// <summary>Gets the best score.</summary>
-        public double? BestScore { get; }
+            public int FirstIndex { get; }
 
-        /// <summary>Gets the number of comparisons performed.</summary>
-        public int Comparisons { get; }
+            public double Score { get; }
 
-        /// <summary>Gets the contributions of the best score.</summary>
-        public IReadOnlyList<FieldContribution> Contributions { get; }
+            public int SecondIndex { get; }
+        }
 
-        /// <summary>Gets the second best score.</summary>
-        public double? SecondBest { get; }
+        private sealed class BlockEvaluation
+        {
+            public BlockEvaluation()
+            {
+                AcceptedEdges = new List<AcceptedEdge>();
+                BestObservedContributions = Array.Empty<FieldContribution>();
+            }
+
+            public List<AcceptedEdge> AcceptedEdges { get; }
+
+            public IReadOnlyList<FieldContribution> BestObservedContributions { get; set; }
+
+            public double? BestObservedScore { get; set; }
+
+            public bool ComparisonLimitReached { get; set; }
+
+            public int Comparisons { get; set; }
+        }
     }
 }

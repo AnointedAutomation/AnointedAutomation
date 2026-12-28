@@ -31,22 +31,47 @@ namespace AnointedAutomation.DataMigration
             IReadOnlyList<MatchGroup> groups,
             IReadOnlyList<MatchGroup> reviewQueue,
             int totalComparisons)
+            : this(engineVersion, rules, groups, reviewQueue, totalComparisons, 0)
+        {
+        }
+
+        /// <summary>
+        /// Creates a matching report and keeps read-only references to its lists.
+        /// </summary>
+        /// <param name="engineVersion">The version of the matching rules used.</param>
+        /// <param name="rules">The rule descriptors used, with no personal values.</param>
+        /// <param name="groups">Every match group, in deterministic order.</param>
+        /// <param name="reviewQueue">The groups that need a reviewer decision.</param>
+        /// <param name="totalComparisons">The total number of candidate comparisons performed.</param>
+        /// <param name="truncatedBlockCount">The number of blocking blocks whose candidate count exceeded the configured bound.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="engineVersion"/>, <paramref name="rules"/>, <paramref name="groups"/> or <paramref name="reviewQueue"/> is null, or a list holds a null entry.</exception>
+        /// <exception cref="ArgumentException"><paramref name="engineVersion"/> is empty or white space.</exception>
+        public MatchingReport(
+            string engineVersion,
+            IReadOnlyList<string> rules,
+            IReadOnlyList<MatchGroup> groups,
+            IReadOnlyList<MatchGroup> reviewQueue,
+            int totalComparisons,
+            int truncatedBlockCount)
         {
             ValidateEngineVersion(engineVersion);
             ValidateRules(rules);
             ValidateGroups(groups);
             ValidateReviewQueue(reviewQueue);
             ValidateTotalComparisons(totalComparisons);
+            ValidateTruncatedBlockCount(truncatedBlockCount);
 
             EngineVersion = engineVersion;
             Rules = CopyRules(rules);
             Groups = groups;
             ReviewQueue = reviewQueue;
             TotalComparisons = totalComparisons;
+            TruncatedBlockCount = truncatedBlockCount;
 
             AmbiguousGroupCount = Groups.Count(group => group.Kind == MatchGroupKind.Ambiguous);
             ExactGroupCount = Groups.Count(group => group.Kind == MatchGroupKind.Exact);
             FuzzyGroupCount = Groups.Count(group => group.Kind == MatchGroupKind.Fuzzy);
+            IncompleteGroupCount = Groups.Count(group => group.IsIncomplete);
             ManualGroupCount = Groups.Count(group => group.Kind == MatchGroupKind.Manual);
             RejectedGroupCount = Groups.Count(group => group.Kind == MatchGroupKind.Rejected);
             UnmatchedCount = Groups.Count(group => group.Kind == MatchGroupKind.Unmatched);
@@ -72,6 +97,9 @@ namespace AnointedAutomation.DataMigration
         /// <summary>Gets every match group, in deterministic order.</summary>
         public IReadOnlyList<MatchGroup> Groups { get; }
 
+        /// <summary>Gets the number of groups that stopped at a configured bound and need review.</summary>
+        public int IncompleteGroupCount { get; }
+
         /// <summary>Gets the number of manual groups whose survivor a reviewer must choose.</summary>
         public int ManualGroupCount { get; }
 
@@ -92,6 +120,9 @@ namespace AnointedAutomation.DataMigration
 
         /// <summary>Gets the total number of candidate comparisons performed.</summary>
         public int TotalComparisons { get; }
+
+        /// <summary>Gets the number of blocking blocks whose candidate count exceeded the configured bound.</summary>
+        public int TruncatedBlockCount { get; }
 
         /// <summary>Gets the number of unmatched records.</summary>
         public int UnmatchedCount { get; }
@@ -167,6 +198,14 @@ namespace AnointedAutomation.DataMigration
             if (totalComparisons < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(totalComparisons), "The comparison count must not be negative.");
+            }
+        }
+
+        private static void ValidateTruncatedBlockCount(int truncatedBlockCount)
+        {
+            if (truncatedBlockCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(truncatedBlockCount), "The truncated block count must not be negative.");
             }
         }
     }

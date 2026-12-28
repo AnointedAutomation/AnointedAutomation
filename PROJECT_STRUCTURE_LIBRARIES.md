@@ -993,6 +993,13 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 - Tests: `AnointedAutomation.Ownership.Tests`.
 - README.md: usage and reference.
 
+### 65. AnointedAutomation.DataMigration v1.0.0 (`dotnet/AnointedAutomation.DataMigration/`)
+Exact and fuzzy entity matching for data migration: normalized exact identifiers and blocking keys, bounded pair scoring with MatchScorer, configurable ambiguity margin and candidate/comparison limits, deterministic survivor policies, reviewable exact/fuzzy/ambiguous/rejected/incomplete/unmatched groups, and typed reviewer decisions applied with ApplyDecisions. No silent loss past bounds and no merging of unrelated block members; source records are unchanged.
+
+- Key types: `MigrationRecord`, `MatchingConfiguration`, `DataMigrationEngine`, `SurvivorPolicy`, `ReviewDecision`, `MatchGroup`, `MatchGroupKind`, `EntityDecision`, `MatchingReport`
+- Tests: `AnointedAutomation.DataMigration.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

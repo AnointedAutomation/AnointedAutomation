@@ -16,6 +16,151 @@ namespace AnointedAutomation.DataMigration.Tests
     public sealed class DataMigrationEngineTests
     {
         /// <summary>
+        /// Applying an Accept decision to a manual group chooses the named survivor, records the decision and
+        /// removes the group from the review queue, while leaving the original report unchanged.
+        /// </summary>
+        [Fact]
+        public void ApplyDecisions_AcceptOnManualGroup_AppliesSurvivorAndRecordsDecision()
+        {
+            (MatchingReport report, MatchGroup manualGroup) = ExactManualPairReport();
+            EntityDecision decision = new EntityDecision(
+                recordId: "b",
+                groupId: manualGroup.GroupId,
+                decision: ReviewDecision.Accept,
+                reasonCode: "reviewed-accept",
+                survivorId: "b",
+                evidenceFieldNames: new[] { "id" },
+                decidedAt: new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero));
+
+            MatchingReport updated = DataMigrationEngine.ApplyDecisions(report, new EntityDecision[] { decision });
+
+            MatchGroup group = Assert.Single(updated.Groups);
+            Assert.Equal(MatchGroupKind.Exact, group.Kind);
+            Assert.Equal("b", group.SurvivorId);
+            Assert.False(group.NeedsReview);
+            Assert.Equal(0, updated.ReviewQueueCount);
+            EntityDecision recorded = Assert.Single(group.Decisions);
+            Assert.Equal(ReviewDecision.Accept, recorded.Decision);
+            Assert.Equal(manualGroup.GroupId, recorded.GroupId);
+            Assert.Equal(1, report.ReviewQueueCount);
+            Assert.Equal(MatchGroupKind.Manual, report.Groups[0].Kind);
+        }
+
+        /// <summary>
+        /// Deferring an accepted fuzzy group keeps its result but puts it back in the review queue for a later cycle.
+        /// </summary>
+        [Fact]
+        public void ApplyDecisions_DeferKeepsInReviewQueue()
+        {
+            (MatchingReport report, MatchGroup fuzzyGroup) = FuzzyPairReport(SurvivorPolicy.KeepFirst);
+            EntityDecision decision = new EntityDecision(
+                recordId: "a",
+                groupId: fuzzyGroup.GroupId,
+                decision: ReviewDecision.Defer,
+                reasonCode: "deferred-waiting-context",
+                survivorId: null,
+                evidenceFieldNames: Array.Empty<string>(),
+                decidedAt: new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero));
+
+            MatchingReport updated = DataMigrationEngine.ApplyDecisions(report, new EntityDecision[] { decision });
+
+            MatchGroup group = Assert.Single(updated.Groups);
+            Assert.Equal(MatchGroupKind.Fuzzy, group.Kind);
+            Assert.True(group.NeedsReview);
+            Assert.Equal(1, updated.ReviewQueueCount);
+            Assert.Equal(fuzzyGroup.GroupId, Assert.Single(updated.ReviewQueue).GroupId);
+            Assert.Single(group.Decisions);
+            Assert.Equal(0, report.ReviewQueueCount);
+        }
+
+        /// <summary>
+        /// A decision that names a group not in the report is rejected with a clear error.
+        /// </summary>
+        [Fact]
+        public void ApplyDecisions_InvalidGroup_Throws()
+        {
+            MatchingReport report = ExactManualPairReport().Report;
+            EntityDecision decision = new EntityDecision(
+                recordId: "a",
+                groupId: "missing-group",
+                decision: ReviewDecision.Reject,
+                reasonCode: "not-duplicate",
+                survivorId: null,
+                evidenceFieldNames: Array.Empty<string>(),
+                decidedAt: new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero));
+
+            Assert.Throws<ArgumentException>(() => DataMigrationEngine.ApplyDecisions(report, new EntityDecision[] { decision }));
+        }
+
+        /// <summary>
+        /// An Accept decision whose survivor is not a member of the target group is rejected.
+        /// </summary>
+        [Fact]
+        public void ApplyDecisions_InvalidSurvivor_Throws()
+        {
+            (MatchingReport report, MatchGroup manualGroup) = ExactManualPairReport();
+            EntityDecision decision = new EntityDecision(
+                recordId: "a",
+                groupId: manualGroup.GroupId,
+                decision: ReviewDecision.Accept,
+                reasonCode: "reviewed-accept",
+                survivorId: "not-a-member",
+                evidenceFieldNames: Array.Empty<string>(),
+                decidedAt: new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero));
+
+            Assert.Throws<ArgumentException>(() => DataMigrationEngine.ApplyDecisions(report, new EntityDecision[] { decision }));
+        }
+
+        /// <summary>
+        /// Rejecting a fuzzy group preserves its best score and contributions as false-positive evidence and clears
+        /// its survivor.
+        /// </summary>
+        [Fact]
+        public void ApplyDecisions_RejectPreservesEvidence()
+        {
+            (MatchingReport report, MatchGroup fuzzyGroup) = FuzzyPairReport(SurvivorPolicy.KeepFirst);
+            EntityDecision decision = new EntityDecision(
+                recordId: "a",
+                groupId: fuzzyGroup.GroupId,
+                decision: ReviewDecision.Reject,
+                reasonCode: "reviewer-false-positive",
+                survivorId: null,
+                evidenceFieldNames: new[] { "name", "email" },
+                decidedAt: new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero));
+
+            MatchingReport updated = DataMigrationEngine.ApplyDecisions(report, new EntityDecision[] { decision });
+
+            MatchGroup group = Assert.Single(updated.Groups);
+            Assert.Equal(MatchGroupKind.Rejected, group.Kind);
+            Assert.Null(group.SurvivorId);
+            Assert.False(group.NeedsReview);
+            Assert.Equal(fuzzyGroup.BestScore, group.BestScore);
+            Assert.Equal(fuzzyGroup.TopContributions.Count, group.TopContributions.Count);
+            Assert.Single(group.Decisions);
+            Assert.Equal(MatchGroupKind.Fuzzy, fuzzyGroup.Kind);
+        }
+
+        /// <summary>
+        /// Configuration validation rejects a non-positive comparison bound instead of silently ignoring it.
+        /// </summary>
+        [Fact]
+        public void Ctor_MaxComparisonsOutOfRange_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new MatchingConfiguration(
+                exactIdFields: Array.Empty<string>(),
+                blockingFields: new[] { "email" },
+                fuzzyFields: new MatchField<MigrationRecord>[]
+                {
+                    new MatchField<MigrationRecord>("name", 1.0, record => RecordField(record, "name")),
+                },
+                scoreBounds: new MatchingConfiguration.ScoreBounds(0.75, 0.1),
+                ignoreCase: true,
+                maxCandidatesPerBlock: 25,
+                maxComparisonsPerBlock: 0,
+                survivorPolicy: SurvivorPolicy.KeepFirst));
+        }
+
+        /// <summary>
         /// Configuration validation rejects a threshold outside [0, 1] instead of scoring against a bad value.
         /// </summary>
         [Fact]
@@ -28,7 +173,7 @@ namespace AnointedAutomation.DataMigration.Tests
                 {
                     new MatchField<MigrationRecord>("name", 1.0, record => RecordField(record, "name")),
                 },
-                scoreBounds: new ScoreBounds(1.5, 0.1),
+                scoreBounds: new MatchingConfiguration.ScoreBounds(1.5, 0.1),
                 ignoreCase: true,
                 maxCandidatesPerBlock: 25,
                 survivorPolicy: SurvivorPolicy.KeepFirst));
@@ -47,7 +192,7 @@ namespace AnointedAutomation.DataMigration.Tests
                 {
                     new MatchField<MigrationRecord>("name", 1.0, record => RecordField(record, "name")),
                 },
-                scoreBounds: new ScoreBounds(0.75, 0.1),
+                scoreBounds: new MatchingConfiguration.ScoreBounds(0.75, 0.1),
                 ignoreCase: true,
                 maxCandidatesPerBlock: 25,
                 survivorPolicy: SurvivorPolicy.Unknown));
@@ -95,8 +240,94 @@ namespace AnointedAutomation.DataMigration.Tests
         }
 
         /// <summary>
-        /// Two records sharing every exact id field form one exact group whose survivor is the first record.
-        /// Equal exact ids are the configured proof of duplication.
+        /// Blocking keys are normalized with trim, case folding and NFC, so records differing only by surrounding
+        /// whitespace or case still land in the same block and can be scored.
+        /// </summary>
+        [Fact]
+        public void Run_BlockingKeysTrimAndIgnoreCase_FuzzyGroupAccepted()
+        {
+            MatchingConfiguration configuration = Configuration(survivorPolicy: SurvivorPolicy.KeepFirst);
+            MigrationRecord first = Record("a", ("id", "1"), ("name", "Jane Smith"), ("email", "  Jane@Example.COM  "));
+            MigrationRecord second = Record("b", ("id", "2"), ("name", "Jane Smith"), ("email", "jane@example.com"));
+
+            MatchingReport report = DataMigrationEngine.Run(new MigrationRecord[] { first, second }, configuration);
+
+            Assert.Equal(1, report.FuzzyGroupCount);
+            MatchGroup group = Assert.Single(report.Groups);
+            Assert.Equal(MatchGroupKind.Fuzzy, group.Kind);
+            Assert.Equal(2, group.Members.Count);
+        }
+
+        /// <summary>
+        /// One accepted pair in a shared-email block does not merge unrelated members or members with a missing
+        /// exact id; the non-matching member stays unmatched instead of entering the fuzzy group.
+        /// </summary>
+        [Fact]
+        public void Run_BlockWithAcceptedPairAndUnrelatedMember_OnlyMatchingPairGrouped()
+        {
+            MatchingConfiguration configuration = Configuration(survivorPolicy: SurvivorPolicy.KeepFirst);
+            MigrationRecord first = Record("a", ("id", "E1"), ("name", "Jane Smith"), ("email", "shared@example.com"));
+            MigrationRecord second = Record("b", ("name", "Jane Smyth"), ("email", "shared@example.com"));
+            MigrationRecord unrelated = Record("c", ("id", "E2"), ("name", "Zachary Zulu"), ("email", "shared@example.com"));
+
+            MatchingReport report = DataMigrationEngine.Run(new MigrationRecord[] { first, second, unrelated }, configuration);
+
+            Assert.Equal(0, report.ExactGroupCount);
+            Assert.Equal(1, report.FuzzyGroupCount);
+            Assert.Equal(1, report.UnmatchedCount);
+            Assert.Equal(2, report.Groups.Count);
+            MatchGroup group = report.Groups[0];
+            Assert.Equal(MatchGroupKind.Fuzzy, group.Kind);
+            Assert.Equal(2, group.Members.Count);
+            Assert.Equal("a", group.Members[0].SourceId);
+            Assert.Equal("b", group.Members[1].SourceId);
+            Assert.Equal("a", group.SurvivorId);
+            MatchGroup unmatched = report.Groups[1];
+            Assert.Equal(MatchGroupKind.Unmatched, unmatched.Kind);
+            Assert.Equal("c", unmatched.Members[0].SourceId);
+        }
+
+        /// <summary>
+        /// Reaching the configured per-block comparison bound marks the whole block incomplete, keeps every member
+        /// for review and reports the performed comparison count instead of returning a partial silent result.
+        /// </summary>
+        [Fact]
+        public void Run_ComparisonLimitReached_IncompleteGroupInReviewQueue()
+        {
+            MatchingConfiguration configuration = new MatchingConfiguration(
+                exactIdFields: new[] { "id" },
+                blockingFields: new[] { "email" },
+                fuzzyFields: new MatchField<MigrationRecord>[]
+                {
+                    new MatchField<MigrationRecord>("name", 2.0, record => RecordField(record, "name")),
+                    new MatchField<MigrationRecord>("email", 1.0, record => RecordField(record, "email")),
+                },
+                scoreBounds: new MatchingConfiguration.ScoreBounds(0.75, 0.1),
+                ignoreCase: true,
+                maxCandidatesPerBlock: 25,
+                maxComparisonsPerBlock: 1,
+                survivorPolicy: SurvivorPolicy.KeepFirst);
+            MigrationRecord[] records = SharedEmailTriple();
+
+            MatchingReport report = DataMigrationEngine.Run(records, configuration);
+
+            Assert.Equal(1, report.IncompleteGroupCount);
+            Assert.Equal(0, report.TruncatedBlockCount);
+            Assert.Equal(1, report.TotalComparisons);
+            Assert.Equal(0, report.UnmatchedCount);
+            Assert.Equal(1, report.ReviewQueueCount);
+            MatchGroup group = Assert.Single(report.ReviewQueue);
+            Assert.Equal(MatchGroupKind.Incomplete, group.Kind);
+            Assert.True(group.IsIncomplete);
+            Assert.Null(group.SurvivorId);
+            Assert.True(group.NeedsReview);
+            Assert.Equal(3, group.Members.Count);
+            Assert.Equal(1, group.Comparisons);
+        }
+
+        /// <summary>
+        /// Two records with contradictory names on a shared blocking key are rejected as a group whose best
+        /// below-threshold score and field contributions are still retained as false-positive evidence.
         /// </summary>
         [Fact]
         public void Run_ContradictoryFieldsBelowThreshold_RejectedGroup()
@@ -111,6 +342,70 @@ namespace AnointedAutomation.DataMigration.Tests
             MatchGroup group = Assert.Single(report.Groups);
             Assert.Equal(MatchGroupKind.Rejected, group.Kind);
             Assert.False(group.NeedsReview);
+            Assert.True(group.BestScore.HasValue);
+            Assert.True(group.BestScore.Value < configuration.Threshold);
+            Assert.NotEmpty(group.TopContributions);
+            Assert.All(group.TopContributions, contribution => Assert.False(string.IsNullOrWhiteSpace(contribution.FieldName)));
+        }
+
+        /// <summary>
+        /// Two records sharing every exact id field after trim, case folding and NFC form one exact group whose
+        /// survivor is the first record. Normalized equal exact ids are the configured proof of duplication.
+        /// </summary>
+        [Fact]
+        public void Run_ExactKeysTrimCaseAndUnicode_ExactGroupAccepted()
+        {
+            MatchingConfiguration configuration = Configuration(survivorPolicy: SurvivorPolicy.KeepFirst);
+            string composed = "  Caf\u00E9  ";
+            string decomposedUpper = "CAFE\u0301";
+            MigrationRecord first = Record("a", ("id", composed), ("name", "Jane Smith"), ("email", "first@example.com"));
+            MigrationRecord second = Record("b", ("id", decomposedUpper), ("name", "Jane Smith"), ("email", "second@example.com"));
+
+            MatchingReport report = DataMigrationEngine.Run(new MigrationRecord[] { first, second }, configuration);
+
+            Assert.Equal(1, report.ExactGroupCount);
+            MatchGroup group = Assert.Single(report.Groups);
+            Assert.Equal(MatchGroupKind.Exact, group.Kind);
+            Assert.Equal(2, group.Members.Count);
+            Assert.Equal("a", group.SurvivorId);
+        }
+
+        /// <summary>
+        /// A blocking block larger than MaxCandidatesPerBlock is routed to review with every member retained and
+        /// the truncation count reported, so no record is dropped or turned into an unmatched leftover.
+        /// </summary>
+        [Fact]
+        public void Run_MaxCandidatesExceeded_IncompleteGroupInReviewQueue()
+        {
+            MatchingConfiguration configuration = new MatchingConfiguration(
+                exactIdFields: new[] { "id" },
+                blockingFields: new[] { "email" },
+                fuzzyFields: new MatchField<MigrationRecord>[]
+                {
+                    new MatchField<MigrationRecord>("name", 2.0, record => RecordField(record, "name")),
+                    new MatchField<MigrationRecord>("email", 1.0, record => RecordField(record, "email")),
+                },
+                scoreBounds: new MatchingConfiguration.ScoreBounds(0.75, 0.1),
+                ignoreCase: true,
+                maxCandidatesPerBlock: 2,
+                survivorPolicy: SurvivorPolicy.KeepFirst);
+            MigrationRecord[] records = SharedEmailTriple();
+
+            MatchingReport report = DataMigrationEngine.Run(records, configuration);
+
+            Assert.Equal(1, report.IncompleteGroupCount);
+            Assert.Equal(1, report.TruncatedBlockCount);
+            Assert.Equal(0, report.TotalComparisons);
+            Assert.Equal(0, report.UnmatchedCount);
+            Assert.Equal(0, report.FuzzyGroupCount);
+            Assert.Equal(1, report.ReviewQueueCount);
+            MatchGroup group = Assert.Single(report.ReviewQueue);
+            Assert.Equal(MatchGroupKind.Incomplete, group.Kind);
+            Assert.True(group.IsIncomplete);
+            Assert.Null(group.SurvivorId);
+            Assert.True(group.NeedsReview);
+            Assert.Equal(3, group.Members.Count);
+            Assert.Equal(0, group.Comparisons);
         }
 
         /// <summary>
@@ -165,7 +460,11 @@ namespace AnointedAutomation.DataMigration.Tests
             MatchingReport report = DataMigrationEngine.Run(new MigrationRecord[] { withId, withoutId }, configuration);
 
             Assert.Equal(0, report.ExactGroupCount);
-            Assert.Equal(2, report.UnmatchedCount);
+            Assert.Equal(1, report.FuzzyGroupCount);
+            Assert.Equal(0, report.UnmatchedCount);
+            MatchGroup group = Assert.Single(report.Groups);
+            Assert.Equal(MatchGroupKind.Fuzzy, group.Kind);
+            Assert.Equal(2, group.Members.Count);
         }
 
         /// <summary>
@@ -175,11 +474,7 @@ namespace AnointedAutomation.DataMigration.Tests
         [Fact]
         public void Run_SameExactIdWithManualPolicy_ManualGroupInReviewQueue()
         {
-            MatchingConfiguration configuration = Configuration(survivorPolicy: SurvivorPolicy.Manual);
-            MigrationRecord first = Record("a", ("id", "E1"), ("name", "Jane Smith"));
-            MigrationRecord second = Record("b", ("id", "E1"), ("name", "Jane Smyth"));
-
-            MatchingReport report = DataMigrationEngine.Run(new MigrationRecord[] { first, second }, configuration);
+            MatchingReport report = ExactManualPairReport().Report;
 
             Assert.Equal(1, report.ManualGroupCount);
             Assert.Equal(1, report.ReviewQueueCount);
@@ -253,16 +548,12 @@ namespace AnointedAutomation.DataMigration.Tests
         [Fact]
         public void Run_SurvivorKeepHighestScore_ChoosesBestScoredRecord()
         {
-            MatchingConfiguration configuration = Configuration(survivorPolicy: SurvivorPolicy.KeepHighestScore);
-            MigrationRecord first = Record("a", ("id", "1"), ("name", "Jane Smith"), ("email", "jane@example.com"));
-            MigrationRecord second = Record("b", ("id", "2"), ("name", "Jane Smith"), ("email", "jane@example.com"));
+            (MatchingReport report, MatchGroup group) = FuzzyPairReport(SurvivorPolicy.KeepHighestScore);
 
-            MatchingReport report = DataMigrationEngine.Run(new MigrationRecord[] { first, second }, configuration);
-
-            MatchGroup group = Assert.Single(report.Groups);
             Assert.Equal(MatchGroupKind.Fuzzy, group.Kind);
-            Assert.NotNull(group.SurvivorId);
-            Assert.Contains(group.SurvivorId, new[] { "a", "b" });
+            Assert.Equal("a", group.SurvivorId);
+            Assert.False(group.NeedsReview);
+            Assert.Single(report.Groups);
         }
 
         /// <summary>
@@ -271,13 +562,8 @@ namespace AnointedAutomation.DataMigration.Tests
         [Fact]
         public void Run_SurvivorKeepLast_ChoosesLastRecord()
         {
-            MatchingConfiguration configuration = Configuration(survivorPolicy: SurvivorPolicy.KeepLast);
-            MigrationRecord first = Record("a", ("id", "1"), ("name", "Jane Smith"), ("email", "jane@example.com"));
-            MigrationRecord second = Record("b", ("id", "2"), ("name", "Jane Smith"), ("email", "jane@example.com"));
+            MatchGroup group = FuzzyPairReport(SurvivorPolicy.KeepLast).Group;
 
-            MatchingReport report = DataMigrationEngine.Run(new MigrationRecord[] { first, second }, configuration);
-
-            MatchGroup group = Assert.Single(report.Groups);
             Assert.Equal("b", group.SurvivorId);
         }
 
@@ -304,6 +590,24 @@ namespace AnointedAutomation.DataMigration.Tests
             Assert.True(report.TotalComparisons < 10000, "Comparisons were " + report.TotalComparisons + ", not bounded by blocking.");
             Assert.True(report.SourceUnchanged);
             Assert.True(report.TotalComparisons < ((long)records.Count * records.Count) / 2, "Comparisons must stay below all-pairs.");
+
+            MatchingReport secondReport = DataMigrationEngine.Run(records, configuration);
+            Assert.Equal(report.TotalComparisons, secondReport.TotalComparisons);
+            Assert.Equal(report.Groups.Count, secondReport.Groups.Count);
+            Assert.Equal(report.ExactGroupCount, secondReport.ExactGroupCount);
+            Assert.Equal(report.FuzzyGroupCount, secondReport.FuzzyGroupCount);
+            Assert.Equal(report.RejectedGroupCount, secondReport.RejectedGroupCount);
+            Assert.Equal(report.ReviewQueueCount, secondReport.ReviewQueueCount);
+            Assert.Equal(report.UnmatchedCount, secondReport.UnmatchedCount);
+            List<string> firstSignatures = new List<string>(report.Groups.Count);
+            List<string> secondSignatures = new List<string>(secondReport.Groups.Count);
+            for (int index = 0; index < report.Groups.Count; index++)
+            {
+                firstSignatures.Add(GroupSignature(report.Groups[index]));
+                secondSignatures.Add(GroupSignature(secondReport.Groups[index]));
+            }
+
+            Assert.Equal(firstSignatures, secondSignatures);
         }
 
         /// <summary>
@@ -322,15 +626,13 @@ namespace AnointedAutomation.DataMigration.Tests
                 {
                     new MatchField<MigrationRecord>("name", 1.0, record => RecordField(record, "name")),
                 },
-                scoreBounds: new ScoreBounds(threshold, margin),
+                scoreBounds: new MatchingConfiguration.ScoreBounds(threshold, margin),
                 ignoreCase: true,
                 maxCandidatesPerBlock: 25,
                 survivorPolicy: SurvivorPolicy.KeepFirst);
+            MigrationRecord[] records = SharedEmailTriple();
 
-            MigrationRecord first = Record("a", ("id", "1"), ("name", "Jane Smith"), ("email", "shared@example.com"));
-            MigrationRecord second = Record("b", ("id", "2"), ("name", "Jane Smith"), ("email", "shared@example.com"));
-
-            MatchingReport report = DataMigrationEngine.Run(new MigrationRecord[] { first, second }, configuration);
+            MatchingReport report = DataMigrationEngine.Run(records, configuration);
 
             Assert.Equal(1, report.AmbiguousGroupCount);
             Assert.Equal(1, report.ReviewQueueCount);
@@ -338,6 +640,7 @@ namespace AnointedAutomation.DataMigration.Tests
             Assert.Equal(MatchGroupKind.Ambiguous, group.Kind);
             Assert.Null(group.SurvivorId);
             Assert.True(group.NeedsReview);
+            Assert.Equal(3, group.Members.Count);
         }
 
         /// <summary>
@@ -347,17 +650,12 @@ namespace AnointedAutomation.DataMigration.Tests
         [Fact]
         public void Run_TwinsSharingEmailAndName_FuzzyGroupAccepted()
         {
-            MatchingConfiguration configuration = Configuration(survivorPolicy: SurvivorPolicy.KeepFirst);
-            MigrationRecord first = Record("a", ("id", "1"), ("name", "Jane Smith"), ("email", "jane@example.com"));
-            MigrationRecord second = Record("b", ("id", "2"), ("name", "Jane Smith"), ("email", "jane@example.com"));
-
-            MatchingReport report = DataMigrationEngine.Run(new MigrationRecord[] { first, second }, configuration);
+            (MatchingReport report, MatchGroup group) = FuzzyPairReport(SurvivorPolicy.KeepFirst);
 
             Assert.Equal(1, report.FuzzyGroupCount);
-            MatchGroup group = Assert.Single(report.Groups);
             Assert.Equal(MatchGroupKind.Fuzzy, group.Kind);
             Assert.True(group.BestScore.HasValue);
-            Assert.True(group.BestScore.Value >= configuration.Threshold);
+            Assert.True(group.BestScore.Value >= 0.75);
             Assert.Equal("a", group.SurvivorId);
             Assert.False(group.NeedsReview);
         }
@@ -414,10 +712,36 @@ namespace AnointedAutomation.DataMigration.Tests
                     new MatchField<MigrationRecord>("name", 2.0, record => RecordField(record, "name")),
                     new MatchField<MigrationRecord>("email", 1.0, record => RecordField(record, "email")),
                 },
-                scoreBounds: new ScoreBounds(0.75, 0.1),
+                scoreBounds: new MatchingConfiguration.ScoreBounds(0.75, 0.1),
                 ignoreCase: true,
                 maxCandidatesPerBlock: 25,
                 survivorPolicy: survivorPolicy);
+        }
+
+        private static (MatchingReport Report, MatchGroup Group) ExactManualPairReport()
+        {
+            MatchingConfiguration configuration = Configuration(SurvivorPolicy.Manual);
+            MigrationRecord first = Record("a", ("id", "E1"), ("name", "Jane Smith"));
+            MigrationRecord second = Record("b", ("id", "E1"), ("name", "Jane Smyth"));
+            MatchingReport report = DataMigrationEngine.Run(new MigrationRecord[] { first, second }, configuration);
+            return (report, Assert.Single(report.Groups));
+        }
+
+        private static (MatchingReport Report, MatchGroup Group) FuzzyPairReport(SurvivorPolicy survivorPolicy)
+        {
+            MatchingConfiguration configuration = Configuration(survivorPolicy);
+            MigrationRecord first = Record("a", ("id", "1"), ("name", "Jane Smith"), ("email", "jane@example.com"));
+            MigrationRecord second = Record("b", ("id", "2"), ("name", "Jane Smith"), ("email", "jane@example.com"));
+            MatchingReport report = DataMigrationEngine.Run(new MigrationRecord[] { first, second }, configuration);
+            return (report, Assert.Single(report.Groups));
+        }
+
+        private static string GroupSignature(MatchGroup group)
+        {
+            string score = group.BestScore.HasValue
+                ? group.BestScore.Value.ToString("R", CultureInfo.InvariantCulture)
+                : "none";
+            return group.GroupId + "|" + group.Kind + "|" + group.SurvivorId + "|" + score + "|" + group.Members.Count;
         }
 
         private static MigrationRecord Record(string sourceId, params (string name, string? value)[] fields)
@@ -434,6 +758,16 @@ namespace AnointedAutomation.DataMigration.Tests
         private static string? RecordField(MigrationRecord record, string name)
         {
             return record.Fields.TryGetValue(name, out string? value) ? value : null;
+        }
+
+        private static MigrationRecord[] SharedEmailTriple()
+        {
+            return new MigrationRecord[]
+            {
+                Record("a", ("id", "1"), ("name", "Jane Smith"), ("email", "shared@example.com")),
+                Record("b", ("id", "2"), ("name", "Jane Smith"), ("email", "shared@example.com")),
+                Record("c", ("id", "3"), ("name", "Jane Smith"), ("email", "shared@example.com")),
+            };
         }
     }
 }

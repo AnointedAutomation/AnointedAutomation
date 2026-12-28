@@ -19,5 +19,7 @@ namespace AnointedAutomation.DataMigration
         Unmatched = 5,
         /// <summary>An accepted group whose survivor must be chosen by a reviewer.</summary>
         Manual = 6,
+        /// <summary>A block that hit a configured candidate or comparison bound and needs review.</summary>
+        Incomplete = 7,
     }
 }
