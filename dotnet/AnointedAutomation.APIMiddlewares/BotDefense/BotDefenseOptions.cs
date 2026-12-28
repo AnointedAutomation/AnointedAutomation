@@ -382,6 +382,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         {
             if (HoneypotPaths.Enabled)
             {
+                HoneypotMatcher.Validate(HoneypotPaths);
                 if (!HoneypotPaths.Permanent && HoneypotPaths.BanDuration <= TimeSpan.Zero)
                 {
                     throw new InvalidOperationException("BotDefense HoneypotPaths.BanDuration must be positive.");
@@ -399,8 +400,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 {
                     throw new InvalidOperationException("BotDefense HoneypotPaths.ResponseStatus must be an HTTP status code.");
                 }
-                _ = PathExemptions.Parse(HoneypotPaths.Exclude);
-                _ = PathExemptions.Parse(HoneypotPaths.Paths);
             }
         }
 

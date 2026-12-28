@@ -75,20 +75,20 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
         }
         /// <inheritdoc />
-public WebBotAuthSignatureCheck Verify(string algorithm, WebBotAuthKey key, byte[] signatureBase, byte[] signature)
-{
-    ArgumentNullException.ThrowIfNull(key);
-    ArgumentNullException.ThrowIfNull(signatureBase);
-    ArgumentNullException.ThrowIfNull(signature);
-    string normalized = Normalize(algorithm);
-    return normalized switch
-    {
-        "es256" => VerifyEcdsa(key, "P-256", HashAlgorithmName.SHA256, signatureBase, signature),
-        "es384" => VerifyEcdsa(key, "P-384", HashAlgorithmName.SHA384, signatureBase, signature),
-        "es512" => VerifyEcdsa(key, "P-521", HashAlgorithmName.SHA512, signatureBase, signature),
-        _ => VerifyRsaAlgorithm(normalized, key, signatureBase, signature)
-    };
-}
+        public WebBotAuthSignatureCheck Verify(string algorithm, WebBotAuthKey key, byte[] signatureBase, byte[] signature)
+        {
+            ArgumentNullException.ThrowIfNull(key);
+            ArgumentNullException.ThrowIfNull(signatureBase);
+            ArgumentNullException.ThrowIfNull(signature);
+            string normalized = Normalize(algorithm);
+            return normalized switch
+            {
+                "es256" => VerifyEcdsa(key, "P-256", HashAlgorithmName.SHA256, signatureBase, signature),
+                "es384" => VerifyEcdsa(key, "P-384", HashAlgorithmName.SHA384, signatureBase, signature),
+                "es512" => VerifyEcdsa(key, "P-521", HashAlgorithmName.SHA512, signatureBase, signature),
+                _ => VerifyRsaAlgorithm(normalized, key, signatureBase, signature)
+            };
+        }
 
         private static ECCurve CurveFor(string curve)
         {

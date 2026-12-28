@@ -82,38 +82,38 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return ResolveAsync(options.Value.TrustedCaller, context, ip, source);
         }
 
-private static async Task<string?> RunHookAsync(Func<HttpContext, Task<string?>> hook, HttpContext context, string? ip, string source)
-{
-    string? id;
-    try
-    {
-        id = await hook(context);
-    }
-    catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
-    {
-        // The client went away: not a hook failure, so it is neither logged as one nor cached as untrusted.
-        throw;
-    }
-catch (System.Net.Http.HttpRequestException ex)
-{
-    IPBlacklistMiddleware.AddLog(LogMessage.Error(
-        source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context)
-        + "; treating the caller as untrusted.", ex));
-    return null;
-}
-    catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
-    {
-        IPBlacklistMiddleware.AddLog(LogMessage.Error(
-            source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context)
-            + "; treating the caller as untrusted.", ex));
-        return null;
-    }
-    if (string.IsNullOrWhiteSpace(id))
-    {
-        return null;
-    }
-    return id;
-}
+        private static async Task<string?> RunHookAsync(Func<HttpContext, Task<string?>> hook, HttpContext context, string? ip, string source)
+        {
+            string? id;
+            try
+            {
+                id = await hook(context);
+            }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                // The client went away: not a hook failure, so it is neither logged as one nor cached as untrusted.
+                throw;
+            }
+            catch (System.Net.Http.HttpRequestException ex)
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Error(
+                    source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context)
+                    + "; treating the caller as untrusted.", ex));
+                return null;
+            }
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Error(
+                    source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context)
+                    + "; treating the caller as untrusted.", ex));
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                return null;
+            }
+            return id;
+        }
 
         private sealed class Resolved
         {

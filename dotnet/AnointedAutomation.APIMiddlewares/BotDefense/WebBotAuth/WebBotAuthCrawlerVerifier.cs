@@ -96,7 +96,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             catch (HttpRequestException ex)
             {
-                _ = LogMessage.Error("Web Bot Auth verification failed for a request claiming " + claimed.Name + " from " + AddressLog.ForLog(address.ToString()) + "; rejecting the token (fail closed).", ex);
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth verification failed for a request claiming " + claimed.Name + " from " + AddressLog.ForLog(address.ToString()) + ". " + AddressLog.DescribeFailure(ex)));
                 return false;
             }
             catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
