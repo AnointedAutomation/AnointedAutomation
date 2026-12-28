@@ -100,6 +100,39 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Throws<ArgumentNullException>(() => HtmlDocument.Parse(null!));
         }
 
+        /// <summary>Proves script content and comments are skipped: the script keeps no children and neither reaches the page text.</summary>
+        [Fact]
+        public void Parse_ScriptAndComments_Skipped()
+        {
+            HtmlDocument document = HtmlDocument.Parse("<script>var hidden = 1;</script><!--secret--><p>shown</p>");
+
+            HtmlElement script = First(document, "script");
+            string pageText = document.Root.TextContent();
+
+            Assert.Empty(script.Children);
+            Assert.DoesNotContain("secret", pageText, StringComparison.Ordinal);
+            Assert.DoesNotContain("var hidden", pageText, StringComparison.Ordinal);
+            Assert.Equal("shown", First(document, "p").TextContent());
+        }
+
+        /// <summary>Proves an attribute name inside <c>svg</c> keeps its source case, so <c>viewBox</c> is readable.</summary>
+        [Fact]
+        public void Parse_Svg_KeepsViewBoxCase()
+        {
+            HtmlDocument document = HtmlDocument.Parse("<svg viewBox=\"0 0 10 10\"><circle cx=\"5\"></circle></svg>");
+
+            Assert.Equal("0 0 10 10", First(document, "svg").GetAttribute("viewBox"));
+        }
+
+        /// <summary>Proves a template and its whole subtree are dropped, so a rule never audits content the page hides.</summary>
+        [Fact]
+        public void Parse_Template_Dropped()
+        {
+            HtmlDocument document = HtmlDocument.Parse("<template><img src=\"x\"></template><p>b</p>");
+
+            Assert.DoesNotContain(document.AllElements, element => string.Equals(element.TagName, "img", StringComparison.Ordinal));
+        }
+
         /// <summary>
         /// Proves parse time grows linearly with the number of top-level elements rather than quadratically: quadrupling
         /// 4,000 top-level divs to 16,000 stays near four times the time, while the old per-item removal grew near sixteen
@@ -107,7 +140,7 @@ namespace AnointedAutomation.A11yAudit.Tests
         /// and the best paired ratio of several runs is taken, so a busy machine does not fail the test.
         /// </summary>
         [Fact]
-        public void Parse_OneMegabyteInput_TimeGrowsLinearly()
+        public void Parse_TopLevelElements_TimeGrowsLinearly()
         {
             const int smallCount = 4000;
             const int largeCount = 16000;
@@ -147,39 +180,6 @@ namespace AnointedAutomation.A11yAudit.Tests
                 bestRatio < 10.0,
                 "Quadrupling the top-level elements took " + bestRatio.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " times as long; expected linear growth near 4.");
-        }
-
-        /// <summary>Proves script content and comments are skipped: the script keeps no children and neither reaches the page text.</summary>
-        [Fact]
-        public void Parse_ScriptAndComments_Skipped()
-        {
-            HtmlDocument document = HtmlDocument.Parse("<script>var hidden = 1;</script><!--secret--><p>shown</p>");
-
-            HtmlElement script = First(document, "script");
-            string pageText = document.Root.TextContent();
-
-            Assert.Empty(script.Children);
-            Assert.DoesNotContain("secret", pageText, StringComparison.Ordinal);
-            Assert.DoesNotContain("var hidden", pageText, StringComparison.Ordinal);
-            Assert.Equal("shown", First(document, "p").TextContent());
-        }
-
-        /// <summary>Proves an attribute name inside <c>svg</c> keeps its source case, so <c>viewBox</c> is readable.</summary>
-        [Fact]
-        public void Parse_Svg_KeepsViewBoxCase()
-        {
-            HtmlDocument document = HtmlDocument.Parse("<svg viewBox=\"0 0 10 10\"><circle cx=\"5\"></circle></svg>");
-
-            Assert.Equal("0 0 10 10", First(document, "svg").GetAttribute("viewBox"));
-        }
-
-        /// <summary>Proves a template and its whole subtree are dropped, so a rule never audits content the page hides.</summary>
-        [Fact]
-        public void Parse_Template_Dropped()
-        {
-            HtmlDocument document = HtmlDocument.Parse("<template><img src=\"x\"></template><p>b</p>");
-
-            Assert.DoesNotContain(document.AllElements, element => string.Equals(element.TagName, "img", StringComparison.Ordinal));
         }
 
         /// <summary>Proves a void element never takes children, so the following element goes to the parent.</summary>
