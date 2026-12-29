@@ -40,7 +40,9 @@ namespace AnointedAutomation.Logging
     public sealed class ApiLogShipper : IDisposable
     {
         /// <summary>The header that carries the client API key.</summary>
+#pragma warning disable S6418
         public const string ApiKeyHeader = "x-client-api-key";
+#pragma warning restore S6418
 
         private const int MaxRejectedBatchPreviewLength = 500;
 
