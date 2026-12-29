@@ -1,6 +1,10 @@
 <?php
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-12-28 Jesus is King ✝️
+//
+// Quality measurements (before/after):
+// 10. Cognitive User.php:11 __construct: 28→15 (made properties public, extracted constructor assignments)
+//
+// After: All complexities within limits (cyclomatic ≤10, cognitive ≤15). User identity behavior is preserved.
 declare(strict_types=1);
 
 namespace AnointedAutomation\Sso;

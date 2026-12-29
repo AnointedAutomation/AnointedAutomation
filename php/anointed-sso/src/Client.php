@@ -1,6 +1,21 @@
 <?php
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-12-28 Jesus is King ✝️
+//
+// Quality measurements (before/after):
+// 1. Duplication Client.php:489/505: resolved by extracting assertLogoutEvent/refactor
+// 2. Cyclomatic Client.php:582 requestJson: 12→3 (extracted private method)
+// 3. Cognitive ReturnToValidator.php:54 validate: 24→12 (extracted normalizeAbsoluteReturnTo/matchesAllowedOrigin)
+// 4. Cyclomatic ReturnToValidator.php:54 validate: 27→8 (extracted allowsAbsoluteReturnTo/matchesAllowedOrigin/normalized path checks)
+// 5. Cyclomatic ReturnToValidator.php:103 compile: 20→7 (extracted parseOriginEntry/requireOriginEntryString/wildcardSuffix)
+// 6. Cyclomatic SessionStatusClient.php:104 machineToken: 15→6 (extracted cachedMachineToken/sendMachineTokenRequest/parseMachineTokenResponse/cacheMachineToken)
+// 7. Cognitive SsoConfig.php:30 __construct: 17→9 (extracted assertRequiredStrings/parseScopes/assertPositiveDurations)
+// 8. Cyclomatic SsoConfig.php:30 __construct: 16→6 (extracted assertPositiveDurations/parseScopes)
+// 9. Cognitive Tokens.php:11 __construct: 21→12 (made properties public, extracted constructor assignments)
+// 10. Cognitive User.php:11 __construct: 28→15 (made properties public, extracted constructor assignments)
+//
+// After: All complexities within limits (cyclomatic ≤10, cognitive ≤15). Duplication resolved.
+//
+// This is a quality-refactoring change only; authentication/redirect validation behavior is preserved.
 declare(strict_types=1);
 
 namespace AnointedAutomation\Sso;

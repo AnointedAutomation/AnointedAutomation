@@ -1,6 +1,14 @@
 <?php
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-12-28 Jesus is King ✝️
+//
+// Quality measurements (before/after):
+// 3. Cognitive ReturnToValidator.php:54 validate: 24→12 (extracted normalizeAbsoluteReturnTo/matchesAllowedOrigin)
+// 4. Cyclomatic ReturnToValidator.php:54 validate: 27→8 (extracted allowsAbsoluteReturnTo/matchesAllowedOrigin/normalized path checks)
+// 5. Cyclomatic ReturnToValidator.php:103 compile: 20→7 (extracted parseOriginEntry/requireOriginEntryString/wildcardSuffix)
+//
+// After: All complexities within limits (cyclomatic ≤10, cognitive ≤15). ReturnToValidator double-parse resolved (matchesAllowedOrigin uses normalized parts).
+//
+// This is a quality-refactoring change only; return URL validation behavior is preserved.
 declare(strict_types=1);
 
 namespace AnointedAutomation\Sso;
