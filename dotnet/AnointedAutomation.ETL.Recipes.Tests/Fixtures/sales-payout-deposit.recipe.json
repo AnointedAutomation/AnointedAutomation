@@ -1,0 +1,23 @@
+{
+  "PlanVersion": "1.0",
+  "Name": "sales-payout-deposit-reconciliation",
+  "SourceSchema": {
+    "Name": "transactions",
+    "Fields": [
+      { "Name": "Id", "Type": 1, "Required": true },
+      { "Name": "Reference", "Type": 1, "Required": true },
+      { "Name": "Currency", "Type": 1, "Required": true },
+      { "Name": "Amount", "Type": 1, "Required": true },
+      { "Name": "TransactionDate", "Type": 1, "Required": false },
+      { "Name": "PayoutSentDate", "Type": 1, "Required": false },
+      { "Name": "BankDepositDate", "Type": 1, "Required": false },
+      { "Name": "AdjustmentType", "Type": 1, "Required": false },
+      { "Name": "PayoutId", "Type": 1, "Required": false }
+    ]
+  },
+  "Steps": [
+    { "Name": "cast amount", "Kind": 5, "SourceField": "Amount", "TargetType": 3, "TargetScale": 2 },
+    { "Name": "normalize currency", "Kind": 7, "SourceField": "Currency", "Normalizers": [ 2 ] },
+    { "Name": "select recon fields", "Kind": 1, "SelectFields": [ "Id", "Reference", "Currency", "Amount", "TransactionDate", "PayoutSentDate", "BankDepositDate", "AdjustmentType", "PayoutId" ] }
+  ]
+}
