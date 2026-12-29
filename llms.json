@@ -2063,7 +2063,7 @@
     },
     {
       "id": "AnointedAutomation.Repository.Relational",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "targetFramework": "net10.0",
       "description": "Provider-neutral ADO.NET input binding and bounded asynchronous row streaming.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Repository.Relational",
@@ -2077,6 +2077,11 @@
         "AnointedAutomation.Repository.Relational"
       ],
       "keyTypes": [
+        "LeasedQueue",
+        "LeasedQueueAccessors",
+        "LeaseToken",
+        "LeaseClaimResult",
+        "LeaseMutationResult",
         "RelationalCommand"
       ],
       "notes": "AddInput binds typed parameters. StreamAsync owns the reader and leaves command and connection disposal to the caller."
