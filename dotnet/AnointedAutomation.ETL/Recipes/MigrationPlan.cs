@@ -1,11 +1,17 @@
-using AnointedAutomation.ETL;
-using AnointedAutomation.ETL.Cli;
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace AnointedAutomation.ETL.Recipes
 {
     /// <summary>
-    /// Serializable migration plan. The plan is the contract consumed by CLI/GUI.
+    /// The declarative, serializable migration plan shared by the CLI and the graphical client. A plan
+    /// carries no secrets and no source data; credentials are supplied by the caller's secure store.
     /// </summary>
     public sealed class MigrationPlan
     {

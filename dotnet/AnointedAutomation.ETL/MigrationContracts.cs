@@ -470,7 +470,7 @@ namespace AnointedAutomation.ETL
     }
 
     /// <summary>Input values for creating a <see cref="MigrationPlan"/>.</summary>
-    public sealed class MigrationPlanSpec
+    public class MigrationPlanSpec
     {
         /// <summary>Gets or sets apply mode.</summary>
         public ApplyMode ApplyMode { get; set; }

@@ -29,7 +29,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 5);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 5);
                 string planFile = Path.Combine(dir, "plan.json");
                 plan.Save(planFile);
                 string digest = plan.ComputeDigest();
@@ -121,8 +121,8 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 2);
-                MigrationPlan altered = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan altered = CreatePlan(allowed, 2);
                 altered.PreviewCount = 1;
                 FileJobStore store = new FileJobStore(Path.Combine(dir, "jobs"));
                 MigrationEngine engine = new MigrationEngine(store);
@@ -156,7 +156,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 2);
                 FileJobStore store = new FileJobStore(Path.Combine(dir, "jobs"));
                 MigrationEngine engine = new MigrationEngine(store);
                 MigrationHostOptions options = HostOptions(allowed);
@@ -193,7 +193,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 2);
                 FileJobStore store = new FileJobStore(Path.Combine(dir, "jobs"));
                 MigrationEngine engine = new MigrationEngine(store);
                 MigrationHostOptions options = HostOptions(allowed);
@@ -228,7 +228,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 2);
                 FileJobStore store = new FileJobStore(Path.Combine(dir, "jobs"));
                 MigrationEngine engine = new MigrationEngine(store);
                 MigrationHostOptions options = HostOptions(allowed);
@@ -256,7 +256,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 4);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 4);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 MigrationHostOptions options = HostOptions(allowed);
                 await using WebApplication app = await StartAsync(engine, options);
@@ -297,7 +297,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
                 string sentinel = "SENSITIVE-RECORD-VALUE-1914";
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 2);
                 plan.BatchSize = 0;
                 string planJson = JsonSerializer.Serialize(plan);
                 planJson = planJson.Insert(planJson.Length - 1, ",\"RecordValue\":\"" + sentinel + "\"");
@@ -396,7 +396,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 2);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 MigrationHostOptions options = HostOptions(allowed);
                 options.SessionExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
@@ -423,7 +423,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 2);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 MigrationHostOptions options = HostOptions(allowed);
                 await using WebApplication app = await StartAsync(engine, options);
@@ -451,7 +451,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 2);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 MigrationHostOptions options = HostOptions(allowed);
                 await using WebApplication app = await StartAsync(engine, options);
@@ -479,7 +479,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 2);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 MigrationHostOptions options = HostOptions(allowed);
                 await using WebApplication app = await StartAsync(engine, options);
@@ -505,7 +505,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 2);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 MigrationHostOptions options = HostOptions(allowed);
                 await using WebApplication app = await StartAsync(engine, options);
@@ -531,7 +531,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             {
                 string allowed = Path.Combine(dir, "allowed");
                 Directory.CreateDirectory(allowed);
-                MigrationPlan plan = CreatePlan(allowed, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(allowed, 2);
                 plan.TargetPath = Path.Combine(dir, "outside.jsonl");
                 FileJobStore store = new FileJobStore(Path.Combine(dir, "jobs"));
                 MigrationEngine engine = new MigrationEngine(store);
@@ -589,7 +589,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             return client;
         }
 
-        private static MigrationPlan CreatePlan(string dir, int count)
+        private static AnointedAutomation.ETL.Recipes.MigrationPlan CreatePlan(string dir, int count)
         {
             string source = Path.Combine(dir, "source.jsonl");
             using (StreamWriter writer = new StreamWriter(source))
@@ -600,7 +600,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
                 }
             }
 
-            return new MigrationPlan
+            return new AnointedAutomation.ETL.Recipes.MigrationPlan
             {
                 SourcePath = source,
                 SourceFormat = "jsonl",
