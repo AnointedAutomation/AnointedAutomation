@@ -1479,16 +1479,6 @@
       "notes": "Dotnet tool with check, claude-hook, mcp and serve commands; JSON Lines judgment store; function-calling adapter."
     },
     {
-      "id": "AnointedAutomation.ETL",
-      "version": "1.0.0",
-      "tfm": "net10.0",
-      "nuget": "https://www.nuget.org/packages/AnointedAutomation.ETL",
-      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL",
-      "description": "Provider-neutral ETL adapters and migration engine for CSV/JSONL, MongoDB, and MySQL with typed values, dry-run, and per-row outcomes.",
-      "deps": ["AnointedAutomation.DataMapper", "AnointedAutomation.DataQuality", "AnointedAutomation.Logging", "MongoDB.Driver", "MySqlConnector"],
-      "key_types": ["IRecordSource", "IRecordTarget", "MigrationEngine", "MigrationOptions", "MigrationSummary", "MigrationRecord", "FieldValue", "CsvRecordSource", "CsvRecordTarget", "JsonlRecordSource", "JsonlRecordTarget", "MongoRecordSource", "MongoRecordTarget", "MySqlRecordSource", "MySqlRecordTarget"]
-    },
-    {
       "id": "AnointedAutomation.ETL.Cli",
       "version": "1.0.0",
       "targetFramework": "net10.0",
