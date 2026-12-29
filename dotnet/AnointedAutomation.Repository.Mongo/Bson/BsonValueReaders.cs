@@ -8,6 +8,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using AnointedAutomation.Logging;
+using AnointedAutomation.Serialization.Json;
 using MongoDB.Bson;
 
 namespace AnointedAutomation.Repository.Mongo.Bson
@@ -106,20 +107,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
             return t >= long.MinValue && t <= long.MaxValue ? (long)t : (long?)null;
         }
 
-        private static long? TruncToInt64(double d)
-        {
-            if (double.IsNaN(d) || double.IsInfinity(d))
-            {
-                return null;
-            }
-
-            double t = Math.Truncate(d);
-            if (t < -9223372036854775808.0 || t >= 9223372036854775808.0)
-            {
-                return null;
-            }
-
-            return (long)t;
-        }
+        private static long? TruncToInt64(double d) =>
+            AnointedAutomation.Serialization.Json.JsonElementExtensions.TruncateToInt64OrNull(d);
     }
 }
