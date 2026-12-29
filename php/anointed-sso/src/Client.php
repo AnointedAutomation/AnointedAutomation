@@ -468,19 +468,11 @@ final class Client
     {
         $now = ($this->clock)();
         $skew = $this->config->clockSkewSeconds;
-        $iat = $claims['iat'] ?? null;
-        if (!is_int($iat)) {
-            throw new \UnexpectedValueException('iat is missing');
-        }
-        if ($iat - $skew > $now) {
-            throw new \UnexpectedValueException('token was issued in the future');
-        }
+        $iat = $this->requireIssuedAt($claims, $now, $skew);
         if ($now - $iat > $maxAgeSeconds + $skew) {
             throw new \UnexpectedValueException('token is too old');
         }
-        if (isset($claims['exp']) && (!is_int($claims['exp']) || $now > $claims['exp'] + $skew)) {
-            throw new \UnexpectedValueException('token is expired');
-        }
+        $this->assertExpiryIfPresent($claims, $now, $skew);
     }
 
     /** @param array<string, mixed> $claims */
@@ -552,6 +544,30 @@ final class Client
     {
         $now = ($this->clock)();
         $skew = $this->config->clockSkewSeconds;
+        $this->requireExpiry($claims, $now, $skew);
+        $this->requireIssuedAt($claims, $now, $skew);
+    }
+
+    /**
+     * @param array<string, mixed> $claims
+     */
+    private function requireIssuedAt(array $claims, int $now, int $skew): int
+    {
+        $iat = $claims['iat'] ?? null;
+        if (!is_int($iat)) {
+            throw new \UnexpectedValueException('iat is missing');
+        }
+        if ($iat - $skew > $now) {
+            throw new \UnexpectedValueException('token was issued in the future');
+        }
+        return $iat;
+    }
+
+    /**
+     * @param array<string, mixed> $claims
+     */
+    private function requireExpiry(array $claims, int $now, int $skew): void
+    {
         $exp = $claims['exp'] ?? null;
         if (!is_int($exp)) {
             throw new \UnexpectedValueException('exp is missing');
@@ -559,12 +575,19 @@ final class Client
         if ($now > $exp + $skew) {
             throw new \UnexpectedValueException('token is expired');
         }
-        $iat = $claims['iat'] ?? null;
-        if (!is_int($iat)) {
-            throw new \UnexpectedValueException('iat is missing');
+    }
+
+    /**
+     * @param array<string, mixed> $claims
+     */
+    private function assertExpiryIfPresent(array $claims, int $now, int $skew): void
+    {
+        if (!isset($claims['exp'])) {
+            return;
         }
-        if ($iat - $skew > $now) {
-            throw new \UnexpectedValueException('token was issued in the future');
+        $exp = $claims['exp'];
+        if (!is_int($exp) || $now > $exp + $skew) {
+            throw new \UnexpectedValueException('token is expired');
         }
     }
 
@@ -740,23 +763,58 @@ final class Client
      */
     private function requestJson(string $method, string $url, array $headers, ?string $body, string $failCode): ?array
     {
+        $response = $this->sendHttpRequest($method, $url, $headers, $body, $failCode);
+        $data = $this->decodeJsonBody((string) $response->getBody());
+        $status = $response->getStatusCode();
+        if ($status < 200 || $status >= 300) {
+            $this->throwHttpFailure($url, $status, $data, $failCode);
+        }
+        return $data;
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private function sendHttpRequest(string $method, string $url, array $headers, ?string $body, string $failCode): \Psr\Http\Message\ResponseInterface
+    {
         try {
-            $response = $this->http->sendRequest(new Request($method, $url, $headers, $body));
+            return $this->http->sendRequest(new Request($method, $url, $headers, $body));
         } catch (ClientExceptionInterface $e) {
             $this->logger->error("The request to {$url} failed, so the call stops with {$failCode}.", ['exception' => $e]);
             throw new AnointedSsoException($failCode, "{$url} request failed: " . $e->getMessage(), null, null, $e);
         }
-        $text = (string) $response->getBody();
-        $data = null;
-        if ($text !== '') {
-            $decoded = json_decode($text, true);
-            $data = is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function decodeJsonBody(string $text): ?array
+    {
+        if ($text === '') {
+            return null;
         }
-        $status = $response->getStatusCode();
-        if ($status < 200 || $status >= 300) {
-            $oauthError = is_array($data) && isset($data['error']) && is_string($data['error']) ? $data['error'] : null;
-            throw new AnointedSsoException($failCode, "{$url} -> {$status}" . ($oauthError === null ? '' : " {$oauthError}"), $status, $oauthError);
+        $decoded = json_decode($text, true);
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * @param array<string, mixed>|null $data
+     */
+    private function throwHttpFailure(string $url, int $status, ?array $data, string $failCode): never
+    {
+        $oauthError = $this->oauthError($data);
+        $message = "{$url} -> {$status}" . ($oauthError === null ? '' : " {$oauthError}");
+        throw new AnointedSsoException($failCode, $message, $status, $oauthError);
+    }
+
+    /**
+     * @param array<string, mixed>|null $data
+     */
+    private function oauthError(?array $data): ?string
+    {
+        if ($data === null || !isset($data['error']) || !is_string($data['error'])) {
+            return null;
         }
-        return $data;
+        return $data['error'];
     }
 }

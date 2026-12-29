@@ -104,31 +104,68 @@ final class SessionStatusClient
     private function machineToken(?string $rejected): string
     {
         $key = 'anointed_sso.machine_token.' . hash('sha256', $this->apiKey);
-        $cached = $rejected === null ? $this->cache->get($key) : null;
-        if ($cached !== null && isset($cached['token']) && is_string($cached['token'])) {
-            return $cached['token'];
+        $cached = $this->cachedMachineToken($key, $rejected);
+        if ($cached !== null) {
+            return $cached;
         }
-        $response = $this->http->sendRequest(new Request(
+        $response = $this->sendMachineTokenRequest();
+        $this->assertMachineTokenResponseOk($response);
+        [$token, $expires] = $this->parseMachineTokenResponse((string) $response->getBody());
+        $this->cacheMachineToken($key, $token, $expires);
+        return $token;
+    }
+
+    private function cachedMachineToken(string $key, ?string $rejected): ?string
+    {
+        if ($rejected !== null) {
+            return null;
+        }
+        $cached = $this->cache->get($key);
+        if ($cached === null || !isset($cached['token']) || !is_string($cached['token'])) {
+            return null;
+        }
+        return $cached['token'];
+    }
+
+    private function sendMachineTokenRequest(): \Psr\Http\Message\ResponseInterface
+    {
+        return $this->http->sendRequest(new Request(
             'POST',
             rtrim($this->baseUrl, '/') . '/api/auth/machine-token',
             ['Content-Type' => 'application/json', 'Accept' => 'application/json'],
             json_encode(['apiKey' => $this->apiKey, 'name' => $this->appName], JSON_THROW_ON_ERROR),
         ));
+    }
+
+    private function assertMachineTokenResponseOk(\Psr\Http\Message\ResponseInterface $response): void
+    {
         if ($response->getStatusCode() !== 200) {
             throw new AnointedSsoException('http', 'machine-token exchange answered HTTP ' . $response->getStatusCode());
         }
-        $root = json_decode((string) $response->getBody(), true);
+    }
+
+    /**
+     * @return array{0: string, 1: int}
+     */
+    private function parseMachineTokenResponse(string $body): array
+    {
+        $root = json_decode($body, true);
         $data = is_array($root) ? self::find($root, 'data') : null;
         $token = is_array($data) ? self::find($data, 'token') : null;
         $expiresAt = is_array($data) ? self::find($data, 'expiresAt') : null;
-        if (!is_string($token) || $token === '' || !is_string($expiresAt) || ($expires = strtotime($expiresAt)) === false) {
+        $expires = is_string($expiresAt) ? strtotime($expiresAt) : false;
+        if (!is_string($token) || $token === '' || $expires === false) {
             throw new AnointedSsoException('http', 'machine-token response has no token and expiresAt');
         }
+        return [$token, $expires];
+    }
+
+    private function cacheMachineToken(string $key, string $token, int $expires): void
+    {
         $ttl = $expires - ($this->clock)() - $this->tokenRefreshMarginSeconds;
         if ($ttl > 0) {
             $this->cache->set($key, ['token' => $token], $ttl);
         }
-        return $token;
     }
 
     /** Case-insensitive property lookup (the API may answer in PascalCase). */
