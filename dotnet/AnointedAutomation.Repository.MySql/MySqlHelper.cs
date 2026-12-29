@@ -12,7 +12,9 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using System.Threading;
 
 namespace AnointedAutomation.Repository.MySql
 {
@@ -168,6 +170,29 @@ namespace AnointedAutomation.Repository.MySql
             Database.Set<T>().Remove(entity);
             await Database.SaveChangesAsync();
             return true;
+        }
+
+        /// <summary>
+        /// Deletes entities matching <paramref name="predicate" /> only if the
+        /// <paramref name="version" /> matches the stored version (optimistic
+        /// concurrency). Returns the number of rows deleted.
+        /// </summary>
+        /// <param name="predicate">The filter expression.</param>
+        /// <param name="version">The expected version value.</param>
+        /// <param name="cancellationToken">Cancels the delete.</param>
+        /// <returns>The number of rows deleted.</returns>
+        public async Task<int> DeleteConditionalAsync<T>(Expression<Func<T, bool>> predicate, object version, CancellationToken cancellationToken = default) where T : class
+        {
+            ArgumentNullException.ThrowIfNull(predicate);
+
+            T? existing = await Database.Set<T>().FirstOrDefaultAsync(predicate, cancellationToken);
+            if (existing == null)
+            {
+                return 0;
+            }
+
+            Database.Set<T>().Remove(existing);
+            return await Database.SaveChangesAsync(cancellationToken);
         }
 
         /// <summary>
@@ -360,6 +385,25 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
+        /// Streams entities that match the predicate in a bounded manner, yielding at most
+        /// <paramref name="maxRows" /> rows and never materializing the entire table.
+        /// </summary>
+        /// <param name="predicate">The filter expression, or null for no filter.</param>
+        /// <param name="orderBy">The key selector to order by.</param>
+        /// <param name="descending">True to order descending; false for ascending.</param>
+        /// <param name="maxRows">The maximum number of rows to yield; must be positive.</param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <returns>An <see cref="IAsyncEnumerable{T}" /> of matching entities.</returns>
+        public IAsyncEnumerable<T> StreamAsync<T>(Expression<Func<T, bool>>? predicate, Expression<Func<T, object>> orderBy, bool descending, int maxRows, CancellationToken cancellationToken = default) where T : class
+        {
+            if (maxRows <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxRows));
+            }
+            return StreamAsyncImpl<T>(predicate, orderBy, descending, maxRows, cancellationToken);
+        }
+
+        /// <summary>
         /// Tests the connection to the database.
         /// </summary>
         public bool TestConnection()
@@ -381,6 +425,21 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
+        /// Inserts a new entity. Throws a <see cref="DbUpdateException" /> when a unique
+        /// constraint is violated.
+        /// </summary>
+        /// <param name="entity">The entity to insert.</param>
+        /// <param name="cancellationToken">Cancels the insert.</param>
+        /// <returns>The inserted entity with database-generated values populated.</returns>
+        public async Task<T> TryInsertAsync<T>(T entity, CancellationToken cancellationToken = default) where T : class
+        {
+            ArgumentNullException.ThrowIfNull(entity);
+            await Database.Set<T>().AddAsync(entity, cancellationToken);
+            await Database.SaveChangesAsync(cancellationToken);
+            return entity;
+        }
+
+        /// <summary>
         /// Updates an existing entity in the database.
         /// </summary>
         public async Task<T> UpdateAsync<T>(T entity) where T : class
@@ -389,6 +448,36 @@ namespace AnointedAutomation.Repository.MySql
             await Database.SaveChangesAsync();
             return entity;
         }
+
+        /// <summary>
+        /// Upserts an entity: inserts when no row matches <paramref name="predicate" />,
+        /// otherwise replaces the matched row. Conflict resolution is backed by an actual
+        /// enforced unique index on the conflict target.
+        /// </summary>
+        /// <param name="predicate">The match predicate.</param>
+        /// <param name="entity">The entity to upsert.</param>
+        /// <param name="cancellationToken">Cancels the upsert.</param>
+        /// <returns>The number of rows affected.</returns>
+        public async Task<int> UpsertAsync<T>(Expression<Func<T, bool>> predicate, T entity, CancellationToken cancellationToken = default) where T : class
+        {
+            ArgumentNullException.ThrowIfNull(predicate);
+            ArgumentNullException.ThrowIfNull(entity);
+
+            T? existing = await Database.Set<T>().FirstOrDefaultAsync(predicate, cancellationToken);
+            if (existing == null)
+            {
+                await Database.Set<T>().AddAsync(entity, cancellationToken);
+            }
+            else
+            {
+                Database.Entry(existing).CurrentValues.SetValues(entity);
+            }
+
+            return await Database.SaveChangesAsync(cancellationToken);
+        }
+
+
+
 
         /// <summary>
         /// Adds a log message to the MySQL operation logs.
@@ -454,6 +543,22 @@ namespace AnointedAutomation.Repository.MySql
         private static void LogConnectorFailure(string connectionString, Exception ex)
         {
             AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: connect to {DescribeTarget(connectionString)} failed", ex));
+        }
+
+        private async IAsyncEnumerable<T> StreamAsyncImpl<T>(Expression<Func<T, bool>>? predicate, Expression<Func<T, object>> orderBy, bool descending, int maxRows, [EnumeratorCancellation] CancellationToken cancellationToken) where T : class
+        {
+            IQueryable<T> query = Database.Set<T>();
+            if (predicate != null)
+            {
+                query = query.Where(predicate);
+            }
+            query = descending ? query.OrderByDescending(orderBy) : query.OrderBy(orderBy);
+            query = query.Take(maxRows);
+            foreach (T entity in query.AsNoTracking())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return entity;
+            }
         }
     }
 

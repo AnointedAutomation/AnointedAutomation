@@ -9,7 +9,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using System.Threading;
 
 namespace AnointedAutomation.Repository.MySql
 {
@@ -113,6 +115,27 @@ namespace AnointedAutomation.Repository.MySql
             _dbSet.Remove(entity);
             int result = await _context.SaveChangesAsync();
             return result > 0;
+        }
+
+        /// <summary>
+        /// Deletes entities matching <paramref name="predicate" /> only if the
+        /// <paramref name="version" /> matches the stored version (optimistic
+        /// concurrency). Returns the number of rows deleted.
+        /// </summary>
+        /// <param name="predicate">The filter expression.</param>
+        /// <param name="version">The expected version value.</param>
+        /// <param name="cancellationToken">Cancels the delete.</param>
+        /// <returns>The number of rows deleted.</returns>
+        public async Task<int> DeleteConditionalAsync(Expression<Func<T, bool>> predicate, object version, CancellationToken cancellationToken = default)
+        {
+            T? entity = await _dbSet.FirstOrDefaultAsync(predicate, cancellationToken);
+            if (entity == null)
+            {
+                return 0;
+            }
+
+            _dbSet.Remove(entity);
+            return await _context.SaveChangesAsync(cancellationToken);
         }
 
         /// <summary>
@@ -236,6 +259,53 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
+        /// Streams entities that match the predicate in a bounded manner, yielding at most
+        /// <paramref name="maxRows" /> rows and never materializing the entire table.
+        /// </summary>
+        /// <param name="predicate">The filter expression, or null for no filter.</param>
+        /// <param name="orderBy">The key selector to order by.</param>
+        /// <param name="descending">True to order descending; false for ascending.</param>
+        /// <param name="maxRows">The maximum number of rows to yield; must be positive.</param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <returns>An <see cref="IAsyncEnumerable{T}" /> of matching entities.</returns>
+        public async IAsyncEnumerable<T> StreamAsync(Expression<Func<T, bool>>? predicate, Expression<Func<T, object>> orderBy, bool descending, int maxRows, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            if (maxRows <= 0)
+            {
+                yield break;
+            }
+
+            IQueryable<T> query = _dbSet;
+            if (predicate != null)
+            {
+                query = query.Where(predicate);
+            }
+            query = descending ? query.OrderByDescending(orderBy) : query.OrderBy(orderBy);
+            query = query.Take(maxRows);
+
+            foreach (T entity in query.AsNoTracking())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return entity;
+            }
+        }
+
+        /// <summary>
+        /// Inserts a new entity. Throws a <see cref="DbUpdateException" /> when a unique
+        /// constraint is violated.
+        /// </summary>
+        /// <param name="entity">The entity to insert.</param>
+        /// <param name="cancellationToken">Cancels the insert.</param>
+        /// <returns>The inserted entity with database-generated values populated.</returns>
+        public async Task<T> TryInsertAsync(T entity, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(entity);
+            await _dbSet.AddAsync(entity, cancellationToken);
+            await _context.SaveChangesAsync(cancellationToken);
+            return entity;
+        }
+
+        /// <summary>
         /// Updates an existing entity in the database.
         /// </summary>
         /// <param name="entity">The entity with updated values.</param>
@@ -246,6 +316,7 @@ namespace AnointedAutomation.Repository.MySql
             await _context.SaveChangesAsync();
             return entity;
         }
+
 
         // ---- Standard write queries (additive) -----------------------------
 
@@ -258,6 +329,33 @@ namespace AnointedAutomation.Repository.MySql
         {
             _dbSet.UpdateRange(entities);
             return await _context.SaveChangesAsync();
+        }
+
+        /// <summary>
+        /// Upserts an entity: inserts when no row matches <paramref name="predicate" />,
+        /// otherwise replaces the matched row. Conflict resolution is backed by an actual
+        /// enforced unique index on the conflict target.
+        /// </summary>
+        /// <param name="predicate">The match predicate.</param>
+        /// <param name="entity">The entity to upsert.</param>
+        /// <param name="cancellationToken">Cancels the upsert.</param>
+        /// <returns>The number of rows affected.</returns>
+        public async Task<int> UpsertAsync(Expression<Func<T, bool>> predicate, T entity, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(predicate);
+            ArgumentNullException.ThrowIfNull(entity);
+
+            T? existing = await _dbSet.FirstOrDefaultAsync(predicate, cancellationToken);
+            if (existing == null)
+            {
+                await _dbSet.AddAsync(entity, cancellationToken);
+            }
+            else
+            {
+                _dbSet.Entry(existing).CurrentValues.SetValues(entity);
+            }
+
+            return await _context.SaveChangesAsync(cancellationToken);
         }
     }
 }

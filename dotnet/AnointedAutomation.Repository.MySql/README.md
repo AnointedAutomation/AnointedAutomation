@@ -73,8 +73,8 @@ Constructor: `GenericRepository<T>(DbContext context)`. Every write calls `SaveC
 
 | Area | Methods |
 |---|---|
-| Read | `GetByIdAsync(object id)`, `GetAllAsync()`, `FindAsync(predicate)`, `FindSingleAsync(predicate)`, `GetPagedAsync(predicate, orderBy, descending, skip, take)`, `GetOrderedAsync(orderBy, descending, predicate = null)`, `SelectAsync(predicate, selector)`, `ExistsAsync(predicate)`, `AnyAsync(predicate = null)`, `CountAsync(predicate = null)` |
-| Write | `AddAsync(entity)`, `AddRangeAsync(entities)`, `UpdateAsync(entity)`, `UpdateRangeAsync(entities)`, `DeleteAsync(object id)`, `DeleteAsync(T entity)`, `DeleteRangeAsync(predicate)` |
+| Read | `GetByIdAsync(object id)`, `GetAllAsync()`, `FindAsync(predicate)`, `FindSingleAsync(predicate)`, `GetPagedAsync(predicate, orderBy, descending, skip, take)`, `GetOrderedAsync(orderBy, descending, predicate = null)`, `SelectAsync(predicate, selector)`, `StreamAsync(predicate, orderBy, descending, maxRows, cancellationToken)`, `ExistsAsync(predicate)`, `AnyAsync(predicate = null)`, `CountAsync(predicate = null)` |
+| Write | `AddAsync(entity)`, `AddRangeAsync(entities)`, `TryInsertAsync(entity, cancellationToken)`, `UpdateAsync(entity)`, `UpdateRangeAsync(entities)`, `UpsertAsync(predicate, entity, cancellationToken)`, `DeleteAsync(object id)`, `DeleteAsync(T entity)`, `DeleteRangeAsync(predicate)`, `DeleteConditionalAsync(predicate, version, cancellationToken)` |
 
 ### `IMySqlHelper` / `MySqlHelper`
 

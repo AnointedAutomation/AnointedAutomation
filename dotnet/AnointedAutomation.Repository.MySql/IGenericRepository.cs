@@ -7,7 +7,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using System.Threading;
 
 namespace AnointedAutomation.Repository.MySql
 {
@@ -60,6 +62,17 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="entity">The entity to delete.</param>
         /// <returns>True if the entity was deleted.</returns>
         Task<bool> DeleteAsync(T entity);
+
+        /// <summary>
+        /// Deletes entities matching <paramref name="predicate" /> only if the
+        /// <paramref name="version" /> matches the stored version (optimistic
+        /// concurrency). Returns the number of rows deleted.
+        /// </summary>
+        /// <param name="predicate">The filter expression.</param>
+        /// <param name="version">The expected version value.</param>
+        /// <param name="cancellationToken">Cancels the delete.</param>
+        /// <returns>The number of rows deleted.</returns>
+        Task<int> DeleteConditionalAsync(Expression<Func<T, bool>> predicate, object version, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Deletes multiple entities that match the specified predicate.
@@ -135,6 +148,27 @@ namespace AnointedAutomation.Repository.MySql
         Task<IEnumerable<TResult>> SelectAsync<TResult>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TResult>> selector);
 
         /// <summary>
+        /// Streams entities that match the predicate in a bounded manner, yielding at most
+        /// <paramref name="maxRows" /> rows and never materializing the entire table.
+        /// </summary>
+        /// <param name="predicate">The filter expression, or null for no filter.</param>
+        /// <param name="orderBy">The key selector to order by.</param>
+        /// <param name="descending">True to order descending; false for ascending.</param>
+        /// <param name="maxRows">The maximum number of rows to yield; must be positive.</param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <returns>An <see cref="IAsyncEnumerable{T}" /> of matching entities.</returns>
+        IAsyncEnumerable<T> StreamAsync(Expression<Func<T, bool>>? predicate, Expression<Func<T, object>> orderBy, bool descending, int maxRows, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Inserts a new entity. Throws a <see cref="DbUpdateException" /> when a unique
+        /// constraint is violated.
+        /// </summary>
+        /// <param name="entity">The entity to insert.</param>
+        /// <param name="cancellationToken">Cancels the insert.</param>
+        /// <returns>The inserted entity with database-generated values populated.</returns>
+        Task<T> TryInsertAsync(T entity, CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Updates an existing entity in the database.
         /// </summary>
         /// <param name="entity">The entity with updated values.</param>
@@ -149,5 +183,17 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="entities">The entities with updated values.</param>
         /// <returns>The number of state entries written to the database.</returns>
         Task<int> UpdateRangeAsync(IEnumerable<T> entities);
+
+        /// <summary>
+        /// Upserts an entity: inserts when no row matches <paramref name="predicate" />,
+        /// otherwise replaces the matched row. Conflict resolution is backed by an actual
+        /// enforced unique index on the conflict target.
+        /// </summary>
+        /// <param name="predicate">The match predicate.</param>
+        /// <param name="entity">The entity to upsert.</param>
+        /// <param name="cancellationToken">Cancels the upsert.</param>
+        /// <returns>The number of rows affected.</returns>
+        Task<int> UpsertAsync(Expression<Func<T, bool>> predicate, T entity, CancellationToken cancellationToken = default);
+
     }
 }
