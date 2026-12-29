@@ -779,7 +779,7 @@ A generic repository and helper for MySQL over Entity Framework Core and the Pom
 - README.md: usage and reference.
 
 ### 34. AnointedAutomation.Repository.Relational v0.1.0 (`dotnet/AnointedAutomation.Repository.Relational/`)
-Provider-neutral ADO.NET input binding and bounded asynchronous row streaming.
+Provider-neutral ADO.NET input binding, bounded asynchronous row streaming and the cross-provider capability matrix.
 
 - Tests: `AnointedAutomation.Repository.Relational.Tests`.
 

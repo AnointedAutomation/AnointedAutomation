@@ -153,9 +153,18 @@ Compiled with nullable reference types enabled (nullable was disabled before). C
 - `MySqlHelper.Database` throws `InvalidOperationException` when read before it is set, and rejects null; `DbName` and `ConnectionString` are `string?`.
 - `GetByIdAsync`, `FirstOrDefaultAsync` and `FindSingleAsync` return `T?` (null when nothing matches); a predicate that means "no filter" is `Expression<Func<T, bool>>?`.
 
+## Capability matrix
+
+`MySqlProviderCapabilities.Matrix` declares this package's support for each `AnointedAutomation.Repository.Relational.RepositoryCapability`. Callers check `Supports` before relying on a feature, and `Require` throws `UnsupportedRepositoryCapabilityException` with the declared reason for an unsupported capability.
+
+Supported: connection lifecycle, typed parameter safety, optional ORM, arbitrary schema, exact totals, typed CRUD and transactions.
+
+Unsupported (with a stated reason in the matrix): scoped tenant lifecycle, cancellation and timeouts, identifier safety, bounded streaming, keyset pagination, estimated totals, conditional concurrency, native bulk reconciliation, transaction isolation, audit history, index metadata, schema metadata and opt-in queues.
+
 ## Related packages
 
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging): the `LogMessage` type used for the log buffer.
+- [AnointedAutomation.Repository.Relational](https://www.nuget.org/packages/AnointedAutomation.Repository.Relational): the shared capability matrix types.
 - [AnointedAutomation.Repository.Mongo](https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo): the MongoDB counterpart.
 - [AnointedAutomation.Objects](https://www.nuget.org/packages/AnointedAutomation.Objects): plain models you can map with EF Core.
 

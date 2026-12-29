@@ -1,5 +1,9 @@
 # Changelog: AnointedAutomation.Repository.MySql
 
+## Unreleased
+
+- Add `MySqlProviderCapabilities` and its `ProviderCapabilityMatrix` on `AnointedAutomation.Repository.Relational`, declaring each cross-provider conformance capability as supported or unsupported with a reason.
+
 ## 3.0.0 (breaking)
 
 Requires AnointedAutomation.Logging 3.0.0, whose `LogMessage` members are PascalCase. This package exposes `LogMessage` and `LogMessageEventArgs` in its public API (`MySqlHelper.LogAdded` and `GetLogs()`), so handlers move to the new names: `e.log` is `e.Log`, and `.message`, `.messageSource`, `.localOperationName` and the other reference-type members are `Message`, `MessageSource`, `LocalOperationName` and so on. Query behaviour is unchanged.
