@@ -1479,6 +1479,16 @@
       "notes": "Dotnet tool with check, claude-hook, mcp and serve commands; JSON Lines judgment store; function-calling adapter."
     },
     {
+      "id": "AnointedAutomation.ETL",
+      "version": "1.0.0",
+      "tfm": "net10.0",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.ETL",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL",
+      "description": "Provider-neutral ETL adapters and migration engine for CSV/JSONL, MongoDB, and MySQL with typed values, dry-run, and per-row outcomes.",
+      "deps": ["AnointedAutomation.DataMapper", "AnointedAutomation.DataQuality", "AnointedAutomation.Logging", "MongoDB.Driver", "MySqlConnector"],
+      "key_types": ["IRecordSource", "IRecordTarget", "MigrationEngine", "MigrationOptions", "MigrationSummary", "MigrationRecord", "FieldValue", "CsvRecordSource", "CsvRecordTarget", "JsonlRecordSource", "JsonlRecordTarget", "MongoRecordSource", "MongoRecordTarget", "MySqlRecordSource", "MySqlRecordTarget"]
+    },
+    {
       "id": "AnointedAutomation.ETL.Cli",
       "version": "1.0.0",
       "targetFramework": "net10.0",
@@ -1730,9 +1740,9 @@
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.ETL",
       "targetFrameworks": ["net10.0"],
       "nugetDependencies": [],
-      "anointedAutomationDependencies": ["AnointedAutomation.DataMapper","AnointedAutomation.DataQuality","AnointedAutomation.Matching","AnointedAutomation.GraphTheory","AnointedAutomation.Logging","AnointedAutomation.RulesEngine"],
+      "anointedAutomationDependencies": ["AnointedAutomation.DataMapper","AnointedAutomation.DataQuality","AnointedAutomation.Matching","AnointedAutomation.GraphTheory","AnointedAutomation.Logging","AnointedAutomation.RulesEngine","AnointedAutomation.Repository.Mongo","AnointedAutomation.Repository.MySql"],
       "namespaces": ["AnointedAutomation.ETL"],
-      "keyTypes": ["MigrationPlan","MigrationPlanSpec","SchemaCompatibility","MigrationEngine","ISourceAdapter","ITargetAdapter","ICheckpointStore","InMemoryCheckpointStore","RunSummary","RunSummarySpec","RowResult","RowOutcome","MigrationCheckpoint","DiscoveryReport","VerificationReport","DataSchema","FieldSchema","ProviderCapabilities","SchemaProfile","SchemaObjectProfile","FieldProfile","IndexProfile","ReferenceProfile","ConstraintProfile","ISchemaProfileProvider","SchemaProfiler","SchemaSampler","SchemaSample","FieldSample","FieldValueKindCounts","MigrationPlanValidator","MigrationPlanValidation","MigrationValidationOptions","MigrationPlanApproval","PlanFinding","ConnectionProfile","CredentialRef","TrustPolicy","ICredentialProvider","InMemoryCredentialProvider","CachingCredentialProvider","NoCredentialProvider","IKeychainCredentialProvider","KeychainCredentialProvider","ConnectionIdentityProbe","ICredentialIdentityInspector","ConnectionStringRedactor","CsvRecordReader","CsvRecordWriter","CsvOptions","CsvRecord","CsvException","DataTableConverter","DataReaderConverter","ChunkDataReader","JsonFlattener","TransformationEngine","TransformationRecipe","TransformationStep","TransformationStepKind","TransformationAggregateKind","TransformationOptions","TransformationTable","TransformationResult","TransformationPreview","TransformationStepCount","TransformationException","TransformationLimitExceededException","LookupJoinKind","LookupCardinality","FilterIndeterminatePolicy","NormalizerKind","ConcatenateNullHandling","ConditionNodeKind","ConditionSpec","FieldRename","AggregateSpec","SortKeySpec","PivotColumnSpec","LookupIssue","FieldLineageEntry"],
+      "keyTypes": ["MigrationPlan","MigrationPlanSpec","SchemaCompatibility","MigrationEngine","ISourceAdapter","ITargetAdapter","ICheckpointStore","InMemoryCheckpointStore","RunSummary","RunSummarySpec","RowResult","RowOutcome","MigrationCheckpoint","DiscoveryReport","VerificationReport","DataSchema","FieldSchema","ProviderCapabilities","SchemaProfile","SchemaObjectProfile","FieldProfile","IndexProfile","ReferenceProfile","ConstraintProfile","ISchemaProfileProvider","SchemaProfiler","SchemaSampler","SchemaSample","FieldSample","FieldValueKindCounts","MigrationPlanValidator","MigrationPlanValidation","MigrationValidationOptions","MigrationPlanApproval","PlanFinding","ConnectionProfile","CredentialRef","TrustPolicy","ICredentialProvider","InMemoryCredentialProvider","CachingCredentialProvider","NoCredentialProvider","IKeychainCredentialProvider","KeychainCredentialProvider","ConnectionIdentityProbe","ICredentialIdentityInspector","ConnectionStringRedactor","CsvRecordReader","CsvRecordWriter","CsvOptions","CsvRecord","CsvException","DataTableConverter","DataReaderConverter","ChunkDataReader","JsonFlattener","TransformationEngine","TransformationRecipe","TransformationStep","TransformationStepKind","TransformationAggregateKind","TransformationOptions","TransformationTable","TransformationResult","TransformationPreview","TransformationStepCount","TransformationException","TransformationLimitExceededException","LookupJoinKind","LookupCardinality","FilterIndeterminatePolicy","NormalizerKind","ConcatenateNullHandling","ConditionNodeKind","ConditionSpec","FieldRename","AggregateSpec","SortKeySpec","PivotColumnSpec","LookupIssue","FieldLineageEntry","RecordOutcome","RecordOutcomeKind","FieldValue","FieldValueKind","MigrationRecord","MigrationOptions","MigrationSummary","AdapterCapabilities","IRecordSource","IRecordTarget","CsvRecordSource","CsvRecordTarget","JsonlRecordSource","JsonlRecordTarget","MongoRecordSource","MongoRecordTarget","MySqlRecordSource","MySqlRecordTarget","QualityGateAction","QualityGatePhase","QualityCheckKind","QualityComparison","QualityGateRule","QualityGateRuleSpec","QualityGateFinding","QualityGateReport","QualityGateEvaluator","MigrationQualityExtensions"],
       "description": "Provider-neutral resumable extract/transform/load engine: declarative plans, source/target schema profiles with keys, unique indexes, references, constraints and provider metadata, versioned plan validation with deterministic dependency order, datetime time zone and mixed value kind findings, and approval expiry, schema compatibility validation with MigrationPlan.ValidateSchemaCompatibility, deterministic mapping/validation, dry-run, checkpointed idempotent apply, verify, and machine-readable run summaries. SchemaProfile.Fingerprint() is a stable digest; MigrationPlanValidator performs no writes and reports dropped/renamed fields, type, decimal, time zone, nullability, array, reference and capability findings plus UnsupportedDimensions; MigrationPlanApproval expires when the plan or either schema changes. CredentialRef is an opaque provider id and key with no get-secret API; secrets resolve through ICredentialProvider at execution time, and ConnectionStringRedactor masks secrets in connection strings and error text. Also shared CSV/DataTable/IDataReader/typed conversion utilities (CsvRecordReader, CsvRecordWriter, DataTableConverter, DataReaderConverter, ChunkDataReader, JsonFlattener). CSV utilities preserve exact values; conversion failures are logged and mapped to null/default. Versioned typed business transformation recipes with bounded lookup joins. TransformationEngine executes TransformationRecipe steps (select, rename, drop, filter, cast, default, normalize, split, concatenate, union, lookup, distinct, group/aggregate, pivot, unpivot, stable sort) using DataMapper mapping/converters, DataQuality normalizers, RulesEngine typed conditions and in-package decimal aggregate semantics matching Reporting. Lookup joins declare Inner/Left/Full kind and OneToOne/OneToMany/ManyToMany cardinality, report missing/ambiguous lookups by SHA-256 key hash only in LookupIssue, preserve null/missing/empty and decimal/UTC precision, enforce MaxInMemoryRows/MaxExpansionRows/MaxExpansionPerKey, spill joins/sort to a cleaned protected local directory, and return exact TransformationStepCount counts and FieldLineageEntry lineage; PreviewAsync returns leading rows plus full counts.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL/README.md"
@@ -1965,6 +1975,7 @@
         ],
         "anointed": [
           "AnointedAutomation.Logging",
+          "AnointedAutomation.Repository.Mongo",
           "AnointedAutomation.Serialization",
           "AnointedAutomation.Utility"
         ]
@@ -2000,7 +2011,6 @@
         "anointed": [
           "AnointedAutomation.Logging",
           "AnointedAutomation.Objects",
-          "AnointedAutomation.Optimization",
           "AnointedAutomation.Serialization"
         ]
       },

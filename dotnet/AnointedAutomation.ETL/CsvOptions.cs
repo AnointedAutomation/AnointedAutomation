@@ -33,5 +33,17 @@ namespace AnointedAutomation.ETL
         /// <summary>True to prefix fields that start with a formula character (<c>=</c>, <c>+</c>, <c>-</c>, <c>@</c>) with an apostrophe
         /// so spreadsheets do not evaluate them. Opt-in only: machine-import data is never silently altered. Default false.</summary>
         public bool SpreadsheetSafe { get; set; }
+
+        /// <summary>When set, a cell equal to this text reads as null and null is written as this text. Used by the record adapters. Default null (empty string for null).</summary>
+        public string? NullSentinel { get; set; }
+
+        /// <summary>True to read an empty cell as null. Used by the record adapters. Default false.</summary>
+        public bool EmptyStringIsNull { get; set; }
+
+        /// <summary>True to mark a missing column as absent; false to mark it null. Used by the record adapters. Default true.</summary>
+        public bool DistinguishAbsentAsMissingColumn { get; set; } = true;
+
+        /// <summary>True to treat the first CSV record as the header and write a header on targets. Used by the record adapters. Default true.</summary>
+        public bool IncludeHeader { get; set; } = true;
     }
 }

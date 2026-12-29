@@ -31,6 +31,12 @@
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Matching\AnointedAutomation.Matching.csproj" />
     <ProjectReference Include="..\AnointedAutomation.RulesEngine\AnointedAutomation.RulesEngine.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Repository.Mongo\AnointedAutomation.Repository.Mongo.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Repository.MySql\AnointedAutomation.Repository.MySql.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AnointedAutomation.ETL.Tests" />
   </ItemGroup>
 
 </Project>
