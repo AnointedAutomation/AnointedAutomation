@@ -1,11 +1,6 @@
 <?php
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-12-28 Jesus is King ✝️
-//
-// Quality measurements (before/after):
-// 7. Cognitive SsoConfig.php:30 __construct: 17→9 (extracted assertRequiredStrings/parseScopes/assertPositiveDurations)
-// 8. Cyclomatic SsoConfig.php:30 __construct: 16→6 (extracted assertPositiveDurations/parseScopes)
-//
-// After: All complexities within limits (cyclomatic ≤10, cognitive ≤15). SSO configuration behavior is preserved.
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 declare(strict_types=1);
 
 namespace AnointedAutomation\Sso;
