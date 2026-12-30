@@ -55,6 +55,12 @@ namespace AnointedAutomation.Analyzers
         public const string Rule19 = "AA0019";
 
         /// <summary>
+        /// Test sufficiency: a test file that declares tests must carry the theoretical-foundations checklist, marked
+        /// Met or N/A with an allowed reason for every method. Plain objects, DTOs, records and generated code are exempt.
+        /// </summary>
+        public const string Rule20 = "AA0020";
+
+        /// <summary>
         /// The id reserved for the second rule.
         /// </summary>
         public const string Rule2 = "AA0002";

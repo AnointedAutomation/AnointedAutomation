@@ -22,3 +22,4 @@ AA0016  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
 AA0017  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
 AA0018  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
 AA0019  | AnointedAutomation.Rules | Error | ParameterCountAnalyzer
+AA0020  | AnointedAutomation.Rules | Warning | TestSufficiencyAnalyzer

@@ -38,6 +38,7 @@ these rules fail the build in every repository that installs the package:
 | AA0005 | Log the exception at Warning or higher, or rethrow it | [AA0005](dotnet/AnointedAutomation.Analyzers/docs/AA0005.md) |
 | AA0006 | No empty catch (Error) | [AA0006](dotnet/AnointedAutomation.Analyzers/docs/AA0006.md) |
 | AA0019 | At most 7 parameters unless a smaller overload exists (Error in the package; replaces Sonar S107; a warning here while existing hits are worked off) | [AA0019](dotnet/AnointedAutomation.Analyzers/docs/AA0019.md) |
+| AA0020 | Test sufficiency: a test file declaring tests must carry the theoretical-foundations checklist (warning); plain objects, DTOs, records and generated code are exempt | [AA0020](dotnet/AnointedAutomation.Analyzers/docs/AA0020.md) |
 
 Every rule is configurable through `.editorconfig`. AA0001 is adopted as a warning while the existing hits
 are worked off; each one becomes an error in the pull request that takes its count to zero. AA0002 (string equality,
