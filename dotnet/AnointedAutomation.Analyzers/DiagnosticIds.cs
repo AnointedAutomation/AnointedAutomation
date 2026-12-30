@@ -83,5 +83,65 @@ namespace AnointedAutomation.Analyzers
         /// The id reserved for the seventh rule.
         /// </summary>
         public const string Rule7 = "AA0007";
+
+        /// <summary>The individual arguments provided by a TestCaseAttribute must match the type of the corresponding parameter of the method.</summary>
+        public const string Rule101 = "AA0101";
+
+        /// <summary>The TestCaseSource should use nameof operator to specify target.</summary>
+        public const string Rule102 = "AA0102";
+
+        /// <summary>The TestCaseAttribute provided too few arguments.</summary>
+        public const string Rule103 = "AA0103";
+
+        /// <summary>The TestCaseAttribute provided too many arguments.</summary>
+        public const string Rule104 = "AA0104";
+
+        /// <summary>The type of the value specified via ExpectedResult must match the return type of the method.</summary>
+        public const string Rule105 = "AA0105";
+
+        /// <summary>ExpectedResult must not be specified when the method returns void.</summary>
+        public const string Rule106 = "AA0106";
+
+        /// <summary>The method has non-void return type, but no result is expected in ExpectedResult.</summary>
+        public const string Rule107 = "AA0107";
+
+        /// <summary>Specifying ParallelScope.Self on assembly level has no effect.</summary>
+        public const string Rule108 = "AA0108";
+
+        /// <summary>One may not specify ParallelScope.Children on a non-parameterized test method.</summary>
+        public const string Rule109 = "AA0109";
+
+        /// <summary>One may not specify ParallelScope.Fixtures on a test method.</summary>
+        public const string Rule110 = "AA0110";
+
+        /// <summary>The TestCaseSource argument does not specify an existing member.</summary>
+        public const string Rule111 = "AA0111";
+
+        /// <summary>The async test method must have a non-void return type.</summary>
+        public const string Rule112 = "AA0112";
+
+        /// <summary>The async test method must have a non-generic Task return type when no result is expected.</summary>
+        public const string Rule113 = "AA0113";
+
+        /// <summary>The async test method must have a Task&lt;T&gt; return type when a result is expected.</summary>
+        public const string Rule114 = "AA0114";
+
+        /// <summary>The source type does not implement I(Async)Enumerable.</summary>
+        public const string Rule115 = "AA0115";
+
+        /// <summary>The source type does not have a default constructor.</summary>
+        public const string Rule116 = "AA0116";
+
+        /// <summary>The specified source is not static.</summary>
+        public const string Rule117 = "AA0117";
+
+        /// <summary>The number of parameters provided by the TestCaseSource does not match the number of parameters in the target method.</summary>
+        public const string Rule118 = "AA0118";
+
+        /// <summary>The source specified by the TestCaseSource does not return an I(Async)Enumerable or a type that implements I(Async)Enumerable.</summary>
+        public const string Rule119 = "AA0119";
+
+        /// <summary>The TestCaseSource provides parameters to a source - field or property - that expects no parameters.</summary>
+        public const string Rule120 = "AA0120";
     }
 }

@@ -23,6 +23,26 @@ it stays quiet (generated code, test projects).
 | AA0017 | [AA0017.md](AA0017.md) | Keep overloads together within each accessibility group | Info, code fix |
 | AA0018 | [AA0018.md](AA0018.md) | Alphabetize nested types | Info, code fix |
 | AA0019 | [AA0019.md](AA0019.md) | Too many parameters without a smaller overload | Error, no fix |
+| AA0101 | [AA0101.md](AA0101.md) | The individual arguments provided by a TestCaseAttribute must match the type of the corresponding parameter of the method | Error, no fix |
+| AA0102 | [AA0102.md](AA0102.md) | The TestCaseSource should use nameof operator to specify target | Warning, no fix |
+| AA0103 | [AA0103.md](AA0103.md) | The TestCaseAttribute provided too few arguments | Error, no fix |
+| AA0104 | [AA0104.md](AA0104.md) | The TestCaseAttribute provided too many arguments | Error, no fix |
+| AA0105 | [AA0105.md](AA0105.md) | The type of the value specified via ExpectedResult must match the return type of the method | Error, no fix |
+| AA0106 | [AA0106.md](AA0106.md) | ExpectedResult must not be specified when the method returns void | Error, no fix |
+| AA0107 | [AA0107.md](AA0107.md) | The method has non-void return type, but no result is expected in ExpectedResult | Error, no fix |
+| AA0108 | [AA0108.md](AA0108.md) | Specifying ParallelScope.Self on assembly level has no effect | Warning, no fix |
+| AA0109 | [AA0109.md](AA0109.md) | One may not specify ParallelScope.Children on a non-parameterized test method | Error, no fix |
+| AA0110 | [AA0110.md](AA0110.md) | One may not specify ParallelScope.Fixtures on a test method | Error, no fix |
+| AA0111 | [AA0111.md](AA0111.md) | The TestCaseSource argument does not specify an existing member | Error, no fix |
+| AA0112 | [AA0112.md](AA0112.md) | The async test method must have a non-void return type | Error, no fix |
+| AA0113 | [AA0113.md](AA0113.md) | The async test method must have a non-generic Task return type when no result is expected | Error, no fix |
+| AA0114 | [AA0114.md](AA0114.md) | The async test method must have a Task&lt;T&gt; return type when a result is expected | Error, no fix |
+| AA0115 | [AA0115.md](AA0115.md) | The source type does not implement I(Async)Enumerable | Error, no fix |
+| AA0116 | [AA0116.md](AA0116.md) | The source type does not have a default constructor | Error, no fix |
+| AA0117 | [AA0117.md](AA0117.md) | The specified source is not static | Error, no fix |
+| AA0118 | [AA0118.md](AA0118.md) | The number of parameters provided by the TestCaseSource does not match the number of parameters in the target method | Error, no fix |
+| AA0119 | [AA0119.md](AA0119.md) | The source specified by the TestCaseSource does not return an I(Async)Enumerable or a type that implements I(Async)Enumerable | Error, no fix |
+| AA0120 | [AA0120.md](AA0120.md) | The TestCaseSource provides parameters to a source - field or property - that expects no parameters | Error, no fix |
 
 AA9000 is not a rule: it is the error the analyzer infrastructure reports when an analyzer option cannot be read.
 

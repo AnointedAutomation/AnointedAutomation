@@ -39,10 +39,30 @@ namespace AnointedAutomation.Analyzers.Tests
         /// </summary>
         /// <param name="id">The diagnostic id.</param>
         [Theory]
-        [InlineData("AA0004")]
-        [InlineData("AA0005")]
-        [InlineData("AA0006")]
-        public void RuleWithoutAFix_HasNoProvider(string id)
+    [InlineData("AA0004")]
+    [InlineData("AA0005")]
+    [InlineData("AA0006")]
+    [InlineData("AA0101")]
+    [InlineData("AA0102")]
+    [InlineData("AA0103")]
+    [InlineData("AA0104")]
+    [InlineData("AA0105")]
+    [InlineData("AA0106")]
+    [InlineData("AA0107")]
+    [InlineData("AA0108")]
+    [InlineData("AA0109")]
+    [InlineData("AA0110")]
+    [InlineData("AA0111")]
+    [InlineData("AA0112")]
+    [InlineData("AA0113")]
+    [InlineData("AA0114")]
+    [InlineData("AA0115")]
+    [InlineData("AA0116")]
+    [InlineData("AA0117")]
+    [InlineData("AA0118")]
+    [InlineData("AA0119")]
+    [InlineData("AA0120")]
+    public void RuleWithoutAFix_HasNoProvider(string id)
         {
             Assert.False(CodeFixProviders.HasProvider(id), "Expected no code-fix provider for " + id);
         }
