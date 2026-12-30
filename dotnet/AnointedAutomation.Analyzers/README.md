@@ -65,6 +65,26 @@ AA0019 replaces S107 ("too many parameters"). The package ships `build/AnointedA
 as a global analyzer config by `build/AnointedAutomation.Analyzers.props`, which sets `dotnet_diagnostic.S107.severity = none`
 at `global_level = 1000` so it wins over a consumer's own global config (see [AA0019](docs/AA0019.md)).
 
+## Third-party rules dropped in batch 0
+
+Batch 0 replaces the following third-party rules with the Microsoft IDE/CA rule that already covers them, so the
+third-party ids are switched off (`none`) in `build/AnointedAutomation.Analyzers.globalconfig` at `global_level = 1000`:
+
+| Third-party id | Microsoft replacement | Package dropped |
+|---|---|---|
+| S1172 | IDE0060 (unused parameter) | — |
+| S1144 | IDE0051 (unused private member) | — |
+| S4487 | IDE0052 (unread private member) | — |
+| S1481 | IDE0059 / CS0168 / CS0219 (unused local variable) | — |
+| S1854 | IDE0059 (unused local) | — |
+| RCS1213 | IDE0051 | Roslynator |
+| RCS1163 | IDE0060 | Roslynator |
+| MA0046 | CA1003 | Meziantou |
+| MA0004 | CA2007 | Meziantou |
+
+No new AA rule is added for these: the Microsoft rule fires instead of the third-party one. Roslynator's last enforced
+rule is removed with this batch.
+
 ## Generated code
 
 No rule reports in generated code. `GeneratedCode.IsGenerated` recognizes a file whose path ends with `.g.cs`,

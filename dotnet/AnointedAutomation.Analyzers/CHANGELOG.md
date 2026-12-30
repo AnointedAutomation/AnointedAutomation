@@ -1,5 +1,12 @@
 # Changelog: AnointedAutomation.Analyzers
 
+## 1.3.0
+
+- Batch 0 (issue 1749): drop the third-party rules covered by Microsoft IDE/CA rules — S1172, S1144, S4487, S1481,
+  S1854 (Sonar), RCS1213 and RCS1163 (Roslynator), MA0046 and MA0004 (Meziantou). The package now ships
+  `build/AnointedAutomation.Analyzers.globalconfig` that sets each of those ids to `none` at `global_level = 1000`
+  so consumers do not double-report them. This removes the last enforced Roslynator rule.
+
 ## 1.2.1
 
 - Internal refactor: move the symbol-type helper into `SymbolTypes` and the `build_property.IsTestProject` key into `AnalyzerPropertyKeys`; no public rule, diagnostic, option or behavior changed.
