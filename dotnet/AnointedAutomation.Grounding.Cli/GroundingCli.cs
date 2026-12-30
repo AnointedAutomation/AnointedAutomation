@@ -68,7 +68,7 @@ namespace AnointedAutomation.Grounding.Cli
             ArgumentNullException.ThrowIfNull(output);
             ArgumentNullException.ThrowIfNull(error);
 
-            if (args.Length == 1 && IsHelp(args[0]))
+            if (args.Length == 1 && (string.Equals(args[0], "--help", StringComparison.Ordinal) || string.Equals(args[0], "-h", StringComparison.Ordinal) || string.Equals(args[0], "help", StringComparison.Ordinal)))
             {
                 output.WriteLine(Usage());
                 return 0;
@@ -81,7 +81,7 @@ namespace AnointedAutomation.Grounding.Cli
                 return 2;
             }
 
-            if (IsHelp(command.Command))
+            if (string.Equals(command.Command, "--help", StringComparison.Ordinal) || string.Equals(command.Command, "-h", StringComparison.Ordinal) || string.Equals(command.Command, "help", StringComparison.Ordinal))
             {
                 output.WriteLine(Usage());
                 return 0;
@@ -99,12 +99,7 @@ namespace AnointedAutomation.Grounding.Cli
             }
         }
 
-        private static bool IsHelp(string value)
-        {
-            return string.Equals(value, "--help", StringComparison.Ordinal)
-                || string.Equals(value, "-h", StringComparison.Ordinal)
-                || string.Equals(value, "help", StringComparison.Ordinal);
-        }
+
 
         private static int RunCore(GroundingCommand command, TextReader input, TextWriter output)
         {

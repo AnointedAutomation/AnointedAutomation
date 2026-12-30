@@ -69,7 +69,7 @@ namespace AnointedAutomation.Grounding.Cli
             }
 
             GroundingCommand parsed = new GroundingCommand { Command = args[0] };
-            if (IsHelp(parsed.Command))
+            if (string.Equals(parsed.Command, "--help", StringComparison.Ordinal) || string.Equals(parsed.Command, "-h", StringComparison.Ordinal) || string.Equals(parsed.Command, "help", StringComparison.Ordinal))
             {
                 command = parsed;
                 return true;
@@ -159,12 +159,7 @@ namespace AnointedAutomation.Grounding.Cli
             }
         }
 
-        private static bool IsHelp(string command)
-        {
-            return string.Equals(command, "--help", StringComparison.Ordinal)
-                || string.Equals(command, "-h", StringComparison.Ordinal)
-                || string.Equals(command, "help", StringComparison.Ordinal);
-        }
+
 
 #pragma warning disable S3776, CA1502
         private static bool Validate(GroundingCommand command, out string? error)
