@@ -23,28 +23,34 @@ namespace AnointedAutomation.NativeMemory
             get { return length; }
         }
 
-        /// <summary>
-        /// Begins a read lease on the region. A read lease may be held simultaneously with other read leases,
-        /// but not with an exclusive lease.
-        /// </summary>
-        /// <param name="lease">On success, the read lease.</param>
-        /// <returns>Success, or <see cref="OwnershipResult.SharedLeaseActive"/> or <see cref="OwnershipResult.ExclusiveLeaseActive"/> or <see cref="OwnershipResult.Moved"/> or <see cref="OwnershipResult.Released"/>.</returns>
-        public OwnershipResult BeginRead(out RegionLease lease)
-        {
-            lease = new RegionLease { leaseGeneration = cell.Generation, exclusive = 0, region = this };
-            return OwnershipResult.Success;
-        }
+/// <summary>
+         /// Begins a read lease on the region. A read lease may be held simultaneously with other read leases,
+         /// but not with an exclusive lease.
+         /// </summary>
+         /// <param name="lease">On success, the read lease.</param>
+         /// <returns>Success, or <see cref="OwnershipResult.SharedLeaseActive"/> or <see cref="OwnershipResult.ExclusiveLeaseActive"/> or <see cref="OwnershipResult.Moved"/> or <see cref="OwnershipResult.Released"/>.</returns>
+         public OwnershipResult BeginRead(out RegionLease lease)
+         {
+             lease = new RegionLease { leaseGeneration = cell.Generation, exclusive = 0, region = this };
+             cell.sharedCount++;
+             return OwnershipResult.Success;
+         }
 
-        /// <summary>
-        /// Begins an exclusive write lease on the region. An exclusive lease requires no other lease to be open.
-        /// </summary>
-        /// <param name="lease">On success, the exclusive write lease.</param>
-        /// <returns>Success, or <see cref="OwnershipResult.SharedLeaseActive"/> or <see cref="OwnershipResult.ExclusiveLeaseActive"/> or <see cref="OwnershipResult.Moved"/> or <see cref="OwnershipResult.Released"/>.</returns>
-        public OwnershipResult BeginWrite(out RegionLease lease)
-        {
-            lease = new RegionLease { leaseGeneration = cell.Generation, exclusive = 1, region = this };
-            return OwnershipResult.Success;
-        }
+/// <summary>
+         /// Begins an exclusive write lease on the region. An exclusive lease requires no other lease to be open.
+         /// </summary>
+         /// <param name="lease">On success, the exclusive write lease.</param>
+         /// <returns>Success, or <see cref="OwnershipResult.SharedLeaseActive"/> or <see cref="OwnershipResult.ExclusiveLeaseActive"/> or <see cref="OwnershipResult.Moved"/> or <see cref="OwnershipResult.Released"/>.</returns>
+         public OwnershipResult BeginWrite(out RegionLease lease)
+         {
+             if (cell.sharedCount != 0)
+             {
+                 return OwnershipResult.SharedLeaseActive;
+             }
+             
+             lease = new RegionLease { leaseGeneration = cell.Generation, exclusive = 1, region = this };
+             return OwnershipResult.Success;
+         }
 
         /// <summary>
         /// Creates a <see cref="NativeRegion"/> from the given address, length, and alignment.
