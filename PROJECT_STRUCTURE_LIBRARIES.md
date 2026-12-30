@@ -1000,6 +1000,13 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 - Tests: `AnointedAutomation.Ownership.Tests`.
 - README.md: usage and reference.
 
+### AnointedAutomation.NativeMemory v1.0.0 (`dotnet/AnointedAutomation.NativeMemory/`)
+Caller-supplied native memory regions for .NET: NativeRegion and RegionLease with shared read and exclusive write leases, bounds-checked byte access and argument validation.
+
+- Key types: `NativeRegion`, `RegionLease`
+- Tests: `AnointedAutomation.NativeMemory.Tests`.
+- README.md: usage and reference.
+
 ### 65. AnointedAutomation.DataMigration v1.0.0 (`dotnet/AnointedAutomation.DataMigration/`)
 Exact and fuzzy entity matching for data migration: normalized exact identifiers and blocking keys, bounded pair scoring with MatchScorer, configurable ambiguity margin and candidate/comparison limits, deterministic survivor policies, reviewable exact/fuzzy/ambiguous/rejected/incomplete/unmatched groups, and typed reviewer decisions applied with ApplyDecisions. No silent loss past bounds and no merging of unrelated block members; source records are unchanged.
 

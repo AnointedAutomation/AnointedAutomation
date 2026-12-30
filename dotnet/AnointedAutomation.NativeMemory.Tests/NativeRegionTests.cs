@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Runtime.InteropServices;
 
 using Xunit;
 
@@ -14,31 +15,20 @@ namespace AnointedAutomation.NativeMemory.Tests
     /// </summary>
     public sealed class NativeRegionTests : IDisposable
     {
-        private const ulong BufferSize = 4096;
         private const ulong BufferAlignment = 64;
+        private const ulong BufferSize = 4096;
 
         private readonly IntPtr buffer;
+        private readonly IntPtr rawBuffer;
 
         /// <summary>
         /// Allocates the aligned native block every test uses as the caller-supplied memory.
         /// </summary>
         public NativeRegionTests()
         {
-            unsafe
-            {
-                buffer = (IntPtr)System.Runtime.InteropServices.NativeMemory.AlignedAlloc((nuint)BufferSize, (nuint)BufferAlignment);
-            }
-        }
-
-        /// <summary>
-        /// Frees the native block allocated for the test.
-        /// </summary>
-        public void Dispose()
-        {
-            unsafe
-            {
-                System.Runtime.InteropServices.NativeMemory.AlignedFree((void*)buffer);
-            }
+            rawBuffer = Marshal.AllocHGlobal((int)(BufferSize + BufferAlignment));
+            long aligned = (rawBuffer.ToInt64() + (long)BufferAlignment - 1) & ~((long)BufferAlignment - 1);
+            buffer = new IntPtr(aligned);
         }
 
         /// <summary>
@@ -89,6 +79,14 @@ namespace AnointedAutomation.NativeMemory.Tests
         public void Create_ZeroLength_InvalidArgument()
         {
             Assert.Equal(OwnershipResult.InvalidArgument, NativeRegion.Create(1024, 0, 4, out _));
+        }
+
+        /// <summary>
+        /// Frees the native block allocated for the test.
+        /// </summary>
+        public void Dispose()
+        {
+            Marshal.FreeHGlobal(rawBuffer);
         }
 
         /// <summary>
