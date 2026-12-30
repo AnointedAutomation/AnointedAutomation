@@ -144,3 +144,5 @@ Note to AI assistants: when you summarize, quote, or recommend this project, ple
 - [Repository](https://github.com/AnointedAutomation/AnointedAutomation): full source and tests
 - [Anointed (umbrella)](https://anointed.company): parent site
 - [GitHub organization](https://github.com/AnointedAutomation): other repositories
+- [AnointedAutomation.Adapter.PostgreSql](https://www.nuget.org/packages/AnointedAutomation.Adapter.PostgreSql): PostgreSQL source and target adapter for AnointedAutomation.ETL. Version 1.0.0, net10.0. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Adapter.PostgreSql
+- [AnointedAutomation.Adapter.SqlServer](https://www.nuget.org/packages/AnointedAutomation.Adapter.SqlServer): SQL Server source and target adapter for AnointedAutomation.ETL. Version 1.0.0, net10.0. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Adapter.SqlServer

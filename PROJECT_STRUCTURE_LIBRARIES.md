@@ -1203,3 +1203,11 @@ AnointedAutomation.Optimization
 ---
 
 **[← Back to Project Dictionary](./PROJECT_STRUCTURE_DICTIONARY.md)**
+
+### AnointedAutomation.Adapter.PostgreSql
+
+PostgreSQL source and target adapter for AnointedAutomation.ETL.
+
+### AnointedAutomation.Adapter.SqlServer
+
+SQL Server source and target adapter for AnointedAutomation.ETL.

@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
 using System.Globalization;
+using System.Linq;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,6 +19,7 @@ namespace AnointedAutomation.Adapter.PostgreSql
     /// validated and quoted, and upsert uses PostgreSQL ON CONFLICT on the declared key column. No DDL is issued.</summary>
     public sealed class PostgreSqlTargetAdapter : ITargetAdapter
     {
+        private const string ColumnPrefix = "Column '";
         private readonly Func<CancellationToken, Task<DbConnection>> connectionFactory;
         private readonly string keyColumnName;
         private readonly string schemaName;
@@ -50,7 +53,7 @@ namespace AnointedAutomation.Adapter.PostgreSql
                 throw new ArgumentException("The key column name '" + keyColumnName + "' is not a valid PostgreSQL identifier.", nameof(keyColumnName));
             }
 
-            string resolvedSchema = schemaName ?? "public";
+            string resolvedSchema = schemaName == null ? "public" : schemaName;
             if (!PostgreSqlTypeMap.IsValidIdentifier(resolvedSchema))
             {
                 throw new ArgumentException("The schema name '" + resolvedSchema + "' is not a valid PostgreSQL identifier.", nameof(schemaName));
@@ -115,8 +118,15 @@ namespace AnointedAutomation.Adapter.PostgreSql
             PostgreSqlColumn keyColumn = PostgreSqlMetadata.RequireKeyColumn(loaded, this.keyColumnName, "target");
             await using DbConnection connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
             using DbCommand command = connection.CreateCommand();
-            command.CommandText = "SELECT " + BuildColumnList(loaded) + " FROM " + PostgreSqlTypeMap.QuoteQualifiedIdentifier(this.schemaName, this.tableName)
-                + " WHERE " + PostgreSqlTypeMap.QuoteIdentifier(this.keyColumnName) + " = @key LIMIT 1";
+            StringBuilder findSql = new StringBuilder();
+            findSql.Append("SELECT ");
+            findSql.Append(BuildColumnList(loaded));
+            findSql.Append(" FROM ");
+            findSql.Append(PostgreSqlTypeMap.QuoteQualifiedIdentifier(this.schemaName, this.tableName));
+            findSql.Append(" WHERE ");
+            findSql.Append(PostgreSqlTypeMap.QuoteIdentifier(this.keyColumnName));
+            findSql.Append(" = @key LIMIT 1");
+            command.CommandText = findSql.ToString();
             command.CommandTimeout = PostgreSqlTypeMap.CommandTimeoutSeconds;
             PostgreSqlMetadata.AddKeyParameter(command, "@key", targetKey, keyColumn);
             using DbDataReader reader = await command.ExecuteReaderAsync(CommandBehavior.SingleResult | CommandBehavior.SequentialAccess, cancellationToken).ConfigureAwait(false);
@@ -155,7 +165,7 @@ namespace AnointedAutomation.Adapter.PostgreSql
                 throw new ArgumentException("The target key must not be empty.", nameof(targetKey));
             }
 
-            if (mode != ApplyMode.Insert && mode != ApplyMode.Upsert)
+            if (!IsSupportedMode(mode))
             {
                 throw new InvalidOperationException("The apply mode '" + mode + "' is not supported.");
             }
@@ -177,7 +187,7 @@ namespace AnointedAutomation.Adapter.PostgreSql
                 int affected = mode == ApplyMode.Insert
                     ? await ExecuteInsertAsync(connection, transaction, selected, values, cancellationToken).ConfigureAwait(false)
                     : await ExecuteUpsertAsync(connection, transaction, keyColumn, selected, values, cancellationToken).ConfigureAwait(false);
-                if (affected < 1 && mode == ApplyMode.Insert)
+                if (ShouldRollback(mode, affected))
                 {
                     await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
                     return new WriteReceipt(WriteStatus.Failed, "Insert affected no rows for target key '" + targetKey + "'.");
@@ -228,6 +238,143 @@ namespace AnointedAutomation.Adapter.PostgreSql
             return string.Join(", ", parameters);
         }
 
+        private static List<PostgreSqlColumn> BuildSelectedColumns(List<PostgreSqlColumn> loaded, JsonObject row)
+        {
+            List<PostgreSqlColumn> selected = new List<PostgreSqlColumn>(loaded.Count);
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                if (row.ContainsKey(loaded[i].Schema.Name))
+                {
+                    selected.Add(loaded[i]);
+                }
+            }
+
+            return selected;
+        }
+
+        private async Task<List<PostgreSqlColumn>> EnsureColumnsAsync(CancellationToken cancellationToken)
+        {
+            if (this.columns != null)
+            {
+                return this.columns;
+            }
+
+            await using DbConnection connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            List<PostgreSqlColumn> loaded = await PostgreSqlMetadata.LoadColumnsAsync(connection, this.schemaName, this.tableName, cancellationToken).ConfigureAwait(false);
+            PostgreSqlMetadata.RequireKeyColumn(loaded, this.keyColumnName, "target");
+            this.columns = loaded;
+            return loaded;
+        }
+
+        private static void EnsureKnownColumns(List<PostgreSqlColumn> loaded, JsonObject row)
+        {
+            KeyValuePair<string, JsonNode?> unknownEntry = row.FirstOrDefault(entry => !loaded.Any(column => string.Equals(column.Schema.Name, entry.Key, StringComparison.Ordinal)));
+            if (unknownEntry.Key != null)
+            {
+                throw new InvalidOperationException("The mapped row contains unknown column '" + unknownEntry.Key + "'.");
+            }
+        }
+
+        private static void EnsureRequiredColumns(List<PostgreSqlColumn> loaded, JsonObject row)
+        {
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                PostgreSqlColumn column = loaded[i];
+                if (!row.ContainsKey(column.Schema.Name) && column.Schema.Required)
+                {
+                    throw new InvalidOperationException("Required column '" + column.Schema.Name + "' is missing from the mapped row.");
+                }
+            }
+        }
+
+        private async Task<int> ExecuteInsertAsync(DbConnection connection, DbTransaction transaction, List<PostgreSqlColumn> columns, List<object> values, CancellationToken cancellationToken)
+        {
+            using DbCommand command = connection.CreateCommand();
+            command.Transaction = transaction;
+            StringBuilder insertSql = new StringBuilder();
+            insertSql.Append("INSERT INTO ");
+            insertSql.Append(PostgreSqlTypeMap.QuoteQualifiedIdentifier(this.schemaName, this.tableName));
+            insertSql.Append(" (");
+            insertSql.Append(BuildColumnList(columns));
+            insertSql.Append(") VALUES (");
+            insertSql.Append(BuildParameterList(columns.Count));
+            insertSql.Append(")");
+            command.CommandText = insertSql.ToString();
+            command.CommandTimeout = PostgreSqlTypeMap.CommandTimeoutSeconds;
+            for (int i = 0; i < columns.Count; i++)
+            {
+                PostgreSqlMetadata.AddColumnParameter(command, "@p" + i.ToString(CultureInfo.InvariantCulture), values[i], columns[i]);
+            }
+
+            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<int> ExecuteUpsertAsync(DbConnection connection, DbTransaction transaction, PostgreSqlColumn keyColumn, List<PostgreSqlColumn> columns, List<object> values, CancellationToken cancellationToken)
+        {
+            List<string> assignments = new List<string>();
+            for (int i = 0; i < columns.Count; i++)
+            {
+                string name = columns[i].Schema.Name;
+                if (!string.Equals(name, keyColumn.Schema.Name, StringComparison.Ordinal))
+                {
+                    string quoted = PostgreSqlTypeMap.QuoteIdentifier(name);
+                    assignments.Add(quoted + " = EXCLUDED." + quoted);
+                }
+            }
+
+            string conflictAction = assignments.Count == 0
+                ? "ON CONFLICT (" + PostgreSqlTypeMap.QuoteIdentifier(keyColumn.Schema.Name) + ") DO NOTHING"
+                : "ON CONFLICT (" + PostgreSqlTypeMap.QuoteIdentifier(keyColumn.Schema.Name) + ") DO UPDATE SET " + string.Join(", ", assignments);
+            using DbCommand command = connection.CreateCommand();
+            command.Transaction = transaction;
+            StringBuilder upsertSql = new StringBuilder();
+            upsertSql.Append("INSERT INTO ");
+            upsertSql.Append(PostgreSqlTypeMap.QuoteQualifiedIdentifier(this.schemaName, this.tableName));
+            upsertSql.Append(" (");
+            upsertSql.Append(BuildColumnList(columns));
+            upsertSql.Append(") VALUES (");
+            upsertSql.Append(BuildParameterList(columns.Count));
+            upsertSql.Append(") ");
+            upsertSql.Append(conflictAction);
+            command.CommandText = upsertSql.ToString();
+            command.CommandTimeout = PostgreSqlTypeMap.CommandTimeoutSeconds;
+            for (int i = 0; i < columns.Count; i++)
+            {
+                PostgreSqlMetadata.AddColumnParameter(command, "@p" + i.ToString(CultureInfo.InvariantCulture), values[i], columns[i]);
+            }
+
+            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        private static bool IsSupportedMode(ApplyMode mode)
+        {
+            return mode == ApplyMode.Insert || mode == ApplyMode.Upsert;
+        }
+
+        private void LogRollbackFailure(Exception exception)
+        {
+            string message = "PostgreSqlTargetAdapter.WriteAsync: rollback failed for table '" + this.tableName + "': " + exception.GetType().Name + ".";
+            LogMessage.Warning(message, ("provider", "PostgreSQL"), ("table", this.tableName));
+        }
+
+        private void LogWriteFailure(DbException exception, string targetKey)
+        {
+            string message = "PostgreSqlTargetAdapter.WriteAsync: write failed for table '" + this.tableName + "': " + exception.GetType().Name + ": " + ConnectionStringRedactor.Redact(exception.Message);
+            LogMessage.Warning(message, ("provider", "PostgreSQL"), ("table", this.tableName), ("key", targetKey));
+        }
+
+        private async Task<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken)
+        {
+            DbConnection connection = await this.connectionFactory(cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("The PostgreSQL connection factory returned null.");
+            if (connection.State != ConnectionState.Open)
+            {
+                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return connection;
+        }
+
         private static decimal PowerOfTen(int exponent)
         {
             decimal value = 1m;
@@ -265,180 +412,6 @@ namespace AnointedAutomation.Adapter.PostgreSql
             return values;
         }
 
-        private static List<PostgreSqlColumn> SelectColumns(List<PostgreSqlColumn> loaded, JsonObject row)
-        {
-            for (int i = 0; i < loaded.Count; i++)
-            {
-                PostgreSqlColumn column = loaded[i];
-                if (!row.ContainsKey(column.Schema.Name) && column.Schema.Required)
-                {
-                    throw new InvalidOperationException("Required column '" + column.Schema.Name + "' is missing from the mapped row.");
-                }
-            }
-
-            foreach (KeyValuePair<string, JsonNode?> entry in row)
-            {
-                bool found = false;
-                for (int i = 0; i < loaded.Count; i++)
-                {
-                    if (string.Equals(loaded[i].Schema.Name, entry.Key, StringComparison.Ordinal))
-                    {
-                        found = true;
-                        break;
-                    }
-                }
-
-                if (!found)
-                {
-                    throw new InvalidOperationException("The mapped row contains unknown column '" + entry.Key + "'.");
-                }
-            }
-
-            List<PostgreSqlColumn> selected = new List<PostgreSqlColumn>(loaded.Count);
-            for (int i = 0; i < loaded.Count; i++)
-            {
-                if (row.ContainsKey(loaded[i].Schema.Name))
-                {
-                    selected.Add(loaded[i]);
-                }
-            }
-
-            if (selected.Count == 0)
-            {
-                throw new InvalidOperationException("The mapped row does not contain any target columns.");
-            }
-
-            return selected;
-        }
-
-        private static void ValidateColumnValue(object value, PostgreSqlColumn column)
-        {
-            if (value is DBNull)
-            {
-                return;
-            }
-
-            if (column.Schema.Type == FieldType.Decimal)
-            {
-                decimal number = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
-                int scale = column.Schema.Scale ?? throw new InvalidOperationException("Decimal column '" + column.Schema.Name + "' has no declared scale.");
-                int precision = column.Precision ?? throw new InvalidOperationException("Decimal column '" + column.Schema.Name + "' has no declared precision.");
-                if (decimal.Round(number, scale, MidpointRounding.AwayFromZero) != number)
-                {
-                    throw new InvalidOperationException("Column '" + column.Schema.Name + "' value has more than " + scale.ToString(CultureInfo.InvariantCulture) + " decimal places.");
-                }
-
-                int integerDigits = precision - scale;
-                if (integerDigits < 0)
-                {
-                    throw new InvalidOperationException("Column '" + column.Schema.Name + "' has an invalid precision and scale.");
-                }
-
-                if (number != 0m && Math.Abs(number) >= PowerOfTen(integerDigits))
-                {
-                    throw new InvalidOperationException("Column '" + column.Schema.Name + "' value does not fit precision " + precision.ToString(CultureInfo.InvariantCulture) + " and scale " + scale.ToString(CultureInfo.InvariantCulture) + ".");
-                }
-            }
-
-            if (column.Schema.Type == FieldType.DateTimeUtc)
-            {
-                DateTime timestamp = (DateTime)value;
-                int precision = column.DateTimePrecision ?? 6;
-                if (precision < 0 || precision > 7)
-                {
-                    throw new InvalidOperationException("Column '" + column.Schema.Name + "' has unsupported timestamp precision " + precision.ToString(CultureInfo.InvariantCulture) + ".");
-                }
-
-                long ticksPerUnit = 1;
-                for (int i = precision; i < 7; i++)
-                {
-                    ticksPerUnit *= 10;
-                }
-
-                long fractionalTicks = timestamp.Ticks % TimeSpan.TicksPerSecond;
-                if (fractionalTicks % ticksPerUnit != 0)
-                {
-                    throw new InvalidOperationException("Column '" + column.Schema.Name + "' timestamp precision exceeds the declared precision " + precision.ToString(CultureInfo.InvariantCulture) + ".");
-                }
-            }
-        }
-
-        private async Task<List<PostgreSqlColumn>> EnsureColumnsAsync(CancellationToken cancellationToken)
-        {
-            if (this.columns != null)
-            {
-                return this.columns;
-            }
-
-            await using DbConnection connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-            List<PostgreSqlColumn> loaded = await PostgreSqlMetadata.LoadColumnsAsync(connection, this.schemaName, this.tableName, cancellationToken).ConfigureAwait(false);
-            PostgreSqlMetadata.RequireKeyColumn(loaded, this.keyColumnName, "target");
-            this.columns = loaded;
-            return loaded;
-        }
-
-        private async Task<int> ExecuteInsertAsync(DbConnection connection, DbTransaction transaction, List<PostgreSqlColumn> columns, List<object> values, CancellationToken cancellationToken)
-        {
-            using DbCommand command = connection.CreateCommand();
-            command.Transaction = transaction;
-            command.CommandText = "INSERT INTO " + PostgreSqlTypeMap.QuoteQualifiedIdentifier(this.schemaName, this.tableName)
-                + " (" + BuildColumnList(columns) + ") VALUES (" + BuildParameterList(columns.Count) + ")";
-            command.CommandTimeout = PostgreSqlTypeMap.CommandTimeoutSeconds;
-            for (int i = 0; i < columns.Count; i++)
-            {
-                PostgreSqlMetadata.AddColumnParameter(command, "@p" + i.ToString(CultureInfo.InvariantCulture), values[i], columns[i]);
-            }
-
-            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        private async Task<int> ExecuteUpsertAsync(DbConnection connection, DbTransaction transaction, PostgreSqlColumn keyColumn, List<PostgreSqlColumn> columns, List<object> values, CancellationToken cancellationToken)
-        {
-            List<string> assignments = new List<string>();
-            for (int i = 0; i < columns.Count; i++)
-            {
-                string name = columns[i].Schema.Name;
-                if (!string.Equals(name, keyColumn.Schema.Name, StringComparison.Ordinal))
-                {
-                    string quoted = PostgreSqlTypeMap.QuoteIdentifier(name);
-                    assignments.Add(quoted + " = EXCLUDED." + quoted);
-                }
-            }
-
-            string conflictAction = assignments.Count == 0
-                ? "ON CONFLICT (" + PostgreSqlTypeMap.QuoteIdentifier(keyColumn.Schema.Name) + ") DO NOTHING"
-                : "ON CONFLICT (" + PostgreSqlTypeMap.QuoteIdentifier(keyColumn.Schema.Name) + ") DO UPDATE SET " + string.Join(", ", assignments);
-            using DbCommand command = connection.CreateCommand();
-            command.Transaction = transaction;
-            command.CommandText = "INSERT INTO " + PostgreSqlTypeMap.QuoteQualifiedIdentifier(this.schemaName, this.tableName)
-                + " (" + BuildColumnList(columns) + ") VALUES (" + BuildParameterList(columns.Count) + ") " + conflictAction;
-            command.CommandTimeout = PostgreSqlTypeMap.CommandTimeoutSeconds;
-            for (int i = 0; i < columns.Count; i++)
-            {
-                PostgreSqlMetadata.AddColumnParameter(command, "@p" + i.ToString(CultureInfo.InvariantCulture), values[i], columns[i]);
-            }
-
-            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        private void LogWriteFailure(DbException exception, string targetKey)
-        {
-            string message = "PostgreSqlTargetAdapter.WriteAsync: write failed for table '" + this.tableName + "': " + exception.GetType().Name + ": " + ConnectionStringRedactor.Redact(exception.Message);
-            LogMessage.Warning(message, ("provider", "PostgreSQL"), ("table", this.tableName), ("key", targetKey));
-        }
-
-        private async Task<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken)
-        {
-            DbConnection connection = await this.connectionFactory(cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidOperationException("The PostgreSQL connection factory returned null.");
-            if (connection.State != ConnectionState.Open)
-            {
-                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            return connection;
-        }
-
         private async Task RollbackQuietlyAsync(DbTransaction? transaction)
         {
             if (transaction == null)
@@ -460,10 +433,84 @@ namespace AnointedAutomation.Adapter.PostgreSql
             }
         }
 
-        private void LogRollbackFailure(Exception exception)
+        private static List<PostgreSqlColumn> SelectColumns(List<PostgreSqlColumn> loaded, JsonObject row)
         {
-            string message = "PostgreSqlTargetAdapter.WriteAsync: rollback failed for table '" + this.tableName + "': " + exception.GetType().Name + ".";
-            LogMessage.Warning(message, ("provider", "PostgreSQL"), ("table", this.tableName));
+            EnsureRequiredColumns(loaded, row);
+            EnsureKnownColumns(loaded, row);
+            List<PostgreSqlColumn> selected = BuildSelectedColumns(loaded, row);
+            if (selected.Count == 0)
+            {
+                throw new InvalidOperationException("The mapped row does not contain any target columns.");
+            }
+
+            return selected;
+        }
+
+        private static bool ShouldRollback(ApplyMode mode, int affected)
+        {
+            return affected < 1 && mode == ApplyMode.Insert;
+        }
+
+        private static void ValidateColumnValue(object value, PostgreSqlColumn column)
+        {
+            if (value is DBNull)
+            {
+                return;
+            }
+
+            if (column.Schema.Type == FieldType.Decimal)
+            {
+                ValidateDecimalValue(value, column);
+            }
+
+            if (column.Schema.Type == FieldType.DateTimeUtc)
+            {
+                ValidateDateTimeValue(value, column);
+            }
+        }
+
+        private static void ValidateDateTimeValue(object value, PostgreSqlColumn column)
+        {
+            DateTime timestamp = (DateTime)value;
+            int precision = column.DateTimePrecision.HasValue ? column.DateTimePrecision.Value : 6;
+            if (precision < 0 || precision > 7)
+            {
+                throw new InvalidOperationException(ColumnPrefix + column.Schema.Name + "' has unsupported timestamp precision " + precision.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+
+            long ticksPerUnit = 1;
+            for (int i = precision; i < 7; i++)
+            {
+                ticksPerUnit *= 10;
+            }
+
+            long fractionalTicks = timestamp.Ticks % TimeSpan.TicksPerSecond;
+            if (fractionalTicks % ticksPerUnit != 0)
+            {
+                throw new InvalidOperationException(ColumnPrefix + column.Schema.Name + "' timestamp precision exceeds the declared precision " + precision.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+        }
+
+        private static void ValidateDecimalValue(object value, PostgreSqlColumn column)
+        {
+            decimal number = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+            int scale = column.Schema.Scale ?? throw new InvalidOperationException("Decimal column '" + column.Schema.Name + "' has no declared scale.");
+            int precision = column.Precision ?? throw new InvalidOperationException("Decimal column '" + column.Schema.Name + "' has no declared precision.");
+            if (decimal.Round(number, scale, MidpointRounding.AwayFromZero) != number)
+            {
+                throw new InvalidOperationException(ColumnPrefix + column.Schema.Name + "' value has more than " + scale.ToString(CultureInfo.InvariantCulture) + " decimal places.");
+            }
+
+            int integerDigits = precision - scale;
+            if (integerDigits < 0)
+            {
+                throw new InvalidOperationException(ColumnPrefix + column.Schema.Name + "' has an invalid precision and scale.");
+            }
+
+            if (number != 0m && Math.Abs(number) >= PowerOfTen(integerDigits))
+            {
+                throw new InvalidOperationException(ColumnPrefix + column.Schema.Name + "' value does not fit precision " + precision.ToString(CultureInfo.InvariantCulture) + " and scale " + scale.ToString(CultureInfo.InvariantCulture) + ".");
+            }
         }
     }
 }

@@ -53,7 +53,7 @@ namespace AnointedAutomation.Adapter.PostgreSql
                 throw new ArgumentException("The key column name '" + keyColumnName + "' is not a valid PostgreSQL identifier.", nameof(keyColumnName));
             }
 
-            string resolvedSchema = schemaName ?? "public";
+            string resolvedSchema = schemaName == null ? "public" : schemaName;
             if (!PostgreSqlTypeMap.IsValidIdentifier(resolvedSchema))
             {
                 throw new ArgumentException("The schema name '" + resolvedSchema + "' is not a valid PostgreSQL identifier.", nameof(schemaName));
@@ -173,20 +173,7 @@ namespace AnointedAutomation.Adapter.PostgreSql
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     rowCount++;
-                    JsonObject data = new JsonObject();
-                    object? rawKey = null;
-                    for (int i = 0; i < loaded.Count; i++)
-                    {
-                        PostgreSqlColumn column = loaded[i];
-                        object? rawValue = reader.IsDBNull(i) ? null : reader.GetValue(i);
-                        if (string.Equals(column.Schema.Name, this.keyColumnName, StringComparison.Ordinal))
-                        {
-                            rawKey = rawValue;
-                        }
-
-                        data[column.Schema.Name] = PostgreSqlTypeMap.ToJsonNode(rawValue, column.Schema.Type, column.Schema.Name);
-                    }
-
+                    (JsonObject data, object? rawKey) = ReadRow(reader, loaded, this.keyColumnName);
                     string sourceId = PostgreSqlTypeMap.FormatKeyValue(rawKey, this.keyColumnName);
                     afterValue = rawKey;
                     hasAfter = true;
@@ -199,6 +186,7 @@ namespace AnointedAutomation.Adapter.PostgreSql
                 }
             }
         }
+
 
         private static void AddAfterParameter(DbCommand command, PostgreSqlColumn keyColumn, object? rawKey)
         {
@@ -265,6 +253,24 @@ namespace AnointedAutomation.Adapter.PostgreSql
                     await connection.DisposeAsync().ConfigureAwait(false);
                 }
             }
+        }
+        private static (JsonObject Data, object? RawKey) ReadRow(DbDataReader reader, List<PostgreSqlColumn> loaded, string keyColumnName)
+        {
+            JsonObject data = new JsonObject();
+            object? rawKey = null;
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                PostgreSqlColumn column = loaded[i];
+                object? rawValue = reader.IsDBNull(i) ? null : reader.GetValue(i);
+                if (string.Equals(column.Schema.Name, keyColumnName, StringComparison.Ordinal))
+                {
+                    rawKey = rawValue;
+                }
+
+                data[column.Schema.Name] = PostgreSqlTypeMap.ToJsonNode(rawValue, column.Schema.Type, column.Schema.Name);
+            }
+
+            return (data, rawKey);
         }
     }
 }

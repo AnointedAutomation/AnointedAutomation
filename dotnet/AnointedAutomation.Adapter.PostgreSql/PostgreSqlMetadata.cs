@@ -193,6 +193,16 @@ namespace AnointedAutomation.Adapter.PostgreSql
             }
         }
 
+        private static int? ReadNullableInt(DbDataReader reader, int ordinal)
+        {
+            if (reader.IsDBNull(ordinal))
+            {
+                return null;
+            }
+
+            return Convert.ToInt32(reader.GetValue(ordinal), CultureInfo.InvariantCulture);
+        }
+
         private static bool ReadRequiredBoolean(DbDataReader reader, int ordinal)
         {
             if (reader.IsDBNull(ordinal))
@@ -200,7 +210,9 @@ namespace AnointedAutomation.Adapter.PostgreSql
                 throw new InvalidOperationException("PostgreSQL column metadata is missing the nullability flag.");
             }
 
-            string value = Convert.ToString(reader.GetValue(ordinal), CultureInfo.InvariantCulture) ?? string.Empty;
+            string? converted = Convert.ToString(reader.GetValue(ordinal), CultureInfo.InvariantCulture);
+            string value = converted == null ? string.Empty : converted;
+
             if (string.Equals(value, "YES", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
@@ -221,17 +233,8 @@ namespace AnointedAutomation.Adapter.PostgreSql
                 throw new InvalidOperationException("PostgreSQL column metadata is missing a required value.");
             }
 
-            return Convert.ToString(reader.GetValue(ordinal), CultureInfo.InvariantCulture) ?? string.Empty;
-        }
-
-        private static int? ReadNullableInt(DbDataReader reader, int ordinal)
-        {
-            if (reader.IsDBNull(ordinal))
-            {
-                return null;
-            }
-
-            return Convert.ToInt32(reader.GetValue(ordinal), CultureInfo.InvariantCulture);
+            string? value = Convert.ToString(reader.GetValue(ordinal), CultureInfo.InvariantCulture);
+            return value == null ? string.Empty : value;
         }
     }
 }
