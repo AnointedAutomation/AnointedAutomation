@@ -73,6 +73,14 @@ run_case "review from a deleted account" "skip no review by EmpressCatbug" \
   "$(jq -s '[.[] | .user = null]' <<< "$(approve 2026-12-30T11:00:00Z "$head")")" "$green" false '[]' 2
 run_case "no labels, review from a deleted account beside the approval" "merge squash" \
   "$(jq '. + [{user: null, state: "COMMENTED", submitted_at: "2026-12-30T11:30:00Z", body: null}]' <<< "$approved")" "$green" false '[]' 2
+nocodeql="skip no CodeQL check reported on this head"
+run_case "empty check list" "$nocodeql" "$approved" '[]' false '[]' 2
+run_case "only housekeeping checks" "$nocodeql" "$approved" \
+  "$(jq -s . <(check merge pass 'Merge approved into develop') <(check promote fail 'Promote release') <(check release pending 'Weekly release PR'))" false '[]' 2
+run_case "green build without CodeQL" "$nocodeql" "$approved" "$(jq -s . <(check build pass 'Build and Test'))" false '[]' 2
+run_case "CodeQL skipping" "merge squash" "$approved" \
+  "$(jq -s . <(check build pass 'Build and Test') <(check 'Analyze (csharp)' skipping 'CodeQL Analysis'))" false '[]' 2
+run_case "missing approval is named before missing checks" "skip no review by EmpressCatbug" '[]' '[]' false '[]' 2
 crafted=$(check $'x\r\n::error::injected ##[error]injected' fail 'CI')
 run_case "crafted check name stays on one line" "skip checks not green (x ::error::injected ## [error]injected=fail)" \
   "$approved" "$(jq -s . <<< "$crafted")" false '[]' 2

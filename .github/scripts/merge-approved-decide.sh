@@ -11,6 +11,7 @@
 #   merge squash | merge merge       every condition holds (several commits: squash, one commit: normal merge)
 #   wait <seconds>                   the approval on the current head is younger than min_age
 #   skip <reason>                    a condition is not met; the reason names it
+# A merge needs at least one check of the "CodeQL Analysis" workflow, so a head without one (for example [skip ci]) is skipped.
 # All PR text (titles, bodies, review bodies, check names) stays inside jq as data and is never evaluated by a shell.
 # Check names are stripped of line breaks and "##[" so that printing them cannot issue a workflow command.
 set -euo pipefail
@@ -39,6 +40,8 @@ jq -rn --arg reviewer "$1" --argjson now "$2" --argjson min_age "$3" --arg head 
     elif ($in.now - ($latest.submitted_at | fromdateiso8601)) < $in.min_age then
       "wait \($in.min_age - ($in.now - ($latest.submitted_at | fromdateiso8601)) + 5)"
     elif ($not_green | length) > 0 then "skip checks not green (\($not_green | join(", ")))"
+    elif ([$in.checks[] | select(.workflow == "CodeQL Analysis")] | length) == 0 then
+      "skip no CodeQL check reported on this head"
     elif $in.pr.commits > 1 then "merge squash"
     else "merge merge"
     end

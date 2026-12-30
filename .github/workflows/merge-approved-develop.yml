@@ -2,7 +2,7 @@
 name: Merge approved into develop
 
 # Merges an open PR into develop IF AND ONLY IF the reviewer account (EmpressCatbug) approved its CURRENT head commit
-# (newest verdict carrying the catbug-review marker for that head wins), every check on that commit passed, it carries
+# (newest verdict carrying the catbug-review marker for that head wins), a CodeQL Analysis check is reported and every check on that commit passed or was skipped, it carries
 # no on-hold or needs-owner label, no review thread is open, it is not a draft, it is
 # cleanly mergeable and it is up to date with develop. One commit: normal merge; several: squash (owner, 2026-12-24). A Dependabot PR that is behind develop gets one
 # "@dependabot rebase" comment per 24 hours instead; the rebase is a new commit that the reviewer re-reviews.
@@ -80,9 +80,13 @@ jobs:
               if ! gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" --paginate --slurp | jq -c 'add' > "$tmp/reviews.json"; then
                 echo "error could not read reviews"; return
               fi
-              # gh pr checks exits non-zero when a check is not green, but still prints the JSON
-              if ! gh pr checks "$pr" -R "$REPO" --json name,bucket,workflow > "$tmp/checks.json" 2>&1; then
-                if ! grep -q '^\[' "$tmp/checks.json"; then echo "error could not read checks: $(< "$tmp/checks.json")"; return; fi
+              # gh pr checks exits non-zero when a check is not green (the JSON is still printed) and when there is no check at all
+              if ! gh pr checks "$pr" -R "$REPO" --json name,bucket,workflow > "$tmp/checks.json" 2> "$tmp/checks.err"; then
+                if grep -qx "no checks reported on the '.*' branch" "$tmp/checks.err"; then
+                  echo '[]' > "$tmp/checks.json"
+                elif ! grep -q '^\[' "$tmp/checks.json"; then
+                  echo "error could not read checks: $(< "$tmp/checks.err")"; return
+                fi
               fi
               bash "$tmp/decide.sh" "$REVIEWER" "$(date +%s)" 300 "$head_sha" "$tmp/pr.json" "$tmp/reviews.json" "$tmp/checks.json" \
                 || echo "error decision script failed"
