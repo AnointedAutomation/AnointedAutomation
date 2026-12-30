@@ -1379,7 +1379,7 @@ dotnet new install AnointedAutomation.Templates
 dotnet new anointed-razor -n MyApp   # or anointed-blazor
 ```
 
-### AnointedAutomation.Analyzers 1.2.1
+### AnointedAutomation.Analyzers 1.3.0
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.Analyzers`
