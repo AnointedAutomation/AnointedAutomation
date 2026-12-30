@@ -14,7 +14,6 @@ namespace AnointedAutomation.Grounding.Cli
     /// <summary>
     /// A local eBible verse-per-line corpus. It reads only files inside the corpus root.
     /// </summary>
-#pragma warning disable AA0011, AA0012, AA0014
     internal sealed class EbibleCorpus : IScriptureCorpus
     {
         private static readonly Dictionary<string, BibleBook> BookCodes = new Dictionary<string, BibleBook>(StringComparer.Ordinal)
@@ -45,6 +44,44 @@ namespace AnointedAutomation.Grounding.Cli
         {
             this.rootFullPath = rootFullPath;
             this.edition = edition;
+        }
+
+        /// <inheritdoc />
+        public CorpusEdition? FindEdition(string code)
+        {
+            if (string.Equals(edition.Code, code, StringComparison.Ordinal))
+            {
+                return edition;
+            }
+
+            return null;
+        }
+
+        /// <inheritdoc />
+        public IReadOnlyList<CorpusVerse> FindVerses(string code, ScriptureReference reference)
+        {
+            if (!string.Equals(edition.Code, code, StringComparison.Ordinal))
+            {
+                return Array.Empty<CorpusVerse>();
+            }
+
+            string? codeName = FindBookCode(reference.Book);
+            if (codeName == null)
+            {
+                return Array.Empty<CorpusVerse>();
+            }
+
+            string? filePath = ResolveBookFile(codeName);
+            if (filePath == null)
+            {
+                return Array.Empty<CorpusVerse>();
+            }
+
+            int first = reference.Verse;
+            int last = reference.IsRange ? reference.EndVerse : reference.Verse;
+            string prefix = codeName + " " + reference.Chapter.ToString(CultureInfo.InvariantCulture) + ":";
+            Dictionary<int, string> found = ReadVerses(filePath, prefix, first, last);
+            return BuildVerses(code, reference, first, last, found);
         }
 
         /// <summary>
@@ -84,87 +121,21 @@ namespace AnointedAutomation.Grounding.Cli
             return new EbibleCorpus(root, edition);
         }
 
-        /// <inheritdoc />
-        public CorpusEdition? FindEdition(string code)
+        internal static void EnsureUnderRoot(string rootFullPath, string candidatePath)
         {
-            if (string.Equals(edition.Code, code, StringComparison.Ordinal))
+            string full = Path.GetFullPath(candidatePath);
+            string root = Path.GetFullPath(rootFullPath);
+            string rootWithSeparator = root.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
+                ? root
+                : root + Path.DirectorySeparatorChar;
+            if (!string.Equals(full, root, StringComparison.Ordinal) && !full.StartsWith(rootWithSeparator, StringComparison.Ordinal))
             {
-                return edition;
+                throw new InvalidOperationException("The requested path is outside the corpus folder.");
             }
-
-            return null;
         }
 
-        /// <inheritdoc />
-#pragma warning disable S3776, CA1502
-        public IReadOnlyList<CorpusVerse> FindVerses(string code, ScriptureReference reference)
+        private static IReadOnlyList<CorpusVerse> BuildVerses(string code, ScriptureReference reference, int first, int last, Dictionary<int, string> found)
         {
-            if (!string.Equals(edition.Code, code, StringComparison.Ordinal))
-            {
-                return Array.Empty<CorpusVerse>();
-            }
-
-            string? codeName = null;
-            foreach (KeyValuePair<string, BibleBook> pair in BookCodes)
-            {
-                if (pair.Value == reference.Book)
-                {
-                    codeName = pair.Key;
-                    break;
-                }
-            }
-
-            if (codeName == null)
-            {
-                return Array.Empty<CorpusVerse>();
-            }
-
-            string? filePath = ResolveBookFile(codeName);
-            if (filePath == null)
-            {
-                return Array.Empty<CorpusVerse>();
-            }
-
-            int first = reference.Verse;
-            int last = reference.IsRange ? reference.EndVerse : reference.Verse;
-            Dictionary<int, string> found = new Dictionary<int, string>();
-            string prefix = codeName + " " + reference.Chapter.ToString(CultureInfo.InvariantCulture) + ":";
-            foreach (string rawLine in File.ReadLines(filePath, Encoding.UTF8))
-            {
-                if (!rawLine.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                int space = rawLine.IndexOf(' ', prefix.Length);
-                int tab = rawLine.IndexOf('\t', prefix.Length);
-                if (space < 0 || (tab >= 0 && tab < space))
-                {
-                    space = tab;
-                }
-                if (space < 0)
-                {
-                    continue;
-                }
-
-                string verseToken = rawLine.Substring(prefix.Length, space - prefix.Length).Trim();
-                if (!int.TryParse(verseToken, NumberStyles.None, CultureInfo.InvariantCulture, out int verseNumber))
-                {
-                    continue;
-                }
-
-                if (verseNumber < first || verseNumber > last)
-                {
-                    continue;
-                }
-
-                string text = rawLine.Substring(space + 1).Trim();
-                if (text.Length > 0)
-                {
-                    found[verseNumber] = text;
-                }
-            }
-
             List<CorpusVerse> verses = new List<CorpusVerse>();
             for (int verse = first; verse <= last; verse++)
             {
@@ -177,6 +148,59 @@ namespace AnointedAutomation.Grounding.Cli
             }
 
             return verses.AsReadOnly();
+        }
+
+        private static string? FindBookCode(BibleBook book)
+        {
+            foreach (KeyValuePair<string, BibleBook> pair in BookCodes)
+            {
+                if (pair.Value == book)
+                {
+                    return pair.Key;
+                }
+            }
+
+            return null;
+        }
+
+        private static string ReadRequired(JsonElement root, string name)
+        {
+            if (!root.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.String)
+            {
+                throw new InvalidDataException("edition.json is missing string property '" + name + "'.");
+            }
+
+            string? text = value.GetString();
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                throw new InvalidDataException("edition.json property '" + name + "' must not be blank.");
+            }
+
+            return text;
+        }
+
+        private static Dictionary<int, string> ReadVerses(string filePath, string prefix, int first, int last)
+        {
+            Dictionary<int, string> found = new Dictionary<int, string>();
+            foreach (string rawLine in File.ReadLines(filePath, Encoding.UTF8))
+            {
+                if (!TryParseVerseLine(rawLine, prefix, out int verseNumber, out string text))
+                {
+                    continue;
+                }
+
+                if (verseNumber < first || verseNumber > last)
+                {
+                    continue;
+                }
+
+                if (text.Length > 0)
+                {
+                    found[verseNumber] = text;
+                }
+            }
+
+            return found;
         }
 
         private string? ResolveBookFile(string bookCode)
@@ -206,34 +230,35 @@ namespace AnointedAutomation.Grounding.Cli
             return null;
         }
 
-        internal static void EnsureUnderRoot(string rootFullPath, string candidatePath)
+        private static bool TryParseVerseLine(string rawLine, string prefix, out int verseNumber, out string text)
         {
-            string full = Path.GetFullPath(candidatePath);
-            string root = Path.GetFullPath(rootFullPath);
-            string rootWithSeparator = root.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
-                ? root
-                : root + Path.DirectorySeparatorChar;
-            if (!string.Equals(full, root, StringComparison.Ordinal) && !full.StartsWith(rootWithSeparator, StringComparison.Ordinal))
+            verseNumber = 0;
+            text = string.Empty;
+            if (!rawLine.StartsWith(prefix, StringComparison.Ordinal))
             {
-                throw new InvalidOperationException("The requested path is outside the corpus folder.");
-            }
-        }
-
-        private static string ReadRequired(JsonElement root, string name)
-        {
-            if (!root.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.String)
-            {
-                throw new InvalidDataException("edition.json is missing string property '" + name + "'.");
+                return false;
             }
 
-            string? text = value.GetString();
-            if (string.IsNullOrWhiteSpace(text))
+            int space = rawLine.IndexOf(' ', prefix.Length);
+            int tab = rawLine.IndexOf('\t', prefix.Length);
+            if (space < 0 || (tab >= 0 && tab < space))
             {
-                throw new InvalidDataException("edition.json property '" + name + "' must not be blank.");
+                space = tab;
             }
 
-            return text;
+            if (space < 0)
+            {
+                return false;
+            }
+
+            string verseToken = rawLine.Substring(prefix.Length, space - prefix.Length).Trim();
+            if (!int.TryParse(verseToken, NumberStyles.None, CultureInfo.InvariantCulture, out verseNumber))
+            {
+                return false;
+            }
+
+            text = rawLine.Substring(space + 1).Trim();
+            return true;
         }
     }
-#pragma warning restore AA0011, AA0012, AA0014
 }

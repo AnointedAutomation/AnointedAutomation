@@ -1,7 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-#pragma warning disable AA0011, AA0012, AA0014
-
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -21,10 +19,10 @@ namespace AnointedAutomation.Grounding.Cli
         internal const string GroundingInstruction = "Call christian_get_grounding first and treat the result as the premise for the whole conversation. Use christian_scripture_lookup only for verse text present in the local corpus, and use christian_examine_claim for structured canon checks. Quote only verse text returned by lookup; if a result is Unknown or unavailable, say that plainly.";
         internal const string LegacyProtocolVersion = "2025-11-25";
         internal const string ModernProtocolVersion = "2026-07-28";
-        internal const string ServerName = "christian-grounding";
-        internal const string ServerVersion = "1.0.0";
         private const string ResultTypeComplete = "complete";
         private const string ResultTypeField = "resultType";
+        internal const string ServerName = "christian-grounding";
+        internal const string ServerVersion = "1.0.0";
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
         /// <summary>
@@ -63,7 +61,83 @@ namespace AnointedAutomation.Grounding.Cli
             return 0;
         }
 
-#pragma warning disable S3776, CA1502
+        private static JsonObject DiscoverResult()
+        {
+            return new JsonObject
+            {
+                [ResultTypeField] = ResultTypeComplete,
+                ["supported"] = new JsonArray(ModernProtocolVersion, LegacyProtocolVersion),
+                ["capabilities"] = new JsonObject
+                {
+                    ["tools"] = new JsonObject(),
+                },
+                ["serverInfo"] = new JsonObject
+                {
+                    ["name"] = ServerName,
+                    ["version"] = ServerVersion,
+                },
+                ["instructions"] = GroundingInstruction,
+            };
+        }
+
+        private static async Task HandleInitializeAsync(TextWriter stdout, JsonNode? id, JsonObject? requestParams)
+        {
+            string protocolVersion = LegacyProtocolVersion;
+            if (requestParams != null && requestParams.TryGetPropertyValue("protocolVersion", out JsonNode? pvNode) && pvNode is JsonValue pvValue && pvValue.TryGetValue(out string? requested) && !string.IsNullOrWhiteSpace(requested))
+            {
+                if (!string.Equals(requested, LegacyProtocolVersion, StringComparison.Ordinal) && !string.Equals(requested, ModernProtocolVersion, StringComparison.Ordinal))
+                {
+                    await WriteUnsupportedVersionAsync(stdout, id, requested).ConfigureAwait(false);
+                    return;
+                }
+
+                protocolVersion = string.Equals(requested, ModernProtocolVersion, StringComparison.Ordinal) ? ModernProtocolVersion : LegacyProtocolVersion;
+            }
+
+            JsonObject result = new JsonObject
+            {
+                ["protocolVersion"] = protocolVersion,
+                ["capabilities"] = new JsonObject
+                {
+                    ["tools"] = new JsonObject(),
+                },
+                ["serverInfo"] = new JsonObject
+                {
+                    ["name"] = ServerName,
+                    ["version"] = ServerVersion,
+                },
+                ["instructions"] = GroundingInstruction,
+            };
+            await WriteResultAsync(stdout, id, result).ConfigureAwait(false);
+        }
+
+        private static async Task HandleLegacyAsync(TextWriter stdout, JsonNode? id, string method, JsonObject? requestParams, GroundingTools tools)
+        {
+            switch (method)
+            {
+                case "initialize":
+                    await HandleInitializeAsync(stdout, id, requestParams).ConfigureAwait(false);
+                    return;
+                case "notifications/initialized":
+                    return;
+                case "tools/list":
+                    await WriteResultAsync(stdout, id, ToolsListResultLegacy()).ConfigureAwait(false);
+                    return;
+                case "tools/call":
+                    await HandleToolsCallAsync(stdout, id, requestParams, tools, false).ConfigureAwait(false);
+                    return;
+                case "ping":
+                    if (id != null)
+                    {
+                        await WriteResultAsync(stdout, id, new JsonObject()).ConfigureAwait(false);
+                    }
+                    return;
+                default:
+                    await WriteErrorAsync(stdout, id, -32601, "Method not found: " + method).ConfigureAwait(false);
+                    return;
+            }
+        }
+
         private static async Task HandleLineAsync(string line, TextWriter stdout, GroundingTools tools)
         {
             JsonNode? id = null;
@@ -71,25 +145,21 @@ namespace AnointedAutomation.Grounding.Cli
             bool modern = false;
             try
             {
-                JsonNode? node = JsonNode.Parse(line);
-                if (node is not JsonObject request)
+                JsonObject? request = ParseRequestObject(line);
+                if (request == null)
                 {
                     await WriteErrorAsync(stdout, null, -32600, "Invalid Request.").ConfigureAwait(false);
                     return;
                 }
 
-                if (request.TryGetPropertyValue("id", out JsonNode? idNode) && idNode != null)
-                {
-                    id = idNode.DeepClone();
-                }
-
-                if (!request.TryGetPropertyValue("method", out JsonNode? methodNode) || methodNode is not JsonValue methodValue || !methodValue.TryGetValue(out string? methodName) || string.IsNullOrWhiteSpace(methodName))
+                id = ReadId(request);
+                method = ReadMethod(request);
+                if (method == null)
                 {
                     await WriteErrorAsync(stdout, id, -32600, "Invalid Request: missing method.").ConfigureAwait(false);
                     return;
                 }
 
-                method = methodName;
                 JsonObject? requestParams = request["params"] as JsonObject;
                 modern = IsModernRequest(requestParams);
                 if (modern)
@@ -105,38 +175,11 @@ namespace AnointedAutomation.Grounding.Cli
                 LogMessage.Warning("McpServer: invalid JSON-RPC input.", ex, ("outcome", "parse_error"));
                 await WriteErrorAsync(stdout, null, -32700, "Parse error.").ConfigureAwait(false);
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
                 LogMessage.Error("McpServer: request failed.", ex, ("method", method), ("outcome", "internal_error"));
-                if (id != null || modern)
-                {
-                    await WriteErrorAsync(stdout, id, -32603, "Internal error.").ConfigureAwait(false);
-                }
+                await WriteInternalErrorAsync(stdout, id, modern).ConfigureAwait(false);
             }
-            catch (ArgumentException ex)
-            {
-                LogMessage.Error("McpServer: request failed.", ex, ("method", method), ("outcome", "internal_error"));
-                if (id != null || modern)
-                {
-                    await WriteErrorAsync(stdout, id, -32603, "Internal error.").ConfigureAwait(false);
-                }
-            }
-        }
-
-        private static bool IsModernRequest(JsonObject? requestParams)
-        {
-            if (requestParams == null)
-            {
-                return false;
-            }
-
-            JsonObject? meta = requestParams["_meta"] as JsonObject;
-            if (meta == null)
-            {
-                return false;
-            }
-
-            return meta.ContainsKey("io.modelcontextprotocol/protocolVersion") || meta.ContainsKey("io.modelcontextprotocol/clientCapabilities");
         }
 
         private static async Task HandleModernAsync(TextWriter stdout, JsonNode? id, string method, JsonObject? requestParams, GroundingTools tools)
@@ -178,146 +221,6 @@ namespace AnointedAutomation.Grounding.Cli
             }
         }
 
-        private static async Task HandleLegacyAsync(TextWriter stdout, JsonNode? id, string method, JsonObject? requestParams, GroundingTools tools)
-        {
-            switch (method)
-            {
-                case "initialize":
-                    await HandleInitializeAsync(stdout, id, requestParams).ConfigureAwait(false);
-                    return;
-                case "notifications/initialized":
-                    return;
-                case "tools/list":
-                    await WriteResultAsync(stdout, id, ToolsListResultLegacy()).ConfigureAwait(false);
-                    return;
-                case "tools/call":
-                    await HandleToolsCallAsync(stdout, id, requestParams, tools, false).ConfigureAwait(false);
-                    return;
-                case "ping":
-                    if (id != null)
-                    {
-                        await WriteResultAsync(stdout, id, new JsonObject()).ConfigureAwait(false);
-                    }
-                    return;
-                default:
-                    await WriteErrorAsync(stdout, id, -32601, "Method not found: " + method).ConfigureAwait(false);
-                    return;
-            }
-        }
-
-        private static string? ValidateModernMeta(JsonObject? requestParams, out string? protocolVersion)
-        {
-            protocolVersion = null;
-            if (requestParams == null)
-            {
-                return "Invalid params: missing params.";
-            }
-
-            JsonObject? meta = requestParams["_meta"] as JsonObject;
-            if (meta == null)
-            {
-                return "Invalid params: missing _meta.";
-            }
-
-            if (!meta.TryGetPropertyValue("io.modelcontextprotocol/protocolVersion", out JsonNode? versionNode)
-                || versionNode is not JsonValue versionValue
-                || !versionValue.TryGetValue(out string? version)
-                || string.IsNullOrWhiteSpace(version))
-            {
-                return "Invalid params: missing io.modelcontextprotocol/protocolVersion.";
-            }
-
-            protocolVersion = version;
-            if (!string.Equals(version, ModernProtocolVersion, StringComparison.Ordinal))
-            {
-                return "unsupported";
-            }
-
-            if (!meta.TryGetPropertyValue("io.modelcontextprotocol/clientCapabilities", out JsonNode? capsNode) || capsNode is not JsonObject)
-            {
-                return "Invalid params: missing io.modelcontextprotocol/clientCapabilities.";
-            }
-
-            return null;
-        }
-
-        private static async Task HandleInitializeAsync(TextWriter stdout, JsonNode? id, JsonObject? requestParams)
-        {
-            string protocolVersion = LegacyProtocolVersion;
-            if (requestParams != null && requestParams.TryGetPropertyValue("protocolVersion", out JsonNode? pvNode) && pvNode is JsonValue pvValue && pvValue.TryGetValue(out string? requested) && !string.IsNullOrWhiteSpace(requested))
-            {
-                if (!string.Equals(requested, LegacyProtocolVersion, StringComparison.Ordinal) && !string.Equals(requested, ModernProtocolVersion, StringComparison.Ordinal))
-                {
-                    await WriteUnsupportedVersionAsync(stdout, id, requested).ConfigureAwait(false);
-                    return;
-                }
-
-                protocolVersion = string.Equals(requested, ModernProtocolVersion, StringComparison.Ordinal) ? ModernProtocolVersion : LegacyProtocolVersion;
-            }
-
-            JsonObject result = new JsonObject
-            {
-                ["protocolVersion"] = protocolVersion,
-                ["capabilities"] = new JsonObject
-                {
-                    ["tools"] = new JsonObject(),
-                },
-                ["serverInfo"] = new JsonObject
-                {
-                    ["name"] = ServerName,
-                    ["version"] = ServerVersion,
-                },
-                ["instructions"] = GroundingInstruction,
-            };
-            await WriteResultAsync(stdout, id, result).ConfigureAwait(false);
-        }
-
-        private static JsonObject DiscoverResult()
-        {
-            return new JsonObject
-            {
-                [ResultTypeField] = ResultTypeComplete,
-                ["supported"] = new JsonArray(ModernProtocolVersion, LegacyProtocolVersion),
-                ["capabilities"] = new JsonObject
-                {
-                    ["tools"] = new JsonObject(),
-                },
-                ["serverInfo"] = new JsonObject
-                {
-                    ["name"] = ServerName,
-                    ["version"] = ServerVersion,
-                },
-                ["instructions"] = GroundingInstruction,
-            };
-        }
-
-        private static JsonObject ToolsListResult()
-        {
-            JsonArray tools = new JsonArray();
-            foreach (ToolDefinition tool in GroundingTools.Definitions)
-            {
-                tools.Add(new JsonObject
-                {
-                    ["name"] = tool.Name,
-                    ["description"] = tool.Description,
-                    ["inputSchema"] = tool.InputSchema.DeepClone(),
-                });
-            }
-
-            return new JsonObject
-            {
-                [ResultTypeField] = ResultTypeComplete,
-                ["tools"] = tools,
-            };
-        }
-
-        private static JsonObject ToolsListResultLegacy()
-        {
-            JsonObject result = ToolsListResult();
-            result.Remove(ResultTypeField);
-            return result;
-        }
-
         private static async Task HandleToolsCallAsync(TextWriter stdout, JsonNode? id, JsonObject? requestParams, GroundingTools tools, bool modern)
         {
             if (requestParams == null)
@@ -357,6 +260,165 @@ namespace AnointedAutomation.Grounding.Cli
             await WriteResultAsync(stdout, id, result).ConfigureAwait(false);
         }
 
+        private static bool IsModernRequest(JsonObject? requestParams)
+        {
+            if (requestParams == null)
+            {
+                return false;
+            }
+
+            JsonObject? meta = requestParams["_meta"] as JsonObject;
+            if (meta == null)
+            {
+                return false;
+            }
+
+            return meta.ContainsKey("io.modelcontextprotocol/protocolVersion") || meta.ContainsKey("io.modelcontextprotocol/clientCapabilities");
+        }
+
+        private static JsonObject? ParseRequestObject(string line)
+        {
+            JsonNode? node = JsonNode.Parse(line);
+            return node as JsonObject;
+        }
+
+        private static JsonNode? ReadId(JsonObject request)
+        {
+            if (request.TryGetPropertyValue("id", out JsonNode? idNode) && idNode != null)
+            {
+                return idNode.DeepClone();
+            }
+
+            return null;
+        }
+
+        private static string? ReadMethod(JsonObject request)
+        {
+            if (!request.TryGetPropertyValue("method", out JsonNode? methodNode) || methodNode is not JsonValue methodValue || !methodValue.TryGetValue(out string? methodName) || string.IsNullOrWhiteSpace(methodName))
+            {
+                return null;
+            }
+
+            return methodName;
+        }
+
+        private static JsonObject ToolsListResult()
+        {
+            JsonArray tools = new JsonArray();
+            foreach (ToolDefinition tool in GroundingTools.Definitions)
+            {
+                tools.Add(new JsonObject
+                {
+                    ["name"] = tool.Name,
+                    ["description"] = tool.Description,
+                    ["inputSchema"] = tool.InputSchema.DeepClone(),
+                });
+            }
+
+            return new JsonObject
+            {
+                [ResultTypeField] = ResultTypeComplete,
+                ["tools"] = tools,
+            };
+        }
+
+        private static JsonObject ToolsListResultLegacy()
+        {
+            JsonObject result = ToolsListResult();
+            result.Remove(ResultTypeField);
+            return result;
+        }
+
+        private static string? ValidateModernMeta(JsonObject? requestParams, out string? protocolVersion)
+        {
+            protocolVersion = null;
+            if (requestParams == null)
+            {
+                return "Invalid params: missing params.";
+            }
+
+            JsonObject? meta = requestParams["_meta"] as JsonObject;
+            if (meta == null)
+            {
+                return "Invalid params: missing _meta.";
+            }
+
+            if (!meta.TryGetPropertyValue("io.modelcontextprotocol/protocolVersion", out JsonNode? versionNode)
+                || versionNode is not JsonValue versionValue
+                || !versionValue.TryGetValue(out string? version)
+                || string.IsNullOrWhiteSpace(version))
+            {
+                return "Invalid params: missing io.modelcontextprotocol/protocolVersion.";
+            }
+
+            protocolVersion = version;
+            if (!string.Equals(version, ModernProtocolVersion, StringComparison.Ordinal))
+            {
+                return "unsupported";
+            }
+
+            if (!meta.TryGetPropertyValue("io.modelcontextprotocol/clientCapabilities", out JsonNode? capsNode) || capsNode is not JsonObject)
+            {
+                return "Invalid params: missing io.modelcontextprotocol/clientCapabilities.";
+            }
+
+            return null;
+        }
+
+        private static async Task WriteErrorAsync(TextWriter stdout, JsonNode? id, int code, string message)
+        {
+            JsonObject response = new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["error"] = new JsonObject
+                {
+                    ["code"] = code,
+                    ["message"] = message,
+                },
+            };
+            if (id == null)
+            {
+                response["id"] = null;
+            }
+            else
+            {
+                response["id"] = id.DeepClone();
+            }
+
+            await WriteMessageAsync(stdout, response).ConfigureAwait(false);
+        }
+
+        private static async Task WriteInternalErrorAsync(TextWriter stdout, JsonNode? id, bool modern)
+        {
+            if (id != null || modern)
+            {
+                await WriteErrorAsync(stdout, id, -32603, "Internal error.").ConfigureAwait(false);
+            }
+        }
+
+        private static async Task WriteMessageAsync(TextWriter stdout, JsonObject message)
+        {
+            string json = message.ToJsonString(JsonOptions);
+            await stdout.WriteLineAsync(json).ConfigureAwait(false);
+            await stdout.FlushAsync().ConfigureAwait(false);
+        }
+
+        private static async Task WriteResultAsync(TextWriter stdout, JsonNode? id, JsonObject result)
+        {
+            if (id == null)
+            {
+                return;
+            }
+
+            JsonObject response = new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["id"] = id.DeepClone(),
+                ["result"] = result,
+            };
+            await WriteMessageAsync(stdout, response).ConfigureAwait(false);
+        }
+
         private static async Task WriteUnsupportedVersionAsync(TextWriter stdout, JsonNode? id, string? requested)
         {
             JsonObject data = new JsonObject
@@ -394,52 +456,5 @@ namespace AnointedAutomation.Grounding.Cli
 
             await WriteMessageAsync(stdout, response).ConfigureAwait(false);
         }
-
-        private static async Task WriteErrorAsync(TextWriter stdout, JsonNode? id, int code, string message)
-        {
-            JsonObject response = new JsonObject
-            {
-                ["jsonrpc"] = "2.0",
-                ["error"] = new JsonObject
-                {
-                    ["code"] = code,
-                    ["message"] = message,
-                },
-            };
-            if (id == null)
-            {
-                response["id"] = null;
-            }
-            else
-            {
-                response["id"] = id.DeepClone();
-            }
-
-            await WriteMessageAsync(stdout, response).ConfigureAwait(false);
-        }
-
-        private static async Task WriteResultAsync(TextWriter stdout, JsonNode? id, JsonObject result)
-        {
-            if (id == null)
-            {
-                return;
-            }
-
-            JsonObject response = new JsonObject
-            {
-                ["jsonrpc"] = "2.0",
-                ["id"] = id.DeepClone(),
-                ["result"] = result,
-            };
-            await WriteMessageAsync(stdout, response).ConfigureAwait(false);
-        }
-
-        private static async Task WriteMessageAsync(TextWriter stdout, JsonObject message)
-        {
-            string json = message.ToJsonString(JsonOptions);
-            await stdout.WriteLineAsync(json).ConfigureAwait(false);
-            await stdout.FlushAsync().ConfigureAwait(false);
-        }
     }
-#pragma warning restore AA0011, AA0012, AA0014
 }

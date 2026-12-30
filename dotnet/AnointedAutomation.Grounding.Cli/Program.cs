@@ -1,7 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-#pragma warning disable AA0011, AA0012, AA0014
-
 using System;
 
 namespace AnointedAutomation.Grounding.Cli
@@ -21,5 +19,4 @@ namespace AnointedAutomation.Grounding.Cli
             return GroundingCli.Run(args, Console.In, Console.Out, Console.Error);
         }
     }
-#pragma warning restore AA0011, AA0012, AA0014
 }

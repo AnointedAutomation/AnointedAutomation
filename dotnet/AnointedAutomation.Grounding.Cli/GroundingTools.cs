@@ -18,44 +18,47 @@ namespace AnointedAutomation.Grounding.Cli
     /// <summary>
     /// The three grounding tools. Inputs are data and results are plain data; this type makes no model calls.
     /// </summary>
-#pragma warning disable AA0011, AA0012, AA0014
     internal sealed class GroundingTools
     {
-        /// <summary>The maximum verses one lookup may return.</summary>
-        internal const int MaxLookupVerses = 200;
-
-        /// <summary>The maximum number of claim context items.</summary>
-        internal const int MaxContextItems = 20;
-
-        /// <summary>The maximum length of one claim context item.</summary>
-        internal const int MaxContextCharacters = 200;
-
-        /// <summary>The grounding tool name.</summary>
-        internal const string GroundingToolName = "christian_get_grounding";
-
-        /// <summary>The lookup tool name.</summary>
-        internal const string LookupToolName = "christian_scripture_lookup";
-
-        /// <summary>The claim tool name.</summary>
-        internal const string ClaimToolName = "christian_examine_claim";
-
-        internal const string UnknownMeaning = "The catalog does not settle this. Absence from this catalog is not a statement about the whole of Scripture, and it is not left to personal preference.";
-
-        private static readonly CanonReasoner Reasoner = new CanonReasoner(TimeProvider.System);
-        private static readonly object ReasonerLock = new object();
         private const string ArgContext = "context";
         private const string ArgEdition = "edition";
         private const string ArgObject = "object";
         private const string ArgReference = "reference";
         private const string ArgRelation = "relation";
         private const string ArgSubject = "subject";
+
+        /// <summary>The claim tool name.</summary>
+        internal const string ClaimToolName = "christian_examine_claim";
+
         private const string FieldDescription = "description";
         private const string FieldMinLength = "minLength";
         private const string FieldStatus = "status";
         private const string FieldType = "type";
+
+        /// <summary>The grounding tool name.</summary>
+        internal const string GroundingToolName = "christian_get_grounding";
+
         private const string InvalidOutcome = "invalid";
+
+        /// <summary>The lookup tool name.</summary>
+        internal const string LookupToolName = "christian_scripture_lookup";
+
+        /// <summary>The maximum length of one claim context item.</summary>
+        internal const int MaxContextCharacters = 200;
+
+        /// <summary>The maximum number of claim context items.</summary>
+        internal const int MaxContextItems = 20;
+
+        /// <summary>The maximum verses one lookup may return.</summary>
+        internal const int MaxLookupVerses = 200;
+
         private const string OutcomeName = "outcome";
         private const string TypeString = "string";
+
+        internal const string UnknownMeaning = "The catalog does not settle this. Absence from this catalog is not a statement about the whole of Scripture, and it is not left to personal preference.";
+
+        private static readonly CanonReasoner Reasoner = new CanonReasoner(TimeProvider.System);
+        private static readonly object ReasonerLock = new object();
         private readonly IScriptureCorpus? corpus;
 
         /// <summary>
@@ -190,133 +193,6 @@ namespace AnointedAutomation.Grounding.Cli
             };
         }
 
-        private ToolOutcome CallCore(string name, JsonElement? arguments)
-        {
-            if (string.Equals(name, GroundingToolName, StringComparison.Ordinal))
-            {
-                return ToolOutcome.Ok(GroundingResult());
-            }
-
-            if (string.Equals(name, LookupToolName, StringComparison.Ordinal))
-            {
-                return Lookup(arguments);
-            }
-
-            if (string.Equals(name, ClaimToolName, StringComparison.Ordinal))
-            {
-                return Claim(arguments);
-            }
-
-            return ToolOutcome.Invalid("Unknown tool: " + name);
-        }
-
-#pragma warning disable S3776, CA1502
-        private ToolOutcome Lookup(JsonElement? arguments)
-        {
-            if (corpus == null)
-            {
-                return ToolOutcome.Ok(new JsonObject
-                {
-                    [FieldStatus] = "EditionUnavailable",
-                    ["message"] = "No local corpus was provided. Run the server with --corpus <folder> containing edition.json and verse-per-line files.",
-                });
-            }
-
-            string referenceText = RequireString(arguments, ArgReference);
-            string editionCode = RequireString(arguments, ArgEdition);
-            RejectUnknownProperties(arguments, new HashSet<string>(StringComparer.Ordinal) { ArgReference, ArgEdition });
-
-            CorpusEdition? edition = corpus.FindEdition(editionCode);
-            if (edition == null)
-            {
-                return ToolOutcome.Ok(new JsonObject
-                {
-                    [FieldStatus] = "EditionUnavailable",
-                    [ArgEdition] = editionCode,
-                    [ArgReference] = referenceText,
-                });
-            }
-
-            ScriptureReference reference = ScriptureReference.Parse(referenceText);
-            int expected = reference.IsRange ? reference.EndVerse - reference.Verse + 1 : 1;
-            if (expected > MaxLookupVerses)
-            {
-                return ToolOutcome.Invalid("A lookup may return at most " + MaxLookupVerses.ToString(CultureInfo.InvariantCulture) + " verses.");
-            }
-
-            IReadOnlyList<CorpusVerse> verses = corpus.FindVerses(editionCode, reference);
-            if (verses.Count != expected)
-            {
-                return ToolOutcome.Ok(new JsonObject
-                {
-                    [FieldStatus] = "VerseNotFound",
-                    [ArgEdition] = EditionJson(edition),
-                    [ArgReference] = reference.ToString(),
-                });
-            }
-
-            JsonArray verseArray = new JsonArray();
-            List<string> texts = new List<string>(verses.Count);
-            for (int i = 0; i < verses.Count; i++)
-            {
-                CorpusVerse verse = verses[i];
-                if (!string.Equals(verse.EditionCode, editionCode, StringComparison.Ordinal)
-                    || verse.Reference.Book != reference.Book
-                    || verse.Reference.Chapter != reference.Chapter
-                    || verse.Reference.Verse != reference.Verse + i)
-                {
-                    return ToolOutcome.Ok(new JsonObject
-                    {
-                        [FieldStatus] = "VerseNotFound",
-                        [ArgEdition] = EditionJson(edition),
-                        [ArgReference] = reference.ToString(),
-                    });
-                }
-
-                texts.Add(verse.Text);
-                verseArray.Add(new JsonObject
-                {
-                    [ArgReference] = verse.Reference.ToString(),
-                    ["text"] = verse.Text,
-                });
-            }
-
-            return ToolOutcome.Ok(new JsonObject
-            {
-                [FieldStatus] = "ok",
-                [ArgEdition] = EditionJson(edition),
-                [ArgReference] = reference.ToString(),
-                ["text"] = string.Join(" ", texts),
-                ["verses"] = verseArray,
-            });
-        }
-
-        private static ToolOutcome Claim(JsonElement? arguments)
-        {
-            RejectUnknownProperties(arguments, new HashSet<string>(StringComparer.Ordinal) { ArgSubject, ArgRelation, ArgObject, ArgContext });
-            string subjectText = RequireString(arguments, ArgSubject);
-            string relationText = RequireString(arguments, ArgRelation);
-            string objectText = RequireString(arguments, ArgObject);
-            IReadOnlyList<Circumstance> context = ParseContext(arguments);
-
-            ConceptRef subject = ParseConceptRef(subjectText, ArgSubject);
-            ConceptRef obj = ParseConceptRef(objectText, ArgObject);
-            if (!Enum.TryParse<RelationKind>(relationText, false, out RelationKind relation) || !Enum.IsDefined(typeof(RelationKind), relation) || relation == RelationKind.None)
-            {
-                throw new ToolInputException("The relation '" + relationText + "' is not a supported RelationKind.");
-            }
-
-            Assertion assertion = new Assertion(subject, relation, obj);
-            Query query = new Query(assertion, context);
-            Answer answer;
-            lock (ReasonerLock)
-            {
-                answer = Reasoner.Decide(query);
-            }
-
-            return ToolOutcome.Ok(AnswerJson(answer));
-        }
-
         private static JsonObject AnswerJson(Answer answer)
         {
             JsonArray steps = new JsonArray();
@@ -381,6 +257,82 @@ namespace AnointedAutomation.Grounding.Cli
             };
         }
 
+        private static ToolOutcome BuildLookupOutcome(string editionCode, CorpusEdition edition, ScriptureReference reference, IReadOnlyList<CorpusVerse> verses)
+        {
+            JsonArray verseArray = new JsonArray();
+            List<string> texts = new List<string>(verses.Count);
+            for (int i = 0; i < verses.Count; i++)
+            {
+                CorpusVerse verse = verses[i];
+                if (!IsExpectedVerse(verse, editionCode, reference, i))
+                {
+                    return VerseNotFoundOutcome(edition, reference);
+                }
+
+                texts.Add(verse.Text);
+                verseArray.Add(new JsonObject
+                {
+                    [ArgReference] = verse.Reference.ToString(),
+                    ["text"] = verse.Text,
+                });
+            }
+
+            return ToolOutcome.Ok(new JsonObject
+            {
+                [FieldStatus] = "ok",
+                [ArgEdition] = EditionJson(edition),
+                [ArgReference] = reference.ToString(),
+                ["text"] = string.Join(" ", texts),
+                ["verses"] = verseArray,
+            });
+        }
+
+        private ToolOutcome CallCore(string name, JsonElement? arguments)
+        {
+            if (string.Equals(name, GroundingToolName, StringComparison.Ordinal))
+            {
+                return ToolOutcome.Ok(GroundingResult());
+            }
+
+            if (string.Equals(name, LookupToolName, StringComparison.Ordinal))
+            {
+                return Lookup(arguments);
+            }
+
+            if (string.Equals(name, ClaimToolName, StringComparison.Ordinal))
+            {
+                return Claim(arguments);
+            }
+
+            return ToolOutcome.Invalid("Unknown tool: " + name);
+        }
+
+        private static ToolOutcome Claim(JsonElement? arguments)
+        {
+            RejectUnknownProperties(arguments, new HashSet<string>(StringComparer.Ordinal) { ArgSubject, ArgRelation, ArgObject, ArgContext });
+            string subjectText = RequireString(arguments, ArgSubject);
+            string relationText = RequireString(arguments, ArgRelation);
+            string objectText = RequireString(arguments, ArgObject);
+            IReadOnlyList<Circumstance> context = ParseContext(arguments);
+
+            ConceptRef subject = ParseConceptRef(subjectText, ArgSubject);
+            ConceptRef obj = ParseConceptRef(objectText, ArgObject);
+            if (!Enum.TryParse<RelationKind>(relationText, false, out RelationKind relation) || !Enum.IsDefined(typeof(RelationKind), relation) || relation == RelationKind.None)
+            {
+                throw new ToolInputException("The relation '" + relationText + "' is not a supported RelationKind.");
+            }
+
+            Assertion assertion = new Assertion(subject, relation, obj);
+            Query query = new Query(assertion, context);
+            Answer answer;
+            lock (ReasonerLock)
+            {
+                answer = Reasoner.Decide(query);
+            }
+
+            return ToolOutcome.Ok(AnswerJson(answer));
+        }
+
         private static JsonObject EditionJson(CorpusEdition edition)
         {
             return new JsonObject
@@ -393,6 +345,77 @@ namespace AnointedAutomation.Grounding.Cli
                 ["sourceUrl"] = edition.SourceUrl,
                 ["revision"] = edition.Revision,
             };
+        }
+
+        private static bool IsExpectedVerse(CorpusVerse verse, string editionCode, ScriptureReference reference, int offset)
+        {
+            return string.Equals(verse.EditionCode, editionCode, StringComparison.Ordinal)
+                && verse.Reference.Book == reference.Book
+                && verse.Reference.Chapter == reference.Chapter
+                && verse.Reference.Verse == reference.Verse + offset;
+        }
+
+        private ToolOutcome Lookup(JsonElement? arguments)
+        {
+            if (corpus == null)
+            {
+                return NoCorpusOutcome();
+            }
+
+            string referenceText = RequireString(arguments, ArgReference);
+            string editionCode = RequireString(arguments, ArgEdition);
+            RejectUnknownProperties(arguments, new HashSet<string>(StringComparer.Ordinal) { ArgReference, ArgEdition });
+
+            CorpusEdition? edition = corpus.FindEdition(editionCode);
+            if (edition == null)
+            {
+                return MissingEditionOutcome(editionCode, referenceText);
+            }
+
+            ScriptureReference reference = ScriptureReference.Parse(referenceText);
+            int expected = reference.IsRange ? reference.EndVerse - reference.Verse + 1 : 1;
+            if (expected > MaxLookupVerses)
+            {
+                return ToolOutcome.Invalid("A lookup may return at most " + MaxLookupVerses.ToString(CultureInfo.InvariantCulture) + " verses.");
+            }
+
+            IReadOnlyList<CorpusVerse> verses = corpus.FindVerses(editionCode, reference);
+            if (verses.Count != expected)
+            {
+                return VerseNotFoundOutcome(edition, reference);
+            }
+
+            return BuildLookupOutcome(editionCode, edition, reference, verses);
+        }
+
+        private static ToolOutcome MissingEditionOutcome(string editionCode, string referenceText)
+        {
+            return ToolOutcome.Ok(new JsonObject
+            {
+                [FieldStatus] = "EditionUnavailable",
+                [ArgEdition] = editionCode,
+                [ArgReference] = referenceText,
+            });
+        }
+
+        private static ToolOutcome NoCorpusOutcome()
+        {
+            return ToolOutcome.Ok(new JsonObject
+            {
+                [FieldStatus] = "EditionUnavailable",
+                ["message"] = "No local corpus was provided. Run the server with --corpus <folder> containing edition.json and verse-per-line files.",
+            });
+        }
+
+        private static ConceptRef ParseConceptRef(string value, string field)
+        {
+            int colon = value.IndexOf(':');
+            if (colon <= 0 || colon == value.Length - 1)
+            {
+                throw new ToolInputException("The " + field + " must be kind:id, for example Sin:Stealing.");
+            }
+
+            return new ConceptRef(value.Substring(0, colon), value.Substring(colon + 1));
         }
 
         private static IReadOnlyList<Circumstance> ParseContext(JsonElement? arguments)
@@ -437,17 +460,6 @@ namespace AnointedAutomation.Grounding.Cli
             return context.AsReadOnly();
         }
 
-        private static ConceptRef ParseConceptRef(string value, string field)
-        {
-            int colon = value.IndexOf(':');
-            if (colon <= 0 || colon == value.Length - 1)
-            {
-                throw new ToolInputException("The " + field + " must be kind:id, for example Sin:Stealing.");
-            }
-
-            return new ConceptRef(value.Substring(0, colon), value.Substring(colon + 1));
-        }
-
         private static void RejectUnknownProperties(JsonElement? arguments, HashSet<string> allowed)
         {
             if (!arguments.HasValue || arguments.Value.ValueKind != JsonValueKind.Object)
@@ -477,6 +489,16 @@ namespace AnointedAutomation.Grounding.Cli
 
             return text;
         }
+
+        private static ToolOutcome VerseNotFoundOutcome(CorpusEdition edition, ScriptureReference reference)
+        {
+            return ToolOutcome.Ok(new JsonObject
+            {
+                [FieldStatus] = "VerseNotFound",
+                [ArgEdition] = EditionJson(edition),
+                [ArgReference] = reference.ToString(),
+            });
+        }
     }
 
     internal sealed class ToolDefinition
@@ -491,6 +513,27 @@ namespace AnointedAutomation.Grounding.Cli
         public string Description { get; }
         public JsonObject InputSchema { get; }
         public string Name { get; }
+    }
+
+    /// <summary>Invalid tool input.</summary>
+    public sealed class ToolInputException : Exception
+    {
+        /// <summary>Creates the exception.</summary>
+        public ToolInputException()
+        {
+        }
+
+        /// <summary>Creates the exception.</summary>
+        public ToolInputException(string message)
+            : base(message)
+        {
+        }
+
+        /// <summary>Creates the exception.</summary>
+        public ToolInputException(string message, Exception innerException)
+            : base(message, innerException)
+        {
+        }
     }
 
     internal sealed class ToolOutcome
@@ -523,26 +566,4 @@ namespace AnointedAutomation.Grounding.Cli
             return new ToolOutcome(false, status, payload);
         }
     }
-
-    /// <summary>Invalid tool input.</summary>
-    public sealed class ToolInputException : Exception
-    {
-        /// <summary>Creates the exception.</summary>
-        public ToolInputException()
-        {
-        }
-
-        /// <summary>Creates the exception.</summary>
-        public ToolInputException(string message)
-            : base(message)
-        {
-        }
-
-        /// <summary>Creates the exception.</summary>
-        public ToolInputException(string message, Exception innerException)
-            : base(message, innerException)
-        {
-        }
-    }
-#pragma warning restore AA0011, AA0012, AA0014
 }
