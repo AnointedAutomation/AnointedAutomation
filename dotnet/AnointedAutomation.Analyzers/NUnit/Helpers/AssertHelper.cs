@@ -53,7 +53,7 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
                 {
                     ITypeSymbol returnType = namedType.DelegateInvokeMethod!.ReturnType;
 
-                    if (returnType.IsAwaitable(out ITypeSymbol? awaitReturnType))
+                    if (returnType.IsAwaitable(out ITypeSymbol? awaitReturnType) && awaitReturnType != null)
                     {
                         returnType = awaitReturnType;
                     }
@@ -154,31 +154,42 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
             BlockSyntax? blockSyntax;
             while ((blockSyntax = FindFirstAncestorOfType<BlockSyntax>(currentNode)) != null)
             {
-                foreach (StatementSyntax statement in blockSyntax.Statements)
+                if (ContainsEnterMultipleScopeLocalDeclaration(blockSyntax, currentStatement))
                 {
-                    if (statement is LocalDeclarationStatementSyntax localDeclarationStatement
-                        && localDeclarationStatement.UsingKeyword != SyntaxKind.None)
-                    {
-                        foreach (VariableDeclaratorSyntax variable in localDeclarationStatement.Declaration.Variables)
-                        {
-                            if (variable.Initializer?.Value is InvocationExpressionSyntax initializer &&
-                                IsAssert(initializer, NUnitV4FrameworkConstants.NameOfEnterMultipleScope))
-                            {
-                                return true;
-                            }
-                        }
-                    }
-
-                    if (statement == currentStatement)
-                    {
-                        break;
-                    }
+                    return true;
                 }
 
                 currentNode = blockSyntax;
             }
 
             return false;
+        }
+
+        private static bool ContainsEnterMultipleScopeLocalDeclaration(BlockSyntax blockSyntax, ExpressionStatementSyntax? currentStatement)
+        {
+            return blockSyntax.Statements
+                .TakeWhile(statement => !ReferenceEquals(statement, currentStatement))
+                .OfType<LocalDeclarationStatementSyntax>()
+                .Any(IsEnterMultipleScopeLocalDeclaration);
+        }
+
+        private static bool IsEnterMultipleScopeLocalDeclaration(LocalDeclarationStatementSyntax localDeclarationStatement)
+        {
+            if (!localDeclarationStatement.UsingKeyword.IsKind(SyntaxKind.UsingKeyword))
+            {
+                return false;
+            }
+
+            return localDeclarationStatement.Declaration.Variables
+                .Any(IsEnterMultipleScopeInitializer);
+        }
+
+        private static bool IsEnterMultipleScopeInitializer(VariableDeclaratorSyntax variable)
+        {
+            EqualsValueClauseSyntax? initializer = variable.Initializer;
+            return initializer != null
+                && initializer.Value is InvocationExpressionSyntax invocation
+                && IsAssert(invocation, NUnitV4FrameworkConstants.NameOfEnterMultipleScope);
         }
 
         private static T? FindFirstAncestorOfType<T>(SyntaxNode node) where T : SyntaxNode

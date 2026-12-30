@@ -1,6 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-// Derived from NUnit.Analyzers 4.16.0, src/nunit.analyzers/SourceCommon/SourceHelpers.cs, Copyright (c) NUnit, licensed under MIT. Modified by Anointed Automation: adapted to repository style.
+// Derived from nunit.analyzers 4.16.0, src/nunit.analyzers/SourceCommon/SourceHelpers.cs, Copyright (c) NUnit, licensed under MIT. Modified by Anointed Automation: adapted to repository style.
 
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -9,9 +9,8 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
-using AnointedAutomation.Analyzers.NUnit.Extensions;
 
-namespace AnointedAutomation.Analyzers.NUnit.SourceCommon
+namespace AnointedAutomation.Analyzers.NUnit
 {
     internal static class SourceHelpers
     {
@@ -33,7 +32,9 @@ namespace AnointedAutomation.Analyzers.NUnit.SourceCommon
                     context.SemanticModel,
                     syntaxNode.GetLocation().SourceSpan.Start);
 
-                string nameOfTarget = SymbolEqualityComparer.Default.Equals(attributeInfo.SourceType, context.ContainingSymbol?.ContainingType)
+                ISymbol? containingSymbol = context.ContainingSymbol;
+                INamedTypeSymbol? containingType = containingSymbol == null ? null : containingSymbol.ContainingType;
+                string nameOfTarget = SymbolEqualityComparer.Default.Equals(attributeInfo.SourceType, containingType)
                     ? stringConstant
                     : $"{nameOfClassTarget}.{stringConstant}";
 
@@ -57,10 +58,17 @@ namespace AnointedAutomation.Analyzers.NUnit.SourceCommon
             string typeName)
         {
             AttributeSyntax attributeNode = (AttributeSyntax)context.Node;
-            ISymbol? attributeSymbol = context.SemanticModel.GetSymbolInfo(attributeNode).Symbol;
+            ISymbol? attributeSymbol = context.SemanticModel.GetSymbolInfo(attributeNode, context.CancellationToken).Symbol;
 
-            if (valueSourceType.ContainingAssembly.Identity == attributeSymbol?.ContainingAssembly.Identity &&
-                typeName is attributeSymbol?.ContainingType.Name)
+            if (attributeSymbol == null)
+            {
+                return null;
+            }
+
+            IAssemblySymbol? attributeAssembly = attributeSymbol.ContainingAssembly;
+            INamedTypeSymbol? attributeType = attributeSymbol.ContainingType;
+            if (valueSourceType.ContainingAssembly.Identity == (attributeAssembly == null ? null : attributeAssembly.Identity) &&
+                string.Equals(typeName, attributeType == null ? null : attributeType.Name, System.StringComparison.Ordinal))
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
 
@@ -72,7 +80,7 @@ namespace AnointedAutomation.Analyzers.NUnit.SourceCommon
 
         public static ISymbol? GetMember(SourceAttributeInformation attributeInformation)
         {
-            if (attributeInformation.SourceName is null || !SyntaxFacts.IsValidIdentifier(attributeInformation.SourceName))
+            if (attributeInformation.SourceName == null || !SyntaxFacts.IsValidIdentifier(attributeInformation.SourceName))
             {
                 return null;
             }
@@ -84,15 +92,15 @@ namespace AnointedAutomation.Analyzers.NUnit.SourceCommon
         {
             ISymbol? symbol = typeSymbol
                 .GetMembers(name)
-                .FirstOrDefault(m => m.Kind is SymbolKind.Field
-                    or SymbolKind.Property
-                    or SymbolKind.Method);
+                .FirstOrDefault(m => m.Kind == SymbolKind.Field
+                    || m.Kind == SymbolKind.Property
+                    || m.Kind == SymbolKind.Method);
 
-            if (symbol is null && typeSymbol.BaseType is not null)
+            if (symbol == null && typeSymbol.BaseType != null)
             {
                 ISymbol? baseSymbol = GetMember(typeSymbol.BaseType, name);
 
-                if (baseSymbol?.DeclaredAccessibility != Accessibility.Private)
+                if (baseSymbol != null && baseSymbol.DeclaredAccessibility != Accessibility.Private)
                 {
                     symbol = baseSymbol;
                 }
@@ -112,22 +120,22 @@ namespace AnointedAutomation.Analyzers.NUnit.SourceCommon
                 return null;
             }
 
-            ExpressionSyntax? firstArgumentExpression = positionalArguments[0]?.Expression;
-            if (firstArgumentExpression is null)
+            AttributeArgumentSyntax firstArgument = positionalArguments[0];
+            ExpressionSyntax? firstArgumentExpression = firstArgument == null ? null : firstArgument.Expression;
+            if (firstArgumentExpression == null)
             {
                 return null;
             }
 
             if (firstArgumentExpression is TypeOfExpressionSyntax typeofSyntax)
             {
-                INamedTypeSymbol? sourceType = context.SemanticModel.GetSymbolInfo(typeofSyntax.Type).Symbol as INamedTypeSymbol;
+                INamedTypeSymbol? sourceType = context.SemanticModel.GetSymbolInfo(typeofSyntax.Type, context.CancellationToken).Symbol as INamedTypeSymbol;
                 return ExtractElementsInAttribute(context, sourceType, positionalArguments, 1);
             }
-            else
-            {
-                INamedTypeSymbol? sourceType = context.ContainingSymbol?.ContainingType;
-                return ExtractElementsInAttribute(context, sourceType, positionalArguments, 0);
-            }
+
+            ISymbol? containingSymbol = context.ContainingSymbol;
+            INamedTypeSymbol? sourceType2 = containingSymbol == null ? null : containingSymbol.ContainingType;
+            return ExtractElementsInAttribute(context, sourceType2, positionalArguments, 0);
         }
 
         private static SourceAttributeInformation? ExtractElementsInAttribute(
@@ -136,7 +144,7 @@ namespace AnointedAutomation.Analyzers.NUnit.SourceCommon
             ImmutableArray<AttributeArgumentSyntax> positionalArguments,
             int sourceNameIndex)
         {
-            if (sourceType is null)
+            if (sourceType == null)
             {
                 return null;
             }
@@ -146,14 +154,16 @@ namespace AnointedAutomation.Analyzers.NUnit.SourceCommon
             bool isStringLiteral = false;
             if (positionalArguments.Length > sourceNameIndex)
             {
-                (SyntaxNode? syntaxNodeResult, string? sourceNameResult, bool isStringLiteralResult)? syntaxNameAndType = GetSyntaxStringConstantAndType(context, positionalArguments, sourceNameIndex);
+                (SyntaxNode syntaxNode, string sourceName, bool isLiteral)? syntaxNameAndType = GetSyntaxStringConstantAndType(context, positionalArguments, sourceNameIndex);
 
-                if (syntaxNameAndType is null)
+                if (syntaxNameAndType == null)
                 {
                     return null;
                 }
 
-                (syntaxNode, sourceName, isStringLiteral) = syntaxNameAndType.Value;
+                syntaxNode = syntaxNameAndType.Value.syntaxNode;
+                sourceName = syntaxNameAndType.Value.sourceName;
+                isStringLiteral = syntaxNameAndType.Value.isLiteral;
             }
 
             int? numMethodParams = null;
@@ -175,14 +185,14 @@ namespace AnointedAutomation.Analyzers.NUnit.SourceCommon
                 return null;
             }
 
-            AttributeArgumentSyntax? argumentSyntax = arguments[index];
+            AttributeArgumentSyntax argumentSyntax = arguments[index];
 
-            if (argumentSyntax is null)
+            if (argumentSyntax == null)
             {
                 return null;
             }
 
-            Optional<object?> possibleConstant = context.SemanticModel.GetConstantValue(argumentSyntax.Expression);
+            Optional<object?> possibleConstant = context.SemanticModel.GetConstantValue(argumentSyntax.Expression, context.CancellationToken);
 
             if (possibleConstant.HasValue && possibleConstant.Value is string stringConstant)
             {
@@ -198,8 +208,19 @@ namespace AnointedAutomation.Analyzers.NUnit.SourceCommon
 
         private static int? GetNumberOfParametersToMethod(AttributeArgumentSyntax attributeArgumentSyntax)
         {
-            ArrayCreationExpressionSyntax? lastExpression = attributeArgumentSyntax?.Expression as ArrayCreationExpressionSyntax;
-            return lastExpression?.Initializer?.Expressions.Count;
+            ArrayCreationExpressionSyntax? lastExpression = attributeArgumentSyntax.Expression as ArrayCreationExpressionSyntax;
+            if (lastExpression == null)
+            {
+                return null;
+            }
+
+            InitializerExpressionSyntax? initializer = lastExpression.Initializer;
+            if (initializer == null)
+            {
+                return null;
+            }
+
+            return initializer.Expressions.Count;
         }
     }
 }

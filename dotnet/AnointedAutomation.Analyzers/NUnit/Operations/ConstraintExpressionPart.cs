@@ -91,8 +91,19 @@ namespace AnointedAutomation.Analyzers.NUnit.Operations
 
         public IOperation? GetExpectedArgument()
         {
-            IOperation? argument = (this.Root as IInvocationOperation)?.Arguments.FirstOrDefault()?.Value;
+            IInvocationOperation? invocation = this.Root as IInvocationOperation;
+            if (invocation == null)
+            {
+                return null;
+            }
 
+            IArgumentOperation? argumentOperation = invocation.Arguments.FirstOrDefault();
+            if (argumentOperation == null)
+            {
+                return null;
+            }
+
+            IOperation? argument = argumentOperation.Value;
             if (argument is IConversionOperation conversion && conversion.IsImplicit)
             {
                 argument = conversion.Operand;
@@ -103,7 +114,13 @@ namespace AnointedAutomation.Analyzers.NUnit.Operations
 
         public IMethodSymbol? GetConstraintMethod()
         {
-            return (this.Root as IInvocationOperation)?.TargetMethod;
+            IInvocationOperation? invocation = this.Root as IInvocationOperation;
+            if (invocation == null)
+            {
+                return null;
+            }
+
+            return invocation.TargetMethod;
         }
 
         public bool HasUnknownExpressions()
@@ -167,7 +184,7 @@ namespace AnointedAutomation.Analyzers.NUnit.Operations
             helperClass = callChainOperations[0] switch
             {
                 IMemberReferenceOperation memberReference when memberReference.Instance == null => memberReference.Member.ContainingType,
-                IInvocationOperation invocation when invocation.Instance == null => invocation.TargetMethod?.ContainingType,
+                IInvocationOperation invocation when invocation.Instance == null && invocation.TargetMethod is { } targetMethod => targetMethod.ContainingType,
                 _ => null
             };
 

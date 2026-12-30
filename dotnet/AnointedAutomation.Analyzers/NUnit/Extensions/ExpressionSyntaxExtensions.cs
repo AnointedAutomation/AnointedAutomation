@@ -1,29 +1,29 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-// Derived from NUnit.Analyzers 4.16.0, src/nunit.analyzers/Extensions/ExpressionSyntaxExtensions.cs, Copyright (c) NUnit, licensed under MIT. Modified by Anointed Automation: adapted to repository style.
+// Derived from nunit.analyzers 4.16.0, src/nunit.analyzers/Extensions/ExpressionSyntaxExtensions.cs, Copyright (c) NUnit, licensed under MIT. Modified by Anointed Automation: adapted to repository style.
 
 using System;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace AnointedAutomation.Analyzers.NUnit.Extensions
+namespace AnointedAutomation.Analyzers.NUnit
 {
     internal static class ExpressionSyntaxExtensions
     {
-        /// <summary>
-        /// Returns argument expression by parameter name.
-        /// </summary>
         public static ExpressionSyntax? GetArgumentExpression(
             this InvocationExpressionSyntax invocationSyntax,
             IMethodSymbol methodSymbol,
             string parameterName)
         {
-            foreach (ArgumentSyntax argument in invocationSyntax.ArgumentList.Arguments)
+            foreach (ArgumentSyntax methodArgument in invocationSyntax.ArgumentList.Arguments)
             {
-                if (argument.NameColon != null && string.Equals(argument.NameColon.Name.Identifier.Text, parameterName, StringComparison.Ordinal))
+                NameColonSyntax? nameColon = methodArgument.NameColon;
+                if (nameColon != null &&
+                    string.Equals(nameColon.Name.Identifier.Text, parameterName, StringComparison.Ordinal))
                 {
-                    return argument.Expression;
+                    return methodArgument.Expression;
                 }
             }
 
@@ -36,7 +36,8 @@ namespace AnointedAutomation.Analyzers.NUnit.Extensions
 
             int parameterIndex = methodSymbol.Parameters.IndexOf(methodParameter);
 
-            return invocationSyntax.ArgumentList.Arguments.ElementAtOrDefault(parameterIndex)?.Expression;
+            ArgumentSyntax? argumentSyntax = invocationSyntax.ArgumentList.Arguments.ElementAtOrDefault(parameterIndex);
+            return argumentSyntax == null ? null : argumentSyntax.Expression;
         }
 
         public static string? GetName(this ExpressionSyntax expression)
@@ -56,7 +57,7 @@ namespace AnointedAutomation.Analyzers.NUnit.Extensions
 
         public static bool IsSuppressNullableWarning(this ExpressionSyntax expression)
         {
-            return expression.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.SuppressNullableWarningExpression);
+            return expression.IsKind(SyntaxKind.SuppressNullableWarningExpression);
         }
     }
 }

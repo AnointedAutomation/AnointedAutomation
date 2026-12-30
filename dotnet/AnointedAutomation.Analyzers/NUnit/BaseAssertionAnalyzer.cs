@@ -4,6 +4,9 @@
 
 namespace AnointedAutomation.Analyzers.NUnit
 {
+    /// <summary>
+    /// Base class for NUnit assertion analyzers that use object as their additional information type.
+    /// </summary>
     public abstract class BaseAssertionAnalyzer : BaseAssertionAnalyzer<object>
     {
     }

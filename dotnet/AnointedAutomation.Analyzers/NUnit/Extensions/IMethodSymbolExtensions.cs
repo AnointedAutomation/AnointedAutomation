@@ -1,31 +1,15 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-// Derived from NUnit.Analyzers 4.16.0, src/nunit.analyzers/Extensions/IMethodSymbolExtensions.cs, Copyright (c) NUnit, licensed under MIT. Modified by Anointed Automation: adapted to repository style.
+// Derived from nunit.analyzers 4.16.0, src/nunit.analyzers/Extensions/IMethodSymbolExtensions.cs, Copyright (c) NUnit, licensed under MIT. Modified by Anointed Automation: adapted to repository style.
 
-using System;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
-using AnointedAutomation.Analyzers.NUnit.Constants;
 
-namespace AnointedAutomation.Analyzers.NUnit.Extensions
+namespace AnointedAutomation.Analyzers.NUnit
 {
     internal static class IMethodSymbolExtensions
     {
-        /// <summary>
-        /// Gets the parameters into required, optional, and params counts.
-        /// </summary>
-        /// <param name="this">The <see cref="IMethodSymbol"/> reference to get parameters from.</param>
-        /// <param name="hasCancelAfterAttribute"><see langword="true"/> if <paramref name="this"/> has a <c>CancelAfterAttribute</c>.</param>
-        /// <param name="cancellationTokenType">The symbol reference for <see cref="System.Threading.CancellationToken"/>.</param>
-        /// <returns>
-        /// The first count is the required parameters, the second is the optional count,
-        /// and the last is the <see langword="params" /> count.
-        /// </returns>
-        /// <remarks>
-        /// When the <c>CancelAfterAttribute</c> is in play and the last parameter has type <see cref="System.Threading.CancellationToken"/>
-        /// this parameter is optional, if not supplied by the user it will be supplied by NUnit.
-        /// </remarks>
         internal static (uint requiredParameters, uint optionalParameters, uint paramsCount) GetParameterCounts(
             this IMethodSymbol @this,
             bool hasCancelAfterAttribute,
@@ -33,9 +17,9 @@ namespace AnointedAutomation.Analyzers.NUnit.Extensions
         {
             ImmutableArray<IParameterSymbol> parameters = @this.Parameters;
 
-            uint requiredParameters = default;
-            uint optionalParameters = default;
-            uint paramsParameters = default;
+            uint requiredParameters = 0;
+            uint optionalParameters = 0;
+            uint paramsParameters = 0;
 
             foreach (IParameterSymbol parameter in parameters)
             {
@@ -64,12 +48,9 @@ namespace AnointedAutomation.Analyzers.NUnit.Extensions
             return (requiredParameters, optionalParameters, paramsParameters);
         }
 
-        /// <summary>
-        /// Returns true if method is implementation of method in interface.
-        /// </summary>
         internal static bool IsInterfaceImplementation(this IMethodSymbol @this, string interfaceFullName)
         {
-            INamedTypeSymbol? interfaceType = @this.ContainingType.AllInterfaces.FirstOrDefault(i => string.Equals(i.GetFullMetadataName(), interfaceFullName, StringComparison.Ordinal));
+            INamedTypeSymbol? interfaceType = @this.ContainingType.AllInterfaces.FirstOrDefault(i => string.Equals(i.GetFullMetadataName(), interfaceFullName, System.StringComparison.Ordinal));
 
             if (interfaceType == null)
             {
@@ -77,7 +58,7 @@ namespace AnointedAutomation.Analyzers.NUnit.Extensions
             }
 
             return interfaceType.GetMembers().OfType<IMethodSymbol>()
-                .Any(interfaceMethod => string.Equals(interfaceMethod.Name, @this.Name, StringComparison.Ordinal)
+                .Any(interfaceMethod => string.Equals(interfaceMethod.Name, @this.Name, System.StringComparison.Ordinal)
                     && SymbolEqualityComparer.Default.Equals(@this.ContainingType.FindImplementationForInterfaceMember(interfaceMethod), @this));
         }
 
@@ -99,12 +80,13 @@ namespace AnointedAutomation.Analyzers.NUnit.Extensions
                 declaredMethod != null;
                 declaredMethod = declaredMethod.OverriddenMethod)
             {
-                foreach (AttributeData attribute in declaredMethod.GetAttributes())
-                {
-                    if (attribute.AttributeClass != null && string.Equals(attribute.AttributeClass.Name, attributeName, StringComparison.Ordinal))
+                if (declaredMethod.GetAttributes().Any(attribute =>
                     {
-                        return true;
-                    }
+                        INamedTypeSymbol? attributeClass = attribute.AttributeClass;
+                        return attributeClass != null && string.Equals(attributeClass.Name, attributeName, System.StringComparison.Ordinal);
+                    }))
+                {
+                    return true;
                 }
             }
 
@@ -128,12 +110,29 @@ namespace AnointedAutomation.Analyzers.NUnit.Extensions
                     .FirstOrDefault(x => x.IsFixtureLifeCycleAttribute(compilation));
             }
 
-            return fixtureLifeCycleAttribute != null &&
-                fixtureLifeCycleAttribute.ConstructorArguments.Length == 1 &&
-                fixtureLifeCycleAttribute.ConstructorArguments[0] is TypedConstant typeConstant &&
-                typeConstant.Kind == TypedConstantKind.Enum &&
-                typeConstant.Type.IsType(NUnitFrameworkConstants.FullNameOfLifeCycle, compilation) &&
-                object.Equals(typeConstant.Value, 1);
+            if (fixtureLifeCycleAttribute == null)
+            {
+                return false;
+            }
+
+            if (fixtureLifeCycleAttribute.ConstructorArguments.Length != 1)
+            {
+                return false;
+            }
+
+            TypedConstant typeConstant = fixtureLifeCycleAttribute.ConstructorArguments[0];
+
+            if (typeConstant.Kind != TypedConstantKind.Enum)
+            {
+                return false;
+            }
+
+            if (!typeConstant.Type.IsType(NUnitFrameworkConstants.FullNameOfLifeCycle, compilation))
+            {
+                return false;
+            }
+
+            return typeConstant.Value is int value && value == 1;
         }
     }
 }

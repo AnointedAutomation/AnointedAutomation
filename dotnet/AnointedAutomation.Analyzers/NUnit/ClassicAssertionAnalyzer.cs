@@ -8,8 +8,17 @@ using AnointedAutomation.Analyzers.NUnit.Extensions;
 
 namespace AnointedAutomation.Analyzers.NUnit
 {
+    /// <summary>
+    /// Base class for analyzers that recognize classic NUnit assert methods.
+    /// </summary>
     public abstract class ClassicAssertionAnalyzer : BaseAssertionAnalyzer
     {
+        /// <summary>
+        /// Decides whether the invocation is a classic assert when requested, or a modern assert otherwise.
+        /// </summary>
+        /// <param name="hasClassicAssert">Whether classic assert methods are part of the NUnit version.</param>
+        /// <param name="invocationOperation">The invocation to inspect.</param>
+        /// <returns>True when the invocation is an assert.</returns>
         protected override bool IsAssert(bool hasClassicAssert, IInvocationOperation invocationOperation)
         {
             INamedTypeSymbol containingType = invocationOperation.TargetMethod.ContainingType;

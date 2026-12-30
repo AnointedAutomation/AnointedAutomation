@@ -25,26 +25,33 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
                 return true;
             }
 
-            if (targetType == SpecialType.System_Int16 ||
-                targetType == SpecialType.System_Byte ||
-                targetType == SpecialType.System_SByte ||
-                targetType == SpecialType.System_Int64 ||
-                targetType == SpecialType.System_Double)
+            if (IsNumericTarget(targetType))
             {
                 return valueType == SpecialType.System_Int32;
             }
-            else if (targetType == SpecialType.System_Decimal)
+
+            if (targetType == SpecialType.System_Decimal)
             {
-                return valueType == SpecialType.System_Int32 ||
-                    valueType == SpecialType.System_Double ||
-                    valueType == SpecialType.System_String;
+                return valueType == SpecialType.System_Int32
+                    || valueType == SpecialType.System_Double
+                    || valueType == SpecialType.System_String;
             }
-            else if (targetType == SpecialType.System_DateTime)
+
+            if (targetType == SpecialType.System_DateTime)
             {
                 return valueType == SpecialType.System_String;
             }
 
             return false;
+        }
+
+        private static bool IsNumericTarget(SpecialType targetType)
+        {
+            return targetType == SpecialType.System_Int16
+                || targetType == SpecialType.System_Byte
+                || targetType == SpecialType.System_SByte
+                || targetType == SpecialType.System_Int64
+                || targetType == SpecialType.System_Double;
         }
     }
 }

@@ -2,6 +2,7 @@
 
 // Derived from NUnit.Analyzers 4.16.0, src/nunit.analyzers/Operations/ConstraintExpressionPartExtensions.cs, Copyright (c) NUnit, licensed under MIT. Modified by Anointed Automation: adapted to repository style.
 
+using System;
 using System.Linq;
 using AnointedAutomation.Analyzers.NUnit.Constants;
 
@@ -11,12 +12,12 @@ namespace AnointedAutomation.Analyzers.NUnit.Operations
     {
         public static bool HasCustomComparer(this ConstraintExpressionPart constraintPartExpression)
         {
-            return constraintPartExpression.GetSuffixesNames().Any(s => s is NUnitFrameworkConstants.NameOfEqualConstraintUsing);
+            return constraintPartExpression.GetSuffixesNames().Any(s => string.Equals(s, NUnitFrameworkConstants.NameOfEqualConstraintUsing, StringComparison.Ordinal));
         }
 
         public static bool? IsTrueOrFalse(this ConstraintExpressionPart constraintExpressionPart)
         {
-            int notCount = constraintExpressionPart.GetPrefixesNames().Count(name => name is NUnitFrameworkConstants.NameOfIsNot);
+            int notCount = constraintExpressionPart.GetPrefixesNames().Count(name => string.Equals(name, NUnitFrameworkConstants.NameOfIsNot, StringComparison.Ordinal));
             bool not = notCount % 2 == 1;
 
             return constraintExpressionPart.GetConstraintName() switch

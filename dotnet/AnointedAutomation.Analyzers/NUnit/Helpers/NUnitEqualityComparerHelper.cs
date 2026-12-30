@@ -1,16 +1,14 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-// Derived from NUnit.Analyzers 4.16.0, src/nunit.analyzers/Helpers/NUnitEqualityComparerHelper.cs, Copyright (c) NUnit, licensed under MIT. Modified by Anointed Automation: adapted to repository style.
+// Derived from nunit.analyzers 4.16.0, src/nunit.analyzers/Helpers/NUnitEqualityComparerHelper.cs, Copyright (c) NUnit, licensed under MIT. Modified by Anointed Automation: adapted to repository style.
 
 using System;
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using AnointedAutomation.Analyzers.NUnit.Extensions;
 
-namespace AnointedAutomation.Analyzers.NUnit.Helpers
+namespace AnointedAutomation.Analyzers.NUnit
 {
     internal static class NUnitEqualityComparerHelper
     {
@@ -20,30 +18,27 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
             Compilation compilation,
             ImmutableHashSet<(ITypeSymbol, ITypeSymbol)>? checkedTypes = null)
         {
-            if (actualType == null
-                || actualType.TypeKind == TypeKind.Error
-                || expectedType == null
-                || expectedType.TypeKind == TypeKind.Error)
+            if (AreTypesNullOrError(actualType, expectedType))
             {
                 return true;
             }
 
-            actualType = UnwrapNullable(actualType);
-            expectedType = UnwrapNullable(expectedType);
+            ITypeSymbol actual = actualType!;
+            ITypeSymbol expected = expectedType!;
 
-            if (actualType == null || expectedType == null)
+            if (actual.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
             {
-                return true;
+                actual = ((INamedTypeSymbol)actual).TypeArguments[0];
             }
 
-            Conversion conversion = compilation.ClassifyConversion(actualType, expectedType);
-
-            if (IsDirectConversion(conversion))
+            if (expected.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
             {
-                return true;
+                expected = ((INamedTypeSymbol)expected).TypeArguments[0];
             }
 
-            if (conversion.IsNumeric)
+            Conversion conversion = compilation.ClassifyConversion(actual, expected);
+
+            if (IsDirectlyAssignable(conversion))
             {
                 return true;
             }
@@ -53,45 +48,121 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
                 checkedTypes = ImmutableHashSet<(ITypeSymbol, ITypeSymbol)>.Empty;
             }
 
-            if (checkedTypes.Contains((actualType, expectedType)))
+            if (checkedTypes.Contains((actual, expected)))
             {
                 return false;
             }
 
-            checkedTypes = checkedTypes.Add((actualType, expectedType));
+            checkedTypes = checkedTypes.Add((actual, expected));
 
-            string actualFullName = actualType.GetFullMetadataName();
-            string expectedFullName = expectedType.GetFullMetadataName();
+            string actualFullName = actual.GetFullMetadataName();
+            string expectedFullName = expected.GetFullMetadataName();
 
-            if (actualType is INamedTypeSymbol namedActualType
-                && expectedType is INamedTypeSymbol namedExpectedType)
+            bool? remaining = TryHandleRemainingTypes(actual, expected, actualFullName, expectedFullName, compilation, checkedTypes);
+            if (remaining.HasValue)
             {
-                if (AreEqualTuples(namedActualType, namedExpectedType, compilation, checkedTypes))
-                {
-                    return true;
-                }
-
-                if (AreEqualTuplesV2(namedActualType, namedExpectedType, compilation, checkedTypes))
-                {
-                    return true;
-                }
-
-                if (AreEqualDictionaries(namedActualType, actualFullName, namedExpectedType, expectedFullName, compilation, checkedTypes))
-                {
-                    return true;
-                }
-
-                if (AreEqualKeyValuePairs(namedActualType, actualFullName, namedExpectedType, expectedFullName, compilation, checkedTypes))
-                {
-                    return true;
-                }
-
-                if (IsUri(actualFullName) && expectedType.SpecialType == SpecialType.System_String)
-                {
-                    return true;
-                }
+                return remaining.Value;
             }
 
+            return false;
+        }
+
+        private static bool AreTypesNullOrError(ITypeSymbol? actualType, ITypeSymbol? expectedType)
+        {
+            return actualType == null
+                || actualType.TypeKind == TypeKind.Error
+                || expectedType == null
+                || expectedType.TypeKind == TypeKind.Error;
+        }
+
+        private static bool IsDirectlyAssignable(Conversion conversion)
+        {
+            return conversion.IsIdentity || conversion.IsReference || conversion.IsBoxing || conversion.IsUnboxing || conversion.IsNumeric;
+        }
+
+        private static bool? TryHandleNamedTypes(
+            INamedTypeSymbol namedActualType,
+            INamedTypeSymbol namedExpectedType,
+            string actualFullName,
+            string expectedFullName,
+            Compilation compilation,
+            ImmutableHashSet<(ITypeSymbol, ITypeSymbol)>? checkedTypes)
+        {
+            if (IsTuple(actualFullName) && IsTuple(expectedFullName))
+            {
+                return namedActualType.TypeArguments.Length == namedExpectedType.TypeArguments.Length
+                    && Enumerable.Range(0, namedActualType.TypeArguments.Length).All(i =>
+                        CanBeEqual(namedActualType.TypeArguments[i], namedExpectedType.TypeArguments[i],
+                            compilation, checkedTypes));
+            }
+
+            if (namedActualType.IsTupleType && namedExpectedType.IsTupleType)
+            {
+                return namedActualType.TupleElements.Length == namedExpectedType.TupleElements.Length
+                    && Enumerable.Range(0, namedActualType.TupleElements.Length).All(i =>
+                        CanBeEqual(namedActualType.TupleElements[i].Type, namedExpectedType.TupleElements[i].Type,
+                            compilation, checkedTypes));
+            }
+
+            bool? dictionaryResult = TryHandleDictionary(namedActualType, namedExpectedType, actualFullName, expectedFullName, compilation, checkedTypes);
+            if (dictionaryResult.HasValue)
+            {
+                return dictionaryResult.Value;
+            }
+
+            bool? keyValuePairResult = TryHandleKeyValuePair(namedActualType, namedExpectedType, actualFullName, expectedFullName, compilation, checkedTypes);
+            if (keyValuePairResult.HasValue)
+            {
+                return keyValuePairResult.Value;
+            }
+
+            if (IsUriStringTarget(actualFullName, namedExpectedType))
+            {
+                return true;
+            }
+
+            return null;
+        }
+
+        private static bool IsUriStringTarget(string actualFullName, INamedTypeSymbol namedExpectedType)
+        {
+            return IsUri(actualFullName) && namedExpectedType.SpecialType == SpecialType.System_String;
+        }
+
+        private static bool? TryHandleDictionary(INamedTypeSymbol namedActualType, INamedTypeSymbol namedExpectedType, string actualFullName, string expectedFullName, Compilation compilation, ImmutableHashSet<(ITypeSymbol, ITypeSymbol)>? checkedTypes)
+        {
+            ITypeSymbol? actualKeyType = null;
+            ITypeSymbol? actualValueType = null;
+            ITypeSymbol? expectedKeyType = null;
+            ITypeSymbol? expectedValueType = null;
+            bool actualIsDictionary = IsDictionary(namedActualType, actualFullName, out actualKeyType, out actualValueType);
+            bool expectedIsDictionary = IsDictionary(namedExpectedType, expectedFullName, out expectedKeyType, out expectedValueType);
+
+            if (actualIsDictionary && expectedIsDictionary && actualKeyType != null && expectedKeyType != null)
+            {
+                Conversion keysConversion = compilation.ClassifyConversion(actualKeyType, expectedKeyType);
+                bool keysMatching = keysConversion.IsIdentity || keysConversion.IsReference;
+
+                return keysMatching && CanBeEqual(actualValueType, expectedValueType, compilation, checkedTypes);
+            }
+
+            return null;
+        }
+
+        private static bool? TryHandleKeyValuePair(INamedTypeSymbol namedActualType, INamedTypeSymbol namedExpectedType, string actualFullName, string expectedFullName, Compilation compilation, ImmutableHashSet<(ITypeSymbol, ITypeSymbol)>? checkedTypes)
+        {
+            if (IsKeyValuePair(namedActualType, actualFullName, out ITypeSymbol? actualKeyType2, out ITypeSymbol? actualValueType2)
+                && IsKeyValuePair(namedExpectedType, expectedFullName, out ITypeSymbol? expectedKeyType2, out ITypeSymbol? expectedValueType2))
+            {
+                return CanBeEqual(actualKeyType2, expectedKeyType2, compilation, checkedTypes)
+                    && CanBeEqual(actualValueType2, expectedValueType2, compilation, checkedTypes);
+            }
+
+            return null;
+        }
+
+        private static bool? TryHandleEnumerable(ITypeSymbol actualType, ITypeSymbol expectedType, Compilation compilation, ImmutableHashSet<(ITypeSymbol, ITypeSymbol)>? checkedTypes)
+        {
             if (actualType.IsIEnumerable(out ITypeSymbol? actualElementType) && expectedType.IsIEnumerable(out ITypeSymbol? expectedElementType))
             {
                 if (actualElementType == null || expectedElementType == null)
@@ -105,102 +176,47 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
                 }
             }
 
-            if (IsStream(actualType, actualFullName) && IsStream(expectedType, expectedFullName))
+            return null;
+        }
+
+        private static bool AreStreams(ITypeSymbol actualType, ITypeSymbol expectedType, string actualFullName, string expectedFullName)
+        {
+            return IsStream(actualType, actualFullName) && IsStream(expectedType, expectedFullName);
+        }
+
+        private static bool AreEquatable(ITypeSymbol actualType, ITypeSymbol expectedType)
+        {
+            return IsIEquatable(actualType, expectedType) || IsIEquatable(expectedType, actualType);
+        }
+
+        private static bool? TryHandleRemainingTypes(ITypeSymbol actualType, ITypeSymbol expectedType, string actualFullName, string expectedFullName, Compilation compilation, ImmutableHashSet<(ITypeSymbol, ITypeSymbol)>? checkedTypes)
+        {
+            if (actualType is INamedTypeSymbol namedActualType && expectedType is INamedTypeSymbol namedExpectedType)
+            {
+                bool? namedResult = TryHandleNamedTypes(namedActualType, namedExpectedType, actualFullName, expectedFullName, compilation, checkedTypes);
+                if (namedResult.HasValue)
+                {
+                    return namedResult.Value;
+                }
+            }
+
+            bool? enumResult = TryHandleEnumerable(actualType, expectedType, compilation, checkedTypes);
+            if (enumResult.HasValue)
+            {
+                return enumResult.Value;
+            }
+
+            if (AreStreams(actualType, expectedType, actualFullName, expectedFullName))
             {
                 return true;
             }
 
-            if (IsIEquatable(actualType, expectedType) || IsIEquatable(expectedType, actualType))
+            if (AreEquatable(actualType, expectedType))
             {
                 return true;
             }
 
-            return false;
-        }
-
-        private static ITypeSymbol? UnwrapNullable(ITypeSymbol? typeSymbol)
-        {
-            if (typeSymbol != null && typeSymbol.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
-            {
-                return ((INamedTypeSymbol)typeSymbol).TypeArguments[0];
-            }
-
-            return typeSymbol;
-        }
-
-        private static bool IsDirectConversion(Conversion conversion)
-        {
-            return conversion.IsIdentity || conversion.IsReference || conversion.IsBoxing || conversion.IsUnboxing;
-        }
-
-        private static bool AreEqualTuples(
-            INamedTypeSymbol namedActualType,
-            INamedTypeSymbol namedExpectedType,
-            Compilation compilation,
-            ImmutableHashSet<(ITypeSymbol, ITypeSymbol)> checkedTypes)
-        {
-            if (!IsTuple(namedActualType.GetFullMetadataName()) || !IsTuple(namedExpectedType.GetFullMetadataName()))
-            {
-                return false;
-            }
-
-            return namedActualType.TypeArguments.Length == namedExpectedType.TypeArguments.Length
-                && Enumerable.Range(0, namedActualType.TypeArguments.Length).All(i =>
-                    CanBeEqual(namedActualType.TypeArguments[i], namedExpectedType.TypeArguments[i], compilation, checkedTypes));
-        }
-
-        private static bool AreEqualTuplesV2(
-            INamedTypeSymbol namedActualType,
-            INamedTypeSymbol namedExpectedType,
-            Compilation compilation,
-            ImmutableHashSet<(ITypeSymbol, ITypeSymbol)> checkedTypes)
-        {
-            if (!namedActualType.IsTupleType || !namedExpectedType.IsTupleType)
-            {
-                return false;
-            }
-
-            return namedActualType.TupleElements.Length == namedExpectedType.TupleElements.Length
-                && Enumerable.Range(0, namedActualType.TupleElements.Length).All(i =>
-                    CanBeEqual(namedActualType.TupleElements[i].Type, namedExpectedType.TupleElements[i].Type, compilation, checkedTypes));
-        }
-
-        private static bool AreEqualDictionaries(
-            INamedTypeSymbol namedActualType,
-            string actualFullName,
-            INamedTypeSymbol namedExpectedType,
-            string expectedFullName,
-            Compilation compilation,
-            ImmutableHashSet<(ITypeSymbol, ITypeSymbol)> checkedTypes)
-        {
-            if (!IsDictionary(namedActualType, actualFullName, out ITypeSymbol? actualKeyType, out ITypeSymbol? actualValueType)
-                || !IsDictionary(namedExpectedType, expectedFullName, out ITypeSymbol? expectedKeyType, out ITypeSymbol? expectedValueType))
-            {
-                return false;
-            }
-
-            Conversion keysConversion = compilation.ClassifyConversion(actualKeyType, expectedKeyType);
-            bool keysMatching = keysConversion.IsIdentity || keysConversion.IsReference;
-
-            return keysMatching && CanBeEqual(actualValueType, expectedValueType, compilation, checkedTypes);
-        }
-
-        private static bool AreEqualKeyValuePairs(
-            INamedTypeSymbol namedActualType,
-            string actualFullName,
-            INamedTypeSymbol namedExpectedType,
-            string expectedFullName,
-            Compilation compilation,
-            ImmutableHashSet<(ITypeSymbol, ITypeSymbol)> checkedTypes)
-        {
-            if (!IsKeyValuePair(namedActualType, actualFullName, out ITypeSymbol? actualKeyType, out ITypeSymbol? actualValueType)
-                || !IsKeyValuePair(namedExpectedType, expectedFullName, out ITypeSymbol? expectedKeyType, out ITypeSymbol? expectedValueType))
-            {
-                return false;
-            }
-
-            return CanBeEqual(actualKeyType, expectedKeyType, compilation, checkedTypes)
-                && CanBeEqual(actualValueType, expectedValueType, compilation, checkedTypes);
+            return null;
         }
 
         private static bool IsStream(ITypeSymbol typeSymbol, string fullName)
@@ -212,7 +228,7 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
         }
 
         private static bool IsKeyValuePair(INamedTypeSymbol typeSymbol, string fullSymbolName,
-            [NotNullWhen(true)] out ITypeSymbol? keyType, [NotNullWhen(true)] out ITypeSymbol? valueType)
+            out ITypeSymbol? keyType, out ITypeSymbol? valueType)
         {
             const string keyValuePairFullName = "System.Collections.Generic.KeyValuePair`2";
 
@@ -230,7 +246,7 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
         }
 
         private static bool IsDictionary(INamedTypeSymbol typeSymbol, string fullSymbolName,
-            [NotNullWhen(true)] out ITypeSymbol? keyType, [NotNullWhen(true)] out ITypeSymbol? valueType)
+            out ITypeSymbol? keyType, out ITypeSymbol? valueType)
         {
             const string dictionaryFullName = "System.Collections.Generic.Dictionary`2";
 
@@ -254,7 +270,7 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
 
         private static bool IsUri(string fullName)
         {
-            return string.Equals(fullName, "System.Uri", StringComparison.Ordinal);
+            return fullName.Equals("System.Uri", StringComparison.Ordinal);
         }
 
         private static bool IsIEquatable(ITypeSymbol typeSymbol, ITypeSymbol equatableTypeArguments)

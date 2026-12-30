@@ -10,6 +10,8 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 using AnointedAutomation.Analyzers.NUnit.Constants;
 
+using NUnitPropertyKeys = AnointedAutomation.Analyzers.NUnit.Constants.AnalyzerPropertyKeys;
+
 namespace AnointedAutomation.Analyzers.NUnit.Helpers
 {
     internal static class DiagnosticsHelper
@@ -25,9 +27,9 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
             bool isEmptyCandidate = IsEmptyCandidate(arguments[0]);
             return new Dictionary<string, string?>
             {
-                [AnalyzerPropertyKeys.ModelName] = methodName,
-                [AnalyzerPropertyKeys.ArgsIsArray] = argsIsArray ? "ArgsIsArray" : string.Empty,
-                [AnalyzerPropertyKeys.IsEmptyCandidate] = isEmptyCandidate ? "IsEmpty" : string.Empty
+                [NUnitPropertyKeys.ModelName] = methodName,
+                [NUnitPropertyKeys.ArgsIsArray] = argsIsArray ? "ArgsIsArray" : string.Empty,
+                [NUnitPropertyKeys.IsEmptyCandidate] = isEmptyCandidate ? "IsEmpty" : string.Empty
             }.ToImmutableDictionary();
         }
 
@@ -38,6 +40,11 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
             if (operation is IConversionOperation conversionOperation)
             {
                 operation = conversionOperation.Operand;
+            }
+
+            if (operation == null)
+            {
+                return false;
             }
 
             if (IsEmptyLiteral(operation))
@@ -51,6 +58,11 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
                 return false;
             }
 
+            return IsEmptyType(operation, symbol);
+        }
+
+        private static bool IsEmptyType(IOperation operation, ISymbol symbol)
+        {
             ITypeSymbol? type = operation.Type;
             if (type == null || !string.Equals(symbol.Name, "Empty", StringComparison.Ordinal))
             {
@@ -62,27 +74,26 @@ namespace AnointedAutomation.Analyzers.NUnit.Helpers
                 return true;
             }
 
-            SpecialType specialType = type.SpecialType;
-            if (specialType == SpecialType.System_String
-                || specialType == SpecialType.System_Collections_IEnumerable
+            if (type.SpecialType == SpecialType.System_String
+                || type.SpecialType == SpecialType.System_Collections_IEnumerable
                 || type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)
             {
                 return true;
             }
 
+            if (IsGuidOrDirectoryInfo(type))
+            {
+                return true;
+            }
+
+            return type is INamedTypeSymbol namedType && namedType.MemberNames.Contains("Count");
+        }
+
+        private static bool IsGuidOrDirectoryInfo(ITypeSymbol type)
+        {
             string? typeString = type.ToString();
-            if (string.Equals(typeString, "System.Guid", StringComparison.Ordinal)
-                || string.Equals(typeString, "System.IO.DirectoryInfo", StringComparison.Ordinal))
-            {
-                return true;
-            }
-
-            if (type is INamedTypeSymbol namedType && namedType.MemberNames.Contains("Count"))
-            {
-                return true;
-            }
-
-            return false;
+            return string.Equals(typeString, "System.Guid", StringComparison.Ordinal)
+                || string.Equals(typeString, "System.IO.DirectoryInfo", StringComparison.Ordinal);
         }
 
         private static bool IsEmptyLiteral(IOperation? operation)

@@ -52,6 +52,7 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="THIRD_PARTY_NOTICES.md" Pack="true" PackagePath="/" />
     <!-- The props file is already a None item through the SDK's default globbing, so it is packed with Update. The
          package path names the file, not just the folder: a folder path would keep the project's own build/ folder
          in front and produce build/build/AnointedAutomation.Analyzers.props. -->

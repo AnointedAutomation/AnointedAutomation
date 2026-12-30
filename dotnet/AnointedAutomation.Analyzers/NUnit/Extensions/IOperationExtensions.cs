@@ -17,7 +17,7 @@ namespace AnointedAutomation.Analyzers.NUnit.Extensions
             return @this switch
             {
                 IMemberReferenceOperation memberReference => memberReference.Member.Name,
-                IInvocationOperation invocation => invocation.TargetMethod?.Name,
+                IInvocationOperation invocation when invocation.TargetMethod is { } targetMethod => targetMethod.Name,
                 _ => null
             };
         }
@@ -48,7 +48,14 @@ namespace AnointedAutomation.Analyzers.NUnit.Extensions
 
         public static IOperation? GetArgumentOperation(this IInvocationOperation @this, string parameterName)
         {
-            IOperation? argument = @this.Arguments.FirstOrDefault(a => a.Parameter != null && string.Equals(a.Parameter.Name, parameterName, StringComparison.Ordinal))?.Value;
+            IArgumentOperation? argumentOperation = @this.Arguments.FirstOrDefault(
+                argument => argument.Parameter != null && string.Equals(argument.Parameter.Name, parameterName, StringComparison.Ordinal));
+            if (argumentOperation == null)
+            {
+                return null;
+            }
+
+            IOperation? argument = argumentOperation.Value;
 
             if (argument is IConversionOperation { IsImplicit: true, Conversion: { IsUserDefined: false } } conversionOperation)
             {

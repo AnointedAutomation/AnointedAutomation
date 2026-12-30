@@ -104,12 +104,10 @@ namespace AnointedAutomation.Analyzers.NUnit.Operations
                 {
                     return true;
                 }
-                else if (string.Equals(name, NUnitFrameworkConstants.NameOfConstraintExpressionWith, StringComparison.Ordinal))
+                else if (string.Equals(name, NUnitFrameworkConstants.NameOfConstraintExpressionWith, StringComparison.Ordinal)
+                    && string.Equals(propertyReference.Property.ContainingType.Name, NUnitFrameworkConstants.NameOfConstraint, StringComparison.Ordinal))
                 {
-                    if (string.Equals(propertyReference.Property.ContainingType.Name, NUnitFrameworkConstants.NameOfConstraint, StringComparison.Ordinal))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
 
