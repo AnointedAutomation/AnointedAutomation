@@ -83,5 +83,11 @@ namespace AnointedAutomation.Analyzers
         /// The id reserved for the seventh rule.
         /// </summary>
         public const string Rule7 = "AA0007";
+
+        /// <summary>Report a method with a block body identical to an earlier method of the same type (replaces S4144).</summary>
+        public const string Rule23 = "AA0023";
+
+        /// <summary>Report an identical branch in an if chain, switch section, switch expression arm or conditional (replaces S1871).</summary>
+        public const string Rule24 = "AA0024";
     }
 }

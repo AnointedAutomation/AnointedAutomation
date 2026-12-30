@@ -22,3 +22,5 @@ AA0016  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
 AA0017  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
 AA0018  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
 AA0019  | AnointedAutomation.Rules | Error | ParameterCountAnalyzer
+AA0023  | AnointedAutomation.Rules | Error | IdenticalMethodBodyAnalyzer
+AA0024  | AnointedAutomation.Rules | Error | IdenticalBranchAnalyzer
