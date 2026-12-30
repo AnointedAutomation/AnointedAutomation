@@ -35,6 +35,98 @@ dotnet add package AnointedAutomation.Ownership
 
 `Owner<T>.Adopt(existing, release)` takes caller-asserted ownership of an object that already exists and sets `IsAdopted = true`. Adoption cannot see aliases that existed before the call. The caller must give up every earlier reference to the object; if another reference still uses or releases it, the contract is broken.
 
+## Leases
+
+`Owner<T>.BorrowRead(project)` opens a shared read lease and `Owner<T>.BorrowWrite()` opens one exclusive write lease. Any number of read leases may overlap while no write lease is open. One write lease may be open while no read lease is open. Move and release are refused with the cell result while any lease is live: `SharedLeaseActive` or `ExclusiveLeaseActive`. A lease is a small class, so each lease allocates once. A lease lives until `Dispose()`, not until its last use.
+
+`ReadLease<TView>` and `WriteLease<T>` return `Value` only while the lease is open and the owner is live. `Value` after the lease ended throws `OwnershipViolationException(LeaseReleased)`. `Value` after the owner was moved or released throws `StaleLease`. A second `Dispose()` throws `LeaseReleased`. Every `Value` read checks the lease generation against the owner's `OwnershipCell`.
+
+## Read projections
+
+`BorrowRead<TView>(Func<T, TView> project)` runs the projection once, under the shared lease, and stores the view in `ReadLease<TView>`. The projection shape is checked before the lease is taken. `TView` must be one of:
+
+- an unmanaged value type (`RuntimeHelpers.IsReferenceOrContainsReferences<TView>()` is false), such as an `int` or a struct with no reference fields;
+- `string`;
+- a class or struct marked with `[ImmutableView]`.
+
+Any other `TView` throws `OwnershipViolationException` with `Result = OwnershipResult.WrongMode` and a message that names the type. No lease is taken, so a later `BorrowWrite()` succeeds. The result is cached per closed generic in `ProjectionShape<TView>`.
+
+`[ImmutableView]` is a promise by the author that the view does not expose mutation. It is not a deep freeze. Aliases created before the projection, and reference fields inside a view, are not frozen. If the payload is mutated through another reference while a read lease is open, the view can observe the change.
+
+## Example
+
+The compiled example lives in [`examples/dotnet/OwnershipExample`](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/examples/dotnet/OwnershipExample) and is part of `dotnet/AnointedAutomation.sln`. Its `Program.cs` creates an owner, takes two overlapping read leases, a write lease, moves the owner and releases it:
+
+```csharp
+using System;
+using AnointedAutomation.Ownership;
+
+namespace OwnershipExample
+{
+    internal static class Program
+    {
+        private static int Main()
+        {
+            int releases = 0;
+            Owner<Payload> owner = Owner<Payload>.Create(() => new Payload("demo", 42), value => releases++);
+            Console.WriteLine("Created owner. IsLive=" + owner.IsLive);
+
+            using (ReadLease<PayloadView> first = owner.BorrowRead(value => new PayloadView(value.Name)))
+            {
+                using (ReadLease<PayloadView> second = owner.BorrowRead(value => new PayloadView(value.Name)))
+                {
+                    Console.WriteLine("Two read leases: " + first.Value.Name + ", " + second.Value.Name);
+                }
+            }
+
+            using (ReadLease<int> count = owner.BorrowRead(value => value.Count))
+            {
+                Console.WriteLine("Read projection count=" + count.Value);
+            }
+
+            using (WriteLease<Payload> write = owner.BorrowWrite())
+            {
+                Console.WriteLine("Write lease holds " + write.Value.Name);
+            }
+
+            Owner<Payload> moved = owner.Move();
+            Console.WriteLine("Moved owner. Old IsLive=" + owner.IsLive + ", new IsLive=" + moved.IsLive);
+
+            moved.Dispose();
+            Console.WriteLine("Released owner. Releases=" + releases);
+
+            return 0;
+        }
+    }
+
+    [ImmutableView]
+    public sealed class PayloadView
+    {
+        public PayloadView(string name)
+        {
+            Name = name;
+        }
+
+        public string Name { get; }
+    }
+
+    public sealed class Payload
+    {
+        public Payload(string name, int count)
+        {
+            Count = count;
+            Name = name;
+        }
+
+        public int Count { get; }
+
+        public string Name { get; }
+    }
+}
+```
+
+Run it with `dotnet run --project examples/dotnet/OwnershipExample/OwnershipExample.csproj`. It exits with code 0 and prints each step.
+
 ## Attributes
 
 All ownership attributes live in this package, once, so analyzers bind to stable names. Every attribute is `sealed` and has `Inherited = false`.
@@ -60,6 +152,8 @@ State is `Live`, `Moved` or `Released`. `Move` and `Release` are allowed only wh
 ## Unsupported cases
 
 - Struct copies of `OwnershipCell` cannot be invalidated at run time. The type carries `[Linear]`; the `AA1015` analyzer check is planned in a split issue. The hosted `Owner<T>` is a class, which is why its copies share one cell.
-- Adoption cannot detect aliases that existed before `Adopt`.
-- `ImmutableViewAttribute` and readonly references do not make a payload deeply immutable.
+- Preexisting aliases: `Adopt` cannot see references that existed before the call, and a read projection cannot freeze aliases or reference fields that already exist. The caller must give up earlier references for the documented ownership patterns.
+- Reflection: reflection, serializers and unsafe memory accesses can read or write the payload without a lease. The package does not block or detect them.
+- Unsafe code: `unsafe` pointers and unmanaged memory can bypass every check. The checked contracts cover safe, documented .NET code only.
+- Shallow immutability: `[ImmutableView]` marks a view as authored to be immutable. It does not deep-freeze the view or its reference fields, and it is not a proof of memory safety.
 - The freestanding path relies on the caller for cleanup; it does not use the garbage collector.
