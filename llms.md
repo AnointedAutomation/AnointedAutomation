@@ -1596,10 +1596,25 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 - Key types: `Owner`, `OwnershipCell`, `OwnershipResult`, `OwnershipViolationException`, `LinearAttribute`, `TransfersOwnershipAttribute`, `ReturnsOwnershipAttribute`, `OwnedFieldAttribute`, `ImmutableViewAttribute`, `ThreadShareableAttribute`, `ConcurrentInvocationAttribute`
 - Notes: `Owner<T>.Create(factory, release)` takes exclusive ownership of a new payload and `Owner<T>.Adopt(existing, release)` takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership/README.md)
-- Target: net10.0.
+- Target: netstandard2.0.
 
 ```bash
 dotnet add package AnointedAutomation.Ownership
+```
+
+### AnointedAutomation.Ownership.Analyzers 1.0.0
+
+Roslyn analyzers for ownership. The package declares AA1004 (use after release), AA1005 (double release) and AA1008 (abandoned owner at exit).
+
+- Depends on: NuGet `Microsoft.CodeAnalysis.CSharp`, `Microsoft.CodeAnalysis.Analyzers` (private); AnointedAutomation none
+- Namespaces: `AnointedAutomation.Ownership.Analyzers`, `AnointedAutomation.Ownership.Analyzers.Flow`, `AnointedAutomation.Ownership.Analyzers.Rules`
+- Key types: `OwnershipAnalyzer`, `OwnershipDiagnosticIds`
+- Notes: A development dependency (`DevelopmentDependency` true, `IncludeBuildOutput` false): the assemblies ship in `analyzers/dotnet/cs`, so the package has no `lib/` folder. netstandard2.0 is deliberate because analyzers load into compilers on older runtimes. `AnalyzerReleases.Unshipped.md` lists AA1004, AA1005 and AA1008 as Warning rules in the `AnointedAutomation.Ownership` category.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers
+- Target: netstandard2.0.
+
+```bash
+dotnet add package AnointedAutomation.Ownership.Analyzers
 ```
 
 ## JavaScript packages

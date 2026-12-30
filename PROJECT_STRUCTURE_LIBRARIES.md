@@ -1007,6 +1007,13 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Ownership.Analyzers v1.0.0 (`dotnet/AnointedAutomation.Ownership.Analyzers/`)
+Roslyn analyzers for ownership: AA1004 use after release, AA1005 double release and AA1008 abandoned owner at exit.
+
+- Key types: `OwnershipAnalyzer`, `OwnershipDiagnosticIds`
+- Notes: A development dependency (`DevelopmentDependency` true, `IncludeBuildOutput` false): the assemblies ship in `analyzers/dotnet/cs`, so the package has no `lib/` folder. netstandard2.0 is deliberate because analyzers load into compilers on older runtimes. `AnalyzerReleases.Unshipped.md` lists AA1004, AA1005 and AA1008 as Warning rules in the `AnointedAutomation.Ownership` category.
+- Docs: `docs/AA1004.md`, `docs/AA1005.md`, `docs/AA1008.md`.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
