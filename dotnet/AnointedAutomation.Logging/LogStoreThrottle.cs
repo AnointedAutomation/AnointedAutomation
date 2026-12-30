@@ -202,7 +202,10 @@ namespace AnointedAutomation.Logging
             foreach (string key in finished.Where(key => _states.TryGetValue(key, out State? current) && current.Retired))
             {
                 // Remove only the retired instance: a fresh State added for the key meanwhile stays.
-                _states.TryGetValue(key, out State? current);
+                if (!_states.TryGetValue(key, out State? current) || current == null)
+                {
+                    continue;
+                }
                 // ICollection.Remove(pair) removes only when the value is still this instance, atomically (TryRemove(pair) is .NET 5+ only).
                 ((ICollection<KeyValuePair<string, State>>)_states).Remove(new KeyValuePair<string, State>(key, current));
             }
