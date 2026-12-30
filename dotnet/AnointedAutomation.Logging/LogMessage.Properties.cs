@@ -231,23 +231,23 @@ namespace AnointedAutomation.Logging
         {
             switch (value)
             {
-                case int number:
-                    writer.WriteNumberValue(number);
+                case int i:
+                    writer.WriteNumberValue(i);
                     return true;
-                case long number:
-                    writer.WriteNumberValue(number);
+                case long ln:
+                    writer.WriteNumberValue(ln);
                     return true;
-                case short number:
-                    writer.WriteNumberValue(number);
+                case short s:
+                    writer.WriteNumberValue(s);
                     return true;
-                case byte number:
-                    writer.WriteNumberValue(number);
+                case byte b:
+                    writer.WriteNumberValue(b);
                     return true;
-                case uint number:
-                    writer.WriteNumberValue(number);
+                case uint u:
+                    writer.WriteNumberValue(u);
                     return true;
-                case ulong number:
-                    writer.WriteNumberValue(number);
+                case ulong ul:
+                    writer.WriteNumberValue(ul);
                     return true;
                 default:
                     return false;
@@ -261,11 +261,11 @@ namespace AnointedAutomation.Logging
                 case decimal number:
                     writer.WriteNumberValue(number);
                     break;
-                case double number when !double.IsNaN(number) && !double.IsInfinity(number):
-                    writer.WriteNumberValue(number);
+                case double f when !double.IsNaN(f) && !double.IsInfinity(f):
+                    writer.WriteNumberValue(f);
                     break;
-                case float number when !float.IsNaN(number) && !float.IsInfinity(number):
-                    writer.WriteNumberValue(number);
+                case float g when !float.IsNaN(g) && !float.IsInfinity(g):
+                    writer.WriteNumberValue(g);
                     break;
                 default:
                     writer.WriteStringValue(SafeText(value));
@@ -292,8 +292,8 @@ namespace AnointedAutomation.Logging
                 case DateTime date:
                     writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
                     break;
-                case DateTimeOffset date:
-                    writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
+                case DateTimeOffset dto:
+                    writer.WriteStringValue(dto.ToString("O", CultureInfo.InvariantCulture));
                     break;
                 default:
                     if (!TryWriteInteger(writer, value))

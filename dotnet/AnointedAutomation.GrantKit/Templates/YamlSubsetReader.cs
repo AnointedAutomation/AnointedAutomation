@@ -346,17 +346,13 @@ namespace AnointedAutomation.GrantKit.Templates
                 {
                     break;
                 }
-                if (blank)
+                if (blank || line.Text.Length <= contentIndent)
                 {
                     parts.Add(string.Empty);
-                }
-                else if (line.Text.Length > contentIndent)
-                {
-                    parts.Add(line.Text.Substring(contentIndent));
                 }
                 else
                 {
-                    parts.Add(string.Empty);
+                    parts.Add(line.Text.Substring(contentIndent));
                 }
                 cursor++;
             }
