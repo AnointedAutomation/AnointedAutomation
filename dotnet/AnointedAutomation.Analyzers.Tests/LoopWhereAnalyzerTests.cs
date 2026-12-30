@@ -190,5 +190,106 @@ class C
 
             await AnalyzerTest.VerifyAnalyzerAsync<LoopWhereAnalyzer>(source, assemblyName: "MyProject.Tests");
         }
+
+        /// <summary>
+        /// Proves an if whose condition declares a variable with out is not reported.
+        /// </summary>
+        [Fact]
+        public async Task OutDeclarationInCondition_NoReport()
+        {
+            string source = @"using System.Collections.Generic;
+
+class C
+{
+    void M(IEnumerable<string> values)
+    {
+        foreach (string value in values)
+        {
+            if (int.TryParse(value, out int number) && number > 0)
+            {
+                System.Console.WriteLine(number);
+            }
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<LoopWhereAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves an if whose condition declares a variable with a pattern is not reported.
+        /// </summary>
+        [Fact]
+        public async Task PatternDeclarationInCondition_NoReport()
+        {
+            string source = @"using System.Collections.Generic;
+
+class C
+{
+    void M(IEnumerable<object> values)
+    {
+        foreach (object value in values)
+        {
+            if (value is int number && number > 0)
+            {
+                System.Console.WriteLine(number);
+            }
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<LoopWhereAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves an if whose condition uses an in parameter is not reported.
+        /// </summary>
+        [Fact]
+        public async Task InParameterInCondition_NoReport()
+        {
+            string source = @"using System.Collections.Generic;
+
+class C
+{
+    void M(IEnumerable<int> values, in int threshold)
+    {
+        foreach (int value in values)
+        {
+            if (value > threshold)
+            {
+                System.Console.WriteLine(value);
+            }
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<LoopWhereAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves an if whose condition uses a ref struct is not reported.
+        /// </summary>
+        [Fact]
+        public async Task RefStructInCondition_NoReport()
+        {
+            string source = @"using System;
+using System.Collections.Generic;
+
+class C
+{
+    void M(IEnumerable<int> values, ReadOnlySpan<int> allowed)
+    {
+        foreach (int value in values)
+        {
+            if (allowed.Contains(value))
+            {
+                System.Console.WriteLine(value);
+            }
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<LoopWhereAnalyzer>(source);
+        }
     }
 }

@@ -76,6 +76,16 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
+            if (ConditionDeclaresVariable(ifStatement.Condition))
+            {
+                return;
+            }
+
+            if (ConditionUsesUncapturableValue(ifStatement.Condition, context.SemanticModel, context.CancellationToken))
+            {
+                return;
+            }
+
             if (!IsFilterableEnumerable(forEach.Expression, context.SemanticModel, context.CancellationToken))
             {
                 return;
@@ -161,6 +171,36 @@ namespace AnointedAutomation.Analyzers
             }
 
             return found;
+        }
+
+        private static bool ConditionDeclaresVariable(ExpressionSyntax condition)
+        {
+            return condition.DescendantNodesAndSelf().Any(node => node is DeclarationExpressionSyntax || node is DeclarationPatternSyntax);
+        }
+
+        private static bool ConditionUsesUncapturableValue(ExpressionSyntax condition, SemanticModel semanticModel, System.Threading.CancellationToken cancellationToken)
+        {
+            return ConditionHasRefLikeType(condition, semanticModel, cancellationToken)
+                || ConditionHasRefSymbol(condition, semanticModel, cancellationToken);
+        }
+
+        private static bool ConditionHasRefLikeType(ExpressionSyntax condition, SemanticModel semanticModel, System.Threading.CancellationToken cancellationToken)
+        {
+            return condition.DescendantNodesAndSelf().OfType<ExpressionSyntax>().Any(expression =>
+            {
+                ITypeSymbol? type = semanticModel.GetTypeInfo(expression, cancellationToken).Type;
+                return type != null && type.IsRefLikeType;
+            });
+        }
+
+        private static bool ConditionHasRefSymbol(ExpressionSyntax condition, SemanticModel semanticModel, System.Threading.CancellationToken cancellationToken)
+        {
+            return condition.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Any(identifier =>
+            {
+                ISymbol? symbol = semanticModel.GetSymbolInfo(identifier, cancellationToken).Symbol;
+                return (symbol is IParameterSymbol parameter && parameter.RefKind != RefKind.None)
+                    || (symbol is ILocalSymbol local && local.IsRef);
+            });
         }
 
         private static IfStatementSyntax? GetSingleIf(StatementSyntax statement)
