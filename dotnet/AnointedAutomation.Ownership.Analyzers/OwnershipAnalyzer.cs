@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using AnointedAutomation.Ownership.Analyzers.Flow;
@@ -118,17 +119,22 @@ namespace AnointedAutomation.Ownership.Analyzers
     }
 
     /// <summary>
-    /// States an owned resource can be in during flow analysis.
+    /// States an owned resource can be in during flow analysis. Multiple flags may be set at once when control
+    /// flow joins paths that disagree about the resource's state.
     /// </summary>
+    [Flags]
     internal enum OwnershipState
     {
+        /// <summary>No information is known about the resource.</summary>
+        None = 0,
+
         /// <summary>Resource is live and valid.</summary>
-        Live,
+        Live = 1,
 
         /// <summary>Resource has been moved from.</summary>
-        Moved,
+        Moved = 2,
 
         /// <summary>Resource has been released (disposed).</summary>
-        Released
+        Released = 4
     }
 }
