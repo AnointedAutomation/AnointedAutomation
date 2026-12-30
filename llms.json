@@ -906,7 +906,6 @@
       ],
       "notes": "Version 1.0.0, netstandard2.0. NuGet deps: none. AnointedAutomation deps: none. A development dependency: the dll ships in analyzers/dotnet/cs, the package has no lib/ folder and no dependencies."
     },
-    },
     {
       "id": "AnointedAutomation.Pipelines",
       "version": "1.0.2",
