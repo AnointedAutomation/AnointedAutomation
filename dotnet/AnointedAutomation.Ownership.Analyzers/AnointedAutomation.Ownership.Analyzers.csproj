@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
+    <Title>AnointedAutomation.Ownership.Analyzers</Title>
+    <Company>Anointed Automation Corporation - Alexander Fields</Company>
+    <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
+    <Description>Roslyn analyzers for AnointedAutomation ownership: AA1004 use after release, AA1005 double release, AA1008 abandoned owner at exit.</Description>
+    <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
+    <Version>1.0.0</Version>
+    <PackageTags>analyzers;roslyn;ownership;code-quality;anointedautomation</PackageTags>
+    <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Ownership.Analyzers</PackageReleaseNotes>
+    <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AnointedAutomation.Ownership\AnointedAutomation.Ownership.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Update="build\AnointedAutomation.Ownership.Analyzers.props" Pack="true" PackagePath="build\AnointedAutomation.Ownership.Analyzers.props" Visible="false" />
+    <None Update="build\AnointedAutomation.Ownership.Analyzers.globalconfig" Pack="true" PackagePath="build\AnointedAutomation.Ownership.Analyzers.globalconfig" Visible="false" />
+    <None Include="$(OutputPath)AnointedAutomation.Ownership.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
+
+</Project>
