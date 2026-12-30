@@ -173,13 +173,12 @@ namespace AnointedAutomation.Concepts.Epistemics
             // inside the universe, the honest verdict is unfalsifiable, symmetrically for all
             // traditions.
             bool anyTestable = false;
-            foreach (Proposition proposition in touched)
+                        foreach (Proposition proposition in touched.Where(proposition => proposition.Testability == Testability.EmpiricallyTestable))
             {
-                if (proposition.Testability == Testability.EmpiricallyTestable)
-                {
+
                     anyTestable = true;
                     break;
-                }
+                
             }
 
             if (!anyTestable)

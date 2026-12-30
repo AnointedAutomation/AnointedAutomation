@@ -51,13 +51,12 @@ namespace AnointedAutomation.Logging.Tests
             {
                 foreach (string csproj in Directory.GetFiles(project, "*.csproj"))
                 {
-                    foreach (string line in File.ReadAllLines(csproj))
+                                        foreach (string line in File.ReadAllLines(csproj).Where(line => line.Contains("PackageReference", StringComparison.Ordinal)
+                            && (line.Contains("Microsoft.Extensions.Logging", StringComparison.Ordinal) || line.Contains("Microsoft.Owin.Logging", StringComparison.Ordinal))))
                     {
-                        if (line.Contains("PackageReference", StringComparison.Ordinal)
-                            && (line.Contains("Microsoft.Extensions.Logging", StringComparison.Ordinal) || line.Contains("Microsoft.Owin.Logging", StringComparison.Ordinal)))
-                        {
+
                             offenders.Add(Path.GetFileName(csproj) + ": " + line.Trim());
-                        }
+                        
                     }
                 }
             }

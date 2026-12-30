@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Matching
 {
@@ -187,16 +188,7 @@ namespace AnointedAutomation.Matching
 
         private List<MatchCandidate<T>> Accepted(List<MatchCandidate<T>> all)
         {
-            List<MatchCandidate<T>> accepted = new List<MatchCandidate<T>>();
-            foreach (MatchCandidate<T> candidate in all)
-            {
-                if (candidate.Score.HasValue && candidate.Score.Value >= threshold)
-                {
-                    accepted.Add(candidate);
-                }
-            }
-
-            return accepted;
+            return all.Where(candidate => candidate.Score.HasValue && candidate.Score.Value >= threshold).ToList();
         }
 
         private List<MatchCandidate<T>> AllScored(T query, IEnumerable<T> candidates)

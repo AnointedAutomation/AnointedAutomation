@@ -302,12 +302,11 @@ namespace AnointedAutomation.Compliance
                 throw new InvalidOperationException("The audit result is missing a list.");
             }
 
-            foreach (AuditControlSummary control in Controls)
+                        foreach (AuditControlSummary control in Controls.Where(control => control == null || string.IsNullOrWhiteSpace(control.ControlId) || !Enum.IsDefined(typeof(ControlStatus), control.status) || control.status == ControlStatus.Unknown))
             {
-                if (control == null || string.IsNullOrWhiteSpace(control.ControlId) || !Enum.IsDefined(typeof(ControlStatus), control.status) || control.status == ControlStatus.Unknown)
-                {
+
                     throw new InvalidOperationException("The audit result holds a control with no id or status.");
-                }
+                
             }
         }
 

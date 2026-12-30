@@ -154,13 +154,12 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     if (now >= _nextSweep)
                     {
                         _nextSweep = now.AddMinutes(1);
-                        foreach (KeyValuePair<string, KeyValuePair<DateTimeOffset, bool>> pair in _cache)
+                                                foreach (KeyValuePair<string, KeyValuePair<DateTimeOffset, bool>> pair in _cache.Where(pair => pair.Value.Key <= now))
                         {
-                            if (pair.Value.Key <= now)
-                            {
+
                                 KeyValuePair<DateTimeOffset, bool> removed;
                                 _cache.TryRemove(pair.Key, out removed);
-                            }
+                            
                         }
                     }
                 }

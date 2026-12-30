@@ -167,25 +167,23 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private void Evict(DateTimeOffset now)
         {
-            foreach (KeyValuePair<string, BanRecord> pair in _bans)
+                        foreach (KeyValuePair<string, BanRecord> pair in _bans.Where(pair => pair.Value.ExpiresAt <= now))
             {
-                if (pair.Value.ExpiresAt <= now)
-                {
+
                     BanRecord? removed;
                     _bans.TryRemove(pair.Key, out removed);
-                }
+                
             }
             if (_bans.Count >= MaxBans)
             {
                 string? oldest = null;
                 DateTimeOffset oldestExpiry = DateTimeOffset.MaxValue;
-                foreach (KeyValuePair<string, BanRecord> pair in _bans)
+                                foreach (KeyValuePair<string, BanRecord> pair in _bans.Where(pair => pair.Value.ExpiresAt < oldestExpiry))
                 {
-                    if (pair.Value.ExpiresAt < oldestExpiry)
-                    {
+
                         oldestExpiry = pair.Value.ExpiresAt;
                         oldest = pair.Key;
-                    }
+                    
                 }
                 if (oldest != null)
                 {

@@ -157,8 +157,9 @@ namespace AnointedAutomation.Algorithms.Graphs
 
         private static int FirstRemainingTarget(List<int> targets, int[] indegree)
         {
-            foreach (int target in targets)
+            for (int i = 0; i < targets.Count; i++)
             {
+                int target = targets[i];
                 if (indegree[target] > 0)
                 {
                     return target;

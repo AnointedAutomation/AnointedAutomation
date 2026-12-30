@@ -105,11 +105,7 @@ namespace AnointedAutomation.Search
 
         private static void AddRequiredScores(List<Dictionary<int, decimal>> must, Dictionary<int, decimal> scores)
         {
-            Dictionary<int, decimal> smallest = must[0];
-            foreach (Dictionary<int, decimal> m in must)
-            {
-                if (m.Count < smallest.Count) { smallest = m; }
-            }
+            Dictionary<int, decimal> smallest = must.MinBy(m => m.Count)!;
             foreach (int doc in smallest.Keys)
             {
                 decimal sum = 0m;
@@ -209,12 +205,10 @@ namespace AnointedAutomation.Search
 
             foreach (Dictionary<int, decimal> optional in should)
             {
-                foreach (KeyValuePair<int, decimal> pair in optional)
+                foreach (KeyValuePair<int, decimal> pair in optional.Where(pair => scores.TryGetValue(pair.Key, out _) || must.Count == 0))
                 {
-                    if (scores.TryGetValue(pair.Key, out decimal prior) || must.Count == 0)
-                    {
-                        scores[pair.Key] = prior + pair.Value;
-                    }
+                    scores.TryGetValue(pair.Key, out decimal prior);
+                    scores[pair.Key] = prior + pair.Value;
                 }
             }
 

@@ -366,12 +366,11 @@ namespace AnointedAutomation.Voice
         private int ExpireLocked(long hostStateCutoff)
         {
             _expireScratch.Clear();
-            foreach (KeyValuePair<string, long> pair in _stateStamp)
+                        foreach (KeyValuePair<string, long> pair in _stateStamp.Where(pair => pair.Value <= hostStateCutoff && !_members.ContainsKey(pair.Key)))
             {
-                if (pair.Value <= hostStateCutoff && !_members.ContainsKey(pair.Key))
-                {
+
                     _expireScratch.Add(pair.Key);
-                }
+                
             }
             for (int i = 0; i < _expireScratch.Count; i++)
             {

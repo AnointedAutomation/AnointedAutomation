@@ -261,13 +261,12 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 return null;
             }
-            foreach (RouteRateLimit route in _options.RateLimit.Routes)
+                        foreach (RouteRateLimit route in _options.RateLimit.Routes.Where(route => path.StartsWithSegments(new PathString(route.PathPrefix.TrimEnd('/')), StringComparison.OrdinalIgnoreCase)
+                    && (best == null || route.PathPrefix.Length > best.PathPrefix.Length)))
             {
-                if (path.StartsWithSegments(new PathString(route.PathPrefix.TrimEnd('/')), StringComparison.OrdinalIgnoreCase)
-                    && (best == null || route.PathPrefix.Length > best.PathPrefix.Length))
-                {
+
                     best = route;
-                }
+                
             }
             return best;
         }

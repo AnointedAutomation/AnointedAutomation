@@ -772,12 +772,11 @@ namespace AnointedAutomation.ETL.Cli
 
         private void PruneCompletedTasks()
         {
-            foreach (KeyValuePair<string, Task> pair in this.backgroundTasks)
+                        foreach (KeyValuePair<string, Task> pair in this.backgroundTasks.Where(pair => pair.Value.IsCompleted))
             {
-                if (pair.Value.IsCompleted)
-                {
+
                     this.backgroundTasks.TryRemove(pair.Key, out _);
-                }
+                
             }
         }
 

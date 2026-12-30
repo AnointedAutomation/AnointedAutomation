@@ -169,12 +169,11 @@ namespace AnointedAutomation.Voice.Chat
             }
 
             List<ChatReport> filtered = new List<ChatReport>();
-            foreach (ChatReport report in all)
+                        foreach (ChatReport report in all.Where(report => report.State == state))
             {
-                if (report.State == state)
-                {
+
                     filtered.Add(report);
-                }
+                
             }
 
             filtered.Sort(static (left, right) =>

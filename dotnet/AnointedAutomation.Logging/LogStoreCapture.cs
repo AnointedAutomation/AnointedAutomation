@@ -82,14 +82,7 @@ namespace AnointedAutomation.Logging
         /// <returns>The matching messages.</returns>
         public IReadOnlyList<LogMessage> OfLevel(MessageType messageType)
         {
-            List<LogMessage> matches = new List<LogMessage>();
-            foreach (LogMessage log in Entries)
-            {
-                if (log.messageType == messageType)
-                {
-                    matches.Add(log);
-                }
-            }
+            List<LogMessage> matches = Entries.Where(log => log.messageType == messageType).ToList();
             return matches;
         }
 

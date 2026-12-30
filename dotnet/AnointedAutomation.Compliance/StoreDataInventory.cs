@@ -191,12 +191,11 @@ namespace AnointedAutomation.Compliance
             inventory.AddFirstPartyData(scan);
             inventory.ReadManifest(scan);
 
-            foreach (DataCategoryDraft item in inventory.Apple)
+                        foreach (DataCategoryDraft item in inventory.Apple.Where(item => item.usedForTracking))
             {
-                if (item.usedForTracking)
-                {
+
                     inventory.Tracking = true;
-                }
+                
             }
 
             if (scan.CodeContainsAny("ASIdentifierManager", "advertisingIdentifier", "ATTrackingManager") || inventory.Tracking)

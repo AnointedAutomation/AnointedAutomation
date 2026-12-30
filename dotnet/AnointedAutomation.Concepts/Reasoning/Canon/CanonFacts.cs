@@ -313,16 +313,15 @@ namespace AnointedAutomation.Concepts.Reasoning
         private static List<MoralConcept> MoralConceptTypes()
         {
             List<Type> types = new List<Type>();
-            foreach (Type type in typeof(MoralConcept).Assembly.GetExportedTypes())
-            {
-                if (type.IsClass
+                        foreach (Type type in typeof(MoralConcept).Assembly.GetExportedTypes().Where(type => type.IsClass
                     && !type.IsAbstract
                     && typeof(MoralConcept).IsAssignableFrom(type)
                     && type != typeof(CataloguedSin)
-                    && type.GetConstructor(Type.EmptyTypes) != null)
-                {
+                    && type.GetConstructor(Type.EmptyTypes) != null))
+            {
+
                     types.Add(type);
-                }
+                
             }
 
             types.Sort((left, right) => string.CompareOrdinal(left.FullName, right.FullName));

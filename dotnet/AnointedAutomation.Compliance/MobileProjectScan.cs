@@ -882,12 +882,11 @@ namespace AnointedAutomation.Compliance
         public int? TargetSdkVersion()
         {
             int? target = null;
-            foreach (int? version in AndroidManifests.Select(manifest => manifest.TargetSdkVersion))
+                        foreach (int? version in AndroidManifests.Select(manifest => manifest.TargetSdkVersion).Where(version => version.HasValue && (!target.HasValue || version.Value > target.Value)))
             {
-                if (version.HasValue && (!target.HasValue || version.Value > target.Value))
-                {
+
                     target = version;
-                }
+                
             }
 
             Regex equals = new Regex(@"targetSdk(?:Version)?\s*=\s*[""']?(\d+)", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
