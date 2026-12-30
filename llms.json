@@ -59,12 +59,14 @@
       }
     }
   },
-  "sourceOnlyProjects": [{
-    "name": "AnointedAutomation.Cryptography",
-    "status": "Unpublished pending security review #743",
-    "readme": "dotnet/AnointedAutomation.Cryptography/README.md",
-    "notes": "ChannelKeyring.RunCleanupAsync(TimeSpan interval, CancellationToken cancellationToken) runs opt-in periodic pruning of in-memory keys. Hosts own cancellation and persistence. Public primitives: ChaCha20, Poly1305, ChaChaPolyAead (RFC 8439 ChaCha20-Poly1305 AEAD) and CryptoBytes (hex, base64url, constant-time compare and zeroing helpers)."
-  }],
+  "sourceOnlyProjects": [
+    {
+      "name": "AnointedAutomation.Cryptography",
+      "status": "Unpublished pending security review #743",
+      "readme": "dotnet/AnointedAutomation.Cryptography/README.md",
+      "notes": "ChannelKeyring.RunCleanupAsync(TimeSpan interval, CancellationToken cancellationToken) runs opt-in periodic pruning of in-memory keys. Hosts own cancellation and persistence. Public primitives: ChaCha20, Poly1305, ChaChaPolyAead (RFC 8439 ChaCha20-Poly1305 AEAD) and CryptoBytes (hex, base64url, constant-time compare and zeroing helpers)."
+    }
+  ],
   "packages": [
     {
       "id": "AnointedAutomation.Deliverability",
@@ -1728,11 +1730,104 @@
       "id": "AnointedAutomation.ETL",
       "version": "1.1.1",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.ETL",
-      "targetFrameworks": ["net10.0"],
+      "targetFrameworks": [
+        "net10.0"
+      ],
       "nugetDependencies": [],
-      "anointedAutomationDependencies": ["AnointedAutomation.DataMapper","AnointedAutomation.DataQuality","AnointedAutomation.Matching","AnointedAutomation.GraphTheory","AnointedAutomation.Logging","AnointedAutomation.RulesEngine"],
-      "namespaces": ["AnointedAutomation.ETL"],
-      "keyTypes": ["MigrationPlan","MigrationPlanSpec","SchemaCompatibility","MigrationEngine","ISourceAdapter","ITargetAdapter","ICheckpointStore","InMemoryCheckpointStore","RunSummary","RunSummarySpec","RowResult","RowOutcome","MigrationCheckpoint","DiscoveryReport","VerificationReport","DataSchema","FieldSchema","ProviderCapabilities","SchemaProfile","SchemaObjectProfile","FieldProfile","IndexProfile","ReferenceProfile","ConstraintProfile","ISchemaProfileProvider","SchemaProfiler","SchemaSampler","SchemaSample","FieldSample","FieldValueKindCounts","MigrationPlanValidator","MigrationPlanValidation","MigrationValidationOptions","MigrationPlanApproval","PlanFinding","ConnectionProfile","CredentialRef","TrustPolicy","ICredentialProvider","InMemoryCredentialProvider","CachingCredentialProvider","NoCredentialProvider","IKeychainCredentialProvider","KeychainCredentialProvider","ConnectionIdentityProbe","ICredentialIdentityInspector","ConnectionStringRedactor","CsvRecordReader","CsvRecordWriter","CsvOptions","CsvRecord","CsvException","DataTableConverter","DataReaderConverter","ChunkDataReader","JsonFlattener","TransformationEngine","TransformationRecipe","TransformationStep","TransformationStepKind","TransformationAggregateKind","TransformationOptions","TransformationTable","TransformationResult","TransformationPreview","TransformationStepCount","TransformationException","TransformationLimitExceededException","LookupJoinKind","LookupCardinality","FilterIndeterminatePolicy","NormalizerKind","ConcatenateNullHandling","ConditionNodeKind","ConditionSpec","FieldRename","AggregateSpec","SortKeySpec","PivotColumnSpec","LookupIssue","FieldLineageEntry"],
+      "anointedAutomationDependencies": [
+        "AnointedAutomation.DataMapper",
+        "AnointedAutomation.DataQuality",
+        "AnointedAutomation.Matching",
+        "AnointedAutomation.GraphTheory",
+        "AnointedAutomation.Logging",
+        "AnointedAutomation.RulesEngine"
+      ],
+      "namespaces": [
+        "AnointedAutomation.ETL"
+      ],
+      "keyTypes": [
+        "MigrationPlan",
+        "MigrationPlanSpec",
+        "SchemaCompatibility",
+        "MigrationEngine",
+        "ISourceAdapter",
+        "ITargetAdapter",
+        "ICheckpointStore",
+        "InMemoryCheckpointStore",
+        "RunSummary",
+        "RunSummarySpec",
+        "RowResult",
+        "RowOutcome",
+        "MigrationCheckpoint",
+        "DiscoveryReport",
+        "VerificationReport",
+        "DataSchema",
+        "FieldSchema",
+        "ProviderCapabilities",
+        "SchemaProfile",
+        "SchemaObjectProfile",
+        "FieldProfile",
+        "IndexProfile",
+        "ReferenceProfile",
+        "ConstraintProfile",
+        "ISchemaProfileProvider",
+        "SchemaProfiler",
+        "SchemaSampler",
+        "SchemaSample",
+        "FieldSample",
+        "FieldValueKindCounts",
+        "MigrationPlanValidator",
+        "MigrationPlanValidation",
+        "MigrationValidationOptions",
+        "MigrationPlanApproval",
+        "PlanFinding",
+        "ConnectionProfile",
+        "CredentialRef",
+        "TrustPolicy",
+        "ICredentialProvider",
+        "InMemoryCredentialProvider",
+        "CachingCredentialProvider",
+        "NoCredentialProvider",
+        "IKeychainCredentialProvider",
+        "KeychainCredentialProvider",
+        "ConnectionIdentityProbe",
+        "ICredentialIdentityInspector",
+        "ConnectionStringRedactor",
+        "CsvRecordReader",
+        "CsvRecordWriter",
+        "CsvOptions",
+        "CsvRecord",
+        "CsvException",
+        "DataTableConverter",
+        "DataReaderConverter",
+        "ChunkDataReader",
+        "JsonFlattener",
+        "TransformationEngine",
+        "TransformationRecipe",
+        "TransformationStep",
+        "TransformationStepKind",
+        "TransformationAggregateKind",
+        "TransformationOptions",
+        "TransformationTable",
+        "TransformationResult",
+        "TransformationPreview",
+        "TransformationStepCount",
+        "TransformationException",
+        "TransformationLimitExceededException",
+        "LookupJoinKind",
+        "LookupCardinality",
+        "FilterIndeterminatePolicy",
+        "NormalizerKind",
+        "ConcatenateNullHandling",
+        "ConditionNodeKind",
+        "ConditionSpec",
+        "FieldRename",
+        "AggregateSpec",
+        "SortKeySpec",
+        "PivotColumnSpec",
+        "LookupIssue",
+        "FieldLineageEntry"
+      ],
       "description": "Provider-neutral resumable extract/transform/load engine: declarative plans, source/target schema profiles with keys, unique indexes, references, constraints and provider metadata, versioned plan validation with deterministic dependency order, datetime time zone and mixed value kind findings, and approval expiry, schema compatibility validation with MigrationPlan.ValidateSchemaCompatibility, deterministic mapping/validation, dry-run, checkpointed idempotent apply, verify, and machine-readable run summaries. SchemaProfile.Fingerprint() is a stable digest; MigrationPlanValidator performs no writes and reports dropped/renamed fields, type, decimal, time zone, nullability, array, reference and capability findings plus UnsupportedDimensions; MigrationPlanApproval expires when the plan or either schema changes. CredentialRef is an opaque provider id and key with no get-secret API; secrets resolve through ICredentialProvider at execution time, and ConnectionStringRedactor masks secrets in connection strings and error text. Also shared CSV/DataTable/IDataReader/typed conversion utilities (CsvRecordReader, CsvRecordWriter, DataTableConverter, DataReaderConverter, ChunkDataReader, JsonFlattener). CSV utilities preserve exact values; conversion failures are logged and mapped to null/default. Versioned typed business transformation recipes with bounded lookup joins. TransformationEngine executes TransformationRecipe steps (select, rename, drop, filter, cast, default, normalize, split, concatenate, union, lookup, distinct, group/aggregate, pivot, unpivot, stable sort) using DataMapper mapping/converters, DataQuality normalizers, RulesEngine typed conditions and in-package decimal aggregate semantics matching Reporting. Lookup joins declare Inner/Left/Full kind and OneToOne/OneToMany/ManyToMany cardinality, report missing/ambiguous lookups by SHA-256 key hash only in LookupIssue, preserve null/missing/empty and decimal/UTC precision, enforce MaxInMemoryRows/MaxExpansionRows/MaxExpansionPerKey, spill joins/sort to a cleaned protected local directory, and return exact TransformationStepCount counts and FieldLineageEntry lineage; PreviewAsync returns leading rows plus full counts.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL/README.md"
@@ -2658,6 +2753,24 @@
         "Scanner"
       ],
       "notes": "The tool runs the AA0020 gate once per command-line solution Build or Rebuild through Directory.Solution.targets, passing the solution path and configuration. Methods require 40 syntax tokens, exact types 60 and four-statement windows 80. Models with at least two properties or positional parameters ignore the type name. Enums and constants use exact tokens. Generated headers and files ending in .g.cs, .generated.cs or .designer.cs are skipped. Exit code 0 means clean, 1 means duplicates."
+    },
+    {
+      "name": "AnointedAutomation.Grounding.Cli",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Local MCP stdio Christian grounding: creed/rules profile, eBible verse lookup, and CanonReasoner claim examination. No model calls, network, or keys.",
+      "nugetDependencies": [],
+      "anointedDependencies": [
+        "AnointedAutomation.Concepts",
+        "AnointedAutomation.Logging"
+      ],
+      "keyTypes": [
+        "GroundingCli",
+        "McpServer",
+        "GroundingTools",
+        "EbibleCorpus"
+      ],
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Grounding.Cli"
     }
   ],
   "support": {

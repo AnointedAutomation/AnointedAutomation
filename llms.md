@@ -726,6 +726,7 @@ builder.Services.AddOpenAILanguageModel(builder.Configuration.GetSection("OpenAI
 ```
 
 ### AnointedAutomation.Conscience.Cli 1.0.1
+- [AnointedAutomation.Grounding.Cli](https://www.nuget.org/packages/AnointedAutomation.Grounding.Cli) (`christian-grounding` dotnet tool, 1.0.0, net10.0): local MCP stdio Christian grounding (creed/rules profile, eBible lookup, CanonReasoner claim check). No model calls, no network, no keys. NuGet: (none). AnointedAutomation: AnointedAutomation.Concepts, AnointedAutomation.Logging. Key: GroundingCli, McpServer, GroundingTools, EbibleCorpus. [Source](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Grounding.Cli)
 
 A dotnet tool (`conscience`) that checks a proposed agent action against the conscience (love God, love neighbor) via `check`, `claude-hook`, `mcp` and `serve` commands, with a JSON Lines judgment store and a function-calling adapter. Builds on AnointedAutomation.Concepts.
 
