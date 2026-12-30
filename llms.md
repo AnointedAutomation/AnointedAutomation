@@ -596,14 +596,14 @@ Situation situation = new Situation("A stranger lies beaten by the road.")
 LoveAction action = agape.Decide(situation);
 ```
 
-### AnointedAutomation.Enums 1.1.1
+### AnointedAutomation.Enums 1.2.0
 
-One shared set of payment and moderation enums so models and services agree. Shared enumerations for AnointedAutomation packages: payment types, providers, transaction and subscription statuses, payment operations, card types, webhook events, moderation categories, and sort direction for pagination.
+One shared set of payment and moderation enums so models and services agree. Shared enumerations for AnointedAutomation packages: payment types, providers, modes, transaction and subscription statuses, payment operations, card types, webhook events, moderation categories, and sort direction for pagination.
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.Enums`
-- Key types: `PaymentProvider`, `PaymentType`, `TransactionStatus`, `SubscriptionStatus`, `CardType`, `WebhookEventType`, `Sin`, `SortDirection`
-- Notes: Used by Objects billing models. 1.1.0 adds `SortDirection` for keyset pagination.
+- Key types: `PaymentMode`, `PaymentProvider`, `PaymentType`, `TransactionStatus`, `SubscriptionStatus`, `CardType`, `WebhookEventType`, `Sin`, `SortDirection`
+- Notes: Used by Objects billing models. 1.1.0 adds `SortDirection` for keyset pagination. 1.2.0 adds `PaymentMode` (None, Test, Live) for provider credential resolution.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Enums (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Enums/README.md)
 
 ```bash
@@ -615,6 +615,40 @@ using AnointedAutomation.Enums;
 
 PaymentProvider provider = PaymentProvider.Stripe;
 TransactionStatus status = TransactionStatus.Succeeded;
+```
+
+### AnointedAutomation.Payments 1.0.0
+
+Provider-neutral payment attempt records and encrypted per-provider credential sets. Immutable gateway transactions with a finite state machine, plus sealed credential storage resolved exactly by provider, owner and mode.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Cryptography, AnointedAutomation.Enums, AnointedAutomation.Logging, AnointedAutomation.StateMachines
+- Namespaces: `AnointedAutomation.Payments.Transactions`, `AnointedAutomation.Payments.Credentials`
+- Key types: `GatewayTransaction`, `GatewayTransactionLifecycle`, `IGatewayTransactionStore`, `ProviderCredentialSet`, `ProviderCredentialKey`, `SealedCredentialPayload`, `ProviderSecrets`, `ProviderCredentialSealer`, `ProviderCredentialResolver`, `IProviderCredentialStore`, `ResolvedProviderCredentials`, `CredentialOpenException`, `ProviderCredentialsMissingException`
+- Notes: Secrets sealed with AES-256-GCM (AesGcm256) using caller-supplied versioned 32-byte master keys. AAD binds ciphertext to Id|Provider|OwnerId|Mode|KeyVersion. Resolution is exact on (Provider, OwnerId, Mode) with no fallback; missing throws ProviderCredentialsMissingException. ProviderSecrets is redacted and non-enumerable.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Payments (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Payments/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Payments
+```
+
+```csharp
+using System;
+using System.Collections.Generic;
+using AnointedAutomation.Enums;
+using AnointedAutomation.Payments.Credentials;
+
+byte[] masterKey = LoadMasterKeyBytesFromYourSecretStore();
+ProviderCredentialSealer sealer = new ProviderCredentialSealer(
+    new Dictionary<int, byte[]> { { 1, masterKey } },
+    currentKeyVersion: 1);
+ProviderCredentialSet set = sealer.Seal(
+    id: "cred-merchant-42-stripe-live",
+    provider: PaymentProvider.Stripe,
+    ownerId: "merchant-42",
+    mode: PaymentMode.Live,
+    secrets: new Dictionary<string, string> { ["apiKey"] = stripeSecretKey },
+    publicSettings: new Dictionary<string, string> { ["merchantId"] = "acct_42" },
+    nowUtc: DateTime.UtcNow);
 ```
 
 ### AnointedAutomation.Imaging 2.0.1

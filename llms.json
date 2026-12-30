@@ -1294,6 +1294,8 @@
         "GatewayTransactionLifecycle",
         "IGatewayTransactionStore",
         "ProviderCredentialSet",
+        "ProviderCredentialKey",
+        "SealedCredentialPayload",
         "ProviderSecrets",
         "ProviderCredentialSealer",
         "ProviderCredentialResolver",

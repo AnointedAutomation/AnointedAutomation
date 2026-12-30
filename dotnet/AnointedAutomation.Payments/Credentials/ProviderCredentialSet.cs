@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using AnointedAutomation.Enums;
 
 namespace AnointedAutomation.Payments.Credentials
@@ -18,29 +17,19 @@ namespace AnointedAutomation.Payments.Credentials
         /// Creates a provider credential set. Used to construct a new sealed record and to rehydrate a stored one.
         /// </summary>
         /// <param name="id">The stable identifier of this credential set; must not be null, empty or whitespace.</param>
-        /// <param name="provider">The payment provider this credential set belongs to.</param>
-        /// <param name="ownerId">The owner (merchant or tenant) this credential set belongs to; must not be null, empty or whitespace.</param>
-        /// <param name="mode">The mode (test or live) this credential set applies to.</param>
+        /// <param name="key">The provider, owner and mode this credential set belongs to.</param>
         /// <param name="active">Whether this credential set is the active one for its provider, owner and mode.</param>
-        /// <param name="keyVersion">The master key version used to seal the secrets; must be at least 1.</param>
-        /// <param name="nonce">The 12-byte GCM nonce used to seal the secrets.</param>
-        /// <param name="sealedSecrets">The sealed secret payload (ciphertext followed by tag).</param>
+        /// <param name="payload">The key version, nonce and sealed secret payload.</param>
         /// <param name="publicSettings">The non-secret settings that remain readable; not null.</param>
         /// <param name="createdAtUtc">When the record was created, in UTC.</param>
         /// <param name="rotatedAtUtc">When the secrets were last resealed to a newer key version, in UTC, or null.</param>
-        /// <exception cref="ArgumentException"><paramref name="id"/> or <paramref name="ownerId"/> is empty or whitespace, <paramref name="nonce"/> is not 12 bytes, or a time is not UTC.</exception>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="keyVersion"/> is less than 1.</exception>
-        /// <exception cref="ArgumentNullException"><paramref name="nonce"/>, <paramref name="sealedSecrets"/> or <paramref name="publicSettings"/> is null.</exception>
-#pragma warning disable AA0019
+        /// <exception cref="ArgumentException"><paramref name="id"/> is empty or whitespace or a time is not UTC.</exception>
+        /// <exception cref="ArgumentNullException"><paramref name="key"/>, <paramref name="payload"/> or <paramref name="publicSettings"/> is null.</exception>
         public ProviderCredentialSet(
             string id,
-            PaymentProvider provider,
-            string ownerId,
-            PaymentMode mode,
+            ProviderCredentialKey key,
             bool active,
-            int keyVersion,
-            byte[] nonce,
-            byte[] sealedSecrets,
+            SealedCredentialPayload payload,
             IReadOnlyDictionary<string, string> publicSettings,
             DateTime createdAtUtc,
             DateTime? rotatedAtUtc)
@@ -50,23 +39,8 @@ namespace AnointedAutomation.Payments.Credentials
                 throw new ArgumentException("The credential set id must not be empty.", nameof(id));
             }
 
-            if (string.IsNullOrWhiteSpace(ownerId))
-            {
-                throw new ArgumentException("The owner id must not be empty.", nameof(ownerId));
-            }
-
-            if (keyVersion < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(keyVersion), keyVersion, "The key version must be at least 1.");
-            }
-
-            ArgumentNullException.ThrowIfNull(nonce);
-            if (nonce.Length != 12)
-            {
-                throw new ArgumentException("The nonce must be exactly 12 bytes.", nameof(nonce));
-            }
-
-            ArgumentNullException.ThrowIfNull(sealedSecrets);
+            ArgumentNullException.ThrowIfNull(key);
+            ArgumentNullException.ThrowIfNull(payload);
             ArgumentNullException.ThrowIfNull(publicSettings);
 
             if (createdAtUtc.Kind != DateTimeKind.Utc)
@@ -79,19 +53,18 @@ namespace AnointedAutomation.Payments.Credentials
                 throw new ArgumentException("The rotation time must be UTC.", nameof(rotatedAtUtc));
             }
 
-            Id = id;
-            Provider = provider;
-            OwnerId = ownerId;
-            Mode = mode;
             Active = active;
-            KeyVersion = keyVersion;
-            Nonce = Copy(nonce);
-            SealedSecrets = Copy(sealedSecrets);
-            PublicSettings = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(publicSettings, StringComparer.Ordinal));
             CreatedAtUtc = createdAtUtc;
+            Id = id;
+            KeyVersion = payload.KeyVersion;
+            Mode = key.Mode;
+            Nonce = (byte[])payload.Nonce.Clone();
+            OwnerId = key.OwnerId;
+            Provider = key.Provider;
+            PublicSettings = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(publicSettings, StringComparer.Ordinal));
             RotatedAtUtc = rotatedAtUtc;
+            SealedSecrets = (byte[])payload.SealedSecrets.Clone();
         }
-#pragma warning restore AA0019
 
         /// <summary>
         /// Gets whether this credential set is the active one for its provider, owner and mode.
@@ -147,12 +120,5 @@ namespace AnointedAutomation.Payments.Credentials
         /// Gets the sealed secret payload (ciphertext followed by tag).
         /// </summary>
         public byte[] SealedSecrets { get; }
-
-        private static byte[] Copy(byte[] value)
-        {
-            byte[] copy = new byte[value.Length];
-            Buffer.BlockCopy(value, 0, copy, 0, value.Length);
-            return copy;
-        }
     }
 }

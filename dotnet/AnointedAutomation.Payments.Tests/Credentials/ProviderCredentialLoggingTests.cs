@@ -43,13 +43,9 @@ namespace AnointedAutomation.Payments.Tests.Credentials
             tampered[0] = (byte)(tampered[0] ^ 0xFF);
             ProviderCredentialSet broken = new ProviderCredentialSet(
                 set.Id,
-                set.Provider,
-                set.OwnerId,
-                set.Mode,
+                new ProviderCredentialKey(set.Provider, set.OwnerId, set.Mode),
                 set.Active,
-                set.KeyVersion,
-                set.Nonce,
-                tampered,
+                new SealedCredentialPayload(set.KeyVersion, set.Nonce, tampered),
                 set.PublicSettings,
                 set.CreatedAtUtc,
                 set.RotatedAtUtc);

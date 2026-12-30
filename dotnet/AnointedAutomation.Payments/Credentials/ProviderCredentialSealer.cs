@@ -59,7 +59,7 @@ namespace AnointedAutomation.Payments.Credentials
                     throw new ArgumentException("Each master key must be exactly 32 bytes.", nameof(keysByVersion));
                 }
 
-                copy.Add(pair.Key, Copy(pair.Value));
+                copy.Add(pair.Key, (byte[])pair.Value.Clone());
             }
 
             if (!copy.ContainsKey(currentKeyVersion))
@@ -107,7 +107,8 @@ namespace AnointedAutomation.Payments.Credentials
             }
 
             Dictionary<string, string> values = OpenValues(set);
-            return SealInternal(set.Id, set.Provider, set.OwnerId, set.Mode, values, new Dictionary<string, string>(set.PublicSettings, StringComparer.Ordinal), set.CreatedAtUtc, nowUtc, set.Active);
+            ProviderCredentialKey key = new ProviderCredentialKey(set.Provider, set.OwnerId, set.Mode);
+            return SealInternal(set.Id, key, values, new Dictionary<string, string>(set.PublicSettings, StringComparer.Ordinal), set.CreatedAtUtc, nowUtc, set.Active);
         }
 
         /// <summary>
@@ -140,20 +141,14 @@ namespace AnointedAutomation.Payments.Credentials
             Dictionary<string, string> secretValues = ValidateSecrets(secrets);
             ArgumentNullException.ThrowIfNull(publicSettings);
             Dictionary<string, string> publicValues = new Dictionary<string, string>(publicSettings, StringComparer.Ordinal);
-            return SealInternal(id, provider, ownerId, mode, secretValues, publicValues, nowUtc, null, true);
+            ProviderCredentialKey key = new ProviderCredentialKey(provider, ownerId, mode);
+            return SealInternal(id, key, secretValues, publicValues, nowUtc, null, true);
         }
 
         private static byte[] BuildAssociatedData(string id, PaymentProvider provider, string ownerId, PaymentMode mode, int keyVersion)
         {
             string value = id + "|" + provider.ToString() + "|" + ownerId + "|" + mode.ToString() + "|" + keyVersion.ToString(CultureInfo.InvariantCulture);
             return Encoding.UTF8.GetBytes(value);
-        }
-
-        private static byte[] Copy(byte[] value)
-        {
-            byte[] copy = new byte[value.Length];
-            Buffer.BlockCopy(value, 0, copy, 0, value.Length);
-            return copy;
         }
 
         private Dictionary<string, string> OpenValues(ProviderCredentialSet set)
@@ -181,21 +176,20 @@ namespace AnointedAutomation.Payments.Credentials
                 bool opened = AesGcm256.TryOpen(key, set.Nonce, set.SealedSecrets, aad, plaintext);
                 if (!opened)
                 {
-                    LogMessage.Error("Provider credentials failed to open. credentialId=" + set.Id + ProviderLogPrefix + set.Provider.ToString() + OwnerIdLogPrefix + set.OwnerId + KeyVersionLogPrefix + set.KeyVersion.ToString(CultureInfo.InvariantCulture) + ".");
                     throw new CredentialOpenException(set.Id, set.Provider, set.OwnerId, set.KeyVersion);
                 }
 
                 Dictionary<string, string>? values = JsonSerializer.Deserialize<Dictionary<string, string>>(plaintext);
                 if (values == null)
                 {
-                    LogMessage.Error("Provider credentials failed to open: secret payload was empty. credentialId=" + set.Id + ProviderLogPrefix + set.Provider.ToString() + OwnerIdLogPrefix + set.OwnerId + KeyVersionLogPrefix + set.KeyVersion.ToString(CultureInfo.InvariantCulture) + ".");
                     throw new CredentialOpenException(set.Id, set.Provider, set.OwnerId, set.KeyVersion);
                 }
 
                 return new Dictionary<string, string>(values, StringComparer.Ordinal);
             }
-            catch (CredentialOpenException)
+            catch (CredentialOpenException ex)
             {
+                LogMessage.Error("Provider credentials failed to open. credentialId=" + set.Id + ProviderLogPrefix + set.Provider.ToString() + OwnerIdLogPrefix + set.OwnerId + KeyVersionLogPrefix + set.KeyVersion.ToString(CultureInfo.InvariantCulture) + ".", ex);
                 throw;
             }
             catch (Exception ex)
@@ -208,16 +202,12 @@ namespace AnointedAutomation.Payments.Credentials
                 CryptographicOperations.ZeroMemory(plaintext);
             }
         }
-#pragma warning restore AA0019
 
-#pragma warning disable AA0019
         private ProviderCredentialSet SealInternal(
             string id,
-            PaymentProvider provider,
-            string ownerId,
-            PaymentMode mode,
-            Dictionary<string, string> secretValues,
-            Dictionary<string, string> publicValues,
+            ProviderCredentialKey key,
+            Dictionary<string, string> secrets,
+            Dictionary<string, string> publicSettings,
             DateTime createdAtUtc,
             DateTime? rotatedAtUtc,
             bool active)
@@ -227,32 +217,17 @@ namespace AnointedAutomation.Payments.Credentials
                 throw new ArgumentException("The credential set id must not be empty.", nameof(id));
             }
 
-            if (string.IsNullOrWhiteSpace(ownerId))
-            {
-                throw new ArgumentException("The owner id must not be empty.", nameof(ownerId));
-            }
-
-            byte[] plaintext = SerializeSecrets(secretValues);
+            byte[] plaintext = SerializeSecrets(secrets);
             byte[] nonce = new byte[AesGcm256.NonceLength];
             byte[] sealedPayload = new byte[plaintext.Length + AesGcm256.TagLength];
             try
             {
                 RandomNumberGenerator.Fill(nonce);
-                byte[] aad = BuildAssociatedData(id, provider, ownerId, mode, currentKeyVersion);
-                byte[] key = keysByVersion[currentKeyVersion];
-                AesGcm256.Seal(key, nonce, plaintext, aad, sealedPayload);
-                return new ProviderCredentialSet(
-                    id,
-                    provider,
-                    ownerId,
-                    mode,
-                    active,
-                    currentKeyVersion,
-                    nonce,
-                    sealedPayload,
-                    publicValues,
-                    createdAtUtc,
-                    rotatedAtUtc);
+                byte[] aad = BuildAssociatedData(id, key.Provider, key.OwnerId, key.Mode, currentKeyVersion);
+                byte[] masterKey = keysByVersion[currentKeyVersion];
+                AesGcm256.Seal(masterKey, nonce, plaintext, aad, sealedPayload);
+                SealedCredentialPayload payload = new SealedCredentialPayload(currentKeyVersion, nonce, sealedPayload);
+                return new ProviderCredentialSet(id, key, active, payload, publicSettings, createdAtUtc, rotatedAtUtc);
             }
             finally
             {

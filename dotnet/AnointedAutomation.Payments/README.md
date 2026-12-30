@@ -89,6 +89,8 @@ Namespace: `AnointedAutomation.Payments.Credentials`.
 | Type | Kind | Purpose |
 |---|---|---|
 | `ProviderCredentialSet` | sealed class | Immutable sealed credential record for one provider/owner/mode. |
+| `ProviderCredentialKey` | sealed class | Validated provider, owner and mode identity for a credential set. |
+| `SealedCredentialPayload` | sealed class | Validated key version, 12-byte nonce and sealed secret payload. |
 | `ProviderSecrets` | sealed class | Redacted secret accessor (`Get`/`Has`); no enumeration, no value in `ToString()`. |
 | `ProviderCredentialSealer` | sealed class | Seal, open and reseal secrets with versioned 32-byte master keys. |
 | `ProviderCredentialResolver` | sealed class | Exact active resolution; no fallback. |

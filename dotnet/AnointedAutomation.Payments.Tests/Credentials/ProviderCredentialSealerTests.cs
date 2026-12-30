@@ -49,13 +49,9 @@ namespace AnointedAutomation.Payments.Tests.Credentials
             ProviderCredentialSet original = SealDefault(sealer, "cred-1", "owner-a");
             ProviderCredentialSet moved = new ProviderCredentialSet(
                 "cred-2",
-                original.Provider,
-                original.OwnerId,
-                original.Mode,
+                new ProviderCredentialKey(original.Provider, original.OwnerId, original.Mode),
                 original.Active,
-                original.KeyVersion,
-                original.Nonce,
-                original.SealedSecrets,
+                new SealedCredentialPayload(original.KeyVersion, original.Nonce, original.SealedSecrets),
                 original.PublicSettings,
                 original.CreatedAtUtc,
                 original.RotatedAtUtc);
@@ -74,17 +70,13 @@ namespace AnointedAutomation.Payments.Tests.Credentials
         {
             ProviderCredentialSealer sealer = SealerWithOneKey();
             ProviderCredentialSet original = SealDefault(sealer, "cred-1", "owner-a");
-            byte[] tampered = Copy(original.SealedSecrets);
+            byte[] tampered = (byte[])original.SealedSecrets.Clone();
             tampered[0] = (byte)(tampered[0] ^ 0xFF);
             ProviderCredentialSet broken = new ProviderCredentialSet(
                 original.Id,
-                original.Provider,
-                original.OwnerId,
-                original.Mode,
+                new ProviderCredentialKey(original.Provider, original.OwnerId, original.Mode),
                 original.Active,
-                original.KeyVersion,
-                original.Nonce,
-                tampered,
+                new SealedCredentialPayload(original.KeyVersion, original.Nonce, tampered),
                 original.PublicSettings,
                 original.CreatedAtUtc,
                 original.RotatedAtUtc);
@@ -102,13 +94,9 @@ namespace AnointedAutomation.Payments.Tests.Credentials
             ProviderCredentialSet original = SealDefault(sealer, "cred-1", "owner-a");
             ProviderCredentialSet wrongVersion = new ProviderCredentialSet(
                 original.Id,
-                original.Provider,
-                original.OwnerId,
-                original.Mode,
+                new ProviderCredentialKey(original.Provider, original.OwnerId, original.Mode),
                 original.Active,
-                original.KeyVersion + 1,
-                original.Nonce,
-                original.SealedSecrets,
+                new SealedCredentialPayload(original.KeyVersion + 1, original.Nonce, original.SealedSecrets),
                 original.PublicSettings,
                 original.CreatedAtUtc,
                 original.RotatedAtUtc);
@@ -204,13 +192,6 @@ namespace AnointedAutomation.Payments.Tests.Credentials
                 new Dictionary<string, string>(),
                 Now));
         }
-        private static byte[] Copy(byte[] value)
-        {
-            byte[] copy = new byte[value.Length];
-            Buffer.BlockCopy(value, 0, copy, 0, value.Length);
-            return copy;
-        }
-
         private static byte[] NewKey(byte seed)
         {
             byte[] key = new byte[32];

@@ -59,13 +59,9 @@ namespace AnointedAutomation.Payments.Tests.Credentials
                 Now);
             ProviderCredentialSet inactive = new ProviderCredentialSet(
                 active.Id,
-                active.Provider,
-                active.OwnerId,
-                active.Mode,
+                new ProviderCredentialKey(active.Provider, active.OwnerId, active.Mode),
                 false,
-                active.KeyVersion,
-                active.Nonce,
-                active.SealedSecrets,
+                new SealedCredentialPayload(active.KeyVersion, active.Nonce, active.SealedSecrets),
                 active.PublicSettings,
                 active.CreatedAtUtc,
                 active.RotatedAtUtc);
