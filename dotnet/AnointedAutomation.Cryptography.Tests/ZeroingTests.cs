@@ -3,6 +3,7 @@
 #if DEBUG
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace AnointedAutomation.Cryptography.Tests
@@ -98,12 +99,9 @@ namespace AnointedAutomation.Cryptography.Tests
             // Assert
             HashSet<byte[]> known = new HashSet<byte[]>(before, ReferenceEqualityComparer.Instance);
             List<byte[]> keys = new List<byte[]>();
-            foreach (byte[] buffer in after)
+            foreach (byte[] buffer in after.Where(candidate => !known.Contains(candidate)))
             {
-                if (!known.Contains(buffer))
-                {
-                    keys.Add(buffer);
-                }
+                keys.Add(buffer);
             }
 
             Assert.Equal(7, keys.Count);
