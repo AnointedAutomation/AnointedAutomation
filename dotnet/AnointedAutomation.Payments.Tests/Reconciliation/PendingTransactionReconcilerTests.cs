@@ -73,14 +73,9 @@ namespace AnointedAutomation.Payments.Tests.Reconciliation
                 "gtx_00000000000000000000000001",
                 GatewayTransactionState.Pending,
                 expiresAtUtc: Now.AddMinutes(-1));
-            FakeGatewayTransactionStore store = new FakeGatewayTransactionStore().Add(row);
-            FakePaymentStatusSource source = FakePaymentStatusSource.Fixed(
-                PaymentProvider.Stripe,
-                new ProviderStatusSnapshot(ProviderPaymentState.Succeeded, "pi_1", 1000, "USD", null));
 
-            ReconcileRunReport report = await Reconcile(store, source).RunOnceAsync(Now, CancellationToken.None);
+            ReconcileRunReport report = await RunProviderSucceededAsync(row);
 
-            Assert.Equal(GatewayTransactionState.Succeeded, store.Find(row.InternalReference)!.State);
             Assert.Equal(1, report.Succeeded);
             Assert.Equal(0, report.Expired);
         }
@@ -140,14 +135,9 @@ namespace AnointedAutomation.Payments.Tests.Reconciliation
         public async Task Run_PendingProviderSucceeded_MarksSucceeded()
         {
             GatewayTransaction row = MakeTransaction("gtx_00000000000000000000000001", GatewayTransactionState.Pending);
-            FakeGatewayTransactionStore store = new FakeGatewayTransactionStore().Add(row);
-            FakePaymentStatusSource source = FakePaymentStatusSource.Fixed(
-                PaymentProvider.Stripe,
-                new ProviderStatusSnapshot(ProviderPaymentState.Succeeded, "pi_1", 1000, "USD", null));
 
-            ReconcileRunReport report = await Reconcile(store, source).RunOnceAsync(Now, CancellationToken.None);
+            ReconcileRunReport report = await RunProviderSucceededAsync(row);
 
-            Assert.Equal(GatewayTransactionState.Succeeded, store.Find(row.InternalReference)!.State);
             Assert.Equal(1, report.Succeeded);
             Assert.Equal(1, report.Checked);
             Assert.Equal(1, report.PagesRead);
@@ -387,6 +377,19 @@ namespace AnointedAutomation.Payments.Tests.Reconciliation
         {
             ReconcilerOptions options = new ReconcilerOptions(50, TimeSpan.FromSeconds(5), 10);
             return new PendingTransactionReconciler(store, new[] { source }, options);
+        }
+
+        private static async Task<ReconcileRunReport> RunProviderSucceededAsync(GatewayTransaction row)
+        {
+            FakeGatewayTransactionStore store = new FakeGatewayTransactionStore().Add(row);
+            FakePaymentStatusSource source = FakePaymentStatusSource.Fixed(
+                PaymentProvider.Stripe,
+                new ProviderStatusSnapshot(ProviderPaymentState.Succeeded, "pi_1", 1000, "USD", null));
+
+            ReconcileRunReport report = await Reconcile(store, source).RunOnceAsync(Now, CancellationToken.None);
+
+            Assert.Equal(GatewayTransactionState.Succeeded, store.Find(row.InternalReference)!.State);
+            return report;
         }
     }
 }
