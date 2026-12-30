@@ -10,9 +10,16 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace AnointedAutomation.Analyzers.NUnit
 {
+    /// <summary>
+    /// AA0105 to AA0107 and AA0112 to AA0114: report invalid use of ExpectedResult and invalid async test method
+    /// return types.
+    /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class TestMethodUsageAnalyzer : DiagnosticAnalyzer
     {
+        /// <summary>
+        /// Gets the descriptors this analyzer reports: AA0105 to AA0107 and AA0112 to AA0114.
+        /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
             ImmutableArray.Create(NUnitDiagnostics.TestMethodExpectedResultTypeMismatch,
                 NUnitDiagnostics.TestMethodSpecifiedExpectedResultForVoid,
@@ -21,6 +28,10 @@ namespace AnointedAutomation.Analyzers.NUnit
                 NUnitDiagnostics.TestMethodAsyncNoExpectedResultAndNonTaskReturnType,
                 NUnitDiagnostics.TestMethodAsyncExpectedResultAndNonGenericTaskReturnType);
 
+        /// <summary>
+        /// Registers a symbol action to analyze ExpectedResult and async return type usage on methods.
+        /// </summary>
+        /// <param name="context">The analysis context.</param>
         public override void Initialize(AnalysisContext context)
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

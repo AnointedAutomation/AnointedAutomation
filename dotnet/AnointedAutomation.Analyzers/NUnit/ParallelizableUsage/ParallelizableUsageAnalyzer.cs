@@ -9,14 +9,25 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace AnointedAutomation.Analyzers.NUnit
 {
+    /// <summary>
+    /// AA0108, AA0109 and AA0110: report invalid uses of the ParallelizableAttribute (ParallelScope.Self on assembly
+    /// level, ParallelScope.Children on a non-parameterized test method, ParallelScope.Fixtures on a test method).
+    /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class ParallelizableUsageAnalyzer : DiagnosticAnalyzer
     {
+        /// <summary>
+        /// Gets the descriptors this analyzer reports: AA0108, AA0109 and AA0110.
+        /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(
             NUnitDiagnostics.ParallelScopeSelfNoEffectOnAssembly,
             NUnitDiagnostics.ParallelScopeChildrenOnNonParameterizedTestMethod,
             NUnitDiagnostics.ParallelScopeFixturesOnTestMethod);
 
+        /// <summary>
+        /// Registers the compilation and symbol actions that analyze ParallelizableAttribute usage.
+        /// </summary>
+        /// <param name="context">The analysis context.</param>
         public override void Initialize(AnalysisContext context)
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

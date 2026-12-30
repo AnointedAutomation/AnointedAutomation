@@ -11,14 +11,26 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace AnointedAutomation.Analyzers.NUnit
 {
+    /// <summary>
+    /// AA0101, AA0103 and AA0104: report invalid uses of the TestCaseAttribute (parameter type mismatch, too few or
+    /// too many arguments).
+    /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class TestCaseUsageAnalyzer : DiagnosticAnalyzer
     {
+        /// <summary>
+        /// Gets the descriptors this analyzer reports: AA0101, AA0103 and AA0104.
+        /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(
             NUnitDiagnostics.TestCaseNotEnoughArguments,
             NUnitDiagnostics.TestCaseParameterTypeMismatch,
             NUnitDiagnostics.TestCaseTooManyArguments);
 
+        /// <summary>
+        /// Registers a compilation-start action that registers a symbol action to analyze TestCaseAttribute usage on
+        /// methods.
+        /// </summary>
+        /// <param name="context">The analysis context.</param>
         public override void Initialize(AnalysisContext context)
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
@@ -54,15 +66,9 @@ namespace AnointedAutomation.Analyzers.NUnit
                 return;
             }
 
-            bool hasCancelAfterAttribute = methodAttributes.Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, cancelAfterType)) ||
-                methodSymbol.ContainingType.GetAllAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, cancelAfterType));
+            bool hasCancelAfterAttribute = HasCancelAfterAttribute(methodAttributes, cancelAfterType, methodSymbol);
 
-            ImmutableArray<AttributeData> testCaseAttributes = methodAttributes
-                .Where(a => a.ApplicationSyntaxReference != null
-                    && (SymbolEqualityComparer.Default.Equals(a.AttributeClass, testCaseType) ||
-                        (a.AttributeClass != null && a.AttributeClass.IsGenericType &&
-                        SymbolEqualityComparer.Default.Equals(a.AttributeClass.BaseType, testCaseType))))
-                .ToImmutableArray();
+            ImmutableArray<AttributeData> testCaseAttributes = GetTestCaseAttributes(methodAttributes, testCaseType);
 
             foreach (AttributeData attribute in testCaseAttributes)
             {
@@ -73,9 +79,7 @@ namespace AnointedAutomation.Analyzers.NUnit
 
                 ImmutableArray<TypedConstant> attributePositionalArguments = attribute.ConstructorArguments.AdjustArguments();
 
-                if (IsSoleParameterAnObjectArray(methodSymbol) &&
-                    (attributePositionalArguments.Length > 1 ||
-                     (attributePositionalArguments.Length == 1 && !IsTypeAnObjectArray(attributePositionalArguments[0].Type))))
+                if (ShouldSkipForSoleObjectArrayParameter(methodSymbol, attributePositionalArguments))
                 {
                     return;
                 }
@@ -100,6 +104,7 @@ namespace AnointedAutomation.Analyzers.NUnit
                 else
                 {
                     context.CancellationToken.ThrowIfCancellationRequested();
+
                     AnalyzePositionalArgumentsAndParameters(
                         context,
                         attribute,
@@ -109,6 +114,28 @@ namespace AnointedAutomation.Analyzers.NUnit
             }
         }
 
+        private static bool HasCancelAfterAttribute(ImmutableArray<AttributeData> methodAttributes, INamedTypeSymbol? cancelAfterType, IMethodSymbol methodSymbol)
+        {
+            return methodAttributes.Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, cancelAfterType)) ||
+                methodSymbol.ContainingType.GetAllAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, cancelAfterType));
+        }
+
+        private static ImmutableArray<AttributeData> GetTestCaseAttributes(ImmutableArray<AttributeData> methodAttributes, INamedTypeSymbol testCaseType)
+        {
+            return methodAttributes
+                .Where(a => a.ApplicationSyntaxReference != null
+                    && (SymbolEqualityComparer.Default.Equals(a.AttributeClass, testCaseType) ||
+                        (a.AttributeClass != null && a.AttributeClass.IsGenericType &&
+                        SymbolEqualityComparer.Default.Equals(a.AttributeClass.BaseType, testCaseType))))
+                .ToImmutableArray();
+        }
+
+        private static bool ShouldSkipForSoleObjectArrayParameter(IMethodSymbol methodSymbol, ImmutableArray<TypedConstant> attributePositionalArguments)
+        {
+            return IsSoleParameterAnObjectArray(methodSymbol) &&
+                (attributePositionalArguments.Length > 1 ||
+                 (attributePositionalArguments.Length == 1 && !IsTypeAnObjectArray(attributePositionalArguments[0].Type)));
+        }
         private static bool IsSoleParameterAnObjectArray(IMethodSymbol methodSymbol)
         {
             if (methodSymbol.Parameters.Length != 1)
@@ -152,69 +179,79 @@ namespace AnointedAutomation.Analyzers.NUnit
         {
             for (int i = 0; i < attributePositionalArguments.Length; i++)
             {
-                TypedConstant attributeArgument = attributePositionalArguments[i];
-
-                if (attributeArgument.Kind == TypedConstantKind.Error && attributeArgument.Type != null)
-                {
-                    continue;
-                }
-
-                (ITypeSymbol methodParameterType, string methodParameterName, ITypeSymbol? methodParameterParamsType) =
-                    GetParameterType(methodParameters, i);
-
-                if (methodParameterType.IsTypeParameterAndDeclaredOnMethod())
-                {
-                    continue;
-                }
-
-                ExpressionSyntax? argumentSyntax = attribute.GetAdjustedArgumentSyntax(i, attributePositionalArguments, context.CancellationToken);
-
-                if (argumentSyntax == null)
-                {
-                    continue;
-                }
-
-                ITypeSymbol? argumentType = attributeArgument.Type;
-
-                if (i < methodParameters.Length)
-                {
-                    bool argumentTypeMatchesParameterType = attributeArgument.CanAssignTo(
-                        methodParameterType,
-                        context.Compilation,
-                        allowImplicitConversion: true,
-                        allowEnumToUnderlyingTypeConversion: true,
-                        suppressNullableWarning: argumentSyntax.IsSuppressNullableWarning());
-
-                    if (argumentTypeMatchesParameterType)
-                    {
-                        continue;
-                    }
-                }
-
-                if (methodParameterParamsType != null)
-                {
-                    bool argumentTypeMatchesElementType = attributeArgument.CanAssignTo(
-                        methodParameterParamsType,
-                        context.Compilation,
-                        allowImplicitConversion: true,
-                        allowEnumToUnderlyingTypeConversion: true,
-                        suppressNullableWarning: argumentSyntax.IsSuppressNullableWarning());
-
-                    if (argumentTypeMatchesElementType)
-                    {
-                        continue;
-                    }
-                }
-
-                context.ReportDiagnostic(Diagnostic.Create(NUnitDiagnostics.TestCaseParameterTypeMismatch,
-                    argumentSyntax.GetLocation(),
-                    i,
-                    argumentType == null ? "<null>" : argumentType.ToDisplayString(),
-                    methodParameterName,
-                    methodParameterType));
-
-                context.CancellationToken.ThrowIfCancellationRequested();
+                AnalyzePositionalArgument(context, attribute, attributePositionalArguments, methodParameters, i);
             }
+        }
+
+        private static void AnalyzePositionalArgument(
+            SymbolAnalysisContext context,
+            AttributeData attribute,
+            ImmutableArray<TypedConstant> attributePositionalArguments,
+            ImmutableArray<IParameterSymbol> methodParameters,
+            int i)
+        {
+            TypedConstant attributeArgument = attributePositionalArguments[i];
+
+            if (attributeArgument.Kind == TypedConstantKind.Error && attributeArgument.Type != null)
+            {
+                return;
+            }
+
+            (ITypeSymbol methodParameterType, string methodParameterName, ITypeSymbol? methodParameterParamsType) =
+                GetParameterType(methodParameters, i);
+
+            if (methodParameterType.IsTypeParameterAndDeclaredOnMethod())
+            {
+                return;
+            }
+
+            ExpressionSyntax? argumentSyntax = attribute.GetAdjustedArgumentSyntax(i, attributePositionalArguments, context.CancellationToken);
+
+            if (argumentSyntax == null)
+            {
+                return;
+            }
+
+            ITypeSymbol? argumentType = attributeArgument.Type;
+
+            if (i < methodParameters.Length)
+            {
+                bool argumentTypeMatchesParameterType = attributeArgument.CanAssignTo(
+                    methodParameterType,
+                    context.Compilation,
+                    allowImplicitConversion: true,
+                    allowEnumToUnderlyingTypeConversion: true,
+                    suppressNullableWarning: argumentSyntax.IsSuppressNullableWarning());
+
+                if (argumentTypeMatchesParameterType)
+                {
+                    return;
+                }
+            }
+
+            if (methodParameterParamsType != null)
+            {
+                bool argumentTypeMatchesElementType = attributeArgument.CanAssignTo(
+                    methodParameterParamsType,
+                    context.Compilation,
+                    allowImplicitConversion: true,
+                    allowEnumToUnderlyingTypeConversion: true,
+                    suppressNullableWarning: argumentSyntax.IsSuppressNullableWarning());
+
+                if (argumentTypeMatchesElementType)
+                {
+                    return;
+                }
+            }
+
+            context.ReportDiagnostic(Diagnostic.Create(NUnitDiagnostics.TestCaseParameterTypeMismatch,
+                argumentSyntax.GetLocation(),
+                i,
+                argumentType == null ? "<null>" : argumentType.ToDisplayString(),
+                methodParameterName,
+                methodParameterType));
+
+            context.CancellationToken.ThrowIfCancellationRequested();
         }
     }
 }

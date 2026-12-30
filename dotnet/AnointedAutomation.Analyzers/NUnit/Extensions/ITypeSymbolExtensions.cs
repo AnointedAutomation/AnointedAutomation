@@ -62,8 +62,8 @@ namespace AnointedAutomation.Analyzers.NUnit
         internal static bool IsConstraint(this ITypeSymbol? @this)
         {
             return @this != null && @this.GetAllBaseTypes()
-                .Any(t => t.Name == NUnitFrameworkConstants.NameOfConstraint
-                    && @this.ContainingAssembly.Name == NUnitFrameworkConstants.NUnitFrameworkAssemblyName);
+                .Any(t => string.Equals(t.Name, NUnitFrameworkConstants.NameOfConstraint, StringComparison.Ordinal)
+                    && string.Equals(@this.ContainingAssembly.Name, NUnitFrameworkConstants.NUnitFrameworkAssemblyName, StringComparison.Ordinal));
         }
 
         internal static bool IsType(this ITypeSymbol? @this, string fullMetadataName, Compilation compilation)
@@ -226,7 +226,7 @@ namespace AnointedAutomation.Analyzers.NUnit
             }
 
             INamedTypeSymbol? nonGenericIEnumerableInterface = allInterfaces.FirstOrDefault(i =>
-                i.GetFullMetadataName() == "System.Collections.IEnumerable");
+                string.Equals(i.GetFullMetadataName(), "System.Collections.IEnumerable", StringComparison.Ordinal));
 
             if (nonGenericIEnumerableInterface != null)
             {
@@ -256,7 +256,7 @@ namespace AnointedAutomation.Analyzers.NUnit
             }
 
             INamedTypeSymbol? nonGenericIEnumerableInterface = allInterfaces.FirstOrDefault(i =>
-                i.GetFullMetadataName() == "System.Collections.IEnumerable");
+                string.Equals(i.GetFullMetadataName(), "System.Collections.IEnumerable", StringComparison.Ordinal));
 
             if (nonGenericIEnumerableInterface != null)
             {

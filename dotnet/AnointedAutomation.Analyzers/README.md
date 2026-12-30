@@ -33,6 +33,26 @@ dotnet add package AnointedAutomation.Analyzers
 | AA0017 | Keep overloads together within each accessibility group | Info, code fix | [Ordering](#member-ordering) |
 | AA0018 | Alphabetize nested types | Info, code fix | [Ordering](#member-ordering) |
 | AA0019 | Keep a method, constructor, local function or delegate to 7 parameters unless a smaller overload exists | Error, no fix | [AA0019](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0019.md) |
+| AA0101 | The individual arguments provided by a TestCaseAttribute must match the type of the corresponding parameter of the method | Error, no fix | [AA0101](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0101.md) |
+| AA0102 | The TestCaseSource should use nameof operator to specify target | Warning, no fix | [AA0102](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0102.md) |
+| AA0103 | The TestCaseAttribute provided too few arguments | Error, no fix | [AA0103](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0103.md) |
+| AA0104 | The TestCaseAttribute provided too many arguments | Error, no fix | [AA0104](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0104.md) |
+| AA0105 | The type of the value specified via ExpectedResult must match the return type of the method | Error, no fix | [AA0105](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0105.md) |
+| AA0106 | ExpectedResult must not be specified when the method returns void | Error, no fix | [AA0106](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0106.md) |
+| AA0107 | The method has non-void return type, but no result is expected in ExpectedResult | Error, no fix | [AA0107](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0107.md) |
+| AA0108 | Specifying ParallelScope.Self on assembly level has no effect | Warning, no fix | [AA0108](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0108.md) |
+| AA0109 | One may not specify ParallelScope.Children on a non-parameterized test method | Error, no fix | [AA0109](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0109.md) |
+| AA0110 | One may not specify ParallelScope.Fixtures on a test method | Error, no fix | [AA0110](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0110.md) |
+| AA0111 | The TestCaseSource argument does not specify an existing member | Error, no fix | [AA0111](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0111.md) |
+| AA0112 | The async test method must have a non-void return type | Error, no fix | [AA0112](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0112.md) |
+| AA0113 | The async test method must have a non-generic Task return type when no result is expected | Error, no fix | [AA0113](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0113.md) |
+| AA0114 | The async test method must have a Task&lt;T&gt; return type when a result is expected | Error, no fix | [AA0114](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0114.md) |
+| AA0115 | The source type does not implement I(Async)Enumerable | Error, no fix | [AA0115](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0115.md) |
+| AA0116 | The source type does not have a default constructor | Error, no fix | [AA0116](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0116.md) |
+| AA0117 | The specified source is not static | Error, no fix | [AA0117](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0117.md) |
+| AA0118 | The number of parameters provided by the TestCaseSource does not match the number of parameters in the target method | Error, no fix | [AA0118](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0118.md) |
+| AA0119 | The source specified by the TestCaseSource does not return an I(Async)Enumerable or a type that implements I(Async)Enumerable | Error, no fix | [AA0119](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0119.md) |
+| AA0120 | The TestCaseSource provides parameters to a source - field or property - that expects no parameters | Error, no fix | [AA0120](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0120.md) |
 
 The docs index is [docs/README.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/README.md).
 
@@ -47,7 +67,7 @@ is not ignored: the rule keeps its default and reports **AA9000** (error) as `In
 | Key | Kind | Notes |
 |-----|------|-------|
 | `build_property.IsTestProject` | bool, supplied by MSBuild | Read by `AnalyzerOptionsReader.IsTestProject`; true when the assembly name also ends with `.Tests` or `.Test`. |
-| `dotnet_diagnostic.AA0001.severity` … `AA0019.severity` | severity | The standard .editorconfig severity for each rule. |
+| `dotnet_diagnostic.AA0001.severity` … `AA0120.severity` | severity | The standard .editorconfig severity for each rule. |
 | `aa0019.max_parameters` | int 1-255, default `7` | AA0019: the most parameters a method or constructor may have without a smaller overload. |
 | `aa0005.logger_methods` | list | AA0005: the logger methods that count, as `Namespace.Type.Method`. |
 | `aa0005.max_delegation_depth` | int 0-5, default `2` | AA0005: how many same-compilation helpers are followed. |

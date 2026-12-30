@@ -103,7 +103,7 @@ namespace AnointedAutomation.Analyzers.NUnit
             isEnabledByDefault: true,
             description: "Specifying ParallelScope.Self on assembly level has no effect.",
             helpLinkUri: HelpLinkPrefix + "AA0108.md",
-            customTags: WellKnownDiagnosticTags.CompilationEnd });
+            customTags: WellKnownDiagnosticTags.CompilationEnd);
 
         /// <summary>AA0109: One may not specify ParallelScope.Children on a non-parameterized test method.</summary>
         internal static readonly DiagnosticDescriptor ParallelScopeChildrenOnNonParameterizedTestMethod = new DiagnosticDescriptor(

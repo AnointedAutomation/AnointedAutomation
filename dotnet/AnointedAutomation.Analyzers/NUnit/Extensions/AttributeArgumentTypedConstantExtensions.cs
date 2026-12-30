@@ -62,43 +62,16 @@ namespace AnointedAutomation.Analyzers.NUnit
             bool allowEnumToUnderlyingTypeConversion = false,
             bool suppressNullableWarning = false)
         {
-            object? argumentValue = GetValue(@this);
-
-            ITypeSymbol? argumentType = @this.Type;
-            ITypeSymbol? targetType = target;
-
             if (target == null)
             {
                 return false;
             }
 
-            INamedTypeSymbol? namedTargetType = targetType as INamedTypeSymbol;
+            object? argumentValue = GetValue(@this);
+            ITypeSymbol? argumentType = @this.Type;
+            ITypeSymbol? targetType = target;
 
-            if (targetType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T &&
-                namedTargetType != null)
-            {
-                targetType = namedTargetType.TypeArguments[0];
-            }
-
-            if (argumentType != null && argumentType.TypeKind == TypeKind.Array && argumentType is IArrayTypeSymbol argumentArrayType)
-            {
-                if (targetType.TypeKind == TypeKind.Array && targetType is IArrayTypeSymbol targetArrayType)
-                {
-                    argumentType = argumentArrayType.ElementType;
-                    targetType = targetArrayType.ElementType;
-                }
-                else if (namedTargetType != null && namedTargetType.IsGenericType && IsEnumerable(targetType))
-                {
-                    argumentType = argumentArrayType.ElementType;
-                    targetType = namedTargetType.TypeArguments[0];
-                }
-            }
-
-            if (allowEnumToUnderlyingTypeConversion && targetType.TypeKind == TypeKind.Enum)
-            {
-                INamedTypeSymbol? namedTarget = targetType as INamedTypeSymbol;
-                targetType = namedTarget == null ? null : namedTarget.EnumUnderlyingType;
-            }
+            (argumentType, targetType) = ResolveTargetTypes(target, argumentType, targetType, allowEnumToUnderlyingTypeConversion);
 
             if (targetType == null)
             {
@@ -109,86 +82,176 @@ namespace AnointedAutomation.Analyzers.NUnit
 
             if (argumentValue == null)
             {
-                if (
-                    (target.IsReferenceType && (target.NullableAnnotation != NullableAnnotation.NotAnnotated || suppressNullableWarning))
-                    || target.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+                bool? nullResult = TryAssignNullArgument(target, suppressNullableWarning, typeParameter);
+                if (nullResult is { } decided)
                 {
-                    return true;
+                    return decided;
                 }
 
-                if (typeParameter != null)
-                {
-                    if (typeParameter.HasValueTypeConstraint ||
-                        typeParameter.HasNotNullConstraint ||
-                        (typeParameter.HasReferenceTypeConstraint && typeParameter.ReferenceTypeConstraintNullableAnnotation == NullableAnnotation.NotAnnotated))
-                    {
-                        return false;
-                    }
+                return CanBeTranslatedByTypeConverter(targetType, null, compilation);
+            }
 
-                    return true;
+            argumentType = ResolveEnumArgumentType(argumentType, allowEnumToUnderlyingTypeConversion);
+
+            if (argumentType == null)
+            {
+                return false;
+            }
+
+            if (typeParameter != null)
+            {
+                return CanAssignToTypeParameter(argumentType, typeParameter);
+            }
+
+            if (TypesAreAssignable(argumentType, targetType, allowImplicitConversion, compilation))
+            {
+                return true;
+            }
+
+            if (CanConvertSpecialTypes(targetType, argumentType))
+            {
+                return TryChangeType(targetType, argumentValue) == null;
+            }
+
+            return CanBeTranslatedByTypeConverter(targetType, argumentValue, compilation);
+        }
+
+        private static bool TypesAreAssignable(ITypeSymbol argumentType, ITypeSymbol targetType, bool allowImplicitConversion, Compilation compilation)
+        {
+            return targetType.IsAssignableFrom(argumentType)
+                || (allowImplicitConversion && HasBuiltInImplicitConversion(argumentType, targetType, compilation));
+        }
+
+        private static (ITypeSymbol? argumentType, ITypeSymbol? targetType) ResolveTargetTypes(
+            ITypeSymbol target,
+            ITypeSymbol? argumentType,
+            ITypeSymbol? targetType,
+            bool allowEnumToUnderlyingTypeConversion)
+        {
+            (targetType, INamedTypeSymbol? namedTargetType) = TryUnwrapNullable(target, targetType);
+            (argumentType, targetType) = ResolveArrayElementTypes(argumentType, targetType, namedTargetType);
+            targetType = ResolveEnumTarget(targetType, allowEnumToUnderlyingTypeConversion);
+            return (argumentType, targetType);
+        }
+
+        private static (ITypeSymbol? targetType, INamedTypeSymbol? namedTargetType) TryUnwrapNullable(ITypeSymbol target, ITypeSymbol? targetType)
+        {
+            if (targetType == null)
+            {
+                return (targetType, null);
+            }
+
+            INamedTypeSymbol? namedTargetType = targetType as INamedTypeSymbol;
+
+            if (target.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && namedTargetType != null)
+            {
+                targetType = namedTargetType.TypeArguments[0];
+            }
+
+            return (targetType, namedTargetType);
+        }
+
+        private static (ITypeSymbol? argumentType, ITypeSymbol? targetType) ResolveArrayElementTypes(ITypeSymbol? argumentType, ITypeSymbol? targetType, INamedTypeSymbol? namedTargetType)
+        {
+            if (argumentType != null && argumentType.TypeKind == TypeKind.Array && argumentType is IArrayTypeSymbol argumentArrayType)
+            {
+                if (targetType != null && targetType.TypeKind == TypeKind.Array && targetType is IArrayTypeSymbol targetArrayType)
+                {
+                    argumentType = argumentArrayType.ElementType;
+                    targetType = targetArrayType.ElementType;
+                }
+                else if (IsEnumerableTarget(namedTargetType, targetType))
+                {
+                    argumentType = argumentArrayType.ElementType;
+                    targetType = namedTargetType!.TypeArguments[0];
                 }
             }
-            else
-            {
-                if (allowEnumToUnderlyingTypeConversion && argumentType != null && argumentType.TypeKind == TypeKind.Enum)
-                {
-                    INamedTypeSymbol? namedArgument = argumentType as INamedTypeSymbol;
-                    argumentType = namedArgument == null ? null : namedArgument.EnumUnderlyingType;
-                }
 
-                if (argumentType == null)
+            return (argumentType, targetType);
+        }
+
+        private static bool IsEnumerableTarget(INamedTypeSymbol? namedTargetType, ITypeSymbol? targetType)
+        {
+            return namedTargetType != null && namedTargetType.IsGenericType && targetType != null && IsEnumerable(targetType);
+        }
+
+        private static ITypeSymbol? ResolveEnumTarget(ITypeSymbol? targetType, bool allowEnumToUnderlyingTypeConversion)
+        {
+            if (allowEnumToUnderlyingTypeConversion && targetType is { TypeKind: TypeKind.Enum } targetEnum)
+            {
+                INamedTypeSymbol? namedTarget = targetEnum as INamedTypeSymbol;
+                targetType = namedTarget == null ? null : namedTarget.EnumUnderlyingType;
+            }
+
+            return targetType;
+        }
+
+        private static bool? TryAssignNullArgument(ITypeSymbol target, bool suppressNullableWarning, ITypeParameterSymbol? typeParameter)
+        {
+            if ((target.IsReferenceType && (target.NullableAnnotation != NullableAnnotation.NotAnnotated || suppressNullableWarning))
+                || target.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+            {
+                return true;
+            }
+
+            if (typeParameter != null)
+            {
+                if (typeParameter.HasValueTypeConstraint ||
+                    typeParameter.HasNotNullConstraint ||
+                    (typeParameter.HasReferenceTypeConstraint && typeParameter.ReferenceTypeConstraintNullableAnnotation == NullableAnnotation.NotAnnotated))
                 {
                     return false;
                 }
 
-                if (typeParameter != null)
-                {
-                    if ((typeParameter.HasReferenceTypeConstraint && !argumentType.IsReferenceType) ||
-                        (typeParameter.HasValueTypeConstraint && argumentType.IsReferenceType))
-                    {
-                        return false;
-                    }
-
-                    return true;
-                }
-
-                if (targetType.IsAssignableFrom(argumentType)
-                    || (allowImplicitConversion && HasBuiltInImplicitConversion(argumentType, targetType, compilation)))
-                {
-                    return true;
-                }
-                else
-                {
-                    bool canConvert = false;
-
-                    SpecialType targetSpecialType = targetType.SpecialType;
-                    if (targetSpecialType == SpecialType.System_Int16
-                        || targetSpecialType == SpecialType.System_Byte
-                        || targetSpecialType == SpecialType.System_Int64
-                        || targetSpecialType == SpecialType.System_SByte
-                        || targetSpecialType == SpecialType.System_Double)
-                    {
-                        canConvert = argumentType.SpecialType == SpecialType.System_Int32;
-                    }
-                    else if (targetType.SpecialType == SpecialType.System_Decimal)
-                    {
-                        canConvert = argumentType.SpecialType == SpecialType.System_Double ||
-                            argumentType.SpecialType == SpecialType.System_String ||
-                            argumentType.SpecialType == SpecialType.System_Int32;
-                    }
-                    else if (targetType.SpecialType == SpecialType.System_DateTime)
-                    {
-                        canConvert = argumentType.SpecialType == SpecialType.System_String;
-                    }
-
-                    if (canConvert)
-                    {
-                        return TryChangeType(targetType, argumentValue) == null;
-                    }
-                }
+                return true;
             }
 
-            return CanBeTranslatedByTypeConverter(targetType, argumentValue, compilation);
+            return null;
+        }
+
+        private static bool CanAssignToTypeParameter(ITypeSymbol argumentType, ITypeParameterSymbol typeParameter)
+        {
+            if ((typeParameter.HasReferenceTypeConstraint && !argumentType.IsReferenceType)
+                || (typeParameter.HasValueTypeConstraint && argumentType.IsReferenceType))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static ITypeSymbol? ResolveEnumArgumentType(ITypeSymbol? argumentType, bool allowEnumToUnderlyingTypeConversion)
+        {
+            if (allowEnumToUnderlyingTypeConversion && argumentType is { TypeKind: TypeKind.Enum } argumentEnum)
+            {
+                INamedTypeSymbol? namedArgument = argumentEnum as INamedTypeSymbol;
+                return namedArgument == null ? null : namedArgument.EnumUnderlyingType;
+            }
+
+            return argumentType;
+        }
+
+        private static bool CanConvertSpecialTypes(ITypeSymbol targetType, ITypeSymbol argumentType)
+        {
+            SpecialType targetSpecialType = targetType.SpecialType;
+            if (targetSpecialType == SpecialType.System_Int16
+                || targetSpecialType == SpecialType.System_Byte
+                || targetSpecialType == SpecialType.System_Int64
+                || targetSpecialType == SpecialType.System_SByte
+                || targetSpecialType == SpecialType.System_Double)
+            {
+                return argumentType.SpecialType == SpecialType.System_Int32;
+            }
+
+            if (targetType.SpecialType == SpecialType.System_Decimal)
+            {
+                return argumentType.SpecialType == SpecialType.System_Double
+                    || argumentType.SpecialType == SpecialType.System_String
+                    || argumentType.SpecialType == SpecialType.System_Int32;
+            }
+
+            return targetType.SpecialType == SpecialType.System_DateTime
+                && argumentType.SpecialType == SpecialType.System_String;
         }
 
         private static object? GetValue(TypedConstant typedConstant)
