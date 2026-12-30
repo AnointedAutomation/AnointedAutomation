@@ -4,6 +4,7 @@ namespace AnointedAutomation.NativeMemory;
 
 using System;
 using System.Runtime.CompilerServices;
+using AnointedAutomation.Ownership;
 
 /// <summary>
 /// A buffer of native memory that gives typed, bounds-checked access to <typeparamref name="T"/>.
@@ -32,6 +33,9 @@ public sealed unsafe class NativeBuffer<T> : IDisposable where T : unmanaged
 
 	/// <summary>Gets the number of elements in the buffer.</summary>
 	public int Length => _length;
+
+	/// <summary>Gets an immutable view over this buffer for use in read leases.</summary>
+	public NativeBufferView<T> View => new NativeBufferView<T>(this);
 
 	/// <summary>
 	/// Allocates checked, aligned native memory for <paramref name="length"/> elements through <paramref name="allocator"/>.

@@ -59,6 +59,21 @@ The lease keeps the memory alive. Disposing the buffer while a lease is open doe
 - The finalizer of the `SafeHandle` frees the memory when the caller never disposes.
 - No public member exposes a pointer or an `IntPtr` other than `INativeAllocator`.
 
+## With Owner<T>
+
+Ownership of a buffer is `Owner<NativeBuffer<T>>` created with `Owner<NativeBuffer<T>>.Create(() => NativeBuffer<T>.Allocate(allocator, length, alignment), buffer => buffer.Dispose())`. A read lease projects to `NativeBufferView<T>` through `owner.BorrowRead(buffer => buffer.View)`; a write lease exposes the buffer through `owner.BorrowWrite().Value.Write(...)`. Move and release follow the ownership contract; disposal while a lease is open is refused.
+
+## Example
+
+See `examples/dotnet/NativeMemoryExample` for a net10.0 console program that allocates 16 ints, writes through a write lease, sums through two read leases, moves the owner to a helper and releases it, with no `unsafe` keyword.
+
+## Unsupported cases
+
+- A view kept past release does not keep memory alive; reading it throws `ObjectDisposedException`.
+- Native memory is not zeroed.
+- The freestanding ownership path relies on the caller for cleanup.
+- No claim of Rust-equivalent or proven memory safety; only checked contracts for the documented patterns.
+
 ## When to use it
 
 Use a native buffer when a pinned or pooled managed allocation is not available for a long-lived block, or when an unmanaged API needs aligned memory. For ordinary short-lived work `ArrayPool<T>` is usually the better choice: it is faster to rent, it needs no cleanup and the runtime knows how to grow it.

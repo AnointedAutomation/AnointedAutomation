@@ -187,6 +187,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "examples", "examples", "{B3
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.DonationReceipts.Example", "examples\AnointedAutomation.DonationReceipts.Example\AnointedAutomation.DonationReceipts.Example.csproj", "{E5FEFCF2-BBA1-453F-A195-93EE98F081A7}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.NativeMemoryExample", "..\examples\dotnet\NativeMemoryExample\NativeMemoryExample.csproj", "{EDF163D9-E2BE-4087-A9D9-577AA87D025D}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.GraphTheory", "AnointedAutomation.GraphTheory\AnointedAutomation.GraphTheory.csproj", "{9D5FB98C-5011-477B-9992-C36557799AA7}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.GraphTheory.Tests", "AnointedAutomation.GraphTheory.Tests\AnointedAutomation.GraphTheory.Tests.csproj", "{0EC1AF17-EFA9-4382-A3C9-8229F7F26C81}"
