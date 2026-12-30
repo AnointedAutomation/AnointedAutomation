@@ -47,6 +47,33 @@ namespace AnointedAutomation.A11yAudit
             return _keys.Contains(Key(finding.RuleId, finding.PageUrl, finding.Path));
         }
 
+        /// <summary>
+        /// Builds a stable fingerprint for a finding. The fingerprint ignores host (uses path and query) and normalizes
+        /// whitespace in the selector, so the same element on staging and prod shares a baseline entry.
+        /// </summary>
+        /// <param name="finding">The finding. Not null.</param>
+        /// <returns>The lowercase hex SHA-256 fingerprint.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="finding"/> is null.</exception>
+        public static string Fingerprint(A11yFinding finding)
+        {
+            if (finding == null)
+            {
+                throw new ArgumentNullException(nameof(finding));
+            }
+
+            string pagePath = finding.PageUrl;
+            Uri? parsed;
+            if (Uri.TryCreate(finding.PageUrl, UriKind.Absolute, out parsed))
+            {
+                pagePath = parsed.PathAndQuery;
+            }
+
+            string selector = NormalizeSelector(finding.Path);
+            string snippetHash = Sha256Hex(finding.Snippet);
+            string value = finding.RuleId + "\n" + pagePath + "\n" + selector + "\n" + snippetHash;
+            return Sha256Hex(value);
+        }
+
         /// <summary>Builds a baseline from the findings of a run that a team has accepted.</summary>
         /// <param name="findings">The accepted findings. Not null.</param>
         /// <returns>The baseline, in a stable order.</returns>
@@ -170,6 +197,38 @@ namespace AnointedAutomation.A11yAudit
             return ruleId + "|" + pageUrl + "|" + path;
         }
 
+        /// <summary>Normalizes a selector by collapsing whitespace runs to one space.</summary>
+        /// <param name="selector">The selector.</param>
+        /// <returns>The normalized selector.</returns>
+        private static string NormalizeSelector(string selector)
+        {
+            if (string.IsNullOrEmpty(selector))
+            {
+                throw new ArgumentException("A selector is required.", nameof(selector));
+            }
+
+            StringBuilder builder = new StringBuilder(selector.Length);
+            bool space = false;
+            for (int i = 0; i < selector.Length; i++)
+            {
+                char c = selector[i];
+                if (char.IsWhiteSpace(c))
+                {
+                    if (!space && builder.Length > 0)
+                    {
+                        builder.Append(' ');
+                        space = true;
+                    }
+                    continue;
+                }
+
+                builder.Append(c);
+                space = false;
+            }
+
+            return builder.ToString().Trim();
+        }
+
         /// <summary>Reads a required string property.</summary>
         /// <param name="element">The object to read.</param>
         /// <param name="name">The property name.</param>
@@ -187,6 +246,25 @@ namespace AnointedAutomation.A11yAudit
             }
 
             return text;
+        }
+
+        /// <summary>Returns the lowercase hex SHA-256 of a UTF-8 string.</summary>
+        /// <param name="value">The value.</param>
+        /// <returns>The hex digest.</returns>
+        private static string Sha256Hex(string value)
+        {
+            using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
+            {
+                byte[] bytes = Encoding.UTF8.GetBytes(value);
+                byte[] hash = sha.ComputeHash(bytes);
+                StringBuilder hex = new StringBuilder(hash.Length * 2);
+                for (int i = 0; i < hash.Length; i++)
+                {
+                    hex.Append(hash[i].ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
+                }
+
+                return hex.ToString();
+            }
         }
     }
 }

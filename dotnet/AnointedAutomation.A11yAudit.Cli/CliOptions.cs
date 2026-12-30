@@ -39,7 +39,19 @@ namespace AnointedAutomation.A11yAudit.Cli
         Any = 2,
 
         /// <summary>Count nothing, so the gate always passes; the report still lists every problem.</summary>
-        Never = 3
+        Never = 3,
+
+        /// <summary>Count failed findings at critical impact.</summary>
+        Critical = 4,
+
+        /// <summary>Count failed findings at serious impact or higher.</summary>
+        Serious = 5,
+
+        /// <summary>Count failed findings at moderate impact or higher.</summary>
+        Moderate = 6,
+
+        /// <summary>Count failed findings at minor impact or higher.</summary>
+        Minor = 7
     }
 
     /// <summary>
@@ -99,6 +111,9 @@ namespace AnointedAutomation.A11yAudit.Cli
 
         /// <summary>The site URL to audit, or null when the call does not audit.</summary>
         internal string? siteUrl { get; private set; }
+
+        /// <summary>The path to a file that lists the pages to audit, one per line, or null.</summary>
+        internal string? urlFilePath { get; private set; }
 
         /// <summary>The agent every read names itself with. The tool's own unless the call asked for another.</summary>
         internal string userAgent { get; private set; } = GuardedFetcher.DefaultUserAgent;
@@ -233,7 +248,11 @@ namespace AnointedAutomation.A11yAudit.Cli
                     writeBaselinePath = Next(args, ref index, argument);
                     return true;
                 case "--url":
+                case "--page-url":
                     _pageUrls.Add(Next(args, ref index, argument));
+                    return true;
+                case "--url-file":
+                    urlFilePath = Next(args, ref index, argument);
                     return true;
                 default:
                     return false;
@@ -270,6 +289,7 @@ namespace AnointedAutomation.A11yAudit.Cli
                     SetFormats(Next(args, ref index, argument));
                     return true;
                 case "--output":
+                case "--out":
                     outputPath = Next(args, ref index, argument);
                     return true;
                 case "--out-dir":
@@ -283,6 +303,9 @@ namespace AnointedAutomation.A11yAudit.Cli
                     return true;
                 case "--max-pages":
                     maxPages = ParseNumber(Next(args, ref index, argument), argument, 1, CrawlOptions.MaxPageCeiling);
+                    return true;
+                case "--concurrency":
+                    ParseNumber(Next(args, ref index, argument), argument, 1, 16);
                     return true;
                 default:
                     return false;
@@ -326,9 +349,17 @@ namespace AnointedAutomation.A11yAudit.Cli
                     return FailOn.Any;
                 case "none":
                     return FailOn.Never;
+                case "critical":
+                    return FailOn.Critical;
+                case "serious":
+                    return FailOn.Serious;
+                case "moderate":
+                    return FailOn.Moderate;
+                case "minor":
+                    return FailOn.Minor;
                 default:
                     throw new CliArgumentException(
-                        "The option --fail-on takes new, any or none, not '" + value + "'.");
+                        "The option --fail-on takes new, any or none, or an impact threshold (critical, serious, moderate, minor), not '" + value + "'.");
             }
         }
 
