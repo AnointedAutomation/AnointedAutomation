@@ -13,10 +13,10 @@ namespace AnointedAutomation.Ownership
     /// <typeparam name="T">The payload type.</typeparam>
     public sealed class WriteLease<T> : IDisposable where T : class
     {
-        private readonly Func<uint, bool, OwnershipResult> checkLease;
-        private readonly Action<uint> endLease;
-        private readonly Func<T> readValue;
         private readonly uint leaseGeneration;
+        private readonly Func<uint, bool, OwnershipResult> checkLease;
+        private readonly Func<uint, OwnershipResult> endLease;
+        private readonly Func<T> readValue;
 
         /// <summary>
         /// Creates a write lease for one open exclusive lease.
@@ -25,12 +25,12 @@ namespace AnointedAutomation.Ownership
         /// <param name="endLease">Ends the exclusive lease, guarded by the owner's lock.</param>
         /// <param name="readValue">Reads the payload.</param>
         /// <param name="leaseGeneration">The generation returned when the exclusive lease began.</param>
-        internal WriteLease(Func<uint, bool, OwnershipResult> checkLease, Action<uint> endLease, Func<T> readValue, uint leaseGeneration)
+        internal WriteLease(Func<uint, bool, OwnershipResult> checkLease, Func<uint, OwnershipResult> endLease, Func<T> readValue, uint leaseGeneration)
         {
+            this.leaseGeneration = leaseGeneration;
             this.checkLease = checkLease;
             this.endLease = endLease;
             this.readValue = readValue;
-            this.leaseGeneration = leaseGeneration;
         }
 
         /// <summary>
@@ -67,6 +67,11 @@ namespace AnointedAutomation.Ownership
         public void Dispose()
         {
             OwnershipResult result = endLease(leaseGeneration);
+            ThrowIfNotSuccess(result);
+        }
+
+        private static void ThrowIfNotSuccess(OwnershipResult result)
+        {
             if (result != OwnershipResult.Success)
             {
                 throw new OwnershipViolationException(result);

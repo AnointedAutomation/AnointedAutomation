@@ -69,6 +69,21 @@ namespace AnointedAutomation.Ownership
         }
 
         /// <summary>
+        /// Takes caller-asserted ownership of an existing object. Adoption cannot see aliases that existed before the
+        /// call, so the caller gives up every earlier reference.
+        /// </summary>
+        /// <param name="existing">The object to own. Must not be null.</param>
+        /// <param name="release">The cleanup that runs exactly once. Must not be null.</param>
+        /// <returns>An owner with <see cref="IsAdopted"/> true.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="existing"/> or <paramref name="release"/> is null.</exception>
+        public static Owner<T> Adopt(T existing, Action<T> release)
+        {
+            ArgumentNullException.ThrowIfNull(existing);
+            ArgumentNullException.ThrowIfNull(release);
+            return new Owner<T>(OwnershipCell.CreateLive(), existing, release, true);
+        }
+
+        /// <summary>
         /// Opens a shared read lease over a projection of the payload. Any number of read leases may overlap while
         /// no write lease is open. The lease lives until <see cref="ReadLease{TView}.Dispose"/>, not until its last
         /// use, and move and release are rejected while any lease is live.
@@ -105,7 +120,7 @@ namespace AnointedAutomation.Ownership
                 {
                     lock (gate)
                     {
-                        cell.EndShared(generation);
+                        return cell.EndShared(generation);
                     }
                 },
                 () => project(value),
@@ -146,26 +161,11 @@ namespace AnointedAutomation.Ownership
                 {
                     lock (gate)
                     {
-                        cell.EndExclusive(generation);
+                        return cell.EndExclusive(generation);
                     }
                 },
                 () => value,
                 leaseGeneration);
-        }
-
-        /// <summary>
-        /// Takes caller-asserted ownership of an existing object. Adoption cannot see aliases that existed before the
-        /// call, so the caller gives up every earlier reference.
-        /// </summary>
-        /// <param name="existing">The object to own. Must not be null.</param>
-        /// <param name="release">The cleanup that runs exactly once. Must not be null.</param>
-        /// <returns>An owner with <see cref="IsAdopted"/> true.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="existing"/> or <paramref name="release"/> is null.</exception>
-        public static Owner<T> Adopt(T existing, Action<T> release)
-        {
-            ArgumentNullException.ThrowIfNull(existing);
-            ArgumentNullException.ThrowIfNull(release);
-            return new Owner<T>(OwnershipCell.CreateLive(), existing, release, true);
         }
 
         /// <summary>

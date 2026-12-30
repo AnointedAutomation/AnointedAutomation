@@ -12,42 +12,6 @@ namespace AnointedAutomation.Ownership.Tests
     public class LeaseTests
     {
         /// <summary>
-        /// Proves that two overlapping shared read leases can both read their projections at the same time.
-        /// </summary>
-        [Fact]
-        public void TwoReadLeases_Overlap_BothReadable()
-        {
-            object payload = new object();
-            Owner<object> owner = Owner<object>.Create(() => payload, value => { });
-
-            using (ReadLease<string> first = owner.BorrowRead(value => "first"))
-            using (ReadLease<string> second = owner.BorrowRead(value => "second"))
-            {
-                Assert.Equal("first", first.Value);
-                Assert.Equal("second", second.Value);
-                Assert.True(first.IsActive);
-                Assert.True(second.IsActive);
-            }
-        }
-
-        /// <summary>
-        /// Proves that <see cref="Owner{T}.BorrowWrite"/> throws <see cref="OwnershipViolationException"/>
-        /// with <see cref="OwnershipResult.SharedLeaseActive"/> while a shared read lease is open.
-        /// </summary>
-        [Fact]
-        public void BorrowWrite_WhileRead_ThrowsSharedLeaseActive()
-        {
-            Owner<object> owner = Owner<object>.Create(() => new object(), value => { });
-
-            using (ReadLease<object> read = owner.BorrowRead(value => value))
-            {
-                OwnershipViolationException error = Assert.Throws<OwnershipViolationException>(() => owner.BorrowWrite());
-                Assert.Equal(OwnershipResult.SharedLeaseActive, error.Result);
-                Assert.True(read.IsActive);
-            }
-        }
-
-        /// <summary>
         /// Proves that <see cref="Owner{T}.BorrowRead{TView}"/> throws <see cref="OwnershipViolationException"/>
         /// with <see cref="OwnershipResult.ExclusiveLeaseActive"/> while an exclusive write lease is open.
         /// </summary>
@@ -65,41 +29,19 @@ namespace AnointedAutomation.Ownership.Tests
         }
 
         /// <summary>
-        /// Proves that a write lease can be disposed and then another write lease opened on the same live owner.
+        /// Proves that <see cref="Owner{T}.BorrowWrite"/> throws <see cref="OwnershipViolationException"/>
+        /// with <see cref="OwnershipResult.SharedLeaseActive"/> while a shared read lease is open.
         /// </summary>
         [Fact]
-        public void SequentialWrites_AfterDispose_Succeed()
+        public void BorrowWrite_WhileRead_ThrowsSharedLeaseActive()
         {
-            object payload = new object();
-            Owner<object> owner = Owner<object>.Create(() => payload, value => { });
+            Owner<object> owner = Owner<object>.Create(() => new object(), value => { });
 
-            using (WriteLease<object> first = owner.BorrowWrite())
+            using (ReadLease<object> read = owner.BorrowRead(value => value))
             {
-                Assert.Same(payload, first.Value);
-            }
-
-            using (WriteLease<object> second = owner.BorrowWrite())
-            {
-                Assert.Same(payload, second.Value);
-                Assert.True(second.IsActive);
-            }
-        }
-
-        /// <summary>
-        /// Proves that <see cref="Owner{T}.Move"/> throws while a lease is live and leaves the owner live.
-        /// </summary>
-        [Fact]
-        public void Move_DuringLease_Throws_AndOwnerStillLive()
-        {
-            object payload = new object();
-            Owner<object> owner = Owner<object>.Create(() => payload, value => { });
-
-            using (WriteLease<object> write = owner.BorrowWrite())
-            {
-                OwnershipViolationException error = Assert.Throws<OwnershipViolationException>(() => owner.Move());
-                Assert.Equal(OwnershipResult.ExclusiveLeaseActive, error.Result);
-                Assert.True(owner.IsLive);
-                Assert.Same(payload, owner.Value);
+                OwnershipViolationException error = Assert.Throws<OwnershipViolationException>(() => owner.BorrowWrite());
+                Assert.Equal(OwnershipResult.SharedLeaseActive, error.Result);
+                Assert.True(read.IsActive);
             }
         }
 
@@ -160,13 +102,71 @@ namespace AnointedAutomation.Ownership.Tests
         }
 
         /// <summary>
+        /// Proves that <see cref="Owner{T}.Move"/> throws while a lease is live and leaves the owner live.
+        /// </summary>
+        [Fact]
+        public void Move_DuringLease_Throws_AndOwnerStillLive()
+        {
+            object payload = new object();
+            Owner<object> owner = Owner<object>.Create(() => payload, value => { });
+
+            using (WriteLease<object> write = owner.BorrowWrite())
+            {
+                OwnershipViolationException error = Assert.Throws<OwnershipViolationException>(() => owner.Move());
+                Assert.Equal(OwnershipResult.ExclusiveLeaseActive, error.Result);
+                Assert.True(owner.IsLive);
+                Assert.Same(payload, owner.Value);
+            }
+        }
+
+        /// <summary>
+        /// Proves that a write lease can be disposed and then another write lease opened on the same live owner.
+        /// </summary>
+        [Fact]
+        public void SequentialWrites_AfterDispose_Succeed()
+        {
+            object payload = new object();
+            Owner<object> owner = Owner<object>.Create(() => payload, value => { });
+
+            using (WriteLease<object> first = owner.BorrowWrite())
+            {
+                Assert.Same(payload, first.Value);
+            }
+
+            using (WriteLease<object> second = owner.BorrowWrite())
+            {
+                Assert.Same(payload, second.Value);
+                Assert.True(second.IsActive);
+            }
+        }
+
+        /// <summary>
+        /// Proves that two overlapping shared read leases can both read their projections at the same time.
+        /// </summary>
+        [Fact]
+        public void TwoReadLeases_Overlap_BothReadable()
+        {
+            object payload = new object();
+            Owner<object> owner = Owner<object>.Create(() => payload, value => { });
+
+            using (ReadLease<string> first = owner.BorrowRead(value => "first"))
+            using (ReadLease<string> second = owner.BorrowRead(value => "second"))
+            {
+                Assert.Equal("first", first.Value);
+                Assert.Equal("second", second.Value);
+                Assert.True(first.IsActive);
+                Assert.True(second.IsActive);
+            }
+        }
+
+        /// <summary>
         /// Proves that reading <see cref="ReadLease{TView}.Value"/> after the lease was disposed throws
         /// <see cref="OwnershipViolationException"/> with <see cref="OwnershipResult.LeaseReleased"/>.
         /// </summary>
         [Fact]
         public void Value_AfterLeaseDispose_ThrowsLeaseReleased()
         {
-            Owner<object> owner = Owner<object>.Create(() => new object(), value => value);
+            Owner<object> owner = Owner<object>.Create(() => new object(), value => { });
             ReadLease<object> lease = owner.BorrowRead(value => value);
 
             lease.Dispose();
