@@ -31,6 +31,19 @@ dotnet add package AnointedAutomation.Ownership
 
 `Dispose()` releases the payload exactly once. The release action runs outside the lock, after the cell reports success. A second `Dispose()` throws `OwnershipViolationException` with `Result = OwnershipResult.Released`. `Dispose()` on a moved owner throws `Moved`, and the successor still runs the release action once.
 
+## Leases
+
+`Owner<T>.BorrowRead<TView>(project)` opens a shared read lease over a projection of the payload, and `Owner<T>.BorrowWrite()` opens an exclusive write lease on the payload. A lease is a `sealed class` (`ReadLease<TView>` or `WriteLease<T>`) implementing `IDisposable`; it costs one small allocation per lease.
+
+Any number of shared read leases may overlap while no write lease is open, and one exclusive write lease may be open while no shared lease is open. A lease lives until `Dispose()`, not until its last use: return a lease from a `using` block and it still stays open until the block ends.
+
+Every lease carries the cell generation. `Value` on a lease checks the handle on every read and throws `OwnershipViolationException` when the lease ended (`LeaseReleased`) or when the owner was moved or released (`StaleLease`/`Moved`/`Released`). A second `Dispose()` on a lease throws `LeaseReleased`.
+
+While any lease is live, `Owner<T>.Move()` and `Owner<T>.Dispose()` are rejected: `OwnershipViolationException` with `Result = SharedLeaseActive` or `ExclusiveLeaseActive`, and the release action does not run. Move and release succeed once every lease has been disposed.
+
+`ReadLease<TView>.IsActive` and `WriteLease<T>.IsActive` are true while the lease is open and the owner is still live.
+
+
 ## Adopting an existing object
 
 `Owner<T>.Adopt(existing, release)` takes caller-asserted ownership of an object that already exists and sets `IsAdopted = true`. Adoption cannot see aliases that existed before the call. The caller must give up every earlier reference to the object; if another reference still uses or releases it, the contract is broken.

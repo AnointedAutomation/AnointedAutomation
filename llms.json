@@ -866,6 +866,8 @@
       ],
       "keyTypes": [
         "Owner",
+        "ReadLease",
+        "WriteLease",
         "OwnershipCell",
         "OwnershipResult",
         "OwnershipViolationException",
@@ -877,7 +879,7 @@
         "ThreadShareableAttribute",
         "ConcurrentInvocationAttribute"
       ],
-      "notes": "Owner<T>.Create(factory, release) takes exclusive ownership of a new payload and Owner<T>.Adopt(existing, release) takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease."
+      "notes": "Owner<T>.Create(factory, release) takes exclusive ownership of a new payload and Owner<T>.Adopt(existing, release) takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. Owner<T>.BorrowRead{TView}(project) opens a shared read lease over a projection and Owner<T>.BorrowWrite() opens an exclusive write lease; any number of shared leases or one exclusive lease may be open, a lease lives until Dispose and move/release are rejected while a lease is live. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease."
     },
     {
       "id": "AnointedAutomation.Pipelines",
