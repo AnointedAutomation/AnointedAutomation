@@ -2570,6 +2570,35 @@
       "notes": "The identity of a delivery is the ordinal pair (source, delivery id). WebhookIntake.Validate(delivery, validator) checks the required fields first (a non-blank source and delivery id, a non-empty payload) and only then calls IPayloadValidator.IsAuthentic with the original ReadOnlyMemory byte; it answers Rejected with the finding codes blank-source, blank-delivery-id, empty-payload, not-authentic or validator-error, never throws on delivery data, and a validator that throws is logged at Warning with the source and delivery id only, never the payload or the headers. DuplicateClassifier.Classify(delivery, prior, maxAge) returns Expired when the sent-at timestamp is known and received-at minus sent-at is over maxAge, else Duplicate for a ReceiptState on the same identity, else New, and throws ArgumentException when the prior receipt names another source or id. RetryPlanner.Plan(policy, failedAttempt, kind) gives up with reason permanent or exhausted, or returns RetryAfter with delay min(maxDelay, baseDelay times two to the failedAttempt minus one) ticks (the capped-exponential-backoff algorithm in AnointedAutomation.Algorithms) and reason transient. Callers must atomically claim (source, delivery id) in their own store, for example with a unique index insert, before processing an accepted delivery. Invalid input throws ArgumentNullException, ArgumentException or ArgumentOutOfRangeException."
     },
     {
+      "id": "AnointedAutomation.Payments",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Provider-neutral payment attempt records: an immutable gateway transaction with internal and external references and one finite state machine that is the only way it changes state.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Payments",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Payments",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Payments/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Enums",
+          "AnointedAutomation.StateMachines"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Payments.Transactions"
+      ],
+      "keyTypes": [
+        "GatewayTransaction",
+        "GatewayTransactionState",
+        "GatewayTransactionTrigger",
+        "GatewayTransitionOutcome",
+        "GatewayTransactionLifecycle",
+        "InternalReferenceGenerator",
+        "IGatewayTransactionStore"
+      ],
+      "notes": "GatewayTransaction is immutable; every change returns a new instance with Version + 1. GatewayTransactionLifecycle.Create builds a transaction with an internal reference of the form gtx_ plus 26 Crockford base32 characters. Apply returns a GatewayTransitionOutcome with Applied, Transaction, From, RejectionReason and IsLateSuccess; unlisted (state, trigger) pairs are rejected as not-applied with reason <From> does not accept <Trigger>, never thrown. ApplyRefund tracks AmountRefunded and rejects over-refunds with reason refund exceeds remaining amount. AttachExternalReference sets the provider reference once (same value is a no-op, a different value throws). IGatewayTransactionStore provides InsertAsync, FindByInternalReferenceAsync, FindByExternalReferenceAsync, TryReplaceAsync and ListByStatesAsync. Failed, Cancelled and Refunded are terminal; Expired is not (a late provider success moves to Succeeded and sets IsLateSuccess)."
+    },
+    {
       "id": "AnointedAutomation.Utility",
       "version": "1.0.0",
       "targetFramework": "net10.0",
