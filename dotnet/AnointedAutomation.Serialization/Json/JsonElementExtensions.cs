@@ -148,8 +148,6 @@ namespace AnointedAutomation.Serialization.Json
             {
                 case JsonValueKind.True:
                     return true;
-                case JsonValueKind.False:
-                    return false;
                 case JsonValueKind.String:
                     string? s = v.GetString();
                     return string.Equals(s, "1", StringComparison.Ordinal)
