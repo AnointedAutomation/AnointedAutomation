@@ -83,5 +83,76 @@ namespace AnointedAutomation.Analyzers
         /// The id reserved for the seventh rule.
         /// </summary>
         public const string Rule7 = "AA0007";
+
+        /// <summary>
+        /// The category every NUnit ported diagnostic reports under.
+        /// </summary>
+        public const string NUnitCategory = "AnointedAutomation.NUnit";
+
+        /// <summary>Consider using Assert.That(actual, Is.EqualTo(expected)) instead of ClassicAssert.AreEqual(expected, actual).</summary>
+        public const string Rule2005 = "AA0205";
+
+        /// <summary>Consider using Assert.That(actual, Is.Not.EqualTo(expected)) instead of ClassicAssert.AreNotEqual(expected, actual).</summary>
+        public const string Rule2006 = "AA0206";
+
+        /// <summary>The actual value should not be a constant.</summary>
+        public const string Rule2007 = "AA0207";
+
+        /// <summary>Incorrect IgnoreCase usage.</summary>
+        public const string Rule2008 = "AA0208";
+
+        /// <summary>The same value has been provided as both the actual and the expected argument.</summary>
+        public const string Rule2009 = "AA0209";
+
+        /// <summary>Consider using Assert.That(actual, Is.SameAs(expected)) instead of ClassicAssert.AreSame(expected, actual).</summary>
+        public const string Rule2015 = "AA0215";
+
+        /// <summary>Incompatible types for SameAs constraint.</summary>
+        public const string Rule2020 = "AA0220";
+
+        /// <summary>Incompatible types for EqualTo constraint.</summary>
+        public const string Rule2021 = "AA0221";
+
+        /// <summary>Missing property required for constraint.</summary>
+        public const string Rule2022 = "AA0222";
+
+        /// <summary>Invalid NullConstraint usage.</summary>
+        public const string Rule2023 = "AA0223";
+
+        /// <summary>Wrong actual type used with String Constraint.</summary>
+        public const string Rule2024 = "AA0224";
+
+        /// <summary>Wrong actual type used with the SomeItemsConstraint with EqualConstraint.</summary>
+        public const string Rule2026 = "AA0226";
+
+        /// <summary>Consider using Assert.That(actual, Is.Not.SameAs(expected)) instead of ClassicAssert.AreNotSame(expected, actual).</summary>
+        public const string Rule2031 = "AA0231";
+
+        /// <summary>Non-reference types for SameAs constraint.</summary>
+        public const string Rule2040 = "AA0240";
+
+        /// <summary>Incompatible types for comparison constraint.</summary>
+        public const string Rule2041 = "AA0241";
+
+        /// <summary>Non-delegate actual parameter.</summary>
+        public const string Rule2044 = "AA0244";
+
+        /// <summary>Incompatible types for Within constraint.</summary>
+        public const string Rule2047 = "AA0247";
+
+        /// <summary>Consider using Assert.That(...) instead of StringAssert(...).</summary>
+        public const string Rule2048 = "AA0248";
+
+        /// <summary>Consider using Assert.That(...) instead of CollectionAssert(...).</summary>
+        public const string Rule2049 = "AA0249";
+
+        /// <summary>NUnit 4 no longer supports string.Format specification.</summary>
+        public const string Rule2050 = "AA0250";
+
+        /// <summary>The constraint is misused.</summary>
+        public const string Rule2058 = "AA0258";
+
+        /// <summary>Task result of method should be used.</summary>
+        public const string Rule2059 = "AA0259";
     }
 }
