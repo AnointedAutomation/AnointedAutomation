@@ -324,7 +324,7 @@ namespace AnointedAutomation.Grounding.Cli.Tests
 
         private static string Render(LogMessage log)
         {
-            string text = log.Message ?? string.Empty;
+            string text = log.Message != null ? log.Message : string.Empty;
             if (log.StructuredProperties != null)
             {
                 foreach (KeyValuePair<string, object?> pair in log.StructuredProperties)
@@ -368,18 +368,9 @@ namespace AnointedAutomation.Grounding.Cli.Tests
 
             public void Dispose()
             {
-                try
+                if (Directory.Exists(Parent))
                 {
-                    if (Directory.Exists(Parent))
-                    {
-                        Directory.Delete(Parent, true);
-                    }
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
+                    Directory.Delete(Parent, true);
                 }
             }
 
