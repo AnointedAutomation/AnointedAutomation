@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 // Stewarded by Alexander Fields
 
+using System.Linq;
 namespace AnointedAutomation.Concepts
 {
     /// <summary>
@@ -149,11 +150,9 @@ namespace AnointedAutomation.Concepts
         /// <returns><c>true</c> when there are three distinct Persons.</returns>
         public bool ArePersonsDistinct()
         {
-                        foreach (DivinePerson person in Persons.Where(person => person.Kind == DivinePersonKind.Unknown))
+                        if (Persons.Any(person => person.Kind == DivinePersonKind.Unknown))
             {
-
-                    return false;
-                
+                return false;
             }
 
             return !Father.IsSamePersonAs(Son)
@@ -177,11 +176,10 @@ namespace AnointedAutomation.Concepts
         /// <returns>That Person.</returns>
         public DivinePerson PersonOf(DivinePersonKind kind)
         {
-                        foreach (DivinePerson person in Persons.Where(person => person.Kind == kind))
+                        DivinePerson? matched = Persons.FirstOrDefault(person => person.Kind == kind);
+            if (matched != null)
             {
-
-                    return person;
-                
+                return matched;
             }
 
             throw new System.ArgumentException("There is no Person of the Godhead of kind " + kind + ".", nameof(kind));

@@ -247,12 +247,9 @@ namespace AnointedAutomation.SSO
         /// <param name="lifetime">How long the answer is reused.</param>
         internal void SetAnswer(string key, AnointedSessionCheck answer, DateTimeOffset now, TimeSpan lifetime)
         {
-            foreach (KeyValuePair<string, CachedAnswer> entry in _answers)
+            foreach (KeyValuePair<string, CachedAnswer> entry in _answers.Where(entry => entry.Value.ExpiresAt <= now).ToList())
             {
-                if (entry.Value.ExpiresAt <= now)
-                {
-                    _answers.TryRemove(entry);
-                }
+                _answers.TryRemove(entry);
             }
             _answers[key] = new CachedAnswer(answer, now + lifetime);
         }

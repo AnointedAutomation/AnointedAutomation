@@ -13,6 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 
+using System.Linq;
 namespace AnointedAutomation.ETL.Cli
 {
     /// <summary>The outcome of applying one source record to the target.</summary>

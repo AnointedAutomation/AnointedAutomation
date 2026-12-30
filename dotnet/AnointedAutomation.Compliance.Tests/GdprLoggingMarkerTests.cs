@@ -262,7 +262,8 @@ namespace AnointedAutomation.Compliance.Tests
             string resourceName = string.Empty;
             foreach (string candidate in assembly.GetManifestResourceNames())
             {
-                if (candidate.EndsWith("logging-markers.json", StringComparison.Ordinal))
+                bool matches = candidate.EndsWith("logging-markers.json", StringComparison.Ordinal);
+                if (matches)
                 {
                     resourceName = candidate;
                     break;

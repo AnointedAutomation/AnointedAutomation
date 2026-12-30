@@ -3,6 +3,7 @@
 // Coded by Takeria Thompson
 using System.Collections.Generic;
 
+using System.Linq;
 namespace AnointedAutomation.Voice
 {
     /// <summary>A live member of a room as the registry sees it. The server's TLS connection implements it; tests use fakes.</summary>

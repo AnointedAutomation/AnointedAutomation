@@ -266,7 +266,8 @@ namespace AnointedAutomation.Voice.Chat
 
             foreach (KeyValuePair<string, int> recipient in fanOut)
             {
-                if (!await _store.CanEnqueueAsync(recipient.Key, recipient.Value, _lifetime.Token).ConfigureAwait(false))
+                bool canEnqueue = await _store.CanEnqueueAsync(recipient.Key, recipient.Value, _lifetime.Token).ConfigureAwait(false);
+                if (!canEnqueue)
                 {
                     return ChatStatus.QueueFull;
                 }

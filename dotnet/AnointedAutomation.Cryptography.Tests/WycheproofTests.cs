@@ -229,7 +229,8 @@ namespace AnointedAutomation.Cryptography.Tests
         {
             foreach (JsonElement element in test.GetProperty("flags").EnumerateArray())
             {
-                if (string.Equals(element.GetString(), flag, StringComparison.Ordinal))
+                bool matches = string.Equals(element.GetString(), flag, StringComparison.Ordinal);
+                if (matches)
                 {
                     return true;
                 }

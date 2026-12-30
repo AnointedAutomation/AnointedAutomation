@@ -583,21 +583,19 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-                        foreach (string candidate in wanted.Where(candidate => entry.FileName.Equals(candidate, StringComparison.OrdinalIgnoreCase)))
+            string entryFileName = entry.FileName.ToString();
+            if (wanted.Any(candidate => string.Equals(entryFileName, candidate, StringComparison.OrdinalIgnoreCase)))
             {
-
-                    return true;
-                
+                return true;
             }
 
             if (wantedExtensions.Count > 0)
             {
                 ReadOnlySpan<char> extension = Path.GetExtension(entry.FileName);
-                                foreach (string candidate in wantedExtensions.Where(candidate => extension.Equals(candidate.AsSpan(), StringComparison.OrdinalIgnoreCase)))
+                string extensionText = extension.ToString();
+                if (wantedExtensions.Any(candidate => string.Equals(extensionText, candidate, StringComparison.OrdinalIgnoreCase)))
                 {
-
-                        return true;
-                    
+                    return true;
                 }
             }
 

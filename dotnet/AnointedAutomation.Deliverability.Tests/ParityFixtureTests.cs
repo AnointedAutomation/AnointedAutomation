@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.Deliverability.Dns;
 using Xunit;
 
+using System.Linq;
 namespace AnointedAutomation.Deliverability.Tests
 {
     /// <summary>

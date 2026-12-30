@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading;
 using AnointedAutomation.Logging;
 
+using System.Linq;
 namespace AnointedAutomation.Compliance
 {
     /// <summary>

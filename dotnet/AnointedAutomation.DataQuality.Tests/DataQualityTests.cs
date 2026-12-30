@@ -6,6 +6,7 @@ using AnointedAutomation.DataQuality;
 using AnointedAutomation.Logging;
 using Xunit;
 
+using System.Linq;
 namespace AnointedAutomation.DataQuality.Tests
 {
     /// <summary>

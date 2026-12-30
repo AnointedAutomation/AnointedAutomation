@@ -343,7 +343,8 @@ namespace AnointedAutomation.Compliance.Tests
                 {
                     foreach (Finding finding in control.Findings)
                     {
-                        if (IsComplianceToolPath(finding.FilePath))
+                        bool isToolPath = IsComplianceToolPath(finding.FilePath);
+                        if (isToolPath)
                         {
                             ownFindings.Add(control.ControlId + " at " + finding.FilePath + ":" + finding.line);
                         }
@@ -534,9 +535,10 @@ namespace AnointedAutomation.Compliance.Tests
         {
             foreach (string segment in path.Split('/'))
             {
-                if (string.Equals(segment, "AnointedAutomation.Compliance", StringComparison.OrdinalIgnoreCase)
+                bool isComplianceSegment = string.Equals(segment, "AnointedAutomation.Compliance", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(segment, "AnointedAutomation.Compliance.Cli", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(segment, "AnointedAutomation.Compliance.Tests", StringComparison.OrdinalIgnoreCase))
+                    || string.Equals(segment, "AnointedAutomation.Compliance.Tests", StringComparison.OrdinalIgnoreCase);
+                if (isComplianceSegment)
                 {
                     return true;
                 }

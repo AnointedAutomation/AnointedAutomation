@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 using AnointedAutomation.WebCrawling;
 
+using System.Linq;
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {
     /// <summary>

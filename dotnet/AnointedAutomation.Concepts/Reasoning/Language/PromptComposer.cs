@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using AnointedAutomation.Concepts.ScriptureGrounding;
 
+using System.Linq;
 namespace AnointedAutomation.Concepts.Reasoning.Language
 {
     /// <summary>

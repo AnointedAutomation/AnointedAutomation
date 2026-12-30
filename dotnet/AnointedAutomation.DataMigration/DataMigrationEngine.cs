@@ -627,14 +627,10 @@ namespace AnointedAutomation.DataMigration
 
         private static AcceptedEdge FindBestEdge(List<AcceptedEdge> acceptedEdges, HashSet<int> memberIndices)
         {
-            AcceptedEdge? bestEdge = null;
-            foreach (AcceptedEdge edge in acceptedEdges)
-            {
-                if (memberIndices.Contains(edge.FirstIndex) && (bestEdge == null || edge.Score > bestEdge.Score))
-                {
-                    bestEdge = edge;
-                }
-            }
+            AcceptedEdge? bestEdge = acceptedEdges
+                .Where(edge => memberIndices.Contains(edge.FirstIndex))
+                .OrderByDescending(edge => edge.Score)
+                .FirstOrDefault();
 
             if (bestEdge == null)
             {

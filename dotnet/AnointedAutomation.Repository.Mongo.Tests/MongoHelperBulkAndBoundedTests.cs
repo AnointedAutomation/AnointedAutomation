@@ -267,7 +267,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
         private static MongoBulkWriteException<MongoTestDoc> BulkFailure(int batchSize, int failedIndex, int unprocessed = 0)
         {
-            ConstructorInfo errorCtor = typeof(BulkWriteError).GetConstructors(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance)[0];
+            BindingFlags bulkCtorFlags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+            ConstructorInfo errorCtor = typeof(BulkWriteError).GetConstructors(bulkCtorFlags)[0];
             object?[] errorArgs = errorCtor.GetParameters().Select(p => ErrorArgument(p, failedIndex)).ToArray();
             BulkWriteError error = (BulkWriteError)errorCtor.Invoke(errorArgs);
             ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(), new DnsEndPoint("localhost", 27017)));

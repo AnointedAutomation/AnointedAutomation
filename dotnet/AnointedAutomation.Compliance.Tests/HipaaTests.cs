@@ -310,7 +310,8 @@ namespace AnointedAutomation.Compliance.Tests
             ComplianceRun run = HipaaAuditor.Audit(new CollectorContext(root.Path), "1.0.0");
             foreach (ControlResult control in run.Controls)
             {
-                if (string.Equals(control.ControlId, controlId, StringComparison.Ordinal))
+                bool matches = string.Equals(control.ControlId, controlId, StringComparison.Ordinal);
+                if (matches)
                 {
                     return control;
                 }

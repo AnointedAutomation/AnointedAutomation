@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
+using System.Linq;
 namespace AnointedAutomation.APIMiddleware.BotDefense
 {
     /// <summary>Which rule family produced a ban. Only a <see cref="SecretsHoneypot"/> ban is ever answered with the zip bomb.</summary>

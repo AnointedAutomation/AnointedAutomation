@@ -973,7 +973,8 @@ namespace AnointedAutomation.Compliance.Tests
             ComplianceRun run = Iso27001Auditor.Audit(new CollectorContext(root.Path), "1.0.0");
             foreach (ControlResult control in run.Controls)
             {
-                if (string.Equals(control.ControlId, controlId, StringComparison.Ordinal))
+                bool matches = string.Equals(control.ControlId, controlId, StringComparison.Ordinal);
+                if (matches)
                 {
                     return control;
                 }
@@ -992,7 +993,8 @@ namespace AnointedAutomation.Compliance.Tests
         {
             foreach (StatementOfApplicabilityEntry entry in draft.Entries)
             {
-                if (string.Equals(entry.ControlId, controlId, StringComparison.Ordinal))
+                bool matches = string.Equals(entry.ControlId, controlId, StringComparison.Ordinal);
+                if (matches)
                 {
                     return entry;
                 }

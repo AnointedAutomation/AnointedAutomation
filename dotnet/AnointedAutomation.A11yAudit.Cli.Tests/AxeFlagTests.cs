@@ -61,7 +61,8 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
                 {
                     foreach (JsonElement finding in page.GetProperty("findings").EnumerateArray())
                     {
-                        if (string.Equals(finding.GetProperty("ruleId").GetString(), "axe/color-contrast", StringComparison.Ordinal))
+                        bool isAxeContrast = string.Equals(finding.GetProperty("ruleId").GetString(), "axe/color-contrast", StringComparison.Ordinal);
+                        if (isAxeContrast)
                         {
                             found = true;
                             Assert.Equal("axe", finding.GetProperty("source").GetString());

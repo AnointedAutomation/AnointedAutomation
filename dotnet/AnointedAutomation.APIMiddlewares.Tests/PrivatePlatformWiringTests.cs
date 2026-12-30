@@ -48,7 +48,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 string text = File.ReadAllText(file);
                 foreach (string marker in PrivateAgentMarkers)
                 {
-                    if (text.Contains(marker, StringComparison.Ordinal))
+                    bool containsMarker = text.Contains(marker, StringComparison.Ordinal);
+                    if (containsMarker)
                     {
                         offenders.Add(Path.GetFileName(file) + " mentions " + marker);
                     }
@@ -96,7 +97,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 {
                     foreach (string term in terms)
                     {
-                        if (lines[i].Contains(term, StringComparison.Ordinal))
+                        bool containsTerm = lines[i].Contains(term, StringComparison.Ordinal);
+                        if (containsTerm)
                         {
                             offenders.Add(Path.GetRelativePath(root, file) + ":" + (i + 1) + " mentions " + term);
                         }

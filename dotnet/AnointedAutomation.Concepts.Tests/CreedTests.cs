@@ -106,7 +106,8 @@ namespace AnointedAutomation.Concepts.Tests
             List<System.Type> types = new List<System.Type>();
             foreach (System.Type type in baseType.Assembly.GetTypes())
             {
-                if (!type.IsAbstract && baseType.IsAssignableFrom(type) && type.GetConstructor(System.Type.EmptyTypes) != null)
+                bool matches = !type.IsAbstract && baseType.IsAssignableFrom(type) && type.GetConstructor(System.Type.EmptyTypes) != null;
+                if (matches)
                 {
                     types.Add(type);
                 }

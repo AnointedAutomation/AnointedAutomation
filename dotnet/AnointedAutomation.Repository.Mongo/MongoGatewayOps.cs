@@ -215,7 +215,8 @@ namespace AnointedAutomation.Repository.Mongo
                 List<BsonDocument> documents = await indexes.ToListAsync(cancellationToken).ConfigureAwait(false);
                 foreach (BsonDocument index in documents)
                 {
-                    if (index.TryGetValue("name", out BsonValue name) && name.IsString && string.Equals(name.AsString, indexName, StringComparison.Ordinal))
+                    bool matches = index.TryGetValue("name", out BsonValue name) && name.IsString && string.Equals(name.AsString, indexName, StringComparison.Ordinal);
+                    if (matches)
                     {
                         return true;
                     }

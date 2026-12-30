@@ -189,9 +189,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Type[] types = typeof(CoverageMatrixTests).Assembly.GetTypes();
             for (int i = 0; i < types.Length; i++)
             {
-                MethodInfo[] methods = types[i].GetMethods(
-                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static
-                    | BindingFlags.DeclaredOnly);
+                BindingFlags methodFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+                MethodInfo[] methods = types[i].GetMethods(methodFlags);
                 for (int j = 0; j < methods.Length; j++)
                 {
                     object[] attributes = methods[j].GetCustomAttributes(typeof(InlineDataAttribute), false);
@@ -307,9 +306,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Type[] types = typeof(CoverageMatrixTests).Assembly.GetTypes();
             for (int i = 0; i < types.Length; i++)
             {
-                MethodInfo[] methods = types[i].GetMethods(
-                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static
-                    | BindingFlags.DeclaredOnly);
+                BindingFlags methodFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+                MethodInfo[] methods = types[i].GetMethods(methodFlags);
                 for (int j = 0; j < methods.Length; j++)
                 {
                     names.Add(methods[j].Name);

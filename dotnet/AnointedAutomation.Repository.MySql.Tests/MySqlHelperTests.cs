@@ -472,8 +472,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags addLogBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog", addLogBindingFlags);
             Assert.NotNull(addLogMethod);
 
             // Act
@@ -499,8 +499,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
             };
             MySqlHelper.LogAdded += handler;
 
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags addLogBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog", addLogBindingFlags);
             Assert.NotNull(addLogMethod);
 
             // Act
@@ -519,8 +519,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ClearLogs_EmptiesLogQueue()
         {
             // Arrange - Add some logs using reflection
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags addLogBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog", addLogBindingFlags);
             Assert.NotNull(addLogMethod);
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test log 1") });
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test log 2") });
@@ -1209,8 +1209,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString2 = "Server=server2;Database=db2;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field
+            System.Reflection.BindingFlags cacheBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
             System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                .GetField("_cache", cacheBindingFlags);
             Assert.NotNull(cacheField);
             ConcurrentDictionary<string, IMySqlHelper>? cache =
                 (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
@@ -1271,8 +1272,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString = "Server=cached;Database=testdb;User=root;Password=pass;";
 
             // Use reflection to pre-populate cache
+            System.Reflection.BindingFlags cacheBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
             System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                .GetField("_cache", cacheBindingFlags);
             Assert.NotNull(cacheField);
             ConcurrentDictionary<string, IMySqlHelper>? cache =
                 (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
@@ -1299,8 +1301,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString = "Server=testserver;Database=testdb;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field and pre-populate it
+            System.Reflection.BindingFlags cacheBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
             System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                .GetField("_cache", cacheBindingFlags);
             Assert.NotNull(cacheField);
             ConcurrentDictionary<string, IMySqlHelper>? cache =
                 (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
@@ -1326,8 +1329,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString2 = "Server=server2;Database=db2;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field
+            System.Reflection.BindingFlags cacheBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
             System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                .GetField("_cache", cacheBindingFlags);
             Assert.NotNull(cacheField);
             ConcurrentDictionary<string, IMySqlHelper>? cache =
                 (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
@@ -1366,8 +1370,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString = "Server=testserver;Database=testdb;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field
+            System.Reflection.BindingFlags cacheBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
             System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                .GetField("_cache", cacheBindingFlags);
             Assert.NotNull(cacheField);
             ConcurrentDictionary<string, IMySqlHelper>? cache =
                 (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
@@ -1607,8 +1612,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags addLogBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog", addLogBindingFlags);
             Assert.NotNull(addLogMethod);
 
             // Act
@@ -1628,8 +1633,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ClearLogs_MultipleTimes_DoesNotThrow()
         {
             // Arrange
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags addLogBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog", addLogBindingFlags);
             Assert.NotNull(addLogMethod);
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test") });
 
@@ -1663,8 +1668,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags addLogBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog", addLogBindingFlags);
             Assert.NotNull(addLogMethod);
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test log") });
 
@@ -1685,8 +1690,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
             EventHandler<LogMessageEventArgs> handler = (sender, e) => capturedArgs = e;
             MySqlHelper.LogAdded += handler;
 
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags addLogBindingFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog", addLogBindingFlags);
             Assert.NotNull(addLogMethod);
             LogMessage testMessage = LogMessage.Warning("Test warning");
 
