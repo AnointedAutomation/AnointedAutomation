@@ -1000,6 +1000,20 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 - Tests: `AnointedAutomation.Ownership.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Ownership.Analyzers v1.0.0 (`dotnet/AnointedAutomation.Ownership.Analyzers/`)
+Roslyn analyzers for ownership contracts: the shared per-method ownership flow engine and rules AA1000 to AA1015, including AA1012 raw pointers escaping a region lease.
+
+- Key types: `OwnershipAnalyzer`, `OwnershipFlowAnalysis`, `OwnershipState`, `OwnershipFlowResult`, `OwnershipSymbols`, `OwnershipDiagnosticIds`, `UseAfterMoveRule`, `PointerEscapeRule`
+- Tests: `AnointedAutomation.Ownership.Analyzers.Tests`.
+- README.md: rules and configuration.
+
+### 67. AnointedAutomation.NativeMemory v1.0.0 (`dotnet/AnointedAutomation.NativeMemory/`)
+Checked native memory regions with caller-supplied regions, NativeRegion and RegionLease, for freestanding targets.
+
+- Key types: `NativeRegion`, `RegionLease`
+- Tests: none.
+- README.md: caller-supplied regions.
+
 ### 65. AnointedAutomation.DataMigration v1.0.0 (`dotnet/AnointedAutomation.DataMigration/`)
 Exact and fuzzy entity matching for data migration: normalized exact identifiers and blocking keys, bounded pair scoring with MatchScorer, configurable ambiguity margin and candidate/comparison limits, deterministic survivor policies, reviewable exact/fuzzy/ambiguous/rejected/incomplete/unmatched groups, and typed reviewer decisions applied with ApplyDecisions. No silent loss past bounds and no merging of unrelated block members; source records are unchanged.
 

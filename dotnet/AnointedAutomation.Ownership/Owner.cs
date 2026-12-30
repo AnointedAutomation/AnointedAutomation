@@ -109,19 +109,23 @@ namespace AnointedAutomation.Ownership
                 ThrowIfNotSuccess(cell.BeginShared(out leaseGeneration));
             }
 
+            bool leaseTransferred = false;
             try
             {
                 TView view = project(value);
-                return new ReadLease<TView>(this, leaseGeneration, view);
+                ReadLease<TView> lease = new ReadLease<TView>(this, leaseGeneration, view);
+                leaseTransferred = true;
+                return lease;
             }
-            catch
+            finally
             {
-                lock (gate)
+                if (!leaseTransferred)
                 {
-                    cell.EndShared(leaseGeneration);
+                    lock (gate)
+                    {
+                        cell.EndShared(leaseGeneration);
+                    }
                 }
-
-                throw;
             }
         }
 
