@@ -2573,7 +2573,7 @@
       "id": "AnointedAutomation.Payments",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "Provider-neutral payment attempt records: an immutable gateway transaction with internal and external references and one finite state machine that is the only way it changes state.",
+      "description": "Provider-neutral payment attempt records: an immutable gateway transaction with internal and external references, one finite state machine that is the only way it changes state, and a bounded reconciler that polls provider status and expires stale attempts.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Payments",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Payments",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Payments/README.md",
@@ -2581,11 +2581,13 @@
         "nuget": [],
         "anointed": [
           "AnointedAutomation.Enums",
+          "AnointedAutomation.Logging",
           "AnointedAutomation.StateMachines"
         ]
       },
       "keyNamespaces": [
-        "AnointedAutomation.Payments.Transactions"
+        "AnointedAutomation.Payments.Transactions",
+        "AnointedAutomation.Payments.Reconciliation"
       ],
       "keyTypes": [
         "GatewayTransaction",
@@ -2594,9 +2596,15 @@
         "GatewayTransitionOutcome",
         "GatewayTransactionLifecycle",
         "InternalReferenceGenerator",
-        "IGatewayTransactionStore"
+        "IGatewayTransactionStore",
+        "ProviderPaymentState",
+        "ProviderStatusSnapshot",
+        "IPaymentStatusSource",
+        "ReconcilerOptions",
+        "ReconcileRunReport",
+        "PendingTransactionReconciler"
       ],
-      "notes": "GatewayTransaction is immutable; every change returns a new instance with Version + 1. GatewayTransactionLifecycle.Create builds a transaction with an internal reference of the form gtx_ plus 26 Crockford base32 characters. Apply returns a GatewayTransitionOutcome with Applied, Transaction, From, RejectionReason and IsLateSuccess; unlisted (state, trigger) pairs are rejected as not-applied with reason <From> does not accept <Trigger>, never thrown. ApplyRefund tracks AmountRefunded and rejects over-refunds with reason refund exceeds remaining amount. AttachExternalReference sets the provider reference once (same value is a no-op, a different value throws). IGatewayTransactionStore provides InsertAsync, FindByInternalReferenceAsync, FindByExternalReferenceAsync, TryReplaceAsync and ListByStatesAsync. Failed, Cancelled and Refunded are terminal; Expired is not (a late provider success moves to Succeeded and sets IsLateSuccess)."
+      "notes": "GatewayTransaction is immutable; every change returns a new instance with Version + 1. GatewayTransactionLifecycle.Create builds a transaction with an internal reference of the form gtx_ plus 26 Crockford base32 characters. Apply returns a GatewayTransitionOutcome with Applied, Transaction, From, RejectionReason and IsLateSuccess; unlisted (state, trigger) pairs are rejected as not-applied with reason <From> does not accept <Trigger>, never thrown. ApplyRefund tracks AmountRefunded and rejects over-refunds with reason refund exceeds remaining amount. AttachExternalReference sets the provider reference once (same value is a no-op, a different value throws). IGatewayTransactionStore provides InsertAsync, FindByInternalReferenceAsync, FindByExternalReferenceAsync, TryReplaceAsync and ListByStatesAsync. Failed, Cancelled and Refunded are terminal; Expired is not (a late provider success moves to Succeeded and sets IsLateSuccess). PendingTransactionReconciler(store, sources, options) pages Created and Pending rows with keyset paging on InternalReference and RunOnceAsync(nowUtc, cancellationToken) does one bounded pass with no timer and no clock read. It queries each provider through IPaymentStatusSource with ReconcilerOptions.QueryTimeout, applies Succeeded/Failed/Accepted through GatewayTransactionLifecycle, leaves Unknown unchanged at Warning, refuses a success whose amount or currency differs (counted in AmountMismatches at Error), expires a still-pending record past ExpiresAtUtc only after the query, and persists with TryReplaceAsync (a lost race is counted in Conflicts). ReconcilerOptions(pageSize, queryTimeout, maxPagesPerRun) requires page size 1 to 500, timeout over zero up to 5 minutes and at least one page per run; two sources for the same provider throw ArgumentException."
     },
     {
       "id": "AnointedAutomation.Utility",

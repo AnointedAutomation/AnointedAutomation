@@ -3,8 +3,9 @@
 Jesus is King ✝️
 
 Provider-neutral payment records: an immutable gateway transaction that carries our reference and the provider's
-reference, and one finite state machine that is the only way it changes state. Pure and in-memory; no I/O, no clock
-reads and no database code.
+reference, one finite state machine that is the only way it changes state, and a reconciler that polls provider
+status and expires stale attempts. No timer, no clock reads and no database code; the caller owns wiring, scheduling
+and storage.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Payments.svg)](https://www.nuget.org/packages/AnointedAutomation.Payments) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.Payments.svg)](https://www.nuget.org/packages/AnointedAutomation.Payments)
 
@@ -15,7 +16,7 @@ dotnet add package AnointedAutomation.Payments
 ```
 
 - Target framework: `net10.0`
-- Dependencies: AnointedAutomation.Enums, AnointedAutomation.StateMachines
+- Dependencies: AnointedAutomation.Enums, AnointedAutomation.Logging, AnointedAutomation.StateMachines
 
 ## Gateway transactions
 
@@ -74,6 +75,47 @@ Refunds use `GatewayTransactionLifecycle.ApplyRefund`, which tracks `AmountRefun
 the reason `refund exceeds remaining amount`. `AttachExternalReference` sets the provider's reference once; the same
 value is a no-op and a different value throws, because a provider reference is never overwritten.
 
+## Reconciling pending payments
+
+Providers without reliable webhooks leave attempts waiting in `Created` or `Pending`. `PendingTransactionReconciler`
+does one bounded pass on demand: it pages the store with keyset paging on `InternalReference`, asks the provider
+for each attempt's status through `IPaymentStatusSource`, applies the answer through `GatewayTransactionLifecycle`,
+and expires attempts past their lifetime only after that query. A provider success found on an expired attempt is
+applied as success, never lost. A success whose amount or currency differs from the record is not applied; it is
+counted in `AmountMismatches` and logged at Error so a human decides.
+
+The reconciler has no timer and reads no clock: the caller passes `nowUtc` and schedules `RunOnceAsync`. All tunables
+(`PageSize`, `QueryTimeout`, `MaxPagesPerRun`) are required options without defaults. Here is a hosted service
+example:
+
+```csharp
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using AnointedAutomation.Payments.Reconciliation;
+using Microsoft.Extensions.Hosting;
+
+public sealed class PaymentReconcileService(
+    PendingTransactionReconciler reconciler,
+    TimeSpan interval) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using PeriodicTimer timer = new PeriodicTimer(interval);
+        do
+        {
+            ReconcileRunReport report = await reconciler.RunOnceAsync(DateTime.UtcNow, stoppingToken);
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+}
+```
+
+Register your `IGatewayTransactionStore` and one `IPaymentStatusSource` per provider, then construct the reconciler
+with `new ReconcilerOptions(pageSize: 100, queryTimeout: TimeSpan.FromSeconds(10), maxPagesPerRun: 10)` and register
+the hosted service with `services.AddHostedService<PaymentReconcileService>()` (or run `RunOnceAsync` from a cron or
+job queue).
+
 ## API overview
 
 Namespace: `AnointedAutomation.Payments.Transactions`.
@@ -87,6 +129,14 @@ Namespace: `AnointedAutomation.Payments.Transactions`.
 | `InternalReferenceGenerator` | static class | `Next()` and `IsValid(reference)`. |
 | `GatewayTransactionLifecycle` | static class | `Definition`, `Create`, `Apply`, `ApplyRefund` and `AttachExternalReference`. |
 | `IGatewayTransactionStore` | interface | `InsertAsync`, `FindByInternalReferenceAsync`, `FindByExternalReferenceAsync`, `TryReplaceAsync` and `ListByStatesAsync`. |
+| `ProviderPaymentState` | enum | `Unknown`, `Accepted`, `Succeeded`, `Failed`. |
+| `ProviderStatusSnapshot` | sealed class | The provider's answer: state, external reference, amount paid, currency and failure code. |
+| `IPaymentStatusSource` | interface | `Provider` and `QueryStatusAsync(internalReference, externalReference, cancellationToken)`. |
+| `ReconcilerOptions` | sealed class | Required `PageSize` (1 to 500), `QueryTimeout` (over zero up to 5 minutes) and `MaxPagesPerRun` (one or more). |
+| `ReconcileRunReport` | sealed class | `Checked`, `Succeeded`, `Failed`, `Accepted`, `Expired`, `Unchanged`, `Conflicts`, `Errors`, `AmountMismatches`, `SkippedNoSource`, `PagesRead` and `MoreRemaining`. |
+| `PendingTransactionReconciler` | sealed class | `RunOnceAsync(nowUtc, cancellationToken)` runs one bounded pass. |
+
+`ProviderPaymentState` through `PendingTransactionReconciler` are in namespace `AnointedAutomation.Payments.Reconciliation`; the other types are in `AnointedAutomation.Payments.Transactions`.
 
 The store is an interface the caller implements; see the XML docs on `IGatewayTransactionStore` for the required
 unique and compound indexes and the keyset paging contract.

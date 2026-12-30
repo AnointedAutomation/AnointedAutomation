@@ -858,9 +858,9 @@ Define states, triggers, guarded transitions and terminal states once, then ask 
 - README.md: usage and reference.
 
 ### AnointedAutomation.Payments v1.0.0 (`dotnet/AnointedAutomation.Payments/`)
-Provider-neutral payment attempt records: an immutable gateway transaction with internal and external references and one finite state machine that is the only way it changes state.
+Provider-neutral payment attempt records: an immutable gateway transaction with internal and external references, one finite state machine that is the only way it changes state, and a bounded reconciler that polls provider status and expires stale attempts.
 
-- Key types: `GatewayTransaction`, `GatewayTransactionState`, `GatewayTransactionTrigger`, `GatewayTransitionOutcome`, `GatewayTransactionLifecycle`, `InternalReferenceGenerator`, `IGatewayTransactionStore`
+- Key types: `GatewayTransaction`, `GatewayTransactionState`, `GatewayTransactionTrigger`, `GatewayTransitionOutcome`, `GatewayTransactionLifecycle`, `InternalReferenceGenerator`, `IGatewayTransactionStore`, `ProviderPaymentState`, `ProviderStatusSnapshot`, `IPaymentStatusSource`, `ReconcilerOptions`, `ReconcileRunReport`, `PendingTransactionReconciler`
 - Tests: `AnointedAutomation.Payments.Tests`.
 - README.md: usage and reference.
 
