@@ -1,5 +1,7 @@
 # AnointedAutomation.NativeMemory
 
+Jesus is King ✝️
+
 Checked native memory regions with caller-supplied regions, `NativeRegion` and `RegionLease`, for freestanding targets. Checked contracts for the documented patterns, not proven memory safety.
 
 ## Caller-supplied regions

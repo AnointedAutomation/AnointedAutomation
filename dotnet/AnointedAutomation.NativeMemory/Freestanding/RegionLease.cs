@@ -4,80 +4,103 @@ namespace AnointedAutomation.NativeMemory
 {
     using AnointedAutomation.Ownership;
 
-/// <summary>
-/// A lease over a <see cref="NativeRegion"/>, providing scoped read or write access. The struct carries the Linear attribute
-/// so the analyzers treat copies as potentially invalidated at run time.
+    /// <summary>
+    /// A scoped read or write lease over a <see cref="NativeRegion"/>. The struct holds integer fields only, allocates
+    /// nothing, throws nothing and carries the Linear attribute so the analyzers treat copies as potentially
+    /// invalidated at run time.
     /// </summary>
     [Linear]
     public struct RegionLease
     {
+        internal ulong address;
         internal int exclusive;
-        internal uint leaseGeneration;
-        internal NativeRegion region;
+        internal uint generation;
+        internal ulong length;
 
         /// <summary>
-        /// The length of the region associated with this lease.
+        /// The length of the leased region in bytes.
         /// </summary>
         public readonly ulong Length
         {
-            get { return region.Length; }
+            get { return length; }
         }
 
         /// <summary>
-        /// Attempts to read a byte at the given offset within the region. The offset must be less than the region length.
+        /// Reads one byte at the offset after checking the lease and the bounds.
         /// </summary>
-        /// <param name="region">The region to read from.</param>
-        /// <param name="offset">The byte offset from the start of the region.</param>
-        /// <param name="value">On success, the byte value read.</param>
-        /// <returns>Success, or <see cref="OwnershipResult.OutOfBounds"/> if the offset is >= length, or <see cref="OwnershipResult.WrongMode"/> if the lease is not a read lease, or <see cref="OwnershipResult.StaleLease"/> or <see cref="OwnershipResult.LeaseReleased"/>.</returns>
-        public OwnershipResult TryRead(ref NativeRegion region, ulong offset, out byte value)
+        /// <param name="region">The region the lease was opened on.</param>
+        /// <param name="offset">The byte offset from the start of the region; must be less than the region length.</param>
+        /// <param name="value">On success, the byte read; otherwise zero.</param>
+        /// <returns>Success, or StaleLease, Moved, Released, WrongMode or LeaseReleased from the lease check, or <see cref="OwnershipResult.OutOfBounds"/> when the offset is at or past the length.</returns>
+        public readonly OwnershipResult TryRead(ref NativeRegion region, ulong offset, out byte value)
         {
             value = 0;
 
-            var checkResult = this.region.cell.CheckLease(leaseGeneration, exclusive == 1);
-            if (checkResult != OwnershipResult.Success)
+            if (generation != region.cell.Generation)
             {
-                return checkResult;
+                return OwnershipResult.StaleLease;
             }
 
-            if (offset >= this.region.Length)
+            OwnershipResult check = region.cell.CheckLease(generation, exclusive != 0);
+            if (check != OwnershipResult.Success)
+            {
+                return check;
+            }
+
+            if (offset >= length)
             {
                 return OwnershipResult.OutOfBounds;
             }
 
-            // Byte access is performed by the caller after lease validation.
-            // In a freestanding context, the actual memory read is the caller's responsibility.
-            // For hosted scenarios, the implementation would dereference the pointer here.
-            value = 0; // Placeholder - actual implementation would read from memory
+#pragma warning disable S6640 // The checked pointer dereference is the byte access the region lease exists for.
+            unsafe
+            {
+                byte* pointer = (byte*)address;
+                value = pointer[offset];
+            }
+#pragma warning restore S6640
 
             return OwnershipResult.Success;
         }
 
         /// <summary>
-        /// Attempts to write a byte at the given offset within the region. The offset must be less than the region length.
-        /// Writing through a read lease returns <see cref="OwnershipResult.WrongMode"/>.
+        /// Writes one byte at the offset after checking the lease and the bounds. Writing through a read lease returns
+        /// <see cref="OwnershipResult.WrongMode"/> and touches no memory.
         /// </summary>
-        /// <param name="region">The region to write to.</param>
-        /// <param name="offset">The byte offset from the start of the region.</param>
-        /// <param name="value">The byte value to write.</param>
-        /// <returns>Success, or <see cref="OwnershipResult.OutOfBounds"/> if the offset is >= length, or <see cref="OwnershipResult.WrongMode"/> if the lease is a read lease, or <see cref="OwnershipResult.StaleLease"/> or <see cref="OwnershipResult.LeaseReleased"/>.</returns>
-        public OwnershipResult TryWrite(ref NativeRegion region, ulong offset, byte value)
+        /// <param name="region">The region the lease was opened on.</param>
+        /// <param name="offset">The byte offset from the start of the region; must be less than the region length.</param>
+        /// <param name="value">The byte to write.</param>
+        /// <returns>Success, or StaleLease, Moved, Released or LeaseReleased from the lease check, <see cref="OwnershipResult.WrongMode"/> through a read lease, or <see cref="OwnershipResult.OutOfBounds"/> when the offset is at or past the length.</returns>
+        public readonly OwnershipResult TryWrite(ref NativeRegion region, ulong offset, byte value)
         {
-            var checkResult = this.region.cell.CheckLease(leaseGeneration, exclusive == 1);
-            if (checkResult != OwnershipResult.Success)
+            if (generation != region.cell.Generation)
             {
-                return checkResult;
+                return OwnershipResult.StaleLease;
             }
 
-            if (offset >= this.region.Length)
+            OwnershipResult check = region.cell.CheckLease(generation, exclusive != 0);
+            if (check != OwnershipResult.Success)
+            {
+                return check;
+            }
+
+            if (exclusive == 0)
+            {
+                return OwnershipResult.WrongMode;
+            }
+
+            if (offset >= length)
             {
                 return OwnershipResult.OutOfBounds;
             }
 
-            // Write through a write lease.
-            // In a freestanding context, the actual memory write is the caller's responsibility.
-            // For hosted scenarios, the implementation would dereference the pointer here.
-            // Do not write through a read lease - handled by the mode check above.
+#pragma warning disable S6640 // The checked pointer dereference is the byte access the region lease exists for.
+            unsafe
+            {
+                byte* pointer = (byte*)address;
+                pointer[offset] = value;
+            }
+#pragma warning restore S6640
 
             return OwnershipResult.Success;
         }

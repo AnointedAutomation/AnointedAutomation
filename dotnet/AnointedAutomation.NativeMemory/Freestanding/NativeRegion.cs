@@ -5,8 +5,9 @@ namespace AnointedAutomation.NativeMemory
     using AnointedAutomation.Ownership;
 
     /// <summary>
-    /// A region of native memory that the caller already owns. The struct carries the Linear attribute
-    /// so the analyzers treat copies as potentially invalidated at run time.
+    /// A region of native memory that the caller already owns. The struct holds integer fields and one
+    /// <see cref="OwnershipCell"/> only, allocates nothing, throws nothing and carries the Linear attribute so the
+    /// analyzers treat copies as potentially invalidated at run time.
     /// </summary>
     [Linear]
     public struct NativeRegion
@@ -23,43 +24,61 @@ namespace AnointedAutomation.NativeMemory
             get { return length; }
         }
 
-/// <summary>
-         /// Begins a read lease on the region. A read lease may be held simultaneously with other read leases,
-         /// but not with an exclusive lease.
-         /// </summary>
-         /// <param name="lease">On success, the read lease.</param>
-         /// <returns>Success, or <see cref="OwnershipResult.SharedLeaseActive"/> or <see cref="OwnershipResult.ExclusiveLeaseActive"/> or <see cref="OwnershipResult.Moved"/> or <see cref="OwnershipResult.Released"/>.</returns>
-         public OwnershipResult BeginRead(out RegionLease lease)
-         {
-             lease = new RegionLease { leaseGeneration = cell.Generation, exclusive = 0, region = this };
-             cell.sharedCount++;
-             return OwnershipResult.Success;
-         }
+        /// <summary>
+        /// Begins a shared read lease on the region. A read lease may be held at the same time as other read leases,
+        /// but not while an exclusive lease is open.
+        /// </summary>
+        /// <param name="lease">On success, the read lease; otherwise the default lease.</param>
+        /// <returns>Success, or the result of the underlying shared lease: Moved, Released or ExclusiveLeaseActive.</returns>
+        public OwnershipResult BeginRead(out RegionLease lease)
+        {
+            uint leaseGeneration;
+            OwnershipResult result = cell.BeginShared(out leaseGeneration);
+            if (result != OwnershipResult.Success)
+            {
+                lease = default;
+                return result;
+            }
 
-/// <summary>
-         /// Begins an exclusive write lease on the region. An exclusive lease requires no other lease to be open.
-         /// </summary>
-         /// <param name="lease">On success, the exclusive write lease.</param>
-         /// <returns>Success, or <see cref="OwnershipResult.SharedLeaseActive"/> or <see cref="OwnershipResult.ExclusiveLeaseActive"/> or <see cref="OwnershipResult.Moved"/> or <see cref="OwnershipResult.Released"/>.</returns>
-         public OwnershipResult BeginWrite(out RegionLease lease)
-         {
-             if (cell.sharedCount != 0)
-             {
-                 return OwnershipResult.SharedLeaseActive;
-             }
-             
-             lease = new RegionLease { leaseGeneration = cell.Generation, exclusive = 1, region = this };
-             return OwnershipResult.Success;
-         }
+            lease = new RegionLease();
+            lease.address = address;
+            lease.length = length;
+            lease.generation = leaseGeneration;
+            lease.exclusive = 0;
+            return OwnershipResult.Success;
+        }
 
         /// <summary>
-        /// Creates a <see cref="NativeRegion"/> from the given address, length, and alignment.
+        /// Begins an exclusive write lease on the region. An exclusive lease needs no other open lease.
         /// </summary>
-        /// <param name="address">The start address of the region.</param>
-        /// <param name="length">The length of the region in bytes.</param>
-        /// <param name="alignment">The alignment requirement, must be a power of two.</param>
-        /// <param name="region">On success, the created region.</param>
-        /// <returns>Success, or <see cref="OwnershipResult.InvalidArgument"/> if the input is invalid.</returns>
+        /// <param name="lease">On success, the write lease; otherwise the default lease.</param>
+        /// <returns>Success, or the result of the underlying exclusive lease: Moved, Released, ExclusiveLeaseActive or SharedLeaseActive.</returns>
+        public OwnershipResult BeginWrite(out RegionLease lease)
+        {
+            uint leaseGeneration;
+            OwnershipResult result = cell.BeginExclusive(out leaseGeneration);
+            if (result != OwnershipResult.Success)
+            {
+                lease = default;
+                return result;
+            }
+
+            lease = new RegionLease();
+            lease.address = address;
+            lease.length = length;
+            lease.generation = leaseGeneration;
+            lease.exclusive = 1;
+            return OwnershipResult.Success;
+        }
+
+        /// <summary>
+        /// Creates a <see cref="NativeRegion"/> from a caller-supplied address, length and alignment.
+        /// </summary>
+        /// <param name="address">The start address of the region; must not be zero and must be a multiple of the alignment.</param>
+        /// <param name="length">The length of the region in bytes; must not be zero.</param>
+        /// <param name="alignment">The alignment of the address; must be a power of two.</param>
+        /// <param name="region">On success, the created region; otherwise the default region.</param>
+        /// <returns>Success, or <see cref="OwnershipResult.InvalidArgument"/> when an argument is zero, the alignment is not a power of two, the address is misaligned or address plus length overflows.</returns>
         public static OwnershipResult Create(ulong address, ulong length, ulong alignment, out NativeRegion region)
         {
             region = default;
@@ -84,39 +103,38 @@ namespace AnointedAutomation.NativeMemory
                 return OwnershipResult.InvalidArgument;
             }
 
-            if (ulong.MaxValue - length < address)
+            if (address > ulong.MaxValue - length)
             {
                 return OwnershipResult.InvalidArgument;
             }
 
-            var c = OwnershipCell.CreateLive();
-
             region.address = address;
             region.length = length;
-            region.cell = c;
-
+            region.cell = OwnershipCell.CreateLive();
             return OwnershipResult.Success;
         }
 
         /// <summary>
-        /// Ends the lease referenced by the lease handle.
+        /// Ends the lease named by the lease handle. The region owns no memory, so ending a lease only closes it in the
+        /// cell and never frees anything.
         /// </summary>
         /// <param name="lease">The lease to end.</param>
-        /// <returns>Success, or <see cref="OwnershipResult.StaleLease"/> or <see cref="OwnershipResult.LeaseReleased"/>.</returns>
+        /// <returns>Success, or StaleLease when the handle belongs to another generation, or LeaseReleased when no lease of that kind is open.</returns>
         public OwnershipResult End(ref RegionLease lease)
         {
             if (lease.exclusive != 0)
             {
-                return cell.EndExclusive(lease.leaseGeneration);
+                return cell.EndExclusive(lease.generation);
             }
 
-            return cell.EndShared(lease.leaseGeneration);
+            return cell.EndShared(lease.generation);
         }
 
         /// <summary>
-        /// Releases the region. After this call the region can no longer be used.
+        /// Ends ownership of the region. The region owns no memory, so this never frees anything; the cell becomes
+        /// Released and the generation increases, so open lease handles become stale.
         /// </summary>
-        /// <returns>Success, or <see cref="OwnershipResult.Moved"/> or <see cref="OwnershipResult.Released"/>.</returns>
+        /// <returns>Success, or Moved, Released, ExclusiveLeaseActive or SharedLeaseActive.</returns>
         public OwnershipResult Release()
         {
             return cell.Release();
