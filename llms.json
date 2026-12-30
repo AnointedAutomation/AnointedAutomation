@@ -880,6 +880,34 @@
       "notes": "Owner<T>.Create(factory, release) takes exclusive ownership of a new payload and Owner<T>.Adopt(existing, release) takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease."
     },
     {
+      "id": "AnointedAutomation.Ownership.Analyzers",
+      "version": "1.0.0",
+      "targetFramework": "netstandard2.0",
+      "description": "Roslyn analyzers for ownership contracts: shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration) and AA1001 (use after move).",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership.Analyzers",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Ownership.Analyzers"
+      ],
+      "keyTypes": [
+        "OwnershipAnalyzer",
+        "OwnershipFlowAnalysis",
+        "OwnershipState",
+        "ResourceFacts",
+        "OwnerStates",
+        "OwnershipFlowResult",
+        "OwnershipSymbols",
+        "OwnershipDiagnosticIds",
+        "UseAfterMoveRule"
+      ],
+      "notes": "Version 1.0.0, netstandard2.0. NuGet deps: none. AnointedAutomation deps: none. A development dependency: the dll ships in analyzers/dotnet/cs, the package has no lib/ folder and no dependencies."
+    },
+    },
+    {
       "id": "AnointedAutomation.Pipelines",
       "version": "1.0.2",
       "targetFramework": "net10.0",
