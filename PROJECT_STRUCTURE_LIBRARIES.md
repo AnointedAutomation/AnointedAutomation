@@ -857,6 +857,13 @@ Define states, triggers, guarded transitions and terminal states once, then ask 
 - Tests: `AnointedAutomation.StateMachines.Tests`.
 - README.md: usage and reference.
 
+### AnointedAutomation.Payments v1.0.0 (`dotnet/AnointedAutomation.Payments/`)
+Provider-neutral payment attempt records: an immutable gateway transaction with internal and external references and one finite state machine that is the only way it changes state.
+
+- Key types: `GatewayTransaction`, `GatewayTransactionState`, `GatewayTransactionTrigger`, `GatewayTransitionOutcome`, `GatewayTransactionLifecycle`, `InternalReferenceGenerator`, `IGatewayTransactionStore`
+- Tests: `AnointedAutomation.Payments.Tests`.
+- README.md: usage and reference.
+
 ### 47. AnointedAutomation.Scheduling v1.0.0 (`dotnet/AnointedAutomation.Scheduling/`)
 Recurrence schedule calculations for .NET with no dependencies: daily, weekly and monthly occurrences in a caller-supplied IANA time zone, with documented rules for DST gaps, DST overlaps and month-end days.
 
