@@ -32,6 +32,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The alpha-normalization algorithm lives in AnointedAutomation.Algorithms; Roslyn analyzers must target
+         netstandard2.0, so the analyzer compiles the same source files into its own assembly instead of taking a
+         package dependency. -->
+    <Compile Include="..\AnointedAutomation.Algorithms\Sequences\TokenSequence.cs" Link="Algorithms\TokenSequence.cs" />
+    <Compile Include="..\AnointedAutomation.Algorithms\AlgorithmAttribute.cs" Link="Algorithms\AlgorithmAttribute.cs" />
+    <Compile Include="..\AnointedAutomation.Algorithms\AlgorithmInfo.cs" Link="Algorithms\AlgorithmInfo.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" PrivateAssets="all" />
   </ItemGroup>

@@ -13,29 +13,36 @@ namespace AnointedAutomation.Analyzers
 {
     /// <summary>
     /// AA0023: report a method whose block body is identical to an earlier method's within the same type declaration,
-    /// including all partial parts. It replaces the SonarAnalyzer S4144 rule.
+    /// including all partial parts, up to a consistent renaming of variable and parameter names. It replaces the
+    /// SonarAnalyzer S4144 rule.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class IdenticalMethodBodyAnalyzer : DiagnosticAnalyzer
     {
+        /// <summary>
+        /// Whether literals of the same type are normalized to one placeholder. A whole word true or false; default false.
+        /// </summary>
+        public const string IgnoreLiteralsKey = "aa0023.ignore_literals";
+
         internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0023.md";
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticIds.Rule23,
             title: "Identical method body",
-            messageFormat: "'{0}' has the same body as '{1}'. Call '{1}' or merge them.",
+            messageFormat: "'{0}' has the same body as '{1}'. Call '{1}' or merge them{2}.",
             category: DiagnosticIds.Category,
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true,
-            description: "Within one type declaration, two non-constructor, non-accessor methods with block bodies of at least two statements match when the bodies are equivalent (trivia ignored), the parameter counts match, and the parameters have the same names in the same positions. Every method after the first in declaration order is reported: call the shared implementation or merge the methods. Constructors, accessors, expression-bodied methods and generated code are skipped.",
+            description: "Within one type declaration, two non-constructor, non-accessor methods with block bodies of at least two statements match when the bodies are equivalent after consistent alpha-renaming of local variables, parameters, lambda parameters and pattern variables (trivia ignored) and the parameter counts match. Each parameter maps to the same placeholder position in both, so swapped use of two parameters differs; member, type and method names stay. Literals are compared by default; aa0023.ignore_literals normalizes literals of one type to one placeholder. The message adds ' (same logic, different variable names)' when renaming was needed. Every method after the first in declaration order is reported: call the shared implementation or merge the methods. Constructors, accessors, expression-bodied methods and generated code are skipped.",
             helpLinkUri: HelpLink,
             "CompilationEnd");
 
         /// <summary>
-        /// Gets the descriptors this analyzer reports: the rule. It has no options, so there is no AA9000 descriptor.
+        /// Gets the descriptors this analyzer reports: the rule and the shared AA9000 error for an option it cannot
+        /// read.
         /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-            ImmutableArray.Create(Rule);
+            ImmutableArray.Create(Rule, AnalyzerDiagnostics.InvalidOption);
 
         /// <summary>
         /// Registers a syntax node action over method declarations, grouped by containing type, so partial parts
@@ -50,11 +57,17 @@ namespace AnointedAutomation.Analyzers
             {
                 Dictionary<INamedTypeSymbol, List<MethodEntry>> collected = new(SymbolEqualityComparer.Default);
                 object gate = new();
+                AnalyzerOptionsReader reader = new AnalyzerOptionsReader(startContext.Options);
 
-                startContext.RegisterSyntaxNodeAction(nodeContext => TryCollectMethod(nodeContext, collected, gate), SyntaxKind.MethodDeclaration);
+                startContext.RegisterSyntaxNodeAction(nodeContext => TryCollectMethod(nodeContext, collected, gate, reader), SyntaxKind.MethodDeclaration);
 
                 startContext.RegisterCompilationEndAction(endContext =>
                 {
+                    foreach (Diagnostic diagnostic in reader.Diagnostics)
+                    {
+                        endContext.ReportDiagnostic(diagnostic);
+                    }
+
                     List<KeyValuePair<INamedTypeSymbol, List<MethodEntry>>> snapshot;
                     lock (gate)
                     {
@@ -71,19 +84,28 @@ namespace AnointedAutomation.Analyzers
 
         private sealed class MethodEntry
         {
-            public MethodDeclarationSyntax Declaration { get; }
-            public IMethodSymbol Symbol { get; }
-            public Location Location { get; }
-
-            public MethodEntry(MethodDeclarationSyntax declaration, IMethodSymbol symbol, Location location)
+            public MethodEntry(MethodDeclarationSyntax declaration, IMethodSymbol symbol, Location location, CloneNormalizer.NormalizedBody body)
             {
                 Declaration = declaration;
                 Symbol = symbol;
                 Location = location;
+                Body = body;
             }
+
+            public CloneNormalizer.NormalizedBody Body { get; }
+
+            public MethodDeclarationSyntax Declaration { get; }
+
+            public Location Location { get; }
+
+            public IMethodSymbol Symbol { get; }
         }
 
-        private static void TryCollectMethod(SyntaxNodeAnalysisContext nodeContext, Dictionary<INamedTypeSymbol, List<MethodEntry>> collected, object gate)
+        private static void TryCollectMethod(
+            SyntaxNodeAnalysisContext nodeContext,
+            Dictionary<INamedTypeSymbol, List<MethodEntry>> collected,
+            object gate,
+            AnalyzerOptionsReader reader)
         {
             if (!(nodeContext.Node is MethodDeclarationSyntax method) || method.Body == null || method.Body.Statements.Count < 2)
             {
@@ -101,6 +123,15 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
+            bool ignoreLiterals = reader.GetBool(method.SyntaxTree, IgnoreLiteralsKey, defaultValue: false);
+            Dictionary<ISymbol, string> parameterPlaceholders = CloneNormalizer.ParameterPlaceholders(symbol);
+            CloneNormalizer.NormalizedBody body = CloneNormalizer.Normalize(
+                method.Body,
+                nodeContext.SemanticModel,
+                ignoreLiterals,
+                parameterPlaceholders,
+                nodeContext.CancellationToken);
+
             INamedTypeSymbol type = symbol.ContainingType;
             Location location = method.Identifier.GetLocation();
             lock (gate)
@@ -111,7 +142,7 @@ namespace AnointedAutomation.Analyzers
                     collected[type] = list;
                 }
 
-                list.Add(new MethodEntry(method, symbol, location));
+                list.Add(new MethodEntry(method, symbol, location, body));
             }
         }
 
@@ -132,10 +163,11 @@ namespace AnointedAutomation.Analyzers
             List<MethodEntry> representatives = new();
             foreach (MethodEntry method in methods)
             {
-                MethodEntry? earlier = FindEarlierMatch(representatives, method);
+                MethodEntry? earlier = FindEarlierMatch(representatives, method, out bool renamed);
                 if (earlier != null)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(Rule, method.Location, method.Symbol.Name, earlier.Symbol.Name));
+                    string suffix = renamed ? "." + CloneNormalizer.RenameSuffix : string.Empty;
+                    context.ReportDiagnostic(Diagnostic.Create(Rule, method.Location, method.Symbol.Name, earlier.Symbol.Name, suffix));
                 }
                 else
                 {
@@ -144,27 +176,35 @@ namespace AnointedAutomation.Analyzers
             }
         }
 
-        private static MethodEntry? FindEarlierMatch(List<MethodEntry> representatives, MethodEntry method)
+        private static MethodEntry? FindEarlierMatch(List<MethodEntry> representatives, MethodEntry method, out bool renamed)
         {
-            return representatives.FirstOrDefault(representative => IsIdentical(representative, method));
+            foreach (MethodEntry representative in representatives)
+            {
+                if (IsIdentical(representative, method, out renamed))
+                {
+                    return representative;
+                }
+            }
+
+            renamed = false;
+            return null;
         }
 
-        private static bool IsIdentical(MethodEntry first, MethodEntry second)
+        private static bool IsIdentical(MethodEntry first, MethodEntry second, out bool renamed)
         {
+            renamed = false;
             if (first.Symbol.Parameters.Length != second.Symbol.Parameters.Length)
             {
                 return false;
             }
 
-            for (int i = 0; i < first.Symbol.Parameters.Length; i++)
+            if (!first.Body.Comparison.SequenceEqual(second.Body.Comparison, StringComparer.Ordinal))
             {
-                if (!string.Equals(first.Symbol.Parameters[i].Name, second.Symbol.Parameters[i].Name, StringComparison.Ordinal))
-                {
-                    return false;
-                }
+                return false;
             }
 
-            return SyntaxFactory.AreEquivalent(first.Declaration.Body, second.Declaration.Body, topLevel: false);
+            renamed = !first.Body.Spelling.SequenceEqual(second.Body.Spelling, StringComparer.Ordinal);
+            return true;
         }
     }
 }

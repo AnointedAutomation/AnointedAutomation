@@ -10,7 +10,9 @@ namespace AnointedAutomation.Analyzers.Tests
 {
     /// <summary>
     /// Proves AA0024 reports identical branches in if chains, switch sections, switch expression arms and conditionals,
-    /// and skips break-only sections, discard arms and different branches.
+    /// including copies that differ only by local variable or parameter names, and skips break-only sections, discard
+    /// arms, swapped uses of outer variables, different called methods, different literals by default and different
+    /// branches.
     /// </summary>
     public class IdenticalBranchAnalyzerTests
     {
@@ -65,6 +67,306 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
+        /// Proves differently named local variables in two branches report: the variables are mapped to the same
+        /// placeholder positions.
+        /// </summary>
+        [Fact]
+        public async Task DifferentLocalNames_Reports()
+        {
+            string source = @"class C
+{
+    int Compute() => 1;
+    void Use(int v) { }
+    void M(bool flag)
+    {
+        if (flag)
+        {
+            int x = Compute();
+            Use(x);
+        }
+        {|AA0024:else|}
+        {
+            int y = Compute();
+            Use(y);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves differently named lambda parameters inside two branches still report.
+        /// </summary>
+        [Fact]
+        public async Task DifferentLambdaParameterNames_Reports()
+        {
+            string source = @"class C
+{
+    void Use(int v) { }
+    void M(bool flag)
+    {
+        if (flag)
+        {
+            System.Func<int, int> f = p => p + 1;
+            Use(f(1));
+        }
+        {|AA0024:else|}
+        {
+            System.Func<int, int> g = q => q + 1;
+            Use(g(1));
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves an else block with a renamed local variable reports on the else keyword.
+        /// </summary>
+        [Fact]
+        public async Task IfElseRenamedLocal_ReportsElse()
+        {
+            string source = @"class C
+{
+    int Compute() => 1;
+    void Use(int v) { }
+    void M(bool flag)
+    {
+        if (flag)
+        {
+            int x = Compute();
+            Use(x);
+        }
+        {|AA0024:else|}
+        {
+            int y = Compute();
+            Use(y);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves swapped uses of two outer variables do not report: outer names are not renamed.
+        /// </summary>
+        [Fact]
+        public async Task SwappedArguments_NoReport()
+        {
+            string source = @"class C
+{
+    void Combine(int a, int b) { }
+    void M(bool flag, int a, int b)
+    {
+        if (flag)
+        {
+            Combine(a, b);
+        }
+        else
+        {
+            Combine(b, a);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves calling a different method in the two branches does not report.
+        /// </summary>
+        [Fact]
+        public async Task DifferentCalledMethod_NoReport()
+        {
+            string source = @"class C
+{
+    void Use(int v) { }
+    void M(bool flag, int n)
+    {
+        if (flag)
+        {
+            int x = System.Math.Abs(n);
+            Use(x);
+        }
+        else
+        {
+            int y = System.Math.Sign(n);
+            Use(y);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves different literals are compared by default and do not report.
+        /// </summary>
+        [Fact]
+        public async Task DifferentLiteral_NoReport_ByDefault()
+        {
+            string source = @"class C
+{
+    void Use(int v) { }
+    void M(bool flag, int n)
+    {
+        if (flag)
+        {
+            int x = n + 1;
+            Use(x);
+        }
+        else
+        {
+            int y = n + 2;
+            Use(y);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves aa0024.ignore_literals = true normalizes literals of the same type and reports the copied branch.
+        /// </summary>
+        [Fact]
+        public async Task DifferentLiteral_Reports_WhenIgnoreLiteralsTrue()
+        {
+            string source = @"class C
+{
+    void Use(int v) { }
+    void M(bool flag, int n)
+    {
+        if (flag)
+        {
+            int x = n + 1;
+            Use(x);
+        }
+        {|AA0024:else|}
+        {
+            int y = n + 2;
+            Use(y);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source, settings: "aa0024.ignore_literals = true");
+        }
+
+        /// <summary>
+        /// Proves a malformed aa0024.ignore_literals value reports AA9000 with the key and value and keeps the default.
+        /// </summary>
+        [Fact]
+        public async Task IgnoreLiteralsMalformed_ReportsAA9000()
+        {
+            string source = @"class C
+{
+    void Use(int v) { }
+    void M(bool flag, int n)
+    {
+        if (flag)
+        {
+            int x = n + 1;
+            Use(x);
+        }
+        else
+        {
+            int y = n + 2;
+            Use(y);
+        }
+    }
+}";
+
+            CSharpAnalyzerTest<IdenticalBranchAnalyzer, DefaultVerifier> test =
+                new CSharpAnalyzerTest<IdenticalBranchAnalyzer, DefaultVerifier>
+                {
+                    TestCode = source
+                };
+
+            test.TestState.AnalyzerConfigFiles.Add((
+                "/.editorconfig",
+                AnalyzerTest.EditorConfigHeader + "aa0024.ignore_literals = sometimes"));
+            test.TestState.ExpectedDiagnostics.Add(
+                new DiagnosticResult(DiagnosticIds.InvalidOption, DiagnosticSeverity.Error)
+                    .WithArguments(IdenticalBranchAnalyzer.IgnoreLiteralsKey, "sometimes"));
+            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
+        }
+
+        /// <summary>
+        /// Proves an exact branch copy has the base message with no renaming suffix.
+        /// </summary>
+        [Fact]
+        public async Task ExactCopy_MessageHasNoSuffix()
+        {
+            string source = @"class C
+{
+    void x() { }
+    void M(bool a)
+    {
+        if (a)
+        {
+            x();
+        }
+        else
+        {
+            x();
+        }
+    }
+}";
+
+            CSharpAnalyzerTest<IdenticalBranchAnalyzer, DefaultVerifier> test =
+                new CSharpAnalyzerTest<IdenticalBranchAnalyzer, DefaultVerifier>
+                {
+                    TestCode = source
+                };
+            test.TestState.ExpectedDiagnostics.Add(
+                new DiagnosticResult("AA0024", DiagnosticSeverity.Error)
+                    .WithSpan(10, 9, 10, 13)
+                    .WithMessage("This branch is identical to the branch on line 6. Merge the conditions."));
+            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
+        }
+
+        /// <summary>
+        /// Proves a branch copy that matched only after renaming has the suffix in its message.
+        /// </summary>
+        [Fact]
+        public async Task RenamedCopy_MessageHasSuffix()
+        {
+            string source = @"class C
+{
+    int Compute() => 1;
+    void Use(int v) { }
+    void M(bool flag)
+    {
+        if (flag)
+        {
+            int x = Compute();
+            Use(x);
+        }
+        else
+        {
+            int y = Compute();
+            Use(y);
+        }
+    }
+}";
+
+            CSharpAnalyzerTest<IdenticalBranchAnalyzer, DefaultVerifier> test =
+                new CSharpAnalyzerTest<IdenticalBranchAnalyzer, DefaultVerifier>
+                {
+                    TestCode = source
+                };
+            test.TestState.ExpectedDiagnostics.Add(
+                new DiagnosticResult("AA0024", DiagnosticSeverity.Error)
+                    .WithSpan(12, 9, 12, 13)
+                    .WithMessage("This branch is identical to the branch on line 7. Merge the conditions. (same logic, different variable names)."));
+            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
+        }
+
+        /// <summary>
         /// Proves two switch sections with the same non-break statements report the second section on its case label.
         /// </summary>
         [Fact]
@@ -96,6 +398,35 @@ namespace AnointedAutomation.Analyzers.Tests
                 new DiagnosticResult("AA0024", DiagnosticSeverity.Error)
                     .WithSpan(11, 13, 11, 17));
             await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
+        }
+
+        /// <summary>
+        /// Proves two switch sections with differently named local variables report the second section.
+        /// </summary>
+        [Fact]
+        public async Task SwitchSectionsRenamedLocal_ReportsSecond()
+        {
+            string source = @"class C
+{
+    int Compute() => 1;
+    void Use(int v) { }
+    void M(int n)
+    {
+        switch (n)
+        {
+            case 1:
+                int x = Compute();
+                Use(x);
+                break;
+            {|AA0024:case|} 2:
+                int y = Compute();
+                Use(y);
+                break;
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source);
         }
 
         /// <summary>
@@ -145,6 +476,27 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
+        /// Proves a switch expression arm with a renamed lambda parameter reports the second arm.
+        /// </summary>
+        [Fact]
+        public async Task SwitchExpressionArmsRenamedLambda_Reports()
+        {
+            string source = @"class C
+{
+    int M(int x)
+    {
+        return x switch
+        {
+            1 => ((System.Func<int, int>)(p => p + 1))(1),
+            {|AA0024:2|} => ((System.Func<int, int>)(q => q + 1))(1),
+        };
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source);
+        }
+
+        /// <summary>
         /// Proves a discard arm is never matched: it is skipped as a later arm and ignored as an earlier arm.
         /// </summary>
         [Fact]
@@ -178,6 +530,23 @@ namespace AnointedAutomation.Analyzers.Tests
     bool M(bool a)
     {
         return a {|AA0024:?|} true : true;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a conditional whose two arms use renamed lambda parameters reports on the question mark.
+        /// </summary>
+        [Fact]
+        public async Task TernaryRenamedLambda_Reports()
+        {
+            string source = @"class C
+{
+    int M(bool a)
+    {
+        return a {|AA0024:?|} ((System.Func<int, int>)(p => p + 1))(1) : ((System.Func<int, int>)(q => q + 1))(1);
     }
 }";
 
