@@ -11,7 +11,7 @@ namespace AnointedAutomation.Ownership
     /// copy at once and returns the single valid successor.
     /// </summary>
     /// <typeparam name="T">The reference payload type.</typeparam>
-    public sealed class Owner<T> : IDisposable where T : class
+    public sealed class Owner<T> : IDisposable, ILeaseHost where T : class
     {
         private readonly object gate;
         private readonly Action<T> release;
@@ -84,6 +84,64 @@ namespace AnointedAutomation.Ownership
         }
 
         /// <summary>
+        /// Opens a shared read lease and projects the payload to an immutable view. The projection runs once while
+        /// the lease is open. The shape check runs before the lease is taken: <typeparamref name="TView"/> must be an
+        /// unmanaged value type, a string, or a type marked with <see cref="ImmutableViewAttribute"/>.
+        /// </summary>
+        /// <typeparam name="TView">The projected read view type.</typeparam>
+        /// <param name="project">The projection from the payload to the view. Must not be null.</param>
+        /// <returns>The open shared read lease.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="project"/> is null.</exception>
+        /// <exception cref="OwnershipViolationException">The projection shape is refused with WrongMode, or the owner refuses the lease.</exception>
+        public ReadLease<TView> BorrowRead<TView>(Func<T, TView> project)
+        {
+            ArgumentNullException.ThrowIfNull(project);
+            if (!ProjectionShape<TView>.IsAllowed)
+            {
+                throw new OwnershipViolationException(
+                    OwnershipResult.WrongMode,
+                    "The read projection type " + typeof(TView).Name + " is not allowed. Use an unmanaged value type, string, or a type marked with [ImmutableView].");
+            }
+
+            uint leaseGeneration;
+            lock (gate)
+            {
+                ThrowIfNotSuccess(cell.BeginShared(out leaseGeneration));
+            }
+
+            try
+            {
+                TView view = project(value);
+                return new ReadLease<TView>(this, leaseGeneration, view);
+            }
+            catch
+            {
+                lock (gate)
+                {
+                    cell.EndShared(leaseGeneration);
+                }
+
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Opens the one exclusive write lease. It is refused while any shared or exclusive lease is open.
+        /// </summary>
+        /// <returns>The open exclusive write lease.</returns>
+        /// <exception cref="OwnershipViolationException">The owner refuses the lease.</exception>
+        public WriteLease<T> BorrowWrite()
+        {
+            uint leaseGeneration;
+            lock (gate)
+            {
+                ThrowIfNotSuccess(cell.BeginExclusive(out leaseGeneration));
+            }
+
+            return new WriteLease<T>(this, leaseGeneration);
+        }
+
+        /// <summary>
         /// Creates the payload and takes exclusive ownership of it.
         /// </summary>
         /// <param name="factory">The exclusive factory. Must not be null and must not return null.</param>
@@ -136,6 +194,60 @@ namespace AnointedAutomation.Ownership
             }
 
             return new Owner<T>(successor, value, release, IsAdopted);
+        }
+
+        internal OwnershipResult CheckLease(uint leaseGeneration, bool exclusive)
+        {
+            lock (gate)
+            {
+                return cell.CheckLease(leaseGeneration, exclusive);
+            }
+        }
+
+        internal OwnershipResult EndLease(uint leaseGeneration, bool exclusive)
+        {
+            lock (gate)
+            {
+                if (exclusive)
+                {
+                    return cell.EndExclusive(leaseGeneration);
+                }
+
+                return cell.EndShared(leaseGeneration);
+            }
+        }
+
+        internal T ReadPayload(uint leaseGeneration)
+        {
+            lock (gate)
+            {
+                OwnershipResult result = cell.CheckLease(leaseGeneration, true);
+                LeaseResults.ThrowIfNotSuccessForValue(result);
+                return value;
+            }
+        }
+
+        OwnershipResult ILeaseHost.BeginLease(bool exclusive, out uint leaseGeneration)
+        {
+            lock (gate)
+            {
+                if (exclusive)
+                {
+                    return cell.BeginExclusive(out leaseGeneration);
+                }
+
+                return cell.BeginShared(out leaseGeneration);
+            }
+        }
+
+        OwnershipResult ILeaseHost.CheckLease(uint leaseGeneration, bool exclusive)
+        {
+            return CheckLease(leaseGeneration, exclusive);
+        }
+
+        OwnershipResult ILeaseHost.EndLease(uint leaseGeneration, bool exclusive)
+        {
+            return EndLease(leaseGeneration, exclusive);
         }
 
         private static void ThrowIfNotSuccess(OwnershipResult result)
