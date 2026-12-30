@@ -9,6 +9,8 @@ head=aaaa1111
 old=bbbb2222
 now=$(date -u -d '2026-12-30T12:00:00Z' +%s)
 failures=0
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
 
 review() { # login state submitted_at sha first_line
   jq -n --arg u "$1" --arg s "$2" --arg t "$3" --arg sha "$4" --arg l "$5" \
@@ -18,14 +20,15 @@ approve() { review EmpressCatbug APPROVED "$1" "$2" "✅ Claude review: approved
 changes() { review EmpressCatbug CHANGES_REQUESTED "$1" "$2" "❌ Claude review: changes requested"; }
 check() { jq -n --arg n "$1" --arg b "$2" --arg w "$3" '{name: $n, bucket: $b, workflow: $w}'; }
 
-# case name, expected prefix, then: reviews json, checks json, draft, labels json, commits
+# case name, expected prefix, then: reviews json, checks json, draft, labels json, commits, [head of the pr document]
+# The documents reach the script as files, written with the printf builtin, so their size is not limited.
 run_case() {
-  local name=$1 expected=$2 reviews=$3 checks=$4 draft=$5 labels=$6 commits=$7 got
-  got=$(jq -n --argjson r "$reviews" --argjson c "$checks" --argjson d "$draft" --argjson l "$labels" \
-    --argjson n "$commits" --arg head "$head" --argjson now "$now" \
-    '{reviewer: "EmpressCatbug", now: $now, min_age: 300, reviews: $r, checks: $c,
-      pr: {head: {sha: $head}, base: {ref: "develop"}, draft: $d, labels: ($l | map({name: .})), commits: $n}}' \
-    | "$decide")
+  local name=$1 expected=$2 reviews=$3 checks=$4 draft=$5 labels=$6 commits=$7 pr_head=${8-$head} got
+  printf '%s' "$reviews" > "$tmp/reviews.json"
+  printf '%s' "$checks" > "$tmp/checks.json"
+  jq -n --argjson d "$draft" --argjson l "$labels" --argjson n "$commits" --arg head "$pr_head" \
+    '{head: {sha: $head}, base: {ref: "develop"}, draft: $d, labels: ($l | map({name: .})), commits: $n}' > "$tmp/pr.json"
+  got=$("$decide" EmpressCatbug "$now" 300 "$head" "$tmp/pr.json" "$tmp/reviews.json" "$tmp/checks.json")
   if [[ "$got" == "$expected"* ]]; then
     echo "ok   $name: $got"
   else
@@ -59,6 +62,26 @@ run_case "dismissed approval does not count" "skip no review by EmpressCatbug" \
   "$(jq -s . <(review EmpressCatbug DISMISSED 2026-12-30T11:00:00Z "$head" "✅ Claude review: approved"))" "$green" false '[]' 2
 run_case "body text with shell syntax stays data" "merge squash" \
   "$(jq -s . <(review EmpressCatbug APPROVED 2026-12-30T11:00:00Z "$head" '✅ Claude review: approved $(touch /tmp/pwned) `id`'))" "$green" false '[]' 2
+
+run_case "approval posted as a comment on the reviewer's own pull request" "merge squash" \
+  "$(jq -s . <(review EmpressCatbug COMMENTED 2026-12-30T11:00:00Z "$head" "✅ Claude review: approved"))" "$green" false '[]' 2
+run_case "head moved after the caller read it" "skip head moved from $head to $old" \
+  "$(jq -s . <(approve 2026-12-30T11:00:00Z "$old"))" "$green" false '[]' 2 "$old"
+run_case "review without a body" "skip no review by EmpressCatbug" \
+  "$(jq -n '[{user: {login: "EmpressCatbug"}, state: "APPROVED", submitted_at: "2026-12-30T11:00:00Z", body: null}]')" "$green" false '[]' 2
+run_case "review from a deleted account" "skip no review by EmpressCatbug" \
+  "$(jq -s '[.[] | .user = null]' <<< "$(approve 2026-12-30T11:00:00Z "$head")")" "$green" false '[]' 2
+run_case "no labels, review from a deleted account beside the approval" "merge squash" \
+  "$(jq '. + [{user: null, state: "COMMENTED", submitted_at: "2026-12-30T11:30:00Z", body: null}]' <<< "$approved")" "$green" false '[]' 2
+crafted=$(check $'x\r\n::error::injected ##[error]injected' fail 'CI')
+run_case "crafted check name stays on one line" "skip checks not green (x ::error::injected ## [error]injected=fail)" \
+  "$approved" "$(jq -s . <<< "$crafted")" false '[]' 2
+big=$(jq -n --arg h "$head" '[range(200) | {user: {login: "EmpressCatbug"}, state: "APPROVED", submitted_at: "2026-12-30T11:00:00Z", body: ("✅ Claude review: approved\n" + ("x" * 1000) + "\n<!-- catbug-review sha=" + $h + " -->")}]')
+if [ "${#big}" -le 131072 ]; then
+  echo "FAIL the large review list is only ${#big} characters"
+  failures=$((failures + 1))
+fi
+run_case "review list over 128 KiB" "merge squash" "$big" "$green" false '[]' 2
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures merge decision case(s) failed"

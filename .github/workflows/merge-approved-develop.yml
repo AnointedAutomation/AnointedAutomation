@@ -43,13 +43,6 @@ jobs:
       REPO: ${{ github.repository }}
       REVIEWER: EmpressCatbug
     steps:
-      - name: Checkout the decision script
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # Always develop's copy: a pull_request_review run must never execute a decision script taken from the PR
-          ref: develop
-          persist-credentials: false
-
       - name: Merge every approved, green, up-to-date PR into develop
         shell: bash
         run: |
@@ -61,6 +54,12 @@ jobs:
           owner=${REPO%/*}
           name=${REPO#*/}
           failed=0
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          # Always develop's copy: a pull_request_review run must never execute a decision script taken from the PR.
+          # Fetched over the API, not checked out: the guard test forbids GH_TOKEN in a job that runs actions/checkout.
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$REPO/contents/.github/scripts/merge-approved-decide.sh?ref=develop" > "$tmp/decide.sh"
           # Run-wide budget for waiting out fresh reviews (job timeout is 10 minutes); past it a fresh verdict is left to the next run
           settle_deadline=$(( $(date +%s) + 420 ))
           # Same-repo PRs only; fork PRs are never auto-merged. Values are assigned before use because set -e does not
@@ -76,25 +75,17 @@ jobs:
             # on-hold / needs-owner labels, checks, merge method) lives in .github/scripts/merge-approved-decide.sh and
             # is tested by test-merge-approved-decide.sh. PR and review text stay JSON data and never reach a shell.
             decide() {
-              local pr_json reviews_json checks_json
-              if ! pr_json=$(gh api "repos/$REPO/pulls/$pr"); then
-                echo "error could not read the pull request"
-                return
+              if ! gh api "repos/$REPO/pulls/$pr" > "$tmp/pr.json"; then echo "error could not read the pull request"; return; fi
+              # --slurp joins every page so the newest review is never missed
+              if ! gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" --paginate --slurp | jq -c 'add' > "$tmp/reviews.json"; then
+                echo "error could not read reviews"; return
               fi
-              if ! reviews_json=$(gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" --paginate --slurp | jq -c 'add'); then
-                echo "error could not read reviews"
-                return
+              # gh pr checks exits non-zero when a check is not green, but still prints the JSON
+              if ! gh pr checks "$pr" -R "$REPO" --json name,bucket,workflow > "$tmp/checks.json" 2>&1; then
+                if ! grep -q '^\[' "$tmp/checks.json"; then echo "error could not read checks: $(< "$tmp/checks.json")"; return; fi
               fi
-              if ! checks_json=$(gh pr checks "$pr" -R "$REPO" --json name,bucket,workflow 2>&1); then
-                if ! grep -q '^\[' <<< "$checks_json"; then
-                  echo "error could not read checks: $checks_json"
-                  return
-                fi
-              fi
-              jq -n --arg reviewer "$REVIEWER" --argjson now "$(date +%s)" --argjson pr "$pr_json" \
-                --argjson reviews "$reviews_json" --argjson checks "$checks_json" \
-                '{reviewer: $reviewer, now: $now, min_age: 300, pr: $pr, reviews: $reviews, checks: $checks}' \
-                | .github/scripts/merge-approved-decide.sh || echo "error decision script failed"
+              bash "$tmp/decide.sh" "$REVIEWER" "$(date +%s)" 300 "$head_sha" "$tmp/pr.json" "$tmp/reviews.json" "$tmp/checks.json" \
+                || echo "error decision script failed"
             }
             decision=$(decide)
             if [[ "$decision" == wait\ * ]]; then
