@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using AnointedAutomation.Ownership.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -18,13 +19,13 @@ namespace AnointedAutomation.Ownership.Analyzers.Rules
         public void Check(OwnershipFlowResult result, OperationBlockAnalysisContext context)
         {
             // Check each operation for use after move
-            foreach (var operation in context.OperationBlocks)
+            foreach (IOperation operation in context.OperationBlocks)
             {
-                var stateBefore = result.StateBefore(operation);
+                ResourceFacts? stateBefore = result.StateBefore(operation);
                 if (stateBefore != null && stateBefore.Flags.HasFlag(OwnerStates.Moved))
                 {
                     // Report diagnostic at the operation
-                    var diagnostic = Diagnostic.Create(
+                    Diagnostic diagnostic = Diagnostic.Create(
                         OwnershipAnalyzer.Rule2,
                         operation.Syntax.GetLocation(),
                         "Use after move");

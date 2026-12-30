@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System.Collections;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
@@ -18,6 +20,11 @@ namespace AnointedAutomation.Ownership.Analyzers
         public ImmutableDictionary<ISymbol, int> Bindings { get; set; } = ImmutableDictionary<ISymbol, int>.Empty;
 
         /// <summary>
+        /// Whether strict mode is enabled.
+        /// </summary>
+        public bool IsStrict { get; set; }
+
+        /// <summary>
         /// The resource facts.
         /// </summary>
         public ImmutableDictionary<int, ResourceFacts> Resources { get; set; } = ImmutableDictionary<int, ResourceFacts>.Empty;
@@ -31,7 +38,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             // Find the resource id this operation binds to, if any
             // and return the associated facts.
-            foreach (var binding in Bindings)
+            foreach (KeyValuePair<ISymbol, int> binding in Bindings)
             {
                 if (operation.Syntax != null)
                 {

@@ -42,6 +42,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.Ownership\AnointedAutomation.Ownership.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Ownership.Analyzers\AnointedAutomation.Ownership.Analyzers.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.NativeMemory\AnointedAutomation.NativeMemory.csproj" />
   </ItemGroup>
 
   <ItemGroup>
