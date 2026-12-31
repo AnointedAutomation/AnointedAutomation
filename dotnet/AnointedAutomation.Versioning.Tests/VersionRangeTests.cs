@@ -31,15 +31,15 @@ namespace AnointedAutomation.Versioning.Tests
         }
 
         /// <summary>
-        /// Proves that a null upper bound means the range is unbounded above.
+        /// Proves that major version zero is compared numerically with no special meaning.
         /// </summary>
         [Fact]
-        public void Contains_Unbounded_Upper()
+        public void Contains_MajorZero_Numeric()
         {
-            VersionRange range = new VersionRange(SemanticVersion.Parse("1.0.0"), true, null, false, false);
+            VersionRange range = new VersionRange(SemanticVersion.Parse("0.1.0"), true, SemanticVersion.Parse("0.2.0"), false, false);
 
-            Assert.True(range.Contains(SemanticVersion.Parse("1.0.0")));
-            Assert.True(range.Contains(SemanticVersion.Parse("99.0.0")));
+            Assert.True(range.Contains(SemanticVersion.Parse("0.1.9")));
+            Assert.False(range.Contains(SemanticVersion.Parse("0.2.0")));
         }
 
         /// <summary>
@@ -57,26 +57,15 @@ namespace AnointedAutomation.Versioning.Tests
         }
 
         /// <summary>
-        /// Proves that major version zero is compared numerically with no special meaning.
+        /// Proves that a null upper bound means the range is unbounded above.
         /// </summary>
         [Fact]
-        public void Contains_MajorZero_Numeric()
+        public void Contains_Unbounded_Upper()
         {
-            VersionRange range = new VersionRange(SemanticVersion.Parse("0.1.0"), true, SemanticVersion.Parse("0.2.0"), false, false);
+            VersionRange range = new VersionRange(SemanticVersion.Parse("1.0.0"), true, null, false, false);
 
-            Assert.True(range.Contains(SemanticVersion.Parse("0.1.9")));
-            Assert.False(range.Contains(SemanticVersion.Parse("0.2.0")));
-        }
-
-        /// <summary>
-        /// Proves that an inverted range is rejected.
-        /// </summary>
-        [Fact]
-        public void Ctor_Inverted_Throws()
-        {
-            ArgumentException exception = Assert.Throws<ArgumentException>(() => new VersionRange(SemanticVersion.Parse("2.0.0"), true, SemanticVersion.Parse("1.0.0"), true, false));
-
-            Assert.Contains("inverted", exception.Message, StringComparison.Ordinal);
+            Assert.True(range.Contains(SemanticVersion.Parse("1.0.0")));
+            Assert.True(range.Contains(SemanticVersion.Parse("99.0.0")));
         }
 
         /// <summary>
@@ -100,6 +89,17 @@ namespace AnointedAutomation.Versioning.Tests
 
             Assert.True(range.Contains(SemanticVersion.Parse("1.0.0")));
             Assert.False(range.Contains(SemanticVersion.Parse("1.0.1")));
+        }
+
+        /// <summary>
+        /// Proves that an inverted range is rejected.
+        /// </summary>
+        [Fact]
+        public void Ctor_Inverted_Throws()
+        {
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => new VersionRange(SemanticVersion.Parse("2.0.0"), true, SemanticVersion.Parse("1.0.0"), true, false));
+
+            Assert.Contains("inverted", exception.Message, StringComparison.Ordinal);
         }
     }
 }

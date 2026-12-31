@@ -13,6 +13,21 @@ namespace AnointedAutomation.Versioning.Tests
     public class SemanticVersionTests
     {
         /// <summary>
+        /// Proves that build metadata is ignored for precedence but kept for identity.
+        /// </summary>
+        [Fact]
+        public void Build_IgnoredForPrecedence_KeptForEquality()
+        {
+            SemanticVersion buildA = SemanticVersion.Parse("1.0.0+a");
+            SemanticVersion buildB = SemanticVersion.Parse("1.0.0+b");
+
+            Assert.Equal(0, buildA.CompareTo(buildB));
+            Assert.False(buildA.Equals(buildB));
+            Assert.True(buildA != buildB);
+            Assert.NotEqual(buildA.GetHashCode(), buildB.GetHashCode());
+        }
+
+        /// <summary>
         /// Proves that a full version with prerelease and build metadata is parsed into all of its parts.
         /// </summary>
         [Fact]
@@ -63,16 +78,17 @@ namespace AnointedAutomation.Versioning.Tests
         }
 
         /// <summary>
-        /// Proves that TryParse reports invalid input as false without throwing.
+        /// Proves that numeric prerelease identifiers compare numerically and rank below alphanumeric identifiers.
         /// </summary>
         [Fact]
-        public void TryParse_Invalid_ReturnsFalse()
+        public void Precedence_NumericBeforeLexical()
         {
-            SemanticVersion? version;
-            bool parsed = SemanticVersion.TryParse("1.0.0-01", out version);
+            SemanticVersion two = SemanticVersion.Parse("1.0.0-2");
+            SemanticVersion ten = SemanticVersion.Parse("1.0.0-10");
+            SemanticVersion alpha = SemanticVersion.Parse("1.0.0-a");
 
-            Assert.False(parsed);
-            Assert.Null(version);
+            Assert.True(two < ten);
+            Assert.True(ten < alpha);
         }
 
         /// <summary>
@@ -101,32 +117,16 @@ namespace AnointedAutomation.Versioning.Tests
         }
 
         /// <summary>
-        /// Proves that numeric prerelease identifiers compare numerically and rank below alphanumeric identifiers.
+        /// Proves that TryParse reports invalid input as false without throwing.
         /// </summary>
         [Fact]
-        public void Precedence_NumericBeforeLexical()
+        public void TryParse_Invalid_ReturnsFalse()
         {
-            SemanticVersion two = SemanticVersion.Parse("1.0.0-2");
-            SemanticVersion ten = SemanticVersion.Parse("1.0.0-10");
-            SemanticVersion alpha = SemanticVersion.Parse("1.0.0-a");
+            SemanticVersion? version;
+            bool parsed = SemanticVersion.TryParse("1.0.0-01", out version);
 
-            Assert.True(two < ten);
-            Assert.True(ten < alpha);
-        }
-
-        /// <summary>
-        /// Proves that build metadata is ignored for precedence but kept for identity.
-        /// </summary>
-        [Fact]
-        public void Build_IgnoredForPrecedence_KeptForEquality()
-        {
-            SemanticVersion buildA = SemanticVersion.Parse("1.0.0+a");
-            SemanticVersion buildB = SemanticVersion.Parse("1.0.0+b");
-
-            Assert.Equal(0, buildA.CompareTo(buildB));
-            Assert.False(buildA.Equals(buildB));
-            Assert.True(buildA != buildB);
-            Assert.NotEqual(buildA.GetHashCode(), buildB.GetHashCode());
+            Assert.False(parsed);
+            Assert.Null(version);
         }
     }
 }

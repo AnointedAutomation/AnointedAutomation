@@ -20,7 +20,7 @@ namespace AnointedAutomation.Versioning
         /// <exception cref="ArgumentException">Thrown when the range is inverted, or when equal bounds make the range empty.</exception>
         public VersionRange(SemanticVersion? lower, bool lowerInclusive, SemanticVersion? upper, bool upperInclusive, bool includePrerelease)
         {
-            if (!object.ReferenceEquals(lower, null) && !object.ReferenceEquals(upper, null))
+            if (lower != null && upper != null)
             {
                 int comparison = lower.CompareTo(upper);
                 if (comparison > 0)
@@ -28,21 +28,23 @@ namespace AnointedAutomation.Versioning
                     throw new ArgumentException("The version range is inverted: lower bound '" + lower.ToString() + "' is greater than upper bound '" + upper.ToString() + "'.", nameof(lower));
                 }
 
-                if (comparison == 0)
+                if (comparison == 0 && (!lowerInclusive || !upperInclusive))
                 {
-                    if (!lowerInclusive || !upperInclusive)
-                    {
-                        throw new ArgumentException("The version range is empty because the bounds are equal ('" + lower.ToString() + "') but at least one bound is exclusive.", nameof(lowerInclusive));
-                    }
+                    throw new ArgumentException("The version range is empty because the bounds are equal ('" + lower.ToString() + "') but at least one bound is exclusive.", nameof(lowerInclusive));
                 }
             }
 
             this.Lower = lower;
-            this.LowerInclusive = object.ReferenceEquals(lower, null) ? false : lowerInclusive;
+            this.LowerInclusive = lower != null && lowerInclusive;
             this.Upper = upper;
-            this.UpperInclusive = object.ReferenceEquals(upper, null) ? false : upperInclusive;
+            this.UpperInclusive = upper != null && upperInclusive;
             this.IncludePrerelease = includePrerelease;
         }
+
+        /// <summary>
+        /// Gets a value indicating whether prerelease versions may be contained by the range.
+        /// </summary>
+        public bool IncludePrerelease { get; }
 
         /// <summary>
         /// Gets the lower bound, or null when there is no lower bound.
@@ -65,11 +67,6 @@ namespace AnointedAutomation.Versioning
         public bool UpperInclusive { get; }
 
         /// <summary>
-        /// Gets a value indicating whether prerelease versions may be contained by the range.
-        /// </summary>
-        public bool IncludePrerelease { get; }
-
-        /// <summary>
         /// Determines whether a version is inside this range.
         /// </summary>
         /// <param name="version">The version to test.</param>
@@ -77,7 +74,7 @@ namespace AnointedAutomation.Versioning
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="version"/> is null.</exception>
         public bool Contains(SemanticVersion version)
         {
-            if (object.ReferenceEquals(version, null))
+            if (version == null)
             {
                 throw new ArgumentNullException(nameof(version), "The version is required.");
             }
@@ -87,32 +84,14 @@ namespace AnointedAutomation.Versioning
                 return false;
             }
 
-            if (!object.ReferenceEquals(this.Lower, null))
+            if (!this.IsWithinLower(version))
             {
-                int lowerComparison = version.CompareTo(this.Lower);
-                if (lowerComparison < 0)
-                {
-                    return false;
-                }
-
-                if (lowerComparison == 0 && !this.LowerInclusive)
-                {
-                    return false;
-                }
+                return false;
             }
 
-            if (!object.ReferenceEquals(this.Upper, null))
+            if (!this.IsWithinUpper(version))
             {
-                int upperComparison = version.CompareTo(this.Upper);
-                if (upperComparison > 0)
-                {
-                    return false;
-                }
-
-                if (upperComparison == 0 && !this.UpperInclusive)
-                {
-                    return false;
-                }
+                return false;
             }
 
             return true;
@@ -125,7 +104,7 @@ namespace AnointedAutomation.Versioning
         public override string ToString()
         {
             string lowerBracket;
-            if (object.ReferenceEquals(this.Lower, null))
+            if (this.Lower == null)
             {
                 lowerBracket = "(";
             }
@@ -139,7 +118,7 @@ namespace AnointedAutomation.Versioning
             }
 
             string upperBracket;
-            if (object.ReferenceEquals(this.Upper, null))
+            if (this.Upper == null)
             {
                 upperBracket = ")";
             }
@@ -153,7 +132,7 @@ namespace AnointedAutomation.Versioning
             }
 
             string lowerText;
-            if (object.ReferenceEquals(this.Lower, null))
+            if (this.Lower == null)
             {
                 lowerText = "-Infinity";
             }
@@ -163,7 +142,7 @@ namespace AnointedAutomation.Versioning
             }
 
             string upperText;
-            if (object.ReferenceEquals(this.Upper, null))
+            if (this.Upper == null)
             {
                 upperText = "+Infinity";
             }
@@ -173,6 +152,48 @@ namespace AnointedAutomation.Versioning
             }
 
             return lowerBracket + lowerText + ", " + upperText + upperBracket;
+        }
+
+        private bool IsWithinLower(SemanticVersion version)
+        {
+            if (this.Lower == null)
+            {
+                return true;
+            }
+
+            int lowerComparison = version.CompareTo(this.Lower);
+            if (lowerComparison < 0)
+            {
+                return false;
+            }
+
+            if (lowerComparison == 0 && !this.LowerInclusive)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private bool IsWithinUpper(SemanticVersion version)
+        {
+            if (this.Upper == null)
+            {
+                return true;
+            }
+
+            int upperComparison = version.CompareTo(this.Upper);
+            if (upperComparison > 0)
+            {
+                return false;
+            }
+
+            if (upperComparison == 0 && !this.UpperInclusive)
+            {
+                return false;
+            }
+
+            return true;
         }
     }
 }
