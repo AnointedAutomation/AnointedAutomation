@@ -129,12 +129,9 @@ namespace AnointedAutomation.Analyzers
             Location location,
             List<DocCommentFinding> findings)
         {
-            foreach (string name in declared)
+            foreach (string name in declared.Where(name => !elements.Any(element => Is(element, tag) && string.Equals(element.Name, name, StringComparison.Ordinal))))
             {
-                if (!elements.Any(element => Is(element, tag) && string.Equals(element.Name, name, StringComparison.Ordinal)))
-                {
-                    findings.Add(Incomplete(kind, name, location));
-                }
+                findings.Add(Incomplete(kind, name, location));
             }
         }
 
@@ -179,12 +176,9 @@ namespace AnointedAutomation.Analyzers
             DocCommentFindingKind kind,
             List<DocCommentFinding> findings)
         {
-            foreach (DocCommentElement element in elements.Where(element => Is(element, tag)))
+            foreach (DocCommentElement element in elements.Where(element => Is(element, tag) && !declared.Contains(element.Name, StringComparer.Ordinal)))
             {
-                if (!declared.Contains(element.Name, StringComparer.Ordinal))
-                {
-                    findings.Add(Incomplete(kind, element.Name, element.Location));
-                }
+                findings.Add(Incomplete(kind, element.Name, element.Location));
             }
         }
 
