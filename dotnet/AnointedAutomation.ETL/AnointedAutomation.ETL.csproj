@@ -31,6 +31,7 @@
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Matching\AnointedAutomation.Matching.csproj" />
     <ProjectReference Include="..\AnointedAutomation.RulesEngine\AnointedAutomation.RulesEngine.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.WebCrawling\AnointedAutomation.WebCrawling.csproj" />
   </ItemGroup>
 
 </Project>

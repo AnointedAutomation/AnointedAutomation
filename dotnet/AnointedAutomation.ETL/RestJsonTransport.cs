@@ -14,6 +14,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
+using AnointedAutomation.WebCrawling;
 
 namespace AnointedAutomation.ETL
 {
@@ -217,77 +218,12 @@ namespace AnointedAutomation.ETL
     {
         private const string HostPrefix = "The host '";
 
-        private static readonly IPNetwork[] BlockedV4 =
-        {
-            IPNetwork.Parse("0.0.0.0/8"),
-            IPNetwork.Parse("10.0.0.0/8"),
-            IPNetwork.Parse("100.64.0.0/10"),
-            IPNetwork.Parse("127.0.0.0/8"),
-            IPNetwork.Parse("169.254.0.0/16"),
-            IPNetwork.Parse("172.16.0.0/12"),
-            IPNetwork.Parse("192.0.0.0/24"),
-            IPNetwork.Parse("192.0.2.0/24"),
-            IPNetwork.Parse("192.88.99.0/24"),
-            IPNetwork.Parse("192.168.0.0/16"),
-            IPNetwork.Parse("198.18.0.0/15"),
-            IPNetwork.Parse("198.51.100.0/24"),
-            IPNetwork.Parse("203.0.113.0/24"),
-            IPNetwork.Parse("224.0.0.0/3"),
-        };
-
-        private static readonly IPNetwork[] BlockedV6 =
-        {
-            IPNetwork.Parse("::/96"),
-            IPNetwork.Parse("64:ff9b:1::/48"),
-            IPNetwork.Parse("100::/64"),
-            IPNetwork.Parse("2001::/32"),
-            IPNetwork.Parse("2001:db8::/32"),
-            IPNetwork.Parse("fc00::/7"),
-            IPNetwork.Parse("fe80::/9"),
-            IPNetwork.Parse("ff00::/8"),
-        };
-
-        private static readonly HashSet<string> LocalNames = new(StringComparer.Ordinal)
-        {
-            "localhost", "localhost.localdomain", "metadata", "ip6-localhost", "ip6-loopback"
-        };
-
-        private static readonly string[] LocalSuffixes =
-        {
-            ".localhost", ".local", ".localdomain", ".internal", ".home.arpa", ".lan"
-        };
-
-        private static readonly IPNetwork Nat64 = IPNetwork.Parse("64:ff9b::/96");
-        private static readonly IPNetwork SixToFour = IPNetwork.Parse("2002::/16");
-
         /// <summary>True when the address is not a public internet address.</summary>
         /// <param name="address">The address to classify.</param>
         /// <returns>True when blocked.</returns>
         public static bool IsBlockedAddress(IPAddress address)
         {
-            ArgumentNullException.ThrowIfNull(address);
-            IPAddress normalized = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
-
-            if (normalized.AddressFamily == AddressFamily.InterNetwork)
-                return InAnyNetwork(normalized, BlockedV4);
-
-            if (normalized.AddressFamily != AddressFamily.InterNetworkV6)
-                return true;
-
-            bool? transitionResult = ClassifyTransitionAddress(normalized);
-            if (transitionResult.HasValue)
-                return transitionResult.Value;
-
-            return InAnyNetwork(normalized, BlockedV6);
-        }
-
-        private static bool? ClassifyTransitionAddress(IPAddress address)
-        {
-            if (Nat64.Contains(address))
-                return InAnyNetwork(new IPAddress(address.GetAddressBytes().AsSpan(12, 4)), BlockedV4);
-            if (SixToFour.Contains(address))
-                return InAnyNetwork(new IPAddress(address.GetAddressBytes().AsSpan(2, 4)), BlockedV4);
-            return null;
+            return HostGuard.IsBlockedAddress(address);
         }
 
         /// <summary>True for local names that never identify a public site.</summary>
@@ -295,12 +231,7 @@ namespace AnointedAutomation.ETL
         /// <returns>True when local, internal, metadata or blank.</returns>
         public static bool IsBlockedHostName(string host)
         {
-            ArgumentNullException.ThrowIfNull(host);
-            string name = host.TrimEnd('.').ToLowerInvariant();
-            if (name.Length == 0 || LocalNames.Contains(name))
-                return true;
-
-            return LocalSuffixes.Any(suffix => name.EndsWith(suffix, StringComparison.Ordinal));
+            return HostGuard.IsBlockedHostName(host);
         }
 
         /// <summary>Resolves a host and refuses it when any answer is not public. A resolver failure is a refusal.</summary>
@@ -415,21 +346,11 @@ namespace AnointedAutomation.ETL
             if (allowPrivateHosts) { return; }
             for (int i = 0; i < addresses.Count; i++)
             {
-                if (IsBlockedAddress(addresses[i]))
+                if (HostGuard.IsBlockedAddress(addresses[i]))
                 {
                     throw new RestJsonException("blocked-egress", HostPrefix + host + "' resolves to a non-public address.");
                 }
             }
-        }
-
-        private static bool InAnyNetwork(IPAddress address, IPNetwork[] networks)
-        {
-            for (int i = 0; i < networks.Length; i++)
-            {
-                if (networks[i].Contains(address)) { return true; }
-            }
-
-            return false;
         }
     }
 
