@@ -24,6 +24,9 @@ namespace AnointedAutomation.Compliance.Cli
         /// </summary>
         public const string ComplianceToolVersion = AuditRunner.ToolVersion;
 
+        /// <summary>
+        /// The message reported when a run produced no output artifacts.
+        /// </summary>
         private const string NoRunMessage = "The audit produced no run.";
 
         /// <summary>
@@ -61,6 +64,46 @@ namespace AnointedAutomation.Compliance.Cli
             return Execute(command, output, error);
         }
 
+        /// <summary>
+        /// Requires that a run exists before outputs are written.
+        /// </summary>
+        /// <param name="run">The run produced by the audit.</param>
+        /// <exception cref="InvalidOperationException">No run was produced.</exception>
+        internal static void RequireRun(ComplianceRun? run)
+        {
+            if (run == null)
+            {
+                throw new InvalidOperationException(NoRunMessage);
+            }
+        }
+
+        /// <summary>
+        /// Writes the audit contract: the result plus one finding page per slice.
+        /// </summary>
+        /// <param name="result">The audit result to serialize.</param>
+        /// <param name="path">Where the contract file is written.</param>
+        internal static void WriteContract(AuditResult result, string path)
+        {
+            List<AuditFindingPage> pages = new List<AuditFindingPage>();
+            string? cursor = null;
+            do
+            {
+                AuditFindingPage page = result.Page(cursor, AuditContract.MaxPageSize);
+                pages.Add(page);
+                cursor = page.NextCursor;
+            }
+            while (cursor != null);
+
+            JObject contract = new JObject();
+            contract["Result"] = JToken.Parse(AuditContract.Serialize(result));
+            JArray pageArray = new JArray();
+            foreach (AuditFindingPage page in pages)
+            {
+                pageArray.Add(JToken.Parse(AuditContract.Serialize(page)));
+            }
+            contract["FindingPages"] = pageArray;
+            OutputFile.Write(path, contract.ToString(Formatting.Indented));
+        }
 
         /// <summary>
         /// Logs and reports a baseline that could not be read, and returns the usage exit code.
@@ -104,7 +147,7 @@ namespace AnointedAutomation.Compliance.Cli
             AuditResult result = AuditRunner.Run(request, CancellationToken.None);
             if (HasFailedOutcome(result.outcome))
             {
-                error.WriteLine(result.Error + " Raise the limit with --max-files <n>.");
+                error.WriteLine(result.Error);
                 return UsageError;
             }
 
@@ -209,18 +252,6 @@ namespace AnointedAutomation.Compliance.Cli
             return command.FailOn == FailOn.None || failures.Count == 0 ? Passed : Failed;
         }
 
-        /// <summary>
-        /// The usage text.
-        /// </summary>
-        /// <returns>The help text.</returns>
-        private static void RequireRun(ComplianceRun? run)
-        {
-            if (run == null)
-            {
-                throw new InvalidOperationException(NoRunMessage);
-            }
-        }
-
         private static string Usage()
         {
             return "anointed-compliance run --framework <soc2|iso27001|hipaa|gdpr|appstore-apple|appstore-google> --path <directory> "
@@ -235,34 +266,11 @@ namespace AnointedAutomation.Compliance.Cli
                 + "Readiness only, not a certification. Every check is static and local; no data leaves the machine.";
         }
 
-        private static void WriteContract(AuditResult result, string path)
-        {
-            List<AuditFindingPage> pages = new List<AuditFindingPage>();
-            string? cursor = null;
-            do
-            {
-                AuditFindingPage page = result.Page(cursor, AuditContract.MaxPageSize);
-                pages.Add(page);
-                cursor = page.NextCursor;
-            }
-            while (cursor != null);
-
-            JObject contract = new JObject();
-            contract["Result"] = JToken.Parse(AuditContract.Serialize(result));
-            JArray pageArray = new JArray();
-            foreach (AuditFindingPage page in pages)
-            {
-                pageArray.Add(JToken.Parse(AuditContract.Serialize(page)));
-            }
-            contract["FindingPages"] = pageArray;
-            OutputFile.Write(path, contract.ToString(Formatting.Indented));
-        }
-
         private static int WriteFailed(ComplianceCommand command, TextWriter error, Exception ex)
         {
             LogMessage.Error(
                 "ComplianceCli.Run: a report or baseline file of the " + command.Framework + " audit could not be written (json '"
-                    + command.JsonPath + "', sarif '" + command.SarifPath + "', soa '" + command.SoaPath + "', baseline '"
+                    + command.JsonPath + "', sarif '" + command.SarifPath + "', soa '" + command.SoaPath + "', contract '" + command.ContractPath + "', baseline '"
                     + command.BaselinePath + "').",
                 ex);
             error.WriteLine("A report or baseline file could not be written: " + ex.Message);

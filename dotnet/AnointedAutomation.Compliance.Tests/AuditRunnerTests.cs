@@ -6,6 +6,8 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using AnointedAutomation.Compliance.Cli;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AnointedAutomation.Compliance.Tests
@@ -16,6 +18,19 @@ namespace AnointedAutomation.Compliance.Tests
     /// </summary>
     public class AuditRunnerTests
     {
+        /// <summary>
+        /// Every finished outcome/control-status pair that contradicts itself, for the serialization and reader tests.
+        /// </summary>
+        public static IEnumerable<object[]> ContradictoryResults => new List<object[]>
+        {
+            new object[] { AuditOutcome.Passed, ControlStatus.Fail },
+            new object[] { AuditOutcome.Passed, ControlStatus.NeedsHumanEvidence },
+            new object[] { AuditOutcome.ControlsFailed, ControlStatus.Pass },
+            new object[] { AuditOutcome.ControlsFailed, ControlStatus.NeedsHumanEvidence },
+            new object[] { AuditOutcome.NeedsHumanEvidence, ControlStatus.Fail },
+            new object[] { AuditOutcome.NeedsHumanEvidence, ControlStatus.Pass }
+        };
+
         /// <summary>
         /// Each profile and the fixture it runs against.
         /// </summary>
@@ -65,6 +80,40 @@ namespace AnointedAutomation.Compliance.Tests
             AuditFinding finding = new AuditFinding { ControlId = "C", RuleId = "R", FilePath = path, severity = FindingSeverity.High };
 
             Assert.Throws<InvalidOperationException>(() => finding.Validate());
+        }
+
+        /// <summary>
+        /// A file-limit failure keeps its guidance and a single completion prefix, and the message carries no rooted
+        /// path.
+        /// </summary>
+        [Fact]
+        public void Incomplete_FileLimit_MentionsMaxFilesWithoutRootedPath()
+        {
+            using AuditTempRoot root = new AuditTempRoot();
+            root.Write("src/a.cs", "x");
+            root.Write("src/b.cs", "x");
+            CollectorContext context = new CollectorContext(root.Path, new ScanOptions(new List<string>(), 1, ScanOptions.DefaultTextCacheBytes));
+            Exception exception = ScanLimit.Exceeded(context);
+
+            string error = AuditRunner.DescribeIncomplete(exception);
+
+            Assert.Contains("--max-files", error, StringComparison.Ordinal);
+            Assert.Equal(1, CountOccurrences(error, "The audit did not complete."));
+            Assert.DoesNotContain(root.Path, error, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Any other incomplete failure keeps the safe description and never suggests the file limit, so the CLI does
+        /// not send a user to the wrong option.
+        /// </summary>
+        [Fact]
+        public void Incomplete_OtherFailure_DoesNotMentionMaxFiles()
+        {
+            string error = AuditRunner.DescribeIncomplete(new IOException("boom"));
+
+            Assert.DoesNotContain("--max-files", error, StringComparison.Ordinal);
+            Assert.Equal(1, CountOccurrences(error, "The audit did not complete."));
+            Assert.DoesNotContain("boom", error, StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -246,6 +295,29 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Every self-contradictory result is refused by Serialize and by DeserializeResult, not only by Validate.
+        /// </summary>
+        /// <param name="outcome">The contradictory outcome.</param>
+        /// <param name="status">The control status that contradicts it.</param>
+        [Theory]
+        [MemberData(nameof(ContradictoryResults))]
+        public void Serialize_And_DeserializeResult_RefuseContradictions(AuditOutcome outcome, ControlStatus status)
+        {
+            AuditResult contradictory = FinishedResult(outcome, new AuditControlSummary
+            {
+                ControlId = "C1",
+                Title = "Contradiction",
+                status = status,
+                HumanEvidenceChecklist = status == ControlStatus.NeedsHumanEvidence ? new List<string> { "Signed review" } : new List<string>()
+            });
+
+            Assert.Throws<InvalidOperationException>(() => AuditContract.Serialize(contradictory));
+
+            string json = JsonForOutcome(outcome, status);
+            Assert.Throws<InvalidOperationException>(() => AuditContract.DeserializeResult(json));
+        }
+
+        /// <summary>
         /// The serialized result and its pages hold no secret value and no absolute path to the checkout.
         /// </summary>
         [Fact]
@@ -325,6 +397,30 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Results whose outcome matches their controls validate cleanly: a pass, a failure and a human-evidence
+        /// verdict each pair with the outcome they require.
+        /// </summary>
+        [Fact]
+        public void Validate_OutcomeMatchesControls_DoesNotThrow()
+        {
+            FinishedResult(AuditOutcome.Passed, new AuditControlSummary
+            {
+                ControlId = "C1", Title = "Pass", status = ControlStatus.Pass
+            }).Validate();
+
+            FinishedResult(AuditOutcome.ControlsFailed, new AuditControlSummary
+            {
+                ControlId = "C1", Title = "Fail", status = ControlStatus.Fail
+            }).Validate();
+
+            FinishedResult(AuditOutcome.NeedsHumanEvidence, new AuditControlSummary
+            {
+                ControlId = "C1", Title = "Evidence", status = ControlStatus.NeedsHumanEvidence,
+                HumanEvidenceChecklist = new List<string> { "Signed review" }
+            }).Validate();
+        }
+
+        /// <summary>
         /// A finished result whose outcome says NeedsHumanEvidence but a control fails contradicts itself, because a
         /// failure outranks the human-evidence verdict.
         /// </summary>
@@ -361,32 +457,8 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Results whose outcome matches their controls validate cleanly: a pass, a failure and a human-evidence
-        /// verdict each pair with the outcome they require.
-        /// </summary>
-        [Fact]
-        public void Validate_OutcomeMatchesControls_DoesNotThrow()
-        {
-            FinishedResult(AuditOutcome.Passed, new AuditControlSummary
-            {
-                ControlId = "C1", Title = "Pass", status = ControlStatus.Pass
-            }).Validate();
-
-            FinishedResult(AuditOutcome.ControlsFailed, new AuditControlSummary
-            {
-                ControlId = "C1", Title = "Fail", status = ControlStatus.Fail
-            }).Validate();
-
-            FinishedResult(AuditOutcome.NeedsHumanEvidence, new AuditControlSummary
-            {
-                ControlId = "C1", Title = "Evidence", status = ControlStatus.NeedsHumanEvidence,
-                HumanEvidenceChecklist = new List<string> { "Signed review" }
-            }).Validate();
-        }
-
-        /// <summary>
-        /// A finished result whose outcome says Passed but carries a failing control contradicts itself, and
-        /// validation refuses it instead of reporting a clean audit.
+        /// A finished result whose outcome says NeedsHumanEvidence but a control fails contradicts itself, because a
+        /// failure outranks the human-evidence verdict.
         /// </summary>
         [Fact]
         public void Validate_OutcomePassedButControlFails_Throws()
@@ -419,6 +491,19 @@ namespace AnointedAutomation.Compliance.Tests
 
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => result.Validate());
             Assert.Contains("does not follow from its controls", exception.Message);
+        }
+
+        private static int CountOccurrences(string text, string value)
+        {
+            int count = 0;
+            int index = 0;
+            while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+            {
+                count++;
+                index += value.Length;
+            }
+
+            return count;
         }
 
         private static ComplianceRun Direct(string profile, string fixture)
@@ -455,6 +540,21 @@ namespace AnointedAutomation.Compliance.Tests
         private static string Fixture(string name)
         {
             return Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
+        }
+
+        private static string JsonForOutcome(AuditOutcome outcome, ControlStatus status)
+        {
+            AuditControlSummary control = new AuditControlSummary
+            {
+                ControlId = "C1",
+                Title = "Valid",
+                status = status,
+                HumanEvidenceChecklist = status == ControlStatus.NeedsHumanEvidence ? new List<string> { "Signed review" } : new List<string>()
+            };
+            AuditResult valid = FinishedResult(AuditResult.OutcomeFromControls(new[] { control }), control);
+            JObject document = JObject.Parse(AuditContract.Serialize(valid));
+            document["outcome"] = outcome.ToString();
+            return document.ToString(Formatting.Indented);
         }
 
         private static string Key(AuditFinding finding)

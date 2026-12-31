@@ -12,17 +12,25 @@ namespace AnointedAutomation.Compliance
     internal static class ScanLimit
     {
         /// <summary>
+        /// The key that marks an exception as the file-limit failure, so the runner can show its guidance without
+        /// trusting the exception type.
+        /// </summary>
+        internal const string LimitMarker = "AnointedAutomation.Compliance.ScanLimit";
+
+        /// <summary>
         /// Builds and logs the error for a checkout over the file limit.
         /// </summary>
         /// <param name="context">The checkout.</param>
         /// <returns>The exception to throw.</returns>
         public static InvalidOperationException Exceeded(CollectorContext context)
         {
-            string message = "The checkout '" + context.RootPath + "' has more than " + context.Options.MaxScannedFiles
+            string message = "The checkout has more than " + context.Options.MaxScannedFiles
                 + " files to scan, so an audit would rest on partial evidence. Raise the limit with --max-files <n>, "
                 + "exclude generated or vendored folders with --exclude <glob>, or point --path at a smaller directory.";
-            LogMessage.Error("ScanLimit.Exceeded: " + message);
-            return new InvalidOperationException(message);
+            InvalidOperationException exception = new(message);
+            exception.Data[LimitMarker] = context.Options.MaxScannedFiles;
+            LogMessage.Error("ScanLimit.Exceeded: the checkout '" + context.RootPath + "' " + message);
+            return exception;
         }
     }
 }
