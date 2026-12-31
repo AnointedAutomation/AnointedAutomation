@@ -24,6 +24,9 @@ dotnet add package AnointedAutomation.Analyzers
 | AA0005 | Log the exception at Warning or higher, or rethrow it | Warning, no fix | [AA0005](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0005.md) |
 | AA0006 | No empty catch | Error, no fix | [AA0006](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0006.md) |
 | AA0007 | Use the Anointed hybrid member casing | Warning, code fix | [AA0007](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0007.md) |
+| AA0008 | XML doc comment is missing | Warning | [AA0008](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0008.md) |
+| AA0009 | XML doc comment element is blank | Warning | [AA0009](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0009.md) |
+| AA0010 | XML doc comment is incomplete | Warning | [AA0010](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0010.md) |
 | AA0011 | Order sections, accessibility groups and events | Info, code fix | [Ordering](#member-ordering) |
 | AA0012 | Alphabetize fields within each group | Info, code fix | [Ordering](#member-ordering) |
 | AA0013 | Alphabetize properties within each accessibility group | Info, code fix | [Ordering](#member-ordering) |

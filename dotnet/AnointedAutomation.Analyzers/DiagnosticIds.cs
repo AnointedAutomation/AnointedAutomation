@@ -83,5 +83,20 @@ namespace AnointedAutomation.Analyzers
         /// The id reserved for the seventh rule.
         /// </summary>
         public const string Rule7 = "AA0007";
+
+        /// <summary>
+        /// The id for the eighth rule: a doc comment is missing.
+        /// </summary>
+        public const string Rule8 = "AA0008";
+
+        /// <summary>
+        /// The id for the ninth rule: a doc comment element is blank.
+        /// </summary>
+        public const string Rule9 = "AA0009";
+
+        /// <summary>
+        /// The id for the tenth rule: a doc comment is incomplete.
+        /// </summary>
+        public const string Rule10 = "AA0010";
     }
 }
