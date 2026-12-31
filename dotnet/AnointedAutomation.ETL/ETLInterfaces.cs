@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -30,6 +31,24 @@ namespace AnointedAutomation.ETL
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>Stable-ordered records.</returns>
         IAsyncEnumerable<SourceRecord> ReadAsync(CancellationToken cancellationToken);
+    }
+
+    /// <summary>Reads source records in stable order with an explicit cursor window.</summary>
+    public interface IIncrementalSourceAdapter : ISourceAdapter
+    {
+        /// <summary>Gets incremental capabilities.</summary>
+        IncrementalSourceCapabilities IncrementalCapabilities { get; }
+
+        /// <summary>Gets the consistent upper bound of the current source snapshot.</summary>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>The inclusive upper bound cursor.</returns>
+        Task<IncrementalCursor> GetUpperBoundAsync(CancellationToken cancellationToken);
+
+        /// <summary>Reads records with cursors in (lowerBoundExclusive, upperBoundInclusive].</summary>
+        /// <param name="window">Window to read.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>Records ordered by ascending cursor.</returns>
+        IAsyncEnumerable<IncrementalRecord> ReadWindowAsync(IncrementalWindow window, CancellationToken cancellationToken);
     }
 
     /// <summary>Writes mapped rows to a target.</summary>
@@ -123,5 +142,43 @@ namespace AnointedAutomation.ETL
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>Task.</returns>
         Task AppendAsync(MigrationCheckpoint checkpoint, CancellationToken cancellationToken);
+
+        /// <summary>Loads an incremental checkpoint, or null when none exists.</summary>
+        /// <param name="planHash">Incremental plan hash.</param>
+        /// <param name="sourceFingerprint">Source fingerprint.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>Incremental checkpoint or null.</returns>
+        Task<IncrementalCheckpoint?> LoadIncrementalAsync(string planHash, string sourceFingerprint, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This checkpoint store does not implement incremental checkpoints.");
+        }
+
+        /// <summary>Saves an incremental checkpoint.</summary>
+        /// <param name="checkpoint">Checkpoint.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        Task SaveIncrementalAsync(IncrementalCheckpoint checkpoint, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This checkpoint store does not implement incremental checkpoints.");
+        }
+
+        /// <summary>Loads a backfill checkpoint, or null when none exists.</summary>
+        /// <param name="backfillHash">Backfill plan hash.</param>
+        /// <param name="sourceFingerprint">Source fingerprint.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>Backfill checkpoint or null.</returns>
+        Task<IncrementalBackfillCheckpoint?> LoadBackfillAsync(string backfillHash, string sourceFingerprint, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This checkpoint store does not implement backfill checkpoints.");
+        }
+
+        /// <summary>Saves a backfill checkpoint.</summary>
+        /// <param name="checkpoint">Checkpoint.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        Task SaveBackfillAsync(IncrementalBackfillCheckpoint checkpoint, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This checkpoint store does not implement backfill checkpoints.");
+        }
     }
 }
