@@ -83,7 +83,6 @@ namespace AnointedAutomation.Analyzers
             context.RegisterSymbolAction(AnalyzeSymbol, SymbolKind.Event);
         }
 
-#pragma warning disable S8949
         /// <summary>
         /// Analyzes a symbol for doc comment compliance.
         /// </summary>
@@ -107,7 +106,7 @@ namespace AnointedAutomation.Analyzers
             SyntaxNode? docNode = null;
             foreach (SyntaxReference ref_ in syntaxReferences)
             {
-                SyntaxNode node = ref_.GetSyntax();
+                SyntaxNode node = ref_.GetSyntax(context.CancellationToken);
                 if (node.GetLeadingTrivia().Any(t =>
                     t.IsKind(SyntaxKind.SingleLineCommentTrivia) || t.IsKind(SyntaxKind.MultiLineCommentTrivia)))
                 {
@@ -129,13 +128,12 @@ namespace AnointedAutomation.Analyzers
             {
                 // No reference has a doc comment - report on the first reference
                 SyntaxReference firstRef = syntaxReferences.First();
-                SyntaxNode node = firstRef.GetSyntax();
+                SyntaxNode node = firstRef.GetSyntax(context.CancellationToken);
                 context.ReportDiagnostic(Diagnostic.Create(
                     MissingDescriptor,
                     node.GetLocation(),
                     DiagnosticIds.Rule8));
             }
         }
-#pragma warning restore S8949
     }
 }
