@@ -12,7 +12,6 @@ namespace AnointedAutomation.ETL
     /// <summary>SFTP transport with host-key policy, traversal/symlink defenses, atomic temp-then-rename uploads and post-publish verification.</summary>
     public sealed class SftpFileTransport : IFileTransport
     {
-        private const int CopyBufferSize = 81920;
         private readonly FileExchangeEndpoint _endpoint;
         private readonly ICredentialProvider _credentials;
         private readonly ISftpConnectionFactory _factory;
@@ -221,7 +220,7 @@ namespace AnointedAutomation.ETL
                     "The destination already exists and the overwrite policy does not allow replacement: " + full);
             }
 
-            EnsureParentDirectories(connection, GetParent(full));
+            EnsureParentDirectories(connection, PathHelpers.GetParent(full));
             string temporary = full + ".part-" + Guid.NewGuid().ToString("N");
             try
             {
@@ -287,7 +286,7 @@ namespace AnointedAutomation.ETL
                     "The destination already exists and overwrite is not allowed: " + full);
             }
 
-            EnsureParentDirectories(connection, GetParent(full));
+            EnsureParentDirectories(connection, PathHelpers.GetParent(full));
             string temporary = full + ".part-" + Guid.NewGuid().ToString("N");
             string local = Path.Combine(Path.GetTempPath(), "anointed-etl-write-" + Guid.NewGuid().ToString("N"));
             try
@@ -522,12 +521,6 @@ namespace AnointedAutomation.ETL
             return fullPath.Substring(root.Length).TrimStart('/');
         }
 
-        private static string GetParent(string path)
-        {
-            string trimmed = path.TrimEnd('/');
-            int slash = trimmed.LastIndexOf('/');
-            return slash <= 0 ? "/" : trimmed.Substring(0, slash);
-        }
 
         private static void TryDelete(ISftpConnection connection, string path)
         {

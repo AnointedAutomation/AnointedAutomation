@@ -45,7 +45,7 @@ namespace AnointedAutomation.ETL
         /// <returns>The entry, or null when the parent or entry does not exist.</returns>
         public SftpEntryInfo? GetInfo(string path)
         {
-            string parent = GetParent(path);
+            string parent = PathHelpers.GetParent(path);
             string name = GetName(path);
             foreach (SftpEntryInfo entry in ListDirectory(parent))
             {
@@ -125,12 +125,7 @@ namespace AnointedAutomation.ETL
             return directory + "/" + name;
         }
 
-        private static string GetParent(string path)
-        {
-            string trimmed = path.TrimEnd('/');
-            int slash = trimmed.LastIndexOf('/');
-            return slash <= 0 ? "/" : trimmed.Substring(0, slash);
-        }
+
 
         private static string GetName(string path)
         {
