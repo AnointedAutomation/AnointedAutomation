@@ -593,7 +593,7 @@ namespace AnointedAutomation.ETL.Recipes
                 JsonObject parameter = item!.AsObject()!;
                 string id = RequireString(parameter, "id", parameterName);
                 string type = RequireString(parameter, "type", parameterName);
-                if (type != "decimal" && type != "int" && type != "bool" && type != "string")
+                if (!string.Equals(type, "decimal", StringComparison.Ordinal) && !string.Equals(type, "int", StringComparison.Ordinal) && !string.Equals(type, "bool", StringComparison.Ordinal) && !string.Equals(type, "string", StringComparison.Ordinal))
                 {
                     throw new ArgumentException("The parameter '" + id + "' type must be decimal, int, bool or string, but it is '" + type + "'.", parameterName);
                 }
@@ -639,7 +639,7 @@ namespace AnointedAutomation.ETL.Recipes
                 JsonObject output = item!.AsObject()!;
                 string id = RequireString(output, "id", parameterName);
                 string kind = RequireString(output, "kind", parameterName);
-                if (kind != "csv" && kind != "json")
+                if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
                 {
                     throw new ArgumentException("The output '" + id + "' kind must be 'csv' or 'json', but it is '" + kind + "'.", parameterName);
                 }
@@ -689,7 +689,7 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The input id must not be empty.", nameof(id));
             }
 
-            if (kind != "csv" && kind != "json")
+            if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
             {
                 throw new ArgumentException("The input kind must be 'csv' or 'json', but it is '" + kind + "'.", nameof(kind));
             }
@@ -761,7 +761,7 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The parameter id must not be empty.", nameof(id));
             }
 
-            if (type != "decimal" && type != "int" && type != "bool" && type != "string")
+            if (!string.Equals(type, "decimal", StringComparison.Ordinal) && !string.Equals(type, "int", StringComparison.Ordinal) && !string.Equals(type, "bool", StringComparison.Ordinal) && !string.Equals(type, "string", StringComparison.Ordinal))
             {
                 throw new ArgumentException("The parameter type must be decimal, int, bool or string, but it is '" + type + "'.", nameof(type));
             }
@@ -959,7 +959,7 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The output id must not be empty.", nameof(id));
             }
 
-            if (kind != "csv" && kind != "json")
+            if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
             {
                 throw new ArgumentException("The output kind must be 'csv' or 'json', but it is '" + kind + "'.", nameof(kind));
             }
