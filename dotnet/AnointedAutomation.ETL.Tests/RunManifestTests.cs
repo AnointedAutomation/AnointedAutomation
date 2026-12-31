@@ -9,6 +9,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Runtime.CompilerServices;
+using AnointedAutomation.DataMapper;
 using AnointedAutomation.ETL;
 using Xunit;
 
@@ -27,7 +28,6 @@ namespace AnointedAutomation.ETL.Tests
         private sealed class TestSource : ISourceAdapter
         {
             private readonly IReadOnlyList<SourceRecord> rows;
-            private int readCount;
 
             public TestSource(IReadOnlyList<SourceRecord> rows)
             {
@@ -51,7 +51,6 @@ namespace AnointedAutomation.ETL.Tests
 
             public async IAsyncEnumerable<SourceRecord> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken)
             {
-                readCount++;
                 for (int i = 0; i < rows.Count; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -68,17 +67,16 @@ namespace AnointedAutomation.ETL.Tests
 
         private sealed class TestTarget : ITargetAdapter
         {
-            public readonly Dictionary<string, JsonObject> Stored = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
-            public readonly List<string> MissingReadbackKeys = new List<string>();
-            public int Writes { get; private set; }
-            public int FailOnWriteCount { get; set; } = -1;
-            public int UnknownOnWriteCount { get; set; } = -1;
-            public bool ApplyOnUnknown { get; set; }
+            public bool ApplyOnUnknown { get; } = false;
             public bool CanReadBackValue { get; set; } = true;
             public bool CanUpsertValue { get; set; } = true;
-
-            public string Name { get; } = "test-target";
             public ProviderCapabilities Capabilities { get; } = new ProviderCapabilities(true, true, true, true, false);
+            public int FailOnWriteCount { get; set; } = -1;
+            public readonly List<string> MissingReadbackKeys = new List<string>();
+            public string Name { get; } = "test-target";
+            public readonly Dictionary<string, JsonObject> Stored = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+            public int UnknownOnWriteCount { get; set; } = -1;
+            public int Writes { get; private set; }
 
             public Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
             {
@@ -116,28 +114,31 @@ namespace AnointedAutomation.ETL.Tests
 
         private static MigrationPlan CreatePlan(DuplicatePolicy duplicatePolicy, ApplyMode applyMode, int batchSize = 10)
         {
-            return new MigrationPlan(
-                planVersion: "1.0",
-                name: "test-plan",
-                sourceSchemaName: "src",
-                targetSchemaName: "dst",
-                sourceKeyField: "id",
-                targetKeyField: "id",
-                applyMode: applyMode,
-                duplicatePolicy: duplicatePolicy,
-                batchSize: batchSize,
-                mappings: new[]
+            MigrationPlanSpec spec = new MigrationPlanSpec
+            {
+                PlanVersion = "1.0",
+                Name = "test-plan",
+                SourceSchemaName = "src",
+                TargetSchemaName = "dst",
+                SourceKeyField = "id",
+                TargetKeyField = "id",
+                ApplyMode = applyMode,
+                DuplicatePolicy = duplicatePolicy,
+                BatchSize = batchSize,
+                Mappings = new[]
                 {
                     FieldMapping.Create("id", "id").Required(),
                     FieldMapping.Create("name", "name"),
                     FieldMapping.Create("email", "email"),
                 },
-                targetSchema: new FieldSchema[]
+                TargetSchema = new FieldSchema[]
                 {
                     new FieldSchema("id", FieldType.String, true, null),
                     new FieldSchema("name", FieldType.String, false, null),
                     new FieldSchema("email", FieldType.String, false, null),
-                });
+                }
+            };
+            return new MigrationPlan(spec);
         }
 
         private static List<SourceRecord> SourceRows(params (string id, string name, string email)[] values)
@@ -263,7 +264,7 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(VerificationConclusion.Passed, restored.Conclusion);
 
             // Sampled evidence must never be treated as full proof: a sampled pass is still approximate.
-            Assert.False(manifest.IsSampled == false);
+            Assert.True(manifest.IsSampled);
             Assert.Equal(VerificationMode.Sampled, manifest.Mode);
         }
 
@@ -309,6 +310,7 @@ namespace AnointedAutomation.ETL.Tests
         /// <summary>Proves a full apply run produces an auditable manifest, bounded metrics, and a verification
         /// manifest whose counts reconcile, with no raw PII or DSN in any emitted artifact.</summary>
         [Fact]
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Maintainability", "CA1506:Avoid excessive class coupling", Justification = "Integration test exercises multiple ETL components by design.")]
         public async Task ApplyRun_ProducesManifestMetricsVerification_NoRawPii()
         {
             List<SourceRecord> rows = SourceRows(
@@ -363,23 +365,27 @@ namespace AnointedAutomation.ETL.Tests
             Assert.DoesNotContain("alice@example.com", metricsJson);
             Assert.DoesNotContain("bob@example.com", metricsJson);
             Assert.DoesNotContain("carol@example.com", metricsJson);
-            Assert.DoesNotContain("dsn", metricsJson, StringComparer.OrdinalIgnoreCase);
-            Assert.DoesNotContain("password", metricsJson, StringComparer.OrdinalIgnoreCase);
-            Assert.DoesNotContain("connectionString", metricsJson, StringComparer.OrdinalIgnoreCase);
+            Assert.False(metricsJson.Contains("dsn", StringComparison.OrdinalIgnoreCase));
+            Assert.False(metricsJson.Contains("password", StringComparison.OrdinalIgnoreCase));
+            Assert.False(metricsJson.Contains("connectionString", StringComparison.OrdinalIgnoreCase));
 
             // Manifest and verification JSON contain no raw PII.
-            string manifestJson = result.Manifest!.ToJson();
-            string verificationJson = result.Verification!.ToJson();
+            string manifestJson = result.Manifest.ToJson();
+            string verificationJson = result.Verification.ToJson();
             Assert.DoesNotContain("alice@example.com", manifestJson);
             Assert.DoesNotContain("alice@example.com", verificationJson);
-            Assert.DoesNotContain("DSN", manifestJson, StringComparer.OrdinalIgnoreCase);
-            Assert.DoesNotContain("DSN", verificationJson, StringComparer.OrdinalIgnoreCase);
+            Assert.False(manifestJson.Contains("DSN", StringComparison.OrdinalIgnoreCase));
+            Assert.False(verificationJson.Contains("DSN", StringComparison.OrdinalIgnoreCase));
 
             // Instrumentation events carry safe detail codes only.
             foreach (MetricsEvent e in sink.Events)
             {
-                Assert.DoesNotContain("@", e.Detail ?? string.Empty); // no emails/DSNs
-                Assert.DoesNotContain("://", e.Detail ?? string.Empty);
+                string? detail = e.Detail;
+                if (detail != null)
+                {
+                    Assert.DoesNotContain("@", detail); // no emails/DSNs
+                    Assert.DoesNotContain("://", detail);
+                }
             }
         }
 
@@ -424,9 +430,11 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(replayed.Summary.Total, replayed.Summary.Written + replayed.Summary.Skipped + replayed.Summary.Quarantined +
                 replayed.Summary.Ambiguous + replayed.Summary.Failed + replayed.Summary.Unresolved);
 
+            Assert.NotNull(replayed.Manifest);
+
             // Both runs link the same plan version and artifacts.
-            Assert.Equal(plan.PlanVersion, first.Manifest!.PlanVersion);
-            Assert.Equal(plan.PlanVersion, replayed.Manifest!.PlanVersion);
+            Assert.Equal(plan.PlanVersion, first.Manifest.PlanVersion);
+            Assert.Equal(plan.PlanVersion, replayed.Manifest.PlanVersion);
             Assert.Equal(first.Manifest.SourceRef.Ref, replayed.Manifest.SourceRef.Ref);
             Assert.Equal(first.Manifest.TargetRef.Ref, replayed.Manifest.TargetRef.Ref);
         }
@@ -438,7 +446,7 @@ namespace AnointedAutomation.ETL.Tests
             BoundedMetricsCollector collector = new BoundedMetricsCollector(capacity: 3);
             for (int i = 0; i < 10; i++)
             {
-                collector.Record(new MetricsEvent(MetricsEventKind.RowsProcessed, "apply", i, 0, 0, DateTimeOffset.UtcNow, "row-" + i));
+                collector.Record(new MetricsEvent(MetricsEventKind.RowsProcessed, "apply", i, 0, 0, DateTimeOffset.UtcNow, "detail-" + i));
             }
 
             IReadOnlyList<MetricsEvent> retained = collector.Events;
@@ -447,7 +455,7 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(9, retained[2].Count);
 
             RunMetrics snapshot = collector.ToSnapshot();
-            Assert.Equal(9, snapshot.Events.Last().Count);
+            Assert.Equal(9, snapshot.Events[snapshot.Events.Count - 1].Count);
             string json = JsonSerializer.Serialize(snapshot.Events);
             Assert.DoesNotContain("row-", json); // raw ids/values not carried as structured data
             Assert.DoesNotContain("://", json);
@@ -498,12 +506,26 @@ namespace AnointedAutomation.ETL.Tests
             List<SourceRecord> joined = new List<SourceRecord>();
             foreach (SourceRecord order in orders)
             {
-                string orderId = order.Data["order_id"]!.ToString();
-                string itemsJoined = string.Join(";", items.Where(r => string.Equals(r.Data["order_id"]?.ToString(), orderId, StringComparison.Ordinal)).Select(r => r.Data["item_name"]?.ToString()));
+                JsonNode? orderIdNode = order.Data["order_id"];
+                Assert.NotNull(orderIdNode);
+                string orderId = orderIdNode.ToString();
+                string itemsJoined = string.Join(";", items.Where(r =>
+                {
+                    JsonNode? itemOrderIdNode = r.Data["order_id"];
+                    Assert.NotNull(itemOrderIdNode);
+                    return string.Equals(itemOrderIdNode.ToString(), orderId, StringComparison.Ordinal);
+                }).Select(r =>
+                {
+                    JsonNode? itemNameNode = r.Data["item_name"];
+                    Assert.NotNull(itemNameNode);
+                    return itemNameNode.ToString();
+                }));
+                JsonNode? orderNameNode = order.Data["order_name"];
+                Assert.NotNull(orderNameNode);
                 JsonObject merged = new JsonObject
                 {
                     ["order_id"] = orderId,
-                    ["order_name"] = order.Data["order_name"],
+                    ["order_name"] = orderNameNode.DeepClone(),
                     ["items"] = itemsJoined,
                 };
                 joined.Add(new SourceRecord("joined:" + orderId, merged));
@@ -512,22 +534,30 @@ namespace AnointedAutomation.ETL.Tests
             TestSource source = new TestSource(joined);
             TestTarget target = new TestTarget();
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
-            MigrationPlan joinedPlan = new MigrationPlan(
-                planVersion: "1.0", name: "joined-plan", sourceSchemaName: "src", targetSchemaName: "dst",
-                sourceKeyField: "order_id", targetKeyField: "order_id",
-                applyMode: ApplyMode.Upsert, duplicatePolicy: DuplicatePolicy.Error, batchSize: 10,
-                mappings: new[]
+            MigrationPlan joinedPlan = new MigrationPlan(new MigrationPlanSpec
+            {
+                PlanVersion = "1.0",
+                Name = "joined-plan",
+                SourceSchemaName = "src",
+                TargetSchemaName = "dst",
+                SourceKeyField = "order_id",
+                TargetKeyField = "order_id",
+                ApplyMode = ApplyMode.Upsert,
+                DuplicatePolicy = DuplicatePolicy.Error,
+                BatchSize = 10,
+                Mappings = new[]
                 {
                     FieldMapping.Create("order_id", "order_id").Required(),
                     FieldMapping.Create("order_name", "name"),
                     FieldMapping.Create("items", "email"),
                 },
-                targetSchema: new FieldSchema[]
+                TargetSchema = new FieldSchema[]
                 {
                     new FieldSchema("order_id", FieldType.String, true, null),
                     new FieldSchema("name", FieldType.String, false, null),
                     new FieldSchema("email", FieldType.String, false, null),
-                });
+                }
+            });
 
             RunManifestResult result = await engine.RunWithManifestAsync(
                 joinedPlan, source, target,

@@ -445,11 +445,12 @@ namespace AnointedAutomation.ETL
             VerificationMode mode = GetEnum<VerificationMode>(root, "VerificationMode");
             VerificationConclusion conclusion = GetEnum<VerificationConclusion>(root, "VerificationConclusion");
             List<ArtifactChange> changes = ReadChanges(root, "MissingOrChangedArtifacts");
+            DateTimeOffset generatedAt = GetDateTime(root, "GeneratedAt");
 
             return new RunManifest(runId, planVersion, planHash, sourceRef, targetRef,
                 sourceSchemaFingerprint, targetSchemaFingerprint, recipeDigest,
                 watermark, stepCounts, disposition, checksum, edges, protectedRefs,
-                mode, conclusion, changes);
+                mode, conclusion, changes, generatedAt);
         }
 
         private string InstanceToCanonicalJson()
@@ -633,8 +634,17 @@ namespace AnointedAutomation.ETL
         {
             List<ArtifactRef> list = new List<ArtifactRef>();
             JsonElement arr = GetArray(root, propertyName);
-            for (int i = 0; i < arr.GetArrayLength(); i++) { list.Add(ReadArtifactRef(arr[i], "Name")); }
+            for (int i = 0; i < arr.GetArrayLength(); i++) { list.Add(ReadArtifactRefFromElement(arr[i])); }
             return list;
+        }
+
+        private static ArtifactRef ReadArtifactRefFromElement(JsonElement obj)
+        {
+            string name = GetString(obj, "Name");
+            ArtifactKind kind = GetEnum<ArtifactKind>(obj, "Kind");
+            string reference = GetString(obj, "Ref");
+            string? locationHint = GetNullableString(obj, "LocationHint");
+            return new ArtifactRef(name, kind, reference, locationHint);
         }
 
         private static JsonArray WriteChanges(IReadOnlyList<ArtifactChange> changes)
