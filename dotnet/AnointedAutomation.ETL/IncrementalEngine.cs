@@ -755,12 +755,12 @@ namespace AnointedAutomation.ETL
             return new IncrementalWindow(lower, upper);
         }
 
-        /// <summary>Computes and validates the inclusive bounds of a timestamp partition.</summary>
-        private static PartitionBoundsStatus GetTimestampBounds(IncrementalBackfillPlan backfill, int index, long startTicks, long endTicks, decimal step, out long lowerTicks, out long upperTicks)
+        /// <summary>Computes and validates the inclusive bounds of a partition.</summary>
+        private static PartitionBoundsStatus GetPartitionBounds(int index, int partitionCount, long startTicks, long endTicks, decimal step, out long lowerTicks, out long upperTicks)
         {
             long previousUpper = index == 0 ? startTicks : (long)Math.Truncate(startTicks + step * (index - 1));
             lowerTicks = index == 0 ? startTicks : (long)Math.Truncate(startTicks + step * index);
-            upperTicks = index == backfill.PartitionCount - 1 ? endTicks : (long)Math.Truncate(startTicks + step * (index + 1));
+            upperTicks = index == partitionCount - 1 ? endTicks : (long)Math.Truncate(startTicks + step * (index + 1));
             if (index > 0 && lowerTicks <= previousUpper)
             {
                 return PartitionBoundsStatus.NotIncreasing;
@@ -771,7 +771,7 @@ namespace AnointedAutomation.ETL
                 upperTicks = lowerTicks + 1;
             }
 
-            if (upperTicks > endTicks && index != backfill.PartitionCount - 1)
+            if (upperTicks > endTicks && index != partitionCount - 1)
             {
                 return PartitionBoundsStatus.ExceedsEnd;
             }
