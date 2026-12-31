@@ -300,7 +300,7 @@ namespace AnointedAutomation.ETL
 
         private NextDecision DecideCursorNext(JsonNode root, PagingCursor cursor)
         {
-            string cursorPath = profile.Paging.CursorPath ?? string.Empty;
+            string cursorPath = profile.Paging.CursorPath!;
             JsonNode? node = RestJsonRequestExecutor.Navigate(root, cursorPath);
             string? next = ReadNonEmptyString(node);
             if (next == null)
@@ -376,8 +376,15 @@ namespace AnointedAutomation.ETL
         {
             public PagingCursor(RestJsonProfile profile)
             {
-                PageNumber = profile.Paging.PageStart.HasValue ? profile.Paging.PageStart.Value : 0;
-                Offset = profile.Paging.OffsetStart.HasValue ? profile.Paging.OffsetStart.Value : 0;
+                if (profile.Paging.Kind == RestJsonPagingKind.Page)
+                {
+                    PageNumber = profile.Paging.PageStart ?? throw new InvalidOperationException("The profile uses the Page paging mode but PageStart is missing.");
+                }
+
+                if (profile.Paging.Kind == RestJsonPagingKind.Offset)
+                {
+                    Offset = profile.Paging.OffsetStart ?? throw new InvalidOperationException("The profile uses the Offset paging mode but OffsetStart is missing.");
+                }
             }
 
             public string? Cursor { get; set; }
