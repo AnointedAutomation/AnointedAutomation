@@ -28,6 +28,26 @@ namespace AnointedAutomation.Versioning.Tests
         }
 
         /// <summary>
+        /// Proves that comparison operators never throw and sort null before any version, matching IComparable.
+        /// </summary>
+        [Fact]
+        public void Comparison_Operators_Null_SortsFirst()
+        {
+            SemanticVersion version = SemanticVersion.Parse("1.0.0");
+            SemanticVersion? nullVersion = null;
+
+            Assert.True(version > nullVersion);
+            Assert.True(version >= nullVersion);
+            Assert.True(nullVersion < version);
+            Assert.True(nullVersion <= version);
+            Assert.False(nullVersion > version);
+            Assert.False(nullVersion >= version);
+            Assert.False(version < nullVersion);
+            Assert.False(version <= nullVersion);
+            Assert.True(version.CompareTo(nullVersion) > 0);
+        }
+
+        /// <summary>
         /// Proves that a full version with prerelease and build metadata is parsed into all of its parts.
         /// </summary>
         [Fact]

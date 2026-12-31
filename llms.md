@@ -1169,6 +1169,27 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => JsonCasingConvention.Configure(o.JsonSerializerOptions));
 ```
 
+### AnointedAutomation.Versioning 1.0.0
+
+Strict SemVer 2.0.0 parser and comparer, and explicit version ranges with inclusive or exclusive bounds and an explicit prerelease switch. No dependencies.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Versioning`
+- Key types: `SemanticVersion`, `VersionRange`
+- Notes: `SemanticVersion` implements `IComparable<SemanticVersion>` and `IEquatable<SemanticVersion>`. `Parse` throws `ArgumentNullException` for null text and `FormatException` naming the zero-based position and reason for invalid text; `TryParse` returns false and never throws. Comparison operators never throw and sort null first, matching `IComparable`; build metadata is ignored for precedence but considered by `Equals` and `==`/`!=`; core and numeric prerelease identifiers are `ulong` with no leading zeros. `VersionRange` takes nullable bounds, an inclusive flag per bound and an `includePrerelease` flag; `Contains` throws `ArgumentNullException` for null and rejects inverted or empty ranges.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Versioning (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Versioning/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Versioning
+```
+
+```csharp
+using AnointedAutomation.Versioning;
+
+SemanticVersion version = SemanticVersion.Parse("1.2.3-alpha.1+build.5");
+bool inRange = new VersionRange(SemanticVersion.Parse("1.0.0"), true, SemanticVersion.Parse("2.0.0"), false, false).Contains(version);
+```
+
 ### AnointedAutomation.Optimization 1.1.3
 
 Everyday data helpers: chunking, CSV and DataTable, JSON flattening, safe field reads. Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe BsonDocument field accessors.

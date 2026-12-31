@@ -34,8 +34,8 @@ namespace AnointedAutomation.Versioning
                 throw new ArgumentNullException(nameof(build), "The build metadata identifiers are required.");
             }
 
-            string[] prereleaseCopy = CopyAndValidatePrerelease(prerelease);
-            string[] buildCopy = CopyAndValidateBuild(build);
+            string[] prereleaseCopy = SemanticVersionParser.CopyAndValidatePrerelease(prerelease);
+            string[] buildCopy = SemanticVersionParser.CopyAndValidateBuild(build);
 
             this.Major = major;
             this.Minor = minor;
@@ -87,42 +87,12 @@ namespace AnointedAutomation.Versioning
         /// <returns>A negative value when this version has lower precedence, zero when precedence is equal, or a positive value when this version has higher precedence.</returns>
         public int CompareTo(SemanticVersion? other)
         {
-            if (other == null)
+            if (object.ReferenceEquals(other, null))
             {
                 return 1;
             }
 
-            if (this.Major < other.Major)
-            {
-                return -1;
-            }
-
-            if (this.Major > other.Major)
-            {
-                return 1;
-            }
-
-            if (this.Minor < other.Minor)
-            {
-                return -1;
-            }
-
-            if (this.Minor > other.Minor)
-            {
-                return 1;
-            }
-
-            if (this.Patch < other.Patch)
-            {
-                return -1;
-            }
-
-            if (this.Patch > other.Patch)
-            {
-                return 1;
-            }
-
-            return ComparePrerelease(this.Prerelease, other.Prerelease);
+            return CompareCore(this, other);
         }
 
         /// <summary>
@@ -132,7 +102,7 @@ namespace AnointedAutomation.Versioning
         /// <returns>True when the versions are identical; otherwise false.</returns>
         public bool Equals(SemanticVersion? other)
         {
-            if (other == null)
+            if (object.ReferenceEquals(other, null))
             {
                 return false;
             }
@@ -177,7 +147,7 @@ namespace AnointedAutomation.Versioning
         /// <returns>True when the object is an identical semantic version; otherwise false.</returns>
         public override bool Equals(object? obj)
         {
-            if (obj == null)
+            if (object.ReferenceEquals(obj, null))
             {
                 return false;
             }
@@ -228,7 +198,7 @@ namespace AnointedAutomation.Versioning
                 return true;
             }
 
-            if (left == null)
+            if (object.ReferenceEquals(left, null))
             {
                 return false;
             }
@@ -242,9 +212,9 @@ namespace AnointedAutomation.Versioning
         /// <param name="left">The left version.</param>
         /// <param name="right">The right version.</param>
         /// <returns>True when left has higher precedence; otherwise false.</returns>
-        public static bool operator >(SemanticVersion left, SemanticVersion right)
+        public static bool operator >(SemanticVersion? left, SemanticVersion? right)
         {
-            return left.CompareTo(right) > 0;
+            return Compare(left, right) > 0;
         }
 
         /// <summary>
@@ -253,9 +223,9 @@ namespace AnointedAutomation.Versioning
         /// <param name="left">The left version.</param>
         /// <param name="right">The right version.</param>
         /// <returns>True when left has higher or equal precedence; otherwise false.</returns>
-        public static bool operator >=(SemanticVersion left, SemanticVersion right)
+        public static bool operator >=(SemanticVersion? left, SemanticVersion? right)
         {
-            return left.CompareTo(right) >= 0;
+            return Compare(left, right) >= 0;
         }
 
         /// <summary>
@@ -275,9 +245,9 @@ namespace AnointedAutomation.Versioning
         /// <param name="left">The left version.</param>
         /// <param name="right">The right version.</param>
         /// <returns>True when left has lower precedence; otherwise false.</returns>
-        public static bool operator <(SemanticVersion left, SemanticVersion right)
+        public static bool operator <(SemanticVersion? left, SemanticVersion? right)
         {
-            return left.CompareTo(right) < 0;
+            return Compare(left, right) < 0;
         }
 
         /// <summary>
@@ -286,9 +256,9 @@ namespace AnointedAutomation.Versioning
         /// <param name="left">The left version.</param>
         /// <param name="right">The right version.</param>
         /// <returns>True when left has lower or equal precedence; otherwise false.</returns>
-        public static bool operator <=(SemanticVersion left, SemanticVersion right)
+        public static bool operator <=(SemanticVersion? left, SemanticVersion? right)
         {
-            return left.CompareTo(right) <= 0;
+            return Compare(left, right) <= 0;
         }
 
         /// <summary>
@@ -300,19 +270,7 @@ namespace AnointedAutomation.Versioning
         /// <exception cref="FormatException">Thrown when <paramref name="text"/> is not a valid SemVer 2.0.0 value; the message includes the zero-based character position and the reason.</exception>
         public static SemanticVersion Parse(string text)
         {
-            if (text == null)
-            {
-                throw new ArgumentNullException(nameof(text), "The version text is required.");
-            }
-
-            bool parsed = TryParseCore(text, out SemanticVersion? version, out int errorPosition, out string? errorReason);
-            if (!parsed)
-            {
-                string reason = errorReason!;
-                throw new FormatException("Invalid semantic version at position " + errorPosition.ToString(CultureInfo.InvariantCulture) + ": " + reason + " Value: '" + text + "'.");
-            }
-
-            return version!;
+            return SemanticVersionParser.Parse(text);
         }
 
         /// <summary>
@@ -367,13 +325,60 @@ namespace AnointedAutomation.Versioning
         /// <returns>True when parsing succeeds; otherwise false.</returns>
         public static bool TryParse(string text, out SemanticVersion? version)
         {
-            if (text == null)
+            return SemanticVersionParser.TryParse(text, out version);
+        }
+
+        private static int Compare(SemanticVersion? left, SemanticVersion? right)
+        {
+            if (object.ReferenceEquals(left, null))
             {
-                version = null;
-                return false;
+                return object.ReferenceEquals(right, null) ? 0 : -1;
             }
 
-            return TryParseCore(text, out version, out _, out _);
+            if (object.ReferenceEquals(right, null))
+            {
+                return 1;
+            }
+
+            return left.CompareTo(right);
+        }
+
+        private static int CompareCore(SemanticVersion left, SemanticVersion right)
+        {
+            int majorComparison = CompareNumbers(left.Major, right.Major);
+            if (majorComparison != 0)
+            {
+                return majorComparison;
+            }
+
+            int minorComparison = CompareNumbers(left.Minor, right.Minor);
+            if (minorComparison != 0)
+            {
+                return minorComparison;
+            }
+
+            int patchComparison = CompareNumbers(left.Patch, right.Patch);
+            if (patchComparison != 0)
+            {
+                return patchComparison;
+            }
+
+            return ComparePrerelease(left.Prerelease, right.Prerelease);
+        }
+
+        private static int CompareNumbers(ulong left, ulong right)
+        {
+            if (left < right)
+            {
+                return -1;
+            }
+
+            if (left > right)
+            {
+                return 1;
+            }
+
+            return 0;
         }
 
         private static int ComparePrerelease(IReadOnlyList<string> thisPrerelease, IReadOnlyList<string> otherPrerelease)
@@ -429,8 +434,8 @@ namespace AnointedAutomation.Versioning
 
         private static int ComparePrereleaseIdentifier(string left, string right)
         {
-            bool leftNumeric = IsDigitsOnly(left);
-            bool rightNumeric = IsDigitsOnly(right);
+            bool leftNumeric = SemanticVersionParser.IsDigitsOnly(left);
+            bool rightNumeric = SemanticVersionParser.IsDigitsOnly(right);
 
             if (leftNumeric && rightNumeric)
             {
@@ -462,137 +467,6 @@ namespace AnointedAutomation.Versioning
             return string.CompareOrdinal(left, right);
         }
 
-        private static string[] CopyAndValidateBuild(IReadOnlyList<string> identifiers)
-        {
-            string[] copy = new string[identifiers.Count];
-            for (int index = 0; index < identifiers.Count; index++)
-            {
-                string identifier = identifiers[index] ?? throw new ArgumentException("The build metadata identifier at index " + index.ToString(CultureInfo.InvariantCulture) + " is null.", nameof(identifiers));
-                if (identifier.Length == 0)
-                {
-                    throw new ArgumentException("The build metadata identifier at index " + index.ToString(CultureInfo.InvariantCulture) + " is empty.", nameof(identifiers));
-                }
-
-                if (!IsValidIdentifier(identifier))
-                {
-                    throw new ArgumentException("The build metadata identifier '" + identifier + "' contains an invalid character.", nameof(identifiers));
-                }
-
-                copy[index] = identifier;
-            }
-
-            return copy;
-        }
-
-        private static string[] CopyAndValidatePrerelease(IReadOnlyList<string> identifiers)
-        {
-            string[] copy = new string[identifiers.Count];
-            for (int index = 0; index < identifiers.Count; index++)
-            {
-                string identifier = identifiers[index] ?? throw new ArgumentException("The prerelease identifier at index " + index.ToString(CultureInfo.InvariantCulture) + " is null.", nameof(identifiers));
-                if (identifier.Length == 0)
-                {
-                    throw new ArgumentException("The prerelease identifier at index " + index.ToString(CultureInfo.InvariantCulture) + " is empty.", nameof(identifiers));
-                }
-
-                if (!IsValidIdentifier(identifier))
-                {
-                    throw new ArgumentException("The prerelease identifier '" + identifier + "' contains an invalid character.", nameof(identifiers));
-                }
-
-                if (IsDigitsOnly(identifier) && HasLeadingZero(identifier))
-                {
-                    throw new ArgumentException("The numeric prerelease identifier '" + identifier + "' must not have a leading zero.", nameof(identifiers));
-                }
-
-                copy[index] = identifier;
-            }
-
-            return copy;
-        }
-
-        private static bool HasLeadingZero(string value)
-        {
-            return value.Length > 1 && value[0] == '0';
-        }
-
-        private static bool IsDigit(char value)
-        {
-            return value >= '0' && value <= '9';
-        }
-
-        private static bool IsDigitsOnly(string value)
-        {
-            if (value.Length == 0)
-            {
-                return false;
-            }
-
-            for (int index = 0; index < value.Length; index++)
-            {
-                if (!IsDigit(value[index]))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static bool IsIdentifierChar(char value)
-        {
-            if (value >= '0' && value <= '9')
-            {
-                return true;
-            }
-
-            if (value >= 'A' && value <= 'Z')
-            {
-                return true;
-            }
-
-            if (value >= 'a' && value <= 'z')
-            {
-                return true;
-            }
-
-            if (value == '-')
-            {
-                return true;
-            }
-
-            return false;
-        }
-
-        private static bool IsValidIdentifier(string value)
-        {
-            for (int index = 0; index < value.Length; index++)
-            {
-                if (!IsIdentifierChar(value[index]))
-                {
-                    return false;
-                }
-            }
-
-            return value.Length > 0;
-        }
-
-        private static bool ReadDot(string text, ref int index, string reason, out int errorPosition, out string? errorReason)
-        {
-            errorPosition = index;
-            errorReason = null;
-
-            if (index >= text.Length || text[index] != '.')
-            {
-                errorPosition = index;
-                errorReason = reason;
-                return false;
-            }
-
-            index++;
-            return true;
-        }
-
         private static bool StringListEquals(IReadOnlyList<string> left, IReadOnlyList<string> right)
         {
             if (left.Count != right.Count)
@@ -608,224 +482,6 @@ namespace AnointedAutomation.Versioning
                 }
             }
 
-            return true;
-        }
-
-        private static bool TryParseCore(string text, out SemanticVersion? version, out int errorPosition, out string? errorReason)
-        {
-            version = null;
-            errorPosition = 0;
-            errorReason = null;
-
-            if (text.Length == 0)
-            {
-                errorPosition = 0;
-                errorReason = "The version text is empty.";
-                return false;
-            }
-
-            int index = 0;
-            if (!TryParseMajorMinorPatch(text, ref index, out ulong major, out ulong minor, out ulong patch, out errorPosition, out errorReason))
-            {
-                return false;
-            }
-
-            string[] prerelease = [];
-            string[] build = [];
-
-            if (index < text.Length && text[index] == '-')
-            {
-                index++;
-                List<string> prereleaseList = [];
-                if (!TryParseDotSeparatedIdentifiers(text, ref index, prereleaseList, new[] { "Expected a prerelease identifier.", "a prerelease identifier", "Expected a prerelease identifier after '.'." }, true, out errorPosition, out errorReason))
-                {
-                    return false;
-                }
-
-                prerelease = [.. prereleaseList];
-            }
-
-            if (index < text.Length && text[index] == '+')
-            {
-                index++;
-                List<string> buildList = [];
-                if (!TryParseDotSeparatedIdentifiers(text, ref index, buildList, new[] { "Expected a build metadata identifier.", "a build metadata identifier", "Expected a build metadata identifier after '.'." }, false, out errorPosition, out errorReason))
-                {
-                    return false;
-                }
-
-                build = [.. buildList];
-            }
-
-            if (index != text.Length)
-            {
-                errorPosition = index;
-                errorReason = "Unexpected character '" + text[index].ToString() + "'.";
-                return false;
-            }
-
-            version = new SemanticVersion(major, minor, patch, prerelease, build);
-            return true;
-        }
-
-        private static bool TryParseDotSeparatedIdentifiers(string text, ref int index, List<string> identifiers, string[] messages, bool disallowLeadingZero, out int errorPosition, out string? errorReason)
-        {
-            errorPosition = index;
-            errorReason = null;
-
-            if (index >= text.Length)
-            {
-                errorReason = messages[0];
-                return false;
-            }
-
-            while (true)
-            {
-                if (!TryReadIdentifier(text, ref index, out string? identifier, out errorPosition, out errorReason, messages))
-                {
-                    return false;
-                }
-
-                if (disallowLeadingZero && IsDigitsOnly(identifier!) && HasLeadingZero(identifier!))
-                {
-                    errorPosition = index;
-                    errorReason = "A numeric prerelease identifier must not have a leading zero.";
-                    return false;
-                }
-
-                identifiers.Add(identifier!);
-
-                if (index < text.Length && text[index] == '.')
-                {
-                    index++;
-                    if (index >= text.Length)
-                    {
-                        errorPosition = index;
-                        errorReason = messages[2];
-                        return false;
-                    }
-
-                    continue;
-                }
-
-                break;
-            }
-
-            return true;
-        }
-
-        private static bool TryParseMajorMinorPatch(string text, ref int index, out ulong major, out ulong minor, out ulong patch, out int errorPosition, out string? errorReason)
-        {
-            major = 0;
-            minor = 0;
-            patch = 0;
-            errorPosition = index;
-            errorReason = null;
-
-            if (!TryParseNumericCore(text, ref index, out major, out errorPosition, out errorReason))
-            {
-                return false;
-            }
-
-            if (!ReadDot(text, ref index, "Expected '.' after the major version.", out errorPosition, out errorReason))
-            {
-                return false;
-            }
-
-            if (!TryParseNumericCore(text, ref index, out minor, out errorPosition, out errorReason))
-            {
-                return false;
-            }
-
-            if (!ReadDot(text, ref index, "Expected '.' after the minor version.", out errorPosition, out errorReason))
-            {
-                return false;
-            }
-
-            return TryParseNumericCore(text, ref index, out patch, out errorPosition, out errorReason);
-        }
-
-        private static bool TryParseNumericCore(string text, ref int index, out ulong value, out int errorPosition, out string? errorReason)
-        {
-            value = 0;
-            errorPosition = index;
-            errorReason = null;
-
-            if (index >= text.Length)
-            {
-                errorReason = "Expected a numeric identifier.";
-                return false;
-            }
-
-            if (!IsDigit(text[index]))
-            {
-                errorReason = "Expected a numeric identifier.";
-                return false;
-            }
-
-            int start = index;
-            if (text[index] == '0')
-            {
-                index++;
-                if (index < text.Length && IsDigit(text[index]))
-                {
-                    errorPosition = start;
-                    errorReason = "A numeric core identifier must not have a leading zero.";
-                    return false;
-                }
-
-                value = 0;
-                return true;
-            }
-
-            ulong result = 0;
-            while (index < text.Length && IsDigit(text[index]))
-            {
-                int digit = text[index] - '0';
-                ulong next = (result * 10UL) + (ulong)digit;
-                if (next < result)
-                {
-                    errorPosition = start;
-                    errorReason = "The numeric core identifier is larger than 18446744073709551615.";
-                    return false;
-                }
-
-                result = next;
-                index++;
-            }
-
-            value = result;
-            return true;
-        }
-
-        private static bool TryReadIdentifier(string text, ref int index, out string? identifier, out int errorPosition, out string? errorReason, string[] messages)
-        {
-            identifier = null;
-            errorPosition = index;
-            errorReason = null;
-
-            int start = index;
-            while (index < text.Length && IsIdentifierChar(text[index]))
-            {
-                index++;
-            }
-
-            if (index == start)
-            {
-                errorPosition = index;
-                if (index >= text.Length)
-                {
-                    errorReason = messages[0];
-                }
-                else
-                {
-                    errorReason = "The character '" + text[index].ToString() + "' is not allowed in " + messages[1] + ".";
-                }
-
-                return false;
-            }
-
-            identifier = text[start..index];
             return true;
         }
     }

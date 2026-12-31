@@ -1952,6 +1952,27 @@
       "notes": "Hybrid casing: reference types serialize PascalCase, value types camelCase. 2.0.0 (breaking): compiled with nullable reference types enabled (it was disabled); GraphQlError.Path and Extensions, GraphQlResult.FirstError and the mutationField and body parameters are annotated nullable (behavior unchanged); CustomFormFile now rejects null: `new CustomFormFile(fileName, null)` throws ArgumentNullException (it used to become an empty array), setting Content or FileName to null throws ArgumentNullException (it used to fail later with NullReferenceException), the parameterless constructor starts with empty FileName and Content, and CopyTo and CopyToAsync throw ArgumentNullException for a null target."
     },
     {
+      "id": "AnointedAutomation.Versioning",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Strict SemVer 2.0.0 parser and comparer, and explicit version ranges with inclusive or exclusive bounds and an explicit prerelease switch; no dependencies.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Versioning",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Versioning",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Versioning/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Versioning"
+      ],
+      "keyTypes": [
+        "SemanticVersion",
+        "VersionRange"
+      ],
+      "notes": "SemanticVersion implements IComparable<SemanticVersion> and IEquatable<SemanticVersion>. Parse throws ArgumentNullException for null text and FormatException naming the zero-based position and reason for invalid text; TryParse returns false and never throws. Comparison operators never throw and sort null first, matching IComparable; build metadata is ignored for precedence but considered by Equals and ==/!=; core and numeric prerelease identifiers are ulong with no leading zeros. VersionRange takes nullable bounds, an inclusive flag per bound and an includePrerelease flag; Contains throws ArgumentNullException for null and rejects inverted or empty ranges."
+    },
+    {
       "id": "AnointedAutomation.Optimization",
       "version": "1.1.3",
       "targetFramework": "net10.0",

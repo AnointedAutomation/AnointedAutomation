@@ -20,7 +20,7 @@ Grammar is SemVer 2.0.0 exactly: no leading `v`, no whitespace, numeric core ide
 - `SemanticVersion` constructor: throws `ArgumentNullException` when `prerelease` or `build` is null; throws `ArgumentException` when an identifier is null, empty, contains an invalid character, or a numeric prerelease identifier has a leading zero.
 - `Parse`: throws `ArgumentNullException` when `text` is null; throws `FormatException` when the text is not a valid SemVer 2.0.0 value. The `FormatException` message includes the zero-based character position, the reason, and the bad value.
 - `TryParse`: returns `false` for null or invalid input and never throws.
-- Comparison operators (`<`, `>`, `<=`, `>=`): throw `ArgumentNullException` when either side is null.
+- Comparison operators (`<`, `>`, `<=`, `>=`): never throw. A null version has lower precedence than any version, matching `IComparable<T>.CompareTo` (null sorts first), so `null < version` and `version > null` are true.
 - `VersionRange` constructor: throws `ArgumentException` when the range is inverted (lower greater than upper by precedence), or when the bounds are equal by precedence but either side is exclusive.
 - `VersionRange.Contains`: throws `ArgumentNullException` when `version` is null.
 
