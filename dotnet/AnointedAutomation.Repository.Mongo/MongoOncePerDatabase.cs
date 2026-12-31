@@ -18,7 +18,7 @@ namespace AnointedAutomation.Repository.Mongo
     /// </summary>
     public static class MongoOncePerDatabase
     {
-        private static readonly ConcurrentDictionary<string, Lazy<Task>> Runs = new ConcurrentDictionary<string, Lazy<Task>>(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<string, RunState> Runs = new(StringComparer.Ordinal);
 
         /// <summary>True when the scope already completed successfully for the database name.</summary>
         /// <param name="scope">The scope.</param>
@@ -26,8 +26,8 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>Whether the work is marked done.</returns>
         public static bool IsDone(string scope, string databaseName)
         {
-            Lazy<Task>? run;
-            return Runs.TryGetValue(Key(scope, databaseName), out run) && run.IsValueCreated && run.Value.IsCompletedSuccessfully;
+            RunState? state;
+            return Runs.TryGetValue(Key(scope, databaseName), out state) && state.Completion.Task.IsCompletedSuccessfully;
         }
 
         /// <summary>Runs <paramref name="work"/> unless this scope already completed (or is running) for this database name.</summary>
@@ -56,17 +56,25 @@ namespace AnointedAutomation.Repository.Mongo
         {
             ArgumentNullException.ThrowIfNull(work);
             string key = Key(scope, databaseName);
-            Lazy<Task> run = Runs.GetOrAdd(key, _ => new Lazy<Task>(work, LazyThreadSafetyMode.ExecutionAndPublication));
-            try
+            RunState state = Runs.GetOrAdd(key, _ => new RunState());
+            if (Interlocked.CompareExchange(ref state.Started, 1, 0) == 0)
             {
-                await run.Value.ConfigureAwait(false);
+                try
+                {
+                    await work().ConfigureAwait(false);
+                    state.Completion.TrySetResult(null);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    state.Completion.TrySetException(ex);
+                    Runs.TryRemove(new KeyValuePair<string, RunState>(key, state));
+                    LogMessage.Warning($"MongoOncePerDatabase: setup '{scope}' for database '{databaseName}' failed and will run again on the next call", ex);
+                    throw;
+                }
             }
-            catch (Exception ex)
-            {
-                Runs.TryRemove(new KeyValuePair<string, Lazy<Task>>(key, run));
-                LogMessage.Warning($"MongoOncePerDatabase: setup '{scope}' for database '{databaseName}' failed and will run again on the next call", ex);
-                throw;
-            }
+
+            await state.Completion.Task.ConfigureAwait(false);
         }
 
         /// <summary>Same as <see cref="RunAsync(string, string, Func{Task})"/>, keyed by the name of <paramref name="database"/>.</summary>
@@ -105,6 +113,12 @@ namespace AnointedAutomation.Repository.Mongo
             ArgumentException.ThrowIfNullOrWhiteSpace(scope);
             ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
             return scope + "|" + databaseName;
+        }
+
+        private sealed class RunState
+        {
+            public readonly TaskCompletionSource<object?> Completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            public int Started;
         }
     }
 }
