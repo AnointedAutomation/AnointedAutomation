@@ -774,7 +774,7 @@
       "id": "AnointedAutomation.Templating",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "Parse a small {{ }} template syntax with dotted variable paths, escaped delimiters and nested if/else blocks into an immutable template, with bounded nesting depth and syntax errors that carry 1-based line and column positions. Plain text and HTML output modes, plus a strict mode and missing-key reporting, ship in the rendering release. No dependencies.",
+      "description": "Parse a small {{ }} template syntax with dotted variable paths, escaped delimiters and nested if/else blocks into an immutable, thread-safe template, with bounded nesting depth and syntax errors that carry 1-based line and column positions. Render nested values and conditional blocks in plain text or HTML mode, with strict missing-key reporting. No dependencies.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Templating",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Templating",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Templating/README.md",
@@ -790,10 +790,11 @@
         "Template",
         "TemplateOptions",
         "TemplateOutputMode",
-        "TemplateSyntaxException",
-        "TemplateRenderException"
+        "TemplateRenderException",
+        "RenderResult",
+        "TemplateSyntaxException"
       ],
-      "notes": "TemplateParser.Parse(source, options) scans the source in one pass and returns an immutable Template. Syntax: {{path}}, {{#if path}}, {{else}}, {{/if}}, \\{{ for a literal {{ and \\\\ for a literal backslash. Path segments match [A-Za-z_][A-Za-z0-9_]*, joined by dots. TemplateOptions(maxNestingDepth, strict, outputMode) requires all three values; maxNestingDepth must be in [1, 64] and outputMode is PlainText or Html. Syntax errors throw TemplateSyntaxException with 1-based Line and Column: an unmatched {{#if}} reports its opening tag, a stray {{else}} or {{/if}} reports itself, and an unterminated {{ reports its start. Rendering ships in AnointedAutomation/AnointedAutomation#1160."
+      "notes": "TemplateParser.Parse(source, options) scans the source in one pass and returns an immutable Template. Syntax: {{path}}, {{#if path}}, {{else}}, {{/if}}, \\{{ for a literal {{ and \\\\ for a literal backslash. Path segments match [A-Za-z_][A-Za-z0-9_]*, joined by dots. TemplateOptions(maxNestingDepth, strict, outputMode) requires all three values; maxNestingDepth must be in [1, 64] and outputMode is PlainText or Html. Syntax errors throw TemplateSyntaxException with 1-based Line and Column: an unmatched {{#if}} reports its opening tag, a stray {{else}} or {{/if}} reports itself, and an unterminated {{ reports its start. Template.Render(values) renders against IReadOnlyDictionary<string, object?>: substituted strings are data and never reparsed, bool renders true/false, IFormattable uses the invariant culture, null is empty, and other types throw TemplateRenderException with the path and tag position. A #if condition is false for missing (non-strict), null, false, an empty string, numeric zero and an empty ICollection, and true otherwise. Non-strict renders missing keys empty and reports each dotted path once in first-seen order in RenderResult.MissingKeys; strict mode throws TemplateRenderException instead. HTML mode encodes substituted values with WebUtility.HtmlEncode but never literal template text."
     },
     {
       "id": "AnointedAutomation.Units",
