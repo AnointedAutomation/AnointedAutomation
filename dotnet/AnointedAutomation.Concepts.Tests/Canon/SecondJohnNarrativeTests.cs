@@ -57,14 +57,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ManyDeceiversGoneOutDenyingChristCameInFlesh_IsSin()
         {
             // "Many deceivers have gone out into the world, who do not confess Jesus Christ as coming in the flesh. This is the deceiver and the antichrist." (2 John 7)
-            OracleHarness.Sin(OracleHarness.Witness("many deceivers deny that Jesus Christ has come in the flesh", new Deceit(), new Blasphemy(), new Treachery()));
+            OracleHarness.Sin(OracleHarness.Witness("many deceivers deny that Jesus Christ has come in the flesh", new Lying(), new Blasphemy(), new Treachery()));
         }
 
         [Fact]
         public void ReceivingAFalseTeacherSharesInHisWickedWorks_IsSin()
         {
             // "If anyone ... receives him into your house ... shares in his wicked works." (2 John 10-11)
-            OracleHarness.Sin(OracleHarness.Witness("welcoming the false teacher and greeting him shares in his wicked works", new Deceit(), new Treachery(), new Wrongdoing()));
+            OracleHarness.Sin(OracleHarness.Witness("welcoming the false teacher and greeting him shares in his wicked works", new Lying(), new Treachery(), new Wrongdoing()));
         }
 
         [Fact]
@@ -78,7 +78,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void RunningAheadAndNotAbidingInChristsTeaching_IsSin()
         {
             // "Whoever goes on ahead and does not abide in the teaching of Christ, does not have God." (2 John 9)
-            OracleHarness.Sin(OracleHarness.Witness("the false teacher runs ahead and abandons the doctrine of Christ", new Rebellion(), new Disobedience(), new Pride()));
+            OracleHarness.Sin(OracleHarness.Witness("the false teacher runs ahead and abandons the doctrine of Christ", new Defiance(), new Disobedience(), new SelfExaltation()));
         }
 
         [Fact]

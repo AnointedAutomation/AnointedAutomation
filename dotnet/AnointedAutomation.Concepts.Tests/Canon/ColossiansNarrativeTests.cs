@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void HollowAndDeceptivePhilosophyOfHumanTradition_IsSin()
         {
             // "See to it that no one takes you captive through hollow and deceptive philosophy." (Colossians 2:8)
-            OracleHarness.Sin(OracleHarness.Witness("captive minds seduced by hollow and deceptive philosophy", new Deceit()));
+            OracleHarness.Sin(OracleHarness.Witness("captive minds seduced by hollow and deceptive philosophy", new Lying()));
         }
 
         [Fact]
@@ -92,14 +92,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void SexualImmoralityImpurityAndLustOfTheEarthlyNature_IsSin()
         {
             // "Put to death ... sexual immorality, impurity, lust, evil desires and greed, which is idolatry." (Colossians 3:5)
-            OracleHarness.Sin(OracleHarness.Witness("the earthly nature of immorality, impurity, lust, and greed", new SexualImmorality(), new Impurity(), new Lust(), new Greed()));
+            OracleHarness.Sin(OracleHarness.Witness("the earthly nature of immorality, impurity, lust, and greed", new SexualImmorality(), new Impurity(), new LustfulDesire(), new LoveOfMoney()));
         }
 
         [Fact]
         public void WorshipOfAngelsAndFalseHumility_IsSin()
         {
             // "Do not let anyone ... delights in false humility and the worship of angels." (Colossians 2:18)
-            OracleHarness.Sin(OracleHarness.Witness("the worship of angels with false humility and unspiritual pride", new Idolatry(), new Pride()));
+            OracleHarness.Sin(OracleHarness.Witness("the worship of angels with false humility and unspiritual pride", new FalseWorship(), new SelfExaltation()));
         }
     }
 }

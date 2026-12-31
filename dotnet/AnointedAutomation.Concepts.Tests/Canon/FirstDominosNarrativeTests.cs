@@ -50,8 +50,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The lawless one: pride, deceit, blasphemy, idolatrous self-worship, and oppression.
             OracleHarness.Sin(OracleHarness.Grounded("the antichrist exalts himself, deceives the nations, claims worship, and persecutes the saints",
                 Grounding.InIdol("antichrist"),
-                new Pride(), new Deceit(), new Blasphemy(), new Idolatry(),
-                new Oppression(), new Rebellion(), new Lawlessness()));
+                new SelfExaltation(), new Lying(), new Blasphemy(), new FalseWorship(),
+                new Oppression(), new Defiance(), new Lawlessness()));
         }
 
         [Fact]
@@ -165,7 +165,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Ambition and avarice corrupting the holy office: pride, greed, and self-seeking.
             OracleHarness.Sin(OracleHarness.Grounded("an unworthy, greedy man seizes the holy office for gain",
                 Grounding.InIdol("self"),
-                new Pride(), new Greed(), new SelfishAmbition(), new SelfSeeking(), new Boasting()));
+                new SelfExaltation(), new LoveOfMoney(), new SelfishAmbition(), new SelfSeeking(), new Boasting()));
         }
 
         [Fact]

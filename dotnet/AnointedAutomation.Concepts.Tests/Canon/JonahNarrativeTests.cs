@@ -97,7 +97,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "But Jonah rose up to flee unto Tarshish from the presence of the LORD." (Jonah 1:3)
             // Jonah disobeys the clear command of God, rebelling and running from his calling.
             Resolution r = OracleHarness.Witness("Jonah flees from the presence of the LORD toward Tarshish",
-                new Disobedience(), new Rebellion(), new SelfSeeking());
+                new Disobedience(), new Defiance(), new SelfSeeking());
             OracleHarness.Sin(r);
         }
 
@@ -107,7 +107,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "But it displeased Jonah exceedingly, and he was very angry." (Jonah 4:1-3)
             // Jonah begrudges the grace shown to his enemies, nursing rage and a grudge against God's compassion.
             Resolution r = OracleHarness.Witness("Jonah is exceedingly angry and resents God's mercy toward Nineveh",
-                new FitsOfRage(), new Grudge(), new Hatred(), new SelfSeeking());
+                new FitsOfRage(), new Grudge(), new HatredOfBrother(), new SelfSeeking());
             OracleHarness.Sin(r);
         }
 

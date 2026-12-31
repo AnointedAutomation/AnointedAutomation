@@ -23,7 +23,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void BitingAndDevouringOneAnother_IsSin()
         {
             // "If you bite and devour each other ... you will be destroyed by each other." (Galatians 5:15)
-            OracleHarness.Sin(OracleHarness.Witness("the Galatians bite and devour one another", new Discord(), new Hatred()));
+            OracleHarness.Sin(OracleHarness.Witness("the Galatians bite and devour one another", new Discord(), new HatredOfBrother()));
         }
 
         [Fact]
@@ -85,14 +85,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void PeterWithdrawsFromTheGentilesInFearOfTheCircumcisionGroup_IsSin()
         {
             // "He began to draw back ... fearing those of the circumcision group ... led astray by their hypocrisy." (Galatians 2:12-13)
-            OracleHarness.Sin(OracleHarness.Witness("Peter withdraws from the Gentile table in hypocrisy", new Deceit(), new Faction()));
+            OracleHarness.Sin(OracleHarness.Witness("Peter withdraws from the Gentile table in hypocrisy", new Lying(), new Faction()));
         }
 
         [Fact]
         public void PreachingADifferentGospel_IsSin()
         {
             // "Some ... are trying to pervert the gospel of Christ. ... let them be under God's curse!" (Galatians 1:7-9)
-            OracleHarness.Sin(OracleHarness.Witness("the agitators pervert the gospel of Christ", new Deceit(), new SowingDiscord()));
+            OracleHarness.Sin(OracleHarness.Witness("the agitators pervert the gospel of Christ", new Lying(), new SowingDiscord()));
         }
 
         [Fact]
@@ -127,14 +127,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheWorksOfTheFlesh_IsSin()
         {
             // "The acts of the flesh ... sexual immorality, impurity, debauchery ... hatred, discord, jealousy, fits of rage." (Galatians 5:19-21)
-            OracleHarness.Sin(OracleHarness.Witness("the acts of the flesh are made plain", new SexualImmorality(), new Impurity(), new Debauchery(), new Idolatry(), new Sorcery(), new Hatred(), new Discord(), new Jealousy(), new FitsOfRage(), new SelfishAmbition(), new Faction(), new Envy(), new Drunkenness(), new Carousing()));
+            OracleHarness.Sin(OracleHarness.Witness("the acts of the flesh are made plain", new SexualImmorality(), new Impurity(), new Debauchery(), new FalseWorship(), new Sorcery(), new HatredOfBrother(), new Discord(), new Jealousy(), new FitsOfRage(), new SelfishAmbition(), new Faction(), new EnvyOfNeighbor(), new Drunkenness(), new Carousing()));
         }
 
         [Fact]
         public void TurningBackToTheWeakElementalForces_IsSin()
         {
             // "How is it that you are turning back to those weak and miserable forces? ... slaves all over again." (Galatians 4:9)
-            OracleHarness.Sin(OracleHarness.Grounded("the Galatians turn back to enslaving elemental forces", Grounding.InIdol("the weak and miserable elemental forces"), new Idolatry()));
+            OracleHarness.Sin(OracleHarness.Grounded("the Galatians turn back to enslaving elemental forces", Grounding.InIdol("the weak and miserable elemental forces"), new FalseWorship()));
         }
     }
 }

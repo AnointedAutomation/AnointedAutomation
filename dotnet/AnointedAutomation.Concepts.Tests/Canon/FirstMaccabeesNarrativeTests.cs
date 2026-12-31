@@ -19,7 +19,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // offerings, profaning Sabbaths, building altars to idols, and sacrificing swine. (1 Macc 1:41-50)
             // Lawless decree forcing apostasy, idolatry, and the breaking of God's covenant.
             OracleHarness.Sin(OracleHarness.Witness("Antiochus outlaws the Law and commands the nations to worship idols",
-                new Idolatry(), new Lawlessness(), new CovenantBreaking(), new Oppression(), new Blasphemy()));
+                new FalseWorship(), new Lawlessness(), new CovenantBreaking(), new Oppression(), new Blasphemy()));
         }
         [Fact]
         public void AntiochusPlundersTheTempleAndShedsBlood_IsSin()
@@ -28,9 +28,9 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // lampstand, and vessels, and "shed much blood, and spoke with great arrogance." (1 Macc 1:20-24)
             // Proud, sacrilegious plunder of God's house, steeped in bloodshed.
             OracleHarness.Sin(OracleHarness.Witness("Antiochus plunders the temple in Jerusalem and sheds much blood",
-                new Theft(), new Defilement(), new Bloodshed(), new Pride(), new Blasphemy()));
+                new Theft(), new Defilement(), new Bloodshed(), new SelfExaltation(), new Blasphemy()));
             Assert.Equal(1.0, OracleHarness.Witness("Antiochus plunders the temple in Jerusalem and sheds much blood",
-                new Theft(), new Defilement(), new Bloodshed(), new Pride(), new Blasphemy()).Disorder);
+                new Theft(), new Defilement(), new Bloodshed(), new SelfExaltation(), new Blasphemy()).Disorder);
         }
 
         [Fact]
@@ -105,7 +105,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God's house unless Judas is handed over, and blasphemes. (1 Macc 7:33-35)
             // Proud blasphemy and threatened defilement of the holy place.
             OracleHarness.Sin(OracleHarness.Witness("Nicanor blasphemes the temple and threatens to burn it down",
-                new Blasphemy(), new Pride(), new Defilement(), new Boasting(), new Oppression()));
+                new Blasphemy(), new SelfExaltation(), new Defilement(), new Boasting(), new Oppression()));
         }
 
         [Fact]
@@ -126,9 +126,9 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // pagan altars and defiling the sanctuary. (1 Macc 1:54-59)
             // The supreme defilement of God's holy place by idolatrous worship.
             OracleHarness.Sin(OracleHarness.Witness("The abomination of desolation is set up on the altar of God",
-                new Defilement(), new Idolatry(), new Blasphemy(), new Lawlessness()));
+                new Defilement(), new FalseWorship(), new Blasphemy(), new Lawlessness()));
             Assert.Equal(1.0, OracleHarness.Witness("The abomination of desolation is set up on the altar of God",
-                new Defilement(), new Idolatry(), new Blasphemy(), new Lawlessness()).Disorder);
+                new Defilement(), new FalseWorship(), new Blasphemy(), new Lawlessness()).Disorder);
         }
 
         [Fact]

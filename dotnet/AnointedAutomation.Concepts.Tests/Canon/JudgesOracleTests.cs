@@ -22,7 +22,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void IsraelDoesEvilAndServesIdols_IsSin()
         {
             // "The Israelites did evil ... and served the Baals." (Judges 2:11) Rebellion brings disorder.
-            OracleHarness.Sin(OracleHarness.Witness("Israel serves the Baals", new Idolatry(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("Israel serves the Baals", new FalseWorship(), new Defiance()));
         }
     }
 }

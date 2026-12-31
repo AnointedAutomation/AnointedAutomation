@@ -57,14 +57,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheCretanDeceiversUpsetWholeHouseholdsForGain_IsSin()
         {
             // "They must be silenced, because they are disrupting whole households by teaching ... for the sake of dishonest gain." (Titus 1:11)
-            OracleHarness.Sin(OracleHarness.Witness("the rebellious deceivers ruin households for dishonest gain", new Deceit(), new Greed(), new Discord()));
+            OracleHarness.Sin(OracleHarness.Witness("the rebellious deceivers ruin households for dishonest gain", new Lying(), new LoveOfMoney(), new Discord()));
         }
 
         [Fact]
         public void TheCretansAreLiarsEvilBrutesAndGluttons_IsSin()
         {
             // "Cretans are always liars, evil brutes, lazy gluttons." (Titus 1:12)
-            OracleHarness.Sin(OracleHarness.Witness("the Cretans are liars, brutes, and lazy gluttons", new Deceit(), new Gluttony(), new Sloth()));
+            OracleHarness.Sin(OracleHarness.Witness("the Cretans are liars, brutes, and lazy gluttons", new Lying(), new Overindulgence(), new Laziness()));
         }
 
         [Fact]

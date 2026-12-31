@@ -106,7 +106,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         [Fact]
         public void TurningToIdols_IsSin()
         {
-            OracleHarness.Sin(OracleHarness.Grounded("turning to serve idols", Grounding.InIdol("an idol"), new Idolatry(), new Disobedience()));
+            OracleHarness.Sin(OracleHarness.Grounded("turning to serve idols", Grounding.InIdol("an idol"), new FalseWorship(), new Disobedience()));
         }
 
         // The command to walk in holiness and purity of heart before God (Tizaz on sanctification).

@@ -107,7 +107,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Do you still hold fast your integrity? Curse God and die." (Job 2:9)
             OracleHarness.Sin(OracleHarness.Witness(
                 "Job's wife urges him to curse God and die",
-                new Blasphemy(), new Rebellion()));
+                new Blasphemy(), new Defiance()));
         }
 
         [Fact]

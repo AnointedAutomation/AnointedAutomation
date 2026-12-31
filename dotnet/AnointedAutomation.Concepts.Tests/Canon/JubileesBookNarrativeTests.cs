@@ -41,7 +41,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The serpent deceives Eve and they eat the forbidden fruit, breaking the command. (Jubilees 3:17-25)
             // Disobedience and deceit shatter the order of the garden and bring death.
             OracleHarness.Sin(OracleHarness.Witness("Adam and Eve disobey God's command in the garden, deceived by the serpent",
-                new Disobedience(), new Deceit(), new CovenantBreaking(), new Rebellion()));
+                new Disobedience(), new Lying(), new CovenantBreaking(), new Defiance()));
         }
 
         [Fact]
@@ -50,7 +50,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Cain slew Abel his brother ... and his blood cried from the ground." (Jubilees 4:1-6)
             // The first murder is capital bloodshed that defiles the earth.
             Resolution r = OracleHarness.Witness("Cain murders his brother Abel in the field",
-                new Murder(), new Bloodshed(), new Hatred(), new Envy());
+                new Murder(), new Bloodshed(), new HatredOfBrother(), new EnvyOfNeighbor());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -151,7 +151,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The angels who were Watchers sin with the daughters of men, begetting the giants. (Jubilees 5:1-11)
             // Their fornication and corruption fill the earth with violence and uncleanness.
             Resolution r = OracleHarness.Witness("the Watchers defile themselves with the daughters of men and corrupt the earth",
-                new SexualImmorality(), new Defilement(), new Lust(), new Rebellion());
+                new SexualImmorality(), new Defilement(), new LustfulDesire(), new Defiance());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }

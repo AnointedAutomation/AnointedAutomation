@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void BewareTheDogsTheEvildoersWhoMutilateTheFlesh_IsSin()
         {
             // "Watch out for those dogs, those evildoers, those mutilators of the flesh." (Philippians 3:2)
-            OracleHarness.Sin(OracleHarness.Witness("the false teachers do evil and mutilate the flesh", new Wrongdoing(), new Deceit()));
+            OracleHarness.Sin(OracleHarness.Witness("the false teachers do evil and mutilate the flesh", new Wrongdoing(), new Lying()));
         }
 
         [Fact]
@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void EnemiesOfTheCrossWhoseGodIsTheirBelly_IsSin()
         {
             // "Their god is their stomach ... their mind is set on earthly things." (Philippians 3:18-19)
-            OracleHarness.Sin(OracleHarness.Grounded("the enemies of the cross worship the belly", Grounding.InIdol("their belly"), new Gluttony(), new Idolatry()));
+            OracleHarness.Sin(OracleHarness.Grounded("the enemies of the cross worship the belly", Grounding.InIdol("their belly"), new Overindulgence(), new FalseWorship()));
         }
 
         [Fact]
@@ -106,7 +106,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void SomePreachChristOutOfEnvyAndRivalry_IsSin()
         {
             // "Some preach Christ out of envy and rivalry ... out of selfish ambition." (Philippians 1:15-17)
-            OracleHarness.Sin(OracleHarness.Witness("rivals preach from envy and ambition", new Envy(), new SelfishAmbition()));
+            OracleHarness.Sin(OracleHarness.Witness("rivals preach from envy and ambition", new EnvyOfNeighbor(), new SelfishAmbition()));
         }
 
         [Fact]

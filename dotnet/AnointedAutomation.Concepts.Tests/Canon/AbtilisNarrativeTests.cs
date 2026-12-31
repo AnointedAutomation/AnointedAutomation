@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The canons condemn the cleric who bears false witness or accepts a bribe to pervert
             // righteous judgment against a brother. (Abtilis / Ap. Can. 74-75)
             OracleHarness.Sin(OracleHarness.Witness("a cleric bears false witness and takes a bribe to pervert judgment",
-                new FalseWitness(), new Deceit(), new Wrongdoing()));
+                new FalseWitness(), new Lying(), new Wrongdoing()));
         }
 
         [Fact]
@@ -41,7 +41,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // A bishop, presbyter, or deacon given to drunkenness or to dicing and revelry is to either
             // cease or be deposed. (Abtilis / Ap. Can. 42-43)
             OracleHarness.Sin(OracleHarness.Witness("clergy give themselves to drunkenness, dicing, and revelry",
-                new Drunkenness(), new Carousing(), new Gluttony()));
+                new Drunkenness(), new Carousing(), new Overindulgence()));
         }
 
         [Fact]
@@ -50,7 +50,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The canons forbid the faithful to bring strange offerings to the altar or to share in the
             // worship and feasts of idols. (Abtilis / Ap. Can. 3, 7, 70-71)
             OracleHarness.Sin(OracleHarness.Witness("clergy offer to idols and partake of the table of idolaters",
-                new Idolatry(), new Defilement(), new CovenantBreaking()));
+                new FalseWorship(), new Defilement(), new CovenantBreaking()));
         }
 
         [Fact]
@@ -59,7 +59,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Whoever obtains the office of bishop, priest, or deacon by money, he and the one who
             // ordained him are to be cut off: the sin of simony. (Abtilis / Ap. Can. 29)
             OracleHarness.Sin(OracleHarness.Witness("a man buys the holy office for money and the ordainer sells it",
-                new Greed(), new Theft(), new Deceit()));
+                new LoveOfMoney(), new Theft(), new Lying()));
         }
 
         [Fact]
@@ -86,7 +86,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // A bishop who squanders the goods of the Church to his own ends and withholds them from the
             // poor and needy is to give account and be deposed. (Abtilis / Ap. Can. 4, 38, 41)
             OracleHarness.Sin(OracleHarness.Witness("a bishop withholds the church goods from the poor and spends them on himself",
-                new WithholdingWhatIsDue(), new Greed(), new Indifference(), new Heartlessness()));
+                new WithholdingWhatIsDue(), new LoveOfMoney(), new Indifference(), new Heartlessness()));
         }
         [Fact]
         public void TheChurchCaresForWidowsOrphansAndTheNeedy_IsRighteous()

@@ -32,8 +32,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The book reproves the drunkard and the glutton who waste themselves in carousing. (cf. Proverbs 23:20-21)
             OracleHarness.Sin(OracleHarness.Grounded("The drunkard and glutton give themselves to wine and carousing until they come to ruin",
                 Grounding.InIdol("the cup and the table"),
-                new Drunkenness(), new Gluttony(), new Carousing(),
-                new SelfSeeking(), new Sloth()));
+                new Drunkenness(), new Overindulgence(), new Carousing(),
+                new SelfSeeking(), new Laziness()));
         }
 
         [Fact]
@@ -71,7 +71,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Among the things wisdom hates are a lying tongue and a false witness who breathes out lies. (cf. Proverbs 6:17-19, 12:22)
             OracleHarness.Sin(OracleHarness.Grounded("The deceiver bears false witness and sows discord among brothers with a lying tongue",
                 Grounding.InIdol("his crooked schemes"),
-                new Deceit(), new FalseWitness(), new SowingDiscord(),
+                new Lying(), new FalseWitness(), new SowingDiscord(),
                 new Slander(), new WickedScheming()));
         }
 
@@ -82,7 +82,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // who grind down the helpless for gain. (cf. Proverbs 14:31, 22:16)
             OracleHarness.Sin(OracleHarness.Grounded("The oppressor crushes the poor and withholds their due to enlarge his own gain",
                 Grounding.InIdol("his greed for gain"),
-                new Oppression(), new Greed(), new WithholdingWhatIsDue(),
+                new Oppression(), new LoveOfMoney(), new WithholdingWhatIsDue(),
                 new Heartlessness(), new Wrongdoing()));
         }
 
@@ -92,7 +92,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The book reproves the haughty eyes and the proud heart that God hates. (cf. Proverbs 6:16-17, 16:5)
             OracleHarness.Sin(OracleHarness.Grounded("The proud man exalts himself with haughty eyes and a boastful heart",
                 Grounding.InIdol("his own glory"),
-                new Pride(), new HaughtyEyes(), new Boasting(),
+                new SelfExaltation(), new HaughtyEyes(), new Boasting(),
                 new Insolence(), new SelfSeeking()));
         }
 
@@ -113,7 +113,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // To hate reproof is rebellion against the wisdom of God.
             OracleHarness.Sin(OracleHarness.Grounded("The scorner hates reproof, mocks the one who corrects him, and clings to his folly",
                 Grounding.InIdol("his own folly"),
-                new Pride(), new Rebellion(), new Insolence(),
+                new SelfExaltation(), new Defiance(), new Insolence(),
                 new Disobedience(), new HaughtyEyes()));
         }
 
@@ -123,8 +123,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The reproof rebukes the sluggard who refuses to work and follows worthless pursuits. (cf. Proverbs 6:6-11, 24:30-34)
             OracleHarness.Sin(OracleHarness.Grounded("The sluggard refuses to plow because of the cold and lets his field grow over with thorns",
                 Grounding.InIdol("his own ease"),
-                new Sloth(), new Disobedience(), new Indifference(),
-                new Ingratitude(), new SelfSeeking()));
+                new Laziness(), new Disobedience(), new Indifference(),
+                new Thanklessness(), new SelfSeeking()));
         }
 
         [Fact]

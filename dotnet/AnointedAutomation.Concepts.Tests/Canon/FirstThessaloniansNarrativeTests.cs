@@ -30,7 +30,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void DefraudingABrotherInTheMatterOfLust_IsSin()
         {
             // "That no one transgress and wrong his brother in this matter." (1 Thessalonians 4:6)
-            OracleHarness.Sin(OracleHarness.Witness("a man wrongs his brother through unbridled lust", new Lust(), new Wrongdoing()));
+            OracleHarness.Sin(OracleHarness.Witness("a man wrongs his brother through unbridled lust", new LustfulDesire(), new Wrongdoing()));
         }
 
         [Fact]

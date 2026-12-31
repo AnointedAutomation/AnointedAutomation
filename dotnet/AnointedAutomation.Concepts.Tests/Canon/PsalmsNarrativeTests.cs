@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void DavidsAdulteryAndMurderOfUriah_IsSin()
         {
             // The very sin Psalm 51 laments: David's adultery with Bathsheba and killing of Uriah (Psalm 51 title; 2 Sam 11).
-            Resolution r = OracleHarness.Witness("David takes Bathsheba and has Uriah killed", new Adultery(), new Murder(), new Deceit());
+            Resolution r = OracleHarness.Witness("David takes Bathsheba and has Uriah killed", new Adultery(), new Murder(), new Lying());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -39,7 +39,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void IdolsOfSilverAndGoldAreTrusted_IsSin()
         {
             // "Their idols are silver and gold... they that make them are like unto them." (Psalm 115:4-8) Grounding in an idol.
-            OracleHarness.Sin(OracleHarness.Grounded("the nations trust in idols of silver and gold", Grounding.InIdol("idols of silver and gold"), new Idolatry()));
+            OracleHarness.Sin(OracleHarness.Grounded("the nations trust in idols of silver and gold", Grounding.InIdol("idols of silver and gold"), new FalseWorship()));
         }
         [Fact]
         public void TheBlessedManDelightsInTheLaw_IsRighteous()
@@ -108,7 +108,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheWickedPlotAgainstTheRighteousWithDeceit_IsSin()
         {
             // "Under his tongue is mischief and vanity... he lieth in wait to murder the innocent." (Psalm 10:7-8)
-            Resolution r = OracleHarness.Witness("the wicked lie in wait with deceit to slay the innocent", new WickedScheming(), new Deceit(), new Bloodshed(), new Oppression());
+            Resolution r = OracleHarness.Witness("the wicked lie in wait with deceit to slay the innocent", new WickedScheming(), new Lying(), new Bloodshed(), new Oppression());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }

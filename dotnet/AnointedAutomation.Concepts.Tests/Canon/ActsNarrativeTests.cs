@@ -29,7 +29,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // They conspire to deceive the apostles, withholding while pretending full surrender.
             OracleHarness.Sin(OracleHarness.Grounded("Ananias and Sapphira lie to the Holy Spirit and withhold part of the price",
                 Grounding.InIdol("Mammon"),
-                new Deceit(), new WithholdingWhatIsDue(), new Greed(),
+                new Lying(), new WithholdingWhatIsDue(), new LoveOfMoney(),
                 new FalseWitness(), new Treachery()));
         }
 
@@ -60,7 +60,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Herod slays the apostle and accepts worship, refusing to give God the glory.
             Resolution r = OracleHarness.Grounded("Herod murders James with the sword and exalts himself as a god",
                 Grounding.InIdol("Herod"),
-                new Murder(), new Bloodshed(), new Pride(),
+                new Murder(), new Bloodshed(), new SelfExaltation(),
                 new Blasphemy(), new Oppression());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
@@ -132,8 +132,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Simon, who had practiced sorcery, seeks the Spirit's power for selfish gain.
             OracleHarness.Sin(OracleHarness.Grounded("Simon the sorcerer offers money to buy the gift of the Holy Spirit",
                 Grounding.InIdol("Mammon"),
-                new Sorcery(), new Greed(), new SelfSeeking(),
-                new SelfishAmbition(), new Pride()));
+                new Sorcery(), new LoveOfMoney(), new SelfSeeking(),
+                new SelfishAmbition(), new SelfExaltation()));
         }
 
         [Fact]
@@ -153,7 +153,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The council murders the righteous witness in their rage.
             Resolution r = OracleHarness.Witness("The council murders Stephen by stoning in their rage",
                 new Murder(), new Bloodshed(), new FitsOfRage(),
-                new Hatred(), new WickedScheming());
+                new HatredOfBrother(), new WickedScheming());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }

@@ -86,7 +86,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ThirdJohn_DiotrephesSelfSeeking_IsSin()
         {
             // Diotrephes "loves to be first" and refuses the brothers (3 John 9-10).
-            OracleHarness.Sin(OracleHarness.Witness("Diotrephes loves to be first", new SelfSeeking(), new Pride()));
+            OracleHarness.Sin(OracleHarness.Witness("Diotrephes loves to be first", new SelfSeeking(), new SelfExaltation()));
         }
     }
 }

@@ -98,7 +98,7 @@ Namespace: `AnointedAutomation.Concepts` (source folder `Reality/`)
 | `Word` | The medium between an agent and reality: `new Word(reality).Speak(Act, Grounding)`. |
 | `Concept` | Abstract base with `Name`, shared by `Circumstance` and `MoralConcept`. |
 
-The package ships 136 concrete `MoralConcept`s, for example `Kindness`, `Forgiveness`, `Atonement`, `Pardon`, `Humility`, `Theft`, `Murder`, `Pride`, `Idolatry`, and `SacredMystery` types such as `Incarnation`, `Resurrection` and `Eucharist`.
+The package ships 151 concrete `MoralConcept`s, for example `Kindness`, `Forgiveness`, `Atonement`, `Pardon`, `Humility`, `Theft`, `Murder`, `Pride`, `Idolatry`, and `SacredMystery` types such as `Incarnation`, `Resurrection` and `Eucharist`.
 
 ```csharp
 using System;
@@ -113,6 +113,14 @@ Console.WriteLine(cross.Coherence);
 Console.WriteLine(theft.Disorder);
 Console.WriteLine(reality.Tablets.Coherence()); // drops as disorder is recorded
 ```
+
+## Root sins
+
+Namespace: `AnointedAutomation.Concepts` (source folder `Reality/Morals/Sins/Roots/`)
+
+Every vice derives from `SinConcept` and reports its overarching root sin (`AnointedAutomation.Enums.SinRoot`) and any other roots Scripture names for it (`AlsoRootedIn`). `Pride` is the parent of the other seventeen abstract roots: `Deceit`, `Unbelief`, `Hatred`, `Rebellion`, `Idolatry`, `Lust`, `Injustice`, `Greed`, `Irreverence`, `Folly`, `Cowardice`, `Wrath`, `Sloth`, `Strife`, `Envy`, `Ingratitude` and `Gluttony`. Each root has a `PrideWitness` verse tying it to pride (null for `Lust` and `Cowardice`), and `Root`, `AlsoRootedIn` and `PrideWitness` are `[JsonIgnore]`, so concept JSON is unchanged.
+
+The abstract roots cannot be created with `new`; use their sealed leaves. Replace `new Pride()` with `new SelfExaltation()`, `new Deceit()` with `new Lying()`, `new Hatred()` with `new HatredOfBrother()`, `new Rebellion()` with `new Defiance()`, `new Idolatry()` with `new FalseWorship()`, `new Lust()` with `new LustfulDesire()`, `new Greed()` with `new LoveOfMoney()`, `new Sloth()` with `new Laziness()`, `new Envy()` with `new EnvyOfNeighbor()`, `new Ingratitude()` with `new Thanklessness()` and `new Gluttony()` with `new Overindulgence()`. Each leaf keeps the old root's `Name`, `Gravity`, `Scripture` and `Violates` values; `Lying` alone keeps the protecting-innocent-life exception.
 
 ## Sin catalog
 

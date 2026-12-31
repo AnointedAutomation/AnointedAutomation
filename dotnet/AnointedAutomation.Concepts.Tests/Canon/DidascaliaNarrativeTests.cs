@@ -21,7 +21,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Did. ch. 18: forbids the church to take the gifts of the extortioner and the oppressor for the poor.
             OracleHarness.Sin(OracleHarness.Witness("taking the gifts of the extortioner and oppressor",
-                new Greed(), new Oppression(), new Theft()));
+                new LoveOfMoney(), new Oppression(), new Theft()));
         }
 
         [Fact]
@@ -53,7 +53,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Did. ch. 26: those who return to the "second legislation," the heavy bonds, after Christ's freedom.
             OracleHarness.Sin(OracleHarness.Witness("turning back to the bondage of the second legislation",
-                new Rebellion(), new Disobedience()));
+                new Defiance(), new Disobedience()));
         }
 
         [Fact]
@@ -92,7 +92,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Did. ch. 23: the heretic and schismatic who tear the one church are likened to wolves.
             OracleHarness.Sin(OracleHarness.Witness("rending the unity of the church by schism",
-                new Faction(), new Rebellion(), new Treachery()));
+                new Faction(), new Defiance(), new Treachery()));
         }
 
         [Fact]

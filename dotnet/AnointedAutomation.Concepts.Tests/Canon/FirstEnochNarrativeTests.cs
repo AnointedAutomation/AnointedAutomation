@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void AzazelTeachesWeaponsSorceryAndForbiddenArts_IsSin()
         {
             // "Azazel taught men to make swords ... and made known to them the metals ... and all kinds of costly stones ... and there arose much godlessness ... Semjaza taught enchantments." (1 Enoch 8:1-3)
-            OracleHarness.Sin(OracleHarness.Witness("Azazel teaches men to forge swords and ornaments and seductions, and the Watchers teach sorcery and enchantments, leading the world astray", new Sorcery(), new Deceit(), new Wrongdoing()));
+            OracleHarness.Sin(OracleHarness.Witness("Azazel teaches men to forge swords and ornaments and seductions, and the Watchers teach sorcery and enchantments, leading the world astray", new Sorcery(), new Lying(), new Wrongdoing()));
         }
 
         [Fact]
@@ -108,8 +108,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheWatchersSwearAndDescendToTakeWivesOfMen_IsSin()
         {
             // "the angels, the children of heaven, saw and lusted after them ... and they all descended on Hermon and took unto themselves wives." (1 Enoch 6:1-2; 7:1)
-            OracleHarness.Sin(OracleHarness.Witness("the Watchers, sons of heaven, lust after the daughters of men and descend to take them as wives, defiling themselves", new Lust(), new SexualImmorality(), new Defilement()));
-            Assert.Equal(1.0, OracleHarness.Witness("the Watchers, sons of heaven, lust after the daughters of men and descend to take them as wives, defiling themselves", new Lust(), new SexualImmorality(), new Defilement()).Disorder);
+            OracleHarness.Sin(OracleHarness.Witness("the Watchers, sons of heaven, lust after the daughters of men and descend to take them as wives, defiling themselves", new LustfulDesire(), new SexualImmorality(), new Defilement()));
+            Assert.Equal(1.0, OracleHarness.Witness("the Watchers, sons of heaven, lust after the daughters of men and descend to take them as wives, defiling themselves", new LustfulDesire(), new SexualImmorality(), new Defilement()).Disorder);
         }
     }
 }

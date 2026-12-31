@@ -65,7 +65,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void DeliberatelyTramplingTheSonAndProfaningTheBloodOfTheCovenant_IsSin()
         {
             // "Anyone who has trampled the Son of God underfoot ... and who has insulted the Spirit of grace." (Hebrews 10:26-29)
-            OracleHarness.Sin(OracleHarness.Witness("the apostate tramples the Son and profanes the blood of the covenant", new Blasphemy(), new CovenantBreaking(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("the apostate tramples the Son and profanes the blood of the covenant", new Blasphemy(), new CovenantBreaking(), new Defiance()));
         }
 
         [Fact]
@@ -79,7 +79,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void EsauSoldHisInheritanceForASingleMealAndDespisedTheBirthright_IsSin()
         {
             // "See that no one is ... godless like Esau, who for a single meal sold his inheritance rights." (Hebrews 12:16-17)
-            OracleHarness.Sin(OracleHarness.Grounded("Esau despises his birthright and sells his inheritance for one meal", Grounding.InIdol("his appetite"), new Gluttony(), new Ingratitude()));
+            OracleHarness.Sin(OracleHarness.Grounded("Esau despises his birthright and sells his inheritance for one meal", Grounding.InIdol("his appetite"), new Overindulgence(), new Thanklessness()));
         }
 
         [Fact]
@@ -204,7 +204,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheWildernessGenerationRebelledAndHardenedTheirHearts_IsSin()
         {
             // "Do not harden your hearts as you did in the rebellion ... where your ancestors tested me." (Hebrews 3:7-12)
-            OracleHarness.Sin(OracleHarness.Witness("the wilderness generation rebels and hardens its heart against God", new Rebellion(), new Disobedience()));
+            OracleHarness.Sin(OracleHarness.Witness("the wilderness generation rebels and hardens its heart against God", new Defiance(), new Disobedience()));
         }
     }
 }

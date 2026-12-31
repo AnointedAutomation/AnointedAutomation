@@ -19,7 +19,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Assyrian's arrogant self-exaltation against the God who wields him.
             OracleHarness.Sin(OracleHarness.Grounded("Assyria boasts in its own might against God",
                 Grounding.InIdol("Assyria"),
-                new Pride(), new Boasting(), new Insolence(), new HaughtyEyes()));
+                new SelfExaltation(), new Boasting(), new Insolence(), new HaughtyEyes()));
         }
 
         [Fact]
@@ -29,7 +29,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The king of Babylon's god-defying pride and ambition cast down to the pit.
             OracleHarness.Sin(OracleHarness.Grounded("Babylon's king exalts himself to be like the Most High",
                 Grounding.InIdol("Babylon"),
-                new Pride(), new Boasting(), new SelfishAmbition(), new Rebellion()));
+                new SelfExaltation(), new Boasting(), new SelfishAmbition(), new Defiance()));
         }
 
         [Fact]
@@ -89,7 +89,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The folly of bowing to a carved block, the work of one's own hands.
             OracleHarness.Sin(OracleHarness.Grounded("the craftsman bows down to the idol he carved",
                 Grounding.InIdol("graven image"),
-                new Idolatry(), new GravenImage(), new Deceit(), new Disobedience()));
+                new FalseWorship(), new GravenImage(), new Lying(), new Disobedience()));
         }
 
         [Fact]
@@ -117,7 +117,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Ah sinful nation ... they have forsaken the LORD ... your hands are full of blood." (Isaiah 1:2-4,15)
             // The opening indictment: a covenant people steeped in rebellion and bloodshed.
             Resolution r = OracleHarness.Witness("Judah rebels against the LORD, hands full of blood",
-                new Rebellion(), new Bloodshed(), new CovenantBreaking(), new Wrongdoing());
+                new Defiance(), new Bloodshed(), new CovenantBreaking(), new Wrongdoing());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }

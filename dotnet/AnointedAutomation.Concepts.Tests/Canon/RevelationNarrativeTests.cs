@@ -18,7 +18,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Babylon makes the nations drunk with the wine of her immorality and lives in sensual luxury (Revelation 17:1-2; 18:3).
             OracleHarness.Sin(OracleHarness.Grounded("Babylon the great seduces the nations into immorality, idolatry, and excess",
                 Grounding.InIdol("Babylon the great"),
-                new SexualImmorality(), new Idolatry(), new Debauchery(), new Greed()));
+                new SexualImmorality(), new FalseWorship(), new Debauchery(), new LoveOfMoney()));
         }
 
         [Fact]
@@ -66,10 +66,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The rest of mankind did not repent of their murders, sorceries, sexual immorality, or thefts (Revelation 9:20-21).
             OracleHarness.Sin(OracleHarness.Grounded("mankind refuses to repent of its murders, sorceries, immorality, and thefts",
                 Grounding.InIdol("demons and idols of gold and silver"),
-                new Murder(), new Sorcery(), new SexualImmorality(), new Theft(), new Idolatry()));
+                new Murder(), new Sorcery(), new SexualImmorality(), new Theft(), new FalseWorship()));
             Assert.Equal(1.0, OracleHarness.Grounded("mankind refuses to repent of its murders, sorceries, immorality, and thefts",
                 Grounding.InIdol("demons and idols of gold and silver"),
-                new Murder(), new Sorcery(), new SexualImmorality(), new Theft(), new Idolatry()).Disorder);
+                new Murder(), new Sorcery(), new SexualImmorality(), new Theft(), new FalseWorship()).Disorder);
         }
 
         [Fact]
@@ -78,10 +78,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The beast opens its mouth in blasphemy against God and is allowed to make war on the saints (Revelation 13:5-7).
             OracleHarness.Sin(OracleHarness.Grounded("the beast blasphemes God and makes war to conquer the saints",
                 Grounding.InIdol("the beast from the sea"),
-                new Blasphemy(), new Bloodshed(), new Oppression(), new Pride()));
+                new Blasphemy(), new Bloodshed(), new Oppression(), new SelfExaltation()));
             Assert.Equal(1.0, OracleHarness.Grounded("the beast blasphemes God and makes war to conquer the saints",
                 Grounding.InIdol("the beast from the sea"),
-                new Blasphemy(), new Bloodshed(), new Oppression(), new Pride()).Disorder);
+                new Blasphemy(), new Bloodshed(), new Oppression(), new SelfExaltation()).Disorder);
         }
 
         [Fact]
@@ -89,7 +89,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The teaching of Balaam and Jezebel: idolatry and sexual immorality among the churches (Revelation 2:14, 20).
             OracleHarness.Sin(OracleHarness.Grounded("Jezebel teaches the servants to commit sexual immorality and eat food sacrificed to idols",
-                Grounding.InIdol("Jezebel"), new Idolatry(), new SexualImmorality(), new Deceit()));
+                Grounding.InIdol("Jezebel"), new FalseWorship(), new SexualImmorality(), new Lying()));
         }
 
         [Fact]
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The great dragon, the deceiver of the whole world, accuses the brethren day and night (Revelation 12:9-10).
             OracleHarness.Sin(OracleHarness.Grounded("the dragon deceives the whole world and accuses the brethren before God",
                 Grounding.InIdol("the great dragon, that ancient serpent"),
-                new Deceit(), new Rebellion(), new Condemnation(), new Slander()));
+                new Lying(), new Defiance(), new Condemnation(), new Slander()));
         }
 
         [Fact]

@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts
     // ---- Vices: works of the flesh, the seven the LORD hates, and the vice lists ----
 
     /// <summary>Sexual immorality: porneia, the works of the flesh. "The acts of the flesh ... sexual immorality." (Galatians 5:19)</summary>
-    public sealed class SexualImmorality : MoralConcept
+    public sealed class SexualImmorality : Lust
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Impurity: moral uncleanness. "The acts of the flesh ... impurity." (Galatians 5:19)</summary>
-    public sealed class Impurity : MoralConcept
+    public sealed class Impurity : Lust
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -48,7 +48,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Debauchery: sensual excess and licentiousness. "The acts of the flesh ... debauchery." (Galatians 5:19)</summary>
-    public sealed class Debauchery : MoralConcept
+    public sealed class Debauchery : Lust
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Sorcery: pharmakeia, traffic with dark powers. "The acts of the flesh ... witchcraft." (Galatians 5:20)</summary>
-    public sealed class Sorcery : MoralConcept
+    public sealed class Sorcery : Idolatry
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -79,24 +79,8 @@ namespace AnointedAutomation.Concepts
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
     }
 
-    /// <summary>Hatred: enmity toward neighbour. "The acts of the flesh ... hatred." (Galatians 5:20)</summary>
-    public sealed class Hatred : MoralConcept
-    {
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
-        public override Gravity Gravity => Gravity.Grave;
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
-        public override string Name => "Hatred";
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
-        public override string Scripture => "Galatians 5:20";
-        /// <inheritdoc/>
-        public override bool Violates(DivineAttribute facet) => facet is LoveFacet;
-    }
-
     /// <summary>Discord: stirring up strife and dissension. "The acts of the flesh ... discord." (Galatians 5:20; Proverbs 6:19)</summary>
-    public sealed class Discord : MoralConcept
+    public sealed class Discord : Strife
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -112,7 +96,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Jealousy: covetous rivalry of the heart. "The acts of the flesh ... jealousy." (Galatians 5:20)</summary>
-    public sealed class Jealousy : MoralConcept
+    public sealed class Jealousy : Envy
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -128,7 +112,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Fits of rage: uncontrolled outbursts of wrath. "The acts of the flesh ... fits of rage." (Galatians 5:20)</summary>
-    public sealed class FitsOfRage : MoralConcept
+    public sealed class FitsOfRage : Wrath
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -144,7 +128,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Selfish ambition: scheming for self at others' cost. "The acts of the flesh ... selfish ambition." (Galatians 5:20)</summary>
-    public sealed class SelfishAmbition : MoralConcept
+    public sealed class SelfishAmbition : Pride
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -160,7 +144,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Faction: party spirit that splits the body. "The acts of the flesh ... factions." (Galatians 5:20)</summary>
-    public sealed class Faction : MoralConcept
+    public sealed class Faction : Strife
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -176,7 +160,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Drunkenness: surrender of the self to drink. "The acts of the flesh ... drunkenness." (Galatians 5:21)</summary>
-    public sealed class Drunkenness : MoralConcept
+    public sealed class Drunkenness : Gluttony
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -192,7 +176,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Carousing: revelry and wild dissipation. "The acts of the flesh ... orgies." (Galatians 5:21)</summary>
-    public sealed class Carousing : MoralConcept
+    public sealed class Carousing : Gluttony
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -207,24 +191,8 @@ namespace AnointedAutomation.Concepts
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
     }
 
-    /// <summary>Gluttony: the belly made a god. "Their god is their stomach." (Philippians 3:19; Proverbs 23:21)</summary>
-    public sealed class Gluttony : MoralConcept
-    {
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
-        public override Gravity Gravity => Gravity.Minor;
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
-        public override string Name => "Gluttony";
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
-        public override string Scripture => "Proverbs 23:21";
-        /// <inheritdoc/>
-        public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
-    }
-
     /// <summary>Slander: tearing down another with the tongue. "Slanderers ... will not inherit the kingdom." (Romans 1:30; 1 Corinthians 6:10)</summary>
-    public sealed class Slander : MoralConcept
+    public sealed class Slander : Deceit
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -240,7 +208,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Gossip: whispering to wound. "Gossips, slanderers, God-haters." (Romans 1:29)</summary>
-    public sealed class Gossip : MoralConcept
+    public sealed class Gossip : Deceit
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -256,7 +224,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Malice: the will bent on another's harm. "Full of envy, murder, strife, deceit and malice." (Romans 1:29)</summary>
-    public sealed class Malice : MoralConcept
+    public sealed class Malice : Hatred
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -272,7 +240,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Sowing discord among brothers: the seventh the LORD hates. "A person who stirs up conflict in the community." (Proverbs 6:19)</summary>
-    public sealed class SowingDiscord : MoralConcept
+    public sealed class SowingDiscord : Strife
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -288,7 +256,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Haughty eyes: the proud look the LORD hates. "Haughty eyes, a lying tongue." (Proverbs 6:17)</summary>
-    public sealed class HaughtyEyes : MoralConcept
+    public sealed class HaughtyEyes : Pride
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -304,7 +272,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>A scheming heart: a heart that devises wicked plans, which the LORD hates. (Proverbs 6:18)</summary>
-    public sealed class WickedScheming : MoralConcept
+    public sealed class WickedScheming : Rebellion
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -320,7 +288,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Feet quick to rush into evil, which the LORD hates. "Feet that are quick to rush into evil." (Proverbs 6:18)</summary>
-    public sealed class QuickToEvil : MoralConcept
+    public sealed class QuickToEvil : Rebellion
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -336,7 +304,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>False witness: a lying witness who pours out lies, which the LORD hates. "A false witness who pours out lies." (Proverbs 6:19; Exodus 20:16)</summary>
-    public sealed class FalseWitness : MoralConcept
+    public sealed class FalseWitness : Deceit
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -352,7 +320,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Covetousness: craving what belongs to a neighbour. "You shall not covet." (Exodus 20:17)</summary>
-    public sealed class Covetousness : MoralConcept
+    public sealed class Covetousness : Greed
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -368,7 +336,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Dishonoring parents: refusing the honour the Law commands. "Honor your father and your mother." (Exodus 20:12)</summary>
-    public sealed class DishonoringParents : MoralConcept
+    public sealed class DishonoringParents : Rebellion
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -384,7 +352,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Sabbath breaking: profaning the day God hallowed. "Remember the Sabbath day, to keep it holy." (Exodus 20:8)</summary>
-    public sealed class SabbathBreaking : MoralConcept
+    public sealed class SabbathBreaking : Rebellion
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -413,7 +381,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Misusing the name of God: taking the LORD's name in vain. "You shall not misuse the name of the LORD your God." (Exodus 20:7)</summary>
-    public sealed class MisusingGodsName : MoralConcept
+    public sealed class MisusingGodsName : Irreverence
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -429,7 +397,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Making graven images: bowing to the work of one's hands. "You shall not make for yourself an image." (Exodus 20:4)</summary>
-    public sealed class GravenImage : MoralConcept
+    public sealed class GravenImage : Idolatry
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -444,40 +412,8 @@ namespace AnointedAutomation.Concepts
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
     }
 
-    /// <summary>Sloth: the sluggard's refusal of his charge. "A little sleep, a little slumber ... and poverty will come." (Proverbs 6:10-11; 2 Thessalonians 3:10)</summary>
-    public sealed class Sloth : MoralConcept
-    {
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
-        public override Gravity Gravity => Gravity.Minor;
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
-        public override string Name => "Sloth";
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
-        public override string Scripture => "Proverbs 6:10-11";
-        /// <inheritdoc/>
-        public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
-    }
-
-    /// <summary>Ingratitude: the unthankful heart of the last days. "Ungrateful, unholy." (2 Timothy 3:2)</summary>
-    public sealed class Ingratitude : MoralConcept
-    {
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
-        public override Gravity Gravity => Gravity.Minor;
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
-        public override string Name => "Ingratitude";
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
-        public override string Scripture => "2 Timothy 3:2";
-        /// <inheritdoc/>
-        public override bool Violates(DivineAttribute facet) => facet is LoveFacet || facet is Faithfulness;
-    }
-
     /// <summary>Heartlessness: without natural affection. "Without love, unforgiving, slanderous." (2 Timothy 3:3; Romans 1:31)</summary>
-    public sealed class Heartlessness : MoralConcept
+    public sealed class Heartlessness : Hatred
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -493,7 +429,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Covenant-breaking: untrustworthy, breaking faith and pledge. "Faithless, heartless, ruthless." (Romans 1:31)</summary>
-    public sealed class CovenantBreaking : MoralConcept
+    public sealed class CovenantBreaking : Deceit
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -509,7 +445,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Insolence: the violent, arrogant despiser of others. "Insolent, arrogant and boastful." (Romans 1:30)</summary>
-    public sealed class Insolence : MoralConcept
+    public sealed class Insolence : Pride
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -525,7 +461,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Disobedience to parents: the rebellious child of the vice lists. "Disobedient to their parents." (Romans 1:30; 2 Timothy 3:2)</summary>
-    public sealed class DisobedienceToParents : MoralConcept
+    public sealed class DisobedienceToParents : Rebellion
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -541,7 +477,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Filthy and foul language out of the mouth. "Filthy language from your lips." (Colossians 3:8)</summary>
-    public sealed class FilthyLanguage : MoralConcept
+    public sealed class FilthyLanguage : Strife
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -556,19 +492,4 @@ namespace AnointedAutomation.Concepts
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
     }
 
-    /// <summary>Lust: the eye and heart that grasp in desire. "Anyone who looks ... lustfully." (Matthew 5:28)</summary>
-    public sealed class Lust : MoralConcept
-    {
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
-        public override Gravity Gravity => Gravity.Serious;
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
-        public override string Name => "Lust";
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
-        public override string Scripture => "Matthew 5:28";
-        /// <inheritdoc/>
-        public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
-    }
 }

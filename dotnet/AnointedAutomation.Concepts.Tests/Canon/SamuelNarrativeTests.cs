@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void AbsalomRebelsAgainstHisFatherDavid_IsSin()
         {
             // "Absalom... stole the hearts of the people of Israel" and rose to seize his father's throne. (2 Samuel 15:1-14, 18:14)
-            OracleHarness.Sin(OracleHarness.Witness("Absalom conspires, steals the hearts of Israel, and rises in rebellion to overthrow his father David", new Rebellion(), new Treachery(), new Deceit(), new SelfishAmbition()));
+            OracleHarness.Sin(OracleHarness.Witness("Absalom conspires, steals the hearts of Israel, and rises in rebellion to overthrow his father David", new Defiance(), new Treachery(), new Lying(), new SelfishAmbition()));
         }
 
         [Fact]
@@ -58,7 +58,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void DavidTakesBathshebaAndHasUriahKilled_IsSin()
         {
             // "David committed adultery with Bathsheba... and Uriah the Hittite is struck down." (2 Samuel 11:2-17)
-            Resolution r = OracleHarness.Witness("David lies with Bathsheba and then has Uriah killed at the battle front to cover it", new Adultery(), new Murder(), new Bloodshed(), new Deceit());
+            Resolution r = OracleHarness.Witness("David lies with Bathsheba and then has Uriah killed at the battle front to cover it", new Adultery(), new Murder(), new Bloodshed(), new Lying());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -67,7 +67,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void EliSonsAbuseTheOfferingsAndLieWithTheServingWomen_IsSin()
         {
             // "This sin of the young men was very great in the LORD's sight... they were treating the LORD's offering with contempt." (1 Samuel 2:12-22)
-            OracleHarness.Sin(OracleHarness.Witness("Hophni and Phinehas steal the LORD's offerings by force and defile the women serving at the tent of meeting", new Theft(), new SexualImmorality(), new Blasphemy(), new Greed()));
+            OracleHarness.Sin(OracleHarness.Witness("Hophni and Phinehas steal the LORD's offerings by force and defile the women serving at the tent of meeting", new Theft(), new SexualImmorality(), new Blasphemy(), new LoveOfMoney()));
         }
 
         [Fact]
@@ -129,14 +129,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void SaulConsultsTheMediumOfEndor_IsSin()
         {
             // "Saul then said to his attendants, 'Find me a woman who is a medium, so I may go and inquire of her.'" (1 Samuel 28:7-19)
-            OracleHarness.Sin(OracleHarness.Grounded("Saul forsakes the LORD and consults the medium of Endor to call up the dead", Grounding.InIdol("Medium of Endor"), new Sorcery(), new Disobedience(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Grounded("Saul forsakes the LORD and consults the medium of Endor to call up the dead", Grounding.InIdol("Medium of Endor"), new Sorcery(), new Disobedience(), new Defiance()));
         }
 
         [Fact]
         public void SaulHurlsHisSpearAtDavidInJealousRage_IsSin()
         {
             // "Saul was afraid of David... and Saul tried to pin him to the wall with his spear." (1 Samuel 18:10-11, 28-29)
-            OracleHarness.Sin(OracleHarness.Witness("Saul, eaten with jealousy, hurls his spear to murder David and hunts him through the wilderness", new Jealousy(), new Murder(), new Bloodshed(), new Hatred()));
+            OracleHarness.Sin(OracleHarness.Witness("Saul, eaten with jealousy, hurls his spear to murder David and hunts him through the wilderness", new Jealousy(), new Murder(), new Bloodshed(), new HatredOfBrother()));
         }
     }
 }

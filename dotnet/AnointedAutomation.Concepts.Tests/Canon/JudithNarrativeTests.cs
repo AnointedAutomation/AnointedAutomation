@@ -51,7 +51,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // he had ever drunk in any one day." (Judith 12:16-20)
             // Lust, drunkenness, and self-seeking debauchery.
             OracleHarness.Sin(OracleHarness.Witness("Holofernes lusts after Judith and drinks himself into a stupor",
-                new Lust(), new Drunkenness(), new SexualImmorality(), new SelfSeeking()));
+                new LustfulDesire(), new Drunkenness(), new SexualImmorality(), new SelfSeeking()));
         }
         [Fact]
         public void HolofernesRavagesTheNationsAndDemandsNebuchadnezzarBeWorshipped_IsSin()
@@ -60,7 +60,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // might call upon Nebuchadnezzar alone as god. (Judith 2:1-13; 3:8; 6:2)
             // Idolatrous, blasphemous conquest soaked in bloodshed and oppression.
             OracleHarness.Sin(OracleHarness.Witness("Holofernes ravages the nations and demands Nebuchadnezzar be worshipped as god",
-                new Idolatry(), new Blasphemy(), new Bloodshed(), new Oppression(), new Pride()));
+                new FalseWorship(), new Blasphemy(), new Bloodshed(), new Oppression(), new SelfExaltation()));
         }
 
         [Fact]
@@ -69,7 +69,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Holofernes rages: "Who is God except Nebuchadnezzar?" and hands Achior over to be slain. (Judith 6:1-9)
             // Blasphemous pride, oppression of the truth-teller, and threatened bloodshed.
             OracleHarness.Sin(OracleHarness.Witness("Holofernes scorns the God of Israel and casts out Achior to die",
-                new Blasphemy(), new Pride(), new Oppression(), new Boasting()));
+                new Blasphemy(), new SelfExaltation(), new Oppression(), new Boasting()));
         }
 
         [Fact]

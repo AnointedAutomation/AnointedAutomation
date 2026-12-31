@@ -57,7 +57,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void HymenaeusAndPhiletusSpreadTheLieThatTheResurrectionIsPast_IsSin()
         {
             // "They say that the resurrection has already taken place, and they destroy the faith of some." (2 Timothy 2:17-18)
-            OracleHarness.Sin(OracleHarness.Witness("Hymenaeus and Philetus teach a destroying falsehood", new Deceit(), new FalseWitness()));
+            OracleHarness.Sin(OracleHarness.Witness("Hymenaeus and Philetus teach a destroying falsehood", new Lying(), new FalseWitness()));
         }
 
         [Fact]
@@ -92,21 +92,21 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void QuarrelingOverWordsAndGodlessChatterThatRuinsHearers_IsSin()
         {
             // "Quarreling about words ... only ruins those who listen ... godless chatter." (2 Timothy 2:14, 16)
-            OracleHarness.Sin(OracleHarness.Witness("the false teachers quarrel over words and spread godless chatter", new Discord(), new Deceit()));
+            OracleHarness.Sin(OracleHarness.Witness("the false teachers quarrel over words and spread godless chatter", new Discord(), new Lying()));
         }
 
         [Fact]
         public void TheGodlessOfTheLastDaysAreLoversOfSelfAndMoney_IsSin()
         {
             // "Lovers of themselves, lovers of money, boastful, proud ... unforgiving ... without self-control." (2 Timothy 3:2-3)
-            OracleHarness.Sin(OracleHarness.Witness("the people of the last days are lovers of self and money", new SelfSeeking(), new Greed(), new Boasting()));
+            OracleHarness.Sin(OracleHarness.Witness("the people of the last days are lovers of self and money", new SelfSeeking(), new LoveOfMoney(), new Boasting()));
         }
 
         [Fact]
         public void TheLastDaysCrowdIsHeartlessUnforgivingAndUngrateful_IsSin()
         {
             // "Ungrateful, unholy, without love, unforgiving, slanderous." (2 Timothy 3:2-3)
-            OracleHarness.Sin(OracleHarness.Witness("the godless are heartless, ungrateful, and unforgiving", new Heartlessness(), new Ingratitude(), new Unforgiveness()));
+            OracleHarness.Sin(OracleHarness.Witness("the godless are heartless, ungrateful, and unforgiving", new Heartlessness(), new Thanklessness(), new Unforgiveness()));
         }
 
         [Fact]

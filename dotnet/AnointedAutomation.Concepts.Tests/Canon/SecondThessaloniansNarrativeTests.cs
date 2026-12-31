@@ -65,7 +65,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheIdleBusybodiesWhoWillNotWork_IsSin()
         {
             // "Some who walk among you in idleness, not busy at work, but busybodies." (2 Thessalonians 3:11)
-            OracleHarness.Sin(OracleHarness.Witness("certain men live in idleness, refusing to work and meddling as busybodies", new Sloth(), new Disobedience(), new Chaos()));
+            OracleHarness.Sin(OracleHarness.Witness("certain men live in idleness, refusing to work and meddling as busybodies", new Laziness(), new Disobedience(), new Chaos()));
         }
         [Fact]
         public void TheirFaithGrowsAndTheirLoveAbounds_IsRighteous()
@@ -78,7 +78,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheLawlessOneWorksFalseSignsAndDeceivesThePerishing_IsSin()
         {
             // "The lawless one ... with all power and false signs and wonders, and with all wicked deception." (2 Thessalonians 2:9-10)
-            OracleHarness.Sin(OracleHarness.Grounded("the lawless one works false signs and wicked deception against the perishing", Grounding.InIdol("Satan"), new Deceit(), new Lawlessness(), new Sorcery()));
+            OracleHarness.Sin(OracleHarness.Grounded("the lawless one works false signs and wicked deception against the perishing", Grounding.InIdol("Satan"), new Lying(), new Lawlessness(), new Sorcery()));
         }
 
         [Fact]
@@ -106,7 +106,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheManOfLawlessnessExaltsHimselfAboveGod_IsSin()
         {
             // "The man of lawlessness ... opposes and exalts himself against every so-called god ... proclaiming himself to be God." (2 Thessalonians 2:3-4)
-            OracleHarness.Sin(OracleHarness.Grounded("the man of lawlessness exalts himself above God and claims to be God", Grounding.InIdol("self"), new Lawlessness(), new Pride(), new Blasphemy(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Grounded("the man of lawlessness exalts himself above God and claims to be God", Grounding.InIdol("self"), new Lawlessness(), new SelfExaltation(), new Blasphemy(), new Defiance()));
         }
 
         [Fact]

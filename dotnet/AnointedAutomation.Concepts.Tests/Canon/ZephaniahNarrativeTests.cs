@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Her officials within her are roaring lions; her judges are evening wolves that leave nothing till the morning (Zephaniah 3:1-3).
             Resolution r = OracleHarness.Witness("the officials of Jerusalem are roaring lions and her judges are evening wolves who devour the people",
-                new Oppression(), new Bloodshed(), new Greed(), new Lawlessness());
+                new Oppression(), new Bloodshed(), new LoveOfMoney(), new Lawlessness());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -82,7 +82,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will cut off the remnant of Baal, and those who bow down on the roofs to the host of the heavens (Zephaniah 1:4-5).
             OracleHarness.Sin(OracleHarness.Grounded("Judah burns incense to Baal and bows to the starry host upon their rooftops",
-                Grounding.InIdol("Baal"), new Idolatry(), VirtueCatalog.Concept(VirtueId.Worship)));
+                Grounding.InIdol("Baal"), new FalseWorship(), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -90,7 +90,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // This is the exultant city that said in her heart, I am, and there is no one else (Zephaniah 2:15).
             OracleHarness.Sin(OracleHarness.Witness("Nineveh, the exultant city, boasts in her heart that there is none besides her",
-                new Pride(), new Boasting(), new SelfSeeking()));
+                new SelfExaltation(), new Boasting(), new SelfSeeking()));
         }
 
         [Fact]
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will punish the men who are complacent, who say in their hearts, the LORD will not do good, nor will He do ill (Zephaniah 1:12).
             OracleHarness.Sin(OracleHarness.Witness("the complacent men say in their hearts that the LORD will do neither good nor ill",
-                new Sloth(), new Pride(), new Disobedience()));
+                new Laziness(), new SelfExaltation(), new Disobedience()));
         }
 
         [Fact]
@@ -122,7 +122,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will punish the officials and the king's sons and all who fill their master's house with violence and fraud (Zephaniah 1:8-9).
             Resolution r = OracleHarness.Witness("the officials and the king's sons fill their master's house with violence and fraud",
-                new Bloodshed(), new Oppression(), new Deceit(), new Theft());
+                new Bloodshed(), new Oppression(), new Lying(), new Theft());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -132,7 +132,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Those who bow down and swear to the LORD and yet swear by Milcom, who have turned back from following the LORD (Zephaniah 1:5-6).
             OracleHarness.Sin(OracleHarness.Grounded("the people swear by Milcom and turn back from following the LORD",
-                Grounding.InIdol("Milcom"), new Idolatry(), new Treachery(), new CovenantBreaking()));
+                Grounding.InIdol("Milcom"), new FalseWorship(), new Treachery(), new CovenantBreaking()));
         }
 
         [Fact]

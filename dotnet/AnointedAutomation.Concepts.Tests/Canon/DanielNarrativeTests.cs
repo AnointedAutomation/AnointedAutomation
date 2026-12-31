@@ -18,7 +18,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Belshazzar drinks from the holy vessels of the temple while praising gods of gold and silver (Daniel 5:1-4, 22-23).
             OracleHarness.Sin(OracleHarness.Witness("Belshazzar profanes the temple vessels and praises idols",
-                new Defilement(), new Idolatry(), new Pride(), new Blasphemy()));
+                new Defilement(), new FalseWorship(), new SelfExaltation(), new Blasphemy()));
             // Defilement is a capital vice and drives disorder to its maximum.
         }
 
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The king sets up a golden image and decrees that all peoples must fall down and worship it (Daniel 3:1-7).
             OracleHarness.Sin(OracleHarness.Witness("Nebuchadnezzar commands all to worship his golden image",
-                new Idolatry(), new Pride(), new Oppression()));
+                new FalseWorship(), new SelfExaltation(), new Oppression()));
         }
 
         [Fact]
@@ -114,7 +114,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The officials, finding no fault in Daniel, scheme to trap him through a law about his prayer (Daniel 6:4-9).
             OracleHarness.Sin(OracleHarness.Witness("the satraps conspire with a false decree to destroy Daniel",
-                new WickedScheming(), new FalseWitness(), new Envy(), new Treachery()));
+                new WickedScheming(), new FalseWitness(), new EnvyOfNeighbor(), new Treachery()));
         }
 
         [Fact]
@@ -130,7 +130,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The elders, rebuffed in their lust, lie in court to condemn the innocent Susanna to death (Daniel 13:36-41, Susanna).
             OracleHarness.Sin(OracleHarness.Witness("the elders lust after and bear false witness against Susanna",
-                new Lust(), new FalseWitness(), new WickedScheming(), new Condemnation()));
+                new LustfulDesire(), new FalseWitness(), new WickedScheming(), new Condemnation()));
         }
     }
 }

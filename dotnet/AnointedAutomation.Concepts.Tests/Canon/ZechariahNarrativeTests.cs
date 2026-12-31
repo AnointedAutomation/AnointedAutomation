@@ -136,7 +136,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Be not as your fathers, who would not hear nor heed Me, says the LORD (Zechariah 1:4-6).
             OracleHarness.Sin(OracleHarness.Witness("the fathers refused to hear the former prophets and turn from their evil ways and deeds",
-                new Disobedience(), new Rebellion()));
+                new Disobedience(), new Defiance()));
         }
 
         [Fact]
@@ -152,7 +152,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // So they weighed out my wages, thirty pieces of silver, the lordly price at which I was priced (Zechariah 11:12-13).
             OracleHarness.Sin(OracleHarness.Witness("the flock prices the good shepherd at thirty pieces of silver and casts him off, despising the LORD's care",
-                new Treachery(), new Ingratitude(), new Greed()));
+                new Treachery(), new Thanklessness(), new LoveOfMoney()));
         }
 
         [Fact]
@@ -176,7 +176,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // They refused to pay attention, turned a stubborn shoulder, and made their hearts diamond-hard (Zechariah 7:11-12).
             OracleHarness.Sin(OracleHarness.Witness("the people turn a stubborn shoulder, stop their ears, and make their hearts hard so they will not hear the law",
-                new Disobedience(), new Rebellion(), new Heartlessness()));
+                new Disobedience(), new Defiance(), new Heartlessness()));
         }
 
         [Fact]
@@ -192,7 +192,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The idols speak deceit, the diviners see lies; the people wander for lack of a shepherd (Zechariah 10:2).
             OracleHarness.Sin(OracleHarness.Witness("the household idols speak deceit and the diviners see lies, so the people wander like sheep afflicted for want of a shepherd",
-                new Idolatry(), new Deceit(), new Sorcery(), new Oppression()));
+                new FalseWorship(), new Lying(), new Sorcery(), new Oppression()));
         }
 
         [Fact]

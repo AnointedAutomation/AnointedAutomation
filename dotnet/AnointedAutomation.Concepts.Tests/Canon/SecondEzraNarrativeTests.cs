@@ -23,7 +23,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // they also that are born of him." A grain of evil seed sown in Adam's heart. (2 Esd 3:21-22; 4:30)
             // The fall: disobedience and rebellion seeding corruption through the race.
             OracleHarness.Sin(OracleHarness.Witness("Adam transgresses the commandment and the evil heart spreads to all his offspring",
-                new Disobedience(), new Rebellion(), new CovenantBreaking()));
+                new Disobedience(), new Defiance(), new CovenantBreaking()));
         }
 
         [Fact]
@@ -110,7 +110,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // with oppression, and the Most High condemns it for tyranny. (2 Esd 11:1-12:3; 11:40-43)
             // The wicked kingdom: oppression, treachery, lawlessness, and pride against the Most High.
             OracleHarness.Sin(OracleHarness.Witness("the eagle of the fourth kingdom rules the earth with oppression and tyranny",
-                new Oppression(), new Pride(), new Treachery(), new Lawlessness(), new WickedScheming()));
+                new Oppression(), new SelfExaltation(), new Treachery(), new Lawlessness(), new WickedScheming()));
         }
 
         [Fact]

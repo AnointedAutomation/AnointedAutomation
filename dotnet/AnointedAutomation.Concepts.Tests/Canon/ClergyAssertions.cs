@@ -12,7 +12,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         internal static void CondemnFalseTeaching()
         {
             OracleHarness.Sin(OracleHarness.Witness("false teachers corrupt the apostolic doctrine and lead the flock astray",
-                new Deceit(), new FalseWitness(), new Rebellion(), new SowingDiscord(), new Blasphemy()));
+                new Lying(), new FalseWitness(), new Defiance(), new SowingDiscord(), new Blasphemy()));
         }
 
         internal static void CondemnImmorality()

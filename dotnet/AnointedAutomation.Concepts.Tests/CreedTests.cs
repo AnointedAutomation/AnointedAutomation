@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests
         public void KindOf_ClassifiesConcepts()
         {
             Assert.Equal("virtue", Creed.KindOf(VirtueCatalog.Concept(VirtueId.Compassion)));
-            Assert.Equal("sin", Creed.KindOf(new Idolatry()));
+            Assert.Equal("sin", Creed.KindOf(new FalseWorship()));
             Assert.Equal("mystery", Creed.KindOf(new Incarnation()));
             Assert.Throws<System.ArgumentNullException>(() => { Creed.KindOf(NullArgument.Of<MoralConcept>()); });
         }

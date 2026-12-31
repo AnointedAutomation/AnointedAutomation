@@ -37,7 +37,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TurningToOtherGods_IsSin()
         {
             // The covenant curse falls on apostasy (Deuteronomy 28:15; 30:17-18).
-            OracleHarness.Sin(OracleHarness.Witness("turning to other gods", new Idolatry(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("turning to other gods", new FalseWorship(), new Defiance()));
         }
 
         [Fact]

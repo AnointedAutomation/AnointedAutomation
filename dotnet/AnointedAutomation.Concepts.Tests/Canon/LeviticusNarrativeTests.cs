@@ -33,7 +33,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Do not use dishonest standards ... use honest scales and honest weights." (Leviticus 19:35-36)
             OracleHarness.Sin(OracleHarness.Witness("using dishonest scales and weights",
-                new Deceit(), new Wrongdoing(), new WithholdingWhatIsDue()));
+                new Lying(), new Wrongdoing(), new WithholdingWhatIsDue()));
         }
 
         [Fact]
@@ -65,7 +65,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // They offered "unauthorized fire ... contrary to his command." (Leviticus 10:1-2)
             OracleHarness.Sin(OracleHarness.Witness("Nadab and Abihu offer unauthorized fire",
-                new Disobedience(), new Rebellion()));
+                new Disobedience(), new Defiance()));
         }
 
         [Fact]
@@ -73,7 +73,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Do not give any of your children to be sacrificed to Molek." (Leviticus 18:21; 20:2)
             Resolution r = OracleHarness.Witness("giving children to Molek",
-                new ChildSacrifice(), new Idolatry(), new Bloodshed());
+                new ChildSacrifice(), new FalseWorship(), new Bloodshed());
 
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);

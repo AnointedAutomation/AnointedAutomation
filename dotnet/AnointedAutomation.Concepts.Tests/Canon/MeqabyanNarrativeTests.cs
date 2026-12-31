@@ -70,7 +70,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // those who cling to the God of Abraham, Isaac, and Jacob. (1 Meqabyan 1:12-20)
             // Tyrannical compulsion to idolatry and oppression of the righteous.
             OracleHarness.Sin(OracleHarness.Witness("Meqabis commands all peoples to worship his idols and oppresses the faithful",
-                new Idolatry(), new Oppression(), new Lawlessness(), new Pride()));
+                new FalseWorship(), new Oppression(), new Lawlessness(), new SelfExaltation()));
         }
         [Fact]
         public void MeqabisOfBenjaminExaltsHimselfAndSetsUpIdols_IsSin()
@@ -80,7 +80,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Proud, lawless idolatry that abandons the covenant of the LORD.
             OracleHarness.Sin(OracleHarness.Grounded("Meqabis exalts himself and sets up idols to be worshipped",
                 Grounding.InIdol("Meqabis"),
-                new Idolatry(), new Pride(), new Lawlessness(), new CovenantBreaking(), new Blasphemy()));
+                new FalseWorship(), new SelfExaltation(), new Lawlessness(), new CovenantBreaking(), new Blasphemy()));
         }
 
         [Fact]
@@ -90,9 +90,9 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // shedding the blood of the innocent who keep the covenant. (1 Meqabyan 1:21-28)
             // Bloodshed and murder of the righteous; reality is driven to full disorder.
             OracleHarness.Sin(OracleHarness.Witness("Meqabis slaughters those who worship the true God",
-                new Murder(), new Bloodshed(), new Oppression(), new Idolatry(), new Hatred()));
+                new Murder(), new Bloodshed(), new Oppression(), new FalseWorship(), new HatredOfBrother()));
             Assert.Equal(1.0, OracleHarness.Witness("Meqabis slaughters those who worship the true God",
-                new Murder(), new Bloodshed(), new Oppression(), new Idolatry(), new Hatred()).Disorder);
+                new Murder(), new Bloodshed(), new Oppression(), new FalseWorship(), new HatredOfBrother()).Disorder);
         }
 
         [Fact]

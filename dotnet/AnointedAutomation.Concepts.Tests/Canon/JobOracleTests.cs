@@ -36,7 +36,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheComfortersFalseAccusation_IsSin()
         {
             // They condemn the innocent sufferer with false counsel (Job 42:7).
-            OracleHarness.Sin(OracleHarness.Witness("the comforters accuse Job falsely", new Condemnation(), new Deceit()));
+            OracleHarness.Sin(OracleHarness.Witness("the comforters accuse Job falsely", new Condemnation(), new Lying()));
         }
     }
 }

@@ -20,9 +20,9 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // covenant worship, and commands the people to sacrifice to idols. (Yosippon, on Antiochus' persecution)
             // Proud, sacrilegious tyranny that defiles God's house and forces apostasy.
             OracleHarness.Sin(OracleHarness.Witness("Antiochus defiles the temple, outlaws the Law, and commands idolatry",
-                new Defilement(), new Idolatry(), new Blasphemy(), new Oppression(), new Lawlessness(), new Pride()));
+                new Defilement(), new FalseWorship(), new Blasphemy(), new Oppression(), new Lawlessness(), new SelfExaltation()));
             Assert.Equal(1.0, OracleHarness.Witness("Antiochus defiles the temple, outlaws the Law, and commands idolatry",
-                new Defilement(), new Idolatry(), new Blasphemy(), new Oppression(), new Lawlessness(), new Pride()).Disorder);
+                new Defilement(), new FalseWorship(), new Blasphemy(), new Oppression(), new Lawlessness(), new SelfExaltation()).Disorder);
         }
 
         [Fact]
@@ -54,9 +54,9 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // (Yosippon, the reign of Herod)
             // Jealous, treacherous bloodshed and murder for the sake of power.
             OracleHarness.Sin(OracleHarness.Witness("Herod murders his own wife and sons to secure his throne",
-                new Murder(), new Bloodshed(), new Treachery(), new Jealousy(), new Pride()));
+                new Murder(), new Bloodshed(), new Treachery(), new Jealousy(), new SelfExaltation()));
             Assert.Equal(1.0, OracleHarness.Witness("Herod murders his own wife and sons to secure his throne",
-                new Murder(), new Bloodshed(), new Treachery(), new Jealousy(), new Pride()).Disorder);
+                new Murder(), new Bloodshed(), new Treachery(), new Jealousy(), new SelfExaltation()).Disorder);
         }
 
         [Fact]

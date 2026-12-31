@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void DeceivingSpiritsForbidMarriageAndFoods_IsSin()
         {
             // "Some will abandon the faith and follow ... things taught by demons ... liars." (1 Timothy 4:1-3)
-            OracleHarness.Sin(OracleHarness.Grounded("apostates follow deceiving spirits and hypocritical lies", Grounding.InIdol("deceiving spirits"), new Deceit(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Grounded("apostates follow deceiving spirits and hypocritical lies", Grounding.InIdol("deceiving spirits"), new Lying(), new Defiance()));
         }
 
         [Fact]
@@ -85,14 +85,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheFalseTeachersPromoteDisputesAndMyths_IsSin()
         {
             // "Myths and endless genealogies ... promote controversial speculations." (1 Timothy 1:4-6)
-            OracleHarness.Sin(OracleHarness.Witness("the false teachers stir up empty controversy", new Deceit(), new Discord()));
+            OracleHarness.Sin(OracleHarness.Witness("the false teachers stir up empty controversy", new Lying(), new Discord()));
         }
 
         [Fact]
         public void TheLoveOfMoneyDrivesPeopleFromTheFaith_IsSin()
         {
             // "The love of money is a root of all kinds of evil ... pierced themselves with many griefs." (1 Timothy 6:9-10)
-            OracleHarness.Sin(OracleHarness.Witness("the love of money leads people into ruin", new Greed(), new Covetousness()));
+            OracleHarness.Sin(OracleHarness.Witness("the love of money leads people into ruin", new LoveOfMoney(), new Covetousness()));
         }
 
         [Fact]

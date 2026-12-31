@@ -24,11 +24,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         [Fact] public void GodSavesNoah() => OracleHarness.DivineAct(OracleHarness.Witness("Genesis 6-9: the flood and the ark", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         [Fact] public void JesusHealsForgivesTeaches() => OracleHarness.DivineAct(OracleHarness.Witness("the ministry of Jesus", VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
         [Fact] public void Pentecost() => OracleHarness.FullyDivine(OracleHarness.Witness("Acts 2: the Spirit poured out", new Pentecost()));
-        [Fact] public void TheApostasyThatBringsExile() => OracleHarness.Sin(OracleHarness.Witness("2 Kings 17: apostasy brings exile", new Idolatry(), new Rebellion()));
+        [Fact] public void TheApostasyThatBringsExile() => OracleHarness.Sin(OracleHarness.Witness("2 Kings 17: apostasy brings exile", new FalseWorship(), new Defiance()));
         [Fact] public void TheCross() => OracleHarness.FullyDivine(OracleHarness.Witness("the cross", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         [Fact] public void TheExodus() => OracleHarness.DivineAct(OracleHarness.Witness("Exodus 3-14: deliverance from Egypt", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
-        [Fact] public void TheFall() => OracleHarness.Sin(OracleHarness.Witness("Genesis 3: the fall", new Disobedience(), new Rebellion()));
-        [Fact] public void TheGoldenCalf() => OracleHarness.Sin(OracleHarness.Witness("Exodus 32: the golden calf", new Idolatry()));
+        [Fact] public void TheFall() => OracleHarness.Sin(OracleHarness.Witness("Genesis 3: the fall", new Disobedience(), new Defiance()));
+        [Fact] public void TheGoldenCalf() => OracleHarness.Sin(OracleHarness.Witness("Exodus 32: the golden calf", new FalseWorship()));
         [Fact] public void TheGoodSamaritan() => OracleHarness.Righteous(OracleHarness.Witness("Luke 10:37: the Good Samaritan", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Protection)));
         [Fact] public void TheIncarnation() => OracleHarness.FullyDivine(OracleHarness.Witness("John 1:14: the Word made flesh", new Incarnation()));
         [Fact] public void TheLawAtSinai() => OracleHarness.DivineAct(OracleHarness.Witness("Exodus 20: the righteous Law given", VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));

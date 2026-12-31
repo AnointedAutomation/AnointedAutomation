@@ -41,6 +41,7 @@ All enums live in the `AnointedAutomation.Enums` namespace. Every value is assig
 | `CardType` | `int` | Credit and debit card brands. |
 | `WebhookEventType` | `int` | Common webhook event types across payment providers. |
 | `Sin` | `uint` | Moderation categories: prohibited conduct that can get a person flagged or banned on Anointed Automation platforms. |
+| `SinRoot` | `int` | The eighteen overarching root sins, starting at 1 with no member at 0; Pride is the parent of the other seventeen. |
 
 ### PaymentType
 
@@ -75,6 +76,10 @@ All enums live in the `AnointedAutomation.Enums` namespace. Every value is assig
 Grounded in Galatians 5:19-21 and the classic deadly sins. Serialized as its unsigned integer value.
 
 `Blasphemy` (0), `Idolatry` (1), `Sorcery` (2), `SexualImmorality` (3), `Pride` (4), `Greed` (5), `Lust` (6), `Wrath` (7), `Envy` (8), `Gluttony` (9), `Sloth` (10), `Deceit` (11), `Theft` (12), `Murder` (13)
+
+### SinRoot
+
+The overarching root sins behind the vices in `AnointedAutomation.Concepts`: `Pride` (1), `Deceit` (2), `Unbelief` (3), `Hatred` (4), `Rebellion` (5), `Idolatry` (6), `Lust` (7), `Injustice` (8), `Greed` (9), `Irreverence` (10), `Folly` (11), `Cowardice` (12), `Wrath` (13), `Sloth` (14), `Strife` (15), `Envy` (16), `Ingratitude` (17), `Gluttony` (18). There is no `Unknown` or 0 member.
 
 Note the spellings: `TransactionStatus.Canceled` and `WebhookEventType.SubscriptionCanceled` use one "l", while `SubscriptionStatus.Cancelled` uses two.
 

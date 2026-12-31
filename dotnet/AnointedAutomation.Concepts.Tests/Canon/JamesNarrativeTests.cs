@@ -37,7 +37,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void FriendshipWithTheWorldIsEnmityWithGod_IsSin()
         {
             // "friendship with the world is enmity with God ... You adulterous people!" (James 4:4)
-            OracleHarness.Sin(OracleHarness.Witness("the adulterous heart befriends the world in pride and makes itself an enemy of God", new Adultery(), new Pride(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("the adulterous heart befriends the world in pride and makes itself an enemy of God", new Adultery(), new SelfExaltation(), new Defiance()));
         }
 
         [Fact]
@@ -94,7 +94,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ShowingPartialityAndDishonoringThePoor_IsSin()
         {
             // "you have shown partiality ... you have dishonored the poor man." (James 2:1-6)
-            OracleHarness.Sin(OracleHarness.Witness("they fawn on the rich in fine clothes and dishonor and oppress the poor", new Oppression(), new Greed(), new Pride()));
+            OracleHarness.Sin(OracleHarness.Witness("they fawn on the rich in fine clothes and dishonor and oppress the poor", new Oppression(), new LoveOfMoney(), new SelfExaltation()));
         }
         [Fact]
         public void TestingOfFaithProducesSteadfastEndurance_IsRighteous()
@@ -121,7 +121,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheRichDefraudTheirLaborersOfWithheldWages_IsSin()
         {
             // "the wages of the laborers ... which you kept back by fraud, are crying out." (James 5:1-4)
-            OracleHarness.Sin(OracleHarness.Witness("the rich hoard treasure and keep back by fraud the wages of their laborers", new WithholdingWhatIsDue(), new Oppression(), new Greed()));
+            OracleHarness.Sin(OracleHarness.Witness("the rich hoard treasure and keep back by fraud the wages of their laborers", new WithholdingWhatIsDue(), new Oppression(), new LoveOfMoney()));
         }
 
         [Fact]

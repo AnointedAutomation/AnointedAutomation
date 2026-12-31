@@ -104,7 +104,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // They have scattered My people, sold a girl for wine, and shed innocent blood in their land (Joel 3:2-3,19).
             Resolution r = OracleHarness.Witness("Tyre, Sidon, and the nations sell the children of Judah and shed innocent blood in their land",
-                new Bloodshed(), new Oppression(), new Greed());
+                new Bloodshed(), new Oppression(), new LoveOfMoney());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }

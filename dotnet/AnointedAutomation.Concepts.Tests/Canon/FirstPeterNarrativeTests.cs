@@ -106,14 +106,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void LiveNoLongerInDebaucheryDrunkennessAndLawlessIdolatry_IsSin()
         {
             // "the time that is past suffices for ... living in sensuality, passions, drunkenness, orgies, drinking parties, and lawless idolatry." (1 Peter 4:3)
-            OracleHarness.Sin(OracleHarness.Witness("the Gentiles spend their days in sensuality, drunkenness, carousing, and lawless idolatry", new Debauchery(), new Drunkenness(), new Carousing(), new Idolatry()));
+            OracleHarness.Sin(OracleHarness.Witness("the Gentiles spend their days in sensuality, drunkenness, carousing, and lawless idolatry", new Debauchery(), new Drunkenness(), new Carousing(), new FalseWorship()));
         }
 
         [Fact]
         public void PutAwayMaliceDeceitHypocrisyEnvyAndSlander_IsSin()
         {
             // "put away all malice and all deceit and hypocrisy and envy and all slander." (1 Peter 2:1)
-            OracleHarness.Sin(OracleHarness.Witness("the flesh clings to malice and deceit and envy and slander against the brethren", new Malice(), new Deceit(), new Envy(), new Slander()));
+            OracleHarness.Sin(OracleHarness.Witness("the flesh clings to malice and deceit and envy and slander against the brethren", new Malice(), new Lying(), new EnvyOfNeighbor(), new Slander()));
         }
 
         [Fact]

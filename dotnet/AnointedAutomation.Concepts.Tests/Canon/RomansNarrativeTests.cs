@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void HumanityExchangesTheTruthOfGodForIdols_IsSin()
         {
             // "They exchanged the truth about God for a lie, and worshiped ... created things." (Romans 1:23-25)
-            OracleHarness.Sin(OracleHarness.Grounded("they exchange the glory of God for idols", Grounding.InIdol("created things"), new Idolatry(), new Deceit()));
+            OracleHarness.Sin(OracleHarness.Grounded("they exchange the glory of God for idols", Grounding.InIdol("created things"), new FalseWorship(), new Lying()));
         }
 
         [Fact]
@@ -93,9 +93,9 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheDepravedMindGivenOverToEveryWickedness_IsSin()
         {
             // "Filled with every kind of wickedness ... envy, murder, strife, deceit." (Romans 1:29)
-            OracleHarness.Sin(OracleHarness.Witness("the depraved mind full of wickedness", new Murder(), new Envy(), new Deceit()));
+            OracleHarness.Sin(OracleHarness.Witness("the depraved mind full of wickedness", new Murder(), new EnvyOfNeighbor(), new Lying()));
             // Capital vice (Murder) drives disorder to its maximum.
-            Resolution r = OracleHarness.Witness("the depraved mind full of wickedness", new Murder(), new Envy(), new Deceit());
+            Resolution r = OracleHarness.Witness("the depraved mind full of wickedness", new Murder(), new EnvyOfNeighbor(), new Lying());
             Assert.Equal(1.0, r.Disorder);
         }
         [Fact]

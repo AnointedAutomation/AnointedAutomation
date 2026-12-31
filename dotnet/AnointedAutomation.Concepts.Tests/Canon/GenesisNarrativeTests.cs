@@ -37,7 +37,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void BabelBuildsAgainstHeaven_IsSin()
         {
             // "Let us build... a tower that reaches to the heavens, so that we may make a name for ourselves." (Genesis 11:4)
-            OracleHarness.Sin(OracleHarness.Witness("the tower of Babel", new Pride(), new Boasting(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("the tower of Babel", new SelfExaltation(), new Boasting(), new Defiance()));
         }
 
         [Fact]
@@ -87,7 +87,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void JacobDeceivesIsaacForTheBlessing_IsSin()
         {
             // "Your brother came deceitfully and took your blessing." (Genesis 27:35)
-            OracleHarness.Sin(OracleHarness.Witness("Jacob deceives Isaac to steal Esau's blessing", new Deceit(), new Theft()));
+            OracleHarness.Sin(OracleHarness.Witness("Jacob deceives Isaac to steal Esau's blessing", new Lying(), new Theft()));
         }
 
         [Fact]
@@ -131,7 +131,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheSerpentDeceivesEve_IsSin()
         {
             // "The serpent deceived me, and I ate." (Genesis 3:13)
-            OracleHarness.Sin(OracleHarness.Witness("the serpent deceives Eve", new Deceit(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("the serpent deceives Eve", new Lying(), new Defiance()));
         }
     }
 }

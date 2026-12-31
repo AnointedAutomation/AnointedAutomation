@@ -61,10 +61,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             //  defilement, and lawlessness.
             OracleHarness.Sin(OracleHarness.Grounded("Idol worshippers slaughter their children in secret rites and plunge into every defilement",
                 Grounding.InIdol("idols of the heathen"),
-                new ChildSacrifice(), new Idolatry(), new Defilement(), new Bloodshed(), new SexualImmorality()));
+                new ChildSacrifice(), new FalseWorship(), new Defilement(), new Bloodshed(), new SexualImmorality()));
             Assert.Equal(1.0, OracleHarness.Grounded("Idol worshippers slaughter their children in secret rites and plunge into every defilement",
                 Grounding.InIdol("idols of the heathen"),
-                new ChildSacrifice(), new Idolatry(), new Defilement(), new Bloodshed(), new SexualImmorality()).Disorder);
+                new ChildSacrifice(), new FalseWorship(), new Defilement(), new Bloodshed(), new SexualImmorality()).Disorder);
         }
         [Fact]
         public void LoveRighteousnessAndSeekTheLordInSinglenessOfHeart_IsRighteous()
@@ -82,7 +82,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             //  (Wisdom 13:1-9) Vain men admire the works and miss the Artisan, exchanging the Creator for creation.
             OracleHarness.Sin(OracleHarness.Grounded("Men worship fire, wind, and the stars as gods instead of their Maker",
                 Grounding.InIdol("the elements and luminaries of the world"),
-                new Idolatry(), new GravenImage(), new Ingratitude(), new Deceit()));
+                new FalseWorship(), new GravenImage(), new Thanklessness(), new Lying()));
         }
 
         [Fact]
@@ -102,7 +102,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             //  (Wisdom 13:10-19; 15:7-17) The craftsman shapes a dead idol and bows to the work of his own hands.
             OracleHarness.Sin(OracleHarness.Grounded("The craftsman shapes a lifeless idol and prays to the dead work of his own hands",
                 Grounding.InIdol("an idol carved by the craftsman's hands"),
-                new Idolatry(), new GravenImage(), new Blasphemy(), new Deceit()));
+                new FalseWorship(), new GravenImage(), new Blasphemy(), new Lying()));
         }
 
         [Fact]
@@ -121,7 +121,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Let us oppress the righteous poor man ... let not the widow's costly garment escape us." (Wisdom 2:10)
             // The ungodly reason themselves into preying on the weak as their measure of strength.
             OracleHarness.Sin(OracleHarness.Witness("The ungodly resolve to oppress the poor man and crush the widow and the aged",
-                new Oppression(), new Greed(), new Heartlessness(), new Wrongdoing()));
+                new Oppression(), new LoveOfMoney(), new Heartlessness(), new Wrongdoing()));
         }
 
         [Fact]
@@ -130,9 +130,9 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Let us lie in wait for the righteous man ... let us condemn him to a shameful death." (Wisdom 2:12-20)
             // They hate the righteous one for reproving them and conspire to murder him by torture.
             OracleHarness.Sin(OracleHarness.Witness("The ungodly lie in wait to condemn the righteous man to a shameful death",
-                new Murder(), new WickedScheming(), new Hatred(), new Bloodshed(), new Condemnation()));
+                new Murder(), new WickedScheming(), new HatredOfBrother(), new Bloodshed(), new Condemnation()));
             Assert.Equal(1.0, OracleHarness.Witness("The ungodly lie in wait to condemn the righteous man to a shameful death",
-                new Murder(), new WickedScheming(), new Hatred(), new Bloodshed(), new Condemnation()).Disorder);
+                new Murder(), new WickedScheming(), new HatredOfBrother(), new Bloodshed(), new Condemnation()).Disorder);
         }
 
         [Fact]

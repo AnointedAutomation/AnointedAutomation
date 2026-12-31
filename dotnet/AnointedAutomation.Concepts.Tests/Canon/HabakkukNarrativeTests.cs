@@ -115,7 +115,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The conqueror enlarges his greed like the grave, heaping up plunder and pledges that are not his own.
             OracleHarness.Sin(OracleHarness.Grounded("The Babylonian heaps up the plunder of many nations in insatiable greed",
                 Grounding.InIdol("plunder"),
-                new Greed(), new Theft(), new Covetousness(),
+                new LoveOfMoney(), new Theft(), new Covetousness(),
                 new Oppression(), new SelfSeeking()));
         }
 
@@ -142,8 +142,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The maker trusts the graven image he carved, a dumb idol with no breath, forsaking the living God.
             OracleHarness.Sin(OracleHarness.Grounded("The Babylonian worships the dumb graven images of wood and stone that he himself overlaid",
                 Grounding.InIdol("graven images"),
-                new Idolatry(), new GravenImage(), new Deceit(),
-                new Blasphemy(), new Pride()));
+                new FalseWorship(), new GravenImage(), new Lying(),
+                new Blasphemy(), new SelfExaltation()));
         }
 
         [Fact]
@@ -153,7 +153,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Babylonian sweeps up nations like sand and worships his own strength, crediting his might as his god.
             OracleHarness.Sin(OracleHarness.Grounded("The Chaldean scoffs at kings and credits his conquering might to his own strength as his god",
                 Grounding.InIdol("his own might"),
-                new Pride(), new Boasting(), new Idolatry(),
+                new SelfExaltation(), new Boasting(), new FalseWorship(),
                 new Oppression(), new Blasphemy()));
         }
 

@@ -147,7 +147,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "What will ye give me, and I will deliver him unto you? And they covenanted with him for thirty pieces of silver." (Matthew 26:14-16)
             // Treacherous betrayal of the innocent for greed.
             OracleHarness.Sin(OracleHarness.Witness("Judas betrays Christ for thirty pieces of silver (Matthew 26:14-16)",
-                new Treachery(), new Greed(), new Deceit(), new CovenantBreaking()));
+                new Treachery(), new LoveOfMoney(), new Lying(), new CovenantBreaking()));
         }
 
         [Fact]

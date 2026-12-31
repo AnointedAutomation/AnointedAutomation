@@ -51,7 +51,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void FallingBackIntoFalsehoodTheftRageAndSlander_IsSin()
         {
             // "Get rid of all bitterness, rage and anger ... brawling and slander, along with every form of malice." (Ephesians 4:25, 28, 31)
-            OracleHarness.Sin(OracleHarness.Witness("the old self lives in falsehood, theft, fits of rage, slander, and malice", new Deceit(), new Theft(), new FitsOfRage(), new Slander(), new Malice()));
+            OracleHarness.Sin(OracleHarness.Witness("the old self lives in falsehood, theft, fits of rage, slander, and malice", new Lying(), new Theft(), new FitsOfRage(), new Slander(), new Malice()));
         }
         [Fact]
         public void GodChoosesAndAdoptsUsBeforeTheCreationOfTheWorld_IsADivineAct()
@@ -99,7 +99,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void SexualImmoralityImpurityAndGreedHaveNoPlaceAmongTheSaints_IsSin()
         {
             // "But among you there must not be even a hint of sexual immorality, or of any kind of impurity, or of greed." (Ephesians 5:3-5)
-            OracleHarness.Sin(OracleHarness.Witness("the impure indulge in immorality, impurity, greed, and obscene talk", new SexualImmorality(), new Impurity(), new Greed(), new FilthyLanguage(), new Idolatry()));
+            OracleHarness.Sin(OracleHarness.Witness("the impure indulge in immorality, impurity, greed, and obscene talk", new SexualImmorality(), new Impurity(), new LoveOfMoney(), new FilthyLanguage(), new FalseWorship()));
         }
 
         [Fact]
@@ -120,14 +120,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheFormerGentileLifeWithoutHopeAndWithoutGod_IsSin()
         {
             // "Remember that ... you were separate from Christ ... without hope and without God in the world." (Ephesians 2:11-12)
-            OracleHarness.Sin(OracleHarness.Grounded("the Gentiles once lived without God, following the cravings of the flesh", Grounding.InIdol("the gods of the uncircumcised nations"), new Idolatry(), new Impurity()));
+            OracleHarness.Sin(OracleHarness.Grounded("the Gentiles once lived without God, following the cravings of the flesh", Grounding.InIdol("the gods of the uncircumcised nations"), new FalseWorship(), new Impurity()));
         }
 
         [Fact]
         public void TheGentileLifeGivenOverToSensualityAndImpurity_IsSin()
         {
             // "Having lost all sensitivity, they have given themselves over to sensuality so as to indulge in every kind of impurity, with a continual lust for more." (Ephesians 4:19)
-            OracleHarness.Sin(OracleHarness.Witness("the Gentiles give themselves over to sensuality, impurity, and greed", new Debauchery(), new Impurity(), new Greed(), new Lust()));
+            OracleHarness.Sin(OracleHarness.Witness("the Gentiles give themselves over to sensuality, impurity, and greed", new Debauchery(), new Impurity(), new LoveOfMoney(), new LustfulDesire()));
         }
 
         [Fact]

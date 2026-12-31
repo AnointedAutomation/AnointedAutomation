@@ -23,7 +23,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void Amos_TramplingThePoor_IsSin()
         {
             // "They trample on the heads of the poor." (Amos 2:7)
-            OracleHarness.Sin(OracleHarness.Witness("trampling the poor", new Oppression(), new Greed()));
+            OracleHarness.Sin(OracleHarness.Witness("trampling the poor", new Oppression(), new LoveOfMoney()));
         }
 
         [Fact]

@@ -57,7 +57,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheBrothersSellJoseph_IsSin()
         {
             // Envy drives them to wrong their brother (Genesis 37).
-            OracleHarness.Sin(OracleHarness.Witness("the brothers sell Joseph", new Wrongdoing(), new Envy()));
+            OracleHarness.Sin(OracleHarness.Witness("the brothers sell Joseph", new Wrongdoing(), new EnvyOfNeighbor()));
         }
 
         [Fact]
@@ -71,7 +71,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheFallIsSin()
         {
             // Eating what God forbade; death enters (Genesis 3:6; Romans 5:12).
-            OracleHarness.Sin(OracleHarness.Witness("the fall", new Disobedience(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("the fall", new Disobedience(), new Defiance()));
         }
     }
 }

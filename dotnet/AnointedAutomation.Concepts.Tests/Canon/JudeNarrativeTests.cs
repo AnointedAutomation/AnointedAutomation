@@ -36,7 +36,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GrumblersBoastingAndFlatteringForAdvantage_IsSin()
         {
             // "grumblers, malcontents ... loud-mouthed boasters, showing favoritism to gain advantage." (Jude 16)
-            OracleHarness.Sin(OracleHarness.Witness("they grumble and find fault, mouthing loud boasts and flattering people to gain advantage", new Ingratitude(), new Boasting(), new Greed()));
+            OracleHarness.Sin(OracleHarness.Witness("they grumble and find fault, mouthing loud boasts and flattering people to gain advantage", new Thanklessness(), new Boasting(), new LoveOfMoney()));
         }
 
         [Fact]
@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheAngelsWhoLeftTheirProperDwelling_IsSin()
         {
             // "the angels who did not stay within their own position of authority, but left their proper dwelling." (Jude 6)
-            OracleHarness.Sin(OracleHarness.Witness("the angels abandon their proper dwelling, rebelling in pride against their appointed position", new Rebellion(), new Pride(), new Disobedience()));
+            OracleHarness.Sin(OracleHarness.Witness("the angels abandon their proper dwelling, rebelling in pride against their appointed position", new Defiance(), new SelfExaltation(), new Disobedience()));
         }
 
         [Fact]
@@ -86,15 +86,15 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheWayOfCainBalaamAndKorah_IsSin()
         {
             // "they walked in the way of Cain and abandoned themselves for the sake of gain to Balaam's error and perished in Korah's rebellion." (Jude 11)
-            OracleHarness.Sin(OracleHarness.Witness("they walk in the way of Cain who murdered, run after Balaam's error for gain, and perish in Korah's rebellion", new Murder(), new Greed(), new Rebellion()));
-            Assert.Equal(1.0, OracleHarness.Witness("they walk in the way of Cain who murdered, run after Balaam's error for gain, and perish in Korah's rebellion", new Murder(), new Greed(), new Rebellion()).Disorder);
+            OracleHarness.Sin(OracleHarness.Witness("they walk in the way of Cain who murdered, run after Balaam's error for gain, and perish in Korah's rebellion", new Murder(), new LoveOfMoney(), new Defiance()));
+            Assert.Equal(1.0, OracleHarness.Witness("they walk in the way of Cain who murdered, run after Balaam's error for gain, and perish in Korah's rebellion", new Murder(), new LoveOfMoney(), new Defiance()).Disorder);
         }
 
         [Fact]
         public void UnbelievingIsraelDestroyedForRefusingToTrustTheLord_IsSin()
         {
             // "afterward destroyed those who did not believe." (Jude 5)
-            OracleHarness.Sin(OracleHarness.Witness("those saved out of Egypt afterward did not believe and rebelled against the Lord", new Disobedience(), new Rebellion(), new Ingratitude()));
+            OracleHarness.Sin(OracleHarness.Witness("those saved out of Egypt afterward did not believe and rebelled against the Lord", new Disobedience(), new Defiance(), new Thanklessness()));
         }
 
         [Fact]

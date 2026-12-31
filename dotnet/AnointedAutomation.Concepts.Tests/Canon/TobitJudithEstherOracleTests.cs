@@ -39,7 +39,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void HamansGenocidalPlot_IsGraveSin()
         {
             // Haman plots to destroy all the Jews out of wounded pride (Esther 3).
-            Resolution r = OracleHarness.Witness("Haman's plot to destroy a people", new Murder(), new Pride());
+            Resolution r = OracleHarness.Witness("Haman's plot to destroy a people", new Murder(), new SelfExaltation());
 
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);

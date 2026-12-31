@@ -23,7 +23,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void BoastingInHumanWisdomAndTeachers_IsSin()
         {
             // "Let no one boast about human leaders." (1 Corinthians 3:21; 4:7)
-            OracleHarness.Sin(OracleHarness.Witness("the church boasts in human wisdom", new Boasting(), new Pride()));
+            OracleHarness.Sin(OracleHarness.Witness("the church boasts in human wisdom", new Boasting(), new SelfExaltation()));
         }
 
         [Fact]
@@ -101,7 +101,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void WorshipingIdolsAtTheTempleFeasts_IsSin()
         {
             // "You cannot drink the cup of the Lord and the cup of demons." (1 Corinthians 10:14, 21)
-            OracleHarness.Sin(OracleHarness.Grounded("the Corinthians feast at idol altars", Grounding.InIdol("demons of the table"), new Idolatry()));
+            OracleHarness.Sin(OracleHarness.Grounded("the Corinthians feast at idol altars", Grounding.InIdol("demons of the table"), new FalseWorship()));
         }
 
         [Fact]

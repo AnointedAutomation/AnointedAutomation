@@ -11,7 +11,7 @@ namespace AnointedAutomation.Concepts
     // concept unleashes the most destruction.
 
     /// <summary>Murder: the unjust taking of a life. "You shall not murder." (Exodus 20:13)</summary>
-    public sealed class Murder : MoralConcept
+    public sealed class Murder : Hatred
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -27,7 +27,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Defilement: the violation of a person, equated with murder. (Deuteronomy 22:25-27)</summary>
-    public sealed class Defilement : MoralConcept
+    public sealed class Defilement : Irreverence
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -43,7 +43,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Wronging a neighbour generally: harm done to another. "Love does no harm to a neighbor." (Romans 13:10)</summary>
-    public sealed class Wrongdoing : MoralConcept
+    public sealed class Wrongdoing : Rebellion
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -59,7 +59,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Theft: taking what is not due. "You shall not steal." (Exodus 20:15)</summary>
-    public sealed class Theft : MoralConcept
+    public sealed class Theft : Greed
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -88,7 +88,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Withholding what is due: defrauding the worker of wages. (James 5:4)</summary>
-    public sealed class WithholdingWhatIsDue : MoralConcept
+    public sealed class WithholdingWhatIsDue : Injustice
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -104,7 +104,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Bloodshed: shedding innocent blood. "Hands that shed innocent blood." (Proverbs 6:17)</summary>
-    public sealed class Bloodshed : MoralConcept
+    public sealed class Bloodshed : Hatred
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -120,7 +120,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Oppression: crushing the weak and the poor. "Do not mistreat the widow or the fatherless." (Exodus 22:22)</summary>
-    public sealed class Oppression : MoralConcept
+    public sealed class Oppression : Injustice
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -136,7 +136,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Child sacrifice: the detestable practice of the nations. "Do not give your children to Molek." (Leviticus 18:21)</summary>
-    public sealed class ChildSacrifice : MoralConcept
+    public sealed class ChildSacrifice : Idolatry
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -153,7 +153,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Self-seeking: "Love ... is not self-seeking." (1 Corinthians 13:5)</summary>
-    public sealed class SelfSeeking : MoralConcept
+    public sealed class SelfSeeking : Pride
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -169,7 +169,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>A grudge: keeping a record of wrongs. "Love ... keeps no record of wrongs." (1 Corinthians 13:5)</summary>
-    public sealed class Grudge : MoralConcept
+    public sealed class Grudge : Hatred
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -185,7 +185,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Boasting: "Love ... does not boast." (1 Corinthians 13:4)</summary>
-    public sealed class Boasting : MoralConcept
+    public sealed class Boasting : Pride
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -200,24 +200,8 @@ namespace AnointedAutomation.Concepts
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet;
     }
 
-    /// <summary>Envy: "Love does not envy." (1 Corinthians 13:4)</summary>
-    public sealed class Envy : MoralConcept
-    {
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
-        public override Gravity Gravity => Gravity.Minor;
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
-        public override string Name => "Envy";
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
-        public override string Scripture => "1 Corinthians 13:4";
-        /// <inheritdoc/>
-        public override bool Violates(DivineAttribute facet) => facet is LoveFacet;
-    }
-
     /// <summary>Rudeness: dishonoring others. "Love ... does not dishonor others." (1 Corinthians 13:5)</summary>
-    public sealed class Rudeness : MoralConcept
+    public sealed class Rudeness : Strife
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -233,7 +217,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Delighting in evil: "Love does not delight in evil." (1 Corinthians 13:6)</summary>
-    public sealed class DelightingInEvil : MoralConcept
+    public sealed class DelightingInEvil : Hatred
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -249,7 +233,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Condemnation: crushing the broken and contrite. "A bruised reed he will not break." (Matthew 12:20)</summary>
-    public sealed class Condemnation : MoralConcept
+    public sealed class Condemnation : Injustice
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -265,7 +249,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Indifference: withholding compassion from one in need. "If anyone ... has no pity." (1 John 3:17)</summary>
-    public sealed class Indifference : MoralConcept
+    public sealed class Indifference : Sloth
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -281,7 +265,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Unforgiveness: refusing the mercy one has received. (Matthew 18:35)</summary>
-    public sealed class Unforgiveness : MoralConcept
+    public sealed class Unforgiveness : Hatred
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -297,7 +281,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Disobedience to God: doing what He forbade. "She took ... and ate." (Genesis 3:6)</summary>
-    public sealed class Disobedience : MoralConcept
+    public sealed class Disobedience : Rebellion
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -312,24 +296,8 @@ namespace AnointedAutomation.Concepts
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
     }
 
-    /// <summary>Rebellion against God. "Rebellion is like the sin of divination." (1 Samuel 15:23)</summary>
-    public sealed class Rebellion : MoralConcept
-    {
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
-        public override Gravity Gravity => Gravity.Grave;
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
-        public override string Name => "Rebellion";
-        /// <inheritdoc/>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
-        public override string Scripture => "1 Samuel 15:23";
-        /// <inheritdoc/>
-        public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
-    }
-
     /// <summary>Treachery: breaking faith, betraying a covenant. "Do not be unfaithful." (Malachi 2:10)</summary>
-    public sealed class Treachery : MoralConcept
+    public sealed class Treachery : Deceit
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -345,7 +313,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Chaos: sowing disorder. "For God is not a God of disorder but of peace." (1 Corinthians 14:33)</summary>
-    public sealed class Chaos : MoralConcept
+    public sealed class Chaos : Rebellion
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -361,7 +329,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Lawlessness: "Sin is lawlessness." (1 John 3:4)</summary>
-    public sealed class Lawlessness : MoralConcept
+    public sealed class Lawlessness : Rebellion
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
