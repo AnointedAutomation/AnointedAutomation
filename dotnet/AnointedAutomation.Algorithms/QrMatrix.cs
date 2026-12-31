@@ -11,6 +11,8 @@ namespace AnointedAutomation.Algorithms.QrCode
         private readonly bool[,] _dark;
         private readonly bool[,] _function;
 
+        /// <summary>Creates an all-light grid.</summary>
+        /// <param name="size">Modules per side.</param>
         internal QrMatrix(int size)
         {
             Size = size;
@@ -22,27 +24,45 @@ namespace AnointedAutomation.Algorithms.QrCode
         public int Size { get; }
 
         /// <summary>True if the module at (x, y) is dark.</summary>
+        /// <param name="x">Column.</param>
+        /// <param name="y">Row.</param>
+        /// <returns>The module's colour: true for dark.</returns>
         public bool IsDark(int x, int y)
         {
             return _dark[y, x];
         }
 
+        /// <summary>Says whether a module belongs to a function pattern or reserved area.</summary>
+        /// <param name="x">Column.</param>
+        /// <param name="y">Row.</param>
+        /// <returns>True when data and masking must leave it alone.</returns>
         internal bool IsFunction(int x, int y)
         {
             return _function[y, x];
         }
 
+        /// <summary>Colours a data module.</summary>
+        /// <param name="x">Column.</param>
+        /// <param name="y">Row.</param>
+        /// <param name="dark">True for dark.</param>
         internal void Set(int x, int y, bool dark)
         {
             _dark[y, x] = dark;
         }
 
+        /// <summary>Colours a module and marks it as a function module.</summary>
+        /// <param name="x">Column.</param>
+        /// <param name="y">Row.</param>
+        /// <param name="dark">True for dark.</param>
         internal void SetFunction(int x, int y, bool dark)
         {
             _dark[y, x] = dark;
             _function[y, x] = true;
         }
 
+        /// <summary>Flips a module's colour.</summary>
+        /// <param name="x">Column.</param>
+        /// <param name="y">Row.</param>
         internal void Toggle(int x, int y)
         {
             _dark[y, x] = !_dark[y, x];

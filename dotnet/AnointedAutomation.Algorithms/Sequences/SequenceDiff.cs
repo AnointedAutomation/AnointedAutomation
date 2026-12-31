@@ -51,6 +51,12 @@ namespace AnointedAutomation.Algorithms.Sequences
             return MergeEqualRuns(ops);
         }
 
+        /// <summary>Appends one insert or delete and the equal run that follows it, in reverse order.</summary>
+        /// <param name="ops">The runs collected from the end of the lists.</param>
+        /// <param name="insert">True for an insert, false for a delete.</param>
+        /// <param name="px">The before index where the previous step ended.</param>
+        /// <param name="py">The after index where the previous step ended.</param>
+        /// <param name="x">The before index reached at this step.</param>
         private static void AddEdit(List<SequenceEdit> ops, bool insert, int px, int py, int x)
         {
             if (insert)
@@ -74,6 +80,9 @@ namespace AnointedAutomation.Algorithms.Sequences
             ops.Add(new SequenceEdit(SequenceEditKind.Delete, px, py, 1));
         }
 
+        /// <summary>Appends the equal run at the start of both lists, if any.</summary>
+        /// <param name="ops">The runs collected so far.</param>
+        /// <param name="length">The length of the common prefix.</param>
         private static void AddInitialEqual(List<SequenceEdit> ops, int length)
         {
             if (length > 0)
@@ -82,6 +91,13 @@ namespace AnointedAutomation.Algorithms.Sequences
             }
         }
 
+        /// <summary>Walks the saved search levels from the end back to the start and collects the edit runs.</summary>
+        /// <param name="levels">The furthest positions saved after each edit count.</param>
+        /// <param name="solution">The edit distance found.</param>
+        /// <param name="n">The length of the before list.</param>
+        /// <param name="m">The length of the after list.</param>
+        /// <param name="offset">The array index of diagonal zero.</param>
+        /// <returns>The runs from last to first.</returns>
         private static List<SequenceEdit> Backtrack(List<int[]> levels, int solution, int n, int m, int offset)
         {
             List<SequenceEdit> ops = new List<SequenceEdit>();
@@ -109,12 +125,25 @@ namespace AnointedAutomation.Algorithms.Sequences
             return ops;
         }
 
+        /// <summary>Finds which neighbouring diagonal the path came from.</summary>
+        /// <param name="k">The current diagonal.</param>
+        /// <param name="d">The current edit count.</param>
+        /// <param name="previous">The positions of the level before.</param>
+        /// <param name="offset">The array index of diagonal zero.</param>
+        /// <param name="insert">Receives true when the step was an insert.</param>
+        /// <returns>The previous diagonal.</returns>
         private static int ChoosePreviousDiagonal(int k, int d, int[] previous, int offset, out bool insert)
         {
             insert = k == -d || (k != d && previous[offset + k - 1] < previous[offset + k + 1]);
             return insert ? k + 1 : k - 1;
         }
 
+        /// <summary>Picks where a diagonal starts at this edit count, from the better of its neighbours.</summary>
+        /// <param name="d">The edit count.</param>
+        /// <param name="diagonal">The diagonal, x minus y.</param>
+        /// <param name="furthest">The furthest x per diagonal.</param>
+        /// <param name="offset">The array index of diagonal zero.</param>
+        /// <returns>The starting x.</returns>
         private static int ChooseStartX(int d, int diagonal, int[] furthest, int offset)
         {
             if (d == 0)
@@ -130,6 +159,14 @@ namespace AnointedAutomation.Algorithms.Sequences
             return furthest[offset + diagonal - 1] + 1;
         }
 
+        /// <summary>Follows equal elements along a diagonal.</summary>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <param name="before">The starting list.</param>
+        /// <param name="after">The target list.</param>
+        /// <param name="comparer">The equality comparer.</param>
+        /// <param name="x">The before index to start at.</param>
+        /// <param name="diagonal">The diagonal, x minus y.</param>
+        /// <returns>The before index where the equal elements end.</returns>
         private static int ExtendSnake<T>(IReadOnlyList<T> before, IReadOnlyList<T> after, IEqualityComparer<T> comparer, int x, int diagonal)
         {
             int y = x - diagonal;
@@ -142,6 +179,16 @@ namespace AnointedAutomation.Algorithms.Sequences
             return x;
         }
 
+        /// <summary>The forward Myers search: tries edit counts in turn and saves the furthest positions of each.</summary>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <param name="before">The starting list.</param>
+        /// <param name="after">The target list.</param>
+        /// <param name="comparer">The equality comparer.</param>
+        /// <param name="maxEdits">The largest edit count to try.</param>
+        /// <param name="offset">The array index of diagonal zero.</param>
+        /// <param name="furthest">Work array of the furthest x per diagonal.</param>
+        /// <param name="levels">Receives a copy of the work array per edit count.</param>
+        /// <returns>The edit distance, or -1 when it exceeds the bound.</returns>
         private static int FindLevels<T>(
             IReadOnlyList<T> before,
             IReadOnlyList<T> after,
@@ -175,6 +222,10 @@ namespace AnointedAutomation.Algorithms.Sequences
             return solution;
         }
 
+        /// <summary>Says whether a run can be merged into the last one.</summary>
+        /// <param name="op">The next run.</param>
+        /// <param name="result">The merged runs so far.</param>
+        /// <returns>True when both are equal runs.</returns>
         private static bool IsEqualAfterEqual(SequenceEdit op, List<SequenceEdit> result)
         {
             return op.Kind == SequenceEditKind.Equal
@@ -182,6 +233,9 @@ namespace AnointedAutomation.Algorithms.Sequences
                 && result[result.Count - 1].Kind == SequenceEditKind.Equal;
         }
 
+        /// <summary>Joins neighbouring equal runs into one.</summary>
+        /// <param name="ops">The runs in order.</param>
+        /// <returns>The merged runs.</returns>
         private static List<SequenceEdit> MergeEqualRuns(List<SequenceEdit> ops)
         {
             List<SequenceEdit> result = new List<SequenceEdit>();
@@ -201,6 +255,12 @@ namespace AnointedAutomation.Algorithms.Sequences
             return result;
         }
 
+        /// <summary>Rejects null lists or comparer and a negative edit bound.</summary>
+        /// <typeparam name="T">The element type.</typeparam>
+        /// <param name="before">The starting list.</param>
+        /// <param name="after">The target list.</param>
+        /// <param name="comparer">The equality comparer.</param>
+        /// <param name="maxEdits">The edit bound.</param>
         private static void ValidateArguments<T>(
             IReadOnlyList<T> before,
             IReadOnlyList<T> after,

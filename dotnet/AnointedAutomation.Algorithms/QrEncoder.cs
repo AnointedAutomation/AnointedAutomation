@@ -22,6 +22,9 @@ namespace AnointedAutomation.Algorithms.QrCode
         /// </summary>
         /// <exception cref="ArgumentNullException">text is null.</exception>
         /// <exception cref="ArgumentException">text does not fit any supported version.</exception>
+        /// <param name="text">The text to encode.</param>
+        /// <param name="ecc">How much damage the code can recover from.</param>
+        /// <returns>The finished module grid.</returns>
         public static QrMatrix Encode(string text, QrErrorCorrectionLevel ecc = QrErrorCorrectionLevel.M)
         {
             ArgumentNullException.ThrowIfNull(text);
@@ -49,6 +52,10 @@ namespace AnointedAutomation.Algorithms.QrCode
 
         // ---- Stage 5: masking ----
 
+        /// <summary>Tries all eight masks and leaves the one with the lowest penalty applied.</summary>
+        /// <param name="m">The matrix with data placed.</param>
+        /// <param name="ecc">The error-correction level, needed for the format bits that are scored.</param>
+        /// <returns>The chosen mask number.</returns>
         private static int ApplyBestMask(QrMatrix m, QrErrorCorrectionLevel ecc)
         {
             int bestMask = 0;
@@ -69,6 +76,9 @@ namespace AnointedAutomation.Algorithms.QrCode
             return bestMask;
         }
 
+        /// <summary>Flips every data module the mask pattern selects; applying it twice restores the matrix.</summary>
+        /// <param name="m">The matrix.</param>
+        /// <param name="mask">The mask number, 0 to 7.</param>
         private static void ApplyMask(QrMatrix m, int mask)
         {
             int size = m.Size;
@@ -90,6 +100,11 @@ namespace AnointedAutomation.Algorithms.QrCode
 
         // ---- Stage 1: data codewords (mode + count + bytes + terminator + padding) ----
 
+        /// <summary>Writes the byte-mode header, payload, terminator and padding up to the version's data capacity.</summary>
+        /// <param name="payload">The UTF-8 bytes of the text.</param>
+        /// <param name="version">The QR version.</param>
+        /// <param name="ecc">The error-correction level.</param>
+        /// <returns>The data codewords.</returns>
         private static byte[] BuildDataCodewords(byte[] payload, int version, QrErrorCorrectionLevel ecc)
         {
             int dataCodewordCount = QrVersion.GetEcBlocks(version, ecc).TotalDataCodewords;
@@ -123,6 +138,9 @@ namespace AnointedAutomation.Algorithms.QrCode
 
         // ---- Stage 3: function patterns ----
 
+        /// <summary>Draws the finder, timing and alignment patterns and the dark module, and reserves the format and version areas.</summary>
+        /// <param name="m">The empty matrix.</param>
+        /// <param name="version">The QR version.</param>
         private static void BuildFunctionPatterns(QrMatrix m, int version)
         {
             int size = m.Size;
@@ -165,12 +183,20 @@ namespace AnointedAutomation.Algorithms.QrCode
             }
         }
 
+        /// <summary>Gets the right column of a two-column data strip, stepping around the vertical timing column.</summary>
+        /// <param name="column">The nominal right column.</param>
+        /// <returns>The column to use.</returns>
         private static int DataPairRightColumn(int column)
         {
             // Shift the remaining pairs left to skip the vertical timing column.
             return column <= 6 ? column - 1 : column;
         }
 
+        /// <summary>Says whether an alignment centre would overlap one of the three finder patterns.</summary>
+        /// <param name="cx">Centre column.</param>
+        /// <param name="cy">Centre row.</param>
+        /// <param name="size">Modules per side.</param>
+        /// <returns>True when the alignment pattern must be skipped.</returns>
         private static bool IsInFinder(int cx, int cy, int size)
         {
             // Alignment centres land inside a finder region when near a corner.
@@ -180,6 +206,11 @@ namespace AnointedAutomation.Algorithms.QrCode
             return nearTopLeft || nearTopRight || nearBottomLeft;
         }
 
+        /// <summary>Evaluates a mask formula at one module.</summary>
+        /// <param name="mask">The mask number, 0 to 7.</param>
+        /// <param name="x">Column.</param>
+        /// <param name="y">Row.</param>
+        /// <returns>True when the module is flipped.</returns>
         private static bool MaskCondition(int mask, int x, int y)
         {
             switch (mask)
@@ -196,6 +227,10 @@ namespace AnointedAutomation.Algorithms.QrCode
             }
         }
 
+        /// <summary>Draws a 5 by 5 alignment pattern.</summary>
+        /// <param name="m">The matrix.</param>
+        /// <param name="cx">Centre column.</param>
+        /// <param name="cy">Centre row.</param>
         private static void PlaceAlignment(QrMatrix m, int cx, int cy)
         {
             for (int dy = -2; dy <= 2; dy++)
@@ -211,6 +246,9 @@ namespace AnointedAutomation.Algorithms.QrCode
 
         // ---- Stage 4: data placement (zigzag, upward then downward) ----
 
+        /// <summary>Writes the codeword bits into the free modules, zigzagging up and down two-column strips from the right.</summary>
+        /// <param name="m">The matrix with function patterns drawn.</param>
+        /// <param name="codewords">The interleaved data and error-correction codewords.</param>
         private static void PlaceData(QrMatrix m, byte[] codewords)
         {
             int size = m.Size;
@@ -239,6 +277,10 @@ namespace AnointedAutomation.Algorithms.QrCode
             }
         }
 
+        /// <summary>Draws a finder pattern and its light separator, clipped to the matrix.</summary>
+        /// <param name="m">The matrix.</param>
+        /// <param name="x0">Left column of the 7 by 7 finder.</param>
+        /// <param name="y0">Top row of the 7 by 7 finder.</param>
         private static void PlaceFinder(QrMatrix m, int x0, int y0)
         {
             for (int dy = -1; dy <= 7; dy++)
@@ -260,6 +302,10 @@ namespace AnointedAutomation.Algorithms.QrCode
 
         // ---- Stage 6: format & version information ----
 
+        /// <summary>Writes both copies of the format information.</summary>
+        /// <param name="m">The matrix.</param>
+        /// <param name="ecc">The error-correction level.</param>
+        /// <param name="mask">The mask number.</param>
         private static void PlaceFormatInformation(QrMatrix m, QrErrorCorrectionLevel ecc, int mask)
         {
             int format = QrFormatInfo.Build(ecc, mask);
@@ -287,6 +333,9 @@ namespace AnointedAutomation.Algorithms.QrCode
             }
         }
 
+        /// <summary>Writes both copies of the version information, which only versions 7 and above carry.</summary>
+        /// <param name="m">The matrix.</param>
+        /// <param name="version">The QR version.</param>
         private static void PlaceVersionInformation(QrMatrix m, int version)
         {
             if (version < 7)
@@ -305,6 +354,10 @@ namespace AnointedAutomation.Algorithms.QrCode
             }
         }
 
+        /// <summary>Reads one bit of the codeword stream, most significant bit first.</summary>
+        /// <param name="codewords">The codewords.</param>
+        /// <param name="bitIndex">The bit position in the whole stream.</param>
+        /// <returns>True for a set bit.</returns>
         private static bool ReadBit(byte[] codewords, int bitIndex)
         {
             int value = codewords[bitIndex >> 3];
@@ -312,6 +365,8 @@ namespace AnointedAutomation.Algorithms.QrCode
             return ((value >> bit) & 1) == 1;
         }
 
+        /// <summary>Marks the format information modules as function modules so data skips them.</summary>
+        /// <param name="m">The matrix.</param>
         private static void ReserveFormatArea(QrMatrix m)
         {
             int size = m.Size;
@@ -339,6 +394,8 @@ namespace AnointedAutomation.Algorithms.QrCode
             }
         }
 
+        /// <summary>Marks the two version information blocks as function modules so data skips them.</summary>
+        /// <param name="m">The matrix.</param>
         private static void ReserveVersionArea(QrMatrix m)
         {
             int size = m.Size;
@@ -352,6 +409,12 @@ namespace AnointedAutomation.Algorithms.QrCode
             }
         }
 
+        /// <summary>Sets a function module from one bit of a value.</summary>
+        /// <param name="m">The matrix.</param>
+        /// <param name="x">Column.</param>
+        /// <param name="y">Row.</param>
+        /// <param name="value">The bit string.</param>
+        /// <param name="bitIndex">The bit to read, 0 being the lowest.</param>
         private static void SetFunctionBit(QrMatrix m, int x, int y, int value, int bitIndex)
         {
             bool bit = ((value >> bitIndex) & 1) == 1;
@@ -360,6 +423,11 @@ namespace AnointedAutomation.Algorithms.QrCode
 
         // ---- Stage 2: split into blocks, add EC, interleave ----
 
+        /// <summary>Splits the data into blocks, computes each block's error correction and interleaves both.</summary>
+        /// <param name="dataCodewords">The data codewords.</param>
+        /// <param name="version">The QR version.</param>
+        /// <param name="ecc">The error-correction level.</param>
+        /// <returns>The codewords in placement order.</returns>
         private static byte[] StructureFinalMessage(byte[] dataCodewords, int version, QrErrorCorrectionLevel ecc)
         {
             QrEcBlocks layout = QrVersion.GetEcBlocks(version, ecc);
@@ -407,8 +475,12 @@ namespace AnointedAutomation.Algorithms.QrCode
         {
             private readonly List<bool> _bits = new List<bool>();
 
+            /// <summary>The number of bits held.</summary>
             public int Length => _bits.Count;
 
+            /// <summary>Appends the low bits of a value, most significant first.</summary>
+            /// <param name="value">The value.</param>
+            /// <param name="bitCount">How many low bits to append.</param>
             public void Append(int value, int bitCount)
             {
                 for (int i = bitCount - 1; i >= 0; i--)
@@ -417,6 +489,8 @@ namespace AnointedAutomation.Algorithms.QrCode
                 }
             }
 
+            /// <summary>Packs the bits into bytes, zero filling the last one.</summary>
+            /// <returns>The bytes.</returns>
             public byte[] ToBytes()
             {
                 int byteCount = (_bits.Count + 7) / 8;

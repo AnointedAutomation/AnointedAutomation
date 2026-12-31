@@ -91,6 +91,9 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Throws when a time setting is zero or negative.</summary>
+        /// <param name="value">The setting's value.</param>
+        /// <param name="name">The setting's name, used in the error.</param>
         private static void RequirePositive(TimeSpan value, string name)
         {
             if (value <= TimeSpan.Zero)

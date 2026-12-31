@@ -15,6 +15,8 @@ namespace AnointedAutomation.Algorithms.QrCode
         /// Builds the generator polynomial of the given degree (number of EC codewords).
         /// Coefficients are returned as GF(256) values, highest degree first.
         /// </summary>
+        /// <param name="degree">The number of error-correction codewords.</param>
+        /// <returns>The <paramref name="degree"/> + 1 coefficients.</returns>
         public static int[] BuildGeneratorPolynomial(int degree)
         {
             int[] poly = new int[] { 1 };
@@ -36,6 +38,9 @@ namespace AnointedAutomation.Algorithms.QrCode
         /// <summary>
         /// Computes <paramref name="ecCount"/> error-correction codewords for the data block.
         /// </summary>
+        /// <param name="data">The data codewords of one block.</param>
+        /// <param name="ecCount">How many error-correction codewords to produce.</param>
+        /// <returns>The error-correction codewords.</returns>
         public static byte[] Encode(byte[] data, int ecCount)
         {
             ArgumentNullException.ThrowIfNull(data);
