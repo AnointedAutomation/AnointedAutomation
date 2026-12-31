@@ -15,90 +15,20 @@ namespace AnointedAutomation.Freestanding.Tests.Audit
     public class ImageAuditorTests
     {
         /// <summary>
-        /// Proves a minimal mapped image passes and the result is tied to the flat image digest.
+        /// Proves a flat image that differs from ELF loadable bytes fails with AA2207.
         /// </summary>
         [Fact]
-        public void MinimalFixtureImage_Pass_DigestMatchesBin()
+        public void BinDiffers_AA2207()
         {
-            string root = CreateTempDir();
-            string elfPath = Path.Combine(root, "hello.elf");
-            string binPath = Path.Combine(root, "hello.bin");
-            string mapPath = Path.Combine(root, "hello.map");
-
+            var fixture = CreateFixture();
             byte[] code = new byte[] { 0xC3, 0x90, 0x90, 0x90 };
-            byte[] elf = TestElfBuilder.BuildSimple(code, new string[] { "entry" }, new ulong[] { 0x1000 }, new ulong[] { 4 });
-            File.WriteAllBytes(elfPath, elf);
-            File.WriteAllBytes(binPath, code);
+            byte[] differentBin = new byte[] { 0xC3, 0x90, 0x90, 0x91 };
+            WriteImage(fixture, code, differentBin, new string[] { "entry_differs" }, new ulong[] { 0x1000 }, new ulong[] { 4 }, new string[] { "entry_differs" }, new LinkMapEntry("entry_differs", 0x1000, 4, ".text", "object:boot.o"));
 
-            List<LinkMapObject> objects = new List<LinkMapObject>();
-            objects.Add(new LinkMapObject("boot.o", "abcd", new string[] { "entry" }));
-            List<LinkMapEntry> entries = new List<LinkMapEntry>();
-            entries.Add(new LinkMapEntry("entry", 0x1000, 4, ".text", "object:boot.o"));
-            LinkMapWriter.Write(mapPath, objects, entries);
-
-            AuditResult result = ImageAuditor.Audit(elfPath, binPath, mapPath);
-
-            Assert.Equal("pass", result.Verdict);
-            Assert.Empty(result.Findings);
-            Assert.Equal(ImageAuditor.ComputeSha256Hex(code), result.ImageSha256);
-        }
-
-        /// <summary>
-        /// Proves a statically linked forbidden helper is reported even when the object allows it and no import table exists.
-        /// </summary>
-        [Fact]
-        public void StaticallyLinkedForbiddenHelper_FailsAA2206()
-        {
-            string root = CreateTempDir();
-            string elfPath = Path.Combine(root, "hello.elf");
-            string binPath = Path.Combine(root, "hello.bin");
-            string mapPath = Path.Combine(root, "hello.map");
-
-            byte[] code = new byte[] { 0xC3, 0x90, 0x90, 0x90, 0xC3 };
-            byte[] elf = TestElfBuilder.BuildSimple(code, new string[] { "entry", "__udivti3" }, new ulong[] { 0x1000, 0x1004 }, new ulong[] { 4, 1 });
-            File.WriteAllBytes(elfPath, elf);
-            File.WriteAllBytes(binPath, code);
-
-            List<LinkMapObject> objects = new List<LinkMapObject>();
-            objects.Add(new LinkMapObject("runtime.o", "abcd", new string[] { "entry", "__udivti3" }));
-            List<LinkMapEntry> entries = new List<LinkMapEntry>();
-            entries.Add(new LinkMapEntry("entry", 0x1000, 4, ".text", "object:runtime.o"));
-            entries.Add(new LinkMapEntry("__udivti3", 0x1004, 1, ".text", "object:runtime.o"));
-            LinkMapWriter.Write(mapPath, objects, entries);
-
-            AuditResult result = ImageAuditor.Audit(elfPath, binPath, mapPath);
+            AuditResult result = ImageAuditor.Audit(fixture.ElfPath, fixture.BinPath, fixture.MapPath);
 
             Assert.Equal("fail", result.Verdict);
-            Assert.Contains(result.Findings, finding => string.Equals(finding.Code, AuditFindingIds.ForbiddenSymbol, StringComparison.Ordinal) && string.Equals(finding.Symbol, "__udivti3", StringComparison.Ordinal));
-            Assert.DoesNotContain(result.Findings, finding => string.Equals(finding.Code, AuditFindingIds.DynamicSegmentOrSection, StringComparison.Ordinal));
-        }
-
-        /// <summary>
-        /// Proves an object symbol not listed in the allowed-objects header fails with AA2205.
-        /// </summary>
-        [Fact]
-        public void ObjectSymbolNotAllowed_AA2205()
-        {
-            string root = CreateTempDir();
-            string elfPath = Path.Combine(root, "hello.elf");
-            string binPath = Path.Combine(root, "hello.bin");
-            string mapPath = Path.Combine(root, "hello.map");
-
-            byte[] code = new byte[] { 0xC3, 0x90, 0x90, 0x90 };
-            byte[] elf = TestElfBuilder.BuildSimple(code, new string[] { "entry" }, new ulong[] { 0x1000 }, new ulong[] { 4 });
-            File.WriteAllBytes(elfPath, elf);
-            File.WriteAllBytes(binPath, code);
-
-            List<LinkMapObject> objects = new List<LinkMapObject>();
-            objects.Add(new LinkMapObject("boot.o", "abcd", new string[] { "other" }));
-            List<LinkMapEntry> entries = new List<LinkMapEntry>();
-            entries.Add(new LinkMapEntry("entry", 0x1000, 4, ".text", "object:boot.o"));
-            LinkMapWriter.Write(mapPath, objects, entries);
-
-            AuditResult result = ImageAuditor.Audit(elfPath, binPath, mapPath);
-
-            Assert.Equal("fail", result.Verdict);
-            Assert.Contains(result.Findings, finding => string.Equals(finding.Code, AuditFindingIds.ObjectSymbolNotAllowed, StringComparison.Ordinal) && string.Equals(finding.Symbol, "entry", StringComparison.Ordinal));
+            Assert.Contains(result.Findings, finding => string.Equals(finding.Code, AuditFindingIds.FlatImageDiffersFromElf, StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -107,87 +37,54 @@ namespace AnointedAutomation.Freestanding.Tests.Audit
         [Fact]
         public void DynamicSection_AA2201()
         {
-            string root = CreateTempDir();
-            string elfPath = Path.Combine(root, "hello.elf");
-            string binPath = Path.Combine(root, "hello.bin");
-            string mapPath = Path.Combine(root, "hello.map");
-
+            var fixture = CreateFixture();
             byte[] code = new byte[] { 0xC3, 0x90, 0x90, 0x90 };
-            byte[] elf = TestElfBuilder.BuildSimple(code, new string[] { "entry" }, new ulong[] { 0x1000 }, new ulong[] { 4 });
-            // Patch PT_LOAD type to PT_DYNAMIC (2) at program header start (offset 64)
+            WriteImage(fixture, code, code, new string[] { "entry_dynamic" }, new ulong[] { 0x1000 }, new ulong[] { 4 }, new string[] { "entry_dynamic" }, new LinkMapEntry("entry_dynamic", 0x1000, 4, ".text", "object:boot.o"));
+
+            byte[] elf = File.ReadAllBytes(fixture.ElfPath);
             elf[64] = 2;
             elf[65] = 0;
             elf[66] = 0;
             elf[67] = 0;
-            File.WriteAllBytes(elfPath, elf);
-            File.WriteAllBytes(binPath, code);
+            File.WriteAllBytes(fixture.ElfPath, elf);
 
-            List<LinkMapObject> objects = new List<LinkMapObject>();
-            objects.Add(new LinkMapObject("boot.o", "abcd", new string[] { "entry" }));
-            List<LinkMapEntry> entries = new List<LinkMapEntry>();
-            entries.Add(new LinkMapEntry("entry", 0x1000, 4, ".text", "object:boot.o"));
-            LinkMapWriter.Write(mapPath, objects, entries);
-
-            AuditResult result = ImageAuditor.Audit(elfPath, binPath, mapPath);
+            AuditResult result = ImageAuditor.Audit(fixture.ElfPath, fixture.BinPath, fixture.MapPath);
 
             Assert.Equal("fail", result.Verdict);
             Assert.Contains(result.Findings, finding => string.Equals(finding.Code, AuditFindingIds.DynamicSegmentOrSection, StringComparison.Ordinal));
         }
 
         /// <summary>
-        /// Proves uncovered non-zero bytes in a loadable range are reported as AA2204.
+        /// Proves a minimal mapped image passes and the result is tied to the flat image digest.
         /// </summary>
         [Fact]
-        public void UncoveredBytes_AA2204()
+        public void MinimalFixtureImage_Pass_DigestMatchesBin()
         {
-            string root = CreateTempDir();
-            string elfPath = Path.Combine(root, "hello.elf");
-            string binPath = Path.Combine(root, "hello.bin");
-            string mapPath = Path.Combine(root, "hello.map");
-
+            var fixture = CreateFixture();
             byte[] code = new byte[] { 0xC3, 0x90, 0x90, 0x90 };
-            byte[] elf = TestElfBuilder.BuildSimple(code, new string[] { "entry" }, new ulong[] { 0x1000 }, new ulong[] { 2 });
-            File.WriteAllBytes(elfPath, elf);
-            File.WriteAllBytes(binPath, code);
+            WriteImage(fixture, code, code, new string[] { "entry_minimal" }, new ulong[] { 0x1000 }, new ulong[] { 4 }, new string[] { "entry_minimal" }, new LinkMapEntry("entry_minimal", 0x1000, 4, ".text", "object:boot.o"));
 
-            List<LinkMapObject> objects = new List<LinkMapObject>();
-            objects.Add(new LinkMapObject("boot.o", "abcd", new string[] { "entry" }));
-            List<LinkMapEntry> entries = new List<LinkMapEntry>();
-            entries.Add(new LinkMapEntry("entry", 0x1000, 2, ".text", "object:boot.o"));
-            LinkMapWriter.Write(mapPath, objects, entries);
+            AuditResult result = ImageAuditor.Audit(fixture.ElfPath, fixture.BinPath, fixture.MapPath);
 
-            AuditResult result = ImageAuditor.Audit(elfPath, binPath, mapPath);
-
-            Assert.Equal("fail", result.Verdict);
-            Assert.Contains(result.Findings, finding => string.Equals(finding.Code, AuditFindingIds.UnmappedSymbolOrUncoveredBytes, StringComparison.Ordinal));
+            Assert.Equal("pass", result.Verdict);
+            Assert.Empty(result.Findings);
+            Assert.Equal(ImageAuditor.ComputeSha256Hex(code), result.ImageSha256);
         }
 
         /// <summary>
-        /// Proves a flat image that differs from ELF loadable bytes fails with AA2207.
+        /// Proves an object symbol not listed in the allowed-objects header fails with AA2205.
         /// </summary>
         [Fact]
-        public void BinDiffers_AA2207()
+        public void ObjectSymbolNotAllowed_AA2205()
         {
-            string root = CreateTempDir();
-            string elfPath = Path.Combine(root, "hello.elf");
-            string binPath = Path.Combine(root, "hello.bin");
-            string mapPath = Path.Combine(root, "hello.map");
-
+            var fixture = CreateFixture();
             byte[] code = new byte[] { 0xC3, 0x90, 0x90, 0x90 };
-            byte[] elf = TestElfBuilder.BuildSimple(code, new string[] { "entry" }, new ulong[] { 0x1000 }, new ulong[] { 4 });
-            File.WriteAllBytes(elfPath, elf);
-            File.WriteAllBytes(binPath, new byte[] { 0xC3, 0x90, 0x90, 0x91 });
+            WriteImage(fixture, code, code, new string[] { "entry_object" }, new ulong[] { 0x1000 }, new ulong[] { 4 }, new string[] { "other" }, new LinkMapEntry("entry_object", 0x1000, 4, ".text", "object:boot.o"));
 
-            List<LinkMapObject> objects = new List<LinkMapObject>();
-            objects.Add(new LinkMapObject("boot.o", "abcd", new string[] { "entry" }));
-            List<LinkMapEntry> entries = new List<LinkMapEntry>();
-            entries.Add(new LinkMapEntry("entry", 0x1000, 4, ".text", "object:boot.o"));
-            LinkMapWriter.Write(mapPath, objects, entries);
-
-            AuditResult result = ImageAuditor.Audit(elfPath, binPath, mapPath);
+            AuditResult result = ImageAuditor.Audit(fixture.ElfPath, fixture.BinPath, fixture.MapPath);
 
             Assert.Equal("fail", result.Verdict);
-            Assert.Contains(result.Findings, finding => string.Equals(finding.Code, AuditFindingIds.FlatImageDiffersFromElf, StringComparison.Ordinal));
+            Assert.Contains(result.Findings, finding => string.Equals(finding.Code, AuditFindingIds.ObjectSymbolNotAllowed, StringComparison.Ordinal) && string.Equals(finding.Symbol, "entry_object", StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -196,39 +93,78 @@ namespace AnointedAutomation.Freestanding.Tests.Audit
         [Fact]
         public void ResultJson_SymbolsOrderedByAddress()
         {
-            string root = CreateTempDir();
-            string elfPath = Path.Combine(root, "hello.elf");
-            string binPath = Path.Combine(root, "hello.bin");
-            string mapPath = Path.Combine(root, "hello.map");
-
+            var fixture = CreateFixture();
             byte[] code = new byte[] { 0xC3, 0xC3, 0x90, 0x90 };
-            byte[] elf = TestElfBuilder.BuildSimple(code, new string[] { "b", "a" }, new ulong[] { 0x1001, 0x1000 }, new ulong[] { 1, 1 });
-            File.WriteAllBytes(elfPath, elf);
-            File.WriteAllBytes(binPath, code);
+            WriteImage(fixture, code, code, new string[] { "b_json", "a_json" }, new ulong[] { 0x1001, 0x1000 }, new ulong[] { 1, 1 }, new string[] { "a_json", "b_json" }, new LinkMapEntry("b_json", 0x1001, 1, ".text", "object:boot.o"), new LinkMapEntry("a_json", 0x1000, 1, ".text", "object:boot.o"));
 
-            List<LinkMapObject> objects = new List<LinkMapObject>();
-            objects.Add(new LinkMapObject("boot.o", "abcd", new string[] { "a", "b" }));
-            List<LinkMapEntry> entries = new List<LinkMapEntry>();
-            entries.Add(new LinkMapEntry("b", 0x1001, 1, ".text", "object:boot.o"));
-            entries.Add(new LinkMapEntry("a", 0x1000, 1, ".text", "object:boot.o"));
-            LinkMapWriter.Write(mapPath, objects, entries);
-
-            AuditResult result = ImageAuditor.Audit(elfPath, binPath, mapPath);
+            AuditResult result = ImageAuditor.Audit(fixture.ElfPath, fixture.BinPath, fixture.MapPath);
             string json = AuditResultWriter.ToJson(result);
 
-            Assert.Equal("a", result.Symbols[0].Name);
-            Assert.Equal("b", result.Symbols[1].Name);
-            int aIndex = json.IndexOf("\"name\": \"a\"", StringComparison.Ordinal);
-            int bIndex = json.IndexOf("\"name\": \"b\"", StringComparison.Ordinal);
+            Assert.Equal("a_json", result.Symbols[0].Name);
+            Assert.Equal("b_json", result.Symbols[1].Name);
+            int aIndex = json.IndexOf("\"name\": \"a_json\"", StringComparison.Ordinal);
+            int bIndex = json.IndexOf("\"name\": \"b_json\"", StringComparison.Ordinal);
             Assert.True(aIndex >= 0);
             Assert.True(bIndex > aIndex);
         }
 
-        private static string CreateTempDir()
+        /// <summary>
+        /// Proves a statically linked forbidden helper is reported even when the object allows it and no import table exists.
+        /// </summary>
+        [Fact]
+        public void StaticallyLinkedForbiddenHelper_FailsAA2206()
+        {
+            var fixture = CreateFixture();
+            byte[] code = new byte[] { 0xC3, 0x90, 0x90, 0x90, 0xC3 };
+            WriteImage(fixture, code, code, new string[] { "entry_forbidden", "__udivti3" }, new ulong[] { 0x1000, 0x1004 }, new ulong[] { 4, 1 }, new string[] { "entry_forbidden", "__udivti3" }, new LinkMapEntry("entry_forbidden", 0x1000, 4, ".text", "object:runtime.o"), new LinkMapEntry("__udivti3", 0x1004, 1, ".text", "object:runtime.o"));
+
+            AuditResult result = ImageAuditor.Audit(fixture.ElfPath, fixture.BinPath, fixture.MapPath);
+
+            Assert.Equal("fail", result.Verdict);
+            Assert.Contains(result.Findings, finding => string.Equals(finding.Code, AuditFindingIds.ForbiddenSymbol, StringComparison.Ordinal) && string.Equals(finding.Symbol, "__udivti3", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Findings, finding => string.Equals(finding.Code, AuditFindingIds.DynamicSegmentOrSection, StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Proves uncovered non-zero bytes in a loadable range are reported as AA2204.
+        /// </summary>
+        [Fact]
+        public void UncoveredBytes_AA2204()
+        {
+            var fixture = CreateFixture();
+            byte[] code = new byte[] { 0xC3, 0x90, 0x90, 0x90 };
+            WriteImage(fixture, code, code, new string[] { "entry_uncovered" }, new ulong[] { 0x1000 }, new ulong[] { 2 }, new string[] { "entry_uncovered" }, new LinkMapEntry("entry_uncovered", 0x1000, 2, ".text", "object:boot.o"));
+
+            AuditResult result = ImageAuditor.Audit(fixture.ElfPath, fixture.BinPath, fixture.MapPath);
+
+            Assert.Equal("fail", result.Verdict);
+            Assert.Contains(result.Findings, finding => string.Equals(finding.Code, AuditFindingIds.UnmappedSymbolOrUncoveredBytes, StringComparison.Ordinal));
+        }
+
+        private static (string ElfPath, string BinPath, string MapPath) CreateFixture()
         {
             string root = Path.Combine(Path.GetTempPath(), "freestanding-audit-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
-            return root;
+            return (Path.Combine(root, "hello.elf"), Path.Combine(root, "hello.bin"), Path.Combine(root, "hello.map"));
+        }
+
+        private static void WriteImage(
+            (string ElfPath, string BinPath, string MapPath) fixture,
+            byte[] code,
+            byte[] bin,
+            string[] symbols,
+            ulong[] addresses,
+            ulong[] sizes,
+            string[] allowed,
+            params LinkMapEntry[] entries)
+        {
+            byte[] elf = TestElfBuilder.BuildSimple(code, symbols, addresses, sizes);
+            File.WriteAllBytes(fixture.ElfPath, elf);
+            File.WriteAllBytes(fixture.BinPath, bin);
+            List<LinkMapObject> objects = new List<LinkMapObject>();
+            objects.Add(new LinkMapObject("boot.o", "abcd", allowed));
+            List<LinkMapEntry> mapEntries = new List<LinkMapEntry>(entries);
+            LinkMapWriter.Write(fixture.MapPath, objects, mapEntries);
         }
     }
 }

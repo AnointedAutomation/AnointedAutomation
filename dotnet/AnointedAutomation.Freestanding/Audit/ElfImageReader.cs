@@ -153,6 +153,19 @@ namespace AnointedAutomation.Freestanding.Audit
             return headers;
         }
 
+        private static byte[] ReadSectionNameTable(byte[] bytes, ulong shOff, ushort shEntSize, ushort shNum, ushort shStrNdx)
+        {
+            if (shStrNdx >= shNum)
+            {
+                return Array.Empty<byte>();
+            }
+
+            ulong offset = shOff + ((ulong)shStrNdx * shEntSize);
+            ulong secOffset = ReadUInt64(bytes, checked((int)offset + 24));
+            ulong size = ReadUInt64(bytes, checked((int)offset + 32));
+            return ReadBytes(bytes, secOffset, size);
+        }
+
         private static IReadOnlyList<ElfSection> ReadSections(byte[] bytes, ulong shOff, ushort shEntSize, ushort shNum, ushort shStrNdx)
         {
             List<ElfSection> sections = new List<ElfSection>(shNum);
@@ -171,19 +184,6 @@ namespace AnointedAutomation.Freestanding.Audit
             }
 
             return sections;
-        }
-
-        private static byte[] ReadSectionNameTable(byte[] bytes, ulong shOff, ushort shEntSize, ushort shNum, ushort shStrNdx)
-        {
-            if (shStrNdx >= shNum)
-            {
-                return Array.Empty<byte>();
-            }
-
-            ulong offset = shOff + ((ulong)shStrNdx * shEntSize);
-            ulong secOffset = ReadUInt64(bytes, checked((int)offset + 24));
-            ulong size = ReadUInt64(bytes, checked((int)offset + 32));
-            return ReadBytes(bytes, secOffset, size);
         }
 
         private static string ReadString(byte[] table, uint offset)

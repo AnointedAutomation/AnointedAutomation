@@ -260,6 +260,16 @@ namespace AnointedAutomation.Freestanding.Audit
             }
         }
 
+        private static void CheckSections(ElfImage image, List<AuditFinding> findings)
+        {
+            for (int i = 0; i < image.Sections.Count; i++)
+            {
+                ElfSection section = image.Sections[i];
+                CheckSectionName(section, findings);
+                CheckSectionType(section, findings);
+            }
+        }
+
         private static void CheckSectionType(ElfSection section, List<AuditFinding> findings)
         {
             if (section.Type == ElfImageReader.SectionTypeDynamic)
@@ -275,16 +285,6 @@ namespace AnointedAutomation.Freestanding.Audit
             if (section.Type == ElfImageReader.SectionTypeRela || section.Type == ElfImageReader.SectionTypeRel)
             {
                 findings.Add(new AuditFinding(AuditFindingIds.RelocationSection, "The image contains a relocation section.", section.Name));
-            }
-        }
-
-        private static void CheckSections(ElfImage image, List<AuditFinding> findings)
-        {
-            for (int i = 0; i < image.Sections.Count; i++)
-            {
-                ElfSection section = image.Sections[i];
-                CheckSectionName(section, findings);
-                CheckSectionType(section, findings);
             }
         }
 
@@ -353,6 +353,11 @@ namespace AnointedAutomation.Freestanding.Audit
 
         private static bool ContainsString(IReadOnlyList<string> values, string value)
         {
+            if (values.Count == 0)
+            {
+                return false;
+            }
+
             for (int i = 0; i < values.Count; i++)
             {
                 if (string.Equals(values[i], value, StringComparison.Ordinal))
