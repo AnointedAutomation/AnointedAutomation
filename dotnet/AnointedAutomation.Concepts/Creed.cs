@@ -171,6 +171,7 @@ namespace AnointedAutomation.Concepts
 
                     WriteCharter(writer);
                     WriteNames(writer, "decisionRules", DecisionRules);
+                    writer.WriteString("scriptureNotice", ScriptureNotice.Nasb1995);
                     writer.WriteEndObject();
                 }
 
@@ -261,6 +262,8 @@ namespace AnointedAutomation.Concepts
             }
 
             AppendCharter(md);
+            md.Append('\n');
+            md.Append(ScriptureNotice.Nasb1995);
 
             return md.ToString();
         }

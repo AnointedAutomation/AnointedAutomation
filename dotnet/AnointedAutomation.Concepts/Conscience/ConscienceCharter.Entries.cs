@@ -9,7 +9,7 @@ namespace AnointedAutomation.Concepts.Conscience
 {
     /// <summary>
     /// The charter facets, one per <see cref="CharterFacetId"/> except <see cref="CharterFacetId.Unknown"/>:
-    /// Matthew 22:37-40 for the two tenets, 1 Corinthians 13:1-13 (KJV) trait by trait, and John 3:16 for
+    /// Matthew 22:37-40 for the two tenets, 1 Corinthians 13:1-13 (NASB 1995) trait by trait, and John 3:16 for
     /// sacrificial giving. Each trait names the existing <see cref="Love"/> member that models it, so no
     /// second love model is introduced.
     /// </summary>

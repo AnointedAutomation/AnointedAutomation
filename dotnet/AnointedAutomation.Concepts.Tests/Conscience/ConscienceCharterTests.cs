@@ -186,7 +186,7 @@ namespace AnointedAutomation.Concepts.Tests
                 Assert.False(string.IsNullOrWhiteSpace(ConscienceCharter.FirstCorinthians13[i].Text));
             }
 
-            Assert.EndsWith("the greatest of these is charity.", ConscienceCharter.FirstCorinthians13[12].Text, StringComparison.Ordinal);
+            Assert.EndsWith("the greatest of these is love.", ConscienceCharter.FirstCorinthians13[12].Text, StringComparison.Ordinal);
         }
 
         /// <summary>The two tenets split the facets between them, and both tenet queries are non-empty.</summary>

@@ -1,5 +1,14 @@
 # Changelog: AnointedAutomation.Concepts
 
+## 5.4.0
+Stores Scripture quotations as the New American Standard Bible, 1995 edition (NASB 1995) instead of the King James Version. Additive/minor version bump; public API names are unchanged.
+
+- `ConscienceCharter.FirstCorinthians13`, `John3_16` and `Matthew22_37_40`, and `Gospel.Verses`, now hold NASB 1995 text. `CharterFacetId` members such as `SuffersLong` and `VauntsNotItself` keep their names.
+- New `ScriptureNotice` static class with `public const string Nasb1995` (the Lockman Foundation notice).
+- `Creed.ToJson()` gains one `scriptureNotice` property; `Creed.ToPrompt()` appends the notice once at the end. `NOTICE` at the repository root and the package README carry it (clickable link); the notice is packed into the NuGet package.
+- XML docs, README, `llms.txt`, `llms.md` and `llms.json` now say (NASB 1995); "public domain" removed from those lines. Old CHANGELOG entries are left as they are.
+- Charter facet XML docs for 1 Corinthians 13:4-7 name the Greek verb each facet rests on (MorphGNT SBLGNT lemma).
+
 ## 5.3.0
 Scripture-first grounding and evidence verification (#1903). Additive; existing prompts, prompt ids and public constructors are unchanged.
 

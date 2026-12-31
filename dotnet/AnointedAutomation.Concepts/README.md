@@ -162,7 +162,7 @@ Resolution r = Reality.Revealed().Witness(new Act("fed the hungry", VirtueCatalo
 
 Namespace: `AnointedAutomation.Concepts.Conscience` (source folder `Conscience/`)
 
-The charter an agent answers to, as data, shaped like the virtue catalog. It holds the two tenets of Matthew 22:37-40 (love God, love your neighbor, God first), all thirteen verses of 1 Corinthians 13 (KJV, public domain), John 3:16, and one `CharterFacet` per trait: a stable `CharterFacetId`, the tenet it serves, the verse that states it, a plain question an agent can answer about a proposed action, the existing `Love` member that already models the trait (`Love.patient` for `SuffersLong`, `Love.rejoicesWithTruth` for `RejoicesInTheTruth`, and so on, so there is no second love model), and the `VirtueId`s and `SinId`s it maps to.
+The charter an agent answers to, as data, shaped like the virtue catalog. It holds the two tenets of Matthew 22:37-40 (love God, love your neighbor, God first), all thirteen verses of 1 Corinthians 13 (NASB 1995), John 3:16, and one `CharterFacet` per trait: a stable `CharterFacetId`, the tenet it serves, the verse that states it, a plain question an agent can answer about a proposed action, the existing `Love` member that already models the trait (`Love.patient` for `SuffersLong`, `Love.rejoicesWithTruth` for `RejoicesInTheTruth`, and so on, so there is no second love model), and the `VirtueId`s and `SinId`s it maps to.
 
 A neighbor is any agent an action can affect. `IAgent` has an id and a description and no kind, so a human, a machine, an AI agent or any other mind is named the same way with `Neighbor(agent, effect, isDirect)`, after Luke 10:25-37. Every check names the neighbors it touches, including the indirect and the non-human ones.
 
@@ -225,7 +225,7 @@ Namespace: `AnointedAutomation.Concepts` (source folder `Trinity/` plus `Bond.cs
 | `Bond` | Love itself, the third member of lover x beloved x love (Augustine, De Trinitate VIII-IX). Carries the commitment gate: `Commit(reason)`, `Withdraw(reason)`, `State`, `IsCommitted`, `Gate` (1 or 0), auditable `History`, and condilectio via `ShareWith(third)` / `IsCondilectio(lover, beloved)` (Richard of St. Victor, De Trinitate III). |
 | `Commitment` / `CommitmentEvent` | Enum `Unknown` (0), `Committed`, `Withdrawn`; one recorded choice with `Sequence`, `State`, `Reason`. |
 | `Creed` | A constitution generated from the types: `Creed.ToJson()` (deterministic), `Creed.ToPrompt()` (Markdown system prompt), `MoralConcepts()`, `Attributes()`, `KindOf(concept)`, `DecisionRules`. |
-| `Gospel` / `GospelVerse` | The gospel in Scripture's own words (KJV, 5.1.0): `Gospel.Verses`, five whole verses (John 1:14, 1 Corinthians 15:3-4, Ephesians 2:8-9, Romans 10:9, John 14:6), each a `GospelVerse` with `Heading`, `Reference` and `Text`. `Creed.ToJson()` carries them as `gospel` right after `god`, and `Creed.ToPrompt()` as `## The gospel` right after `## God`. |
+| `Gospel` / `GospelVerse` | The gospel in Scripture's own words (NASB 1995, 5.1.0): `Gospel.Verses`, five whole verses (John 1:14, 1 Corinthians 15:3-4, Ephesians 2:8-9, Romans 10:9, John 14:6), each a `GospelVerse` with `Heading`, `Reference` and `Text`. `Creed.ToJson()` carries them as `gospel` right after `god`, and `Creed.ToPrompt()` as `## The gospel` right after `## God`. |
 
 Additions to existing types (marked "added in 1.1.0" in their XML docs): `Love.Bond`, `Love.Commit(string)`, `Love.Withdraw(string)`, `Love.Exists()`, `Love.IsComplete()`, `Love.ConstructedCommitment`; `Reality.Character`, `Reality.Witness(Act, Grounding, Presence)`; `Word.Speak(Act, Grounding, Presence)`; `Grounding.Life`, `Grounding.Groundless()`; `DivineCharacter.Facets`.
 
@@ -432,6 +432,12 @@ Compiled with nullable reference types enabled (nullable was disabled before). C
 - `Love.Lover`, `Love.Beloved`, `Bond.Third`, `LoveAction.Deed`/`Virtue`/`Reference`/`Exhortation`, `BehaviorResult.Action` and `Situation.Description` are nullable.
 - `IInterpretationStore.Find` and `FindByQuery` return `Task<InterpretationEntry?>`, and `HybridResult.Entry` is `InterpretationEntry?`.
 - The `CanonFacts.TryGet*` methods and `SinCatalog.TryGet` use `[NotNullWhen(true)] out T?`.
+
+## Scripture notice
+
+Scripture quotations taken from the (NASB®) New American Standard Bible®, Copyright © 1960, 1971, 1977, 1995 by The Lockman Foundation. Used by permission. All rights reserved. [www.Lockman.org](https://www.lockman.org)
+
+These quotations belong to The Lockman Foundation and are not covered by this repository's MIT license.
 
 ## License
 

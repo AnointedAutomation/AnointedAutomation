@@ -6,8 +6,8 @@
 namespace AnointedAutomation.Concepts.Conscience
 {
     /// <summary>
-    /// One Scripture of the conscience charter: the typed reference and the text, the King James Version
-    /// for 1 Corinthians 13 and John 3:16 (public domain).
+    /// One Scripture of the conscience charter: the typed reference and the text, the New American Standard
+    /// Bible, 1995 edition (NASB 1995) for 1 Corinthians 13 and John 3:16.
     /// </summary>
     /// <param name="Reference">The typed reference.</param>
     /// <param name="Text">The verse text.</param>

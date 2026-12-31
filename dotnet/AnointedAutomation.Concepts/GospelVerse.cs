@@ -4,8 +4,8 @@
 namespace AnointedAutomation.Concepts
 {
     /// <summary>
-    /// One verse of the gospel the creed states: a heading, the typed reference, and the King James
-    /// Version text (public domain), whole verses with no paraphrase.
+    /// One verse of the gospel the creed states: a heading, the typed reference, and the New American
+    /// Standard Bible, 1995 edition (NASB 1995) text, whole verses with no paraphrase.
     /// </summary>
     /// <param name="Heading">The short heading for the verse.</param>
     /// <param name="Reference">The typed reference.</param>
