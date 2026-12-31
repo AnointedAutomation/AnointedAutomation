@@ -18,7 +18,7 @@ namespace AnointedAutomation.Statistics.Tests
         public void Cdf_Ten_Half_Five()
         {
             BinomialDistribution distribution = new BinomialDistribution(10, 0.5);
-            AssertRelative(0.623046875, distribution.Cdf(5), 1e-12);
+            AssertHelpers.AssertRelative(0.623046875, distribution.Cdf(5), 1e-12);
         }
 
         /// <summary>
@@ -69,14 +69,7 @@ namespace AnointedAutomation.Statistics.Tests
         public void Pmf_Ten_Half_Five()
         {
             BinomialDistribution distribution = new BinomialDistribution(10, 0.5);
-            AssertRelative(0.24609375, distribution.Pmf(5), 1e-12);
-        }
-
-        private static void AssertRelative(double expected, double actual, double tolerance)
-        {
-            double difference = Math.Abs(actual - expected);
-            double scale = Math.Max(Math.Abs(expected), Math.Abs(actual));
-            Assert.True(difference <= tolerance * scale, "Expected " + expected + " but got " + actual + ".");
+            AssertHelpers.AssertRelative(0.24609375, distribution.Pmf(5), 1e-12);
         }
     }
 }

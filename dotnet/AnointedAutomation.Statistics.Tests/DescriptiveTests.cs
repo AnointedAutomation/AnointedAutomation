@@ -50,7 +50,7 @@ namespace AnointedAutomation.Statistics.Tests
         [Fact]
         public void Mean_KnownVector()
         {
-            AssertRelative(5.0, Descriptive.Mean(KnownVector), 1e-12);
+            AssertHelpers.AssertRelative(5.0, Descriptive.Mean(KnownVector), 1e-12);
         }
 
         /// <summary>
@@ -60,8 +60,8 @@ namespace AnointedAutomation.Statistics.Tests
         [Fact]
         public void Median_OddAndEven()
         {
-            AssertRelative(2.0, Descriptive.Median(new double[] { 3, 1, 2 }), 1e-12);
-            AssertRelative(2.5, Descriptive.Median(new double[] { 4, 1, 3, 2 }), 1e-12);
+            AssertHelpers.AssertRelative(2.0, Descriptive.Median(new double[] { 3, 1, 2 }), 1e-12);
+            AssertHelpers.AssertRelative(2.5, Descriptive.Median(new double[] { 4, 1, 3, 2 }), 1e-12);
         }
 
         /// <summary>
@@ -101,8 +101,8 @@ namespace AnointedAutomation.Statistics.Tests
         [Fact]
         public void PopulationVariance_KnownVector()
         {
-            AssertRelative(4.0, Descriptive.PopulationVariance(KnownVector), 1e-12);
-            AssertRelative(2.0, Descriptive.PopulationStandardDeviation(KnownVector), 1e-12);
+            AssertHelpers.AssertRelative(4.0, Descriptive.PopulationVariance(KnownVector), 1e-12);
+            AssertHelpers.AssertRelative(2.0, Descriptive.PopulationStandardDeviation(KnownVector), 1e-12);
         }
 
         /// <summary>
@@ -111,7 +111,7 @@ namespace AnointedAutomation.Statistics.Tests
         [Fact]
         public void SampleVariance_KnownVector()
         {
-            AssertRelative(32.0 / 7.0, Descriptive.SampleVariance(KnownVector), 1e-12);
+            AssertHelpers.AssertRelative(32.0 / 7.0, Descriptive.SampleVariance(KnownVector), 1e-12);
         }
 
         /// <summary>
@@ -126,13 +126,6 @@ namespace AnointedAutomation.Statistics.Tests
             Assert.Equal(0.0, Descriptive.PopulationStandardDeviation(single));
             Assert.Throws<ArgumentException>(() => Descriptive.SampleVariance(single));
             Assert.Throws<ArgumentException>(() => Descriptive.SampleStandardDeviation(single));
-        }
-
-        private static void AssertRelative(double expected, double actual, double tolerance)
-        {
-            double difference = Math.Abs(actual - expected);
-            double scale = Math.Max(Math.Abs(expected), Math.Abs(actual));
-            Assert.True(difference <= tolerance * scale, "Expected " + expected + " but got " + actual + ".");
         }
 
         private static double Invoke(string functionName, ReadOnlySpan<double> values)
