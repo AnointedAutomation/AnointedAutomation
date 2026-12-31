@@ -505,7 +505,7 @@ namespace AnointedAutomation.ETL.Tests
 
             public Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
             {
-                return Task.FromResult(new DataSchema("src", new[] { new FieldSchema("id", FieldType.String, true, null) }));
+                return Task.FromResult(IncrementalTestSchemas.SourceSchema());
             }
 
             public Task<string> GetFingerprintAsync(CancellationToken cancellationToken)
