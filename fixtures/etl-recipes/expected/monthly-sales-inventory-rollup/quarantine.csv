@@ -1,0 +1,3 @@
+rowNumber,source,reason,value
+5,sales,invalid-quantity,-1
+6,sales,invalid-price,abc

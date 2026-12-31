@@ -1,0 +1,3 @@
+sku,name,unit,currency,price,referencePrice,changePercent,reason
+SKU-003,Widget C,ea,USD,15.00,12.00,25.00,price-outside-tolerance
+SKU-004,Widget D,ea,USD,9.00,,,new-sku

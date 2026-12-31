@@ -1,0 +1,4 @@
+month,sku,currency,unitsSold,revenue
+2026-01,SKU-001,USD,5,50.00
+2026-01,SKU-002,EUR,1,25.00
+2026-02,SKU-002,EUR,2,50.00
