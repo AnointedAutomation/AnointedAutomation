@@ -446,6 +446,16 @@ namespace AnointedAutomation.Freestanding.CodeGen
             Emit(Modrm(3, (byte)segReg, (byte)srcReg));
         }
 
+        private static string Required(string text, string parameterName)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                throw new ArgumentException("A value is required.", parameterName);
+            }
+
+            return text;
+        }
+
         private static void ValidateLabelName(string name)
         {
             if (string.IsNullOrWhiteSpace(name))

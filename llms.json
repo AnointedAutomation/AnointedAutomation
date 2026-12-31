@@ -880,6 +880,28 @@
       "notes": "Owner<T>.Create(factory, release) takes exclusive ownership of a new payload and Owner<T>.Adopt(existing, release) takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease."
     },
     {
+      "id": "AnointedAutomation.Freestanding",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Freestanding x86-64 startup: an assembler, a Multiboot 1 header and a startup stub that takes the bootloader handoff in 32-bit protected mode, enters 64-bit long mode with an identity map, sets up a stack and calls compiled C#.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Freestanding",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Freestanding",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Freestanding/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Freestanding.CodeGen"
+      ],
+      "keyTypes": [
+        "X64Assembler",
+        "Fixup",
+        "FixupKind"
+      ],
+      "notes": "Freestanding x86-64 assembler and Multiboot 1 startup stub; checked contracts for the documented patterns, not proven memory safety."
+    },
+    {
       "id": "AnointedAutomation.Pipelines",
       "version": "1.0.2",
       "targetFramework": "net10.0",

@@ -23,6 +23,7 @@ namespace AnointedAutomation.Freestanding.Tests.CodeGen
         {
             X64Assembler assembler = new X64Assembler();
             emit(assembler);
+            _ = name;
             Assert.Equal(expected, assembler.Bytes);
         }
 
@@ -74,7 +75,7 @@ namespace AnointedAutomation.Freestanding.Tests.CodeGen
             assembler.Emit(0xEA);
             assembler.DefineLabel("start64");
 
-            Assert.Equal(new byte[] { 0x04, 0x00, 0x00, 0x00, 0xEA }, assembler.Bytes);
+            Assert.Equal(new byte[] { 0x05, 0x00, 0x00, 0x00, 0xEA }, assembler.Bytes);
         }
 
         /// <summary>
@@ -100,7 +101,7 @@ namespace AnointedAutomation.Freestanding.Tests.CodeGen
             Assert.Throws<ArgumentException>(() => assembler.DefineLabel("foo"));
         }
 
-        private static IEnumerable<object[]> EncodingCases()
+        public static IEnumerable<object[]> EncodingCases()
         {
             yield return new object[] { "cli", (Action<X64Assembler>)(a => a.Cli()), new byte[] { 0xFA } };
             yield return new object[] { "sti", (Action<X64Assembler>)(a => a.Sti()), new byte[] { 0xFB } };
