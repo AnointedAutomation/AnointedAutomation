@@ -1796,6 +1796,34 @@
       "notes": "DataMigrationEngine.Run(records, configuration) returns a deterministic MatchingReport and never mutates input records. Exact ids and blocking keys are trimmed, NFC-composed and case-folded when IgnoreCase is on; missing exact ids are never proof of duplication. Non-exact records are compared only within normalized blocking blocks, bounded by MaxCandidatesPerBlock and MaxComparisonsPerBlock. A block over either bound becomes an Incomplete group in ReviewQueue with every member retained and TruncatedBlockCount reported, so nothing is silently dropped. Fuzzy groups come from accepted pair edges, leaving unrelated block members unmatched; groups whose top accepted scores are within AmbiguityMargin become Ambiguous. SurvivorPolicy.KeepHighestScore selects the earlier stable source index of the best-scoring pair. DataMigrationEngine.ApplyDecisions(report, decisions) validates and applies Accept, Reject, Ambiguous and Defer decisions into a new report without mutating the original; rejected groups retain best-score contributions and evidence lists field names only, never values."
     },
     {
+      "id": "AnointedAutomation.ChangeTracking",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Track object mutations against detached JSON snapshots: record ordered change sets at each checkpoint with RFC 6901 JSON Pointer paths, change kinds and old and new values, and compare the current object against the baseline using AnointedAutomation.Diffing.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.ChangeTracking",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ChangeTracking",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ChangeTracking/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Diffing",
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.ChangeTracking"
+      ],
+      "keyTypes": [
+        "ChangeTrackingOptions",
+        "ChangeTracker",
+        "ChangeSet",
+        "ChangeEntry",
+        "ChangeKind",
+        "UnsupportedSnapshotException"
+      ],
+      "notes": "ChangeTracker<T>(target, options) captures the baseline at once. Checkpoint() diffs the previous checkpoint snapshot (initially the baseline) against now, appends a ChangeSet with the next sequence number starting at 1 and the TimeProvider time, and returns it; an empty set is still recorded. GetChangesSinceBaseline() diffs the baseline against now without recording. History is the recorded change sets in order. Paths are RFC 6901 JSON Pointers such as /Total or /Ship/City; arrays use positional indexes in this version and keyed collection paths from collectionKeys arrive in a later release. A snapshot uses JsonSerializer.SerializeToNode on a copy of the serializer options with MaxDepth 64 and ReferenceHandler null; old and new values are DeepClone()d. Cycles, the depth limit and unsupported types throw UnsupportedSnapshotException after logging with LogMessage.Error. Null inputs throw ArgumentNullException, an unset change kind or null change list entry throws ArgumentException, and a sequence below 1 throws ArgumentOutOfRangeException."
+    },
+    {
       "id": "AnointedAutomation.Voice",
       "version": "1.2.0",
       "targetFramework": "net10.0",
