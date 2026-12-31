@@ -72,6 +72,7 @@ namespace AnointedAutomation.Compliance.Mcp
             }
             catch (McpProtocolException ex)
             {
+                LogMessage.Warning("ComplianceMcp.HandleLineAsync: protocol error.", ex, ("method", method), ("code", ex.Code));
                 return SerializeError(idNode, ex.Code, ex.Message);
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is IOException || ex is UnauthorizedAccessException || ex is JsonException || ex is FormatException)

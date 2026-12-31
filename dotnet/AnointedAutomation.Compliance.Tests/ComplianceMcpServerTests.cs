@@ -18,79 +18,63 @@ using Xunit;
 
 namespace AnointedAutomation.Compliance.Tests
 {
-#pragma warning disable AA0014
-#pragma warning disable AA0018
-#pragma warning disable CA1822
-#pragma warning disable S2325
     /// <summary>
     /// Proves the local MCP adapter contract: protocol handling, bounded paging/export, run isolation, and path safety.
     /// </summary>
     public sealed class ComplianceMcpServerTests
     {
         /// <summary>
-        /// Proves modern discovery and a fresh no-initialize tools/list + tools/call work over real stdio process boundaries.
+        /// Proves the scheduled retention trigger removes an expired reservation without another store call.
         /// </summary>
         [Fact]
-        public async Task ProcessStdio_ModernDiscoveryAndNoInitialize_Works()
+        public async Task AuditRunStore_ScheduledTrigger_RemovesExpiredRuns()
         {
-            using TempDir root = new TempDir();
-            WriteMinimalRepo(root.Path);
-            using McpProcess process = McpProcess.Start(root.Path);
+            using AuditRunStore store = new AuditRunStore(10, TimeSpan.FromMilliseconds(50));
+            Assert.True(store.TryBegin(1, "/approved", "/approved", DateTimeOffset.UtcNow, out string runRef, out string error), error);
+            Assert.NotEmpty(runRef);
+            Assert.Equal(1, store.ActiveRuns);
 
-            JsonObject discover = await process.SendAsync(new JsonObject
+            Stopwatch elapsed = Stopwatch.StartNew();
+            while (store.ActiveRuns != 0 && elapsed.Elapsed < TimeSpan.FromSeconds(5))
             {
-                ["jsonrpc"] = "2.0",
-                ["id"] = 1,
-                ["method"] = "server/discover",
-                ["params"] = new JsonObject()
-            });
-            AssertDiscoveryResult(discover);
+                await Task.Delay(25);
+            }
 
-            JsonObject list = await process.SendAsync(new JsonObject
-            {
-                ["jsonrpc"] = "2.0",
-                ["id"] = 2,
-                ["method"] = "tools/list",
-                ["params"] = new JsonObject { ["_meta"] = ModernMeta() }
-            });
-            AssertModernListResult(list);
-
-            JsonObject call = await process.SendAsync(CallTool(3, "compliance_list_frameworks", new JsonObject(), true));
-            AssertModernCallResult(call);
-
-            await process.DisposeAsync();
-            Assert.Empty(process.Stderr);
+            Assert.Equal(0, store.ActiveRuns);
         }
 
         /// <summary>
-        /// Proves legacy initialize/list/call works as a separate negotiated flow.
+        /// Proves CLI and MCP produce the same finding contract for the same synthetic input.
         /// </summary>
         [Fact]
-        public async Task ProcessStdio_LegacyInitialize_Works()
+        public async Task CliAndMcp_SameInput_SameFindings()
         {
             using TempDir root = new TempDir();
-            WriteMinimalRepo(root.Path);
-            using McpProcess process = McpProcess.Start(root.Path);
+            using TempDir reportDir = new TempDir();
+            WriteGapRepo(root.Path);
 
-            JsonObject init = await process.SendAsync(new JsonObject
-            {
-                ["jsonrpc"] = "2.0",
-                ["id"] = 10,
-                ["method"] = "initialize",
-                ["params"] = new JsonObject { ["protocolVersion"] = "2025-11-25", ["clientInfo"] = new JsonObject { ["name"] = "test" } }
-            });
-            AssertLegacyInitResult(init);
+            using StringWriter output = new StringWriter();
+            using StringWriter err = new StringWriter();
+            string jsonPath = Path.Combine(reportDir.Path, "cli.json");
+            int exit = ComplianceCli.Run(new[] { "run", "--framework", "soc2", "--path", root.Path, "--json", jsonPath, "--fail-on", "none" }, output, err);
+            Assert.Equal(0, exit);
+            ComplianceRun cliRun = ComplianceJson.Deserialize(await File.ReadAllTextAsync(jsonPath));
 
-            await process.SendNotificationAsync(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "notifications/initialized", ["params"] = new JsonObject() });
+            McpServer server = CreateServer(root.Path);
+            JsonObject run = await CallAsync(server, "compliance_run", new JsonObject { ["profile"] = "soc2", ["path"] = root.Path });
+            Assert.Equal("ControlsFailed", run["outcome"]?.GetValue<string>());
+            JsonObject page = await CallAsync(server, "compliance_findings", new JsonObject { ["runRef"] = run["runRef"]!.GetValue<string>(), ["pageSize"] = 200 });
+            JsonArray items = page["items"]!.AsArray();
 
-            JsonObject list = await process.SendAsync(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 11, ["method"] = "tools/list", ["params"] = new JsonObject() });
-            AssertLegacyListResult(list);
+            List<string> cliKeys = ExtractCliKeys(cliRun);
+            List<string> mcpKeys = ExtractMcpKeys(items);
 
-            JsonObject call = await process.SendAsync(CallTool(12, "compliance_list_frameworks", new JsonObject(), false));
-            AssertLegacyCallResult(call);
+            cliKeys.Sort(StringComparer.Ordinal);
+            mcpKeys.Sort(StringComparer.Ordinal);
 
-            await process.DisposeAsync();
-            Assert.Empty(process.Stderr);
+            Assert.Equal(cliKeys, mcpKeys);
+            Assert.Contains(cliKeys, key => key.Contains("SOC2-C1-KEY-ROTATION|", StringComparison.Ordinal));
+            Assert.DoesNotContain("Pass", items.ToJsonString(), StringComparison.Ordinal); // missing evidence is not promoted to pass in findings
         }
 
         /// <summary>
@@ -142,36 +126,94 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Proves CLI and MCP produce the same finding contract for the same synthetic input.
+        /// Proves legacy initialize/list/call works as a separate negotiated flow.
         /// </summary>
         [Fact]
-        public async Task CliAndMcp_SameInput_SameFindings()
+        public async Task ProcessStdio_LegacyInitialize_Works()
         {
             using TempDir root = new TempDir();
-            WriteGapRepo(root.Path);
+            WriteMinimalRepo(root.Path);
+            using McpProcess process = McpProcess.Start(root.Path);
 
-            using StringWriter output = new StringWriter();
-            using StringWriter err = new StringWriter();
-            string jsonPath = Path.Combine(root.Path, "cli.json");
-            int exit = ComplianceCli.Run(new[] { "run", "--framework", "soc2", "--path", root.Path, "--json", jsonPath, "--fail-on", "none" }, output, err);
-            Assert.Equal(0, exit);
-            ComplianceRun cliRun = ComplianceJson.Deserialize(await File.ReadAllTextAsync(jsonPath));
+            JsonObject init = await process.SendAsync(new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["id"] = 10,
+                ["method"] = "initialize",
+                ["params"] = new JsonObject { ["protocolVersion"] = "2025-11-25", ["clientInfo"] = new JsonObject { ["name"] = "test" } }
+            });
+            AssertLegacyInitResult(init);
 
-            McpServer server = CreateServer(root.Path);
-            JsonObject run = await CallAsync(server, "compliance_run", new JsonObject { ["profile"] = "soc2", ["path"] = root.Path });
-            Assert.Equal("ControlsFailed", run["outcome"]?.GetValue<string>());
-            JsonObject page = await CallAsync(server, "compliance_findings", new JsonObject { ["runRef"] = run["runRef"]!.GetValue<string>(), ["pageSize"] = 200 });
-            JsonArray items = page["items"]!.AsArray();
+            await process.SendNotificationAsync(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "notifications/initialized", ["params"] = new JsonObject() });
 
-            List<string> cliKeys = ExtractCliKeys(cliRun);
-            List<string> mcpKeys = ExtractMcpKeys(items);
+            JsonObject list = await process.SendAsync(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 11, ["method"] = "tools/list", ["params"] = new JsonObject() });
+            AssertLegacyListResult(list);
 
-            cliKeys.Sort(StringComparer.Ordinal);
-            mcpKeys.Sort(StringComparer.Ordinal);
+            JsonObject call = await process.SendAsync(CallTool(12, "compliance_list_frameworks", new JsonObject(), false));
+            AssertLegacyCallResult(call);
 
-            Assert.Equal(cliKeys, mcpKeys);
-            Assert.Contains(cliKeys, key => key.Contains("SOC2-CC6-ACCESS-CONTROL|", StringComparison.Ordinal));
-            Assert.DoesNotContain("Pass", items.ToJsonString(), StringComparison.Ordinal); // missing evidence is not promoted to pass in findings
+            await process.DisposeAsync();
+            Assert.Empty(process.Stderr);
+        }
+
+        /// <summary>
+        /// Proves modern discovery and a fresh no-initialize tools/list + tools/call work over real stdio process boundaries.
+        /// </summary>
+        [Fact]
+        public async Task ProcessStdio_ModernDiscoveryAndNoInitialize_Works()
+        {
+            using TempDir root = new TempDir();
+            WriteMinimalRepo(root.Path);
+            using McpProcess process = McpProcess.Start(root.Path);
+
+            JsonObject discover = await process.SendAsync(new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["id"] = 1,
+                ["method"] = "server/discover",
+                ["params"] = new JsonObject()
+            });
+            AssertDiscoveryResult(discover);
+
+            JsonObject list = await process.SendAsync(new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["id"] = 2,
+                ["method"] = "tools/list",
+                ["params"] = new JsonObject { ["_meta"] = ModernMeta() }
+            });
+            AssertModernListResult(list);
+
+            JsonObject call = await process.SendAsync(CallTool(3, "compliance_list_frameworks", new JsonObject(), true));
+            AssertModernCallResult(call);
+
+            await process.DisposeAsync();
+            Assert.Empty(process.Stderr);
+        }
+
+        /// <summary>
+        /// Proves oversized limits, deadlines and cancellation return explicit errors and do not retain partial runs.
+        /// </summary>
+        [Fact]
+        public async Task Run_DeadlineAndLimits_FailExplicitly()
+        {
+            using TempDir root = new TempDir();
+            WriteMinimalRepo(root.Path);
+            McpServerOptions options = new McpServerOptionsForTest(root.Path, maxFindings: 1, maxRunSeconds: 1).ToOptions();
+            McpServer slow = new McpServer(options, new AuditRunStore(10, TimeSpan.FromMinutes(5)), () => DateTimeOffset.UtcNow, (request, token) =>
+            {
+                Task.Delay(1500, token).GetAwaiter().GetResult();
+                token.ThrowIfCancellationRequested();
+                return AuditRunner.Run(request, token);
+            });
+
+            JsonObject timeout = await CallExpectErrorAsync(slow, "compliance_run", new JsonObject { ["profile"] = "soc2", ["path"] = root.Path });
+            Assert.Contains("time limit", timeout["message"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
+
+            McpServer capped = new McpServer(new McpServerOptionsForTest(root.Path, maxFindings: 1, maxRunSeconds: 30).ToOptions(), new AuditRunStore(10, TimeSpan.FromMinutes(5)), () => DateTimeOffset.UtcNow, AuditRunner.Run);
+            JsonObject run = await CallAsync(capped, "compliance_run", new JsonObject { ["profile"] = "soc2", ["path"] = root.Path });
+            JsonObject page = await CallAsync(capped, "compliance_findings", new JsonObject { ["runRef"] = run["runRef"]!.GetValue<string>(), ["pageSize"] = 1 });
+            Assert.True(page["items"]!.AsArray().Count <= 1);
         }
 
         /// <summary>
@@ -206,50 +248,27 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Contains("approved", exportDenied["message"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>
-        /// Proves oversized limits, deadlines and cancellation return explicit errors and do not retain partial runs.
-        /// </summary>
-        [Fact]
-        public async Task Run_DeadlineAndLimits_FailExplicitly()
-        {
-            using TempDir root = new TempDir();
-            WriteMinimalRepo(root.Path);
-            McpServerOptions options = new McpServerOptionsForTest(root.Path, maxFindings: 1, maxRunSeconds: 1).ToOptions();
-            McpServer slow = new McpServer(options, new AuditRunStore(10, TimeSpan.FromMinutes(5)), () => DateTimeOffset.UtcNow, (request, token) =>
-            {
-                Task.Delay(1500, token).GetAwaiter().GetResult();
-                token.ThrowIfCancellationRequested();
-                return AuditRunner.Run(request, token);
-            });
-
-            JsonObject timeout = await CallExpectErrorAsync(slow, "compliance_run", new JsonObject { ["profile"] = "soc2", ["path"] = root.Path });
-            Assert.Contains("time limit", timeout["message"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
-
-            McpServer capped = new McpServer(new McpServerOptionsForTest(root.Path, maxFindings: 1, maxRunSeconds: 30).ToOptions(), new AuditRunStore(10, TimeSpan.FromMinutes(5)), () => DateTimeOffset.UtcNow, AuditRunner.Run);
-            JsonObject run = await CallAsync(capped, "compliance_run", new JsonObject { ["profile"] = "soc2", ["path"] = root.Path });
-            JsonObject page = await CallAsync(capped, "compliance_findings", new JsonObject { ["runRef"] = run["runRef"]!.GetValue<string>(), ["pageSize"] = 1 });
-            Assert.True(page["items"]!.AsArray().Count <= 1);
-        }
-
-        private static async Task<JsonObject> CallAsync(McpServer server, string toolName, JsonObject arguments)
-        {
-            string? line = await server.HandleLineAsync(CallTool(99, toolName, arguments, true).ToJsonString());
-            Assert.NotNull(line);
-            JsonObject response = JsonNode.Parse(line ?? throw new InvalidOperationException("No response line."))!.AsObject();
-            Assert.Null(response["error"]);
-            JsonObject structured = response["result"]!["structuredContent"]!.AsObject();
-            return structured;
-        }
-
         private static void AssertDiscoveryResult(JsonObject discover)
         {
             Assert.Equal("2026-07-28", discover["result"]?["protocolVersion"]?.GetValue<string>());
             Assert.Contains("2025-11-25", discover["result"]?["supportedVersions"]?.AsArray().ToString());
         }
 
-        private static void AssertModernListResult(JsonObject list)
+        private static void AssertLegacyCallResult(JsonObject call)
         {
-            Assert.Equal("tools/list", list["result"]?["resultType"]?.GetValue<string>());
+            Assert.Null(call["result"]?["resultType"]);
+            string text = call["result"]?["content"]?[0]?["text"]?.GetValue<string>() ?? string.Empty;
+            Assert.Contains("profiles", text);
+        }
+
+        private static void AssertLegacyInitResult(JsonObject init)
+        {
+            Assert.Equal("2025-11-25", init["result"]?["protocolVersion"]?.GetValue<string>());
+        }
+
+        private static void AssertLegacyListResult(JsonObject list)
+        {
+            Assert.Null(list["result"]?["resultType"]);
             Assert.Contains("compliance_run", list["result"]?["tools"]?.ToJsonString());
         }
 
@@ -265,22 +284,44 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Contains("appstore-google", text);
         }
 
-        private static void AssertLegacyInitResult(JsonObject init)
+        private static void AssertModernListResult(JsonObject list)
         {
-            Assert.Equal("2025-11-25", init["result"]?["protocolVersion"]?.GetValue<string>());
-        }
-
-        private static void AssertLegacyListResult(JsonObject list)
-        {
-            Assert.Null(list["result"]?["resultType"]);
+            Assert.Equal("tools/list", list["result"]?["resultType"]?.GetValue<string>());
             Assert.Contains("compliance_run", list["result"]?["tools"]?.ToJsonString());
         }
 
-        private static void AssertLegacyCallResult(JsonObject call)
+        private static async Task<JsonObject> CallAsync(McpServer server, string toolName, JsonObject arguments)
         {
-            Assert.Null(call["result"]?["resultType"]);
-            string text = call["result"]?["content"]?[0]?["text"]?.GetValue<string>() ?? string.Empty;
-            Assert.Contains("profiles", text);
+            string? line = await server.HandleLineAsync(CallTool(99, toolName, arguments, true).ToJsonString());
+            Assert.NotNull(line);
+            JsonObject response = JsonNode.Parse(line ?? throw new InvalidOperationException("No response line."))!.AsObject();
+            Assert.Null(response["error"]);
+            JsonObject structured = response["result"]!["structuredContent"]!.AsObject();
+            return structured;
+        }
+
+        private static async Task<JsonObject> CallExpectErrorAsync(McpServer server, string toolName, JsonObject arguments)
+        {
+            string? line = await server.HandleLineAsync(CallTool(99, toolName, arguments, true).ToJsonString());
+            Assert.NotNull(line);
+            JsonObject response = JsonNode.Parse(line ?? throw new InvalidOperationException("No response line."))!.AsObject();
+            Assert.NotNull(response["error"]);
+            return response["error"]!.AsObject();
+        }
+
+        private static JsonObject CallTool(int id, string name, JsonObject arguments, bool modern)
+        {
+            JsonObject parameters = new JsonObject { ["name"] = name, ["arguments"] = arguments };
+            if (modern)
+            {
+                parameters["_meta"] = ModernMeta();
+            }
+            return new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = "tools/call", ["params"] = parameters };
+        }
+
+        private static McpServer CreateServer(params string[] roots)
+        {
+            return new McpServer(new McpServerOptionsForTest(roots).ToOptions(), new AuditRunStore(32, TimeSpan.FromMinutes(30)), () => DateTimeOffset.UtcNow, AuditRunner.Run);
         }
 
         private static List<string> ExtractCliKeys(ComplianceRun cliRun)
@@ -306,33 +347,23 @@ namespace AnointedAutomation.Compliance.Tests
             return mcpKeys;
         }
 
-        private static async Task<JsonObject> CallExpectErrorAsync(McpServer server, string toolName, JsonObject arguments)
-        {
-            string? line = await server.HandleLineAsync(CallTool(99, toolName, arguments, true).ToJsonString());
-            Assert.NotNull(line);
-            JsonObject response = JsonNode.Parse(line ?? throw new InvalidOperationException("No response line."))!.AsObject();
-            Assert.NotNull(response["error"]);
-            return response["error"]!.AsObject();
-        }
-
-        private static McpServer CreateServer(params string[] roots)
-        {
-            return new McpServer(new McpServerOptionsForTest(roots).ToOptions(), new AuditRunStore(32, TimeSpan.FromMinutes(30)), () => DateTimeOffset.UtcNow, AuditRunner.Run);
-        }
-
-        private static JsonObject CallTool(int id, string name, JsonObject arguments, bool modern)
-        {
-            JsonObject parameters = new JsonObject { ["name"] = name, ["arguments"] = arguments };
-            if (modern)
-            {
-                parameters["_meta"] = ModernMeta();
-            }
-            return new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = "tools/call", ["params"] = parameters };
-        }
-
         private static JsonObject ModernMeta()
         {
             return new JsonObject { ["protocolVersion"] = "2026-07-28", ["clientCapabilities"] = new JsonObject { ["roots"] = new JsonObject() } };
+        }
+
+        private static void WriteCleanRepo(string root)
+        {
+            WriteMinimalRepo(root);
+            File.WriteAllText(Path.Combine(root, "PRIVACY.md"), "We collect account email only.\n");
+            File.WriteAllText(Path.Combine(root, "RETENTION.md"), "Data retained 30 days.\n");
+        }
+
+        private static void WriteGapRepo(string root)
+        {
+            WriteMinimalRepo(root);
+            File.Delete(Path.Combine(root, "SECURITY.md"));
+            File.WriteAllText(Path.Combine(root, "appsettings.json"), "{\"Password\":\"secret\"}\n");
         }
 
         private static void WriteMinimalRepo(string root)
@@ -344,70 +375,6 @@ namespace AnointedAutomation.Compliance.Tests
             File.WriteAllText(Path.Combine(root, "CODEOWNERS"), "* @owner\n");
             File.WriteAllText(Path.Combine(root, ".github", "workflows", "ci.yml"), "name: ci\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n");
             File.WriteAllText(Path.Combine(root, "Program.cs"), "System.Console.WriteLine(\"ok\");\n");
-        }
-
-        private static void WriteGapRepo(string root)
-        {
-            WriteMinimalRepo(root);
-            File.Delete(Path.Combine(root, "SECURITY.md"));
-            File.WriteAllText(Path.Combine(root, "appsettings.json"), "{\"Password\":\"secret\"}\n");
-        }
-
-        private static void WriteCleanRepo(string root)
-        {
-            WriteMinimalRepo(root);
-            File.WriteAllText(Path.Combine(root, "PRIVACY.md"), "We collect account email only.\n");
-            File.WriteAllText(Path.Combine(root, "RETENTION.md"), "Data retained 30 days.\n");
-        }
-
-        private sealed class TempDir : IDisposable
-        {
-            public TempDir()
-            {
-                Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "anointed-mcp-" + Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(Path);
-            }
-
-            public string Path { get; }
-
-            public void Dispose()
-            {
-                try
-                {
-                    if (Directory.Exists(Path))
-                    {
-                        Directory.Delete(Path, true);
-                    }
-                }
-                catch (IOException ex)
-                {
-                    LogMessage.Warning(ex.Message, ex);
-                }
-                catch (UnauthorizedAccessException ex)
-                {
-                    LogMessage.Warning(ex.Message, ex);
-                }
-            }
-        }
-
-        private sealed class McpServerOptionsForTest
-        {
-            private readonly int maxFindings;
-            private readonly int maxRunSeconds;
-            private readonly string[] roots;
-
-            public McpServerOptionsForTest(string root, int maxFindings = 200, int maxRunSeconds = 30) : this(new[] { root }, maxFindings, maxRunSeconds) { }
-            public McpServerOptionsForTest(string[] roots, int maxFindings = 200, int maxRunSeconds = 30) { this.roots = roots; this.maxFindings = maxFindings; this.maxRunSeconds = maxRunSeconds; }
-
-            public McpServerOptions ToOptions()
-            {
-                List<string> args = new List<string>();
-                foreach (string root in roots) { args.Add("--root"); args.Add(root); }
-                args.Add("--max-findings"); args.Add(maxFindings.ToString(CultureInfo.InvariantCulture));
-                args.Add("--max-run-seconds"); args.Add(maxRunSeconds.ToString(CultureInfo.InvariantCulture));
-                Assert.True(McpServerOptions.TryParse(args.ToArray(), out McpServerOptions? options, out string? error), error);
-                return options == null ? throw new InvalidOperationException("Options were not parsed.") : options;
-            }
         }
 
         private sealed class McpProcess : IDisposable
@@ -422,40 +389,9 @@ namespace AnointedAutomation.Compliance.Tests
 
             public string Stderr { get { lock (stderr) { return stderr.ToString(); } } }
 
-            public static McpProcess Start(string root)
+            public void Dispose()
             {
-                string dll = FindDll();
-                ProcessStartInfo psi = new ProcessStartInfo("dotnet")
-                {
-                    RedirectStandardInput = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                };
-                psi.ArgumentList.Add(dll);
-                psi.ArgumentList.Add("--root");
-                psi.ArgumentList.Add(root);
-                Process proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
-                proc.Start();
-                McpProcess wrapper = new McpProcess(proc);
-                proc.ErrorDataReceived += (_, e) => { if (e.Data != null) { lock (wrapper.stderr) { wrapper.stderr.AppendLine(e.Data); } } };
-                proc.BeginErrorReadLine();
-                return wrapper;
-            }
-
-            public async Task<JsonObject> SendAsync(JsonObject message)
-            {
-                await process.StandardInput.WriteLineAsync(message.ToJsonString());
-                await process.StandardInput.FlushAsync();
-                string? line = await process.StandardOutput.ReadLineAsync();
-                Assert.False(string.IsNullOrWhiteSpace(line));
-                return JsonNode.Parse(line ?? throw new InvalidOperationException("No response line."))!.AsObject();
-            }
-
-            public async Task SendNotificationAsync(JsonObject message)
-            {
-                await process.StandardInput.WriteLineAsync(message.ToJsonString());
-                await process.StandardInput.FlushAsync();
+                DisposeAsync().AsTask().GetAwaiter().GetResult();
             }
 
             public async ValueTask DisposeAsync()
@@ -494,9 +430,40 @@ namespace AnointedAutomation.Compliance.Tests
                 process.Dispose();
             }
 
-            public void Dispose()
+            public async Task<JsonObject> SendAsync(JsonObject message)
             {
-                DisposeAsync().AsTask().GetAwaiter().GetResult();
+                await process.StandardInput.WriteLineAsync(message.ToJsonString());
+                await process.StandardInput.FlushAsync();
+                string? line = await process.StandardOutput.ReadLineAsync();
+                Assert.False(string.IsNullOrWhiteSpace(line));
+                return JsonNode.Parse(line ?? throw new InvalidOperationException("No response line."))!.AsObject();
+            }
+
+            public async Task SendNotificationAsync(JsonObject message)
+            {
+                await process.StandardInput.WriteLineAsync(message.ToJsonString());
+                await process.StandardInput.FlushAsync();
+            }
+
+            public static McpProcess Start(string root)
+            {
+                string dll = FindDll();
+                ProcessStartInfo psi = new ProcessStartInfo("dotnet")
+                {
+                    RedirectStandardInput = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                };
+                psi.ArgumentList.Add(dll);
+                psi.ArgumentList.Add("--root");
+                psi.ArgumentList.Add(root);
+                Process proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
+                proc.Start();
+                McpProcess wrapper = new McpProcess(proc);
+                proc.ErrorDataReceived += (_, e) => { if (e.Data != null) { lock (wrapper.stderr) { wrapper.stderr.AppendLine(e.Data); } } };
+                proc.BeginErrorReadLine();
+                return wrapper;
             }
 
             private static string FindDll()
@@ -516,5 +483,56 @@ namespace AnointedAutomation.Compliance.Tests
                 throw new InvalidOperationException("Could not locate AnointedAutomation.Compliance.Mcp.dll from " + AppContext.BaseDirectory);
             }
         }
+
+        private sealed class McpServerOptionsForTest
+        {
+            private readonly int maxFindings;
+            private readonly int maxRunSeconds;
+            private readonly string[] roots;
+
+            public McpServerOptionsForTest(string root, int maxFindings = 200, int maxRunSeconds = 30) : this(new[] { root }, maxFindings, maxRunSeconds) { }
+            public McpServerOptionsForTest(string[] roots, int maxFindings = 200, int maxRunSeconds = 30) { this.roots = roots; this.maxFindings = maxFindings; this.maxRunSeconds = maxRunSeconds; }
+
+            public McpServerOptions ToOptions()
+            {
+                List<string> args = new List<string>();
+                foreach (string root in roots) { args.Add("--root"); args.Add(root); }
+                args.Add("--max-findings"); args.Add(maxFindings.ToString(CultureInfo.InvariantCulture));
+                args.Add("--max-run-seconds"); args.Add(maxRunSeconds.ToString(CultureInfo.InvariantCulture));
+                Assert.True(McpServerOptions.TryParse(args.ToArray(), out McpServerOptions? options, out string? error), error);
+                return options == null ? throw new InvalidOperationException("Options were not parsed.") : options;
+            }
+        }
+
+        private sealed class TempDir : IDisposable
+        {
+            public TempDir()
+            {
+                Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "anointed-mcp-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(Path);
+            }
+
+            public string Path { get; }
+
+            public void Dispose()
+            {
+                try
+                {
+                    if (Directory.Exists(Path))
+                    {
+                        Directory.Delete(Path, true);
+                    }
+                }
+                catch (IOException ex)
+                {
+                    LogMessage.Warning(ex.Message, ex);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    LogMessage.Warning(ex.Message, ex);
+                }
+            }
+        }
+
     }
 }

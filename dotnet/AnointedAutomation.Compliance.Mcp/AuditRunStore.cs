@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading;
 using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Compliance.Mcp
@@ -11,10 +12,11 @@ namespace AnointedAutomation.Compliance.Mcp
     /// <summary>
     /// Stores completed audit runs in memory with explicit server-minted references, expiry and bounded capacity.
     /// </summary>
-    internal sealed class AuditRunStore
+    internal sealed class AuditRunStore : IDisposable
     {
         private readonly int maxStoredRuns;
         private readonly TimeSpan ttl;
+        private readonly Timer cleanupTimer;
         private readonly object gate = new object();
         private readonly List<StoredRun> runs = new List<StoredRun>();
         private int activeRuns;
@@ -35,6 +37,8 @@ namespace AnointedAutomation.Compliance.Mcp
 
             this.maxStoredRuns = maxStoredRuns;
             this.ttl = ttl;
+            TimeSpan interval = ttl < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : ttl;
+            cleanupTimer = new Timer(_ => RemoveExpired(), null, interval, interval);
         }
 
         /// <summary>Gets active run count.</summary>
@@ -60,6 +64,12 @@ namespace AnointedAutomation.Compliance.Mcp
                     activeRuns--;
                 }
             }
+        }
+
+        /// <summary>Stops the scheduled retention cleanup.</summary>
+        public void Dispose()
+        {
+            cleanupTimer.Dispose();
         }
 
         /// <summary>Creates a run handle and reserves concurrency/capacity.</summary>
@@ -201,6 +211,14 @@ namespace AnointedAutomation.Compliance.Mcp
                     break;
                 }
                 runs.RemoveAt(index);
+            }
+        }
+
+        private void RemoveExpired()
+        {
+            lock (gate)
+            {
+                Cleanup(DateTimeOffset.UtcNow);
             }
         }
 
