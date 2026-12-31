@@ -55,6 +55,24 @@ dotnet tool install -g AnointedAutomation.Algorithms.Cli
 anointed-algo wrap-add 11 3 12
 ```
 
+### AnointedAutomation.Freestanding 1.0.0
+
+Freestanding C# subset contract and fail-closed validator for the supported C# subset.
+
+- Depends on: NuGet Microsoft.CodeAnalysis.CSharp 4.14.0; AnointedAutomation AnointedAutomation.Ownership.Analyzers, AnointedAutomation.Logging
+- Namespaces: AnointedAutomation.Freestanding.Validation
+- Key types: `FreestandingValidator`, `FreestandingValidationResult`, `FreestandingCompilationFactory`, `FreestandingDiagnostic`
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Freestanding (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Freestanding/README.md)
+
+### AnointedAutomation.Ownership.Analyzers 1.0.0
+
+Ownership validation with pragma suppression and use-after-move heuristics.
+
+- Depends on: NuGet Microsoft.CodeAnalysis.CSharp 4.14.0; AnointedAutomation none
+- Namespaces: AnointedAutomation.Ownership.Analyzers
+- Key types: `OwnershipValidation`, `OwnershipDiagnostic`
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/README.md)
+
 ### AnointedAutomation.Units 1.0.1
 
 Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.
