@@ -103,6 +103,9 @@ namespace AnointedAutomation.ETL.Recipes
             Outputs = outputCopy.AsReadOnly();
         }
 
+        /// <summary>Gets the operator-facing description.</summary>
+        public string Description { get; }
+
         /// <summary>Gets the stable recipe id.</summary>
         public string Id { get; }
 
@@ -111,9 +114,6 @@ namespace AnointedAutomation.ETL.Recipes
 
         /// <summary>Gets the display name.</summary>
         public string Name { get; }
-
-        /// <summary>Gets the operator-facing description.</summary>
-        public string Description { get; }
 
         /// <summary>Gets the inputs with their column mappings.</summary>
         public IReadOnlyList<RecipeInput> Inputs { get; }
@@ -130,6 +130,96 @@ namespace AnointedAutomation.ETL.Recipes
         /// <param name="json">The recipe JSON.</param>
         /// <returns>The validated specification.</returns>
         /// <exception cref="ArgumentException">The JSON is malformed or the specification is invalid.</exception>
+        /// <summary>
+        /// Returns a stable hash over the identity, inputs, column mappings, parameters and outputs. Paths and
+        /// input contents are excluded from this hash; the plan fingerprint covers contents and parameters.
+        /// </summary>
+        /// <returns>The uppercase SHA-256 hash.</returns>
+        public string ComputeHash()
+        {
+            using MemoryStream stream = new MemoryStream();
+            using (Utf8JsonWriter writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = false }))
+            {
+                writer.WriteStartObject();
+                writer.WriteString("id", Id);
+                writer.WriteString("version", Version);
+                writer.WriteString("name", Name);
+                writer.WriteString("description", Description);
+                writer.WritePropertyName("inputs");
+                writer.WriteStartArray();
+                for (int index = 0; index < Inputs.Count; index++)
+                {
+                    RecipeInput input = Inputs[index];
+                    writer.WriteStartObject();
+                    writer.WriteString("id", input.Id);
+                    writer.WriteString("kind", input.Kind);
+                    writer.WritePropertyName("columns");
+                    writer.WriteStartObject();
+                    string[] columns = input.Columns.Keys.ToArray();
+                    Array.Sort(columns, StringComparer.Ordinal);
+                    for (int columnIndex = 0; columnIndex < columns.Length; columnIndex++)
+                    {
+                        writer.WriteString(columns[columnIndex], input.Columns[columns[columnIndex]]);
+                    }
+
+                    writer.WriteEndObject();
+                    writer.WriteEndObject();
+                }
+
+                writer.WriteEndArray();
+                writer.WritePropertyName("parameters");
+                writer.WriteStartArray();
+                for (int index = 0; index < Parameters.Count; index++)
+                {
+                    RecipeParameter parameter = Parameters[index];
+                    writer.WriteStartObject();
+                    writer.WriteString("id", parameter.Id);
+                    writer.WriteString("type", parameter.Type);
+                    if (parameter.Default != null)
+                    {
+                        writer.WriteString("default", parameter.Default);
+                    }
+
+                    if (parameter.Min != null)
+                    {
+                        writer.WriteString("min", parameter.Min);
+                    }
+
+                    if (parameter.Max != null)
+                    {
+                        writer.WriteString("max", parameter.Max);
+                    }
+
+                    writer.WriteEndObject();
+                }
+
+                writer.WriteEndArray();
+                writer.WritePropertyName("outputs");
+                writer.WriteStartArray();
+                for (int index = 0; index < Outputs.Count; index++)
+                {
+                    RecipeOutput output = Outputs[index];
+                    writer.WriteStartObject();
+                    writer.WriteString("id", output.Id);
+                    writer.WriteString("kind", output.Kind);
+                    writer.WritePropertyName("columns");
+                    writer.WriteStartArray();
+                    for (int columnIndex = 0; columnIndex < output.Columns.Count; columnIndex++)
+                    {
+                        writer.WriteStringValue(output.Columns[columnIndex]);
+                    }
+
+                    writer.WriteEndArray();
+                    writer.WriteEndObject();
+                }
+
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+            }
+
+            return Convert.ToHexString(SHA256.HashData(stream.ToArray()));
+        }
+
         public static RecipeSpec Parse(string json)
         {
             if (string.IsNullOrWhiteSpace(json))
@@ -235,94 +325,52 @@ namespace AnointedAutomation.ETL.Recipes
             return Encoding.UTF8.GetString(stream.ToArray());
         }
 
-        /// <summary>
-        /// Returns a stable hash over the identity, inputs, column mappings, parameters and outputs. Paths and
-        /// input contents are excluded from this hash; the plan fingerprint covers contents and parameters.
-        /// </summary>
-        /// <returns>The uppercase SHA-256 hash.</returns>
-        public string ComputeHash()
+        private static List<RecipeInput> CopyInputs(IReadOnlyList<RecipeInput> inputs)
         {
-            using MemoryStream stream = new MemoryStream();
-            using (Utf8JsonWriter writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = false }))
+            List<RecipeInput> copy = new List<RecipeInput>(inputs.Count);
+            for (int index = 0; index < inputs.Count; index++)
             {
-                writer.WriteStartObject();
-                writer.WriteString("id", Id);
-                writer.WriteString("version", Version);
-                writer.WriteString("name", Name);
-                writer.WriteString("description", Description);
-                writer.WritePropertyName("inputs");
-                writer.WriteStartArray();
-                for (int index = 0; index < Inputs.Count; index++)
+                RecipeInput input = inputs[index];
+                if (input == null)
                 {
-                    RecipeInput input = Inputs[index];
-                    writer.WriteStartObject();
-                    writer.WriteString("id", input.Id);
-                    writer.WriteString("kind", input.Kind);
-                    writer.WritePropertyName("columns");
-                    writer.WriteStartObject();
-                    string[] columns = input.Columns.Keys.ToArray();
-                    Array.Sort(columns, StringComparer.Ordinal);
-                    for (int columnIndex = 0; columnIndex < columns.Length; columnIndex++)
-                    {
-                        writer.WriteString(columns[columnIndex], input.Columns[columns[columnIndex]]);
-                    }
-
-                    writer.WriteEndObject();
-                    writer.WriteEndObject();
+                    throw new ArgumentException("The input at index " + index + " is null.", nameof(inputs));
                 }
 
-                writer.WriteEndArray();
-                writer.WritePropertyName("parameters");
-                writer.WriteStartArray();
-                for (int index = 0; index < Parameters.Count; index++)
-                {
-                    RecipeParameter parameter = Parameters[index];
-                    writer.WriteStartObject();
-                    writer.WriteString("id", parameter.Id);
-                    writer.WriteString("type", parameter.Type);
-                    if (parameter.Default != null)
-                    {
-                        writer.WriteString("default", parameter.Default);
-                    }
-
-                    if (parameter.Min != null)
-                    {
-                        writer.WriteString("min", parameter.Min);
-                    }
-
-                    if (parameter.Max != null)
-                    {
-                        writer.WriteString("max", parameter.Max);
-                    }
-
-                    writer.WriteEndObject();
-                }
-
-                writer.WriteEndArray();
-                writer.WritePropertyName("outputs");
-                writer.WriteStartArray();
-                for (int index = 0; index < Outputs.Count; index++)
-                {
-                    RecipeOutput output = Outputs[index];
-                    writer.WriteStartObject();
-                    writer.WriteString("id", output.Id);
-                    writer.WriteString("kind", output.Kind);
-                    writer.WritePropertyName("columns");
-                    writer.WriteStartArray();
-                    for (int columnIndex = 0; columnIndex < output.Columns.Count; columnIndex++)
-                    {
-                        writer.WriteStringValue(output.Columns[columnIndex]);
-                    }
-
-                    writer.WriteEndArray();
-                    writer.WriteEndObject();
-                }
-
-                writer.WriteEndArray();
-                writer.WriteEndObject();
+                copy.Add(input);
             }
 
-            return Convert.ToHexString(SHA256.HashData(stream.ToArray()));
+            return copy;
+        }
+
+        private static void EnsureUniqueIds(
+            List<RecipeInput> inputs,
+            List<RecipeParameter> parameters,
+            List<RecipeOutput> outputs)
+        {
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            for (int index = 0; index < inputs.Count; index++)
+            {
+                if (!ids.Add(inputs[index].Id))
+                {
+                    throw new ArgumentException("The id '" + inputs[index].Id + "' is used more than once by inputs, parameters or outputs.", nameof(inputs));
+                }
+            }
+
+            for (int index = 0; index < parameters.Count; index++)
+            {
+                if (!ids.Add(parameters[index].Id))
+                {
+                    throw new ArgumentException("The id '" + parameters[index].Id + "' is used more than once by inputs, parameters or outputs.", nameof(parameters));
+                }
+            }
+
+            for (int index = 0; index < outputs.Count; index++)
+            {
+                if (!ids.Add(outputs[index].Id))
+                {
+                    throw new ArgumentException("The id '" + outputs[index].Id + "' is used more than once by inputs, parameters or outputs.", nameof(outputs));
+                }
+            }
         }
 
         private static void WriteInput(Utf8JsonWriter writer, RecipeInput input)
@@ -340,6 +388,23 @@ namespace AnointedAutomation.ETL.Recipes
 
             writer.WriteEndObject();
             writer.WriteEndObject();
+        }
+
+        private static List<RecipeParameter> CopyParameters(IReadOnlyList<RecipeParameter> parameters)
+        {
+            List<RecipeParameter> copy = new List<RecipeParameter>(parameters.Count);
+            for (int index = 0; index < parameters.Count; index++)
+            {
+                RecipeParameter parameter = parameters[index];
+                if (parameter == null)
+                {
+                    throw new ArgumentException("The parameter at index " + index + " is null.", nameof(parameters));
+                }
+
+                copy.Add(parameter);
+            }
+
+            return copy;
         }
 
         private static void WriteParameter(Utf8JsonWriter writer, RecipeParameter parameter)
@@ -363,6 +428,23 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             writer.WriteEndObject();
+        }
+
+        private static List<RecipeOutput> CopyOutputs(IReadOnlyList<RecipeOutput> outputs)
+        {
+            List<RecipeOutput> copy = new List<RecipeOutput>(outputs.Count);
+            for (int index = 0; index < outputs.Count; index++)
+            {
+                RecipeOutput output = outputs[index];
+                if (output == null)
+                {
+                    throw new ArgumentException("The output at index " + index + " is null.", nameof(outputs));
+                }
+
+                copy.Add(output);
+            }
+
+            return copy;
         }
 
         private static void WriteOutput(Utf8JsonWriter writer, RecipeOutput output)
@@ -461,9 +543,7 @@ namespace AnointedAutomation.ETL.Recipes
                     throw new ArgumentException("The id '" + outputs[index].Id + "' is used more than once by inputs, parameters or outputs.", nameof(outputs));
                 }
             }
-        }
 
-        private static bool IsValidVersion(string version)
         {
             if (string.IsNullOrWhiteSpace(version))
             {
