@@ -734,6 +734,9 @@ namespace AnointedAutomation.ETL.Recipes
             Columns = new ReadOnlyDictionary<string, string>(copy);
         }
 
+        /// <summary>Gets the canonical-name to file-header mapping.</summary>
+        public IReadOnlyDictionary<string, string> Columns { get; }
+
         /// <summary>Gets the stable input id.</summary>
         public string Id { get; }
 
@@ -742,9 +745,6 @@ namespace AnointedAutomation.ETL.Recipes
 
         /// <summary>Gets the operational file path.</summary>
         public string Path { get; }
-
-        /// <summary>Gets the canonical-name to file-header mapping.</summary>
-        public IReadOnlyDictionary<string, string> Columns { get; }
     }
 
     /// <summary>
@@ -791,20 +791,20 @@ namespace AnointedAutomation.ETL.Recipes
             Max = max;
         }
 
+        /// <summary>Gets the optional default value, or null when the caller must supply it.</summary>
+        public string? Default { get; }
+
         /// <summary>Gets the stable parameter id.</summary>
         public string Id { get; }
 
-        /// <summary>Gets the parameter type.</summary>
-        public string Type { get; }
-
-        /// <summary>Gets the optional default value, or null when the caller must supply it.</summary>
-        public string? Default { get; }
+        /// <summary>Gets the optional inclusive maximum, or null.</summary>
+        public string? Max { get; }
 
         /// <summary>Gets the optional inclusive minimum, or null.</summary>
         public string? Min { get; }
 
-        /// <summary>Gets the optional inclusive maximum, or null.</summary>
-        public string? Max { get; }
+        /// <summary>Gets the parameter type.</summary>
+        public string Type { get; }
 
         /// <summary>
         /// Validates one value in its declared type against the bounds.
@@ -1005,13 +1005,13 @@ namespace AnointedAutomation.ETL.Recipes
             Columns = copy.AsReadOnly();
         }
 
+        /// <summary>Gets the columns in order.</summary>
+        public IReadOnlyList<string> Columns { get; }
+
         /// <summary>Gets the stable output id.</summary>
         public string Id { get; }
 
         /// <summary>Gets the output kind: csv or json.</summary>
         public string Kind { get; }
-
-/// <summary>Gets the columns in order.</summary>
-        public IReadOnlyList<string> Columns { get; }
     }
 }

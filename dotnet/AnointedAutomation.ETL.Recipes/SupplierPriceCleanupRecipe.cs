@@ -22,6 +22,10 @@ namespace AnointedAutomation.ETL.Recipes
     {
         private readonly RecipeSpec _spec;
 
+        /// <summary>
+        /// Creates a supplier price cleanup recipe.
+        /// </summary>
+        /// <param name="spec">The recipe spec.</param>
         public SupplierPriceCleanupRecipe(RecipeSpec spec)
         {
             _spec = spec;

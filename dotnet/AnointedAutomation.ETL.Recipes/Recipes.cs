@@ -39,11 +39,11 @@ namespace AnointedAutomation.ETL.Recipes
             Recipe = recipe;
         }
 
-        /// <summary>Gets the recipe spec.</summary>
-        public RecipeSpec Spec { get; }
-
         /// <summary>Gets the implementation.</summary>
         public IRecipe Recipe { get; }
+
+        /// <summary>Gets the recipe spec.</summary>
+        public RecipeSpec Spec { get; }
     }
 
     /// <summary>
@@ -58,6 +58,62 @@ namespace AnointedAutomation.ETL.Recipes
         {
             BaseDirectory = baseDirectory;
             this.definitions = definitions;
+        }
+
+        /// <summary>
+        /// Gets the directory relative to which relative input paths are resolved.
+        /// </summary>
+        public string BaseDirectory { get; }
+
+        /// <summary>Gets the definitions in deterministic order.</summary>
+        public IReadOnlyList<RecipeDefinition> Definitions => definitions.AsReadOnly();
+
+        /// <summary>
+        /// Finds a recipe by id.
+        /// </summary>
+        /// <param name="id">The recipe id.</param>
+        /// <returns>The definition.</returns>
+        /// <exception cref="RecipeInputException">The recipe id is not in the library.</exception>
+        public RecipeDefinition Find(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                throw new RecipeInputException("The recipe id must not be empty.");
+            }
+
+            for (int index = 0; index < definitions.Count; index++)
+            {
+                if (string.Equals(definitions[index].Spec.Id, id, StringComparison.Ordinal))
+                {
+                    return definitions[index];
+                }
+            }
+
+            throw new RecipeInputException("The recipe '" + id + "' is not available. Available recipes: " + string.Join(", ", definitions.Select(definition => definition.Spec.Id)) + ".");
+        }
+
+        /// <summary>
+        /// Creates a library from explicit definitions, for tests and hosts that embed their own specs.
+        /// </summary>
+        /// <param name="definitions">The definitions.</param>
+        /// <returns>The library.</returns>
+        public static RecipeLibrary From(IReadOnlyList<RecipeDefinition> definitions)
+        {
+            if (definitions == null)
+            {
+                throw new ArgumentNullException(nameof(definitions));
+            }
+
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (RecipeDefinition definition in definitions)
+            {
+                if (!ids.Add(definition.Spec.Id))
+                {
+                    throw new RecipeInputException("The recipe id '" + definition.Spec.Id + "' appears more than once.");
+                }
+            }
+
+            return new RecipeLibrary(AppContext.BaseDirectory, definitions.ToList());
         }
 
         /// <summary>
@@ -95,63 +151,6 @@ namespace AnointedAutomation.ETL.Recipes
 
             return new RecipeLibrary(Path.GetFullPath(directory), definitions);
         }
-
-        /// <summary>
-        /// Creates a library from explicit definitions, for tests and hosts that embed their own specs.
-        /// </summary>
-        /// <param name="definitions">The definitions.</param>
-        /// <returns>The library.</returns>
-        public static RecipeLibrary From(IReadOnlyList<RecipeDefinition> definitions)
-        {
-            if (definitions == null)
-            {
-                throw new ArgumentNullException(nameof(definitions));
-            }
-
-            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (RecipeDefinition definition in definitions)
-            {
-                if (!ids.Add(definition.Spec.Id))
-                {
-                    throw new RecipeInputException("The recipe id '" + definition.Spec.Id + "' appears more than once.");
-                }
-            }
-
-            return new RecipeLibrary(AppContext.BaseDirectory, definitions.ToList());
-        }
-
-        /// <summary>
-        /// Gets the directory relative to which relative input paths are resolved.
-        /// </summary>
-        public string BaseDirectory { get; }
-
-        /// <summary>Gets the definitions in deterministic order.</summary>
-        public IReadOnlyList<RecipeDefinition> Definitions => definitions.AsReadOnly();
-
-        /// <summary>
-        /// Finds a recipe by id.
-        /// </summary>
-        /// <param name="id">The recipe id.</param>
-        /// <returns>The definition.</returns>
-        /// <exception cref="RecipeInputException">The recipe id is not in the library.</exception>
-        public RecipeDefinition Find(string id)
-        {
-            if (string.IsNullOrWhiteSpace(id))
-            {
-                throw new RecipeInputException("The recipe id must not be empty.");
-            }
-
-            for (int index = 0; index < definitions.Count; index++)
-            {
-                if (string.Equals(definitions[index].Spec.Id, id, StringComparison.Ordinal))
-                {
-                    return definitions[index];
-                }
-            }
-
-            throw new RecipeInputException("The recipe '" + id + "' is not available. Available recipes: " + string.Join(", ", definitions.Select(definition => definition.Spec.Id)) + ".");
-        }
-
     }
 
     internal static class RecipeFactory
@@ -160,6 +159,7 @@ namespace AnointedAutomation.ETL.Recipes
         /// Creates the implementation for a recipe id.
         /// </summary>
         /// <param name="id">The recipe id.</param>
+        /// <param name="spec">The recipe spec.</param>
         /// <returns>The implementation.</returns>
         /// <exception cref="RecipeInputException">The id is not a known recipe.</exception>
         public static IRecipe Create(string id, RecipeSpec spec)
