@@ -55,6 +55,27 @@ dotnet tool install -g AnointedAutomation.Algorithms.Cli
 anointed-algo wrap-add 11 3 12
 ```
 
+### AnointedAutomation.Templating 1.0.0
+
+Parse a small `{{ }}` template syntax with dotted variable paths, escaped delimiters and nested if/else blocks into an immutable, thread-safe template. This release covers parsing; rendering ships in AnointedAutomation/AnointedAutomation#1160.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Templating`
+- Key types: `TemplateParser`, `Template`, `TemplateOptions`, `TemplateOutputMode`, `TemplateSyntaxException`, `TemplateRenderException`
+- Notes: `TemplateParser.Parse(source, options)` scans the source in one pass. Syntax: `{{path}}`, `{{#if path}}`, `{{else}}`, `{{/if}}`, `\{{` for a literal `{{` and `\\` for a literal `\`. Path segments match `[A-Za-z_][A-Za-z0-9_]*`, joined by dots. `TemplateOptions(maxNestingDepth, strict, outputMode)` requires all three values; `maxNestingDepth` must be in [1, 64] and `outputMode` is `PlainText` or `Html`. Syntax errors throw `TemplateSyntaxException` with 1-based `Line` and `Column`: an unmatched `{{#if}}` reports its opening tag, a stray `{{else}}` or `{{/if}}` reports itself, and an unterminated `{{` reports its start.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Templating (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Templating/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Templating
+```
+
+```csharp
+using AnointedAutomation.Templating;
+
+TemplateOptions options = new TemplateOptions(maxNestingDepth: 4, strict: true, outputMode: TemplateOutputMode.Html);
+Template template = TemplateParser.Parse("Hello {{ user.name }}!", options);
+```
+
 ### AnointedAutomation.Units 1.0.1
 
 Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.

@@ -1007,6 +1007,15 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Templating v1.0.0 (`dotnet/AnointedAutomation.Templating/`)
+Parse a small `{{ }}` template syntax with dotted variable paths, escaped delimiters (`\{{`, `\\`) and nested if/else blocks into an immutable, thread-safe template. This release covers parsing (options, syntax tree and syntax errors); rendering ships in #1160. No dependencies outside the base class library.
+
+- `TemplateParser.Parse(string source, TemplateOptions options)` scans in one pass; `Template` holds the parsed root nodes and the options; `TemplateOptions(maxNestingDepth, strict, outputMode)` requires all three values with `maxNestingDepth` in [1, 64] and `TemplateOutputMode` values `PlainText` and `Html`.
+- `TemplateSyntaxException` carries 1-based `Line` and `Column`; `TemplateRenderException` carries `Path`, `Line` and `Column` for the rendering release.
+- **Dependencies:** **Internal:** none. **External:** none.
+- Tests: `AnointedAutomation.Templating.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
