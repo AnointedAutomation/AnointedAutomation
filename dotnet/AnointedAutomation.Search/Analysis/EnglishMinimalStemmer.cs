@@ -38,6 +38,9 @@ namespace AnointedAutomation.Search.Analysis
             }
         }
 
+        /// <summary>Applies the plural rules to a word that ends in "es": "ies" becomes "y" unless preceded by "a" or "e".</summary>
+        /// <param name="word">A word of at least three characters ending in "es".</param>
+        /// <returns>The singular form, or the word unchanged when the rules keep it.</returns>
         private static string StemEs(string word)
         {
             int len = word.Length;

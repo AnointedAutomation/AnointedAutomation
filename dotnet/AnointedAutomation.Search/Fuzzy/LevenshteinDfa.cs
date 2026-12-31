@@ -18,6 +18,11 @@ namespace AnointedAutomation.Search.Fuzzy
         private readonly LevenshteinDistance[] _distances;
         private readonly Dictionary<char, int>?[] _transitions;
 
+        /// <summary>Creates an automaton from precomputed tables.</summary>
+        /// <param name="defaults">The next state of each state for characters without their own transition.</param>
+        /// <param name="transitions">The per state transitions keyed by character, or <c>null</c> where a state has none.</param>
+        /// <param name="distances">The edit distance reported by each state.</param>
+        /// <param name="initialState">The state evaluation starts in.</param>
         internal LevenshteinDfa(int[] defaults, Dictionary<char, int>?[] transitions, LevenshteinDistance[] distances, int initialState)
         {
             _defaults = defaults;
@@ -40,6 +45,8 @@ namespace AnointedAutomation.Search.Fuzzy
         public LevenshteinDistance Distance(int state) => _distances[state];
 
         /// <summary>Runs the whole string from the initial state.</summary>
+        /// <param name="text">The string to run through the automaton.</param>
+        /// <returns>The edit distance of the state reached after reading the whole text.</returns>
         public LevenshteinDistance Eval(string text)
         {
             int state = InitialState;

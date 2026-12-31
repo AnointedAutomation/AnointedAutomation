@@ -12,6 +12,8 @@ namespace AnointedAutomation.Search.Analysis
     public interface ITokenizer
     {
         /// <summary>The tokens of <paramref name="text"/>, positions ascending from 0.</summary>
+        /// <param name="text">The text to split into tokens.</param>
+        /// <returns>The tokens of the text in reading order, with their positions and character offsets.</returns>
         List<Token> Tokenize(string text);
     }
 }

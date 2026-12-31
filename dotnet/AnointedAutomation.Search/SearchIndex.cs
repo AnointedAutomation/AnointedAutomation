@@ -22,6 +22,7 @@ using AnointedAutomation.Search.Scoring;
 namespace AnointedAutomation.Search
 {
     /// <summary>An in-memory full-text index over caller documents with an atomically swapped snapshot.</summary>
+    /// <typeparam name="TDocument">The type of the indexed documents.</typeparam>
     public sealed class SearchIndex<TDocument>
     {
         private readonly FastFieldDefinition<TDocument>[] _fastFields;
@@ -30,6 +31,7 @@ namespace AnointedAutomation.Search
         private readonly TextFieldDefinition<TDocument>[] _textFields;
         private IndexSnapshot<TDocument>? _current;
 
+        /// <summary>Creates an index for a schema; call Rebuild before searching.</summary>
         /// <param name="schema">Field layout; copied, later changes to it are ignored.</param>
         public SearchIndex(SearchSchema<TDocument> schema)
         {
@@ -56,6 +58,8 @@ namespace AnointedAutomation.Search
 
         /// <summary>Indexes <paramref name="documents"/> into a new snapshot and publishes it atomically.
         /// Rebuilds are serialized; searches never block.</summary>
+        /// <param name="documents">The documents to index, in document id order.</param>
+        /// <returns>The snapshot that now serves searches.</returns>
         public IndexSnapshot<TDocument> Rebuild(IReadOnlyList<TDocument> documents)
         {
             if (documents == null)
@@ -73,6 +77,8 @@ namespace AnointedAutomation.Search
         }
 
         /// <summary>Runs a request against the current snapshot.</summary>
+        /// <param name="request">The clauses, filters, sorting and paging of the query.</param>
+        /// <returns>The requested page of hits and the total number of matches.</returns>
         public SearchResult<TDocument> Search(SearchRequest<TDocument> request)
         {
             if (request == null)
@@ -103,6 +109,9 @@ namespace AnointedAutomation.Search
             return PageResults(snapshot, request, scores, allowed, excluded);
         }
 
+        /// <summary>Scores the documents that match every required clause with the sum of their clause scores.</summary>
+        /// <param name="must">The scores of each required clause.</param>
+        /// <param name="scores">The map that receives the combined scores.</param>
         private static void AddRequiredScores(List<Dictionary<int, decimal>> must, Dictionary<int, decimal> scores)
         {
             Dictionary<int, decimal> smallest = must[0];
@@ -125,6 +134,11 @@ namespace AnointedAutomation.Search
         }
 
         /// <summary>Every word must match; a word scores its best field (DisjunctionMaxQuery, tie breaker 0).</summary>
+        /// <param name="index">The index being searched.</param>
+        /// <param name="words">The words that must all match.</param>
+        /// <param name="fields">Which text fields are searched, or <c>null</c> for all.</param>
+        /// <param name="score">Scores one word in one field.</param>
+        /// <returns>The score of each matching document; empty when there are no words.</returns>
         private static Dictionary<int, decimal> AllWords(InvertedIndex index, List<string> words, bool[]? fields, Func<int, string, Dictionary<int, decimal>> score)
         {
             Dictionary<int, decimal>? result = null;
@@ -154,6 +168,12 @@ namespace AnointedAutomation.Search
             return new Dictionary<int, decimal>();
         }
 
+        /// <summary>Scores one word in every searched field and keeps each document's highest score.</summary>
+        /// <param name="index">The index being searched.</param>
+        /// <param name="word">The word to score.</param>
+        /// <param name="fields">Which text fields are searched, or <c>null</c> for all.</param>
+        /// <param name="score">Scores one word in one field.</param>
+        /// <returns>The best score of each matching document.</returns>
         private static Dictionary<int, decimal> BestFieldScores(InvertedIndex index, string word,
             bool[]? fields, Func<int, string, Dictionary<int, decimal>> score)
         {
@@ -170,6 +190,10 @@ namespace AnointedAutomation.Search
             return best;
         }
 
+        /// <summary>Builds the hit ordering from the sort fields of a request.</summary>
+        /// <param name="snapshot">The snapshot being searched.</param>
+        /// <param name="request">The request holding the sort fields.</param>
+        /// <returns>The comparison of two scored documents.</returns>
         private static Comparison<KeyValuePair<int, decimal>> BuildOrder(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request)
         {
             List<KeyValuePair<FastFieldColumn, bool>> sort = new List<KeyValuePair<FastFieldColumn, bool>>();
@@ -189,6 +213,11 @@ namespace AnointedAutomation.Search
             return (a, b) => CompareHits(sort, a, b);
         }
 
+        /// <summary>Combines required and optional clause scores; with no scoring clause every document scores 0.</summary>
+        /// <param name="must">The scores of each required clause.</param>
+        /// <param name="should">The scores of each optional clause.</param>
+        /// <param name="n">The number of documents.</param>
+        /// <returns>The score of each matching document.</returns>
         private static Dictionary<int, decimal> CombineScores(List<Dictionary<int, decimal>> must,
             List<Dictionary<int, decimal>> should, int n)
         {
@@ -221,6 +250,11 @@ namespace AnointedAutomation.Search
             return scores;
         }
 
+        /// <summary>Orders two hits by the sort fields, then by descending score, then by document id.</summary>
+        /// <param name="sort">The sort columns, each paired with whether it is descending.</param>
+        /// <param name="a">The first document id and score.</param>
+        /// <param name="b">The second document id and score.</param>
+        /// <returns>A negative number when <paramref name="a"/> ranks first and a positive number when <paramref name="b"/> does.</returns>
         private static int CompareHits(List<KeyValuePair<FastFieldColumn, bool>> sort,
             KeyValuePair<int, decimal> a, KeyValuePair<int, decimal> b)
         {
@@ -248,6 +282,8 @@ namespace AnointedAutomation.Search
             return byScore != 0 ? byScore : a.Key.CompareTo(b.Key);
         }
 
+        /// <summary>Gets the snapshot that serves searches.</summary>
+        /// <returns>The current snapshot; throws when Rebuild has not been called.</returns>
         private IndexSnapshot<TDocument> Current()
         {
             IndexSnapshot<TDocument>? snapshot = Volatile.Read(ref _current);
@@ -258,6 +294,9 @@ namespace AnointedAutomation.Search
             return snapshot;
         }
 
+        /// <summary>Turns the field names of a clause into a flag per text field.</summary>
+        /// <param name="fields">The field names, or <c>null</c>.</param>
+        /// <returns>The flags, or <c>null</c> when all fields are searched.</returns>
         private bool[]? FieldMask(IReadOnlyList<string>? fields)
         {
             if (fields == null)
@@ -274,6 +313,11 @@ namespace AnointedAutomation.Search
 
         /// <summary>FuzzyQuery: every dictionary term within the edit budget, boosted 1 - edits / shorter length;
         /// a document keeps its best expansion.</summary>
+        /// <param name="index">The index being searched.</param>
+        /// <param name="field">The text field index.</param>
+        /// <param name="word">The word to match approximately.</param>
+        /// <param name="clause">The fuzzy settings.</param>
+        /// <returns>The best fuzzy score of each matching document.</returns>
         private static Dictionary<int, decimal> FuzzyScores(InvertedIndex index, int field, string word, FuzzyClause clause)
         {
             Dictionary<int, decimal> best = new Dictionary<int, decimal>();
@@ -294,6 +338,13 @@ namespace AnointedAutomation.Search
             return best;
         }
 
+        /// <summary>Filters the scored documents, keeps the best ones and cuts out the requested page.</summary>
+        /// <param name="snapshot">The snapshot being searched.</param>
+        /// <param name="request">The request holding the sorting and paging.</param>
+        /// <param name="scores">The score of each matching document.</param>
+        /// <param name="allowed">Which documents pass the filters, or <c>null</c> for all.</param>
+        /// <param name="excluded">The documents removed by prohibited clauses.</param>
+        /// <returns>The hits of the requested page and the total match count.</returns>
         private static SearchResult<TDocument> PageResults(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request,
             Dictionary<int, decimal> scores, bool[]? allowed, HashSet<int> excluded)
         {
@@ -318,6 +369,13 @@ namespace AnointedAutomation.Search
             return new SearchResult<TDocument> { Hits = page, TotalHits = total };
         }
 
+        /// <summary>Scores a phrase in one field of one document.</summary>
+        /// <param name="index">The index being searched.</param>
+        /// <param name="f">The text field index.</param>
+        /// <param name="docId">The document id.</param>
+        /// <param name="words">The words of the phrase, in order.</param>
+        /// <param name="slop">The number of other positions allowed between neighboring words.</param>
+        /// <returns>The sum of the term scores, or <c>null</c> when the phrase does not occur.</returns>
         private static decimal? PhraseScore(InvertedIndex index, int f, int docId, List<string> words, int slop)
         {
             List<int[]> lists = new List<int[]>(words.Count);
@@ -334,6 +392,11 @@ namespace AnointedAutomation.Search
 
         /// <summary>PhraseQuery: the words in order within <paramref name="slop"/> in one positions field; the
         /// score is the sum of the words' BM25 in that field, best field kept.</summary>
+        /// <param name="index">The index being searched.</param>
+        /// <param name="words">The words of the phrase, in order.</param>
+        /// <param name="slop">The number of other positions allowed between neighboring words.</param>
+        /// <param name="fields">Which text fields are searched, or <c>null</c> for all.</param>
+        /// <returns>The best phrase score of each document that contains the phrase.</returns>
         private static Dictionary<int, decimal> PhraseScores(InvertedIndex index, List<string> words, int slop, bool[]? fields)
         {
             Dictionary<int, decimal> result = new Dictionary<int, decimal>();
@@ -358,6 +421,10 @@ namespace AnointedAutomation.Search
         }
 
         /// <summary>Documents matching one clause, with its score.</summary>
+        /// <param name="index">The index being searched.</param>
+        /// <param name="clause">The term, fuzzy or phrase clause.</param>
+        /// <param name="fields">Which text fields are searched, or <c>null</c> for all.</param>
+        /// <returns>The score of each document the clause matches.</returns>
         private Dictionary<int, decimal> ScoreClause(InvertedIndex index, QueryClause clause, bool[]? fields)
         {
             TermClause? term = clause as TermClause;
@@ -379,6 +446,11 @@ namespace AnointedAutomation.Search
         }
 
         /// <summary>BM25 of one term in one field (TermQuery), times the field boost and <paramref name="boost"/>.</summary>
+        /// <param name="index">The index being searched.</param>
+        /// <param name="field">The text field index.</param>
+        /// <param name="term">The exact term.</param>
+        /// <param name="boost">The multiplier applied to the scores.</param>
+        /// <returns>The score of each document containing the term.</returns>
         private static Dictionary<int, decimal> TermScores(InvertedIndex index, int field, string term, decimal boost)
         {
             Dictionary<int, decimal> scores = new Dictionary<int, decimal>();
@@ -395,6 +467,9 @@ namespace AnointedAutomation.Search
             return scores;
         }
 
+        /// <summary>Analyzes query text into the words on its main token path.</summary>
+        /// <param name="text">The query text.</param>
+        /// <returns>The words of the text.</returns>
         private List<string> Words(string text) => TokenGraph.MainPath(_schema.Analyzer.Analyze(text));
     }
 }

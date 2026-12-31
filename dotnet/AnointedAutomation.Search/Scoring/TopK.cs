@@ -11,6 +11,7 @@ using System.Collections.Generic;
 namespace AnointedAutomation.Search.Scoring
 {
     /// <summary>Keeps the best <c>k</c> items under a comparer where a negative result means "better".</summary>
+    /// <typeparam name="T">The type of the ranked items.</typeparam>
     public sealed class TopK<T>
     {
         private readonly int _k;
@@ -41,6 +42,7 @@ namespace AnointedAutomation.Search.Scoring
         public int Count => _heap.Count;
 
         /// <summary>Offers an item; kept when the heap is not full or it beats the worst kept item.</summary>
+        /// <param name="item">The item to offer; it is kept only if it ranks among the best.</param>
         public void Add(T item)
         {
             if (_heap.Count < _k)
@@ -57,6 +59,7 @@ namespace AnointedAutomation.Search.Scoring
         }
 
         /// <summary>The kept items, best first.</summary>
+        /// <returns>A new list of the kept items, best first.</returns>
         public List<T> ToSortedList()
         {
             List<T> list = new List<T>(_heap);
@@ -64,6 +67,8 @@ namespace AnointedAutomation.Search.Scoring
             return list;
         }
 
+        /// <summary>Moves an item down the heap until no child is worse than it.</summary>
+        /// <param name="i">The heap index of the item.</param>
         private void SiftDown(int i)
         {
             int n = _heap.Count;
@@ -83,6 +88,8 @@ namespace AnointedAutomation.Search.Scoring
             }
         }
 
+        /// <summary>Moves an item up the heap while it is worse than its parent.</summary>
+        /// <param name="i">The heap index of the item.</param>
         private void SiftUp(int i)
         {
             while (i > 0)
@@ -97,6 +104,9 @@ namespace AnointedAutomation.Search.Scoring
             }
         }
 
+        /// <summary>Exchanges two heap entries.</summary>
+        /// <param name="a">The first heap index.</param>
+        /// <param name="b">The second heap index.</param>
         private void Swap(int a, int b)
         {
             T tmp = _heap[a];
@@ -105,6 +115,10 @@ namespace AnointedAutomation.Search.Scoring
         }
 
         // Heap order: parent is WORSE than (or equal to) children, so the root is the worst.
+        /// <summary>Compares two heap entries.</summary>
+        /// <param name="a">The first heap index.</param>
+        /// <param name="b">The second heap index.</param>
+        /// <returns><c>true</c> if the entry at <paramref name="a"/> ranks after the one at <paramref name="b"/>.</returns>
         private bool Worse(int a, int b) => _better(_heap[a], _heap[b]) > 0;
     }
 }

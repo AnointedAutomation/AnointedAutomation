@@ -40,11 +40,13 @@ namespace AnointedAutomation.Search.Fuzzy
     /// <summary>Enumerates the terms of a <see cref="TermDictionary"/> within an edit distance of a query.</summary>
     public static class FuzzyTermEnumerator
     {
+        /// <summary>Finds the dictionary terms within an edit distance of a query.</summary>
         /// <param name="dictionary">Sorted term dictionary.</param>
         /// <param name="query">The (analyzed) query term.</param>
         /// <param name="maxEdits">0 to 2.</param>
         /// <param name="transpositions">Count an adjacent swap as one edit.</param>
         /// <param name="prefixLength">Leading characters that must match exactly (Lucene FuzzyQuery prefixLength).</param>
+        /// <returns>The matching terms with their distances, in dictionary order.</returns>
         public static List<FuzzyMatch> Enumerate(TermDictionary dictionary, string query, int maxEdits, bool transpositions, int prefixLength)
         {
             ArgumentNullException.ThrowIfNull(dictionary);
@@ -94,6 +96,10 @@ namespace AnointedAutomation.Search.Fuzzy
             return matches;
         }
 
+        /// <summary>Counts the leading characters two strings share.</summary>
+        /// <param name="a">The first string.</param>
+        /// <param name="b">The second string.</param>
+        /// <returns>The length of the common prefix.</returns>
         private static int CommonPrefix(string a, string b)
         {
             int n = Math.Min(a.Length, b.Length);

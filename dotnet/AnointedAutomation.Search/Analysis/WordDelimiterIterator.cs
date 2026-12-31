@@ -35,6 +35,10 @@ namespace AnointedAutomation.Search.Analysis
 
         private char[] _text = Array.Empty<char>();
 
+        /// <summary>Creates an iterator over the subwords of a token.</summary>
+        /// <param name="splitOnCaseChange">Whether a change from lower to upper case starts a new subword.</param>
+        /// <param name="splitOnNumerics">Whether a change between letters and digits starts a new subword.</param>
+        /// <param name="stemEnglishPossessive">Whether a trailing "'s" is removed from subwords.</param>
         internal WordDelimiterIterator(bool splitOnCaseChange, bool splitOnNumerics, bool stemEnglishPossessive)
         {
             _splitOnCaseChange = splitOnCaseChange;
@@ -42,6 +46,9 @@ namespace AnointedAutomation.Search.Analysis
             _stemEnglishPossessive = stemEnglishPossessive;
         }
 
+        /// <summary>Classifies a character from its Unicode category.</summary>
+        /// <param name="ch">The character to classify.</param>
+        /// <returns>The type flags of the character.</returns>
         internal static int GetType(char ch)
         {
             UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(ch);
@@ -62,10 +69,18 @@ namespace AnointedAutomation.Search.Analysis
             }
         }
 
+        /// <summary>Tests type flags for letters.</summary>
+        /// <param name="type">The type flags.</param>
+        /// <returns><c>true</c> if the type is lower case, upper case or both.</returns>
         internal static bool IsAlpha(int type) => (type & Alpha) != 0;
 
+        /// <summary>Tests type flags for digits.</summary>
+        /// <param name="type">The type flags.</param>
+        /// <returns><c>true</c> if the type is a digit.</returns>
         internal static bool IsDigit(int type) => (type & Digit) != 0;
 
+        /// <summary>Tells whether the current subword is the whole token once leading and trailing delimiters and a possessive are ignored.</summary>
+        /// <returns><c>true</c> if the token holds a single word.</returns>
         internal bool IsSingleWord()
         {
             if (_hasFinalPossessive)
@@ -75,10 +90,18 @@ namespace AnointedAutomation.Search.Analysis
             return Current == _startBounds && End == _endBounds;
         }
 
+        /// <summary>Tests type flags for delimiters.</summary>
+        /// <param name="type">The type flags.</param>
+        /// <returns><c>true</c> if the type separates subwords.</returns>
         internal static bool IsSubwordDelim(int type) => (type & SubwordDelim) != 0;
 
+        /// <summary>Tests type flags for upper case.</summary>
+        /// <param name="type">The type flags.</param>
+        /// <returns><c>true</c> if the type is upper case.</returns>
         internal static bool IsUpper(int type) => (type & Upper) != 0;
 
+        /// <summary>Advances to the next subword.</summary>
+        /// <returns>The end index of the subword, or <c>Done</c> when there are no more.</returns>
         internal int Next()
         {
             Current = End;
@@ -121,6 +144,9 @@ namespace AnointedAutomation.Search.Analysis
             return End;
         }
 
+        /// <summary>Loads a new token and resets the iterator.</summary>
+        /// <param name="text">The characters of the token.</param>
+        /// <param name="length">The number of characters that belong to the token.</param>
         internal void SetText(char[] text, int length)
         {
             _text = text;
@@ -130,6 +156,8 @@ namespace AnointedAutomation.Search.Analysis
             SetBounds();
         }
 
+        /// <summary>Gets the type of the current subword, reporting letter case types as alphabetic.</summary>
+        /// <returns>The type flags, or 0 when the iteration is done.</returns>
         internal int Type()
         {
             if (End == Done)
@@ -147,6 +175,8 @@ namespace AnointedAutomation.Search.Analysis
             }
         }
 
+        /// <summary>Precomputes the type of each of the first 256 characters.</summary>
+        /// <returns>The lookup table indexed by character code.</returns>
         private static byte[] BuildDefaultTable()
         {
             byte[] tab = new byte[256];
@@ -175,6 +205,9 @@ namespace AnointedAutomation.Search.Analysis
             return tab;
         }
 
+        /// <summary>Gets the type of a character, using the table for the first 256 code points.</summary>
+        /// <param name="ch">The character to classify.</param>
+        /// <returns>The type flags of the character.</returns>
         private static int CharType(char ch)
         {
             if (ch < DefaultTable.Length)
@@ -184,6 +217,9 @@ namespace AnointedAutomation.Search.Analysis
             return GetType(ch);
         }
 
+        /// <summary>Tests for an English possessive ending that follows a letter.</summary>
+        /// <param name="pos">The index of the apostrophe candidate.</param>
+        /// <returns><c>true</c> if <c>'s</c> ends a subword at the position.</returns>
         private bool EndsWithPossessive(int pos)
         {
             return _stemEnglishPossessive
@@ -194,6 +230,9 @@ namespace AnointedAutomation.Search.Analysis
                 && (pos == _endBounds || IsSubwordDelim(CharType(_text[pos])));
         }
 
+        /// <summary>Maps a Unicode category to subword type flags.</summary>
+        /// <param name="category">The Unicode category of the character.</param>
+        /// <returns>The type flags for the category.</returns>
         private static int GetLetterOrDelimiterType(UnicodeCategory category)
         {
             switch (category)
@@ -210,9 +249,17 @@ namespace AnointedAutomation.Search.Analysis
             }
         }
 
+        /// <summary>Tests for a change between letters and digits.</summary>
+        /// <param name="previous">The type of the preceding character.</param>
+        /// <param name="current">The type of the current character.</param>
+        /// <returns><c>true</c> if one side is a letter and the other a digit.</returns>
         private static bool IsAlphaNumericBoundary(int previous, int current) =>
             (IsAlpha(previous) && IsDigit(current)) || (IsDigit(previous) && IsAlpha(current));
 
+        /// <summary>Decides whether a subword ends between two characters under the configured options.</summary>
+        /// <param name="lastType">The type of the preceding character.</param>
+        /// <param name="type">The type of the current character.</param>
+        /// <returns><c>true</c> if the characters belong to different subwords.</returns>
         private bool IsBreak(int lastType, int type)
         {
             if ((type & lastType) != 0)
@@ -234,6 +281,7 @@ namespace AnointedAutomation.Search.Analysis
             return true;
         }
 
+        /// <summary>Trims leading and trailing delimiters from the token and notes whether it ends with a possessive.</summary>
         private void SetBounds()
         {
             while (_startBounds < _length && IsSubwordDelim(CharType(_text[_startBounds])))

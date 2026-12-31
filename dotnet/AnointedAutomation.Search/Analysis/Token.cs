@@ -92,10 +92,15 @@ namespace AnointedAutomation.Search.Analysis
         public override string ToString() => Term + "@" + Position + (PositionLength > 1 ? "+" + PositionLength : string.Empty);
 
         /// <summary>The same token at another position.</summary>
+        /// <param name="position">The new position.</param>
+        /// <param name="positionLength">The new number of positions the token spans.</param>
+        /// <returns>A copy of the token at the new position and length.</returns>
         public Token WithPosition(int position, int positionLength) =>
             new Token(Term, position, positionLength, StartOffset, EndOffset, Type);
 
         /// <summary>The same token with another term.</summary>
+        /// <param name="term">The new term text.</param>
+        /// <returns>A copy of the token with the new term.</returns>
         public Token WithTerm(string term) => new Token(term, Position, PositionLength, StartOffset, EndOffset, Type);
     }
 }

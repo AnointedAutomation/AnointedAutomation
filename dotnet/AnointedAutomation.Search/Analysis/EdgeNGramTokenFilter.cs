@@ -64,6 +64,10 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>The edge grams of <paramref name="term"/> of length minGram..maxGram, shortest first.</summary>
+        /// <param name="term">The term to take prefixes of.</param>
+        /// <param name="minGram">The shortest prefix length.</param>
+        /// <param name="maxGram">The longest prefix length.</param>
+        /// <returns>The prefixes of the term, shortest first; a length that would split a surrogate pair is skipped.</returns>
         public static List<string> Grams(string term, int minGram, int maxGram)
         {
             if (term == null)

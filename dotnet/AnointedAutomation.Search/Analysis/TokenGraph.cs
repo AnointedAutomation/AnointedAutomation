@@ -15,6 +15,8 @@ namespace AnointedAutomation.Search.Analysis
         /// <summary>One word per position along the "parts" path: a single position token that is not a
         /// catenation; else a catenation spanning the parts (whose positions are skipped); else the first
         /// token. "cover-up" gives cover, up; "t-shirt" (the "t" dropped) gives tshirt.</summary>
+        /// <param name="tokens">The tokens of a token graph.</param>
+        /// <returns>The terms along the main path, in order.</returns>
         public static List<string> MainPath(List<Token> tokens)
         {
             List<Token> path = MainPathTokens(tokens);
@@ -27,6 +29,8 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>The tokens of <see cref="MainPath"/>.</summary>
+        /// <param name="tokens">The tokens of a token graph.</param>
+        /// <returns>The tokens along the main path, in order.</returns>
         public static List<Token> MainPathTokens(List<Token> tokens)
         {
             ArgumentNullException.ThrowIfNull(tokens);
@@ -62,6 +66,9 @@ namespace AnointedAutomation.Search.Analysis
             return words;
         }
 
+        /// <summary>Keeps the first token listed at each position.</summary>
+        /// <param name="tokens">Tokens ordered by position.</param>
+        /// <returns>One token per distinct run of positions.</returns>
         internal static List<Token> FirstAtEachPosition(List<Token> tokens)
         {
             List<Token> units = new List<Token>();
@@ -77,6 +84,9 @@ namespace AnointedAutomation.Search.Analysis
             return units;
         }
 
+        /// <summary>Groups tokens by the position they start at.</summary>
+        /// <param name="tokens">The tokens to group.</param>
+        /// <returns>The tokens of each position, in ascending position order.</returns>
         private static SortedDictionary<int, List<Token>> GroupByPosition(List<Token> tokens)
         {
             SortedDictionary<int, List<Token>> byPos = new SortedDictionary<int, List<Token>>();
