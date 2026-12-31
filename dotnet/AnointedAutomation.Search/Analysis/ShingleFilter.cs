@@ -74,6 +74,10 @@ namespace AnointedAutomation.Search.Analysis
             return output;
         }
 
+        /// <summary>Adds the shingles that start at one unit, stopping at the first gap in positions.</summary>
+        /// <param name="units">One token per position.</param>
+        /// <param name="u">The index of the unit the shingles start at.</param>
+        /// <param name="output">The token list the shingles are appended to.</param>
         private void AppendShingles(List<Token> units, int u, List<Token> output)
         {
             Token head = units[u];

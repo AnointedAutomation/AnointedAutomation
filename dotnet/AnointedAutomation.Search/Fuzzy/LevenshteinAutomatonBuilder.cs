@@ -21,6 +21,7 @@ namespace AnointedAutomation.Search.Fuzzy
 
         private readonly ParametricDfa _parametric;
 
+        /// <summary>Creates a builder of Levenshtein automata for one maximum edit distance.</summary>
         /// <param name="maxDistance">0 to 2 edits.</param>
         /// <param name="transposition">An adjacent swap costs one edit (Damerau), not two.</param>
         public LevenshteinAutomatonBuilder(int maxDistance, bool transposition)
@@ -42,6 +43,8 @@ namespace AnointedAutomation.Search.Fuzzy
         public bool Transposition { get; }
 
         /// <summary>DFA matching strings within MaxDistance of <paramref name="query"/>.</summary>
+        /// <param name="query">The string to match against.</param>
+        /// <returns>The automaton for the query.</returns>
         public LevenshteinDfa BuildDfa(string query)
         {
             if (query == null)
@@ -52,6 +55,8 @@ namespace AnointedAutomation.Search.Fuzzy
         }
 
         /// <summary>DFA matching strings that START with something within MaxDistance of <paramref name="query"/>.</summary>
+        /// <param name="query">The string to match against.</param>
+        /// <returns>The prefix automaton for the query.</returns>
         public LevenshteinDfa BuildPrefixDfa(string query)
         {
             if (query == null)

@@ -54,6 +54,11 @@ namespace AnointedAutomation.Search.Index
 
         private readonly FieldIndex[] _fields;
 
+        /// <summary>Analyzes the field texts of every document and builds the postings of each field.</summary>
+        /// <param name="fields">The options of each text field.</param>
+        /// <param name="names">The name of each text field.</param>
+        /// <param name="documents">For each document, the values of each text field.</param>
+        /// <param name="analyzer">The analyzer applied to the values.</param>
         internal InvertedIndex(IReadOnlyList<TextFieldOptions> fields, IReadOnlyList<string> names, IReadOnlyList<List<string>[]> documents, TextAnalyzer analyzer)
         {
             Fields = fields;
@@ -117,6 +122,9 @@ namespace AnointedAutomation.Search.Index
         public decimal AverageFieldLength(int field) => _fields[field].AverageLength;
 
         /// <summary>Documents containing the term in the field (Lucene TermsEnum.docFreq).</summary>
+        /// <param name="field">The text field index.</param>
+        /// <param name="term">The term to count.</param>
+        /// <returns>The number of documents containing the term.</returns>
         public int DocFrequency(int field, string term) => Postings(field, term).Length;
 
         /// <summary>
@@ -128,9 +136,15 @@ namespace AnointedAutomation.Search.Index
         public int FieldLength(int field, int docId) => _fields[field].Lengths[docId];
 
         /// <summary>BM25 idf of a document frequency over this index.</summary>
+        /// <param name="df">The number of documents containing the term.</param>
+        /// <returns>The inverse document frequency.</returns>
         public decimal Idf(int df) => Bm25.Idf(df, DocCount);
 
         /// <summary>One document's posting (binary search), or null.</summary>
+        /// <param name="field">The text field index.</param>
+        /// <param name="term">The term to look up.</param>
+        /// <param name="docId">The document id.</param>
+        /// <returns>The posting, or <c>null</c> when the document does not contain the term.</returns>
         public Posting? PostingFor(int field, string term, int docId)
         {
             Posting[] list = Postings(field, term);
@@ -147,6 +161,9 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>The postings of a term in one field, sorted by doc id (empty when absent).</summary>
+        /// <param name="field">The text field index.</param>
+        /// <param name="term">The term to look up.</param>
+        /// <returns>The postings of the term.</returns>
         public Posting[] Postings(int field, string term)
         {
             Posting[]? list;
@@ -154,11 +171,23 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>The sorted terms of a field (fuzzy and prefix queries enumerate it).</summary>
+        /// <param name="field">The text field index.</param>
+        /// <returns>The term dictionary of the field.</returns>
         public TermDictionary Terms(int field) => _fields[field].Terms;
 
         /// <summary>BM25 tf factor of a document from the precomputed length norm.</summary>
+        /// <param name="field">The text field index.</param>
+        /// <param name="docId">The document id.</param>
+        /// <param name="tf">The number of times the term occurs in the field.</param>
+        /// <returns>The term frequency factor.</returns>
         public decimal TfWeight(int field, int docId, int tf) => Bm25.TfFactor(Fields[field].K1, tf, _fields[field].Norm[docId]);
 
+        /// <summary>Appends one document's term occurrences to the postings being built.</summary>
+        /// <param name="building">The postings of each term of the field.</param>
+        /// <param name="occurrences">The positions of each term in the document.</param>
+        /// <param name="d">The document id.</param>
+        /// <param name="fields">The options of each text field.</param>
+        /// <param name="f">The text field index.</param>
         private static void AddPostings(Dictionary<string, List<Posting>> building, Dictionary<string, List<int>> occurrences, int d, IReadOnlyList<TextFieldOptions> fields, int f)
         {
             foreach (KeyValuePair<string, List<int>> pair in occurrences)
@@ -174,6 +203,11 @@ namespace AnointedAutomation.Search.Index
             }
         }
 
+        /// <summary>Analyzes the values of one field of one document and records the position of every term.</summary>
+        /// <param name="values">The values of the field.</param>
+        /// <param name="analyzer">The analyzer applied to each value.</param>
+        /// <param name="occurrences">The map that receives the positions of each term.</param>
+        /// <returns>The number of positions the field holds.</returns>
         private static int CollectPositions(List<string> values, TextAnalyzer analyzer, Dictionary<string, List<int>> occurrences)
         {
             int basePosition = 0;
@@ -208,6 +242,7 @@ namespace AnointedAutomation.Search.Index
             return length;
         }
 
+        /// <summary>The index data of one text field: postings, term dictionary, lengths and length norms.</summary>
         private sealed class FieldIndex
         {
             public required decimal AverageLength;

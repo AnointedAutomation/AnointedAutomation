@@ -19,6 +19,14 @@ namespace AnointedAutomation.Search.Index
         private readonly long[] _integers;
         private readonly int[][] _ordinals;
 
+        /// <summary>Creates a column from the arrays built for its kind.</summary>
+        /// <param name="name">The field name.</param>
+        /// <param name="kind">The kind of value held.</param>
+        /// <param name="integers">The integer values by document id.</param>
+        /// <param name="decimals">The decimal values by document id.</param>
+        /// <param name="has">Which documents have a numeric value.</param>
+        /// <param name="ordinals">The sorted keyword ordinals by document id.</param>
+        /// <param name="dictionary">The ordinal of each keyword.</param>
         private FastFieldColumn(string name, FastFieldKind kind, long[] integers, decimal[] decimals, bool[] has, int[][] ordinals, Dictionary<string, int> dictionary)
         {
             Name = name;
@@ -67,6 +75,8 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>True when the document has a value (any keyword, for keyword columns).</summary>
+        /// <param name="docId">The document id.</param>
+        /// <returns><c>true</c> if the document has a value.</returns>
         public bool HasValue(int docId) => Kind == FastFieldKind.Keyword ? _ordinals[docId].Length > 0 : _has[docId];
 
         /// <summary>
@@ -85,6 +95,8 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>The numeric value as decimal (integer or decimal columns), for range filters and sorts.</summary>
+        /// <param name="docId">The document id.</param>
+        /// <returns>The value as a decimal.</returns>
         public decimal Numeric(int docId)
         {
             if (Kind == FastFieldKind.Integer)
@@ -95,6 +107,8 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>The keyword ordinal, or -1 when the keyword never occurs in the column.</summary>
+        /// <param name="keyword">The keyword to look up.</param>
+        /// <returns>The ordinal of the keyword, or -1.</returns>
         public int Ordinal(string? keyword)
         {
             RequireKind(FastFieldKind.Keyword);
@@ -102,6 +116,11 @@ namespace AnointedAutomation.Search.Index
             return keyword != null && _dictionary.TryGetValue(keyword, out ord) ? ord : -1;
         }
 
+        /// <summary>Reads a fast field from every document into a column.</summary>
+        /// <typeparam name="TDocument">The type of the indexed documents.</typeparam>
+        /// <param name="def">The definition of the field.</param>
+        /// <param name="docs">The documents, in document id order.</param>
+        /// <returns>The built column.</returns>
         internal static FastFieldColumn Build<TDocument>(FastFieldDefinition<TDocument> def, IReadOnlyList<TDocument> docs)
         {
             int n = docs.Count;
@@ -144,6 +163,10 @@ namespace AnointedAutomation.Search.Index
             }
         }
 
+        /// <summary>Adds the ordinals of one document's keywords, assigning new ordinals and skipping nulls and repeats.</summary>
+        /// <param name="values">The keywords of the document.</param>
+        /// <param name="dictionary">The ordinal of each keyword seen so far.</param>
+        /// <param name="buffer">The list the ordinals are added to.</param>
         private static void AddKeywords(IEnumerable<string?> values, Dictionary<string, int> dictionary, List<int> buffer)
         {
             foreach (string? v in values)
@@ -165,6 +188,12 @@ namespace AnointedAutomation.Search.Index
             }
         }
 
+        /// <summary>Builds a keyword column.</summary>
+        /// <typeparam name="TDocument">The type of the indexed documents.</typeparam>
+        /// <param name="def">The definition of the field.</param>
+        /// <param name="docs">The documents, in document id order.</param>
+        /// <param name="n">The number of documents.</param>
+        /// <returns>The built column.</returns>
         private static FastFieldColumn BuildKeywords<TDocument>(FastFieldDefinition<TDocument> def, IReadOnlyList<TDocument> docs, int n)
         {
             Dictionary<string, int> dictionary = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -184,6 +213,8 @@ namespace AnointedAutomation.Search.Index
             return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), Array.Empty<decimal>(), Array.Empty<bool>(), ordinals, dictionary);
         }
 
+        /// <summary>Throws unless the column holds the given kind of value.</summary>
+        /// <param name="kind">The required kind.</param>
         private void RequireKind(FastFieldKind kind)
         {
             if (Kind != kind)

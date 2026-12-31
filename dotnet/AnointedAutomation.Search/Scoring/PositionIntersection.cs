@@ -17,6 +17,10 @@ namespace AnointedAutomation.Search.Scoring
 
         /// <summary>True when some position of <paramref name="second"/> follows one of <paramref name="first"/>
         /// by 1 to <paramref name="maxGap"/> positions.</summary>
+        /// <param name="first">Sorted positions of the leading term.</param>
+        /// <param name="second">Sorted positions of the following term.</param>
+        /// <param name="maxGap">The largest allowed difference between the two positions.</param>
+        /// <returns><c>true</c> if some position of <paramref name="second"/> follows one of <paramref name="first"/> within the gap.</returns>
         public static bool Follows(int[] first, int[] second, int maxGap)
         {
             for (int x = 0; x < first.Length; x++)
@@ -30,6 +34,9 @@ namespace AnointedAutomation.Search.Scoring
             return false;
         }
         /// <summary>True when the sorted arrays share a value (tantivy intersection_exists).</summary>
+        /// <param name="left">The first sorted list.</param>
+        /// <param name="right">The second sorted list.</param>
+        /// <returns><c>true</c> if the two lists share a value.</returns>
         public static bool IntersectionExists(int[] left, int[] right)
         {
             int l = 0;
@@ -46,6 +53,9 @@ namespace AnointedAutomation.Search.Scoring
 
         /// <summary>True when the terms occur in order, term i at position p + i (within <paramref name="slop"/>
         /// extra positions per gap). positions[i] are the sorted positions of the i-th phrase term.</summary>
+        /// <param name="positions">The sorted positions of each phrase term, in phrase order.</param>
+        /// <param name="slop">The number of other positions allowed between neighboring terms.</param>
+        /// <returns><c>true</c> if the terms occur in order within the slop.</returns>
         public static bool PhraseMatches(IReadOnlyList<int[]> positions, int slop)
         {
             if (positions == null)
@@ -64,6 +74,11 @@ namespace AnointedAutomation.Search.Scoring
         }
 
         /// <summary>Backtracking extension: some position of term i lies 1 to slop + 1 after prev.</summary>
+        /// <param name="positions">The sorted positions of each phrase term.</param>
+        /// <param name="i">The index of the term to place next.</param>
+        /// <param name="prev">The position of the previous term.</param>
+        /// <param name="slop">The number of other positions allowed between neighboring terms.</param>
+        /// <returns><c>true</c> if the remaining terms can all be placed.</returns>
         private static bool Extend(IReadOnlyList<int[]> positions, int i, int prev, int slop)
         {
             if (i == positions.Count)
@@ -82,12 +97,20 @@ namespace AnointedAutomation.Search.Scoring
             return false;
         }
 
+        /// <summary>Finds the first value not smaller than a given one.</summary>
+        /// <param name="sorted">The values in ascending order.</param>
+        /// <param name="value">The lower bound.</param>
+        /// <returns>That value, or -1 when all are smaller.</returns>
         private static int FirstAtLeast(int[] sorted, int value)
         {
             int index = FirstIndexAtLeast(sorted, value);
             return index < sorted.Length ? sorted[index] : -1;
         }
 
+        /// <summary>Binary searches for the first value not smaller than a given one.</summary>
+        /// <param name="sorted">The values in ascending order.</param>
+        /// <param name="value">The lower bound.</param>
+        /// <returns>Its index, or the length of the array when all are smaller.</returns>
         private static int FirstIndexAtLeast(int[] sorted, int value)
         {
             int lo = 0;

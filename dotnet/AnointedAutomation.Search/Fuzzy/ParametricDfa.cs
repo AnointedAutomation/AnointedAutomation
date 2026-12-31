@@ -21,6 +21,13 @@ namespace AnointedAutomation.Search.Fuzzy
         private readonly int[] _transitionDelta;
         private readonly int[] _transitionShape;
 
+        /// <summary>Creates the automaton from its transition tables.</summary>
+        /// <param name="distance">The distance for each shape and offset from the end of the query.</param>
+        /// <param name="transitionShape">The next shape for each shape and characteristic vector.</param>
+        /// <param name="transitionDelta">The offset advance for each shape and characteristic vector.</param>
+        /// <param name="maxDistance">The largest edit distance accepted.</param>
+        /// <param name="transitionStride">The number of characteristic vectors per shape.</param>
+        /// <param name="diameter">The width of the query window a shape covers.</param>
         private ParametricDfa(int[] distance, int[] transitionShape, int[] transitionDelta, int maxDistance, int transitionStride, int diameter)
         {
             _distance = distance;
@@ -31,12 +38,17 @@ namespace AnointedAutomation.Search.Fuzzy
             _diameter = diameter;
         }
 
+        /// <summary>The largest edit distance accepted.</summary>
         public int MaxDistance => _maxDistance;
 
+        /// <summary>The number of distinct state shapes.</summary>
         public int NumShapes => _transitionShape.Length / _transitionStride;
 
         /// <summary>The DFA accepting every string within the maximum distance of <paramref name="query"/>
         /// (or, with <paramref name="prefix"/>, every string starting with such a string).</summary>
+        /// <param name="query">The string to match against.</param>
+        /// <param name="prefix">Whether to accept any string that starts with a match.</param>
+        /// <returns>The automaton for the query.</returns>
         public LevenshteinDfa BuildDfa(string query, bool prefix)
         {
             char[] chars = query.ToCharArray();
@@ -94,6 +106,8 @@ namespace AnointedAutomation.Search.Fuzzy
         }
 
         /// <summary>Builds the parametric DFA by exploring every NFA multistate shape reachable from the start.</summary>
+        /// <param name="nfa">The nondeterministic automaton to tabulate.</param>
+        /// <returns>The parametric automaton equivalent to the NFA.</returns>
         public static ParametricDfa FromNfa(LevenshteinNfa nfa)
         {
             Dictionary<string, int> index = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -141,6 +155,10 @@ namespace AnointedAutomation.Search.Fuzzy
             return new ParametricDfa(distance, shapeIds.ToArray(), deltas.ToArray(), nfa.MaxDistance, numChi, diameter);
         }
 
+        /// <summary>Follows one transition of the parametric automaton.</summary>
+        /// <param name="state">The current state.</param>
+        /// <param name="chi">The characteristic vector of the input character at the offset of the state.</param>
+        /// <returns>The state after the transition.</returns>
         private ParametricState Apply(ParametricState state, int chi)
         {
             int index = _transitionStride * state.ShapeId + chi;
@@ -148,6 +166,9 @@ namespace AnointedAutomation.Search.Fuzzy
             return new ParametricState(dest, dest == 0 ? 0 : state.Offset + _transitionDelta[index]);
         }
 
+        /// <summary>Records, for each distinct character of the query, a bit vector of the positions where it occurs.</summary>
+        /// <param name="chars">The characters of the query.</param>
+        /// <returns>The characters paired with their position bit vectors.</returns>
         private static List<KeyValuePair<char, uint[]>> BuildAlphabet(char[] chars)
         {
             int queryLen = chars.Length;
@@ -170,6 +191,10 @@ namespace AnointedAutomation.Search.Fuzzy
             return alphabet;
         }
 
+        /// <summary>Gets the edit distance a state reports once the input has ended.</summary>
+        /// <param name="state">The state reached.</param>
+        /// <param name="queryLen">The length of the query.</param>
+        /// <returns>The exact distance, or a lower bound when it exceeds the maximum.</returns>
         private LevenshteinDistance Distance(ParametricState state, int queryLen)
         {
             int remaining = queryLen - state.Offset;
@@ -181,6 +206,10 @@ namespace AnointedAutomation.Search.Fuzzy
             return d > _maxDistance ? LevenshteinDistance.AtLeast(d) : LevenshteinDistance.Exact(d);
         }
 
+        /// <summary>Tells whether further input cannot improve the distance of a state.</summary>
+        /// <param name="state">The state to test.</param>
+        /// <param name="queryLen">The length of the query.</param>
+        /// <returns><c>true</c> if a prefix automaton can stop at this state.</returns>
         private bool IsPrefixSink(ParametricState state, int queryLen)
         {
             if (state.IsDeadEnd)
@@ -208,6 +237,11 @@ namespace AnointedAutomation.Search.Fuzzy
             return true;
         }
 
+        /// <summary>Reads a window of bits from a multi word bit vector.</summary>
+        /// <param name="bits">The bit vector.</param>
+        /// <param name="offset">The first bit of the window.</param>
+        /// <param name="mask">The mask that selects the width of the window.</param>
+        /// <returns>The bits of the window.</returns>
         private static uint ShiftAndMask(uint[] bits, int offset, uint mask)
         {
             int bucket = offset / 32;
@@ -221,16 +255,23 @@ namespace AnointedAutomation.Search.Fuzzy
             return (left | right) & mask;
         }
 
+        /// <summary>A state of the parametric automaton: a shape placed at an offset in the query.</summary>
         private readonly struct ParametricState
         {
+            /// <summary>Creates a parametric state.</summary>
+            /// <param name="shapeId">The shape of the state set.</param>
+            /// <param name="offset">The query position the shape is anchored at.</param>
             public ParametricState(int shapeId, int offset)
             {
                 ShapeId = shapeId;
                 Offset = offset;
             }
 
+            /// <summary>Whether the state is the dead shape that can never match.</summary>
             public bool IsDeadEnd => ShapeId == 0;
+            /// <summary>The query position the shape is anchored at.</summary>
             public int Offset { get; }
+            /// <summary>The identifier of the state shape.</summary>
             public int ShapeId { get; }
         }
     }

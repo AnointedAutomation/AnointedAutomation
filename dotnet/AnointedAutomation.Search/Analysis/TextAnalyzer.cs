@@ -44,6 +44,8 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>The analyzed tokens of <paramref name="text"/>; empty for null or blank text.</summary>
+        /// <param name="text">The text to analyze.</param>
+        /// <returns>The tokens left after tokenizing and running every filter in order.</returns>
         public List<Token> Analyze(string text)
         {
             if (string.IsNullOrWhiteSpace(text))
