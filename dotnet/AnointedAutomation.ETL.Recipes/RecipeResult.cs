@@ -1,0 +1,1424 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace AnointedAutomation.ETL.Recipes
+{
+    /// <summary>
+    /// The base type for recipe failures. Every failure names the recipe, the output or parameter involved and
+    /// carries no raw business records or credentials.
+    /// </summary>
+    public class RecipeException : Exception
+    {
+        /// <summary>
+        /// Creates a recipe exception.
+        /// </summary>
+        /// <param name="code">The stable machine-readable code.</param>
+        /// <param name="message">The safe message.</param>
+        /// <param name="innerException">The optional inner exception.</param>
+        protected RecipeException(string code, string message, Exception? innerException = null)
+            : base(message, innerException)
+        {
+            Code = code;
+        }
+
+        /// <summary>Gets the stable machine-readable code.</summary>
+        public string Code { get; }
+    }
+
+    /// <summary>Thrown when an input file, column mapping or parameter is missing or malformed.</summary>
+    public sealed class RecipeInputException : RecipeException
+    {
+        /// <summary>
+        /// Creates the exception.
+        /// </summary>
+        /// <param name="message">The safe message.</param>
+        /// <param name="innerException">The optional inner exception.</param>
+        public RecipeInputException(string message, Exception? innerException = null)
+            : base("recipe-input", message, innerException)
+        {
+        }
+    }
+
+    /// <summary>Thrown when a row violates a recipe's data rules; the recipe quarantines it instead.</summary>
+    public sealed class RecipeDataException : Exception
+    {
+        /// <summary>
+        /// Creates the exception.
+        /// </summary>
+        /// <param name="message">The safe message.</param>
+        public RecipeDataException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    /// <summary>Thrown when a write is attempted without an exact approval or a valid bounded grant.</summary>
+    public sealed class RecipeApprovalException : RecipeException
+    {
+        /// <summary>
+        /// Creates the exception.
+        /// </summary>
+        /// <param name="message">The safe message.</param>
+        /// <param name="innerException">The optional inner exception.</param>
+        public RecipeApprovalException(string message, Exception? innerException = null)
+            : base("recipe-approval", message, innerException)
+        {
+        }
+    }
+
+    /// <summary>Thrown when a manifest does not match the current result or inputs.</summary>
+    public sealed class RecipeManifestException : RecipeException
+    {
+        /// <summary>
+        /// Creates the exception.
+        /// </summary>
+        /// <param name="message">The safe message.</param>
+        /// <param name="innerException">The optional inner exception.</param>
+        public RecipeManifestException(string message, Exception? innerException = null)
+            : base("recipe-manifest", message, innerException)
+        {
+        }
+    }
+
+    /// <summary>Thrown when an incremental state file is missing, stale or unreadable.</summary>
+    public sealed class RecipeStateException : RecipeException
+    {
+        /// <summary>
+        /// Creates the exception.
+        /// </summary>
+        /// <param name="message">The safe message.</param>
+        /// <param name="innerException">The optional inner exception.</param>
+        public RecipeStateException(string message, Exception? innerException = null)
+            : base("recipe-state", message, innerException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// A run request: recipe identity, optional input/output path overrides, parameter overrides and incremental
+    /// state. Paths are keyed by the recipe's input/output ids.
+    /// </summary>
+    public sealed class RecipeRunRequest
+    {
+        /// <summary>
+        /// Creates a run request.
+        /// </summary>
+        /// <param name="recipeId">The recipe id.</param>
+        /// <param name="recipeVersion">The optional recipe version; must match the loaded spec.</param>
+        /// <param name="inputPaths">Optional input path overrides by input id.</param>
+        /// <param name="outputPaths">Optional output paths by output id, used only by apply.</param>
+        /// <param name="outputDirectory">The optional directory for default output file names, used only by apply.</param>
+        /// <param name="parameters">Optional parameter overrides by parameter id.</param>
+        /// <param name="incremental">True to use the incremental state watermark when available.</param>
+        /// <param name="incrementalStatePath">The incremental state file path.</param>
+        /// <exception cref="ArgumentException">The recipe id, path key or parameter key is blank, or a list is null.</exception>
+        public RecipeRunRequest(
+            string recipeId,
+            string? recipeVersion = null,
+            IReadOnlyDictionary<string, string>? inputPaths = null,
+            IReadOnlyDictionary<string, string>? outputPaths = null,
+            string? outputDirectory = null,
+            IReadOnlyDictionary<string, string>? parameters = null,
+            bool incremental = false,
+            string? incrementalStatePath = null)
+        {
+            if (string.IsNullOrWhiteSpace(recipeId))
+            {
+                throw new ArgumentException("The recipe id must not be empty.", nameof(recipeId));
+            }
+
+            RecipeId = recipeId;
+            RecipeVersion = recipeVersion;
+            InputPaths = CopyPaths(inputPaths, nameof(inputPaths));
+            OutputPaths = CopyPaths(outputPaths, nameof(outputPaths));
+            OutputDirectory = outputDirectory;
+            Parameters = CopyParameters(parameters);
+            Incremental = incremental;
+            IncrementalStatePath = incrementalStatePath;
+        }
+
+        /// <summary>Gets the recipe id.</summary>
+        public string RecipeId { get; }
+
+        /// <summary>Gets the optional recipe version.</summary>
+        public string? RecipeVersion { get; }
+
+        /// <summary>Gets the input path overrides, or an empty dictionary.</summary>
+        public IReadOnlyDictionary<string, string> InputPaths { get; }
+
+        /// <summary>Gets the output path overrides, or an empty dictionary.</summary>
+        public IReadOnlyDictionary<string, string> OutputPaths { get; }
+
+        /// <summary>Gets the optional output directory.</summary>
+        public string? OutputDirectory { get; }
+
+        /// <summary>Gets the parameter overrides, or an empty dictionary.</summary>
+        public IReadOnlyDictionary<string, string> Parameters { get; }
+
+        /// <summary>Gets whether the run should use the incremental watermark.</summary>
+        public bool Incremental { get; }
+
+        /// <summary>Gets the incremental state file path, or null.</summary>
+        public string? IncrementalStatePath { get; }
+
+        private static Dictionary<string, string> CopyPaths(IReadOnlyDictionary<string, string>? paths, string parameterName)
+        {
+            Dictionary<string, string> copy = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (paths == null)
+            {
+                return copy;
+            }
+
+            foreach (KeyValuePair<string, string> entry in paths)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Key))
+                {
+                    throw new ArgumentException("A path key must not be empty.", parameterName);
+                }
+
+                if (string.IsNullOrWhiteSpace(entry.Value))
+                {
+                    throw new ArgumentException("The path for '" + entry.Key + "' must not be empty.", parameterName);
+                }
+
+                copy[entry.Key] = entry.Value;
+            }
+
+            return copy;
+        }
+
+        private static Dictionary<string, string> CopyParameters(IReadOnlyDictionary<string, string>? parameters)
+        {
+            Dictionary<string, string> copy = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (parameters == null)
+            {
+                return copy;
+            }
+
+            foreach (KeyValuePair<string, string> entry in parameters)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Key))
+                {
+                    throw new ArgumentException("A parameter key must not be empty.", nameof(parameters));
+                }
+
+                if (entry.Value == null)
+                {
+                    throw new ArgumentException("The value for parameter '" + entry.Key + "' must not be null.", nameof(parameters));
+                }
+
+                copy[entry.Key] = entry.Value;
+            }
+
+            return copy;
+        }
+    }
+
+    /// <summary>
+    /// The immutable parameters of a run, resolved from the spec defaults and the request overrides. Unknown keys
+    /// and values outside bounds fail with a clear error; no fallback value is invented.
+    /// </summary>
+    public sealed class RecipeParameters
+    {
+        private readonly Dictionary<string, string> values;
+
+        /// <summary>
+        /// Creates the resolved parameters.
+        /// </summary>
+        /// <param name="spec">The recipe spec.</param>
+        /// <param name="overrides">The caller overrides, or an empty dictionary.</param>
+        /// <exception cref="RecipeInputException">A key is unknown, a value is malformed or a value is outside its bounds.</exception>
+        public RecipeParameters(RecipeSpec spec, IReadOnlyDictionary<string, string> overrides)
+        {
+            if (spec == null)
+            {
+                throw new ArgumentNullException(nameof(spec));
+            }
+
+            if (overrides == null)
+            {
+                throw new ArgumentNullException(nameof(overrides));
+            }
+
+            Dictionary<string, string> resolved = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (RecipeParameter parameter in spec.Parameters)
+            {
+                if (overrides.TryGetValue(parameter.Id, out string? overrideValue))
+                {
+                    RecipeParameter.ValidateValue(parameter.Id, parameter.Type, overrideValue, parameter.Min, parameter.Max);
+                    resolved[parameter.Id] = overrideValue;
+                }
+                else if (parameter.Default != null)
+                {
+                    resolved[parameter.Id] = parameter.Default;
+                }
+                else
+                {
+                    throw new RecipeInputException("The parameter '" + parameter.Id + "' has no default and was not supplied.");
+                }
+            }
+
+            foreach (KeyValuePair<string, string> entry in overrides)
+            {
+                bool known = false;
+                for (int index = 0; index < spec.Parameters.Count; index++)
+                {
+                    if (string.Equals(spec.Parameters[index].Id, entry.Key, StringComparison.Ordinal))
+                    {
+                        known = true;
+                        break;
+                    }
+                }
+
+                if (!known)
+                {
+                    throw new RecipeInputException("The parameter '" + entry.Key + "' is not part of recipe '" + spec.Id + "'.");
+                }
+            }
+
+            values = resolved;
+        }
+
+        /// <summary>Gets every resolved value keyed by parameter id.</summary>
+        public IReadOnlyDictionary<string, string> Values => new ReadOnlyDictionary<string, string>(values);
+
+        /// <summary>Gets a string value.</summary>
+        /// <param name="id">The parameter id.</param>
+        /// <returns>The value.</returns>
+        /// <exception cref="RecipeInputException">The parameter is unknown.</exception>
+        public string GetString(string id)
+        {
+            if (!values.TryGetValue(id, out string? value))
+            {
+                throw new RecipeInputException("The parameter '" + id + "' is not part of this recipe.");
+            }
+
+            return value;
+        }
+
+        /// <summary>Gets a decimal value in the invariant culture.</summary>
+        /// <param name="id">The parameter id.</param>
+        /// <returns>The value.</returns>
+        /// <exception cref="RecipeInputException">The parameter is unknown or not a decimal.</exception>
+        public decimal GetDecimal(string id)
+        {
+            string value = GetString(id);
+            if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed))
+            {
+                throw new RecipeInputException("The parameter '" + id + "' is not a decimal: '" + value + "'.");
+            }
+
+            return parsed;
+        }
+
+        /// <summary>Gets an int value in the invariant culture.</summary>
+        /// <param name="id">The parameter id.</param>
+        /// <returns>The value.</returns>
+        /// <exception cref="RecipeInputException">The parameter is unknown or not an int.</exception>
+        public int GetInt(string id)
+        {
+            string value = GetString(id);
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+            {
+                throw new RecipeInputException("The parameter '" + id + "' is not an int: '" + value + "'.");
+            }
+
+            return parsed;
+        }
+
+        /// <summary>Gets a bool value.</summary>
+        /// <param name="id">The parameter id.</param>
+        /// <returns>The value.</returns>
+        /// <exception cref="RecipeInputException">The parameter is unknown or not a bool.</exception>
+        public bool GetBool(string id)
+        {
+            string value = GetString(id);
+            if (!bool.TryParse(value, out bool parsed))
+            {
+                throw new RecipeInputException("The parameter '" + id + "' is not a bool: '" + value + "'.");
+            }
+
+            return parsed;
+        }
+    }
+
+    /// <summary>
+    /// The result of a preview, dry run or approved apply, including deterministic per-output row data and a
+    /// manifest that can be verified without rerunning the recipe.
+    /// </summary>
+    public sealed class RecipeResult
+    {
+        /// <summary>
+        /// Creates a result.
+        /// </summary>
+        /// <param name="spec">The recipe spec.</param>
+        /// <param name="recipeHash">The spec hash.</param>
+        /// <param name="planFingerprint">The hash over spec, input fingerprints and parameter values.</param>
+        /// <param name="parameters">The resolved parameter values.</param>
+        /// <param name="inputFingerprints">The SHA-256 of each input file.</param>
+        /// <param name="outputs">The output rows keyed by output id.</param>
+        /// <param name="counts">The exact outcome counts keyed by stable code.</param>
+        /// <param name="watermark">The optional incremental watermark.</param>
+        /// <param name="isIncremental">True when the run used the watermark.</param>
+        /// <param name="sinceUtc">The optional watermark used by this run.</param>
+        public RecipeResult(
+            RecipeSpec spec,
+            string recipeHash,
+            string planFingerprint,
+            IReadOnlyDictionary<string, string> parameters,
+            IReadOnlyDictionary<string, string> inputFingerprints,
+            IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> outputs,
+            IReadOnlyDictionary<string, long> counts,
+            string? watermark,
+            bool isIncremental,
+            string? sinceUtc)
+        {
+            if (spec == null)
+            {
+                throw new ArgumentNullException(nameof(spec));
+            }
+
+            if (recipeHash == null)
+            {
+                throw new ArgumentNullException(nameof(recipeHash));
+            }
+
+            if (planFingerprint == null)
+            {
+                throw new ArgumentNullException(nameof(planFingerprint));
+            }
+
+            if (parameters == null)
+            {
+                throw new ArgumentNullException(nameof(parameters));
+            }
+
+            if (inputFingerprints == null)
+            {
+                throw new ArgumentNullException(nameof(inputFingerprints));
+            }
+
+            if (outputs == null)
+            {
+                throw new ArgumentNullException(nameof(outputs));
+            }
+
+            if (counts == null)
+            {
+                throw new ArgumentNullException(nameof(counts));
+            }
+
+            Spec = spec;
+            RecipeHash = recipeHash;
+            PlanFingerprint = planFingerprint;
+            Parameters = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(parameters, StringComparer.Ordinal));
+            InputFingerprints = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(inputFingerprints, StringComparer.Ordinal));
+            Outputs = CopyOutputs(outputs);
+            Counts = new ReadOnlyDictionary<string, long>(new Dictionary<string, long>(counts, StringComparer.Ordinal));
+            Watermark = watermark;
+            IsIncremental = isIncremental;
+            SinceUtc = sinceUtc;
+        }
+
+        /// <summary>Gets the recipe spec.</summary>
+        public RecipeSpec Spec { get; }
+
+        /// <summary>Gets the recipe hash.</summary>
+        public string RecipeHash { get; }
+
+        /// <summary>Gets the plan fingerprint over spec, inputs and parameters.</summary>
+        public string PlanFingerprint { get; }
+
+        /// <summary>Gets the resolved parameter values.</summary>
+        public IReadOnlyDictionary<string, string> Parameters { get; }
+
+        /// <summary>Gets the SHA-256 of each input file.</summary>
+        public IReadOnlyDictionary<string, string> InputFingerprints { get; }
+
+        /// <summary>Gets the output rows keyed by output id.</summary>
+        public IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> Outputs { get; }
+
+        /// <summary>Gets the exact outcome counts keyed by stable code.</summary>
+        public IReadOnlyDictionary<string, long> Counts { get; }
+
+        /// <summary>Gets the optional incremental watermark written after a successful verified run.</summary>
+        public string? Watermark { get; }
+
+        /// <summary>Gets whether the run used the incremental watermark.</summary>
+        public bool IsIncremental { get; }
+
+        /// <summary>Gets the optional watermark used by this run.</summary>
+        public string? SinceUtc { get; }
+
+        /// <summary>
+        /// Builds the manifest for this result.
+        /// </summary>
+        /// <returns>The immutable manifest.</returns>
+        public RecipeManifest CreateManifest()
+        {
+            Dictionary<string, OutputFingerprint> outputs = new Dictionary<string, OutputFingerprint>(StringComparer.Ordinal);
+            string[] outputIds = new string[Outputs.Count];
+            int index = 0;
+            foreach (KeyValuePair<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> entry in Outputs)
+            {
+                outputIds[index] = entry.Key;
+                index++;
+            }
+
+            Array.Sort(outputIds, StringComparer.Ordinal);
+            for (int outputIndex = 0; outputIndex < outputIds.Length; outputIndex++)
+            {
+                string id = outputIds[outputIndex];
+                IReadOnlyList<IReadOnlyDictionary<string, object?>> rows = Outputs[id];
+                outputs[id] = new OutputFingerprint(rows.Count, FingerprintRows(rows));
+            }
+
+            return new RecipeManifest(
+                Spec.Id,
+                Spec.Version,
+                RecipeHash,
+                PlanFingerprint,
+                InputFingerprints,
+                Parameters,
+                outputs.AsReadOnly(),
+                ComputeManifestHash(
+                    Spec.Id,
+                    Spec.Version,
+                    RecipeHash,
+                    PlanFingerprint,
+                    InputFingerprints,
+                    Parameters,
+                    outputs));
+        }
+
+        internal static string FingerprintRows(IReadOnlyList<IReadOnlyDictionary<string, object?>> rows)
+        {
+            StringBuilder builder = new StringBuilder();
+            for (int index = 0; index < rows.Count; index++)
+            {
+                if (index > 0)
+                {
+                    builder.Append('\n');
+                }
+
+                IReadOnlyDictionary<string, object?> row = rows[index];
+                string[] keys = new string[row.Count];
+                int keyIndex = 0;
+                foreach (string key in row.Keys)
+                {
+                    keys[keyIndex] = key;
+                    keyIndex++;
+                }
+
+                Array.Sort(keys, StringComparer.Ordinal);
+                for (int keyIndex2 = 0; keyIndex2 < keys.Length; keyIndex2++)
+                {
+                    if (keyIndex2 > 0)
+                    {
+                        builder.Append('\u001F');
+                    }
+
+                    builder.Append(Escape(keys[keyIndex2]));
+                    builder.Append('=');
+                    builder.Append(Escape(ConvertToText(row[keys[keyIndex2]])));
+                }
+            }
+
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
+        }
+
+        private static string ConvertToText(object? value)
+        {
+            return value switch
+            {
+                null => string.Empty,
+                string text => text,
+                decimal number => number.ToString(CultureInfo.InvariantCulture),
+                int number => number.ToString(CultureInfo.InvariantCulture),
+                long number => number.ToString(CultureInfo.InvariantCulture),
+                bool flag => flag ? "true" : "false",
+                _ => value.ToString() ?? string.Empty
+            };
+        }
+
+        private static string Escape(string value)
+        {
+            return value.Replace("\\", "\\\\").Replace("\u001F", "\\u001F").Replace("\n", "\\n").Replace("\r", "\\r");
+        }
+
+        private static string ComputeManifestHash(
+            string recipeId,
+            string version,
+            string recipeHash,
+            string planFingerprint,
+            IReadOnlyDictionary<string, string> inputFingerprints,
+            IReadOnlyDictionary<string, string> parameters,
+            Dictionary<string, OutputFingerprint> outputs)
+        {
+            StringBuilder builder = new StringBuilder();
+            builder.Append(recipeId).Append('\n').Append(version).Append('\n').Append(recipeHash).Append('\n').Append(planFingerprint).Append('\n');
+            string[] inputIds = new string[inputFingerprints.Count];
+            int index = 0;
+            foreach (string key in inputFingerprints.Keys)
+            {
+                inputIds[index] = key;
+                index++;
+            }
+
+            Array.Sort(inputIds, StringComparer.Ordinal);
+            for (int inputIndex = 0; inputIndex < inputIds.Length; inputIndex++)
+            {
+                builder.Append("I").Append(inputIds[inputIndex]).Append('=').Append(inputFingerprints[inputIds[inputIndex]]).Append('\n');
+            }
+
+            string[] parameterIds = new string[parameters.Count];
+            index = 0;
+            foreach (string key in parameters.Keys)
+            {
+                parameterIds[index] = key;
+                index++;
+            }
+
+            Array.Sort(parameterIds, StringComparer.Ordinal);
+            for (int parameterIndex = 0; parameterIndex < parameterIds.Length; parameterIndex++)
+            {
+                builder.Append("P").Append(parameterIds[parameterIndex]).Append('=').Append(parameters[parameterIds[parameterIndex]]).Append('\n');
+            }
+
+            string[] outputIds = new string[outputs.Count];
+            index = 0;
+            foreach (string key in outputs.Keys)
+            {
+                outputIds[index] = key;
+                index++;
+            }
+
+            Array.Sort(outputIds, StringComparer.Ordinal);
+            for (int outputIndex = 0; outputIndex < outputIds.Length; outputIndex++)
+            {
+                OutputFingerprint output = outputs[outputIds[outputIndex]];
+                builder.Append("O").Append(outputIds[outputIndex]).Append('=').Append(output.RowCount).Append(':').Append(output.Hash).Append('\n');
+            }
+
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
+        }
+
+        private static IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> CopyOutputs(
+            IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> outputs)
+        {
+            Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> copy = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> entry in outputs)
+            {
+                List<IReadOnlyDictionary<string, object?>> rows = new List<IReadOnlyDictionary<string, object?>>(entry.Value.Count);
+                foreach (IReadOnlyDictionary<string, object?> row in entry.Value)
+                {
+                    if (row == null)
+                    {
+                        throw new ArgumentException("An output row is null for output '" + entry.Key + "'.", nameof(outputs));
+                    }
+
+                    Dictionary<string, object?> copied = new Dictionary<string, object?>(row.Count, StringComparer.Ordinal);
+                    foreach (KeyValuePair<string, object?> cell in row)
+                    {
+                        if (cell.Key == null)
+                        {
+                            throw new ArgumentException("An output cell key is null for output '" + entry.Key + "'.", nameof(outputs));
+                        }
+
+                        copied[cell.Key] = cell.Value;
+                    }
+
+                    rows.Add(new ReadOnlyDictionary<string, object?>(copied));
+                }
+
+                copy[entry.Key] = rows.AsReadOnly();
+            }
+
+            return copy.AsReadOnly();
+        }
+    }
+
+    /// <summary>
+    /// The fingerprint of one output: its row count and a SHA-256 over its rows and columns in a stable order.
+    /// </summary>
+    public sealed class OutputFingerprint
+    {
+        /// <summary>
+        /// Creates an output fingerprint.
+        /// </summary>
+        /// <param name="rowCount">The number of rows.</param>
+        /// <param name="hash">The uppercase SHA-256 of the rows.</param>
+        public OutputFingerprint(int rowCount, string hash)
+        {
+            if (rowCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(rowCount), rowCount, "The row count cannot be negative.");
+            }
+
+            if (string.IsNullOrWhiteSpace(hash))
+            {
+                throw new ArgumentException("The output hash must not be empty.", nameof(hash));
+            }
+
+            RowCount = rowCount;
+            Hash = hash;
+        }
+
+        /// <summary>Gets the number of rows.</summary>
+        public int RowCount { get; }
+
+        /// <summary>Gets the uppercase SHA-256 hash.</summary>
+        public string Hash { get; }
+    }
+
+    /// <summary>
+    /// A verified, serializable record of a run's inputs, parameters and outputs. The manifest contains no raw
+    /// records, only counts and hashes.
+    /// </summary>
+    public sealed class RecipeManifest
+    {
+        private readonly Dictionary<string, OutputFingerprint> outputs;
+
+        /// <summary>
+        /// Creates a manifest.
+        /// </summary>
+        /// <param name="recipeId">The recipe id.</param>
+        /// <param name="version">The recipe version.</param>
+        /// <param name="recipeHash">The recipe hash.</param>
+        /// <param name="planFingerprint">The plan fingerprint.</param>
+        /// <param name="inputFingerprints">The input file hashes.</param>
+        /// <param name="parameters">The parameter values.</param>
+        /// <param name="outputs">The output fingerprints keyed by output id.</param>
+        /// <param name="manifestHash">The manifest hash.</param>
+        public RecipeManifest(
+            string recipeId,
+            string version,
+            string recipeHash,
+            string planFingerprint,
+            IReadOnlyDictionary<string, string> inputFingerprints,
+            IReadOnlyDictionary<string, string> parameters,
+            IReadOnlyDictionary<string, OutputFingerprint> outputs,
+            string manifestHash)
+        {
+            if (string.IsNullOrWhiteSpace(recipeId))
+            {
+                throw new ArgumentException("The recipe id must not be empty.", nameof(recipeId));
+            }
+
+            if (string.IsNullOrWhiteSpace(version))
+            {
+                throw new ArgumentException("The recipe version must not be empty.", nameof(version));
+            }
+
+            if (string.IsNullOrWhiteSpace(recipeHash))
+            {
+                throw new ArgumentException("The recipe hash must not be empty.", nameof(recipeHash));
+            }
+
+            if (string.IsNullOrWhiteSpace(planFingerprint))
+            {
+                throw new ArgumentException("The plan fingerprint must not be empty.", nameof(planFingerprint));
+            }
+
+            if (inputFingerprints == null)
+            {
+                throw new ArgumentNullException(nameof(inputFingerprints));
+            }
+
+            if (parameters == null)
+            {
+                throw new ArgumentNullException(nameof(parameters));
+            }
+
+            if (outputs == null)
+            {
+                throw new ArgumentNullException(nameof(outputs));
+            }
+
+            if (string.IsNullOrWhiteSpace(manifestHash))
+            {
+                throw new ArgumentException("The manifest hash must not be empty.", nameof(manifestHash));
+            }
+
+            this.outputs = new Dictionary<string, OutputFingerprint>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, OutputFingerprint> entry in outputs)
+            {
+                if (entry.Key == null || entry.Value == null)
+                {
+                    throw new ArgumentException("An output fingerprint key or value is null.", nameof(outputs));
+                }
+
+                this.outputs[entry.Key] = entry.Value;
+            }
+
+            RecipeId = recipeId;
+            Version = version;
+            RecipeHash = recipeHash;
+            PlanFingerprint = planFingerprint;
+            InputFingerprints = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(inputFingerprints, StringComparer.Ordinal));
+            Parameters = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(parameters, StringComparer.Ordinal));
+            Outputs = this.outputs.AsReadOnly();
+            ManifestHash = manifestHash;
+        }
+
+        /// <summary>Gets the recipe id.</summary>
+        public string RecipeId { get; }
+
+        /// <summary>Gets the recipe version.</summary>
+        public string Version { get; }
+
+        /// <summary>Gets the recipe hash.</summary>
+        public string RecipeHash { get; }
+
+        /// <summary>Gets the plan fingerprint.</summary>
+        public string PlanFingerprint { get; }
+
+        /// <summary>Gets the input file hashes.</summary>
+        public IReadOnlyDictionary<string, string> InputFingerprints { get; }
+
+        /// <summary>Gets the parameter values.</summary>
+        public IReadOnlyDictionary<string, string> Parameters { get; }
+
+        /// <summary>Gets the output fingerprints keyed by output id.</summary>
+        public IReadOnlyDictionary<string, OutputFingerprint> Outputs { get; }
+
+        /// <summary>Gets the manifest hash.</summary>
+        public string ManifestHash { get; }
+
+        /// <summary>
+        /// Creates a manifest from a run result.
+        /// </summary>
+        /// <param name="result">The run result.</param>
+        /// <returns>The manifest.</returns>
+        public static RecipeManifest Create(RecipeResult result)
+        {
+            if (result == null)
+            {
+                throw new ArgumentNullException(nameof(result));
+            }
+
+            return result.CreateManifest();
+        }
+
+        /// <summary>
+        /// Compares this manifest with a current result. Returns an empty list when the recipe, inputs,
+        /// parameters and every output fingerprint match; otherwise returns stable issue strings.
+        /// </summary>
+        /// <param name="result">The current run result.</param>
+        /// <returns>The list of issues; empty when verified.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="result"/> is null.</exception>
+        public IReadOnlyList<string> Verify(RecipeResult result)
+        {
+            if (result == null)
+            {
+                throw new ArgumentNullException(nameof(result));
+            }
+
+            List<string> issues = new List<string>();
+            if (!string.Equals(RecipeId, result.Spec.Id, StringComparison.Ordinal))
+            {
+                issues.Add("Recipe id differs: " + RecipeId + " vs " + result.Spec.Id + ".");
+            }
+
+            if (!string.Equals(Version, result.Spec.Version, StringComparison.Ordinal))
+            {
+                issues.Add("Recipe version differs: " + Version + " vs " + result.Spec.Version + ".");
+            }
+
+            if (!string.Equals(RecipeHash, result.RecipeHash, StringComparison.Ordinal))
+            {
+                issues.Add("Recipe hash differs.");
+            }
+
+            if (!string.Equals(PlanFingerprint, result.PlanFingerprint, StringComparison.Ordinal))
+            {
+                issues.Add("Plan fingerprint differs.");
+            }
+
+            CompareFingerprints(InputFingerprints, result.InputFingerprints, "input", issues);
+            CompareValues(Parameters, result.Parameters, "parameter", issues);
+
+            string[] outputIds = new string[Outputs.Count];
+            int index = 0;
+            foreach (string key in Outputs.Keys)
+            {
+                outputIds[index] = key;
+                index++;
+            }
+
+            Array.Sort(outputIds, StringComparer.Ordinal);
+            foreach (string id in outputIds)
+            {
+                if (!result.Outputs.TryGetValue(id, out IReadOnlyList<IReadOnlyDictionary<string, object?>>? rows))
+                {
+                    issues.Add("Output '" + id + "' is missing.");
+                    continue;
+                }
+
+                OutputFingerprint expected = Outputs[id];
+                string actualHash = RecipeResult.FingerprintRows(rows);
+                if (expected.RowCount != rows.Count)
+                {
+                    issues.Add("Output '" + id + "' row count differs: " + expected.RowCount + " vs " + rows.Count + ".");
+                }
+
+                if (!string.Equals(expected.Hash, actualHash, StringComparison.Ordinal))
+                {
+                    issues.Add("Output '" + id + "' content hash differs.");
+                }
+            }
+
+            string[] resultOutputIds = new string[result.Outputs.Count];
+            index = 0;
+            foreach (string key in result.Outputs.Keys)
+            {
+                resultOutputIds[index] = key;
+                index++;
+            }
+
+            Array.Sort(resultOutputIds, StringComparer.Ordinal);
+            foreach (string id in resultOutputIds)
+            {
+                if (!Outputs.ContainsKey(id))
+                {
+                    issues.Add("Output '" + id + "' is not in the manifest.");
+                }
+            }
+
+            return issues.AsReadOnly();
+        }
+
+        private static void CompareFingerprints(
+            IReadOnlyDictionary<string, string> expected,
+            IReadOnlyDictionary<string, string> actual,
+            string label,
+            List<string> issues)
+        {
+            string[] expectedIds = new string[expected.Count];
+            int index = 0;
+            foreach (string key in expected.Keys)
+            {
+                expectedIds[index] = key;
+                index++;
+            }
+
+            Array.Sort(expectedIds, StringComparer.Ordinal);
+            foreach (string id in expectedIds)
+            {
+                if (!actual.TryGetValue(id, out string? value))
+                {
+                    issues.Add(label + " '" + id + "' is missing.");
+                }
+                else if (!string.Equals(expected[id], value, StringComparison.Ordinal))
+                {
+                    issues.Add(label + " '" + id + "' content differs.");
+                }
+            }
+
+            string[] actualIds = new string[actual.Count];
+            index = 0;
+            foreach (string key in actual.Keys)
+            {
+                actualIds[index] = key;
+                index++;
+            }
+
+            Array.Sort(actualIds, StringComparer.Ordinal);
+            foreach (string id in actualIds)
+            {
+                if (!expected.ContainsKey(id))
+                {
+                    issues.Add(label + " '" + id + "' is not in the manifest.");
+                }
+            }
+        }
+
+        private static void CompareValues(
+            IReadOnlyDictionary<string, string> expected,
+            IReadOnlyDictionary<string, string> actual,
+            string label,
+            List<string> issues)
+        {
+            string[] expectedIds = new string[expected.Count];
+            int index = 0;
+            foreach (string key in expected.Keys)
+            {
+                expectedIds[index] = key;
+                index++;
+            }
+
+            Array.Sort(expectedIds, StringComparer.Ordinal);
+            foreach (string id in expectedIds)
+            {
+                if (!actual.TryGetValue(id, out string? value))
+                {
+                    issues.Add(label + " '" + id + "' is missing.");
+                }
+                else if (!string.Equals(expected[id], value, StringComparison.Ordinal))
+                {
+                    issues.Add(label + " '" + id + "' value differs.");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Renders the manifest as JSON.
+        /// </summary>
+        /// <returns>The JSON text.</returns>
+        public string ToJson()
+        {
+            using MemoryStream stream = new MemoryStream();
+            using (Utf8JsonWriter writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+            {
+                writer.WriteStartObject();
+                writer.WriteString("recipeId", RecipeId);
+                writer.WriteString("version", Version);
+                writer.WriteString("recipeHash", RecipeHash);
+                writer.WriteString("planFingerprint", PlanFingerprint);
+                writer.WriteString("manifestHash", ManifestHash);
+                writer.WritePropertyName("inputFingerprints");
+                writer.WriteStartObject();
+                string[] inputIds = SortedKeys(InputFingerprints);
+                for (int index = 0; index < inputIds.Length; index++)
+                {
+                    writer.WriteString(inputIds[index], InputFingerprints[inputIds[index]]);
+                }
+
+                writer.WriteEndObject();
+                writer.WritePropertyName("parameters");
+                writer.WriteStartObject();
+                string[] parameterIds = SortedKeys(Parameters);
+                for (int index = 0; index < parameterIds.Length; index++)
+                {
+                    writer.WriteString(parameterIds[index], Parameters[parameterIds[index]]);
+                }
+
+                writer.WriteEndObject();
+                writer.WritePropertyName("outputs");
+                writer.WriteStartObject();
+                string[] outputIds = SortedKeys(Outputs);
+                for (int index = 0; index < outputIds.Length; index++)
+                {
+                    OutputFingerprint output = Outputs[outputIds[index]];
+                    writer.WriteStartObject(outputIds[index]);
+                    writer.WriteNumber("rowCount", output.RowCount);
+                    writer.WriteString("hash", output.Hash);
+                    writer.WriteEndObject();
+                }
+
+                writer.WriteEndObject();
+                writer.WriteEndObject();
+            }
+
+            return Encoding.UTF8.GetString(stream.ToArray());
+        }
+
+        private static string[] SortedKeys(IReadOnlyDictionary<string, string> values)
+        {
+            string[] keys = new string[values.Count];
+            int index = 0;
+            foreach (string key in values.Keys)
+            {
+                keys[index] = key;
+                index++;
+            }
+
+            Array.Sort(keys, StringComparer.Ordinal);
+            return keys;
+        }
+
+        private static string[] SortedKeys(IReadOnlyDictionary<string, OutputFingerprint> values)
+        {
+            string[] keys = new string[values.Count];
+            int index = 0;
+            foreach (string key in values.Keys)
+            {
+                keys[index] = key;
+                index++;
+            }
+
+            Array.Sort(keys, StringComparer.Ordinal);
+            return keys;
+        }
+    }
+
+    /// <summary>
+    /// An exact, operator-approved plan. The approval binds the recipe hash and the plan fingerprint over the
+    /// recipe definition, input contents and parameter values; anything else invalidates it.
+    /// </summary>
+    public sealed class RecipeApproval
+    {
+        /// <summary>
+        /// Creates an approval from a preview or dry-run result. The caller (an operator or a UI) records the
+        /// approved plan; this constructor does not read the inputs or invent an approval.
+        /// </summary>
+        /// <param name="result">The preview or dry-run result whose plan is approved.</param>
+        /// <param name="approvedBy">The authorized operator id; not empty.</param>
+        /// <param name="expiresUtc">The optional expiry; null means no expiry.</param>
+        /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+        /// <exception cref="ArgumentException">The approver is blank or the result has no plan fingerprint.</exception>
+        public RecipeApproval(RecipeResult result, string approvedBy, DateTimeOffset? expiresUtc = null)
+        {
+            if (result == null)
+            {
+                throw new ArgumentNullException(nameof(result));
+            }
+
+            if (string.IsNullOrWhiteSpace(approvedBy))
+            {
+                throw new ArgumentException("The approver must not be empty.", nameof(approvedBy));
+            }
+
+            RecipeId = result.Spec.Id;
+            Version = result.Spec.Version;
+            RecipeHash = result.RecipeHash;
+            PlanFingerprint = result.PlanFingerprint;
+            ApprovedBy = approvedBy;
+            ExpiresUtc = expiresUtc;
+        }
+
+        /// <summary>Gets the recipe id.</summary>
+        public string RecipeId { get; }
+
+        /// <summary>Gets the recipe version.</summary>
+        public string Version { get; }
+
+        /// <summary>Gets the recipe hash.</summary>
+        public string RecipeHash { get; }
+
+        /// <summary>Gets the approved plan fingerprint.</summary>
+        public string PlanFingerprint { get; }
+
+        /// <summary>Gets the authorized operator id.</summary>
+        public string ApprovedBy { get; }
+
+        /// <summary>Gets the optional expiry in UTC, or null.</summary>
+        public DateTimeOffset? ExpiresUtc { get; }
+
+        /// <summary>
+        /// Requires this approval to match a run exactly, including the expiry.
+        /// </summary>
+        /// <param name="result">The run result.</param>
+        /// <exception cref="RecipeApprovalException">The approval is null, expired, or the recipe, recipe hash or plan fingerprint differs.</exception>
+        public void EnsureMatches(RecipeResult result)
+        {
+            if (result == null)
+            {
+                throw new ArgumentNullException(nameof(result));
+            }
+
+            if (!string.Equals(RecipeId, result.Spec.Id, StringComparison.Ordinal))
+            {
+                throw new RecipeApprovalException("The approval is for recipe '" + RecipeId + "' but the run is '" + result.Spec.Id + "'.");
+            }
+
+            if (!string.Equals(Version, result.Spec.Version, StringComparison.Ordinal))
+            {
+                throw new RecipeApprovalException("The approval version '" + Version + "' does not match the run version '" + result.Spec.Version + "'.");
+            }
+
+            if (!string.Equals(RecipeHash, result.RecipeHash, StringComparison.Ordinal))
+            {
+                throw new RecipeApprovalException("The recipe definition changed after approval.");
+            }
+
+            if (!string.Equals(PlanFingerprint, result.PlanFingerprint, StringComparison.Ordinal))
+            {
+                throw new RecipeApprovalException("The inputs or parameters changed after approval; re-run the preview and approve the exact plan.");
+            }
+
+            if (ExpiresUtc.HasValue && ExpiresUtc.Value <= DateTimeOffset.UtcNow)
+            {
+                throw new RecipeApprovalException("The approval expired at " + ExpiresUtc.Value.ToString("O", CultureInfo.InvariantCulture) + ".");
+            }
+        }
+    }
+
+    /// <summary>
+    /// A bounded standing grant for unattended runs: bound to one exact plan, with an expiry, a remaining-run
+    /// count and an input-row limit. It is explicit and opt-in; it never widens the plan and never grants a
+    /// broader destination or field scope. The caller persists and decrements the run budget outside this value
+    /// object because a grant must not carry hidden mutable state.
+    /// </summary>
+    public sealed class RecipeGrant
+    {
+        /// <summary>
+        /// Creates a bounded grant.
+        /// </summary>
+        /// <param name="result">The preview or dry-run result whose plan is granted.</param>
+        /// <param name="approvedBy">The authorized operator id.</param>
+        /// <param name="expiresUtc">The expiry in UTC.</param>
+        /// <param name="remainingRuns">The remaining scheduled runs; at least 1.</param>
+        /// <param name="maxRows">The maximum total input rows per run; at least 1.</param>
+        /// <exception cref="ArgumentException">An argument is out of range or the approver is blank.</exception>
+        public RecipeGrant(RecipeResult result, string approvedBy, DateTimeOffset expiresUtc, int remainingRuns, long maxRows)
+        {
+            if (result == null)
+            {
+                throw new ArgumentNullException(nameof(result));
+            }
+
+            if (string.IsNullOrWhiteSpace(approvedBy))
+            {
+                throw new ArgumentException("The approver must not be empty.", nameof(approvedBy));
+            }
+
+            if (expiresUtc <= DateTimeOffset.UtcNow)
+            {
+                throw new ArgumentException("The grant expiry must be in the future.", nameof(expiresUtc));
+            }
+
+            if (remainingRuns < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(remainingRuns), remainingRuns, "The remaining runs must be at least 1.");
+            }
+
+            if (maxRows < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxRows), maxRows, "The maximum rows must be at least 1.");
+            }
+
+            RecipeId = result.Spec.Id;
+            Version = result.Spec.Version;
+            RecipeHash = result.RecipeHash;
+            PlanFingerprint = result.PlanFingerprint;
+            ApprovedBy = approvedBy;
+            ExpiresUtc = expiresUtc;
+            RemainingRuns = remainingRuns;
+            MaxRows = maxRows;
+        }
+
+        /// <summary>Gets the recipe id.</summary>
+        public string RecipeId { get; }
+
+        /// <summary>Gets the recipe version.</summary>
+        public string Version { get; }
+
+        /// <summary>Gets the recipe hash.</summary>
+        public string RecipeHash { get; }
+
+        /// <summary>Gets the granted plan fingerprint.</summary>
+        public string PlanFingerprint { get; }
+
+        /// <summary>Gets the authorized operator id.</summary>
+        public string ApprovedBy { get; }
+
+        /// <summary>Gets the expiry in UTC.</summary>
+        public DateTimeOffset ExpiresUtc { get; }
+
+        /// <summary>Gets the remaining scheduled runs.</summary>
+        public int RemainingRuns { get; }
+
+        /// <summary>Gets the maximum total input rows per run.</summary>
+        public long MaxRows { get; }
+
+        /// <summary>
+        /// Requires the grant to match the run, be unexpired, have runs left and stay within the row bound.
+        /// </summary>
+        /// <param name="result">The run result.</param>
+        /// <param name="inputRowCount">The total input row count.</param>
+        /// <exception cref="RecipeApprovalException">The grant does not allow the run.</exception>
+        public void EnsureAllows(RecipeResult result, long inputRowCount)
+        {
+            if (result == null)
+            {
+                throw new ArgumentNullException(nameof(result));
+            }
+
+            if (!string.Equals(RecipeId, result.Spec.Id, StringComparison.Ordinal))
+            {
+                throw new RecipeApprovalException("The grant is for recipe '" + RecipeId + "' but the run is '" + result.Spec.Id + "'.");
+            }
+
+            if (!string.Equals(Version, result.Spec.Version, StringComparison.Ordinal))
+            {
+                throw new RecipeApprovalException("The grant version does not match the run version.");
+            }
+
+            if (!string.Equals(RecipeHash, result.RecipeHash, StringComparison.Ordinal))
+            {
+                throw new RecipeApprovalException("The recipe definition changed after the grant was issued.");
+            }
+
+            if (!string.Equals(PlanFingerprint, result.PlanFingerprint, StringComparison.Ordinal))
+            {
+                throw new RecipeApprovalException("The inputs or parameters changed after the grant was issued.");
+            }
+
+            if (ExpiresUtc <= DateTimeOffset.UtcNow)
+            {
+                throw new RecipeApprovalException("The grant expired at " + ExpiresUtc.ToString("O", CultureInfo.InvariantCulture) + ".");
+            }
+
+            if (RemainingRuns < 1)
+            {
+                throw new RecipeApprovalException("The grant has no runs left; issue a new bounded grant.");
+            }
+
+            if (inputRowCount > MaxRows)
+            {
+                throw new RecipeApprovalException("The run has " + inputRowCount + " input rows, above the grant maximum of " + MaxRows + ".");
+            }
+        }
+    }
+
+    /// <summary>
+    /// A persistent incremental watermark. It is written only after a run's manifest verifies, and a new plan
+    /// fingerprint or input set invalidates the watermark rather than silently extending it.
+    /// </summary>
+    public sealed class RecipeIncrementalState
+    {
+        /// <summary>
+        /// Creates a state value.
+        /// </summary>
+        /// <param name="recipeId">The recipe id.</param>
+        /// <param name="version">The recipe version.</param>
+        /// <param name="planFingerprint">The plan fingerprint.</param>
+        /// <param name="lastRunUtc">The last successful run time in UTC.</param>
+        /// <param name="watermark">The watermark to use for the next incremental run.</param>
+        public RecipeIncrementalState(string recipeId, string version, string planFingerprint, DateTimeOffset lastRunUtc, string watermark)
+        {
+            if (string.IsNullOrWhiteSpace(recipeId))
+            {
+                throw new ArgumentException("The recipe id must not be empty.", nameof(recipeId));
+            }
+
+            if (string.IsNullOrWhiteSpace(version))
+            {
+                throw new ArgumentException("The recipe version must not be empty.", nameof(version));
+            }
+
+            if (string.IsNullOrWhiteSpace(planFingerprint))
+            {
+                throw new ArgumentException("The plan fingerprint must not be empty.", nameof(planFingerprint));
+            }
+
+            if (watermark == null)
+            {
+                throw new ArgumentNullException(nameof(watermark));
+            }
+
+            RecipeId = recipeId;
+            Version = version;
+            PlanFingerprint = planFingerprint;
+            LastRunUtc = lastRunUtc;
+            Watermark = watermark;
+        }
+
+        /// <summary>Gets the recipe id.</summary>
+        public string RecipeId { get; }
+
+        /// <summary>Gets the recipe version.</summary>
+        public string Version { get; }
+
+        /// <summary>Gets the plan fingerprint.</summary>
+        public string PlanFingerprint { get; }
+
+        /// <summary>Gets the last successful run time in UTC.</summary>
+        public DateTimeOffset LastRunUtc { get; }
+
+        /// <summary>Gets the watermark for the next run.</summary>
+        public string Watermark { get; }
+
+        /// <summary>
+        /// Loads a state file, rejecting malformed JSON with a clear error.
+        /// </summary>
+        /// <param name="path">The state file path.</param>
+        /// <returns>The state.</returns>
+        /// <exception cref="RecipeStateException">The file cannot be read or does not contain a valid state.</exception>
+        public static RecipeIncrementalState Load(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                throw new RecipeStateException("The incremental state path must not be empty.");
+            }
+
+            if (!File.Exists(path))
+            {
+                throw new RecipeStateException("The incremental state file '" + path + "' does not exist.");
+            }
+
+            if (!File.Exists(path))
+            {
+                throw new RecipeStateException("The incremental state file '" + path + "' does not exist.");
+            }
+
+            string json = File.ReadAllText(path);
+            JsonNode root = JsonNode.Parse(json) ?? throw new JsonException("The state root is not an object.");
+            JsonObject state = root.AsObject();
+            string recipeId = GetRequiredString(state, "recipeId");
+            string version = GetRequiredString(state, "version");
+            string planFingerprint = GetRequiredString(state, "planFingerprint");
+            DateTimeOffset lastRunUtc = DateTimeOffset.Parse(GetRequiredString(state, "lastRunUtc"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+            string watermark = GetRequiredString(state, "watermark");
+            return new RecipeIncrementalState(recipeId, version, planFingerprint, lastRunUtc, watermark);
+        }
+
+        private static string GetRequiredString(JsonObject root, string propertyName)
+        {
+            JsonNode? node = root[propertyName];
+            if (node == null)
+            {
+                throw new JsonException(propertyName + " is missing.");
+            }
+
+            string value = node.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new JsonException(propertyName + " is empty.");
+            }
+
+            return value;
+        }
+
+        /// <summary>
+        /// Writes the state atomically so a crash cannot leave a partial watermark.
+        /// </summary>
+        /// <param name="path">The state file path.</param>
+        /// <exception cref="RecipeStateException">The file cannot be written.</exception>
+        public void Save(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                throw new RecipeStateException("The incremental state path must not be empty.");
+            }
+
+            string directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            string json = ToJson();
+            string temporary = path + ".tmp";
+            File.WriteAllText(temporary, json, new UTF8Encoding(false));
+            File.Move(temporary, path, true);
+        }
+
+        /// <summary>
+        /// Renders the state as JSON.
+        /// </summary>
+        /// <returns>The JSON text.</returns>
+        public string ToJson()
+        {
+            return "{\"recipeId\":" + JsonString(RecipeId) +
+                ",\"version\":" + JsonString(Version) +
+                ",\"planFingerprint\":" + JsonString(PlanFingerprint) +
+                ",\"lastRunUtc\":" + JsonString(LastRunUtc.ToString("O", CultureInfo.InvariantCulture)) +
+                ",\"watermark\":" + JsonString(Watermark) + "}";
+        }
+
+        private static string JsonString(string value)
+        {
+            return JsonSerializer.Serialize(value);
+        }
+    }
+}
