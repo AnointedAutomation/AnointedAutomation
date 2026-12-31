@@ -1007,6 +1007,13 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Statistics v1.0.0 (`dotnet/AnointedAutomation.Statistics/`)
+Numerically stable descriptive statistics (mean, median, sample and population variance and standard deviation) and probability distributions (binomial PMF and CDF, normal PDF and CDF) with no dependencies and documented tolerances.
+
+- Key types: `Descriptive`, `BinomialDistribution`, `NormalDistribution`
+- Tests: `AnointedAutomation.Statistics.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
