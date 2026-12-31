@@ -13,7 +13,7 @@
     <Title>AnointedAutomation.DocFill.Cli</Title>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
-    <Description>anointed-docfill: finds the missing and blank XML doc tags of a solution or project, using the same inspection as the AA0008, AA0009 and AA0010 rules.</Description>
+    <Description>anointed-docfill: finds the missing and blank XML doc tags of a solution or project, using the same inspection as the AA0008, AA0009 and AA0010 rules, and writes the missing text with Claude.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
     <Version>1.0.0</Version>
     <PackageTags>documentation;xmldoc;roslyn;cli;dotnet-tool</PackageTags>
@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.Analyzers\AnointedAutomation.Analyzers.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Concepts.Anthropic\AnointedAutomation.Concepts.Anthropic.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Utility\AnointedAutomation.Utility.csproj" />
   </ItemGroup>
