@@ -1,0 +1,134 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+using Google.Apis.Sheets.v4;
+using Google.Apis.Sheets.v4.Data;
+using Google.Apis.Services;
+using AnointedAutomation.ETL;
+
+namespace AnointedAutomation.ETL
+{
+    /// <summary>Reads records from a Google Sheets spreadsheet.</summary>
+    public class SheetsSourceAdapter : ISourceAdapter
+    {
+        private readonly string? _range;
+        private readonly SheetsService _service;
+        private readonly string _spreadsheetId;
+
+        /// <summary>Gets the provider capabilities for Google Sheets.</summary>
+        public ProviderCapabilities Capabilities => new ProviderCapabilities(
+            canRead: true,
+            canUpsert: false,
+            canWrite: false,
+            canReadBack: true,
+            supportsTransactions: false);
+
+        /// <summary>Gets the provider name.</summary>
+        public string Name => "GoogleSheets";
+
+        /// <summary>Initializes a new instance of the <see cref="SheetsSourceAdapter"/> class.</summary>
+        /// <param name="spreadsheetId">The Google Sheets spreadsheet ID.</param>
+        /// <param name="range">The A1-notation range to read (e.g. "Sheet1!A1:Z100").</param>
+        /// <param name="service">The SheetsService instance.</param>
+        public SheetsSourceAdapter(string spreadsheetId, string? range, SheetsService service)
+        {
+            _service = service;
+            _spreadsheetId = spreadsheetId;
+            _range = range;
+        }
+
+        /// <summary>Discovers the schema from the Google Sheets spreadsheet.</summary>
+        public async Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
+        {
+            var spreadsheet = await _service.Spreadsheets.Get(_spreadsheetId).ExecuteAsync(cancellationToken);
+
+            var sheet = spreadsheet.Sheets.FirstOrDefault(s => !string.IsNullOrEmpty(s.Properties?.Title) && string.Equals(s.Properties.Title, GetSheetName(_range), StringComparison.Ordinal));
+            if (sheet == null)
+            {
+                throw new InvalidOperationException("Google Sheets: no sheet found with the specified range.");
+            }
+
+            var range = sheet.Properties.Title;
+            var values = await _service.Spreadsheets.Values.Get(_spreadsheetId, range).ExecuteAsync(cancellationToken);
+
+            if (values.Values == null || values.Values.Count == 0)
+            {
+                return new DataSchema("GoogleSheets", new List<FieldSchema>());
+            }
+
+            var headerRow = values.Values[0];
+            var fields = new List<FieldSchema>();
+            for (int i = 0; i < headerRow.Count; i++)
+            {
+                var headerName = headerRow[i]?.ToString() ?? throw new InvalidOperationException("Google Sheets header value cannot be null; explicit handling required for missing values.");
+                fields.Add(new FieldSchema(headerName, FieldType.String, false, null));
+            }
+
+            return new DataSchema("GoogleSheets", fields);
+        }
+
+        private static string? GetSheetName(string? range)
+        {
+            if (string.IsNullOrEmpty(range)) return null;
+            var exclaimIdx = range.IndexOf('!');
+            if (exclaimIdx >= 0)
+            {
+                return range.Substring(0, exclaimIdx);
+            }
+            return null;
+        }
+
+        /// <summary>Gets a stable fingerprint of source content/schema for revalidation.</summary>
+        public async Task<string> GetFingerprintAsync(CancellationToken cancellationToken)
+        {
+            var spreadsheet = await _service.Spreadsheets.Get(_spreadsheetId).ExecuteAsync(cancellationToken);
+            var hash = System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(spreadsheet.SpreadsheetId));
+            return Convert.ToBase64String(hash);
+        }
+
+        /// <summary>Reads records in stable order from the Google Sheets spreadsheet.</summary>
+        public async IAsyncEnumerable<SourceRecord> ReadAsync(CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(_range))
+            {
+                throw new InvalidOperationException("Google Sheets: range must be explicitly specified; cannot default to Sheet1!A1:Z10000.");
+            }
+
+            var request = _service.Spreadsheets.Values.Get(_spreadsheetId, _range);
+            var response = await request.ExecuteAsync(cancellationToken);
+
+            if (response.Values != null && response.Values.Count > 1)
+            {
+                bool isHeader = true;
+                foreach (var row in response.Values)
+                {
+                    if (isHeader)
+                    {
+                        isHeader = false;
+                        continue;
+                    }
+
+                    var sourceId = Guid.NewGuid().ToString();
+                    var data = new JsonObject();
+                    for (int i = 0; i < row.Count; i++)
+                    {
+                        var cellValue = row[i];
+                        if (cellValue == null)
+                        {
+                            throw new InvalidOperationException("Google Sheets cell value cannot be null; explicit handling required for missing values.");
+                        }
+                        data[i] = cellValue.ToString();
+                    }
+
+                    yield return new SourceRecord(sourceId, data);
+                }
+            }
+        }
+    }
+}

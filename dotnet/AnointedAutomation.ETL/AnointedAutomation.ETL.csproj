@@ -33,4 +33,11 @@
     <ProjectReference Include="..\AnointedAutomation.RulesEngine\AnointedAutomation.RulesEngine.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Apis.Sheets.v4" Version="1.65.0.3148" />
+  </ItemGroup>
+
 </Project>
