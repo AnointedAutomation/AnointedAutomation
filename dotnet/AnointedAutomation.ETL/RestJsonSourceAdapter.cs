@@ -216,7 +216,6 @@ namespace AnointedAutomation.ETL
         private bool AdvancePagination(JsonNode root, RestJsonResponse response, int itemCount, PagingCursor cursor, int pageRecordCount, HashSet<string> seenMarkers)
         {
             NextDecision decision = DecideNext(root, response, itemCount, cursor);
-            Console.WriteLine($"[DEBUG] AdvancePagination: decision.Done={decision.Done}, decision.Marker={decision.Marker}, pageRecordCount={pageRecordCount}, itemCount={itemCount}");
             if (decision.Done)
             {
                 return true;
@@ -224,18 +223,12 @@ namespace AnointedAutomation.ETL
 
             if (pageRecordCount == 0 && itemCount > 0)
             {
-                Console.WriteLine($"[DEBUG]   Throwing pagination-loop: pageRecordCount=0, itemCount>0");
                 throw new RestJsonException("pagination-loop", "The next page returned no new records; pagination is looping or shifting.");
             }
 
-            if (decision.Marker != null)
+            if (decision.Marker != null && !seenMarkers.Add(decision.Marker))
             {
-                Console.WriteLine($"[DEBUG]   Checking marker: {decision.Marker}, seenMarkers={string.Join(",", seenMarkers)}");
-                if (!seenMarkers.Add(decision.Marker))
-                {
-                    Console.WriteLine($"[DEBUG]   Throwing pagination-loop: marker already seen");
-                    throw new RestJsonException("pagination-loop", "Pagination repeated a cursor or link.");
-                }
+                throw new RestJsonException("pagination-loop", "Pagination repeated a cursor or link.");
             }
 
             return false;
@@ -300,7 +293,12 @@ namespace AnointedAutomation.ETL
 
         private NextDecision DecideCursorNext(JsonNode root, PagingCursor cursor)
         {
-            string cursorPath = profile.Paging.CursorPath ?? string.Empty;
+            string? cursorPath = profile.Paging.CursorPath;
+            if (string.IsNullOrWhiteSpace(cursorPath))
+            {
+                throw new RestJsonException("invalid-profile", "The profile paging cursor path is required for cursor paging.");
+            }
+
             JsonNode? node = RestJsonRequestExecutor.Navigate(root, cursorPath);
             string? next = ReadNonEmptyString(node);
             if (next == null)

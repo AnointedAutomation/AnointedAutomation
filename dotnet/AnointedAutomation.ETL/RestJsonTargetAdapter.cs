@@ -281,6 +281,7 @@ namespace AnointedAutomation.ETL
             }
             catch (RestJsonException ex)
             {
+                LogMessage.Warning("REST/JSON readback request failed for target '" + profile.Name + "'.", ex);
                 UpdateStats(executor);
                 if (string.Equals(ex.Code, "http-404", StringComparison.Ordinal))
                 {
