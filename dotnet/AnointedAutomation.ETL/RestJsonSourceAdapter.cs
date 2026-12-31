@@ -216,6 +216,7 @@ namespace AnointedAutomation.ETL
         private bool AdvancePagination(JsonNode root, RestJsonResponse response, int itemCount, PagingCursor cursor, int pageRecordCount, HashSet<string> seenMarkers)
         {
             NextDecision decision = DecideNext(root, response, itemCount, cursor);
+            Console.WriteLine($"[DEBUG] AdvancePagination: decision.Done={decision.Done}, decision.Marker={decision.Marker}, pageRecordCount={pageRecordCount}, itemCount={itemCount}");
             if (decision.Done)
             {
                 return true;
@@ -223,12 +224,18 @@ namespace AnointedAutomation.ETL
 
             if (pageRecordCount == 0 && itemCount > 0)
             {
+                Console.WriteLine($"[DEBUG]   Throwing pagination-loop: pageRecordCount=0, itemCount>0");
                 throw new RestJsonException("pagination-loop", "The next page returned no new records; pagination is looping or shifting.");
             }
 
-            if (decision.Marker != null && !seenMarkers.Add(decision.Marker))
+            if (decision.Marker != null)
             {
-                throw new RestJsonException("pagination-loop", "Pagination repeated a cursor or link.");
+                Console.WriteLine($"[DEBUG]   Checking marker: {decision.Marker}, seenMarkers={string.Join(",", seenMarkers)}");
+                if (!seenMarkers.Add(decision.Marker))
+                {
+                    Console.WriteLine($"[DEBUG]   Throwing pagination-loop: marker already seen");
+                    throw new RestJsonException("pagination-loop", "Pagination repeated a cursor or link.");
+                }
             }
 
             return false;
@@ -293,7 +300,8 @@ namespace AnointedAutomation.ETL
 
         private NextDecision DecideCursorNext(JsonNode root, PagingCursor cursor)
         {
-            JsonNode? node = RestJsonRequestExecutor.Navigate(root, profile.Paging.CursorPath!);
+            string cursorPath = profile.Paging.CursorPath ?? string.Empty;
+            JsonNode? node = RestJsonRequestExecutor.Navigate(root, cursorPath);
             string? next = ReadNonEmptyString(node);
             if (next == null)
             {
@@ -314,18 +322,14 @@ namespace AnointedAutomation.ETL
             }
 
             Uri candidate;
-            if (!Uri.TryCreate(link, UriKind.Absolute, out Uri? absolute))
+            bool isAbsoluteUri = link.Contains("://", StringComparison.Ordinal);
+            if (!isAbsoluteUri)
             {
-                UriBuilder builder = new UriBuilder(response.FinalUri);
-                string path = link.StartsWith("/", StringComparison.Ordinal) ? link : "/" + link;
-                builder.Path = path;
-                builder.Query = null;
-                builder.Fragment = null;
-                candidate = builder.Uri;
+                candidate = new Uri(response.FinalUri, link);
             }
             else
             {
-                candidate = absolute;
+                candidate = new Uri(link, UriKind.Absolute);
             }
 
             RestJsonEgressGuard.EnsureApprovedTarget(profile.BaseUrl, RestJsonRequestExecutor.BuildApprovedPath(profile.BaseUrl, profile.SourcePath), candidate);
