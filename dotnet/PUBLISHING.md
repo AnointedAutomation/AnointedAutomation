@@ -31,6 +31,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Serialization](https://www.nuget.org/packages/AnointedAutomation.Serialization/)
 - [AnointedAutomation.Optimization](https://www.nuget.org/packages/AnointedAutomation.Optimization/) (publish after Serialization)
 - [AnointedAutomation.Scheduling](https://www.nuget.org/packages/AnointedAutomation.Scheduling/)
+- [AnointedAutomation.Templating](https://www.nuget.org/packages/AnointedAutomation.Templating/)
 - [AnointedAutomation.Shopify](https://www.nuget.org/packages/AnointedAutomation.Shopify/) (publish after Serialization)
 - [AnointedAutomation.Enums](https://www.nuget.org/packages/AnointedAutomation.Enums/)
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging/)
