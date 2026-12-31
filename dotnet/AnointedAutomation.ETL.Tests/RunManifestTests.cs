@@ -65,53 +65,6 @@ namespace AnointedAutomation.ETL.Tests
             }
         }
 
-        private sealed class TestTarget : ITargetAdapter
-        {
-            public bool ApplyOnUnknown { get; } = false;
-            public bool CanReadBackValue { get; set; } = true;
-            public bool CanUpsertValue { get; set; } = true;
-            public ProviderCapabilities Capabilities { get; } = new ProviderCapabilities(true, true, true, true, false);
-            public int FailOnWriteCount { get; set; } = -1;
-            public readonly List<string> MissingReadbackKeys = new List<string>();
-            public string Name { get; } = "test-target";
-            public readonly Dictionary<string, JsonObject> Stored = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
-            public int UnknownOnWriteCount { get; set; } = -1;
-            public int Writes { get; private set; }
-
-            public Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
-            {
-                return Task.FromResult(new DataSchema("dst", new FieldSchema[]
-                {
-                    new FieldSchema("id", FieldType.String, true, null),
-                    new FieldSchema("name", FieldType.String, false, null),
-                }));
-            }
-
-            public Task<JsonObject?> FindByKeyAsync(string targetKey, CancellationToken cancellationToken)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (MissingReadbackKeys.Contains(targetKey)) { return Task.FromResult<JsonObject?>(null); }
-                JsonObject? value;
-                Stored.TryGetValue(targetKey, out value);
-                return Task.FromResult<JsonObject?>(value == null ? null : (JsonObject)value.DeepClone());
-            }
-
-            public Task<WriteReceipt> WriteAsync(string targetKey, JsonObject row, ApplyMode mode, CancellationToken cancellationToken)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                Writes++;
-                if (Writes == FailOnWriteCount) { return Task.FromResult(new WriteReceipt(WriteStatus.Failed, "Injected failure.")); }
-                if (Writes == UnknownOnWriteCount)
-                {
-                    if (ApplyOnUnknown) { Stored[targetKey] = (JsonObject)row.DeepClone(); }
-                    return Task.FromResult(new WriteReceipt(WriteStatus.UnknownOutcome, "Injected unknown outcome."));
-                }
-                if (mode == ApplyMode.Insert && Stored.ContainsKey(targetKey)) { return Task.FromResult(new WriteReceipt(WriteStatus.Failed, "Key exists.")); }
-                Stored[targetKey] = (JsonObject)row.DeepClone();
-                return Task.FromResult(new WriteReceipt(WriteStatus.Applied, "Applied."));
-            }
-        }
-
         private static MigrationPlan CreatePlan(DuplicatePolicy duplicatePolicy, ApplyMode applyMode, int batchSize = 10)
         {
             MigrationPlanSpec spec = new MigrationPlanSpec
@@ -310,7 +263,6 @@ namespace AnointedAutomation.ETL.Tests
         /// <summary>Proves a full apply run produces an auditable manifest, bounded metrics, and a verification
         /// manifest whose counts reconcile, with no raw PII or DSN in any emitted artifact.</summary>
         [Fact]
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Maintainability", "CA1506:Avoid excessive class coupling", Justification = "Integration test exercises multiple ETL components by design.")]
         public async Task ApplyRun_ProducesManifestMetricsVerification_NoRawPii()
         {
             List<SourceRecord> rows = SourceRows(
@@ -318,11 +270,8 @@ namespace AnointedAutomation.ETL.Tests
                 ("2", "Bob", "bob@example.com"),
                 ("3", "Carol", "carol@example.com"));
 
-            TestSource source = new TestSource(rows);
-            TestTarget target = new TestTarget();
-            CapturingSink sink = new CapturingSink();
-            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
-            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert);
+            (TestSource source, TestTarget target, CapturingSink sink, MigrationEngine engine, MigrationPlan plan) =
+                CreateStandardApplyFixtures(rows);
 
             RunManifestResult result = await engine.RunWithManifestAsync(
                 plan, source, target,
@@ -359,23 +308,10 @@ namespace AnointedAutomation.ETL.Tests
             Assert.False(result.Verification.IsSampled);
 
             // Bounded metrics: only counts/codes, never raw ids or values.
-            Assert.NotNull(result.Metrics);
-            Assert.True(result.Metrics.Events.Count > 0);
-            string metricsJson = JsonSerializer.Serialize(result.Metrics.Events);
-            Assert.DoesNotContain("alice@example.com", metricsJson);
-            Assert.DoesNotContain("bob@example.com", metricsJson);
-            Assert.DoesNotContain("carol@example.com", metricsJson);
-            Assert.False(metricsJson.Contains("dsn", StringComparison.OrdinalIgnoreCase));
-            Assert.False(metricsJson.Contains("password", StringComparison.OrdinalIgnoreCase));
-            Assert.False(metricsJson.Contains("connectionString", StringComparison.OrdinalIgnoreCase));
+            AssertMetricsPiiFree(result.Metrics);
 
             // Manifest and verification JSON contain no raw PII.
-            string manifestJson = result.Manifest.ToJson();
-            string verificationJson = result.Verification.ToJson();
-            Assert.DoesNotContain("alice@example.com", manifestJson);
-            Assert.DoesNotContain("alice@example.com", verificationJson);
-            Assert.False(manifestJson.Contains("DSN", StringComparison.OrdinalIgnoreCase));
-            Assert.False(verificationJson.Contains("DSN", StringComparison.OrdinalIgnoreCase));
+            AssertManifestPiiFree(result.Manifest, result.Verification);
 
             // Instrumentation events carry safe detail codes only.
             foreach (MetricsEvent e in sink.Events)
@@ -383,10 +319,49 @@ namespace AnointedAutomation.ETL.Tests
                 string? detail = e.Detail;
                 if (detail != null)
                 {
-                    Assert.DoesNotContain("@", detail); // no emails/DSNs
+                    Assert.DoesNotContain("@", detail);
                     Assert.DoesNotContain("://", detail);
                 }
             }
+        }
+
+        private static (TestSource Source, TestTarget Target, CapturingSink Sink, MigrationEngine Engine, MigrationPlan Plan)
+            CreateStandardApplyFixtures(List<SourceRecord> rows)
+        {
+            TestSource source = new TestSource(rows);
+            TestTarget target = new TestTarget();
+            CapturingSink sink = new CapturingSink();
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert);
+            return (source, target, sink, engine, plan);
+        }
+
+        private static void AssertMetricsPiiFree(RunMetrics metrics)
+        {
+            Assert.NotNull(metrics);
+            Assert.True(metrics.Events.Count > 0);
+            string metricsJson = JsonSerializer.Serialize(metrics.Events);
+            Assert.DoesNotContain("alice@example.com", metricsJson);
+            Assert.DoesNotContain("bob@example.com", metricsJson);
+            Assert.DoesNotContain("carol@example.com", metricsJson);
+            AssertNoPiiCodes(metricsJson);
+        }
+
+        private static void AssertManifestPiiFree(RunManifest manifest, VerificationManifest verification)
+        {
+            string manifestJson = manifest.ToJson();
+            string verificationJson = verification.ToJson();
+            Assert.DoesNotContain("alice@example.com", manifestJson);
+            Assert.DoesNotContain("alice@example.com", verificationJson);
+            AssertNoPiiCodes(manifestJson);
+            AssertNoPiiCodes(verificationJson);
+        }
+
+        private static void AssertNoPiiCodes(string json)
+        {
+            Assert.False(json.Contains("DSN", StringComparison.OrdinalIgnoreCase));
+            Assert.False(json.Contains("password", StringComparison.OrdinalIgnoreCase));
+            Assert.False(json.Contains("connectionString", StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>Proves a failed run can be replayed/resumed and the replayed manifest still links the same

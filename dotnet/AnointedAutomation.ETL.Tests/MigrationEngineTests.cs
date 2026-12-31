@@ -29,7 +29,7 @@ namespace AnointedAutomation.ETL.Tests
             };
             JsonObject original = (JsonObject)sourceRows[0].Data.DeepClone();
             FakeSource source = new FakeSource(sourceRows);
-            FakeTarget target = new FakeTarget();
+            TestTarget target = new TestTarget("fake-target");
             MigrationPlan plan = CreatePlanNullNameAllowed(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
@@ -59,7 +59,7 @@ namespace AnointedAutomation.ETL.Tests
                 new SourceRecord("c", JsonNode.Parse("{\"id\":\"CUST-1001\",\"name\":\"Acme 2\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject())
             };
             FakeSource source = new FakeSource(rows);
-            FakeTarget target = new FakeTarget();
+            TestTarget target = new TestTarget("fake-target");
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Quarantine, ApplyMode.Upsert, 10);
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
@@ -82,7 +82,7 @@ namespace AnointedAutomation.ETL.Tests
                 rows.Add(new SourceRecord(i.ToString(CultureInfo.InvariantCulture), JsonNode.Parse("{\"id\":\"" + i + "\",\"name\":\"N" + i + "\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()));
             }
             FakeSource source = new FakeSource(rows);
-            FakeTarget target = new FakeTarget { FailOnWriteCount = 3 };
+            TestTarget target = new TestTarget("fake-target") { FailOnWriteCount = 3 };
             InMemoryCheckpointStore store = new InMemoryCheckpointStore();
             MigrationEngine engine = new MigrationEngine(store);
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 2);
@@ -109,7 +109,7 @@ namespace AnointedAutomation.ETL.Tests
         {
             List<SourceRecord> rows = new List<SourceRecord> { new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"name\":\"N\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()) };
             FakeSource source = new FakeSource(rows);
-            FakeTarget target = new FakeTarget();
+            TestTarget target = new TestTarget("fake-target");
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
             RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: true, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
@@ -127,7 +127,7 @@ namespace AnointedAutomation.ETL.Tests
         {
             List<SourceRecord> rows = new List<SourceRecord> { new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"name\":\"N\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()) };
             FakeSource source = new FakeSource(rows);
-            FakeTarget target = new FakeTarget { UnknownOnWriteCount = 1, ApplyOnUnknown = true };
+            TestTarget target = new TestTarget("fake-target") { UnknownOnWriteCount = 1, ApplyOnUnknown = true };
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
 
@@ -149,7 +149,7 @@ namespace AnointedAutomation.ETL.Tests
                 new SourceRecord("2", JsonNode.Parse("{\"id\":\"2\",\"name\":\"N2\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject())
             };
             FakeSource source = new FakeSource(rows);
-            FakeTarget target = new FakeTarget { UnknownOnWriteCount = 1, ApplyOnUnknown = false, CanReadBackValue = false };
+            TestTarget target = new TestTarget("fake-target") { UnknownOnWriteCount = 1, ApplyOnUnknown = false, CanReadBackValue = false };
             InMemoryCheckpointStore store = new InMemoryCheckpointStore();
             MigrationEngine engine = new MigrationEngine(store);
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
@@ -174,12 +174,12 @@ namespace AnointedAutomation.ETL.Tests
             }
 
             FakeSource source = new FakeSource(rows);
-            FakeTarget target = new FakeTarget();
+            TestTarget target = new TestTarget("fake-target");
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 500);
 
             RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:30000", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
-            RunSummary second = await engine.RunAsync(plan, source, new FakeTarget(), new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:30000", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
+            RunSummary second = await engine.RunAsync(plan, source, new TestTarget("fake-target"), new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:30000", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
 
             Assert.Equal(30000, first.Total);
             Assert.Equal(30000, first.Written);
@@ -195,7 +195,7 @@ namespace AnointedAutomation.ETL.Tests
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
-            FakeTarget badDecimal = new FakeTarget();
+            TestTarget badDecimal = new TestTarget("fake-target");
             List<SourceRecord> badRows = new List<SourceRecord> { new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"name\":\"N\",\"amount\":1.234,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject()) };
             RunSummary bad = await engine.RunAsync(plan, new FakeSource(badRows), badDecimal, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:1", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
             Assert.Equal(RowOutcome.Failed, bad.Rows[0].Outcome);
@@ -203,10 +203,10 @@ namespace AnointedAutomation.ETL.Tests
             using (CancellationTokenSource cts = new CancellationTokenSource())
             {
                 await cts.CancelAsync();
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.RunAsync(plan, new FakeSource(badRows), new FakeTarget(), new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), cts.Token));
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.RunAsync(plan, new FakeSource(badRows), new TestTarget("fake-target"), new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), cts.Token));
             }
 
-            FakeTarget noUpsert = new FakeTarget { CanUpsertValue = false };
+            TestTarget noUpsert = new TestTarget("fake-target") { CanUpsertValue = false };
             await Assert.ThrowsAsync<InvalidOperationException>(() => engine.RunAsync(plan, new FakeSource(badRows), noUpsert, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None));
         }
 
@@ -218,7 +218,7 @@ namespace AnointedAutomation.ETL.Tests
             JsonObject child = JsonNode.Parse("{\"id\":\"C1\",\"name\":\"Child\",\"owner\":{\"id\":\"P1\"}}")!.AsObject();
             List<SourceRecord> rows = new List<SourceRecord> { new SourceRecord("P1", parent), new SourceRecord("C1", child) };
             FakeSource source = new FakeSource(rows);
-            FakeTarget target = new FakeTarget();
+            TestTarget target = new TestTarget("fake-target");
             MigrationPlan plan = CreateRelationshipPlan();
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
@@ -238,7 +238,7 @@ namespace AnointedAutomation.ETL.Tests
             JsonObject child = JsonNode.Parse("{\"id\":\"C2\",\"name\":\"Child\",\"owner\":{\"id\":\"P2\"}}")!.AsObject();
             List<SourceRecord> rows = new List<SourceRecord> { new SourceRecord("P2", parent), new SourceRecord("C2", child) };
             FakeSource source = new FakeSource(rows);
-            FakeTarget target = new FakeTarget { UnknownOnWriteCount = 1, ApplyOnUnknown = false, CanReadBackValue = false };
+            TestTarget target = new TestTarget("fake-target") { UnknownOnWriteCount = 1, ApplyOnUnknown = false, CanReadBackValue = false };
             MigrationPlan plan = CreateRelationshipPlan();
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
@@ -256,7 +256,7 @@ namespace AnointedAutomation.ETL.Tests
         public async Task Progress_ReportsEveryRow()
         {
             ProgressRecorder recorder = new ProgressRecorder();
-            FakeTarget target = new FakeTarget();
+            TestTarget target = new TestTarget("fake-target");
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
@@ -276,7 +276,7 @@ namespace AnointedAutomation.ETL.Tests
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
-            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.RunAsync(plan, source, new FakeTarget(), new MigrationRunOptions(dryRun: true, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None));
+            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.RunAsync(plan, source, new TestTarget("fake-target"), new MigrationRunOptions(dryRun: true, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None));
 
             Assert.Contains("Source changed during the run", error.Message, StringComparison.Ordinal);
         }
@@ -286,7 +286,7 @@ namespace AnointedAutomation.ETL.Tests
         public async Task Resume_AfterFailedRow_RetriesItAndKeepsLaterRows()
         {
             FakeSource source = new FakeSource(BuildSimpleRows(5));
-            FakeTarget target = new FakeTarget { FailOnWriteCount = 2 };
+            TestTarget target = new TestTarget("fake-target") { FailOnWriteCount = 2 };
             InMemoryCheckpointStore store = new InMemoryCheckpointStore();
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
             MigrationEngine engine = new MigrationEngine(store);
@@ -309,7 +309,7 @@ namespace AnointedAutomation.ETL.Tests
         public async Task Resume_PersistsReconciledUnresolvedRow()
         {
             FakeSource source = new FakeSource(new List<SourceRecord> { Row("1") });
-            FakeTarget target = new FakeTarget { UnknownOnWriteCount = 1, ApplyOnUnknown = true, CanReadBackValue = false };
+            TestTarget target = new TestTarget("fake-target") { UnknownOnWriteCount = 1, ApplyOnUnknown = true, CanReadBackValue = false };
             InMemoryCheckpointStore store = new InMemoryCheckpointStore();
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
             MigrationEngine engine = new MigrationEngine(store);
@@ -338,7 +338,7 @@ namespace AnointedAutomation.ETL.Tests
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
             string json = JsonSerializer.Serialize(plan);
             MigrationPlan restored = JsonSerializer.Deserialize<MigrationPlan>(json)!;
-            FakeTarget target = new FakeTarget();
+            TestTarget target = new TestTarget("fake-target");
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
             RunSummary summary = await engine.RunAsync(restored, new FakeSource(BuildSimpleRows(2)), target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:2", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
@@ -613,65 +613,6 @@ namespace AnointedAutomation.ETL.Tests
             public Task<string> GetFingerprintAsync(CancellationToken cancellationToken)
             {
                 return Task.FromResult(FingerprintValue);
-            }
-        }
-
-        private sealed class FakeTarget : ITargetAdapter
-        {
-            public Dictionary<string, JsonObject> Stored { get; } = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
-            public List<string> WriteOrder { get; } = new List<string>();
-            public int Writes { get; private set; }
-            public int FailOnWriteCount { get; set; } = -1;
-            public int UnknownOnWriteCount { get; set; } = -1;
-            public bool ApplyOnUnknown { get; set; }
-            public bool CanReadBackValue { get; set; } = true;
-            public bool CanUpsertValue { get; set; } = true;
-            public int MaxBufferedBatch { get; set; }
-
-            public string Name { get { return "fake-target"; } }
-            public ProviderCapabilities Capabilities { get { return new ProviderCapabilities(true, true, CanUpsertValue, CanReadBackValue, false); } }
-
-            public Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
-            {
-                return Task.FromResult(new DataSchema("dst", new FieldSchema[] { new FieldSchema("id", FieldType.String, true, null) }));
-            }
-
-            public Task<JsonObject?> FindByKeyAsync(string targetKey, CancellationToken cancellationToken)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                JsonObject? value;
-                Stored.TryGetValue(targetKey, out value);
-                return Task.FromResult<JsonObject?>(value == null ? null : (JsonObject)value.DeepClone());
-            }
-
-            public Task<WriteReceipt> WriteAsync(string targetKey, JsonObject row, ApplyMode mode, CancellationToken cancellationToken)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                Writes++;
-                MaxBufferedBatch = Math.Max(MaxBufferedBatch, 1);
-                if (Writes == FailOnWriteCount)
-                {
-                    return Task.FromResult(new WriteReceipt(WriteStatus.Failed, "Injected failure."));
-                }
-
-                if (Writes == UnknownOnWriteCount)
-                {
-                    if (ApplyOnUnknown)
-                    {
-                        Stored[targetKey] = (JsonObject)row.DeepClone();
-                    }
-
-                    return Task.FromResult(new WriteReceipt(WriteStatus.UnknownOutcome, "Injected unknown outcome."));
-                }
-
-                if (mode == ApplyMode.Insert && Stored.ContainsKey(targetKey))
-                {
-                    return Task.FromResult(new WriteReceipt(WriteStatus.Failed, "Key exists."));
-                }
-
-                Stored[targetKey] = (JsonObject)row.DeepClone();
-                WriteOrder.Add(targetKey);
-                return Task.FromResult(new WriteReceipt(WriteStatus.Applied, "Applied."));
             }
         }
     }

@@ -145,20 +145,20 @@ namespace AnointedAutomation.ETL
 
             using JsonDocument doc = JsonDocument.Parse(json);
             JsonElement root = doc.RootElement;
-            string runId = GetString(root, "RunId");
-            string planHash = GetString(root, "PlanHash");
-            VerificationMode mode = GetEnum<VerificationMode>(root, "Mode");
-            VerificationConclusion conclusion = GetEnum<VerificationConclusion>(root, "Conclusion");
-            int totalRows = GetInt(root, "TotalRows");
-            int? sampleSize = GetNullableInt(root, "SampleSize");
+            string runId = ManifestJsonReader.GetString(root, "RunId");
+            string planHash = ManifestJsonReader.GetString(root, "PlanHash");
+            VerificationMode mode = ManifestJsonReader.GetEnum<VerificationMode>(root, "Mode");
+            VerificationConclusion conclusion = ManifestJsonReader.GetEnum<VerificationConclusion>(root, "Conclusion");
+            int totalRows = ManifestJsonReader.GetInt(root, "TotalRows");
+            int? sampleSize = ManifestJsonReader.GetNullableInt(root, "SampleSize");
             List<ArtifactVerification> verifications = new List<ArtifactVerification>();
             if (root.TryGetProperty("ArtifactVerifications", out JsonElement verifArray) && verifArray.ValueKind == JsonValueKind.Array)
             {
                 for (int i = 0; i < verifArray.GetArrayLength(); i++)
                 {
                     JsonElement o = verifArray[i];
-                    verifications.Add(new ArtifactVerification(ReadArtifactRef(o, ReferenceProperty), GetString(o, "Algorithm"),
-                        GetEnum<ChecksumScope>(o, "Scope"), GetString(o, "Value"), GetBool(o, "Matched")));
+                    verifications.Add(new ArtifactVerification(ReadArtifactRef(o, ReferenceProperty), ManifestJsonReader.GetString(o, "Algorithm"),
+                        ManifestJsonReader.GetEnum<ChecksumScope>(o, "Scope"), ManifestJsonReader.GetString(o, "Value"), ManifestJsonReader.GetBool(o, "Matched")));
                 }
             }
             List<ArtifactChange> changes = new List<ArtifactChange>();
@@ -167,7 +167,7 @@ namespace AnointedAutomation.ETL
                 for (int i = 0; i < changeArray.GetArrayLength(); i++)
                 {
                     JsonElement o = changeArray[i];
-                    changes.Add(new ArtifactChange(ReadArtifactRef(o, ReferenceProperty), GetEnum<ArtifactChangeType>(o, "ChangeType"), GetDateTime(o, "DetectedAt")));
+                    changes.Add(new ArtifactChange(ReadArtifactRef(o, ReferenceProperty), ManifestJsonReader.GetEnum<ArtifactChangeType>(o, "ChangeType"), ManifestJsonReader.GetDateTime(o, "DetectedAt")));
                 }
             }
 
@@ -186,61 +186,8 @@ namespace AnointedAutomation.ETL
 
         private static ArtifactRef ReadArtifactRef(JsonElement obj, string propertyName)
         {
-            JsonElement o = GetObject(obj, propertyName);
-            return new ArtifactRef(GetString(o, "Name"), GetEnum<ArtifactKind>(o, "Kind"), GetString(o, "Ref"), GetNullableString(o, "LocationHint"));
-        }
-
-        private static string GetString(JsonElement obj, string name)
-        {
-            if (!obj.TryGetProperty(name, out JsonElement value) || value.ValueKind == JsonValueKind.Null) { return string.Empty; }
-            string? s = value.GetString();
-            return s == null ? string.Empty : s;
-        }
-
-        private static string? GetNullableString(JsonElement obj, string name)
-        {
-            if (!obj.TryGetProperty(name, out JsonElement value) || value.ValueKind == JsonValueKind.Null) { return null; }
-            return value.GetString();
-        }
-
-        private static int GetInt(JsonElement obj, string name)
-        {
-            if (!obj.TryGetProperty(name, out JsonElement value)) { return 0; }
-            return value.GetInt32();
-        }
-
-        private static int? GetNullableInt(JsonElement obj, string name)
-        {
-            if (!obj.TryGetProperty(name, out JsonElement value) || value.ValueKind == JsonValueKind.Null) { return null; }
-            return value.GetInt32();
-        }
-
-        private static bool GetBool(JsonElement obj, string name)
-        {
-            if (!obj.TryGetProperty(name, out JsonElement value)) { return false; }
-            return value.GetBoolean();
-        }
-
-        private static DateTimeOffset GetDateTime(JsonElement obj, string name)
-        {
-            if (!obj.TryGetProperty(name, out JsonElement value) || value.ValueKind == JsonValueKind.Null) { return default; }
-            return DateTimeOffset.Parse(value.GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
-        }
-
-        private static JsonElement GetObject(JsonElement obj, string name)
-        {
-            if (!obj.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.Object)
-            {
-                throw new InvalidOperationException("The verification manifest is missing the '" + name + "' object.");
-            }
-            return value;
-        }
-
-        private static T GetEnum<T>(JsonElement obj, string name) where T : struct, Enum
-        {
-            if (!obj.TryGetProperty(name, out JsonElement value)) { return default; }
-            if (value.TryGetInt32(out int i)) { return (T)Enum.ToObject(typeof(T), i); }
-            return default;
+            JsonElement o = ManifestJsonReader.GetObject(obj, propertyName);
+            return new ArtifactRef(ManifestJsonReader.GetString(o, "Name"), ManifestJsonReader.GetEnum<ArtifactKind>(o, "Kind"), ManifestJsonReader.GetString(o, "Ref"), ManifestJsonReader.GetNullableString(o, "LocationHint"));
         }
     }
 }
