@@ -9,6 +9,10 @@ Jesus is King ✝️
 Connect work (PKCE S256, state, nonce, ID token validation). **Server only**: it holds your client secret. Add the
 [Vue button](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-vue) on the client.
 
+## Deprecation notice
+
+Support for Node.js 18 and Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 ## 5-minute quick start
 
 **1. Install**

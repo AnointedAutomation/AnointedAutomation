@@ -9,6 +9,10 @@ Jesus is King ✝️
 (PKCE S256, state, nonce, ID token validation). **Server only**: it holds your client secret. Add the
 [React button](../anointed-sso-react) on the client.
 
+## Deprecation notice
+
+Support for Node.js 18 and Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 ## Install
 
 ```bash

@@ -11,6 +11,10 @@ which does all the OpenID Connect work (PKCE S256, state, nonce, ID token valida
 brand-styled sign-in button. The client secret lives **only on the server**; the button is a plain link to your
 start route.
 
+## Deprecation notice
+
+Support for Node.js 18 and Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 ## Install
 
 ```bash

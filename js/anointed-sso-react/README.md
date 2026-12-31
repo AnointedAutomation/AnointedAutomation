@@ -8,6 +8,10 @@ A "Sign in with Anointed Automation" button and hook for React. It only sends th
 start route. There are no secrets, no tokens and no OIDC logic in the browser. Works in Vite, Create React App,
 Next.js (App Router or Pages), Remix and any other React 18+ setup. No framework imports.
 
+## Deprecation notice
+
+Support for Node.js 18 and Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 ## Install
 
 ```bash
