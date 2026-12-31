@@ -375,13 +375,13 @@ namespace AnointedAutomation.Freestanding.Linking
             }
         }
 
-        private static void AppendU16(List<byte> bytes, ushort value)
+        internal static void AppendU16(List<byte> bytes, ushort value)
         {
             bytes.Add((byte)(value & 0xFF));
             bytes.Add((byte)((value >> 8) & 0xFF));
         }
 
-        private static void AppendU32(List<byte> bytes, uint value)
+        internal static void AppendU32(List<byte> bytes, uint value)
         {
             bytes.Add((byte)(value & 0xFF));
             bytes.Add((byte)((value >> 8) & 0xFF));

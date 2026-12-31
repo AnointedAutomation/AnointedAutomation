@@ -24,6 +24,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="AnointedAutomation.Freestanding.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="build/AnointedAutomation.Freestanding.targets" Pack="true" PackagePath="build/" />
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>

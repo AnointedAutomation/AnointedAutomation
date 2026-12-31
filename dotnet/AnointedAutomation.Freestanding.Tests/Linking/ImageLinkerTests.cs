@@ -113,31 +113,27 @@ namespace AnointedAutomation.Freestanding.Tests.Linking
         [Fact]
         public void ElfHasNoInterpDynamicOrRela()
         {
-            CompiledFunction entry = new CompiledFunction("Main()", new byte[] { 0xC3 }, ImmutableArray<CallFixup>.Empty, ImmutableArray<DataFixup>.Empty);
-            CodeGenResult codegen = new CodeGenResult(ImmutableArray.Create(entry), ImmutableArray<StaticDataItem>.Empty, ImmutableArray<CodeGenError>.Empty);
-            string dir = Path.Combine(Path.GetTempPath(), "freestanding-link-" + Guid.NewGuid().ToString("N"));
-            LinkRequest request = new LinkRequest(codegen, null, ImmutableArray<FreestandingObject>.Empty, 0x100000, "Main()", dir, "image");
-            LinkResult result = ImageLinker.Link(request);
+            LinkResult result = LinkMain(new byte[] { 0xC3 });
 
             Assert.True(result.Succeeded);
             byte[] elf = File.ReadAllBytes(result.ElfPath);
             Assert.True(elf.Length > 64);
             ushort phNum = ReadU16(elf, 56);
-            ulong phOff = ReadU64(elf, 32);
+            ulong phOff = ElfObjectReader.ReadU64(elf, 32);
             for (int i = 0; i < phNum; i++)
             {
                 int off = checked((int)phOff + (i * 56));
-                uint type = ReadU32(elf, off);
+                uint type = ElfObjectReader.ReadU32(elf, off);
                 Assert.NotEqual(2u, type); // PT_DYNAMIC
                 Assert.NotEqual(3u, type); // PT_INTERP
             }
 
             ushort shNum = ReadU16(elf, 60);
-            ulong shOff = ReadU64(elf, 40);
+            ulong shOff = ElfObjectReader.ReadU64(elf, 40);
             for (int i = 0; i < shNum; i++)
             {
                 int off = checked((int)shOff + (i * 64));
-                uint type = ReadU32(elf, off + 4);
+                uint type = ElfObjectReader.ReadU32(elf, off + 4);
                 Assert.NotEqual(4u, type); // SHT_RELA
                 Assert.NotEqual(9u, type); // SHT_REL
             }
@@ -168,29 +164,25 @@ namespace AnointedAutomation.Freestanding.Tests.Linking
         [Fact]
         public void FlatImageEqualsElfLoadBytes()
         {
-            CompiledFunction entry = new CompiledFunction("Main()", new byte[] { 0x90, 0xC3 }, ImmutableArray<CallFixup>.Empty, ImmutableArray<DataFixup>.Empty);
-            CodeGenResult codegen = new CodeGenResult(ImmutableArray.Create(entry), ImmutableArray<StaticDataItem>.Empty, ImmutableArray<CodeGenError>.Empty);
-            string dir = Path.Combine(Path.GetTempPath(), "freestanding-link-" + Guid.NewGuid().ToString("N"));
-            LinkRequest request = new LinkRequest(codegen, null, ImmutableArray<FreestandingObject>.Empty, 0x100000, "Main()", dir, "image");
-            LinkResult result = ImageLinker.Link(request);
+            LinkResult result = LinkMain(new byte[] { 0x90, 0xC3 });
 
             Assert.True(result.Succeeded);
             byte[] bin = File.ReadAllBytes(result.BinPath);
             byte[] elf = File.ReadAllBytes(result.ElfPath);
             ushort phNum = ReadU16(elf, 56);
-            ulong phOff = ReadU64(elf, 32);
+            ulong phOff = ElfObjectReader.ReadU64(elf, 32);
             for (int i = 0; i < phNum; i++)
             {
                 int off = checked((int)phOff + (i * 56));
-                uint type = ReadU32(elf, off);
+                uint type = ElfObjectReader.ReadU32(elf, off);
                 if (type != 1)
                 {
                     continue;
                 }
 
-                ulong fileOffset = ReadU64(elf, off + 8);
-                ulong vaddr = ReadU64(elf, off + 16);
-                ulong fileSize = ReadU64(elf, off + 32);
+                ulong fileOffset = ElfObjectReader.ReadU64(elf, off + 8);
+                ulong vaddr = ElfObjectReader.ReadU64(elf, off + 16);
+                ulong fileSize = ElfObjectReader.ReadU64(elf, off + 32);
                 for (ulong j = 0; j < fileSize; j++)
                 {
                     Assert.Equal(elf[fileOffset + j], bin[vaddr - 0x100000 + j]);
@@ -203,20 +195,13 @@ namespace AnointedAutomation.Freestanding.Tests.Linking
             return (ushort)(bytes[offset] | (bytes[offset + 1] << 8));
         }
 
-        private static uint ReadU32(byte[] bytes, int offset)
+        private static LinkResult LinkMain(byte[] code)
         {
-            return (uint)(bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24));
-        }
-
-        private static ulong ReadU64(byte[] bytes, int offset)
-        {
-            ulong value = 0;
-            for (int i = 0; i < 8; i++)
-            {
-                value |= ((ulong)bytes[offset + i]) << (i * 8);
-            }
-
-            return value;
+            CompiledFunction entry = new CompiledFunction("Main()", code, ImmutableArray<CallFixup>.Empty, ImmutableArray<DataFixup>.Empty);
+            CodeGenResult codegen = new CodeGenResult(ImmutableArray.Create(entry), ImmutableArray<StaticDataItem>.Empty, ImmutableArray<CodeGenError>.Empty);
+            string dir = Path.Combine(Path.GetTempPath(), "freestanding-link-" + Guid.NewGuid().ToString("N"));
+            LinkRequest request = new LinkRequest(codegen, null, ImmutableArray<FreestandingObject>.Empty, 0x100000, "Main()", dir, "image");
+            return ImageLinker.Link(request);
         }
     }
 }

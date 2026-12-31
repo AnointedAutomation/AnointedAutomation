@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using AnointedAutomation.Freestanding.Linking;
 
 namespace AnointedAutomation.Freestanding.Tests.Linking
 {
@@ -17,19 +18,19 @@ namespace AnointedAutomation.Freestanding.Tests.Linking
             // ELF header
             bytes.AddRange(new byte[] { 0x7F, (byte)'E', (byte)'L', (byte)'F', 2, 1, 1, 0 });
             while (bytes.Count < 16) bytes.Add(0);
-            AppendU16(bytes, 1); // ET_REL
-            AppendU16(bytes, 62); // EM_X86_64
-            AppendU32(bytes, 1);
+            ElfImageWriter.AppendU16(bytes, 1); // ET_REL
+            ElfImageWriter.AppendU16(bytes, 62); // EM_X86_64
+            ElfImageWriter.AppendU32(bytes, 1);
             AppendU64(bytes, 0);
             AppendU64(bytes, 0); // phoff
             AppendU64(bytes, 0); // shoff later
-            AppendU32(bytes, 0);
-            AppendU16(bytes, 64);
-            AppendU16(bytes, 0);
-            AppendU16(bytes, 0);
-            AppendU16(bytes, 64);
-            AppendU16(bytes, 0); // shnum later
-            AppendU16(bytes, 0); // shstrndx later
+            ElfImageWriter.AppendU32(bytes, 0);
+            ElfImageWriter.AppendU16(bytes, 64);
+            ElfImageWriter.AppendU16(bytes, 0);
+            ElfImageWriter.AppendU16(bytes, 0);
+            ElfImageWriter.AppendU16(bytes, 64);
+            ElfImageWriter.AppendU16(bytes, 0); // shnum later
+            ElfImageWriter.AppendU16(bytes, 0); // shstrndx later
 
             // section .text
             int textOffset = bytes.Count;
@@ -125,21 +126,19 @@ namespace AnointedAutomation.Freestanding.Tests.Linking
 
         private static void AppendSection(List<byte> bytes, uint name, uint type, ulong flags, ulong addr, ulong offset, ulong size, uint link, uint info, ulong addralign, ulong entsize)
         {
-            AppendU32(bytes, name); AppendU32(bytes, type); AppendU64(bytes, flags); AppendU64(bytes, addr); AppendU64(bytes, offset); AppendU64(bytes, size); AppendU32(bytes, link); AppendU32(bytes, info); AppendU64(bytes, addralign); AppendU64(bytes, entsize);
+            ElfImageWriter.AppendU32(bytes, name); ElfImageWriter.AppendU32(bytes, type); AppendU64(bytes, flags); AppendU64(bytes, addr); AppendU64(bytes, offset); AppendU64(bytes, size); ElfImageWriter.AppendU32(bytes, link); ElfImageWriter.AppendU32(bytes, info); AppendU64(bytes, addralign); AppendU64(bytes, entsize);
         }
 
         private static void AppendSymbol(List<byte> bytes, uint name, byte info, ushort shndx, ulong value, ulong size)
         {
-            AppendU32(bytes, name);
+            ElfImageWriter.AppendU32(bytes, name);
             bytes.Add(info);
             bytes.Add(0);
-            AppendU16(bytes, shndx);
+            ElfImageWriter.AppendU16(bytes, shndx);
             AppendU64(bytes, value);
             AppendU64(bytes, size);
         }
 
-        private static void AppendU16(List<byte> bytes, ushort value) { bytes.Add((byte)(value & 0xFF)); bytes.Add((byte)((value >> 8) & 0xFF)); }
-        private static void AppendU32(List<byte> bytes, uint value) { bytes.Add((byte)(value & 0xFF)); bytes.Add((byte)((value >> 8) & 0xFF)); bytes.Add((byte)((value >> 16) & 0xFF)); bytes.Add((byte)((value >> 24) & 0xFF)); }
         private static void AppendU64(List<byte> bytes, ulong value) { for (int i = 0; i < 8; i++) bytes.Add((byte)((value >> (i * 8)) & 0xFF)); }
         private static void AppendI64(List<byte> bytes, long value) { AppendU64(bytes, unchecked((ulong)value)); }
         private static void PatchU16(List<byte> bytes, int offset, ushort value) { bytes[offset] = (byte)(value & 0xFF); bytes[offset + 1] = (byte)((value >> 8) & 0xFF); }

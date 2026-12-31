@@ -324,12 +324,12 @@ namespace AnointedAutomation.Freestanding.Linking
             return (ushort)(bytes[offset] | (bytes[offset + 1] << 8));
         }
 
-        private static uint ReadU32(byte[] bytes, int offset)
+        internal static uint ReadU32(byte[] bytes, int offset)
         {
             return (uint)(bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24));
         }
 
-        private static ulong ReadU64(byte[] bytes, int offset)
+        internal static ulong ReadU64(byte[] bytes, int offset)
         {
             ulong value = 0;
             for (int i = 0; i < 8; i++)
