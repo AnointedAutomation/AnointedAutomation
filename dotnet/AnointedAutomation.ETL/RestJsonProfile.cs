@@ -148,7 +148,7 @@ namespace AnointedAutomation.ETL
             }
 
             if (string.IsNullOrWhiteSpace(spec.Name)) { throw new ArgumentException("The profile name must not be empty.", nameof(spec)); }
-            Uri baseUri = ValidateBaseUrl(spec.BaseUrl);
+            Uri baseUri = ValidateBaseUrl(spec.BaseUrl, "BaseUrl");
             ValidateRelativePath(spec.SourcePath, false, "sourcePath");
             ValidateDottedPath(spec.KeyFieldPath, false, "keyFieldPath");
             ValidateDottedPath(spec.RecordPath, true, "recordPath");
@@ -347,29 +347,29 @@ namespace AnointedAutomation.ETL
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ToJson())));
         }
 
-        private static Uri ValidateBaseUrl(string baseUrl)
+        private static Uri ValidateBaseUrl(string baseUrl, string parameterName)
         {
-            if (string.IsNullOrWhiteSpace(baseUrl)) { throw new ArgumentException("The base URL must not be empty.", nameof(baseUrl)); }
+            if (string.IsNullOrWhiteSpace(baseUrl)) { throw new ArgumentException("The base URL must not be empty.", parameterName); }
             Uri uri;
             if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out Uri? parsed))
             {
-                throw new ArgumentException("The base URL must be an absolute https URL.", nameof(baseUrl));
+                throw new ArgumentException("The base URL must be an absolute https URL.", parameterName);
             }
 
             uri = parsed;
             if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
             {
-                throw new ArgumentException("The base URL must use https.", nameof(baseUrl));
+                throw new ArgumentException("The base URL must use https.", parameterName);
             }
 
             if (uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0)
             {
-                throw new ArgumentException("The base URL must not contain credentials, a query or a fragment.", nameof(baseUrl));
+                throw new ArgumentException("The base URL must not contain credentials, a query or a fragment.", parameterName);
             }
 
             if (!uri.AbsolutePath.EndsWith("/", StringComparison.Ordinal) || uri.AbsolutePath.Contains("..", StringComparison.Ordinal))
             {
-                throw new ArgumentException("The base URL path must end with '/' and must not contain '..'.", nameof(baseUrl));
+                throw new ArgumentException("The base URL path must end with '/' and must not contain '..'.", parameterName);
             }
 
             return uri;
@@ -534,7 +534,7 @@ namespace AnointedAutomation.ETL
             ValidateWritePathMethod(hasUpsert, upsertMethod, writeHasId, "upsert");
             ValidateFindPath(source.FindPathTemplate);
             List<string> allowed = ValidateAllowedFields(source.AllowedFields);
-            ValidateIdempotencyHeader(source.IdempotencyHeader, insertMethod, upsertMethod);
+            ValidateIdempotencyHeader(source.IdempotencyHeader, insertMethod, upsertMethod, nameof(source));
 
             RestJsonWriteSpec copy = new RestJsonWriteSpec();
             copy.InsertMethod = source.InsertMethod;
@@ -584,17 +584,17 @@ namespace AnointedAutomation.ETL
             return allowed;
         }
 
-        private static void ValidateIdempotencyHeader(string? header, RestJsonWriteMethod insertMethod, RestJsonWriteMethod upsertMethod)
+        private static void ValidateIdempotencyHeader(string? header, RestJsonWriteMethod insertMethod, RestJsonWriteMethod upsertMethod, string parameterName)
         {
             if (header != null && (header.Length == 0 || !IsHeaderName(header)))
             {
-                throw new ArgumentException("The idempotency header name is not a valid HTTP header name.");
+                throw new ArgumentException("The idempotency header name is not a valid HTTP header name.", parameterName);
             }
 
             bool postConfigured = insertMethod == RestJsonWriteMethod.Post || upsertMethod == RestJsonWriteMethod.Post;
             if (postConfigured && string.IsNullOrEmpty(header))
             {
-                throw new ArgumentException("POST writes require an explicit idempotency header.");
+                throw new ArgumentException("POST writes require an explicit idempotency header.", parameterName);
             }
         }
 
