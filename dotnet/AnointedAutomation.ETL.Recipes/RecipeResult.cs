@@ -696,8 +696,6 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     public sealed class RecipeManifest
     {
-        private const string OutputLabel = "Output '";
-
         /// <summary>
         /// Creates a manifest.
         /// </summary>
@@ -805,7 +803,7 @@ namespace AnointedAutomation.ETL.Recipes
                 writer.WriteString("manifestHash", ManifestHash);
                 writer.WritePropertyName("inputFingerprints");
                 writer.WriteStartObject();
-                string[] inputIds = SortedKeys(InputFingerprints);
+                string[] inputIds = RecipeSupport.SortedKeys(InputFingerprints);
                 for (int index = 0; index < inputIds.Length; index++)
                 {
                     writer.WriteString(inputIds[index], InputFingerprints[inputIds[index]]);
@@ -814,7 +812,7 @@ namespace AnointedAutomation.ETL.Recipes
                 writer.WriteEndObject();
                 writer.WritePropertyName("parameters");
                 writer.WriteStartObject();
-                string[] parameterIds = SortedKeys(Parameters);
+                string[] parameterIds = RecipeSupport.SortedKeys(Parameters);
                 for (int index = 0; index < parameterIds.Length; index++)
                 {
                     writer.WriteString(parameterIds[index], Parameters[parameterIds[index]]);
@@ -889,7 +887,7 @@ namespace AnointedAutomation.ETL.Recipes
             {
                 if (!result.Outputs.TryGetValue(id, out IReadOnlyList<IReadOnlyDictionary<string, object?>>? rows))
                 {
-                    issues.Add(OutputLabel + id + "' is missing.");
+                    issues.Add(RecipeSupport.OutputLabel + id + "' is missing.");
                     continue;
                 }
 
@@ -897,12 +895,12 @@ namespace AnointedAutomation.ETL.Recipes
                 string actualHash = RecipeResult.FingerprintRows(rows);
                 if (expected.RowCount != rows.Count)
                 {
-                    issues.Add(OutputLabel + id + "' row count differs: " + expected.RowCount + " vs " + rows.Count + ".");
+                    issues.Add(RecipeSupport.OutputLabel + id + "' row count differs: " + expected.RowCount + " vs " + rows.Count + ".");
                 }
 
                 if (!string.Equals(expected.Hash, actualHash, StringComparison.Ordinal))
                 {
-                    issues.Add(OutputLabel + id + "' content hash differs.");
+                    issues.Add(RecipeSupport.OutputLabel + id + "' content hash differs.");
                 }
             }
         }
@@ -912,7 +910,7 @@ namespace AnointedAutomation.ETL.Recipes
             string[] resultOutputIds = result.Outputs.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray();
             foreach (string id in resultOutputIds.Where(id => !Outputs.ContainsKey(id)))
             {
-                issues.Add(OutputLabel + id + "' is not in the manifest.");
+                issues.Add(RecipeSupport.OutputLabel + id + "' is not in the manifest.");
             }
         }
 
@@ -983,20 +981,6 @@ namespace AnointedAutomation.ETL.Recipes
             {
                 throw new ArgumentException(message, parameterName);
             }
-        }
-
-        private static string[] SortedKeys(IReadOnlyDictionary<string, string> values)
-        {
-            string[] keys = new string[values.Count];
-            int index = 0;
-            foreach (string key in values.Keys)
-            {
-                keys[index] = key;
-                index++;
-            }
-
-            Array.Sort(keys, StringComparer.Ordinal);
-            return keys;
         }
 
         private static string[] SortedKeys(IReadOnlyDictionary<string, OutputFingerprint> values)
@@ -1235,8 +1219,8 @@ namespace AnointedAutomation.ETL.Recipes
     }
 
     /// <summary>
-    /// A persistent incremental watermark. It is written only after a run's manifest verifies, and a new plan
-    /// fingerprint or input set invalidates the watermark rather than silently extending it.
+    /// A persistent incremental watermark. It is written only after a run's manifest verifies, and a new recipe
+    /// version, recipe definition or parameter set invalidates the watermark rather than silently extending it.
     /// </summary>
     public sealed class RecipeIncrementalState
     {

@@ -1738,6 +1738,57 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL/README.md"
     },
     {
+      "id": "AnointedAutomation.ETL.Recipes",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Reusable, versioned business recipe templates for AnointedAutomation.ETL: editable monthly sales and inventory rollup recipe across several channels with read-only preview, exact approval, dry-run, bounded apply, manifest verification and safe incremental runs with overlap windows.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.ETL.Recipes",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL.Recipes",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL.Recipes/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.DataMapper",
+          "AnointedAutomation.DataQuality",
+          "AnointedAutomation.ETL",
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Matching",
+          "AnointedAutomation.Reconciliation",
+          "AnointedAutomation.Reporting"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.ETL.Recipes"
+      ],
+      "keyTypes": [
+        "RecipeLibrary",
+        "RecipeRunner",
+        "RecipeRun",
+        "RecipeRunRequest",
+        "RecipeResult",
+        "RecipeManifest",
+        "RecipeApproval",
+        "RecipeGrant",
+        "RecipeIncrementalState",
+        "RecipeSpec",
+        "RecipeInput",
+        "RecipeOutput",
+        "RecipeParameter",
+        "RecipeExecutionContext",
+        "RecipeExecutionResult",
+        "IRecipe",
+        "MonthlySalesInventoryRollupRecipe",
+        "Table",
+        "RecipeException",
+        "RecipeInputException",
+        "RecipeApprovalException",
+        "RecipeManifestException",
+        "RecipeStateException",
+        "RecipeDataException"
+      ],
+      "notes": "RecipeLibrary.Load reads an editable JSON recipe spec; RecipeRunner.PreviewAsync and DryRunAsync write nothing and ApplyAsync requires an exact RecipeApproval or a bounded RecipeGrant, writes outputs atomically and verifies the manifest before saving incremental state. MonthlySalesInventoryRollupRecipe reads two or more sales-<channel> inputs, matching stock-<channel> inputs and a sku-map table, rolls units, revenue, refunds and stock up by period and product key, flags missing channels and stock disagreements, quarantines invalid rows with stable reasons and uses an overlap window with seen order keys so a late order in a reported month is added once without double counting."
+    },
+    {
       "id": "AnointedAutomation.DataMapper",
       "version": "1.0.2",
       "targetFramework": "net10.0",

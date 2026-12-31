@@ -327,19 +327,19 @@ namespace AnointedAutomation.ETL.Recipes
         private static int AppendQuotedCharacter(string source, int index, StringBuilder field, ref bool inQuotes)
         {
             char current = source[index];
-            if (current != '"')
+            if (current == '"')
             {
-                field.Append(current);
+                if (index + 1 < source.Length && source[index + 1] == '"')
+                {
+                    field.Append('"');
+                    return index + 2;
+                }
+
+                inQuotes = false;
                 return index + 1;
             }
 
-            if (index + 1 < source.Length && source[index + 1] == '"')
-            {
-                field.Append('"');
-                return index + 2;
-            }
-
-            inQuotes = false;
+            field.Append(current);
             return index + 1;
         }
 

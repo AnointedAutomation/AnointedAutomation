@@ -11,6 +11,8 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     internal static class RecipeSupport
     {
+        public const string OutputLabel = "Output '";
+
         /// <summary>
         /// Builds one output row that carries exactly the columns declared by the output.
         /// </summary>
@@ -197,6 +199,25 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             throw new RecipeInputException("The recipe '" + context.Spec.Id + "' needs the output '" + outputId + "'.");
+        }
+
+        /// <summary>
+        /// Returns the keys of a string-keyed dictionary in ordinal order.
+        /// </summary>
+        /// <param name="values">The dictionary.</param>
+        /// <returns>The sorted keys.</returns>
+        public static string[] SortedKeys(IReadOnlyDictionary<string, string> values)
+        {
+            string[] keys = new string[values.Count];
+            int index = 0;
+            foreach (string key in values.Keys)
+            {
+                keys[index] = key;
+                index++;
+            }
+
+            Array.Sort(keys, StringComparer.Ordinal);
+            return keys;
         }
 
         private static bool ContainsColumn(Table table, string column)

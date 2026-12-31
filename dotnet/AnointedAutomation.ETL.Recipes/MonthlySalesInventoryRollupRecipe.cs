@@ -9,6 +9,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.DataQuality;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -20,33 +21,58 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     public sealed class MonthlySalesInventoryRollupRecipe : IRecipe
     {
+
         private const string AggregateSeparator = "\u001F";
+
         private const string ChannelColumn = "channel";
+
         private const string ChannelSeparator = "\u001F";
+
         private const string DateColumn = "asOfDate";
+
         private const string FlagsOutputId = "flags";
+
         private const string InventoryColumn = "onHand";
+
         private const string OrderIdColumn = "orderId";
+
         private const string OrderTypeColumn = "orderType";
+
         private const string PeriodAll = "*";
-        private const string PeriodFormat = "yyyy-MM";
+
         private const string PeriodColumn = "period";
+
+        private const string PeriodFormat = "yyyy-MM";
+
         private const string ProductKeyColumn = "productKey";
+
         private const string QuantityColumn = "quantity";
+
         private const string QuarantineOutputId = "quarantine";
-        private const string RollupOutputId = "rollup";
-        private const string SaleType = "sale";
-        private const string SkuColumn = "sku";
-        private const string SkuMapInputId = "sku-map";
-        private const string StockOutputId = "stock";
-        private const string UnitPriceColumn = "unitPrice";
+
         private const string RefundType = "refund";
+
+        private const string RollupOutputId = "rollup";
+
         private const string SalesInputPrefix = "sales-";
+
+        private const string SaleType = "sale";
+
+        private const string SkuColumn = "sku";
+
+        private const string SkuMapInputId = "sku-map";
+
         private const string StockInputPrefix = "stock-";
 
-        private static readonly INormalizer TrimNormalizer = new TrimNormalizer();
-        private static readonly INormalizer UpperNormalizer = new CaseNormalizer(CaseMode.Upper);
+        private const string StockOutputId = "stock";
+
+        private const string UnitPriceColumn = "unitPrice";
+
         private static readonly INormalizer LowerNormalizer = new CaseNormalizer(CaseMode.Lower);
+
+        private static readonly INormalizer TrimNormalizer = new TrimNormalizer();
+
+        private static readonly INormalizer UpperNormalizer = new CaseNormalizer(CaseMode.Upper);
 
         private readonly RecipeSpec spec;
 
@@ -123,96 +149,6 @@ namespace AnointedAutomation.ETL.Recipes
             return Task.FromResult(new RecipeExecutionResult(outputs, counts, watermark, state.ToJson(watermark)));
         }
 
-        private static RollupState CreateState(RecipeExecutionContext context, int lowStockThreshold)
-        {
-            RollupState state = new RollupState(lowStockThreshold);
-            if (context.IsIncremental && !string.IsNullOrWhiteSpace(context.PriorStateJson))
-            {
-                state.LoadState(context.PriorStateJson);
-            }
-
-            return state;
-        }
-
-        private static DateTimeOffset? ResolveCutoff(RecipeExecutionContext context, int overlapDays)
-        {
-            if (!context.IsIncremental)
-            {
-                return null;
-            }
-
-            if (string.IsNullOrWhiteSpace(context.SinceUtc))
-            {
-                throw new RecipeStateException("An incremental run needs a saved watermark.");
-            }
-
-            if (!DateTimeOffset.TryParse(context.SinceUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTimeOffset since))
-            {
-                throw new RecipeStateException("The saved watermark is not a valid timestamp.");
-            }
-
-            return since.AddDays(-overlapDays);
-        }
-
-        private static void ValidateThresholds(int lowStockThreshold, int overlapDays)
-        {
-            if (lowStockThreshold < 0)
-            {
-                throw new RecipeInputException("The parameter 'lowStockThreshold' must not be negative.");
-            }
-
-            if (overlapDays < 0)
-            {
-                throw new RecipeInputException("The parameter 'overlapDays' must not be negative.");
-            }
-        }
-
-        private static string FieldText(IReadOnlyDictionary<string, string?> row, string column)
-        {
-            string? value = Table.Get(row, column);
-            if (value == null)
-            {
-                return string.Empty;
-            }
-
-            return value;
-        }
-
-        private static string NormalizeKey(string? value)
-        {
-            string trimmed = Trim(value);
-            string? normalized = UpperNormalizer.Normalize(trimmed);
-            if (normalized == null)
-            {
-                return string.Empty;
-            }
-
-            return normalized;
-        }
-
-        private static string NormalizeChannel(string? value)
-        {
-            string trimmed = Trim(value);
-            string? normalized = LowerNormalizer.Normalize(trimmed);
-            if (normalized == null)
-            {
-                return string.Empty;
-            }
-
-            return normalized;
-        }
-
-        private static string Trim(string? value)
-        {
-            string? trimmed = TrimNormalizer.Normalize(value);
-            if (trimmed == null)
-            {
-                return string.Empty;
-            }
-
-            return trimmed;
-        }
-
         private static List<string> CollectSalesChannels(RecipeExecutionContext context)
         {
             List<string> channels = new List<string>();
@@ -241,39 +177,26 @@ namespace AnointedAutomation.ETL.Recipes
             return channels;
         }
 
-        private static List<string> ResolveChannels(RecipeExecutionContext context)
+        private static RollupState CreateState(RecipeExecutionContext context, int lowStockThreshold)
         {
-            List<string> channels = CollectSalesChannels(context);
-            channels.Sort(StringComparer.Ordinal);
-            if (channels.Count < 2)
+            RollupState state = new RollupState(lowStockThreshold);
+            if (context.IsIncremental && !string.IsNullOrWhiteSpace(context.PriorStateJson))
             {
-                throw new RecipeInputException("The recipe needs at least two sales channel inputs named 'sales-<channel>'.");
+                state.LoadState(context.PriorStateJson);
             }
 
-            foreach (string inputId in context.Inputs.Keys)
-            {
-                if (!inputId.StartsWith(StockInputPrefix, StringComparison.Ordinal))
-                {
-                    continue;
-                }
+            return state;
+        }
 
-                string channel = NormalizeChannel(inputId.Substring(StockInputPrefix.Length));
-                if (!channels.Contains(channel))
-                {
-                    throw new RecipeInputException("The stock input '" + inputId + "' has no matching sales input 'sales-" + channel + "'.");
-                }
+        private static string FieldText(IReadOnlyDictionary<string, string?> row, string column)
+        {
+            string? value = Table.Get(row, column);
+            if (value == null)
+            {
+                return string.Empty;
             }
 
-            for (int index = 0; index < channels.Count; index++)
-            {
-                string channel = channels[index];
-                if (!context.Inputs.ContainsKey(StockInputPrefix + channel))
-                {
-                    throw new RecipeInputException("The sales channel '" + channel + "' needs a matching stock input 'stock-" + channel + "'.");
-                }
-            }
-
-            return channels;
+            return value;
         }
 
         private static Dictionary<string, string> LoadSkuMap(RecipeExecutionContext context)
@@ -313,6 +236,30 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return sku;
+        }
+
+        private static string NormalizeChannel(string? value)
+        {
+            string trimmed = Trim(value);
+            string? normalized = LowerNormalizer.Normalize(trimmed);
+            if (normalized == null)
+            {
+                return string.Empty;
+            }
+
+            return normalized;
+        }
+
+        private static string NormalizeKey(string? value)
+        {
+            string trimmed = Trim(value);
+            string? normalized = UpperNormalizer.Normalize(trimmed);
+            if (normalized == null)
+            {
+                return string.Empty;
+            }
+
+            return normalized;
         }
 
         private static void ReadSales(
@@ -363,6 +310,113 @@ namespace AnointedAutomation.ETL.Recipes
                 state.RecordSalesProduct(channel, productKey);
                 state.AddSale(productKey, orderDate, orderType, quantity, unitPrice);
             }
+        }
+
+        private static void ReadStock(
+            RecipeExecutionContext context,
+            string channel,
+            RollupState state,
+            Dictionary<string, string> skuMap)
+        {
+            string inputId = StockInputPrefix + channel;
+            Table stock = RecipeSupport.RequireInput(context, inputId);
+            RecipeSupport.RequireColumns(stock, inputId, SkuColumn, InventoryColumn, DateColumn);
+            for (int index = 0; index < stock.Count; index++)
+            {
+                int rowNumber = index + 1;
+                IReadOnlyDictionary<string, string?> row = stock.Rows[index];
+                string sku = NormalizeKey(Table.Get(row, SkuColumn));
+                string onHandText = FieldText(row, InventoryColumn);
+                string dateText = FieldText(row, DateColumn);
+                state.TotalStockRows++;
+                string? invalidReason = ValidateStockRow(sku, onHandText, dateText, out DateTimeOffset asOfDate, out int onHand, out string invalidValue);
+                if (invalidReason != null)
+                {
+                    state.Quarantines.Add(new QuarantineEntry(rowNumber, inputId, invalidReason, invalidValue));
+                    state.InvalidStock++;
+                    continue;
+                }
+
+                string productKey = MapProductKey(skuMap, channel, sku);
+                string period = asOfDate.UtcDateTime.ToString(PeriodFormat, CultureInfo.InvariantCulture);
+                string stockKey = period + AggregateSeparator + productKey + AggregateSeparator + channel;
+                if (state.StockKeys.Contains(stockKey))
+                {
+                    state.Quarantines.Add(new QuarantineEntry(rowNumber, inputId, "duplicate-stock", sku));
+                    state.DuplicateStock++;
+                    continue;
+                }
+
+                state.StockKeys.Add(stockKey);
+                state.RecordStockProduct(channel, productKey);
+                state.StockEntries.Add(new StockEntry(period, productKey, channel, onHand, onHand <= state.LowStockThreshold));
+            }
+        }
+
+        private static List<string> ResolveChannels(RecipeExecutionContext context)
+        {
+            List<string> channels = CollectSalesChannels(context);
+            channels.Sort(StringComparer.Ordinal);
+            if (channels.Count < 2)
+            {
+                throw new RecipeInputException("The recipe needs at least two sales channel inputs named 'sales-<channel>'.");
+            }
+
+            foreach (string inputId in context.Inputs.Keys)
+            {
+                if (!inputId.StartsWith(StockInputPrefix, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string channel = NormalizeChannel(inputId.Substring(StockInputPrefix.Length));
+                if (!channels.Contains(channel))
+                {
+                    throw new RecipeInputException("The stock input '" + inputId + "' has no matching sales input 'sales-" + channel + "'.");
+                }
+            }
+
+            for (int index = 0; index < channels.Count; index++)
+            {
+                string channel = channels[index];
+                if (!context.Inputs.ContainsKey(StockInputPrefix + channel))
+                {
+                    throw new RecipeInputException("The sales channel '" + channel + "' needs a matching stock input 'stock-" + channel + "'.");
+                }
+            }
+
+            return channels;
+        }
+
+        private static DateTimeOffset? ResolveCutoff(RecipeExecutionContext context, int overlapDays)
+        {
+            if (!context.IsIncremental)
+            {
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(context.SinceUtc))
+            {
+                throw new RecipeStateException("An incremental run needs a saved watermark.");
+            }
+
+            if (!DateTimeOffset.TryParse(context.SinceUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTimeOffset since))
+            {
+                throw new RecipeStateException("The saved watermark is not a valid timestamp.");
+            }
+
+            return since.AddDays(-overlapDays);
+        }
+
+        private static string Trim(string? value)
+        {
+            string? trimmed = TrimNormalizer.Normalize(value);
+            if (trimmed == null)
+            {
+                return string.Empty;
+            }
+
+            return trimmed;
         }
 
         private static string? ValidateOrderIdentity(string orderId, string dateText, string sku, out DateTimeOffset orderDate, out string invalidValue)
@@ -445,47 +499,6 @@ namespace AnointedAutomation.ETL.Recipes
             return ValidateSaleAmounts(quantityText, priceText, orderType, out quantity, out unitPrice, out invalidValue);
         }
 
-        private static void ReadStock(
-            RecipeExecutionContext context,
-            string channel,
-            RollupState state,
-            Dictionary<string, string> skuMap)
-        {
-            string inputId = StockInputPrefix + channel;
-            Table stock = RecipeSupport.RequireInput(context, inputId);
-            RecipeSupport.RequireColumns(stock, inputId, SkuColumn, InventoryColumn, DateColumn);
-            for (int index = 0; index < stock.Count; index++)
-            {
-                int rowNumber = index + 1;
-                IReadOnlyDictionary<string, string?> row = stock.Rows[index];
-                string sku = NormalizeKey(Table.Get(row, SkuColumn));
-                string onHandText = FieldText(row, InventoryColumn);
-                string dateText = FieldText(row, DateColumn);
-                state.TotalStockRows++;
-                string? invalidReason = ValidateStockRow(sku, onHandText, dateText, out DateTimeOffset asOfDate, out int onHand, out string invalidValue);
-                if (invalidReason != null)
-                {
-                    state.Quarantines.Add(new QuarantineEntry(rowNumber, inputId, invalidReason, invalidValue));
-                    state.InvalidStock++;
-                    continue;
-                }
-
-                string productKey = MapProductKey(skuMap, channel, sku);
-                string period = asOfDate.UtcDateTime.ToString(PeriodFormat, CultureInfo.InvariantCulture);
-                string stockKey = period + AggregateSeparator + productKey + AggregateSeparator + channel;
-                if (state.StockKeys.Contains(stockKey))
-                {
-                    state.Quarantines.Add(new QuarantineEntry(rowNumber, inputId, "duplicate-stock", sku));
-                    state.DuplicateStock++;
-                    continue;
-                }
-
-                state.StockKeys.Add(stockKey);
-                state.RecordStockProduct(channel, productKey);
-                state.StockEntries.Add(new StockEntry(period, productKey, channel, onHand, onHand <= state.LowStockThreshold));
-            }
-        }
-
         private static string? ValidateStockRow(
             string sku,
             string onHandText,
@@ -524,37 +537,17 @@ namespace AnointedAutomation.ETL.Recipes
             return null;
         }
 
-        private sealed class SaleAggregate
+        private static void ValidateThresholds(int lowStockThreshold, int overlapDays)
         {
-            public long RefundUnits { get; set; }
-
-            public decimal Refunds { get; set; }
-
-            public decimal Revenue { get; set; }
-
-            public long UnitsSold { get; set; }
-        }
-
-        private sealed class StockEntry
-        {
-            public StockEntry(string period, string productKey, string channel, int onHand, bool lowStock)
+            if (lowStockThreshold < 0)
             {
-                Period = period;
-                ProductKey = productKey;
-                Channel = channel;
-                OnHand = onHand;
-                LowStock = lowStock;
+                throw new RecipeInputException("The parameter 'lowStockThreshold' must not be negative.");
             }
 
-            public string Channel { get; }
-
-            public bool LowStock { get; }
-
-            public int OnHand { get; }
-
-            public string Period { get; }
-
-            public string ProductKey { get; }
+            if (overlapDays < 0)
+            {
+                throw new RecipeInputException("The parameter 'overlapDays' must not be negative.");
+            }
         }
 
         private sealed class FlagEntry
@@ -600,6 +593,7 @@ namespace AnointedAutomation.ETL.Recipes
 
         private sealed class RollupState
         {
+
             public RollupState(int lowStockThreshold)
             {
                 LowStockThreshold = lowStockThreshold;
@@ -619,6 +613,10 @@ namespace AnointedAutomation.ETL.Recipes
 
             public int LowStockThreshold { get; }
 
+            public List<QuarantineEntry> Quarantines { get; } = new List<QuarantineEntry>();
+
+            public Dictionary<string, HashSet<string>> SalesProductsByChannel { get; } = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
             public HashSet<string> SeenOrders { get; } = new HashSet<string>(StringComparer.Ordinal);
 
             public long SkippedOutsideWindow { get; set; }
@@ -629,8 +627,6 @@ namespace AnointedAutomation.ETL.Recipes
 
             public Dictionary<string, HashSet<string>> StockProductsByChannel { get; } = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
 
-            public List<QuarantineEntry> Quarantines { get; } = new List<QuarantineEntry>();
-
             public long TotalSalesRows { get; set; }
 
             public long TotalStockRows { get; set; }
@@ -638,8 +634,6 @@ namespace AnointedAutomation.ETL.Recipes
             public long ValidSales { get; set; }
 
             public DateTimeOffset? Watermark { get; private set; }
-
-            public Dictionary<string, HashSet<string>> SalesProductsByChannel { get; } = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
 
             public void AddSale(string productKey, DateTimeOffset orderDate, string orderType, int quantity, decimal unitPrice)
             {
@@ -662,6 +656,148 @@ namespace AnointedAutomation.ETL.Recipes
                     aggregate.UnitsSold += quantity;
                     aggregate.Revenue += amount;
                 }
+            }
+
+            public Dictionary<string, long> BuildCounts(int rollupRows, int stockRows, int flagRows, int quarantineRows)
+            {
+                long lowStockItems = 0;
+                for (int index = 0; index < StockEntries.Count; index++)
+                {
+                    if (StockEntries[index].LowStock)
+                    {
+                        lowStockItems++;
+                    }
+                }
+
+                long missingChannelFlags = 0;
+                long stockDisagreementFlags = 0;
+                for (int index = 0; index < Flags.Count; index++)
+                {
+                    if (string.Equals(Flags[index].FlagType, "missing-from-channel", StringComparison.Ordinal))
+                    {
+                        missingChannelFlags++;
+                    }
+                    else if (string.Equals(Flags[index].FlagType, "stock-disagreement", StringComparison.Ordinal))
+                    {
+                        stockDisagreementFlags++;
+                    }
+                }
+
+                return new Dictionary<string, long>(StringComparer.Ordinal)
+                {
+                    ["totalSales"] = TotalSalesRows,
+                    ["validSales"] = ValidSales,
+                    ["invalidSales"] = InvalidSales,
+                    ["duplicateOrders"] = DuplicateOrders,
+                    ["skippedOutsideWindow"] = SkippedOutsideWindow,
+                    ["totalStock"] = TotalStockRows,
+                    ["invalidStock"] = InvalidStock,
+                    ["duplicateStock"] = DuplicateStock,
+                    ["rolledUpRows"] = rollupRows,
+                    ["stockRows"] = stockRows,
+                    ["lowStockItems"] = lowStockItems,
+                    ["flagRows"] = flagRows,
+                    ["missingChannelFlags"] = missingChannelFlags,
+                    ["stockDisagreementFlags"] = stockDisagreementFlags,
+                    ["quarantineRows"] = quarantineRows
+                };
+            }
+
+            public List<IReadOnlyDictionary<string, object?>> BuildFlagRows(IReadOnlyList<string> columns)
+            {
+                List<FlagEntry> flags = new List<FlagEntry>(Flags);
+                flags.Sort(CompareFlags);
+                List<IReadOnlyDictionary<string, object?>> rows = new List<IReadOnlyDictionary<string, object?>>(flags.Count);
+                for (int index = 0; index < flags.Count; index++)
+                {
+                    FlagEntry flag = flags[index];
+                    Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
+                    {
+                        ["flagType"] = flag.FlagType,
+                        [PeriodColumn] = flag.Period,
+                        [ProductKeyColumn] = flag.ProductKey,
+                        [ChannelColumn] = flag.Channel,
+                        ["detail"] = flag.Detail
+                    };
+                    rows.Add(RecipeSupport.CreateRow(columns, values));
+                }
+
+                return rows;
+            }
+
+            public void BuildFlags(List<string> channels)
+            {
+                AddMissingChannelFlags(channels);
+                AddStockDisagreementFlags();
+            }
+
+            public List<IReadOnlyDictionary<string, object?>> BuildQuarantineRows(IReadOnlyList<string> columns)
+            {
+                List<QuarantineEntry> entries = new List<QuarantineEntry>(Quarantines);
+                entries.Sort(CompareQuarantine);
+                List<IReadOnlyDictionary<string, object?>> rows = new List<IReadOnlyDictionary<string, object?>>(entries.Count);
+                for (int index = 0; index < entries.Count; index++)
+                {
+                    QuarantineEntry entry = entries[index];
+                    Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
+                    {
+                        ["rowNumber"] = entry.RowNumber.ToString(CultureInfo.InvariantCulture),
+                        ["source"] = entry.Source,
+                        ["reason"] = entry.Reason,
+                        ["value"] = entry.Value
+                    };
+                    rows.Add(RecipeSupport.CreateRow(columns, values));
+                }
+
+                return rows;
+            }
+
+            public List<IReadOnlyDictionary<string, object?>> BuildRollupRows(IReadOnlyList<string> columns)
+            {
+                List<string> keys = new List<string>(Aggregates.Keys);
+                keys.Sort(CompareAggregateKeys);
+                List<IReadOnlyDictionary<string, object?>> rows = new List<IReadOnlyDictionary<string, object?>>(keys.Count);
+                for (int index = 0; index < keys.Count; index++)
+                {
+                    string key = keys[index];
+                    string[] parts = key.Split(AggregateSeparator);
+                    SaleAggregate aggregate = Aggregates[key];
+                    Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
+                    {
+                        [PeriodColumn] = parts[0],
+                        [ProductKeyColumn] = parts[1],
+                        ["unitsSold"] = aggregate.UnitsSold.ToString(CultureInfo.InvariantCulture),
+                        ["revenue"] = RecipeSupport.FormatMoney(aggregate.Revenue),
+                        ["refundUnits"] = aggregate.RefundUnits.ToString(CultureInfo.InvariantCulture),
+                        ["refunds"] = RecipeSupport.FormatMoney(aggregate.Refunds),
+                        ["netRevenue"] = RecipeSupport.FormatMoney(aggregate.Revenue - aggregate.Refunds)
+                    };
+                    rows.Add(RecipeSupport.CreateRow(columns, values));
+                }
+
+                return rows;
+            }
+
+            public List<IReadOnlyDictionary<string, object?>> BuildStockRows(IReadOnlyList<string> columns)
+            {
+                List<StockEntry> entries = new List<StockEntry>(StockEntries);
+                entries.Sort(CompareStockEntries);
+                List<IReadOnlyDictionary<string, object?>> rows = new List<IReadOnlyDictionary<string, object?>>(entries.Count);
+                for (int index = 0; index < entries.Count; index++)
+                {
+                    StockEntry entry = entries[index];
+                    Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
+                    {
+                        [PeriodColumn] = entry.Period,
+                        [ProductKeyColumn] = entry.ProductKey,
+                        [ChannelColumn] = entry.Channel,
+                        [InventoryColumn] = entry.OnHand.ToString(CultureInfo.InvariantCulture),
+                        ["lowStock"] = entry.LowStock ? "true" : "false"
+                    };
+                    rows.Add(RecipeSupport.CreateRow(columns, values));
+                }
+
+                return rows;
             }
 
             public void LoadState(string json)
@@ -722,245 +858,18 @@ namespace AnointedAutomation.ETL.Recipes
                 }
                 catch (JsonException exception)
                 {
+                    LogMessage.Warning("ETL.Recipes.MonthlySalesInventoryRollupRecipe.LoadState: the saved recipe state is malformed.", exception, ("exceptionType", exception.GetType().Name));
                     throw new RecipeStateException("The saved recipe state is malformed: " + exception.Message, exception);
                 }
                 catch (FormatException exception)
                 {
+                    LogMessage.Warning("ETL.Recipes.MonthlySalesInventoryRollupRecipe.LoadState: the saved recipe state contains an invalid number.", exception, ("exceptionType", exception.GetType().Name));
                     throw new RecipeStateException("The saved recipe state contains an invalid number: " + exception.Message, exception);
                 }
                 catch (InvalidOperationException exception)
                 {
+                    LogMessage.Warning("ETL.Recipes.MonthlySalesInventoryRollupRecipe.LoadState: the saved recipe state is malformed.", exception, ("exceptionType", exception.GetType().Name));
                     throw new RecipeStateException("The saved recipe state is malformed: " + exception.Message, exception);
-                }
-            }
-
-            public List<IReadOnlyDictionary<string, object?>> BuildRollupRows(IReadOnlyList<string> columns)
-            {
-                List<string> keys = new List<string>(Aggregates.Keys);
-                keys.Sort(CompareAggregateKeys);
-                List<IReadOnlyDictionary<string, object?>> rows = new List<IReadOnlyDictionary<string, object?>>(keys.Count);
-                for (int index = 0; index < keys.Count; index++)
-                {
-                    string key = keys[index];
-                    string[] parts = key.Split(AggregateSeparator);
-                    SaleAggregate aggregate = Aggregates[key];
-                    Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
-                    {
-                        [PeriodColumn] = parts[0],
-                        [ProductKeyColumn] = parts[1],
-                        ["unitsSold"] = aggregate.UnitsSold.ToString(CultureInfo.InvariantCulture),
-                        ["revenue"] = RecipeSupport.FormatMoney(aggregate.Revenue),
-                        ["refundUnits"] = aggregate.RefundUnits.ToString(CultureInfo.InvariantCulture),
-                        ["refunds"] = RecipeSupport.FormatMoney(aggregate.Refunds),
-                        ["netRevenue"] = RecipeSupport.FormatMoney(aggregate.Revenue - aggregate.Refunds)
-                    };
-                    rows.Add(RecipeSupport.CreateRow(columns, values));
-                }
-
-                return rows;
-            }
-
-            public List<IReadOnlyDictionary<string, object?>> BuildStockRows(IReadOnlyList<string> columns)
-            {
-                List<StockEntry> entries = new List<StockEntry>(StockEntries);
-                entries.Sort(CompareStockEntries);
-                List<IReadOnlyDictionary<string, object?>> rows = new List<IReadOnlyDictionary<string, object?>>(entries.Count);
-                for (int index = 0; index < entries.Count; index++)
-                {
-                    StockEntry entry = entries[index];
-                    Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
-                    {
-                        [PeriodColumn] = entry.Period,
-                        [ProductKeyColumn] = entry.ProductKey,
-                        [ChannelColumn] = entry.Channel,
-                        [InventoryColumn] = entry.OnHand.ToString(CultureInfo.InvariantCulture),
-                        ["lowStock"] = entry.LowStock ? "true" : "false"
-                    };
-                    rows.Add(RecipeSupport.CreateRow(columns, values));
-                }
-
-                return rows;
-            }
-
-            public List<IReadOnlyDictionary<string, object?>> BuildFlagRows(IReadOnlyList<string> columns)
-            {
-                List<FlagEntry> flags = new List<FlagEntry>(Flags);
-                flags.Sort(CompareFlags);
-                List<IReadOnlyDictionary<string, object?>> rows = new List<IReadOnlyDictionary<string, object?>>(flags.Count);
-                for (int index = 0; index < flags.Count; index++)
-                {
-                    FlagEntry flag = flags[index];
-                    Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
-                    {
-                        ["flagType"] = flag.FlagType,
-                        [PeriodColumn] = flag.Period,
-                        [ProductKeyColumn] = flag.ProductKey,
-                        [ChannelColumn] = flag.Channel,
-                        ["detail"] = flag.Detail
-                    };
-                    rows.Add(RecipeSupport.CreateRow(columns, values));
-                }
-
-                return rows;
-            }
-
-            public List<IReadOnlyDictionary<string, object?>> BuildQuarantineRows(IReadOnlyList<string> columns)
-            {
-                List<QuarantineEntry> entries = new List<QuarantineEntry>(Quarantines);
-                entries.Sort(CompareQuarantine);
-                List<IReadOnlyDictionary<string, object?>> rows = new List<IReadOnlyDictionary<string, object?>>(entries.Count);
-                for (int index = 0; index < entries.Count; index++)
-                {
-                    QuarantineEntry entry = entries[index];
-                    Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
-                    {
-                        ["rowNumber"] = entry.RowNumber.ToString(CultureInfo.InvariantCulture),
-                        ["source"] = entry.Source,
-                        ["reason"] = entry.Reason,
-                        ["value"] = entry.Value
-                    };
-                    rows.Add(RecipeSupport.CreateRow(columns, values));
-                }
-
-                return rows;
-            }
-
-            public Dictionary<string, long> BuildCounts(int rollupRows, int stockRows, int flagRows, int quarantineRows)
-            {
-                long lowStockItems = 0;
-                for (int index = 0; index < StockEntries.Count; index++)
-                {
-                    if (StockEntries[index].LowStock)
-                    {
-                        lowStockItems++;
-                    }
-                }
-
-                long missingChannelFlags = 0;
-                long stockDisagreementFlags = 0;
-                for (int index = 0; index < Flags.Count; index++)
-                {
-                    if (string.Equals(Flags[index].FlagType, "missing-from-channel", StringComparison.Ordinal))
-                    {
-                        missingChannelFlags++;
-                    }
-                    else if (string.Equals(Flags[index].FlagType, "stock-disagreement", StringComparison.Ordinal))
-                    {
-                        stockDisagreementFlags++;
-                    }
-                }
-
-                return new Dictionary<string, long>(StringComparer.Ordinal)
-                {
-                    ["totalSales"] = TotalSalesRows,
-                    ["validSales"] = ValidSales,
-                    ["invalidSales"] = InvalidSales,
-                    ["duplicateOrders"] = DuplicateOrders,
-                    ["skippedOutsideWindow"] = SkippedOutsideWindow,
-                    ["totalStock"] = TotalStockRows,
-                    ["invalidStock"] = InvalidStock,
-                    ["duplicateStock"] = DuplicateStock,
-                    ["rolledUpRows"] = rollupRows,
-                    ["stockRows"] = stockRows,
-                    ["lowStockItems"] = lowStockItems,
-                    ["flagRows"] = flagRows,
-                    ["missingChannelFlags"] = missingChannelFlags,
-                    ["stockDisagreementFlags"] = stockDisagreementFlags,
-                    ["quarantineRows"] = quarantineRows
-                };
-            }
-
-            public void BuildFlags(List<string> channels)
-            {
-                AddMissingChannelFlags(channels);
-                AddStockDisagreementFlags();
-            }
-
-            private void AddMissingChannelFlags(List<string> channels)
-            {
-                HashSet<string> products = new HashSet<string>(StringComparer.Ordinal);
-                for (int index = 0; index < channels.Count; index++)
-                {
-                    string channel = channels[index];
-                    if (SalesProductsByChannel.TryGetValue(channel, out HashSet<string>? salesProducts))
-                    {
-                        products.UnionWith(salesProducts);
-                    }
-
-                    if (StockProductsByChannel.TryGetValue(channel, out HashSet<string>? stockProducts))
-                    {
-                        products.UnionWith(stockProducts);
-                    }
-                }
-
-                List<string> sortedProducts = new List<string>(products);
-                sortedProducts.Sort(StringComparer.Ordinal);
-                for (int productIndex = 0; productIndex < sortedProducts.Count; productIndex++)
-                {
-                    string productKey = sortedProducts[productIndex];
-                    for (int channelIndex = 0; channelIndex < channels.Count; channelIndex++)
-                    {
-                        string channel = channels[channelIndex];
-                        bool hasSales = SalesProductsByChannel.TryGetValue(channel, out HashSet<string>? salesProducts) && salesProducts.Contains(productKey);
-                        bool hasStock = StockProductsByChannel.TryGetValue(channel, out HashSet<string>? stockProducts) && stockProducts.Contains(productKey);
-                        if (!hasSales && !hasStock)
-                        {
-                            Flags.Add(new FlagEntry("missing-from-channel", PeriodAll, productKey, channel, "product has no sales or stock rows in this channel"));
-                        }
-                    }
-                }
-            }
-
-            private void AddStockDisagreementFlags()
-            {
-                Dictionary<string, List<StockEntry>> byPeriodProduct = new Dictionary<string, List<StockEntry>>(StringComparer.Ordinal);
-                for (int index = 0; index < StockEntries.Count; index++)
-                {
-                    StockEntry entry = StockEntries[index];
-                    string key = entry.Period + AggregateSeparator + entry.ProductKey;
-                    if (!byPeriodProduct.TryGetValue(key, out List<StockEntry>? group))
-                    {
-                        group = new List<StockEntry>();
-                        byPeriodProduct[key] = group;
-                    }
-
-                    group.Add(entry);
-                }
-
-                List<string> groupKeys = new List<string>(byPeriodProduct.Keys);
-                groupKeys.Sort(StringComparer.Ordinal);
-                for (int groupIndex = 0; groupIndex < groupKeys.Count; groupIndex++)
-                {
-                    List<StockEntry> group = byPeriodProduct[groupKeys[groupIndex]];
-                    AddStockDisagreementFlag(group);
-                }
-            }
-
-            private void AddStockDisagreementFlag(List<StockEntry> group)
-            {
-                if (group.Count < 2)
-                {
-                    return;
-                }
-
-                group.Sort(CompareStockEntries);
-                HashSet<int> distinct = new HashSet<int>();
-                StringBuilder detail = new StringBuilder();
-                for (int entryIndex = 0; entryIndex < group.Count; entryIndex++)
-                {
-                    StockEntry entry = group[entryIndex];
-                    distinct.Add(entry.OnHand);
-                    if (detail.Length > 0)
-                    {
-                        detail.Append("; ");
-                    }
-
-                    detail.Append(entry.Channel).Append('=').Append(entry.OnHand.ToString(CultureInfo.InvariantCulture));
-                }
-
-                if (distinct.Count > 1)
-                {
-                    Flags.Add(new FlagEntry("stock-disagreement", group[0].Period, group[0].ProductKey, PeriodAll, "onHand: " + detail.ToString()));
                 }
             }
 
@@ -1022,6 +931,41 @@ namespace AnointedAutomation.ETL.Recipes
                 return root.ToJsonString();
             }
 
+            private void AddMissingChannelFlags(List<string> channels)
+            {
+                HashSet<string> products = new HashSet<string>(StringComparer.Ordinal);
+                for (int index = 0; index < channels.Count; index++)
+                {
+                    string channel = channels[index];
+                    if (SalesProductsByChannel.TryGetValue(channel, out HashSet<string>? salesProducts))
+                    {
+                        products.UnionWith(salesProducts);
+                    }
+
+                    if (StockProductsByChannel.TryGetValue(channel, out HashSet<string>? stockProducts))
+                    {
+                        products.UnionWith(stockProducts);
+                    }
+                }
+
+                List<string> sortedProducts = new List<string>(products);
+                sortedProducts.Sort(StringComparer.Ordinal);
+                for (int productIndex = 0; productIndex < sortedProducts.Count; productIndex++)
+                {
+                    string productKey = sortedProducts[productIndex];
+                    for (int channelIndex = 0; channelIndex < channels.Count; channelIndex++)
+                    {
+                        string channel = channels[channelIndex];
+                        bool hasSales = SalesProductsByChannel.TryGetValue(channel, out HashSet<string>? salesProducts) && salesProducts.Contains(productKey);
+                        bool hasStock = StockProductsByChannel.TryGetValue(channel, out HashSet<string>? stockProducts) && stockProducts.Contains(productKey);
+                        if (!hasSales && !hasStock)
+                        {
+                            Flags.Add(new FlagEntry("missing-from-channel", PeriodAll, productKey, channel, "product has no sales or stock rows in this channel"));
+                        }
+                    }
+                }
+            }
+
             private static void AddProduct(Dictionary<string, HashSet<string>> sets, string channel, string productKey)
             {
                 if (!sets.TryGetValue(channel, out HashSet<string>? products))
@@ -1031,6 +975,59 @@ namespace AnointedAutomation.ETL.Recipes
                 }
 
                 products.Add(productKey);
+            }
+
+            private void AddStockDisagreementFlag(List<StockEntry> group)
+            {
+                if (group.Count < 2)
+                {
+                    return;
+                }
+
+                group.Sort(CompareStockEntries);
+                HashSet<int> distinct = new HashSet<int>();
+                StringBuilder detail = new StringBuilder();
+                for (int entryIndex = 0; entryIndex < group.Count; entryIndex++)
+                {
+                    StockEntry entry = group[entryIndex];
+                    distinct.Add(entry.OnHand);
+                    if (detail.Length > 0)
+                    {
+                        detail.Append("; ");
+                    }
+
+                    detail.Append(entry.Channel).Append('=').Append(entry.OnHand.ToString(CultureInfo.InvariantCulture));
+                }
+
+                if (distinct.Count > 1)
+                {
+                    Flags.Add(new FlagEntry("stock-disagreement", group[0].Period, group[0].ProductKey, PeriodAll, "onHand: " + detail.ToString()));
+                }
+            }
+
+            private void AddStockDisagreementFlags()
+            {
+                Dictionary<string, List<StockEntry>> byPeriodProduct = new Dictionary<string, List<StockEntry>>(StringComparer.Ordinal);
+                for (int index = 0; index < StockEntries.Count; index++)
+                {
+                    StockEntry entry = StockEntries[index];
+                    string key = entry.Period + AggregateSeparator + entry.ProductKey;
+                    if (!byPeriodProduct.TryGetValue(key, out List<StockEntry>? group))
+                    {
+                        group = new List<StockEntry>();
+                        byPeriodProduct[key] = group;
+                    }
+
+                    group.Add(entry);
+                }
+
+                List<string> groupKeys = new List<string>(byPeriodProduct.Keys);
+                groupKeys.Sort(StringComparer.Ordinal);
+                for (int groupIndex = 0; groupIndex < groupKeys.Count; groupIndex++)
+                {
+                    List<StockEntry> group = byPeriodProduct[groupKeys[groupIndex]];
+                    AddStockDisagreementFlag(group);
+                }
             }
 
             private static int CompareAggregateKeys(string? left, string? right)
@@ -1189,6 +1186,40 @@ namespace AnointedAutomation.ETL.Recipes
 
                 return root;
             }
+        }
+
+        private sealed class SaleAggregate
+        {
+
+            public decimal Refunds { get; set; }
+
+            public long RefundUnits { get; set; }
+
+            public decimal Revenue { get; set; }
+
+            public long UnitsSold { get; set; }
+        }
+
+        private sealed class StockEntry
+        {
+            public StockEntry(string period, string productKey, string channel, int onHand, bool lowStock)
+            {
+                Period = period;
+                ProductKey = productKey;
+                Channel = channel;
+                OnHand = onHand;
+                LowStock = lowStock;
+            }
+
+            public string Channel { get; }
+
+            public bool LowStock { get; }
+
+            public int OnHand { get; }
+
+            public string Period { get; }
+
+            public string ProductKey { get; }
         }
     }
 }
