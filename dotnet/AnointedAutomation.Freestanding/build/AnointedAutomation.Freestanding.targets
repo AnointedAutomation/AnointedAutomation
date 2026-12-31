@@ -1,0 +1,32 @@
+<Project>
+  <Target Name="AnointedFreestandingBuild" AfterTargets="CoreCompile" Condition="'$(FreestandingTarget)' == 'true'">
+    <Error Condition="'$(FreestandingCliDll)' == ''" Text="FreestandingCliDll is required when FreestandingTarget is true." />
+    <Error Condition="'$(FreestandingImageBase)' == ''" Text="FreestandingImageBase is required when FreestandingTarget is true." />
+    <Error Condition="'$(FreestandingEntry)' == ''" Text="FreestandingEntry is required when FreestandingTarget is true." />
+
+    <PropertyGroup>
+      <_FreestandingOutputDir Condition="'$(FreestandingOutputDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(OutDir)freestanding/'))</_FreestandingOutputDir>
+      <_FreestandingOutputDir Condition="'$(FreestandingOutputDir)' != ''">$([System.IO.Path]::GetFullPath('$(_FreestandingOutputDir)'))</_FreestandingOutputDir>
+      <_FreestandingOutputName Condition="'$(FreestandingOutputName)' == ''">$(AssemblyName)</_FreestandingOutputName>
+      <_FreestandingOutputName Condition="'$(FreestandingOutputName)' != ''">$(FreestandingOutputName)</_FreestandingOutputName>
+      <_FreestandingRsp>$(IntermediateOutputPath)freestanding.rsp</_FreestandingRsp>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_FreestandingRspLines Include="image-base=$(FreestandingImageBase)" />
+      <_FreestandingRspLines Include="entry=$(FreestandingEntry)" />
+      <_FreestandingRspLines Include="output-dir=$(_FreestandingOutputDir)" />
+      <_FreestandingRspLines Include="output-name=$(_FreestandingOutputName)" />
+      <_FreestandingRspLines Include="define=$(DefineConstants)" />
+      <_FreestandingRspLines Include="@(Compile->'source=%(FullPath)')" />
+      <_FreestandingRspLines Include="@(FreestandingSource->'source=%(FullPath)')" />
+      <_FreestandingRspLines Include="@(ReferencePath->'reference=%(FullPath)')" />
+      <_FreestandingRspLines Include="@(FreestandingObject->'object=%(FullPath)|%(AllowedSymbols)')" />
+      <_FreestandingRspLines Include="@(FreestandingAllowedExtern->'allowed-extern=%(Identity)')" />
+    </ItemGroup>
+
+    <MakeDir Directories="$(_FreestandingOutputDir)" />
+    <WriteLinesToFile File="$(_FreestandingRsp)" Lines="@(_FreestandingRspLines)" Overwrite="true" />
+    <Exec Command="dotnet &quot;$(FreestandingCliDll)&quot; build @&quot;$(_FreestandingRsp)&quot;" />
+  </Target>
+</Project>
