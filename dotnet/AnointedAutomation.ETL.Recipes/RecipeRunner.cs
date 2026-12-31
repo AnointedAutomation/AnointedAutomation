@@ -272,7 +272,7 @@ namespace AnointedAutomation.ETL.Recipes
             AuthorizeApply(approval, grant, result, loaded);
             await WriteOutputsAsync(definition.Spec, request, loaded.Paths, result, cancellationToken).ConfigureAwait(false);
             VerifyOrThrow(definition.Spec, result, request);
-            PersistIncremental(request, definition.Spec, planFingerprint, incremental, result);
+            PersistIncremental(request, definition.Spec, planFingerprint, result);
             return new RecipeRun(result, RecipeMode.Apply, true, Array.Empty<string>());
         }
 
@@ -306,10 +306,9 @@ namespace AnointedAutomation.ETL.Recipes
             RecipeRunRequest request,
             RecipeSpec spec,
             string planFingerprint,
-            bool incremental,
             RecipeResult result)
         {
-            if (!incremental)
+            if (!request.Incremental)
             {
                 return;
             }

@@ -5,7 +5,7 @@
   "description": "Roll sales up by month, SKU and currency, flag low inventory and support an incremental watermark.",
   "inputs": [
     { "id": "sales", "kind": "csv", "path": "../inputs/sales.csv", "columns": {} },
-    { "id": "inventory", "kind": "csv", "path": "../inputs/inventory.csv", "columns": {} }
+    { "id": "inventoryInput", "kind": "csv", "path": "../inputs/inventory.csv", "columns": {} }
   ],
   "parameters": [
     { "id": "lowStockThreshold", "type": "int", "default": "5", "min": "0" }
