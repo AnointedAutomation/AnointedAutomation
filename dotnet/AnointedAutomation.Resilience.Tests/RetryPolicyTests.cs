@@ -22,7 +22,6 @@ namespace AnointedAutomation.Resilience.Tests
         public async Task CallerCanceled_NotRetried()
         {
             FakeTimeProvider clock = new FakeTimeProvider();
-            clock.AutoAdvanceAmount = TimeSpan.FromDays(1);
             int calls = 0;
             using CancellationTokenSource source = new CancellationTokenSource();
             await source.CancelAsync();
@@ -156,39 +155,6 @@ namespace AnointedAutomation.Resilience.Tests
         }
 
         /// <summary>
-        /// Proves that the policy stops at maxAttempts, makes exactly that many calls, and rethrows the last exception
-        /// instance unchanged.
-        /// </summary>
-        [Fact]
-        public async Task Exhausted_RethrowsLastException_ExactAttempts()
-        {
-            FakeTimeProvider clock = new FakeTimeProvider();
-            clock.AutoAdvanceAmount = TimeSpan.FromDays(1);
-            int calls = 0;
-            InvalidOperationException? lastException = null;
-            RetryPolicy policy = new RetryPolicy(
-                4,
-                TimeSpan.FromMilliseconds(10),
-                TimeSpan.FromMilliseconds(100),
-                exception => true,
-                new NoJitter(),
-                clock);
-
-            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => policy.ExecuteAsync<int>(
-                    token =>
-                    {
-                        calls++;
-                        lastException = new InvalidOperationException("Transient failure " + calls + ".");
-                        throw lastException;
-                    },
-                    CancellationToken.None));
-
-            Assert.Equal(4, calls);
-            Assert.Same(lastException, error);
-        }
-
-        /// <summary>
         /// Proves that a null operation is refused before any attempt runs.
         /// </summary>
         [Fact]
@@ -204,6 +170,39 @@ namespace AnointedAutomation.Resilience.Tests
 
             await Assert.ThrowsAsync<ArgumentNullException>(
                 () => policy.ExecuteAsync<int>(null!, CancellationToken.None));
+        }
+
+        /// <summary>
+        /// Proves that the policy stops at maxAttempts, makes exactly that many calls, and rethrows the last exception
+        /// instance unchanged.
+        /// </summary>
+        [Fact]
+        public async Task Exhausted_RethrowsLastException_ExactAttempts()
+        {
+            FakeTimeProvider clock = new FakeTimeProvider();
+            int calls = 0;
+            InvalidOperationException? lastException = null;
+            RetryPolicy policy = new RetryPolicy(
+                4,
+                TimeSpan.FromMilliseconds(10),
+                TimeSpan.FromMilliseconds(100),
+                exception => true,
+                new NoJitter(),
+                clock);
+            Task<int> task = policy.ExecuteAsync<int>(
+                token =>
+                {
+                    calls++;
+                    lastException = new InvalidOperationException("Transient failure " + calls + ".");
+                    throw lastException;
+                },
+                CancellationToken.None);
+
+            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CompleteWithClockAsync(task, clock));
+
+            Assert.Equal(4, calls);
+            Assert.Same(lastException, error);
         }
 
         /// <summary>
@@ -242,7 +241,6 @@ namespace AnointedAutomation.Resilience.Tests
         public async Task NonTransient_NoRetry()
         {
             FakeTimeProvider clock = new FakeTimeProvider();
-            clock.AutoAdvanceAmount = TimeSpan.FromDays(1);
             int calls = 0;
             RetryPolicy policy = new RetryPolicy(
                 3,
@@ -272,7 +270,6 @@ namespace AnointedAutomation.Resilience.Tests
         public async Task TransientThenSuccess_ThreeAttempts()
         {
             FakeTimeProvider clock = new FakeTimeProvider();
-            clock.AutoAdvanceAmount = TimeSpan.FromDays(1);
             int calls = 0;
             RetryPolicy policy = new RetryPolicy(
                 3,
@@ -281,8 +278,7 @@ namespace AnointedAutomation.Resilience.Tests
                 exception => true,
                 new NoJitter(),
                 clock);
-
-            int result = await policy.ExecuteAsync<int>(
+            Task<int> task = policy.ExecuteAsync<int>(
                 token =>
                 {
                     calls++;
@@ -295,8 +291,21 @@ namespace AnointedAutomation.Resilience.Tests
                 },
                 CancellationToken.None);
 
+            int result = await CompleteWithClockAsync(task, clock);
+
             Assert.Equal(42, result);
             Assert.Equal(3, calls);
+        }
+
+        private static async Task<T> CompleteWithClockAsync<T>(Task<T> task, FakeTimeProvider clock)
+        {
+            for (int attempt = 0; attempt < 100 && !task.IsCompleted; attempt++)
+            {
+                clock.Advance(TimeSpan.FromDays(1));
+                await Task.Yield();
+            }
+
+            return await task.WaitAsync(TimeSpan.FromSeconds(5));
         }
 
         private sealed class AboveDelayJitter : IJitter
