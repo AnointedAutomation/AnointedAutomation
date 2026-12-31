@@ -6,6 +6,7 @@ using Xunit;
 
 namespace AnointedAutomation.Units.Tests
 {
+    /// <summary>Tests for physical dimensions.</summary>
     public class DimensionTests
     {
         /// <summary>

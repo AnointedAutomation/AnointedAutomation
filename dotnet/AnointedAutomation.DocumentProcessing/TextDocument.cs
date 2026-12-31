@@ -15,6 +15,9 @@ namespace AnointedAutomation.DocumentProcessing
         private readonly IReadOnlyList<DocumentLine> lines;
         private readonly IReadOnlyList<DocumentSection> sections;
 
+        /// <summary>Creates a document from its lines and sections.</summary>
+        /// <param name="lines">Every line of the text, in order.</param>
+        /// <param name="sections">The blank-line separated sections.</param>
         private TextDocument(IReadOnlyList<DocumentLine> lines, IReadOnlyList<DocumentSection> sections)
         {
             this.lines = lines;
@@ -112,6 +115,9 @@ namespace AnointedAutomation.DocumentProcessing
             }
         }
 
+        /// <summary>Groups consecutive non-blank lines into sections.</summary>
+        /// <param name="parsedLines">The lines of the document.</param>
+        /// <returns>The sections in order.</returns>
         private static List<DocumentSection> BuildSections(List<DocumentLine> parsedLines)
         {
             List<DocumentSection> builtSections = new List<DocumentSection>();

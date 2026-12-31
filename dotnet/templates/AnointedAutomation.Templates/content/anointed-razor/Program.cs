@@ -27,8 +27,13 @@ await app.RunAsync();
 
 namespace AnointedRazorApp.Setup
 {
+    /// <summary>Reads required settings and fails at startup when one is missing.</summary>
     internal static class ConfigurationReader
     {
+        /// <summary>Gets a required configuration value.</summary>
+        /// <param name="configuration">The application configuration.</param>
+        /// <param name="key">The setting name.</param>
+        /// <returns>The setting value.</returns>
         internal static string Required(IConfiguration configuration, string key)
         {
             string? value = configuration[key];
@@ -40,8 +45,13 @@ namespace AnointedRazorApp.Setup
         }
     }
 
+    /// <summary>Sets up sign-in with Anointed Automation.</summary>
     internal static class AuthenticationSetup
     {
+        /// <summary>Registers cookie authentication with the Anointed Automation sign-in as the challenge scheme.</summary>
+        /// <param name="builder">The application builder.</param>
+        /// <param name="clientId">The OAuth client id.</param>
+        /// <param name="clientSecret">The OAuth client secret.</param>
         internal static void Configure(WebApplicationBuilder builder, string clientId, string clientSecret)
         {
             builder.Services
@@ -67,8 +77,11 @@ namespace AnointedRazorApp.Setup
         }
     }
 
+    /// <summary>Sets up the request pipeline.</summary>
     internal static class ApplicationPipeline
     {
+        /// <summary>Adds error handling, security middleware and the application endpoints.</summary>
+        /// <param name="app">The web application.</param>
         internal static void Configure(WebApplication app)
         {
             if (!app.Environment.IsDevelopment())

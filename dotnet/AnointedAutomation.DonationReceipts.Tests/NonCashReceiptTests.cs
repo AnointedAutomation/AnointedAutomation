@@ -81,16 +81,26 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Contains("Vehicle: 2012 sedan", json, StringComparison.Ordinal);
             Assert.DoesNotContain("$", json, StringComparison.Ordinal);
         }
+        /// <summary>Builds a test address.</summary>
+        /// <returns>The address.</returns>
         private static PostalAddress Address()
         {
             return new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
         }
 
+        /// <summary>Builds a test donor.</summary>
+        /// <returns>The donor.</returns>
         private static Donor Donor()
         {
             return new Donor("donor-1", "Example Donor", "Donor", Address(), new List<string>(), null);
         }
 
+        /// <summary>Builds a test gift.</summary>
+        /// <param name="kind">The gift kind.</param>
+        /// <param name="amountMinor">The amount in minor units, or null.</param>
+        /// <param name="description">The non-cash description, or null.</param>
+        /// <param name="nonCashCategory">The non-cash category.</param>
+        /// <returns>The gift.</returns>
         private static Gift Gift(GiftKind kind, long? amountMinor, string? description, NonCashCategory nonCashCategory)
         {
             return new Gift(
@@ -103,6 +113,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 new List<GiftBenefit>());
         }
 
+        /// <summary>Builds the receipt options used by these tests.</summary>
+        /// <returns>The options.</returns>
         private static ReceiptOptions Options()
         {
             return new ReceiptOptions(
@@ -112,6 +124,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 null);
         }
 
+        /// <summary>Builds a test organization.</summary>
+        /// <returns>The organization.</returns>
         private static Organization Organization()
         {
             return new Organization("Example Charity", "12-3456789", Address(), false, null, null);

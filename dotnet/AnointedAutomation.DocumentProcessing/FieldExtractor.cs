@@ -41,6 +41,11 @@ namespace AnointedAutomation.DocumentProcessing
             return new ExtractionResult(extractedFields.AsReadOnly(), problems.AsReadOnly());
         }
 
+        /// <summary>Extracts one labelled field, recording a problem when it is missing, repeated or cannot be converted.</summary>
+        /// <param name="document">The document to search.</param>
+        /// <param name="definition">The field to look for.</param>
+        /// <param name="extractedFields">Receives the extracted value.</param>
+        /// <param name="problems">Receives the extraction problems.</param>
         private static void ExtractField(
             TextDocument document,
             FieldDefinition definition,
@@ -105,12 +110,18 @@ namespace AnointedAutomation.DocumentProcessing
                 matchedLine.LineNumber));
         }
 
+        /// <summary>Decides whether a line starts with a label, ignoring leading whitespace.</summary>
+        /// <param name="lineText">The line to check.</param>
+        /// <param name="prefix">The label followed by its colon.</param>
+        /// <returns>True when the line starts with the label.</returns>
         private static bool MatchesLabel(string lineText, string prefix)
         {
             string trimmedStart = lineText.TrimStart();
             return trimmedStart.StartsWith(prefix, StringComparison.Ordinal);
         }
 
+        /// <summary>Rejects a definition list that is null, holds a null, or repeats a field name or label.</summary>
+        /// <param name="fields">The field definitions to check.</param>
         private static void ValidateDefinitions(IReadOnlyList<FieldDefinition> fields)
         {
             if (fields == null)
@@ -143,6 +154,10 @@ namespace AnointedAutomation.DocumentProcessing
             }
         }
 
+        /// <summary>Gets the trimmed text that follows the label on a line.</summary>
+        /// <param name="lineText">The line that starts with the label.</param>
+        /// <param name="prefix">The label followed by its colon.</param>
+        /// <returns>The value text.</returns>
         private static string ValueAfterLabel(string lineText, string prefix)
         {
             string trimmedStart = lineText.TrimStart();

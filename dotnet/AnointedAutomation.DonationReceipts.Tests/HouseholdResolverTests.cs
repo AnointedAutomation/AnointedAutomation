@@ -315,11 +315,18 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 Assert.Equal(expected, Describe(HouseholdResolver.Resolve(shuffled, options)));
             }
         }
+        /// <summary>Builds a test address.</summary>
+        /// <param name="line1">The street line.</param>
+        /// <param name="postalCode">The postal code.</param>
+        /// <returns>The address.</returns>
         private static PostalAddress Address(string line1, string postalCode)
         {
             return new PostalAddress(line1, null, "Exampleville", "EX", postalCode, "US");
         }
 
+        /// <summary>Renders a household result as text for comparison.</summary>
+        /// <param name="result">The result.</param>
+        /// <returns>The text.</returns>
         private static string Describe(HouseholdResult result)
         {
             StringBuilder builder = new StringBuilder();
@@ -344,21 +351,40 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return builder.ToString();
         }
 
+        /// <summary>Builds a test donor.</summary>
+        /// <param name="id">The donor id.</param>
+        /// <param name="familyName">The family name.</param>
+        /// <param name="address">The address.</param>
+        /// <param name="emails">The email addresses.</param>
+        /// <param name="householdId">The household id, or null.</param>
+        /// <returns>The donor.</returns>
         private static Donor Donor(string id, string familyName, PostalAddress address, IReadOnlyList<string> emails, string? householdId)
         {
             return new Donor(id, "Donor " + id, familyName, address, emails, householdId);
         }
 
+        /// <summary>Makes a list of email addresses.</summary>
+        /// <param name="emails">The addresses.</param>
+        /// <returns>The list.</returns>
         private static IReadOnlyList<string> Emails(params string[] emails)
         {
             return new List<string>(emails);
         }
 
+        /// <summary>Builds household grouping options.</summary>
+        /// <param name="groupByAddress">Whether to group by address.</param>
+        /// <param name="mergeBySharedEmail">Whether to merge donors who share an email.</param>
+        /// <param name="stripPlusTag">Whether to ignore plus tags in emails.</param>
+        /// <param name="doNotMerge">Donor id pairs that must stay apart.</param>
+        /// <returns>The options.</returns>
         private static HouseholdOptions Options(bool groupByAddress, bool mergeBySharedEmail, bool stripPlusTag, IReadOnlyList<(string, string)> doNotMerge)
         {
             return new HouseholdOptions(groupByAddress, mergeBySharedEmail, stripPlusTag, doNotMerge);
         }
 
+        /// <summary>Makes a list of donor id pairs.</summary>
+        /// <param name="pairs">The pairs.</param>
+        /// <returns>The list.</returns>
         private static IReadOnlyList<(string, string)> Pairs(params (string, string)[] pairs)
         {
             return new List<(string, string)>(pairs);

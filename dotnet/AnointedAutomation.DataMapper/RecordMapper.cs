@@ -85,6 +85,12 @@ namespace AnointedAutomation.DataMapper
             return results.ToImmutableArray();
         }
 
+        /// <summary>Adds the same error once for every mapping in a group of cursors.</summary>
+        /// <param name="cursors">The cursors whose mappings failed together.</param>
+        /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+        /// <param name="code">The error code.</param>
+        /// <param name="message">The error message.</param>
+        /// <param name="errors">Receives the errors.</param>
         private static void AddGroupError(List<MappingCursor> cursors, int? rowIndex, string code, string message, List<MapError> errors)
         {
             foreach (DataMap.ParsedMapping mapping in cursors.Select(cursor => cursor.Mapping))
@@ -93,6 +99,11 @@ namespace AnointedAutomation.DataMapper
             }
         }
 
+        /// <summary>Adds a missing-value error for each required mapping among the cursors.</summary>
+        /// <param name="cursors">The cursors whose source value is absent.</param>
+        /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+        /// <param name="elementIndex">The array element being mapped, or null outside an array.</param>
+        /// <param name="errors">Receives the errors.</param>
         private static void AddMissingRequiredErrors(List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
             foreach (DataMap.ParsedMapping mapping in cursors.Select(cursor => cursor.Mapping))
@@ -104,6 +115,10 @@ namespace AnointedAutomation.DataMapper
             }
         }
 
+        /// <summary>Adds the array element position to an error message.</summary>
+        /// <param name="message">The message to extend.</param>
+        /// <param name="elementIndex">The array element position, or null outside an array.</param>
+        /// <returns>The message, with the index appended when there is one.</returns>
         private static string AppendElementIndex(string message, int? elementIndex)
         {
             if (elementIndex == null)
@@ -113,6 +128,9 @@ namespace AnointedAutomation.DataMapper
             return message + " At array index " + elementIndex.Value + ".";
         }
 
+        /// <summary>Moves each cursor past its next array segment so the elements of that array can be mapped.</summary>
+        /// <param name="cursors">The cursors of the array group.</param>
+        /// <returns>Cursors positioned after the array segment on both paths.</returns>
         private static List<MappingCursor> BuildChildCursors(List<MappingCursor> cursors)
         {
             List<MappingCursor> childCursors = new List<MappingCursor>();
@@ -127,6 +145,12 @@ namespace AnointedAutomation.DataMapper
             return childCursors;
         }
 
+        /// <summary>Builds the target element used when a source array is absent but some of its mappings have defaults.</summary>
+        /// <param name="cursors">The cursors of the absent array.</param>
+        /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+        /// <param name="elementIndex">The enclosing array element, or null outside an array.</param>
+        /// <param name="errors">Receives errors for required or conflicting mappings.</param>
+        /// <returns>The element holding the default values, or null when it could not be built.</returns>
         private static JsonObject? BuildDefaultElement(List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
             int errorsBefore = errors.Count;
@@ -150,6 +174,11 @@ namespace AnointedAutomation.DataMapper
             return errors.Count > errorsBefore ? null : defaultElement;
         }
 
+        /// <summary>Builds the key that groups mappings sharing the same leading path segments.</summary>
+        /// <param name="segments">The parsed path.</param>
+        /// <param name="startIndex">The first segment to include.</param>
+        /// <param name="count">The number of segments to include.</param>
+        /// <returns>The dotted key, with array segments marked.</returns>
         private static string BuildPrefixKey(DataMap.PathSegments segments, int startIndex, int count)
         {
             StringBuilder key = new StringBuilder();
@@ -171,6 +200,9 @@ namespace AnointedAutomation.DataMapper
             return key.ToString();
         }
 
+        /// <summary>Names the JSON kind of a node for error messages.</summary>
+        /// <param name="node">The node, or null.</param>
+        /// <returns>The value kind name, or "null".</returns>
         private static string DescribeKind(JsonNode? node)
         {
             if (node == null)
@@ -180,6 +212,15 @@ namespace AnointedAutomation.DataMapper
             return node.GetValueKind().ToString();
         }
 
+        /// <summary>Walks to the object that will hold a target value, creating intermediate objects as needed.</summary>
+        /// <param name="root">The object to start from.</param>
+        /// <param name="mapping">The mapping being applied, used in errors.</param>
+        /// <param name="segments">The target path.</param>
+        /// <param name="startIndex">The first segment to walk.</param>
+        /// <param name="segmentCount">The number of segments to walk.</param>
+        /// <param name="position">The row and element position used in errors.</param>
+        /// <param name="errors">Receives an error when the existing shape does not fit the path.</param>
+        /// <returns>The parent object, or null when an error was recorded.</returns>
         private static JsonObject? EnsureTargetParent(JsonObject root, DataMap.ParsedMapping mapping, DataMap.PathSegments segments, int startIndex, int segmentCount, MapPosition position, List<MapError> errors)
         {
             JsonObject current = root;
@@ -215,6 +256,10 @@ namespace AnointedAutomation.DataMapper
             return current;
         }
 
+        /// <summary>Finds the next array segment of a path.</summary>
+        /// <param name="segments">The parsed path.</param>
+        /// <param name="startIndex">Where to start looking.</param>
+        /// <returns>The index of the array segment, or -1 when there is none.</returns>
         private static int FindArraySegmentIndex(DataMap.PathSegments segments, int startIndex)
         {
             for (int i = startIndex; i < segments.Segments.Length; i++)
@@ -227,6 +272,12 @@ namespace AnointedAutomation.DataMapper
             return -1;
         }
 
+        /// <summary>Looks up the source array that a group of mappings reads from.</summary>
+        /// <param name="root">The object to start from.</param>
+        /// <param name="segments">The source path.</param>
+        /// <param name="startIndex">The first segment to follow.</param>
+        /// <param name="prefixLength">The number of segments up to and including the array segment.</param>
+        /// <returns>The array when found, an absent result, or a shape error.</returns>
         private static PathLookup LookupArray(JsonObject root, DataMap.PathSegments segments, int startIndex, int prefixLength)
         {
             JsonNode? current = root;
@@ -258,6 +309,10 @@ namespace AnointedAutomation.DataMapper
             return PathLookup.Error(ShapeMismatchCode, "Expected array at '" + arraySegment.Name + "[]' but found " + DescribeKind(arrayNode) + ".");
         }
 
+        /// <summary>Looks up a single non-array source value.</summary>
+        /// <param name="root">The object to start from.</param>
+        /// <param name="segments">The source path, which must contain no array segment.</param>
+        /// <returns>The value when found, an absent result, or a shape error.</returns>
         private static PathLookup LookupScalar(JsonObject root, DataMap.PathSegments segments)
         {
             JsonNode? current = root;
@@ -279,6 +334,12 @@ namespace AnointedAutomation.DataMapper
             return PathLookup.FoundValue(current);
         }
 
+        /// <summary>Handles a source array that is absent, writing a default element or reporting missing required values.</summary>
+        /// <param name="target">The target object being built.</param>
+        /// <param name="cursors">The cursors of the absent array.</param>
+        /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+        /// <param name="elementIndex">The enclosing array element, or null outside an array.</param>
+        /// <param name="errors">Receives the errors.</param>
         private static void MapAbsentCollection(JsonObject target, List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
             bool hasDefault = cursors.Any(cursor => cursor.Mapping.DefaultValue != null);
@@ -311,6 +372,12 @@ namespace AnointedAutomation.DataMapper
             targetParent[targetArraySegment.Name] = targetArray;
         }
 
+        /// <summary>Applies every mapping of a data map to one source record.</summary>
+        /// <param name="source">The record to read.</param>
+        /// <param name="target">The record to write.</param>
+        /// <param name="mappings">The parsed mappings to apply.</param>
+        /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+        /// <param name="errors">Receives the errors.</param>
         private static void MapAllMappings(JsonObject source, JsonObject target, ImmutableArray<DataMap.ParsedMapping> mappings, int? rowIndex, List<MapError> errors)
         {
             List<MappingCursor> cursors = new List<MappingCursor>();
@@ -322,6 +389,14 @@ namespace AnointedAutomation.DataMapper
             MapContext(source, target, cursors, rowIndex, null, errors);
         }
 
+        /// <summary>Maps each element of a source array to a new target array.</summary>
+        /// <param name="sourceArray">The array to read.</param>
+        /// <param name="sourceArraySegment">The path segment that names the source array.</param>
+        /// <param name="cursors">The cursors positioned at the array.</param>
+        /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+        /// <param name="elementIndex">The enclosing array element, or null outside an array.</param>
+        /// <param name="errors">Receives the errors.</param>
+        /// <returns>The mapped target array.</returns>
         private static JsonArray MapCollectionElements(JsonArray sourceArray, DataMap.PathSegment sourceArraySegment, List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
             JsonArray targetArray = new JsonArray();
@@ -351,6 +426,13 @@ namespace AnointedAutomation.DataMapper
             return targetArray;
         }
 
+        /// <summary>Maps one group of mappings that read from the same source array and write to the same target array.</summary>
+        /// <param name="source">The object to read.</param>
+        /// <param name="target">The object to write.</param>
+        /// <param name="cursors">The cursors of the group.</param>
+        /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+        /// <param name="elementIndex">The enclosing array element, or null outside an array.</param>
+        /// <param name="errors">Receives the errors.</param>
         private static void MapCollectionGroup(JsonObject source, JsonObject target, List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
             MappingCursor first = cursors[0];
@@ -390,6 +472,13 @@ namespace AnointedAutomation.DataMapper
             targetParent[targetArraySegment.Name] = MapCollectionElements(sourceArray, sourceArraySegment, cursors, rowIndex, elementIndex, errors);
         }
 
+        /// <summary>Maps the cursors of one object context, handling scalar mappings and array groups.</summary>
+        /// <param name="source">The object to read.</param>
+        /// <param name="target">The object to write.</param>
+        /// <param name="cursors">The cursors to apply.</param>
+        /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+        /// <param name="elementIndex">The enclosing array element, or null outside an array.</param>
+        /// <param name="errors">Receives the errors.</param>
         private static void MapContext(JsonObject source, JsonObject target, List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
             List<MappingCursor> scalarCursors = new List<MappingCursor>();
@@ -426,6 +515,13 @@ namespace AnointedAutomation.DataMapper
             }
         }
 
+        /// <summary>Reads one scalar value, applies the default or converter, and writes it to the target.</summary>
+        /// <param name="source">The object to read.</param>
+        /// <param name="target">The object to write.</param>
+        /// <param name="cursor">The mapping and its current path positions.</param>
+        /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+        /// <param name="elementIndex">The enclosing array element, or null outside an array.</param>
+        /// <param name="errors">Receives the errors.</param>
         private static void MapScalar(JsonObject source, JsonObject target, MappingCursor cursor, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
             DataMap.ParsedMapping mapping = cursor.Mapping;
@@ -490,11 +586,21 @@ namespace AnointedAutomation.DataMapper
             SetValueAtPath(target, targetSegments, clonedValue, mapping, rowIndex, elementIndex, errors);
         }
 
+        /// <summary>Creates the error for a required source value that is absent.</summary>
+        /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+        /// <param name="mapping">The mapping whose value is absent.</param>
+        /// <param name="elementIndex">The array element position, or null outside an array.</param>
+        /// <returns>The missing-value error.</returns>
         private static MapError MissingRequiredError(int? rowIndex, DataMap.ParsedMapping mapping, int? elementIndex)
         {
             return new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, MissingCode, AppendElementIndex(RequiredField + mapping.SourceSegments.OriginalPath + "' is absent.", elementIndex));
         }
 
+        /// <summary>Reads one property of a source node, checking that the node is an object.</summary>
+        /// <param name="current">The node to read from.</param>
+        /// <param name="segment">The segment naming the property.</param>
+        /// <param name="next">Receives the property value, or null when it was not read.</param>
+        /// <returns>A shape error or an absent result, or null when the property was read.</returns>
         private static PathLookup? ReadProperty(JsonNode? current, DataMap.PathSegment segment, out JsonNode? next)
         {
             next = null;
@@ -517,6 +623,14 @@ namespace AnointedAutomation.DataMapper
             return null;
         }
 
+        /// <summary>Writes a value at a target path, creating intermediate objects as needed.</summary>
+        /// <param name="root">The object to write into.</param>
+        /// <param name="segments">The target path.</param>
+        /// <param name="value">The value to write.</param>
+        /// <param name="mapping">The mapping being applied, used in errors.</param>
+        /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+        /// <param name="elementIndex">The enclosing array element, or null outside an array.</param>
+        /// <param name="errors">Receives an error when the existing shape does not fit the path.</param>
         private static void SetValueAtPath(JsonObject root, DataMap.PathSegments segments, JsonNode? value, DataMap.ParsedMapping mapping, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
             if (segments.Segments.Length == 0)
@@ -564,6 +678,10 @@ namespace AnointedAutomation.DataMapper
             current[lastSegment.Name] = value;
         }
 
+        /// <summary>Takes the tail of a parsed path.</summary>
+        /// <param name="segments">The parsed path.</param>
+        /// <param name="startIndex">The first segment to keep.</param>
+        /// <returns>The remaining segments with their array count.</returns>
         private static DataMap.PathSegments Slice(DataMap.PathSegments segments, int startIndex)
         {
             int count = segments.Segments.Length - startIndex;
@@ -582,12 +700,17 @@ namespace AnointedAutomation.DataMapper
             return new DataMap.PathSegments(segments.OriginalPath, sliced, arrayCount);
         }
 
+        /// <summary>One mapping together with the positions reached on its source and target paths.</summary>
         private readonly struct MappingCursor
         {
             public readonly int SourceIndex;
             public readonly int TargetIndex;
             public readonly DataMap.ParsedMapping Mapping;
 
+            /// <summary>Creates a cursor.</summary>
+            /// <param name="mapping">The mapping being applied.</param>
+            /// <param name="sourceIndex">The next source segment to read.</param>
+            /// <param name="targetIndex">The next target segment to write.</param>
             public MappingCursor(DataMap.ParsedMapping mapping, int sourceIndex, int targetIndex)
             {
                 Mapping = mapping;
@@ -596,11 +719,15 @@ namespace AnointedAutomation.DataMapper
             }
         }
 
+        /// <summary>The row and array element an error refers to.</summary>
         private readonly struct MapPosition
         {
             public readonly int? ElementIndex;
             public readonly int? RowIndex;
 
+            /// <summary>Creates a position.</summary>
+            /// <param name="rowIndex">The row being mapped, or null outside a batch.</param>
+            /// <param name="elementIndex">The array element being mapped, or null outside an array.</param>
             public MapPosition(int? rowIndex, int? elementIndex)
             {
                 RowIndex = rowIndex;
@@ -608,6 +735,7 @@ namespace AnointedAutomation.DataMapper
             }
         }
 
+        /// <summary>The outcome of looking up a source value: found, absent or a shape error.</summary>
         private readonly struct PathLookup
         {
             public readonly bool Found;
@@ -615,6 +743,11 @@ namespace AnointedAutomation.DataMapper
             public readonly string ErrorMessage;
             public readonly JsonNode? Value;
 
+            /// <summary>Creates a lookup outcome; used by the factory methods.</summary>
+            /// <param name="found">Whether the value was found.</param>
+            /// <param name="value">The value read.</param>
+            /// <param name="errorCode">The error code, empty when there is no error.</param>
+            /// <param name="errorMessage">The error message, empty when there is no error.</param>
             private PathLookup(bool found, JsonNode? value, string errorCode, string errorMessage)
             {
                 Found = found;
@@ -623,16 +756,25 @@ namespace AnointedAutomation.DataMapper
                 ErrorMessage = errorMessage;
             }
 
+            /// <summary>Creates the outcome for a value that is not there.</summary>
+            /// <returns>A lookup that found nothing and has no error.</returns>
             public static PathLookup Absent()
             {
                 return new PathLookup(false, null, "", "");
             }
 
+            /// <summary>Creates the outcome for a source shape that does not fit the path.</summary>
+            /// <param name="code">The error code.</param>
+            /// <param name="message">The error message.</param>
+            /// <returns>A lookup carrying the error.</returns>
             public static PathLookup Error(string code, string message)
             {
                 return new PathLookup(false, null, code, message);
             }
 
+            /// <summary>Creates the outcome for a value that was read.</summary>
+            /// <param name="value">The value, which may be JSON null.</param>
+            /// <returns>A successful lookup.</returns>
             public static PathLookup FoundValue(JsonNode? value)
             {
                 return new PathLookup(true, value, "", "");

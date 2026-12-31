@@ -4,14 +4,21 @@ using System;
 
 namespace AnointedAutomation.DonationReceipts
 {
+    /// <summary>Format checks for the text fields of receipt models.</summary>
     internal static class ReceiptFormat
     {
+        /// <summary>Checks for a three letter upper case currency code.</summary>
+        /// <param name="value">The text.</param>
+        /// <returns>True when it is well formed.</returns>
         internal static bool IsCurrency(string value)
         {
             return ContentLength(value) == 3 && char.IsAsciiLetterUpper(value[0])
                 && char.IsAsciiLetterUpper(value[1]) && char.IsAsciiLetterUpper(value[2]);
         }
 
+        /// <summary>Checks for an employer identification number of two digits, a hyphen and seven digits.</summary>
+        /// <param name="value">The text.</param>
+        /// <returns>True when it is well formed.</returns>
         internal static bool IsEin(string value)
         {
             if (ContentLength(value) != 10 || value[2] != '-')
@@ -28,6 +35,9 @@ namespace AnointedAutomation.DonationReceipts
             return true;
         }
 
+        /// <summary>Checks for a language tag such as en or en-US.</summary>
+        /// <param name="value">The text.</param>
+        /// <returns>True when it is well formed.</returns>
         internal static bool IsLanguage(string value)
         {
             int length = ContentLength(value);
@@ -39,6 +49,9 @@ namespace AnointedAutomation.DonationReceipts
         }
 
         // Preserve the former end anchor, which accepts a single trailing LF.
+        /// <summary>Gets the length of a value, not counting one trailing newline.</summary>
+        /// <param name="value">The text.</param>
+        /// <returns>The length.</returns>
         private static int ContentLength(string value)
         {
             return value.Length > 0 && value[value.Length - 1] == '\n' ? value.Length - 1 : value.Length;

@@ -108,6 +108,10 @@ namespace AnointedAutomation.Scheduling
             return TakeCore(rule, afterExclusive, count);
         }
 
+        /// <summary>Computes the occurrence with a given index from the rule anchor.</summary>
+        /// <param name="rule">The recurrence rule.</param>
+        /// <param name="k">The zero-based index of the occurrence counted from the anchor.</param>
+        /// <returns>The occurrence in the rule time zone.</returns>
         private static DateTimeOffset GetOccurrence(RecurrenceRule rule, long k)
         {
             DateTime local;
@@ -139,6 +143,10 @@ namespace AnointedAutomation.Scheduling
             return LocalTimeResolver.ToInstant(local, rule.TimeZone);
         }
 
+        /// <summary>Finds the index of the first occurrence worth examining after an instant.</summary>
+        /// <param name="rule">The recurrence rule.</param>
+        /// <param name="afterExclusive">The instant the occurrences must follow.</param>
+        /// <returns>The starting index.</returns>
         private static int GetStartingIndex(RecurrenceRule rule, DateTimeOffset afterExclusive)
         {
             DateTimeOffset afterInZone = TimeZoneInfo.ConvertTime(afterExclusive, rule.TimeZone);
@@ -195,6 +203,11 @@ namespace AnointedAutomation.Scheduling
             return (int)k;
         }
 
+        /// <summary>Collects the next occurrences after an instant.</summary>
+        /// <param name="rule">The recurrence rule.</param>
+        /// <param name="afterExclusive">The instant the occurrences must follow.</param>
+        /// <param name="count">How many occurrences to collect.</param>
+        /// <returns>The occurrences in order.</returns>
         private static List<DateTimeOffset> TakeCore(RecurrenceRule rule, DateTimeOffset afterExclusive, int count)
         {
             List<DateTimeOffset> results = new List<DateTimeOffset>();

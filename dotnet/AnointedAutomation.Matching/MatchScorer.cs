@@ -185,6 +185,9 @@ namespace AnointedAutomation.Matching
             return new MatchCandidate<T>(candidate, id, score, contributions.AsReadOnly());
         }
 
+        /// <summary>Keeps the candidates whose score reaches the threshold.</summary>
+        /// <param name="all">The scored candidates.</param>
+        /// <returns>The candidates at or above the threshold.</returns>
         private List<MatchCandidate<T>> Accepted(List<MatchCandidate<T>> all)
         {
             List<MatchCandidate<T>> accepted = new List<MatchCandidate<T>>();
@@ -199,6 +202,10 @@ namespace AnointedAutomation.Matching
             return accepted;
         }
 
+        /// <summary>Scores every candidate against the query, rejecting null entries and duplicate ids.</summary>
+        /// <param name="query">The record being matched.</param>
+        /// <param name="candidates">The records to score.</param>
+        /// <returns>The scored candidates in input order.</returns>
         private List<MatchCandidate<T>> AllScored(T query, IEnumerable<T> candidates)
         {
             List<MatchCandidate<T>> all = new List<MatchCandidate<T>>();
@@ -224,6 +231,10 @@ namespace AnointedAutomation.Matching
             return all;
         }
 
+        /// <summary>Picks the best accepted candidate unless the result is ambiguous.</summary>
+        /// <param name="accepted">The accepted candidates, best first.</param>
+        /// <param name="isAmbiguous">Whether the leading candidates cannot be told apart.</param>
+        /// <returns>The first accepted candidate, or null when there is none or the result is ambiguous.</returns>
         private static MatchCandidate<T>? Best(List<MatchCandidate<T>> accepted, bool isAmbiguous)
         {
             if (!isAmbiguous && accepted.Count > 0)
@@ -304,6 +315,9 @@ namespace AnointedAutomation.Matching
             return id;
         }
 
+        /// <summary>Decides whether the two leading accepted candidates are too close to choose between.</summary>
+        /// <param name="accepted">The accepted candidates, best first.</param>
+        /// <returns>True when the match is ambiguous.</returns>
         private bool IsAmbiguous(List<MatchCandidate<T>> accepted)
         {
             if (accepted.Count < 2)

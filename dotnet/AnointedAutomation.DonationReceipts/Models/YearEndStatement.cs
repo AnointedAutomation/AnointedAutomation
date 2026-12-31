@@ -142,6 +142,9 @@ namespace AnointedAutomation.DonationReceipts
             return ReceiptJson.Serialize(this);
         }
 
+        /// <summary>Rejects negative gift counts.</summary>
+        /// <param name="nonCashCount">The number of non-cash gifts.</param>
+        /// <param name="excludedGiftCount">The number of excluded gifts.</param>
         private static void ValidateCounts(int nonCashCount, int excludedGiftCount)
         {
             if (nonCashCount < 0)

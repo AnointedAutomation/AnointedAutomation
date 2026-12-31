@@ -18,6 +18,11 @@ namespace AnointedAutomation.Ownership
         private readonly T value;
         private OwnershipCell cell;
 
+        /// <summary>Creates an owner over a value and its shared ownership cell.</summary>
+        /// <param name="cell">The state that tracks borrows and moves.</param>
+        /// <param name="value">The owned value.</param>
+        /// <param name="release">The action that releases the value.</param>
+        /// <param name="isAdopted">Whether the value was adopted from elsewhere.</param>
         private Owner(OwnershipCell cell, T value, Action<T> release, bool isAdopted)
         {
             this.cell = cell;
@@ -138,6 +143,8 @@ namespace AnointedAutomation.Ownership
             return new Owner<T>(successor, value, release, IsAdopted);
         }
 
+        /// <summary>Throws when the ownership contract refused an operation.</summary>
+        /// <param name="result">The outcome to check.</param>
         private static void ThrowIfNotSuccess(OwnershipResult result)
         {
             if (result != OwnershipResult.Success)

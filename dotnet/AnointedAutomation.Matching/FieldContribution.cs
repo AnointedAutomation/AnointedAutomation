@@ -57,6 +57,8 @@ namespace AnointedAutomation.Matching
         /// </summary>
         public double? WeightedContribution { get; }
 
+        /// <summary>Rejects a weighted contribution that is negative or not finite.</summary>
+        /// <param name="weightedContribution">The value to check.</param>
         private static void ValidateContribution(double weightedContribution)
         {
             if (!double.IsFinite(weightedContribution) || weightedContribution < 0.0)
@@ -68,6 +70,8 @@ namespace AnointedAutomation.Matching
             }
         }
 
+        /// <summary>Rejects a null field name.</summary>
+        /// <param name="fieldName">The field name to check.</param>
         private static void ValidateFieldName(string fieldName)
         {
             if (object.ReferenceEquals(fieldName, null))
@@ -81,6 +85,10 @@ namespace AnointedAutomation.Matching
             }
         }
 
+        /// <summary>Rejects a present field that lacks a similarity or a weighted contribution.</summary>
+        /// <param name="fieldName">The field name used in the error.</param>
+        /// <param name="similarity">The similarity to check.</param>
+        /// <param name="weightedContribution">The weighted contribution to check.</param>
         private static void ValidatePresentValues(string fieldName, double? similarity, double? weightedContribution)
         {
             if (!similarity.HasValue)
@@ -101,6 +109,8 @@ namespace AnointedAutomation.Matching
             ValidateContribution(weightedContribution.Value);
         }
 
+        /// <summary>Rejects a similarity outside the range 0 to 1.</summary>
+        /// <param name="similarity">The similarity to check.</param>
         private static void ValidateSimilarity(double similarity)
         {
             if (!double.IsFinite(similarity) || similarity < 0.0 || similarity > 1.0)
@@ -112,6 +122,11 @@ namespace AnointedAutomation.Matching
             }
         }
 
+        /// <summary>Checks that the similarity and contribution agree with whether the field is missing.</summary>
+        /// <param name="fieldName">The field name used in errors.</param>
+        /// <param name="missing">Whether the field is missing.</param>
+        /// <param name="similarity">The similarity, expected only when the field is present.</param>
+        /// <param name="weightedContribution">The weighted contribution, expected only when the field is present.</param>
         private static void ValidateValues(string fieldName, bool missing, double? similarity, double? weightedContribution)
         {
             if (missing)
@@ -129,6 +144,8 @@ namespace AnointedAutomation.Matching
             ValidatePresentValues(fieldName, similarity, weightedContribution);
         }
 
+        /// <summary>Rejects a weight that is not finite and positive.</summary>
+        /// <param name="weight">The weight to check.</param>
         private static void ValidateWeight(double weight)
         {
             if (!double.IsFinite(weight) || weight <= 0.0)

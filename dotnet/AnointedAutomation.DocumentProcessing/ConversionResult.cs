@@ -9,6 +9,10 @@ namespace AnointedAutomation.DocumentProcessing
     /// </summary>
     public sealed class ConversionResult
     {
+        /// <summary>Creates a conversion outcome; used by the factory members.</summary>
+        /// <param name="succeeded">Whether the conversion worked.</param>
+        /// <param name="value">The converted value, or null when there is none.</param>
+        /// <param name="errorMessage">Why the conversion failed, or null on success.</param>
         private ConversionResult(bool succeeded, object? value, string? errorMessage)
         {
             Succeeded = succeeded;

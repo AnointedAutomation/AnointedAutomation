@@ -80,6 +80,8 @@ namespace AnointedAutomation.OpenData.Socrata
             }
         }
 
+        /// <summary>Rejects a dataset id that is not in the four-by-four form.</summary>
+        /// <param name="datasetId">The dataset id.</param>
         internal static void ValidateDatasetId(string datasetId)
         {
             if (datasetId == null || !DatasetIdPattern.IsMatch(datasetId))
@@ -88,6 +90,8 @@ namespace AnointedAutomation.OpenData.Socrata
             }
         }
 
+        /// <summary>Rejects a domain that is not an absolute https address.</summary>
+        /// <param name="domainBase">The domain address.</param>
         internal static void ValidateDomain(Uri domainBase)
         {
             if (domainBase == null || !domainBase.IsAbsoluteUri || !string.Equals(domainBase.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
@@ -96,6 +100,8 @@ namespace AnointedAutomation.OpenData.Socrata
             }
         }
 
+        /// <summary>Rejects a page limit outside the allowed range.</summary>
+        /// <param name="limit">The limit.</param>
         internal static void ValidateLimit(int limit)
         {
             if (limit < 1 || limit > MaxLimit)

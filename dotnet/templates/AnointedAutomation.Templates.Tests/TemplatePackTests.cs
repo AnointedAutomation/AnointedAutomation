@@ -23,11 +23,14 @@ namespace AnointedAutomation.Templates.Tests
     {
         private readonly PackedTemplatesFixture _packed;
 
+        /// <summary>Creates the tests over the packed template package.</summary>
+        /// <param name="packed">The fixture holding the packed package.</param>
         public TemplatePackTests(PackedTemplatesFixture packed)
         {
             _packed = packed;
         }
 
+        /// <summary>Checks that every template folder has a template file matching its folder and project names.</summary>
         [Fact]
         public void EveryContentFolder_HasTemplateJsonMatchingItsFolderNameAndProjectName()
         {
@@ -48,6 +51,9 @@ namespace AnointedAutomation.Templates.Tests
             }
         }
 
+        /// <summary>Checks that the packed package holds a parsable template file with the expected names.</summary>
+        /// <param name="shortName">The template short name.</param>
+        /// <param name="sourceName">The project name the template replaces.</param>
         [Theory]
         [InlineData("anointed-razor", "AnointedRazorApp")]
         [InlineData("anointed-blazor", "AnointedBlazorApp")]
@@ -70,6 +76,8 @@ namespace AnointedAutomation.Templates.Tests
             }
         }
 
+        /// <summary>Checks that git does not ignore the template file.</summary>
+        /// <param name="shortName">The template short name.</param>
         [Theory]
         [InlineData("anointed-razor")]
         [InlineData("anointed-blazor")]
@@ -89,8 +97,10 @@ namespace AnointedAutomation.Templates.Tests
     {
         private string _outputDirectory = string.Empty;
 
+        /// <summary>Gets the path of the packed package.</summary>
         public string NupkgPath { get; private set; } = string.Empty;
 
+        /// <summary>Deletes the pack output folder.</summary>
         public Task DisposeAsync()
         {
             if (Directory.Exists(_outputDirectory))
@@ -100,6 +110,7 @@ namespace AnointedAutomation.Templates.Tests
             return Task.CompletedTask;
         }
 
+        /// <summary>Packs the templates project into a temporary folder.</summary>
         public async Task InitializeAsync()
         {
             _outputDirectory = Path.Combine(Path.GetTempPath(), "anointed-templates-pack-" + Guid.NewGuid().ToString("N"));
@@ -117,10 +128,13 @@ namespace AnointedAutomation.Templates.Tests
         }
     }
 
+    /// <summary>Locates the repository and the templates project from the test output folder.</summary>
     internal static class TemplateRepoPaths
     {
         private const string ProjectRelative = "dotnet/templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj";
 
+        /// <summary>Finds the repository root by walking up from the test binaries.</summary>
+        /// <returns>The repository root path.</returns>
         public static string RepositoryRoot()
         {
             DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -135,29 +149,43 @@ namespace AnointedAutomation.Templates.Tests
             return dir.FullName;
         }
 
+        /// <summary>Gets the folder of the templates project.</summary>
+        /// <returns>The folder path.</returns>
         public static string TemplatesProjectDirectory()
         {
             return Path.Combine(RepositoryRoot(), "dotnet", "templates", "AnointedAutomation.Templates");
         }
     }
 
+    /// <summary>The exit code and output of a finished process.</summary>
     internal sealed class ProcessResult
     {
+        /// <summary>Creates a process result.</summary>
+        /// <param name="exitCode">The exit code.</param>
+        /// <param name="output">The captured output.</param>
         public ProcessResult(int exitCode, string output)
         {
             ExitCode = exitCode;
             Output = output;
         }
 
+        /// <summary>Gets the exit code.</summary>
         public int ExitCode { get; }
 
+        /// <summary>Gets the captured output.</summary>
         public string Output { get; }
     }
 
+    /// <summary>Runs external processes for the tests.</summary>
     internal static class ProcessRunner
     {
         private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(5);
 
+        /// <summary>Runs a program and captures its standard output and error.</summary>
+        /// <param name="fileName">The program to run.</param>
+        /// <param name="arguments">The arguments.</param>
+        /// <param name="workingDirectory">The folder to run it in.</param>
+        /// <returns>The exit code and output.</returns>
         public static async Task<ProcessResult> RunAsync(string fileName, IEnumerable<string> arguments, string workingDirectory)
         {
             ProcessStartInfo startInfo = new ProcessStartInfo(fileName)
@@ -198,6 +226,10 @@ namespace AnointedAutomation.Templates.Tests
             }
         }
 
+        /// <summary>Appends everything a stream produces to a buffer.</summary>
+        /// <param name="reader">The stream to read.</param>
+        /// <param name="buffer">The buffer to fill, locked while appending.</param>
+        /// <param name="token">Cancels the read.</param>
         private static async Task DrainAsync(StreamReader reader, StringBuilder buffer, CancellationToken token)
         {
             char[] chunk = new char[4096];
@@ -211,6 +243,9 @@ namespace AnointedAutomation.Templates.Tests
             }
         }
 
+        /// <summary>Takes a locked copy of a buffer.</summary>
+        /// <param name="buffer">The buffer.</param>
+        /// <returns>The text so far.</returns>
         private static string Snapshot(StringBuilder buffer)
         {
             lock (buffer)
@@ -219,6 +254,9 @@ namespace AnointedAutomation.Templates.Tests
             }
         }
 
+        /// <summary>Kills a process tree that has not exited and describes what happened.</summary>
+        /// <param name="process">The process to stop.</param>
+        /// <returns>A message saying how the process ended.</returns>
         private static async Task<string> StopAsync(Process process)
         {
             if (process.HasExited)

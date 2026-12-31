@@ -7,6 +7,7 @@ using Xunit;
 
 namespace AnointedAutomation.Notifications.Tests
 {
+    /// <summary>Keeps the usage examples in the package README working.</summary>
     public class ReadmeExampleTests
     {
         /// <summary>

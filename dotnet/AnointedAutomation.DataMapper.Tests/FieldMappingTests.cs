@@ -22,6 +22,10 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.True(JsonNodeEquals(mapping.DefaultValue, restored.DefaultValue));
         }
 
+        /// <summary>Compares two JSON nodes for deep equality, treating two nulls as equal.</summary>
+        /// <param name="a">The first node.</param>
+        /// <param name="b">The second node.</param>
+        /// <returns>True when the nodes are equal.</returns>
         private static bool JsonNodeEquals(System.Text.Json.Nodes.JsonNode? a, System.Text.Json.Nodes.JsonNode? b)
         {
             if (a == null || b == null) { return a == b; }

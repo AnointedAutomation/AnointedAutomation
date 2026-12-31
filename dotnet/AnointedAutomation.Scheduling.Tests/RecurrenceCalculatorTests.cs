@@ -9,6 +9,7 @@ using Xunit;
 
 namespace AnointedAutomation.Scheduling.Tests
 {
+    /// <summary>Tests for calculating the occurrences of recurrence rules.</summary>
     public class RecurrenceCalculatorTests
     {
 
@@ -222,6 +223,8 @@ namespace AnointedAutomation.Scheduling.Tests
             Assert.Equal(new DateTimeOffset(2028, 1, 31, 15, 0, 0, TimeSpan.Zero), occurrences[0]);
             Assert.Equal(new DateTimeOffset(2028, 2, 29, 15, 0, 0, TimeSpan.Zero), occurrences[1]);
         }
+        /// <summary>Asserts that the occurrences are the first three month ends of 2027 at the expected UTC times.</summary>
+        /// <param name="occurrences">The occurrences to check.</param>
         private static void AssertMonthEnds(IReadOnlyList<DateTimeOffset> occurrences)
         {
             Assert.Equal(3, occurrences.Count);

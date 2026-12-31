@@ -150,11 +150,20 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Equal("Receipt R-000001", renderer.Title);
         }
 
+        /// <summary>Builds a test address.</summary>
+        /// <returns>The address.</returns>
         private static PostalAddress Address()
         {
             return new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
         }
 
+        /// <summary>Builds a receipt for one gift.</summary>
+        /// <param name="donorName">The donor display name.</param>
+        /// <param name="amountMinor">The amount in minor units, or null.</param>
+        /// <param name="benefits">The goods or services given in return.</param>
+        /// <param name="description">The non-cash description, or null.</param>
+        /// <param name="category">The non-cash category.</param>
+        /// <returns>The receipt.</returns>
         private static Receipt Build(string donorName, long? amountMinor, IReadOnlyList<GiftBenefit> benefits, string? description, NonCashCategory category)
         {
             Organization organization = new Organization("Example Charity", "12-3456789", Address(), false, "Example Signer", "Treasurer");
@@ -174,6 +183,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 null);
             return ReceiptBuilder.Build(organization, donor, gift, options);
         }
+        /// <summary>Creates the default English HTML template.</summary>
+        /// <returns>The template.</returns>
         private static HtmlReceiptTemplate Template()
         {
             return new HtmlReceiptTemplate(TemplateSections.Default, "en");
@@ -182,10 +193,16 @@ namespace AnointedAutomation.DonationReceipts.Tests
         /// <summary>A renderer that keeps the HTML it was given and returns it as UTF-8, standing in for a PDF library.</summary>
         private sealed class FakeRenderer : IReceiptRenderer
         {
+            /// <summary>Gets the HTML the renderer received.</summary>
             public string RenderedHtml { get; private set; } = string.Empty;
 
+            /// <summary>Gets the document title the renderer received.</summary>
             public string Title { get; private set; } = string.Empty;
 
+            /// <summary>Records the HTML and title and returns the HTML as bytes.</summary>
+            /// <param name="html">The HTML to render.</param>
+            /// <param name="options">The render options.</param>
+            /// <returns>The HTML as UTF-8 bytes.</returns>
             public byte[] Render(string html, RenderOptions options)
             {
                 RenderedHtml = html;

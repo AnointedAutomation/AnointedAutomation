@@ -6,6 +6,7 @@ using Xunit;
 
 namespace AnointedAutomation.Units.Tests
 {
+    /// <summary>Tests for quantity arithmetic and unit conversion.</summary>
     public class QuantityTests
     {
         /// <summary>
@@ -203,6 +204,9 @@ namespace AnointedAutomation.Units.Tests
             Assert.Equal(6.0, difference.Value);
         }
 
+        /// <summary>Asserts that two values agree within a relative tolerance of one part in a trillion.</summary>
+        /// <param name="expected">The expected value.</param>
+        /// <param name="actual">The actual value.</param>
         private static void AssertRelative(double expected, double actual)
         {
             double tolerance = 1e-12 * Math.Max(Math.Abs(expected), Math.Abs(actual));

@@ -7,6 +7,7 @@ namespace AnointedAutomation.Ownership
     /// carried by <see cref="OwnershipViolationException"/> on the hosted path.
     /// </summary>
 #pragma warning disable S1939 // The ownership contract fixes the underlying type as int.
+    /// <summary>The outcome of an operation on owned or borrowed state.</summary>
     public enum OwnershipResult : int
 #pragma warning restore S1939
     {

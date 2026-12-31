@@ -244,6 +244,8 @@ namespace AnointedAutomation.Ownership.Tests
             Assert.Equal(OwnershipResult.Released, error.Result);
         }
 
+        /// <summary>Asserts that reading the value of an owner reports that it has moved.</summary>
+        /// <param name="owner">The owner that should have been moved from.</param>
         private static void OwnedValueThrowsMoved(Owner<object> owner)
         {
             OwnershipViolationException error = Assert.Throws<OwnershipViolationException>(() => owner.Value);

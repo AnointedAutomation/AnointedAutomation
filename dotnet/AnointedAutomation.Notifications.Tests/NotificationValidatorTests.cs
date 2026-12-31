@@ -7,6 +7,7 @@ using Xunit;
 
 namespace AnointedAutomation.Notifications.Tests
 {
+    /// <summary>Tests for the notification validator.</summary>
     public class NotificationValidatorTests
     {
         /// <summary>
