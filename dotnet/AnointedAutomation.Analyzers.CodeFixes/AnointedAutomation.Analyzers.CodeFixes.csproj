@@ -26,6 +26,15 @@
     <Compile Include="../AnointedAutomation.Analyzers/MemberOrder.cs" Link="MemberOrder.cs" />
     <!-- AA0001's fix renders the inferred type with the same helper the analyzer uses to describe it. -->
     <Compile Include="..\AnointedAutomation.Analyzers\TypeNames.cs" Link="TypeNames.cs" />
+    <!-- AA0008 and AA0010's fix finds and writes doc comments with the analyzer project's own inspector and skeleton. -->
+    <Compile Include="..\AnointedAutomation.Analyzers\DocComment.cs" Link="DocComment.cs" />
+    <Compile Include="..\AnointedAutomation.Analyzers\DocCommentElement.cs" Link="DocCommentElement.cs" />
+    <Compile Include="..\AnointedAutomation.Analyzers\DocCommentFinding.cs" Link="DocCommentFinding.cs" />
+    <Compile Include="..\AnointedAutomation.Analyzers\DocCommentFindingKind.cs" Link="DocCommentFindingKind.cs" />
+    <Compile Include="..\AnointedAutomation.Analyzers\DocCommentInspector.cs" Link="DocCommentInspector.cs" />
+    <Compile Include="..\AnointedAutomation.Analyzers\DocCommentSkeleton.cs" Link="DocCommentSkeleton.cs" />
+    <Compile Include="..\AnointedAutomation.Analyzers\InheritedDocSource.cs" Link="InheritedDocSource.cs" />
+    <Compile Include="..\AnointedAutomation.Analyzers\PartialSymbols.cs" Link="PartialSymbols.cs" />
   </ItemGroup>
 
   <ItemGroup>
