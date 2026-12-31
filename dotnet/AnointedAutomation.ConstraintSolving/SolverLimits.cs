@@ -4,26 +4,29 @@ using System;
 
 namespace AnointedAutomation.ConstraintSolving;
 
+/// <summary>
+/// The resource limits for a solve.
+/// </summary>
 public sealed class SolverLimits
 {
     /// <summary>
-    /// Maximum number of search nodes. Must be >= 1.
+    /// Creates a new set of solver limits.
     /// </summary>
-    public long MaxNodes { get; }
-
-    /// <summary>
-    /// Maximum duration for the search, or null if no time limit.
-    /// </summary>
-    public TimeSpan? MaxDuration { get; }
-
-    /// <summary>
-    /// Creates a new SolverLimits instance.
-    /// </summary>
-    /// <param name="maxNodes">Maximum number of search nodes. Must be >= 1.</param>
-    /// <param name="maxDuration">Maximum duration for the search, or null if no time limit.</param>
+    /// <param name="maxNodes">The maximum number of search nodes.</param>
+    /// <param name="maxDuration">The maximum duration, or null for no time limit.</param>
     public SolverLimits(long maxNodes, TimeSpan? maxDuration)
     {
         MaxNodes = maxNodes;
         MaxDuration = maxDuration;
     }
+
+    /// <summary>
+    /// The maximum duration, or null for no time limit.
+    /// </summary>
+    public TimeSpan? MaxDuration { get; }
+
+    /// <summary>
+    /// The maximum number of search nodes.
+    /// </summary>
+    public long MaxNodes { get; }
 }

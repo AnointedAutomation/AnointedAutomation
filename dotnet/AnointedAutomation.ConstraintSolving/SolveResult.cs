@@ -5,41 +5,19 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.ConstraintSolving;
 
+/// <summary>
+/// The outcome of a solve, including the best assignment and the search statistics.
+/// </summary>
 public sealed class SolveResult
 {
     /// <summary>
-    /// The status of the solve operation.
+    /// Creates a new solve result.
     /// </summary>
-    public SolveStatus Status { get; }
-
-    /// <summary>
-    /// The reason the search stopped.
-    /// </summary>
-    public SolveStopReason StopReason { get; }
-
-    /// <summary>
-    /// The variable assignments if a solution was found, null for Infeasible and Unknown.
-    /// </summary>
-    public IReadOnlyDictionary<string, long>? Assignment { get; }
-
-    /// <summary>
-    /// The objective value of the best solution found, or null if no solution.
-    /// </summary>
-    public long? ObjectiveValue { get; }
-
-    /// <summary>
-    /// The number of nodes explored during the search.
-    /// </summary>
-    public long NodesExplored { get; }
-
-    /// <summary>
-    /// Creates a new SolveResult instance.
-    /// </summary>
-    /// <param name="status">The status of the solve operation.</param>
+    /// <param name="status">The status of the solve.</param>
     /// <param name="stopReason">The reason the search stopped.</param>
-    /// <param name="assignment">The variable assignments if a solution was found, null for Infeasible and Unknown.</param>
-    /// <param name="objectiveValue">The objective value of the best solution found, or null if no solution.</param>
-    /// <param name="nodesExplored">The number of nodes explored during the search.</param>
+    /// <param name="assignment">The best assignment, or null for Infeasible and Unknown.</param>
+    /// <param name="objectiveValue">The objective value of the best assignment, or null when there is no assignment.</param>
+    /// <param name="nodesExplored">The number of nodes explored.</param>
     public SolveResult(SolveStatus status, SolveStopReason stopReason, IReadOnlyDictionary<string, long>? assignment, long? objectiveValue, long nodesExplored)
     {
         Status = status;
@@ -48,4 +26,29 @@ public sealed class SolveResult
         ObjectiveValue = objectiveValue;
         NodesExplored = nodesExplored;
     }
+
+    /// <summary>
+    /// The best assignment, or null for Infeasible and Unknown.
+    /// </summary>
+    public IReadOnlyDictionary<string, long>? Assignment { get; }
+
+    /// <summary>
+    /// The number of nodes explored.
+    /// </summary>
+    public long NodesExplored { get; }
+
+    /// <summary>
+    /// The objective value of the best assignment, or null when there is no assignment.
+    /// </summary>
+    public long? ObjectiveValue { get; }
+
+    /// <summary>
+    /// The status of the solve.
+    /// </summary>
+    public SolveStatus Status { get; }
+
+    /// <summary>
+    /// The reason the search stopped.
+    /// </summary>
+    public SolveStopReason StopReason { get; }
 }
