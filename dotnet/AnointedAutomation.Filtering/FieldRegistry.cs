@@ -95,6 +95,11 @@ namespace AnointedAutomation.Filtering
                 return true;
             }
 
+            if (type == typeof(DateTime) || type == typeof(DateTimeOffset))
+            {
+                return true;
+            }
+
             if (type == typeof(Guid))
             {
                 return true;
@@ -103,12 +108,6 @@ namespace AnointedAutomation.Filtering
             if (type.IsEnum)
             {
                 return true;
-            }
-
-            Type? underlying = Nullable.GetUnderlyingType(type);
-            if (underlying != null)
-            {
-                return IsSupportedType(underlying);
             }
 
             return false;
