@@ -54,6 +54,7 @@ Apply also accepts a bounded `RecipeGrant` (approver, expiry, remaining runs and
 | `contact-dedupe` | Deduplicate contacts by normalized email and phone, keeping the lowest contact id | `contacts.csv` | `unique.csv`, `duplicates.csv`, `quarantine.csv` |
 | `invoice-payment-reconciliation` | Match payments to invoices within an inclusive tolerance and balance totals per currency | `invoices.csv`, `payments.csv` | `matched.csv`, `unmatchedInvoices.csv`, `unmatchedPayments.csv`, `totals.csv` |
 | `monthly-sales-inventory-rollup` | Roll up valid sales by SKU and currency and compare stock against the reorder level | `sales.csv`, `inventory.csv` | `salesBySku.csv`, `currencyTotals.csv`, `inventory.csv`, `quarantine.csv` |
+| `subscription-migration` | Move subscribers between subscription systems preserving next billing dates and product mapping | `subscriptions.csv`, `subscription-catalog.csv` | `migrated.csv`, `unmappable.csv`, `beforeAfter.csv` |
 
 Each recipe has an editable spec in `fixtures/etl-recipes/recipes/`, synthetic inputs in `fixtures/etl-recipes/inputs/` and expected outputs in `fixtures/etl-recipes/expected/`. `AnointedAutomation.ETL.Recipes.Tests` runs every recipe against those fixtures and checks the counts, key rows, currency totals, error contracts and repeat-run determinism.
 

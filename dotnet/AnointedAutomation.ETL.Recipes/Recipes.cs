@@ -167,7 +167,8 @@ namespace AnointedAutomation.ETL.Recipes
                 "contact-dedupe" => new ContactDedupeRecipe(spec),
                 "invoice-payment-reconciliation" => new InvoicePaymentReconciliationRecipe(spec),
                 "monthly-sales-inventory-rollup" => new MonthlySalesInventoryRollupRecipe(spec),
-                _ => throw new RecipeInputException("The recipe '" + id + "' is not implemented. Known recipes: supplier-price-cleanup, contact-dedupe, invoice-payment-reconciliation, monthly-sales-inventory-rollup.")
+                "subscription-migration" => new SubscriptionMigrationRecipe(spec),
+                _ => throw new RecipeInputException("The recipe '" + id + "' is not implemented. Known recipes: supplier-price-cleanup, contact-dedupe, invoice-payment-reconciliation, monthly-sales-inventory-rollup, subscription-migration.")
             };
         }
     }

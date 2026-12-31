@@ -10,7 +10,7 @@
     <Title>AnointedAutomation.ETL.Recipes</Title>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
-    <Description>Reusable, versioned business recipe templates for AnointedAutomation.ETL: editable supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly rollup recipes with read-only preview, exact approval, dry-run, bounded apply, manifest verification, correction/replay and safe incremental runs over synthetic local files.</Description>
+    <Description>Reusable, versioned business recipe templates for AnointedAutomation.ETL: editable supplier cleanup, contact dedupe, invoice/payment reconciliation, monthly rollup and subscription migration recipes with read-only preview, exact approval, dry-run, bounded apply, manifest verification, correction/replay and safe incremental runs over synthetic local files.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
     <Version>1.0.0</Version>
     <PackageTags>etl;recipe;reconciliation;data-quality;reporting;template;approval;manifest</PackageTags>
