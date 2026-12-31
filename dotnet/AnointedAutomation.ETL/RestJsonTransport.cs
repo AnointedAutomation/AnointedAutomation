@@ -215,14 +215,6 @@ namespace AnointedAutomation.ETL
     public static class RestJsonEgressGuard
     {
         private const string HostPrefix = "The host '";
-        private static readonly HashSet<string> LocalNames = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "localhost", "localhost.localdomain", "metadata", "ip6-localhost", "ip6-loopback"
-        };
-        private static readonly string[] LocalSuffixes =
-        {
-            ".localhost", ".local", ".localdomain", ".internal", ".home.arpa", ".lan"
-        };
         private static readonly IPNetwork[] BlockedV4 =
         {
             IPNetwork.Parse("0.0.0.0/8"),
@@ -250,6 +242,14 @@ namespace AnointedAutomation.ETL
             IPNetwork.Parse("fc00::/7"),
             IPNetwork.Parse("fe80::/9"),
             IPNetwork.Parse("ff00::/8"),
+        };
+        private static readonly HashSet<string> LocalNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "localhost", "localhost.localdomain", "metadata", "ip6-localhost", "ip6-loopback"
+        };
+        private static readonly string[] LocalSuffixes =
+        {
+            ".localhost", ".local", ".localdomain", ".internal", ".home.arpa", ".lan"
         };
         private static readonly IPNetwork Nat64 = IPNetwork.Parse("64:ff9b::/96");
         private static readonly IPNetwork SixToFour = IPNetwork.Parse("2002::/16");

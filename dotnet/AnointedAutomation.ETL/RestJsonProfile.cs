@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL
 {
@@ -131,10 +132,10 @@ namespace AnointedAutomation.ETL
     /// </summary>
     public sealed class RestJsonProfile
     {
+        private const string PageSizeName = "PageSize";
+        private const string PageSizeParameterName = "PageSizeParameter";
         /// <summary>The only supported profile contract version.</summary>
         public const string SupportedProfileVersion = "1.0";
-        private const string PageSizeParameterName = "PageSizeParameter";
-        private const string PageSizeName = "PageSize";
 
         /// <summary>Creates a validated profile from a spec.</summary>
         /// <param name="spec">The profile spec.</param>
@@ -311,6 +312,7 @@ namespace AnointedAutomation.ETL
             }
             catch (JsonException ex)
             {
+                LogMessage.Warning("REST/JSON profile JSON is not valid.", ex);
                 throw new ArgumentException("The profile JSON is not valid.", nameof(json), ex);
             }
 

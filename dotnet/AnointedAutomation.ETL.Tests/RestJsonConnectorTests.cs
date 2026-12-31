@@ -84,7 +84,7 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal("rest-json:" + profile.ComputeHash(), await adapter.GetFingerprintAsync(CancellationToken.None));
             Assert.Equal("contacts", (await adapter.DiscoverSchemaAsync(CancellationToken.None)).Name);
 
-            string? authHeader = handler.Requests[0].Headers.Authorization.ToString();
+            string? authHeader = handler.Requests[0].Headers.Authorization!.ToString();
             Assert.Equal("Bearer s3cr3t-token", authHeader);
         }
 
@@ -103,7 +103,7 @@ namespace AnointedAutomation.ETL.Tests
                     return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
                 }
 
-                Assert.Equal("Bearer fresh-token", request.Headers.Authorization.ToString());
+                Assert.Equal("Bearer fresh-token", request.Headers.Authorization!.ToString());
                 return Task.FromResult(JsonResponse("{\"data\":{\"items\":[{\"id\":\"1\"}]},\"next_cursor\":null}"));
             });
             RestJsonSourceAdapter adapter = new RestJsonSourceAdapter(profile, CreateLimits(), CreateTransport(), new HttpClient(handler), credentials);
@@ -146,7 +146,7 @@ namespace AnointedAutomation.ETL.Tests
             RestJsonProfile profile = CreateProfile(RestJsonPagingKind.Cursor, null);
             FakeHandler handler = new FakeHandler((request, ct) =>
             {
-                return Task.FromResult(JsonResponse("{\"data\":{\"items\":[{\"id\":\"" + handlerId(request) + "\",\"name\":\"N\"}],\"next_cursor\":\"same\"}"));
+                return Task.FromResult(JsonResponse("{\"data\":{\"items\":[{\"id\":\"" + HandlerId(request) + "\",\"name\":\"N\"}],\"next_cursor\":\"same\"}"));
             });
             RestJsonSourceAdapter adapter = new RestJsonSourceAdapter(profile, CreateLimits(), CreateTransport(), new HttpClient(handler), new StubCredentialProvider("token"));
 
@@ -421,14 +421,14 @@ namespace AnointedAutomation.ETL.Tests
 
             JsonObject? found = await target.FindByKeyAsync("1", CancellationToken.None);
             Assert.NotNull(found);
-            Assert.Equal("Alice", found!["name"]!.GetValue<string>());
+            Assert.Equal("Alice", found["name"]!.GetValue<string>());
             Assert.Null(await target.FindByKeyAsync("999", CancellationToken.None));
 
             WriteReceipt second = await target.WriteAsync("1", row, ApplyMode.Upsert, CancellationToken.None);
             Assert.Equal(WriteStatus.Applied, second.Status);
-            string secondKey = handler.Requests.Last().Headers.GetValues("Idempotency-Key").First();
+            string secondKey = handler.Requests[handler.Requests.Count - 1].Headers.GetValues("Idempotency-Key").First();
             Assert.Equal(firstKey, secondKey);
-            Assert.Equal(1, server.Records.Count);
+            Assert.Single(server.Records);
 
             JsonObject unapproved = new JsonObject { ["id"] = "1", ["secret"] = "x" };
             WriteReceipt rejected = await target.WriteAsync("1", unapproved, ApplyMode.Upsert, CancellationToken.None);
@@ -465,33 +465,52 @@ namespace AnointedAutomation.ETL.Tests
 
             WriteReceipt receipt = await target.WriteAsync("1", new JsonObject { ["id"] = "1", ["name"] = "Alice" }, ApplyMode.Insert, CancellationToken.None);
             Assert.Equal(WriteStatus.UnknownOutcome, receipt.Status);
-            Assert.Equal(1, handler.Requests.Count);
+            Assert.Single(handler.Requests);
             Assert.Single(server.Records);
 
             JsonObject? found = await target.FindByKeyAsync("1", CancellationToken.None);
             Assert.NotNull(found);
-            Assert.Equal("Alice", found!["name"]!.GetValue<string>());
+            Assert.Equal("Alice", found["name"]!.GetValue<string>());
         }
 
         /// <summary>Proves a lost response after commit is reconciled by the engine readback and never retried.</summary>
         [Fact]
         public async Task Engine_WithRestTarget_ReconcilesLostResponse()
         {
-            RestJsonProfile profile = CreateWriteProfile(RestJsonWriteMethod.Put, RestJsonWriteMethod.Put);
-            SyntheticTargetServer server = new SyntheticTargetServer { DropResponseAfterCommit = true };
-            FakeHandler handler = new FakeHandler(server.HandleAsync);
-            RestJsonTargetAdapter target = new RestJsonTargetAdapter(profile, new RestJsonWriteApproval(profile.ComputeHash(), DateTimeOffset.UtcNow), CreateLimits(), CreateTransport(), new HttpClient(handler), new StubCredentialProvider("s3cr3t-token"));
-            List<SourceRecord> rows = new List<SourceRecord> { new SourceRecord("1", new JsonObject { ["id"] = "1", ["name"] = "Alice" }) };
-            RestSourceFixture source = new RestSourceFixture(rows);
+            var scenario = CreateLostResponseTarget();
+            RestJsonTargetAdapter target = scenario.Target;
+            SyntheticTargetServer server = scenario.Server;
+            FakeHandler handler = scenario.Handler;
+            RestSourceFixture source = CreateLostResponseSource();
             MigrationPlan plan = CreatePlan();
 
-            RunSummary summary = await new MigrationEngine(new InMemoryCheckpointStore()).RunAsync(plan, source, target, new MigrationRunOptions(false, false, "fp:1", plan.ComputePlanHash()), CancellationToken.None);
+            RunSummary summary = await RunLostResponseMigration(plan, source, target);
 
             Assert.Equal(1, summary.Written);
             Assert.Equal(0, summary.Unresolved);
             Assert.Equal("reconciled-after-unknown", summary.Rows[0].ReasonCode);
             Assert.Single(server.Records);
             Assert.Equal(1, handler.Requests.Count(r => string.Equals(r.Method.Method, "PUT", StringComparison.Ordinal)));
+        }
+
+        private static (RestJsonTargetAdapter Target, SyntheticTargetServer Server, FakeHandler Handler) CreateLostResponseTarget()
+        {
+            RestJsonProfile profile = CreateWriteProfile(RestJsonWriteMethod.Put, RestJsonWriteMethod.Put);
+            SyntheticTargetServer server = new SyntheticTargetServer { DropResponseAfterCommit = true };
+            FakeHandler handler = new FakeHandler(server.HandleAsync);
+            RestJsonTargetAdapter target = new RestJsonTargetAdapter(profile, new RestJsonWriteApproval(profile.ComputeHash(), DateTimeOffset.UtcNow), CreateLimits(), CreateTransport(), new HttpClient(handler), new StubCredentialProvider("s3cr3t-token"));
+            return (target, server, handler);
+        }
+
+        private static RestSourceFixture CreateLostResponseSource()
+        {
+            List<SourceRecord> rows = new List<SourceRecord> { new SourceRecord("1", new JsonObject { ["id"] = "1", ["name"] = "Alice" }) };
+            return new RestSourceFixture(rows);
+        }
+
+        private static Task<RunSummary> RunLostResponseMigration(MigrationPlan plan, RestSourceFixture source, RestJsonTargetAdapter target)
+        {
+            return new MigrationEngine(new InMemoryCheckpointStore()).RunAsync(plan, source, target, new MigrationRunOptions(false, false, "fp:1", plan.ComputePlanHash()), CancellationToken.None);
         }
 
         /// <summary>Proves a 503 on a POST write is treated as unknown, never retried, and carries no secret in the message.</summary>
@@ -605,7 +624,7 @@ namespace AnointedAutomation.ETL.Tests
             return spec;
         }
 
-        private static RestJsonProfile WriteSpec(RestJsonWriteMethod upsertMethod, RestJsonWriteMethod insertMethod)
+        private static RestJsonProfileSpec WriteSpec(RestJsonWriteMethod upsertMethod, RestJsonWriteMethod insertMethod)
         {
             RestJsonProfileSpec spec = BaseSpec(RestJsonPagingKind.None);
             spec.Write = new RestJsonWriteSpec
@@ -647,7 +666,7 @@ namespace AnointedAutomation.ETL.Tests
             });
         }
 
-        private static string handlerId(HttpRequestMessage request)
+        private static string HandlerId(HttpRequestMessage request)
         {
             return request.RequestUri!.Query.Contains("cursor=", StringComparison.Ordinal) ? "2" : "1";
         }
@@ -742,7 +761,7 @@ namespace AnointedAutomation.ETL.Tests
 
             public async Task<HttpResponseMessage> HandleAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
-                string key = request.RequestUri!.Segments.Last().Trim('/');
+                string key = request.RequestUri!.Segments[request.RequestUri.Segments.Length - 1].Trim('/');
                 if (string.Equals(request.Method.Method, "GET", StringComparison.Ordinal))
                 {
                     if (!Records.TryGetValue(key, out JsonObject? existing))

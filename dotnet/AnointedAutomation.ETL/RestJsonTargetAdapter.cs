@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL
 {
@@ -21,12 +22,12 @@ namespace AnointedAutomation.ETL
     /// </summary>
     public sealed class RestJsonTargetAdapter : ITargetAdapter
     {
-        private readonly RestJsonProfile profile;
-        private readonly RestJsonLimits limits;
-        private readonly RestJsonTransportOptions transport;
-        private readonly HttpClient httpClient;
-        private readonly ICredentialProvider credentialProvider;
         private readonly HashSet<string> allowedFields;
+        private readonly ICredentialProvider credentialProvider;
+        private readonly HttpClient httpClient;
+        private readonly RestJsonLimits limits;
+        private readonly RestJsonProfile profile;
+        private readonly RestJsonTransportOptions transport;
         private RestJsonWriteStats stats;
 
         /// <summary>Creates an approved REST/JSON target adapter.</summary>
@@ -112,14 +113,19 @@ namespace AnointedAutomation.ETL
             RestJsonRequestExecutor executor = new RestJsonRequestExecutor(profile, limits, transport, httpClient, credentialProvider);
             string path = write.FindPathTemplate.Replace("{id}", Uri.EscapeDataString(targetKey), StringComparison.Ordinal);
             Uri uri = executor.BuildApprovedUri(path, Array.Empty<KeyValuePair<string, string>>());
-            RestJsonResponse response = await executor.SendReadAsync(HttpMethod.Get, uri, limits.MaxResponseBytes, cancellationToken).ConfigureAwait(false);
+            RestJsonResponse? response = await TryReadFindAsync(executor, uri, cancellationToken).ConfigureAwait(false);
+            if (response == null)
+            {
+                return null;
+            }
+
             UpdateStats(executor);
             if (response.StatusCode == 404)
             {
                 return null;
             }
 
-            JsonNode root = RestJsonJson.Parse(response.Body, "find");
+            JsonNode root = RestJsonJson.Parse(response.Body);
             JsonNode? node = RestJsonRequestExecutor.Navigate(root, profile.RecordPath);
             if (node is JsonObject obj)
             {
@@ -192,6 +198,7 @@ namespace AnointedAutomation.ETL
             }
             catch (RestJsonException ex)
             {
+                LogMessage.Warning("REST/JSON write request failed for target '" + profile.Name + "'.", ex);
                 UpdateStats(executor);
                 if (string.Equals(ex.Code, "request-timeout", StringComparison.Ordinal) || string.Equals(ex.Code, "transport-failure", StringComparison.Ordinal))
                 {
@@ -202,7 +209,11 @@ namespace AnointedAutomation.ETL
             }
 
             UpdateStats(executor);
-            int status = response.StatusCode;
+            return EvaluateWriteStatus(response.StatusCode);
+        }
+
+        private static WriteReceipt EvaluateWriteStatus(int status)
+        {
             if (status >= 200 && status < 300)
             {
                 return new WriteReceipt(WriteStatus.Applied, "HTTP " + status.ToString(CultureInfo.InvariantCulture) + " applied.");
@@ -260,6 +271,24 @@ namespace AnointedAutomation.ETL
         {
             string material = profile.ComputeHash() + ":" + targetKey;
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(material)));
+        }
+
+        private async Task<RestJsonResponse?> TryReadFindAsync(RestJsonRequestExecutor executor, Uri uri, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await executor.SendReadAsync(HttpMethod.Get, uri, limits.MaxResponseBytes, cancellationToken).ConfigureAwait(false);
+            }
+            catch (RestJsonException ex)
+            {
+                UpdateStats(executor);
+                if (string.Equals(ex.Code, "http-404", StringComparison.Ordinal))
+                {
+                    return null;
+                }
+
+                throw;
+            }
         }
 
         private void UpdateStats(RestJsonRequestExecutor executor)
