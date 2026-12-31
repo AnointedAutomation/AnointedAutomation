@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -83,43 +84,43 @@ namespace AnointedAutomation.ETL
             return null;
         }
 
-        /// <summary>Checks whether a target key exists (for idempotency/readback).</summary>
-        public async Task<JsonObject?> FindByKeyAsync(string targetKey, CancellationToken cancellationToken)
-        {
-            if (string.IsNullOrEmpty(_range))
-            {
-                throw new InvalidOperationException("Google Sheets: range must be explicitly specified for key lookup.");
-            }
+/// <summary>Checks whether a target key exists (for idempotency/readback).</summary>
+         public async Task<JsonObject?> FindByKeyAsync(string targetKey, CancellationToken cancellationToken)
+         {
+             if (string.IsNullOrEmpty(_range))
+             {
+                 throw new InvalidOperationException("Google Sheets: range must be explicitly specified for key lookup.");
+             }
 
-            var values = await _service.Spreadsheets.Values.Get(_spreadsheetId, _range).ExecuteAsync(cancellationToken);
+             var values = await _service.Spreadsheets.Values.Get(_spreadsheetId, _range).ExecuteAsync(cancellationToken);
 
-            if (values.Values == null || values.Values.Count < 2) return null;
+             if (values.Values == null || values.Values.Count < 2)
+             {
+                 return null;
+             }
 
-            // Search for the target key in the first column (skip header row)
-            for (int row = 1; row < values.Values.Count; row++)
-            {
-                if (row < values.Values.Count && 0 < values.Values[row].Count)
-                {
-                    var keyValue = values.Values[row][0]?.ToString();
-                    if (keyValue != null && string.Equals(keyValue, targetKey, StringComparison.Ordinal))
-                    {
-                        // Return the existing record
-                        var data = new JsonObject();
-                        for (int i = 0; i < values.Values[row].Count; i++)
-                        {
-                            if (values.Values[row][i] == null)
-                            {
-                                throw new InvalidOperationException("Google Sheets cell value cannot be null; explicit handling required for missing values.");
-                            }
-                            data[i] = values.Values[row][i].ToString();
-                        }
-                        return data;
-                    }
-                }
-            }
+             // Search for the target key in the first column (skip header row)
+             for (int row = 1; row < values.Values.Count; row++)
+             {
+                 var keyCell = values.Values[row][0];
+                 if (keyCell != null && keyCell is string key && string.Equals(key, targetKey, StringComparison.Ordinal))
+                 {
+                     var data = new JsonObject();
+                     for (int col = 0; col < values.Values[row].Count; col++)
+                     {
+                         var cell = values.Values[row][col];
+                         if (cell == null)
+                         {
+                             throw new InvalidOperationException("Google Sheets cell value cannot be null; explicit handling required for missing values.");
+                         }
+                         data[col] = cell.ToString();
+                     }
+                     return data;
+                 }
+             }
 
-            return null;
-        }
+             return null;
+         }
 
         /// <summary>Writes a row by target key using explicit mode.</summary>
         public async Task<WriteReceipt> WriteAsync(string targetKey, JsonObject row, ApplyMode mode, CancellationToken cancellationToken)
@@ -132,50 +133,31 @@ namespace AnointedAutomation.ETL
             // Read existing values
             var existing = await _service.Spreadsheets.Values.Get(_spreadsheetId, _range).ExecuteAsync(cancellationToken);
 
-            // Find the row to write to based on targetKey
-            int rowIndex = -1;
-            for (int i = 1; i < existing.Values.Count; i++)
-            {
-                if (i < existing.Values.Count && 0 < existing.Values[i].Count)
-                {
-                    var keyCell = existing.Values[i][0];
-                    if (keyCell != null && existing.Values[i][0].ToString() == targetKey)
-                    {
-                        rowIndex = i;
-                        break;
-                    }
-                }
-            }
+// Find the row to write to based on targetKey
+             int rowIndex = -1;
+             for (int i = 1; i < existing.Values.Count; i++)
+             {
+                 var keyCell = existing.Values[i][0];
+                 if (keyCell != null && keyCell is string key && string.Equals(key, targetKey, StringComparison.Ordinal))
+                 {
+                     rowIndex = i;
+                     break;
+                 }
+             }
 
-            // Build the row data from the JsonObject
-            var cellValues = new List<string>();
-            foreach (var kvp in row)
-            {
-                if (kvp.Value == null)
-                {
-                    throw new InvalidOperationException("Target row value cannot be null; explicit handling required for missing values.");
-                }
-                cellValues.Add(kvp.Value.ToString());
-            }
-
-            if (rowIndex >= 0)
-            {
-                // Update existing row
-                existing.Values[rowIndex] = cellValues;
-            }
-            else
-            {
-                // Append new row
-                existing.Values.Add(cellValues);
-            }
+             // Build the row data from the JsonObject
+             var cellValues = row.Select(kvp => 
+                 kvp.Value == null 
+                     ? throw new InvalidOperationException("Target row value cannot be null; explicit handling required for missing values.") 
+                     : kvp.Value.ToString()).ToList();
 
             // Write back to Google Sheets
             var valueRange = new ValueRange
             {
-                Values = new List<List<object>> { cellValues.Cast<object>().ToList() }
+                Values = new List<List<object>> { (IList<object>)cellValues.Cast<object>().ToList() }
             };
 
-            _service.Spreadsheets.Values.Update(valueRange, _spreadsheetId, _range).ExecuteAsync(cancellationToken);
+            await _service.Spreadsheets.Values.Update(valueRange, _spreadsheetId, _range).ExecuteAsync(cancellationToken);
 
             return new WriteReceipt(WriteStatus.Applied, $"Row {(rowIndex >= 0 ? "updated" : "added")} for key {targetKey}");
         }

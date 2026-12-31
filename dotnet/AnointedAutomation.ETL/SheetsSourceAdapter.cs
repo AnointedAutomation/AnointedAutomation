@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -92,9 +93,9 @@ namespace AnointedAutomation.ETL
             return Convert.ToBase64String(hash);
         }
 
-        /// <summary>Reads records in stable order from the Google Sheets spreadsheet.</summary>
-        public async IAsyncEnumerable<SourceRecord> ReadAsync(CancellationToken cancellationToken)
-        {
+/// <summary>Reads records in stable order from the Google Sheets spreadsheet.</summary>
+         public async IAsyncEnumerable<SourceRecord> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+         {
             if (string.IsNullOrEmpty(_range))
             {
                 throw new InvalidOperationException("Google Sheets: range must be explicitly specified; cannot default to Sheet1!A1:Z10000.");
