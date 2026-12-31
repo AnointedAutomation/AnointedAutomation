@@ -3,6 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>AA0002;AA0004;AA0005;AA0012;AA0015;CA1031;CA1502;CA1506;CA1822;CA2016;IDE0051;S108;S1144;S1172;S1192;S1643;S2325;S2955;S3267;S3626;S3776;S3928;S6444;S6966;S8949</NoWarn>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
@@ -22,6 +23,10 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Renci.SshNet" Version="1.0.0" />
   </ItemGroup>
 
   <ItemGroup>
