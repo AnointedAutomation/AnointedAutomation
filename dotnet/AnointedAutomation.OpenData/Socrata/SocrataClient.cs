@@ -102,6 +102,10 @@ namespace AnointedAutomation.OpenData.Socrata
             return GetRowsAsync(new Uri(domainBase, relative), cancellationToken);
         }
 
+        /// <summary>Sends one request within the timeout and returns the rows of the response.</summary>
+        /// <param name="uri">The request address.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>The rows.</returns>
         private async Task<IReadOnlyList<JsonElement>> GetRowsAsync(Uri uri, CancellationToken cancellationToken)
         {
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -132,6 +136,10 @@ namespace AnointedAutomation.OpenData.Socrata
             }
         }
 
+        /// <summary>Parses a response body as a JSON array of rows.</summary>
+        /// <param name="statusCode">The response status code, used in errors.</param>
+        /// <param name="body">The response body.</param>
+        /// <returns>The rows.</returns>
         private static IReadOnlyList<JsonElement> ParseRows(int statusCode, string body)
         {
             try
@@ -156,6 +164,9 @@ namespace AnointedAutomation.OpenData.Socrata
             }
         }
 
+        /// <summary>Reads the retry delay of a response.</summary>
+        /// <param name="response">The response.</param>
+        /// <returns>The delay in seconds, or null when the response gives none.</returns>
         private static int? ReadRetryAfterSeconds(HttpResponseMessage response)
         {
             if (response.Headers.RetryAfter == null || !response.Headers.RetryAfter.Delta.HasValue)
@@ -166,6 +177,10 @@ namespace AnointedAutomation.OpenData.Socrata
             return (int)response.Headers.RetryAfter.Delta.Value.TotalSeconds;
         }
 
+        /// <summary>Reads a field of a row as text.</summary>
+        /// <param name="row">The row.</param>
+        /// <param name="field">The field name.</param>
+        /// <returns>The string value, the raw JSON for other kinds, or null when absent.</returns>
         private static string? ReadString(JsonElement row, string field)
         {
             if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty(field, out JsonElement value) || value.ValueKind == JsonValueKind.Null)

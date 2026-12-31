@@ -8,6 +8,7 @@ using Xunit;
 
 namespace AnointedAutomation.Notifications.Tests
 {
+    /// <summary>Tests for choosing delivery channels from routing preferences.</summary>
     public class RouteResolverTests
     {
         /// <summary>

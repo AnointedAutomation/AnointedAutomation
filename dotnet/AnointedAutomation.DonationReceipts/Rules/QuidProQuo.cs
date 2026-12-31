@@ -96,6 +96,9 @@ namespace AnointedAutomation.DonationReceipts.Rules
             return new QuidProQuoResult(disclosureRequired, paymentMinor, benefitValueMinor, deductibleMinor, statement, findings);
         }
 
+        /// <summary>Gets the payment of a gift that can carry a quid pro quo, rejecting one without a cash amount.</summary>
+        /// <param name="gift">The gift.</param>
+        /// <returns>The payment in minor units.</returns>
         private static long RequirePayment(Gift gift)
         {
             long? payment = gift.AmountMinor;

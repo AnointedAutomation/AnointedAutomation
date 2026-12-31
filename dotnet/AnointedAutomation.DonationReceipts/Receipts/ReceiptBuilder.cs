@@ -108,12 +108,17 @@ namespace AnointedAutomation.DonationReceipts.Receipts
         }
 
         /// <summary>Orders findings by code, so the same inputs always produce the same list.</summary>
+        /// <param name="left">The first item.</param>
+        /// <param name="right">The second item.</param>
+        /// <returns>Negative, zero or positive as the first sorts before, with or after the second.</returns>
         private static int CompareFindings(ReceiptFinding left, ReceiptFinding right)
         {
             return string.Compare(left.Code, right.Code, StringComparison.Ordinal);
         }
 
         /// <summary>Formats a date as <c>yyyy-MM-dd</c> without the caller's culture.</summary>
+        /// <param name="date">The date.</param>
+        /// <returns>The date as yyyy-MM-dd.</returns>
         private static string DateText(DateOnly date)
         {
             return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

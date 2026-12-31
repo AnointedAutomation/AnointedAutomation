@@ -87,6 +87,10 @@ namespace AnointedAutomation.Units
             return new Unit(symbol, dimension, 1.0, 0.0, TemperatureKind.None);
         }
 
+        /// <summary>Adds a symbol and exponent to a unit name when the exponent is not zero.</summary>
+        /// <param name="parts">The parts collected so far.</param>
+        /// <param name="symbol">The base symbol.</param>
+        /// <param name="exponent">The exponent.</param>
         private static void Append(List<(string Symbol, sbyte Exponent)> parts, string symbol, sbyte exponent)
         {
             if (exponent != 0)
@@ -95,6 +99,10 @@ namespace AnointedAutomation.Units
             }
         }
 
+        /// <summary>Validates that an SI offset is finite.</summary>
+        /// <param name="offsetToSi">The offset.</param>
+        /// <param name="paramName">The name of the argument.</param>
+        /// <returns>The offset.</returns>
         private static double RequiredOffset(double offsetToSi, string paramName)
         {
             if (double.IsNaN(offsetToSi) || double.IsInfinity(offsetToSi))
@@ -105,6 +113,10 @@ namespace AnointedAutomation.Units
             return offsetToSi;
         }
 
+        /// <summary>Validates that an SI scale is finite and positive.</summary>
+        /// <param name="scaleToSi">The scale.</param>
+        /// <param name="paramName">The name of the argument.</param>
+        /// <returns>The scale.</returns>
         private static double RequiredScale(double scaleToSi, string paramName)
         {
             if (double.IsNaN(scaleToSi) || double.IsInfinity(scaleToSi) || scaleToSi <= 0.0)
@@ -115,6 +127,10 @@ namespace AnointedAutomation.Units
             return scaleToSi;
         }
 
+        /// <summary>Validates that a unit symbol is not blank.</summary>
+        /// <param name="symbol">The symbol.</param>
+        /// <param name="paramName">The name of the argument.</param>
+        /// <returns>The symbol.</returns>
         private static string RequiredSymbol(string symbol, string paramName)
         {
             if (string.IsNullOrWhiteSpace(symbol))

@@ -13,6 +13,13 @@ namespace AnointedAutomation.Repository.Relational;
 public static class RelationalCommand
 {
     /// <summary>Bind a single input without modifying the command text or converting its value to SQL.</summary>
+    /// <param name="command">The command to add the parameter to.</param>
+    /// <param name="name">The parameter name.</param>
+    /// <param name="type">The database type of the value.</param>
+    /// <param name="value">The value; null is sent as a database null.</param>
+    /// <param name="size">The maximum size, when given.</param>
+    /// <param name="precision">The numeric precision, when given.</param>
+    /// <param name="scale">The numeric scale, when given.</param>
     public static void AddInput(
         this DbCommand command, string name, DbType type, object? value,
         int? size = null, byte? precision = null, byte? scale = null)
@@ -53,6 +60,13 @@ public static class RelationalCommand
     }
 
     /// <summary>Read at most maxRows from the first result. The mapper must consume fields in ordinal order.</summary>
+    /// <typeparam name="T">The type each row is mapped to.</typeparam>
+    /// <param name="command">The command to execute.</param>
+    /// <param name="maxRows">The most rows to return.</param>
+    /// <param name="timeoutSeconds">The command timeout in seconds.</param>
+    /// <param name="map">Builds a value from the current row.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The mapped rows, read as they are enumerated.</returns>
     public static IAsyncEnumerable<T> StreamAsync<T>(
         this DbCommand command, int maxRows, int timeoutSeconds,
         Func<DbDataReader, T> map, CancellationToken cancellationToken = default)
@@ -64,6 +78,14 @@ public static class RelationalCommand
         return ReadRowsAsync(command, maxRows, timeoutSeconds, map, cancellationToken);
     }
 
+    /// <summary>Executes the command and yields mapped rows up to the limit.</summary>
+    /// <typeparam name="T">The type each row is mapped to.</typeparam>
+    /// <param name="command">The command to execute.</param>
+    /// <param name="maxRows">The most rows to return.</param>
+    /// <param name="timeoutSeconds">The command timeout in seconds.</param>
+    /// <param name="map">Builds a value from the current row.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The mapped rows.</returns>
     private static async IAsyncEnumerable<T> ReadRowsAsync<T>(
         DbCommand command, int maxRows, int timeoutSeconds,
         Func<DbDataReader, T> map, [EnumeratorCancellation] CancellationToken cancellationToken)

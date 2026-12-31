@@ -18,6 +18,14 @@ namespace AnointedAutomation.DonationReceipts
     {
         private readonly IReadOnlyList<ReceiptFinding> _findings;
 
+        /// <summary>Creates a receipt from values the builder has already validated.</summary>
+        /// <param name="receiptNumber">The receipt number.</param>
+        /// <param name="issuedOn">The issue date.</param>
+        /// <param name="organization">The receiving organization.</param>
+        /// <param name="donor">The donor.</param>
+        /// <param name="gift">The gift being acknowledged.</param>
+        /// <param name="disclosure">The rule outcome: acknowledgment rules, path, statement text and quid pro quo result.</param>
+        /// <param name="findings">The findings the rules produced.</param>
         internal Receipt(
             string receiptNumber,
             DateOnly issuedOn,

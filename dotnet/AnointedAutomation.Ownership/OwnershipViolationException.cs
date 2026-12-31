@@ -39,6 +39,9 @@ namespace AnointedAutomation.Ownership
         /// </summary>
         public OwnershipResult Result { get; }
 
+        /// <summary>Gets the message that explains a refused ownership operation.</summary>
+        /// <param name="result">The refusal outcome.</param>
+        /// <returns>The message text.</returns>
         private static string MessageFor(OwnershipResult result)
         {
             int index = (int)result;

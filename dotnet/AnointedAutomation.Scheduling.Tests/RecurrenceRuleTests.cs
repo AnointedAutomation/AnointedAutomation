@@ -6,6 +6,7 @@ using Xunit;
 
 namespace AnointedAutomation.Scheduling.Tests
 {
+    /// <summary>Tests for constructing and validating recurrence rules.</summary>
     public class RecurrenceRuleTests
     {
 

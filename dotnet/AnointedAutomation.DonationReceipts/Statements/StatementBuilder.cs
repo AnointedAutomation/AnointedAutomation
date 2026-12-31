@@ -74,6 +74,13 @@ namespace AnointedAutomation.DonationReceipts.Statements
             return statements.AsReadOnly();
         }
 
+        /// <summary>Adds the findings that apply to a whole statement.</summary>
+        /// <param name="findings">Receives the findings.</param>
+        /// <param name="lines">The statement lines.</param>
+        /// <param name="household">The household.</param>
+        /// <param name="year">The year.</param>
+        /// <param name="issuedOn">The issue date.</param>
+        /// <param name="options">The statement options.</param>
         private static void AddStatementFindings(List<ReceiptFinding> findings, List<StatementLine> lines, Household household, int year, DateOnly issuedOn, StatementOptions options)
         {
             if (lines.Count == 0)
@@ -106,6 +113,13 @@ namespace AnointedAutomation.DonationReceipts.Statements
         }
 
         /// <summary>Builds the statement of one household.</summary>
+        /// <param name="organization">The organization.</param>
+        /// <param name="household">The household.</param>
+        /// <param name="giftsByDonor">The gifts of each donor.</param>
+        /// <param name="year">The year.</param>
+        /// <param name="issuedOn">The issue date.</param>
+        /// <param name="options">The statement options.</param>
+        /// <returns>The statement of the household.</returns>
         private static YearEndStatement BuildOne(
             Organization organization,
             Household household,
@@ -196,6 +210,9 @@ namespace AnointedAutomation.DonationReceipts.Statements
         }
 
         /// <summary>Orders findings by code, then subject, then message.</summary>
+        /// <param name="left">The first item.</param>
+        /// <param name="right">The second item.</param>
+        /// <returns>Negative, zero or positive as the first sorts before, with or after the second.</returns>
         private static int CompareFindings(ReceiptFinding left, ReceiptFinding right)
         {
             int byCode = string.CompareOrdinal(left.Code, right.Code);
@@ -216,6 +233,9 @@ namespace AnointedAutomation.DonationReceipts.Statements
         }
 
         /// <summary>Orders gift lines by date, then gift id ordinally, so the same gifts always print the same way.</summary>
+        /// <param name="left">The first item.</param>
+        /// <param name="right">The second item.</param>
+        /// <returns>Negative, zero or positive as the first sorts before, with or after the second.</returns>
         private static int CompareGifts(Gift left, Gift right)
         {
             int byDate = left.Date.CompareTo(right.Date);
@@ -228,18 +248,26 @@ namespace AnointedAutomation.DonationReceipts.Statements
         }
 
         /// <summary>Orders statements by household id ordinally.</summary>
+        /// <param name="left">The first item.</param>
+        /// <param name="right">The second item.</param>
+        /// <returns>Negative, zero or positive as the first sorts before, with or after the second.</returns>
         private static int CompareStatements(YearEndStatement left, YearEndStatement right)
         {
             return string.CompareOrdinal(left.HouseholdId, right.HouseholdId);
         }
 
         /// <summary>Formats a date as <c>yyyy-MM-dd</c> without the caller's culture.</summary>
+        /// <param name="date">The date.</param>
+        /// <returns>The date as yyyy-MM-dd.</returns>
         private static string DateText(DateOnly date)
         {
             return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
         /// <summary>The gifts of one donor, or an empty list when the donor gave nothing.</summary>
+        /// <param name="giftsByDonor">The gifts of each donor.</param>
+        /// <param name="donorId">The donor id.</param>
+        /// <returns>The gifts of the donor, empty when there are none.</returns>
         private static List<Gift> GiftsOf(Dictionary<string, List<Gift>> giftsByDonor, string donorId)
         {
             List<Gift>? gifts;
@@ -251,6 +279,10 @@ namespace AnointedAutomation.DonationReceipts.Statements
             return new List<Gift>();
         }
 
+        /// <summary>Groups gifts by donor, checking each against the known donors.</summary>
+        /// <param name="gifts">The gifts.</param>
+        /// <param name="donorById">The donors by id.</param>
+        /// <returns>The gifts of each donor.</returns>
         private static Dictionary<string, List<Gift>> GroupGifts(IEnumerable<Gift> gifts, Dictionary<string, Donor> donorById)
         {
             Dictionary<string, List<Gift>> giftsByDonor = new Dictionary<string, List<Gift>>(StringComparer.Ordinal);
@@ -277,6 +309,12 @@ namespace AnointedAutomation.DonationReceipts.Statements
             return giftsByDonor;
         }
 
+        /// <summary>Selects the gifts of a household for a year.</summary>
+        /// <param name="household">The household.</param>
+        /// <param name="giftsByDonor">The gifts of each donor.</param>
+        /// <param name="year">The year.</param>
+        /// <param name="excludedGiftCount">Receives the number of gifts left out.</param>
+        /// <returns>The included gifts, grouped by donor.</returns>
         private static List<List<Gift>> IncludeGifts(Household household, Dictionary<string, List<Gift>> giftsByDonor, int year, out int excludedGiftCount)
         {
             excludedGiftCount = 0;
@@ -319,6 +357,8 @@ namespace AnointedAutomation.DonationReceipts.Statements
         /// Proves the included gifts of one household share one currency and that it is US dollars, so no statement adds
         /// dollars to another currency.
         /// </summary>
+        /// <param name="householdId">The household id.</param>
+        /// <param name="included">The gifts on the statement.</param>
         private static void RequireOneCurrency(string householdId, List<Gift> included)
         {
             List<string> currencies = new List<string>();
@@ -346,6 +386,8 @@ namespace AnointedAutomation.DonationReceipts.Statements
         }
 
         /// <summary>Formats the year without the caller's culture.</summary>
+        /// <param name="year">The year.</param>
+        /// <returns>The year as text.</returns>
         private static string YearText(int year)
         {
             return year.ToString(CultureInfo.InvariantCulture);

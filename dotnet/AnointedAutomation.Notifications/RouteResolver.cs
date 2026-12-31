@@ -50,6 +50,9 @@ namespace AnointedAutomation.Notifications
         }
 
         /// <summary>Consume each eligible channel at its first appearance in either sequence.</summary>
+        /// <param name="channels">The channels to consider, in preference order.</param>
+        /// <param name="remaining">The channels still available; those taken are removed.</param>
+        /// <param name="considered">Receives the channels taken.</param>
         private static void AppendEligible(IEnumerable<string> channels, HashSet<string> remaining, List<string> considered)
         {
             considered.AddRange(channels.Where(remaining.Remove));

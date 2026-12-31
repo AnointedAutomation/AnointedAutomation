@@ -7,8 +7,13 @@ using Xunit;
 
 namespace AnointedAutomation.DonationReceipts.Tests
 {
+    /// <summary>Builds gifts for the receipt tests.</summary>
     internal static class GiftFixtures
     {
+        /// <summary>Builds a cash gift with the given amount and benefits.</summary>
+        /// <param name="amountMinor">The amount in minor currency units.</param>
+        /// <param name="benefits">The goods or services given in return.</param>
+        /// <returns>The gift.</returns>
         internal static Gift CashGift(long amountMinor, IReadOnlyList<GiftBenefit> benefits)
         {
             return new Gift(

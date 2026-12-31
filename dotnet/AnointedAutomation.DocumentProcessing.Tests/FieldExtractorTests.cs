@@ -526,6 +526,8 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Equal(3, result.Fields.Count);
         }
+        /// <summary>Builds the contact field definitions shared by the extraction tests.</summary>
+        /// <returns>The field definitions.</returns>
         private static List<FieldDefinition> ContactFields()
         {
             return new List<FieldDefinition>
@@ -536,6 +538,9 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             };
         }
 
+        /// <summary>Parses test text into a document.</summary>
+        /// <param name="text">The text to parse.</param>
+        /// <returns>The parsed document.</returns>
         private static TextDocument Parse(string text) => TextDocument.Parse(text);
     }
 
@@ -544,6 +549,8 @@ namespace AnointedAutomation.DocumentProcessing.Tests
     /// </summary>
     internal sealed class NullConverter : IFieldConverter
     {
+        /// <param name="text">The text, which is ignored.</param>
+        /// <returns>A successful result holding null.</returns>
         public ConversionResult Convert(string text)
         {
             return ConversionResult.Success(null!);

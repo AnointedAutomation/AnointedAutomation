@@ -35,6 +35,9 @@ namespace AnointedAutomation.DataMapper
             get;
         }
 
+        /// <summary>Builds the exception message from the definition problems.</summary>
+        /// <param name="problems">The problems found in the data map definition.</param>
+        /// <returns>A single message that lists every problem.</returns>
         private static string FormatMessage(IReadOnlyList<string> problems)
         {
             if (problems.Count == 0)

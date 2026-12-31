@@ -6,6 +6,7 @@ using Xunit;
 
 namespace AnointedAutomation.Scheduling.Tests
 {
+    /// <summary>Tests resolving local wall-clock times across daylight saving changes.</summary>
     public class LocalTimeResolverTests
     {
 

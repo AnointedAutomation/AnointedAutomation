@@ -5,8 +5,10 @@ using Xunit;
 
 namespace AnointedAutomation.Memory.Tests
 {
+    /// <summary>Tests the public contract of the Memory package.</summary>
     public class MemoryContractTests
     {
+        /// <summary>Checks that the forced garbage collection type is no longer part of the assembly.</summary>
         [Fact]
         public void AssemblyRetiresForcedCollection()
         {

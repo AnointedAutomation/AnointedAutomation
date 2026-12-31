@@ -279,21 +279,34 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Equal(1, statement.ExcludedGiftCount);
             Assert.Equal(20000L, statement.CashTotalMinor);
         }
+        /// <summary>Builds a test address.</summary>
+        /// <returns>The address.</returns>
         private static PostalAddress Address()
         {
             return new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
         }
 
+        /// <summary>Builds a cash gift from the test donor.</summary>
+        /// <param name="id">The gift id.</param>
+        /// <param name="date">The gift date.</param>
+        /// <param name="amountMinor">The amount in minor units.</param>
+        /// <returns>The gift.</returns>
         private static Gift CashGift(string id, DateOnly date, long amountMinor)
         {
             return new Gift(id, "donor-1", date, (GiftKind.Cash, amountMinor, "USD"), (null, NonCashCategory.None), null, new List<GiftBenefit>());
         }
 
+        /// <summary>Builds a test donor.</summary>
+        /// <param name="id">The donor id.</param>
+        /// <param name="householdId">The household id, or null.</param>
+        /// <returns>The donor.</returns>
         private static Donor Donor(string id, string? householdId)
         {
             return new Donor(id, "Example Donor", "Donor", Address(), new List<string>(), householdId);
         }
 
+        /// <summary>Builds five sample gifts, including one with a ticket benefit.</summary>
+        /// <returns>The gifts.</returns>
         private static List<Gift> FiveGifts()
         {
             List<GiftBenefit> ticket = new List<GiftBenefit> { new GiftBenefit("A concert ticket", 4000L, false, false) };
@@ -308,11 +321,17 @@ namespace AnointedAutomation.DonationReceipts.Tests
             };
         }
 
+        /// <summary>Builds a list holding the single test donor.</summary>
+        /// <returns>The donors.</returns>
         private static List<Donor> OneDonor()
         {
             return new List<Donor> { Donor("donor-1", null) };
         }
 
+        /// <summary>Builds statement options.</summary>
+        /// <param name="issuedOn">The issue date.</param>
+        /// <param name="donorFilingDeadline">The donor filing deadline, or null.</param>
+        /// <returns>The options.</returns>
         private static StatementOptions Options(DateOnly issuedOn, DateOnly? donorFilingDeadline)
         {
             return new StatementOptions(
@@ -322,6 +341,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 donorFilingDeadline);
         }
 
+        /// <summary>Builds a test organization.</summary>
+        /// <returns>The organization.</returns>
         private static Organization Organization()
         {
             return new Organization("Example Charity", "12-3456789", Address(), false, null, null);

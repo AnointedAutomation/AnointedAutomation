@@ -294,12 +294,16 @@ namespace AnointedAutomation.DonationReceipts.Templates
         }
 
         /// <summary>Formats a date as <c>yyyy-MM-dd</c> without the caller's culture.</summary>
+        /// <param name="date">The date.</param>
+        /// <returns>The date as yyyy-MM-dd.</returns>
         private static string DateText(DateOnly date)
         {
             return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
         /// <summary>Encodes text for HTML, keeping the exact bytes WebUtility produces.</summary>
+        /// <param name="value">The text, or null.</param>
+        /// <returns>The HTML encoded text, empty when null.</returns>
         private static string Encode(string? value)
         {
             if (value == null)
@@ -311,6 +315,13 @@ namespace AnointedAutomation.DonationReceipts.Templates
         }
 
         /// <summary>Replaces the section tokens with HTML-encoded values.</summary>
+        /// <param name="fragment">The template fragment.</param>
+        /// <param name="organizationName">The organization name.</param>
+        /// <param name="organizationEin">The organization EIN.</param>
+        /// <param name="signerName">The signer name, or null.</param>
+        /// <param name="signerTitle">The signer title, or null.</param>
+        /// <param name="issuedOn">The issue date text.</param>
+        /// <returns>The fragment with its placeholders replaced.</returns>
         private static string Resolve(string fragment, string organizationName, string organizationEin, string? signerName, string? signerTitle, string issuedOn)
         {
             Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -323,6 +334,8 @@ namespace AnointedAutomation.DonationReceipts.Templates
         }
 
         /// <summary>Formats a year without the caller's culture.</summary>
+        /// <param name="year">The year.</param>
+        /// <returns>The year as text.</returns>
         private static string YearText(int year)
         {
             return year.ToString(CultureInfo.InvariantCulture);
