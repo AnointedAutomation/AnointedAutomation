@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
@@ -20,12 +21,13 @@ namespace AnointedAutomation.ETL
     public sealed class MigrationRunOptions
     {
         /// <summary>Creates options.</summary>
-        public MigrationRunOptions(bool dryRun, bool allowResume, string? expectedSourceFingerprint, string? expectedPlanHash = null)
+        public MigrationRunOptions(bool dryRun, bool allowResume, string? expectedSourceFingerprint, string? expectedPlanHash = null, IRunInstrumentation? instrumentation = null)
         {
             DryRun = dryRun;
             AllowResume = allowResume;
             ExpectedSourceFingerprint = expectedSourceFingerprint;
             ExpectedPlanHash = expectedPlanHash;
+            Instrumentation = instrumentation;
         }
 
         /// <summary>Gets whether resume from checkpoint is allowed.</summary>
@@ -36,12 +38,15 @@ namespace AnointedAutomation.ETL
         public string? ExpectedSourceFingerprint { get; }
         /// <summary>Gets expected plan hash for revalidation.</summary>
         public string? ExpectedPlanHash { get; }
+        /// <summary>Gets the caller-owned bounded metrics sink, or null when no instrumentation is requested.</summary>
+        public IRunInstrumentation? Instrumentation { get; }
     }
 
     /// <summary>Provider-neutral migration engine. It never performs DDL and never deletes by default.</summary>
     public sealed class MigrationEngine
     {
         private readonly ICheckpointStore checkpointStore;
+        private const string ApplyPhase = "apply";
 
         /// <summary>Creates an engine.</summary>
         /// <param name="checkpointStore">Checkpoint store.</param>
@@ -69,8 +74,56 @@ namespace AnointedAutomation.ETL
         /// <summary>Runs preview/validate/dry-run or apply+verify.</summary>
         public async Task<RunSummary> RunAsync(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target, MigrationRunOptions options, CancellationToken cancellationToken, IProgress<MigrationProgress>? progress = null)
         {
+            (RunSummary summary, _, _, _) = await RunCoreAsync(plan, source, target, options, cancellationToken, progress).ConfigureAwait(false);
+            return summary;
+        }
+
+        /// <summary>Runs preview/validate/dry-run or apply+verify and returns an auditable run manifest,
+        /// bounded metrics, and (for apply runs) a portable verification manifest.</summary>
+        /// <param name="plan">The approved migration plan.</param>
+        /// <param name="source">The source adapter.</param>
+        /// <param name="target">The target adapter.</param>
+        /// <param name="options">The run options.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <param name="progress">Optional progress reporter.</param>
+        /// <returns>The run summary, manifest, metrics, and optional verification manifest.</returns>
+        public async Task<RunManifestResult> RunWithManifestAsync(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target, MigrationRunOptions options, CancellationToken cancellationToken, IProgress<MigrationProgress>? progress = null)
+        {
+            (RunSummary summary, IReadOnlyList<RowResult> rows, RunState state, RunMetrics metrics) = await RunCoreAsync(plan, source, target, options, cancellationToken, progress).ConfigureAwait(false);
+
+            RunManifestResult result = new RunManifestResult(summary);
+            result.Metrics = metrics;
+
+            if (!options.DryRun)
+            {
+                string runId = RunManifestBuilder.BuildRunId(state.PlanHash, state.SourceFingerprint);
+                RunManifestBuilder.RunStateRunData runData = new RunManifestBuilder.RunStateRunData(summary, state.PlanHash, state.SourceFingerprint, state.Results);
+                VerificationManifest? verification = await RunManifestBuilder.TryVerifyAsync(plan, rows, target, runId, cancellationToken).ConfigureAwait(false);
+                result.Verification = verification;
+                VerificationConclusion conclusion = verification == null ? VerificationConclusion.Unknown : verification.Conclusion;
+                result.Manifest = await RunManifestBuilder.BuildManifestAsync(plan, source, target, runId, runData, conclusion, cancellationToken).ConfigureAwait(false);
+                if (verification != null)
+                {
+                    result.Metrics = new RunMetrics(result.Metrics.Events) { VerificationConclusion = verification.Conclusion };
+                }
+            }
+
+            return result;
+        }
+
+        private async Task<(RunSummary Summary, IReadOnlyList<RowResult> Rows, RunState State, RunMetrics Metrics)> RunCoreAsync(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target, MigrationRunOptions options, CancellationToken cancellationToken, IProgress<MigrationProgress>? progress)
+        {
             cancellationToken.ThrowIfCancellationRequested();
             ValidateRunArgs(plan, source, target, options);
+            IRunInstrumentation? instrumentation = options.Instrumentation;
+            BoundedMetricsCollector collector = new BoundedMetricsCollector();
+            void Record(MetricsEventKind kind, string phase, int count, long elapsedMilliseconds, double throughputRowsPerSecond, string? detail = null)
+            {
+                MetricsEvent e = new MetricsEvent(kind, phase, count, elapsedMilliseconds, throughputRowsPerSecond, DateTimeOffset.UtcNow, detail);
+                collector.Record(e);
+                if (instrumentation != null) { instrumentation.Record(e); }
+            }
+
             string planHash = plan.ComputePlanHash();
             string sourceFingerprint = await source.GetFingerprintAsync(cancellationToken).ConfigureAwait(false);
             AssertFingerprint(options, sourceFingerprint, planHash);
@@ -83,10 +136,33 @@ namespace AnointedAutomation.ETL
             RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress);
             context.Source = source;
             context.CheckpointStore = checkpointStore;
+
+            Stopwatch applyWatch = Stopwatch.StartNew();
+            Record(MetricsEventKind.PhaseStarted, ApplyPhase, 0, 0, 0);
             await ProcessStreamAsync(context, state, cancellationToken).ConfigureAwait(false);
             await SaveFinalCheckpointAsync(state, cancellationToken).ConfigureAwait(false);
+            applyWatch.Stop();
+
+            double elapsedSeconds = applyWatch.ElapsedMilliseconds / 1000.0;
+            double throughput = elapsedSeconds > 0 ? state.Results.Count / elapsedSeconds : 0;
+            Record(MetricsEventKind.PhaseCompleted, ApplyPhase, state.Results.Count, applyWatch.ElapsedMilliseconds, throughput);
+            Record(MetricsEventKind.RowsProcessed, ApplyPhase, state.Results.Count, 0, throughput);
+            Record(MetricsEventKind.ThroughputSample, ApplyPhase, 0, applyWatch.ElapsedMilliseconds, throughput);
+
             RunPhase phase = options.DryRun ? RunPhase.DryRun : RunPhase.Apply;
-            return BuildSummary(new RunSummaryInput(plan.Name, planHash, sourceFingerprint, phase, options.DryRun, checkpoint != null, sourceIndex.Count, state.Results, plan.BatchSize));
+            RunSummary summary = BuildSummary(new RunSummaryInput(plan.Name, planHash, sourceFingerprint, phase, options.DryRun, checkpoint != null, sourceIndex.Count, state.Results, plan.BatchSize));
+
+            Record(MetricsEventKind.RejectedCount, ApplyPhase, summary.Failed, 0, 0, "failed");
+            Record(MetricsEventKind.DuplicateCount, ApplyPhase, summary.Quarantined, 0, 0, "duplicate");
+            Record(MetricsEventKind.UnknownOutcomeCount, ApplyPhase, summary.Unresolved, 0, 0, "unresolved");
+            Record(MetricsEventKind.CapabilityCheck, ApplyPhase, target.Capabilities.CanReadBack ? 1 : 0, 0, 0, "readback");
+            Record(MetricsEventKind.Freshness, ApplyPhase, sourceIndex.Count, 0, 0, "source-fingerprint");
+            if (state.LastCheckpointAt.HasValue)
+            {
+                Record(MetricsEventKind.CheckpointAge, ApplyPhase, 0, 0, 0, null);
+            }
+
+            return (summary, state.Results.AsReadOnly(), state, collector.ToSnapshot());
         }
 
 
@@ -100,6 +176,7 @@ namespace AnointedAutomation.ETL
             await checkpointStore.AppendAsync(new MigrationCheckpoint(state.PlanHash, state.SourceFingerprint, last.SourceId, delta), cancellationToken).ConfigureAwait(false);
             state.SavedCount = state.Results.Count;
             state.DirtyIndices.Clear();
+            state.LastCheckpointAt = DateTimeOffset.UtcNow;
         }
 
         private static void ValidateRunArgs(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target, MigrationRunOptions options)
@@ -314,6 +391,7 @@ namespace AnointedAutomation.ETL
             await checkpointStore.AppendAsync(new MigrationCheckpoint(state.PlanHash, state.SourceFingerprint, sourceId, delta), cancellationToken).ConfigureAwait(false);
             state.SavedCount = state.Results.Count;
             state.DirtyIndices.Clear();
+            state.LastCheckpointAt = DateTimeOffset.UtcNow;
         }
 
         private static bool ShouldSaveCheckpoint(RunState state, int batchSize, RowOutcome outcome)
@@ -506,7 +584,7 @@ namespace AnointedAutomation.ETL
             }
 
             int savedCount = results.Count;
-            return new RunState(sourceIndex.Count, committed, results, resultIndex, planHash, sourceFingerprint, initialBlocked, savedCount, new HashSet<int>());
+            return new RunState(sourceIndex.Count, committed, results, resultIndex, planHash, sourceFingerprint, initialBlocked, savedCount, new HashSet<int>(), DateTimeOffset.UtcNow);
         }
 
         private static RowResult? EvaluateDuplicate(SourceRecord record, int rowIndex, MigrationPlan plan, Dictionary<string, List<int>> keyIndex)
@@ -971,7 +1049,7 @@ namespace AnointedAutomation.ETL
 
         private sealed class RunState
         {
-            public RunState(int total, HashSet<string> committed, List<RowResult> results, Dictionary<string, int> resultIndex, string planHash, string sourceFingerprint, bool initialBlocked, int savedCount, HashSet<int> dirtyIndices)
+            public RunState(int total, HashSet<string> committed, List<RowResult> results, Dictionary<string, int> resultIndex, string planHash, string sourceFingerprint, bool initialBlocked, int savedCount, HashSet<int> dirtyIndices, DateTimeOffset? lastCheckpointAt = null)
             {
                 Total = total;
                 Committed = committed;
@@ -982,8 +1060,10 @@ namespace AnointedAutomation.ETL
                 InitialBlocked = initialBlocked;
                 SavedCount = savedCount;
                 DirtyIndices = dirtyIndices;
+                LastCheckpointAt = lastCheckpointAt;
             }
 
+            public DateTimeOffset? LastCheckpointAt { get; set; }
             public HashSet<int> DirtyIndices { get; }
             public HashSet<string> Committed { get; }
             public bool InitialBlocked { get; }
