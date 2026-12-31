@@ -12,7 +12,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// </summary>
         public const string Clean = "namespace Fixture;\n"
             + "\n"
-            + "public static class Clean\n"
+            + "/** <summary>Sample.</summary> */ public static class Clean\n"
             + "{\n"
             + "    public const int Total = 1;\n"
             + "}\n";
@@ -49,9 +49,9 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// </summary>
         public const string OneVarBreak = "namespace Fixture;\n"
             + "\n"
-            + "public static class Extra\n"
+            + "/** <summary>Sample.</summary> */ public static class Extra\n"
             + "{\n"
-            + "    public static void Count()\n"
+            + "    /** <summary>Sample.</summary> */ public static void Count()\n"
             + "    {\n"
             + "        var total = 1;\n"
             + "    }\n"
@@ -62,11 +62,11 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// </summary>
         public const string TwoBreaks = "namespace Fixture;\n"
             + "\n"
-            + "public sealed class Sample\n"
+            + "/** <summary>Sample.</summary> */ public sealed class Sample\n"
             + "{\n"
             + "    public int Count;\n"
             + "\n"
-            + "    public void Add()\n"
+            + "    /** <summary>Sample.</summary> */ public void Add()\n"
             + "    {\n"
             + "        var total = 0;\n"
             + "    }\n"

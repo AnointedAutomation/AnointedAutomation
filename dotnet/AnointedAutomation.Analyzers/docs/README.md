@@ -14,6 +14,9 @@ it stays quiet (generated code, test projects).
 | AA0005 | [AA0005.md](AA0005.md) | Log the exception at Warning or higher, or rethrow it | Warning, no fix |
 | AA0006 | [AA0006.md](AA0006.md) | No empty catch | Error, no fix |
 | AA0007 | [AA0007.md](AA0007.md) | Use the Anointed hybrid member casing | Warning, code fix |
+| AA0008 | [AA0008.md](AA0008.md) | XML doc comment is missing | Warning, no fix |
+| AA0009 | [AA0009.md](AA0009.md) | XML doc comment element is blank | Warning, no fix |
+| AA0010 | [AA0010.md](AA0010.md) | XML doc comment is incomplete | Warning, no fix |
 | AA0011 | [AA0011.md](AA0011.md) | Order sections, accessibility groups and events | Info, code fix |
 | AA0012 | [AA0012.md](AA0012.md) | Alphabetize fields within each group | Info, code fix |
 | AA0013 | [AA0013.md](AA0013.md) | Alphabetize properties within each accessibility group | Info, code fix |

@@ -84,7 +84,7 @@ The package reports suggestions by default. Set each ID to error in the consumin
 
 
 AA0011–AA0018 check each class, record, struct and interface declaration independently.
-AA0008–AA0010 are reserved for XML documentation (#1212). Generated declarations are skipped.
+Generated declarations are skipped.
 The order is constants, static readonly fields, other static fields, readonly instance fields,
 other instance fields, constructors, properties, events, methods and nested types.
 Within each instance field section put value types before reference types. For properties and methods

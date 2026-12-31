@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -37,16 +38,16 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves the rule ids are the contiguous run excluding XML documentation reservations (#1212), from AA0001 to the highest one, so a range can describe them.
+        /// Proves the rule ids are the contiguous run, from AA0001 to the highest one, so a range can describe them.
         /// </summary>
         [Fact]
-        public void DefinedRuleIds_OnlySkipReservedDocumentationIds()
+        public void DefinedRuleIds_AreContiguous()
         {
             List<string> ids = DefinedRuleIds();
 
             Assert.NotEmpty(ids);
             Assert.All(ids, id => Assert.Matches(RuleIdPattern, id));
-            List<string> expected = ids.OrderBy(n => n).ToList();
+            List<string> expected = Enumerable.Range(1, ids.Count).Select(n => "AA" + n.ToString("D4", CultureInfo.InvariantCulture)).ToList();
             Assert.Equal(expected, ids);
         }
 

@@ -749,7 +749,7 @@ anointed-algo: a command-line calculator that runs any AnointedAutomation.Algori
 - README.md: usage and reference.
 
 ### 29. AnointedAutomation.Analyzers v1.0.1 (`dotnet/AnointedAutomation.Analyzers/`)
-Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0007), a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.
+Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0019), a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.
 
 - Tests: `AnointedAutomation.Analyzers.Tests`.
 - README.md: usage and reference.
@@ -966,7 +966,7 @@ The aa-solution tool checks evaluated C# sources within and across projects on s
 - README.md: usage and reference.
 
 ### 61. AnointedAutomation.Analyzers.Cli v1.0.0 (dotnet/AnointedAutomation.Analyzers.Cli/)
-The `anointed-analyze` dotnet tool (PackAsTool, ToolCommandName `anointed-analyze`). Runs the AnointedAutomation.Analyzers rules (AA0001 to AA0007) over any .sln, .slnx or .csproj locally, prints one summary line per rule, writes JSON and SARIF 2.1.0, and gates on new findings with a baseline. Nothing is sent anywhere and no analyzer package is added to the target.
+The `anointed-analyze` dotnet tool (PackAsTool, ToolCommandName `anointed-analyze`). Runs the AnointedAutomation.Analyzers rules (AA0001 to AA0019) over any .sln, .slnx or .csproj locally, prints one summary line per rule, writes JSON and SARIF 2.1.0, and gates on new findings with a baseline. Nothing is sent anywhere and no analyzer package is added to the target.
 
 - Key types: `AnalyzerCli`, `AnalysisEngine`, `AnalyzeCommand`, `AnalyzerCatalog`, `MsBuildProjectLoader`, `ProjectOptionsProvider`, `Finding`, `Baseline`, `GlobPattern`, `SarifReport`, `JsonReport`, `IProjectLoader`
 - Tests: `AnointedAutomation.Analyzers.Cli.Tests`.
