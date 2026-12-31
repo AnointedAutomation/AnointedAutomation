@@ -48,7 +48,7 @@ namespace AnointedAutomation.ETL
         {
             Spreadsheet spreadsheet = await _service.Spreadsheets.Get(_spreadsheetId).ExecuteAsync(cancellationToken);
 
-            Sheet sheet = spreadsheet.Sheets.First(s => !string.IsNullOrEmpty(s.Properties?.Title) && string.Equals(s.Properties.Title, GetSheetName(_range), StringComparison.Ordinal));
+            Sheet sheet = spreadsheet.Sheets.First(s => s.Properties != null && !string.IsNullOrEmpty(s.Properties.Title) && string.Equals(s.Properties.Title, GetSheetName(_range), StringComparison.Ordinal));
 
             string range = sheet.Properties.Title;
             ValueRange values = await _service.Spreadsheets.Values.Get(_spreadsheetId, range).ExecuteAsync(cancellationToken);
@@ -150,7 +150,7 @@ namespace AnointedAutomation.ETL
 
             ValueRange valueRange = new ValueRange
             {
-                Values = new List<List<object>> { cellValues.Cast<object>().ToList() }
+                Values = new List<IList<object>> { cellValues.Cast<object>().ToList() }
             };
 
             await _service.Spreadsheets.Values.Update(valueRange, _spreadsheetId, _range).ExecuteAsync(cancellationToken);
