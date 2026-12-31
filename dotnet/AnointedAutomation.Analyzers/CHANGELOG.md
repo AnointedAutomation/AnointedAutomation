@@ -3,7 +3,7 @@
 ## 1.2.2 (unreleased)
 
 - Add AA0008 (DocCommentMissing), AA0009 (DocCommentBlank) and AA0010 (DocCommentIncomplete) analyzers for complete XML doc comment validation.
-- Reserve AA0008 through AA0010 for documentation rules.
+- AA0008 to AA0010 read `///` comments with or without `GenerateDocumentationFile`, through the public `DocCommentInspector`.
 
 ## 1.2.1
 
