@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -36,7 +37,7 @@ namespace AnointedAutomation.ETL
             catch (JsonException ex)
             {
                 LogMessage.Warning("REST/JSON response body is not valid JSON.", ex);
-                throw new RestJsonException("malformed-body", "The response body is not valid JSON.", ex);
+                throw new RestJsonException(Convert.ToBase64String(body), "msg", ex);
             }
         }
 
@@ -142,7 +143,7 @@ namespace AnointedAutomation.ETL
             HashSet<string> seenMarkers = new HashSet<string>(StringComparer.Ordinal);
             PagingCursor cursor = new PagingCursor(profile);
 
-            while (!cursor.Done)
+            while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (state.PagesFetched >= limits.MaxPages)
@@ -169,20 +170,9 @@ namespace AnointedAutomation.ETL
                     yield return pageRecords[i];
                 }
 
-                NextDecision decision = DecideNext(root, response, items.Count, cursor);
-                if (decision.Done)
+                if (AdvancePagination(root, response, items.Count, cursor, pageRecords.Count, seenMarkers))
                 {
                     break;
-                }
-
-                if (pageRecords.Count == 0 && items.Count > 0)
-                {
-                    throw new RestJsonException("pagination-loop", "The next page returned no new records; pagination is looping or shifting.");
-                }
-
-                if (decision.Marker != null && !seenMarkers.Add(decision.Marker))
-                {
-                    throw new RestJsonException("pagination-loop", "Pagination repeated a cursor or link.");
                 }
             }
 
@@ -223,6 +213,27 @@ namespace AnointedAutomation.ETL
             return records;
         }
 
+        private bool AdvancePagination(JsonNode root, RestJsonResponse response, int itemCount, PagingCursor cursor, int pageRecordCount, HashSet<string> seenMarkers)
+        {
+            NextDecision decision = DecideNext(root, response, itemCount, cursor);
+            if (decision.Done)
+            {
+                return true;
+            }
+
+            if (pageRecordCount == 0 && itemCount > 0)
+            {
+                throw new RestJsonException("pagination-loop", "The next page returned no new records; pagination is looping or shifting.");
+            }
+
+            if (decision.Marker != null && !seenMarkers.Add(decision.Marker))
+            {
+                throw new RestJsonException("pagination-loop", "Pagination repeated a cursor or link.");
+            }
+
+            return false;
+        }
+
         private Uri BuildPageUri(RestJsonRequestExecutor executor, PagingCursor cursor)
         {
             List<KeyValuePair<string, string>> query = new List<KeyValuePair<string, string>>();
@@ -257,7 +268,7 @@ namespace AnointedAutomation.ETL
                 return array;
             }
 
-            throw new RestJsonException("malformed-body", "The response record path '" + profile.RecordPath + "' is not a JSON array.");
+            throw new RestJsonException("malformed-body-extract", "The response record path '" + profile.RecordPath + "' is not a JSON array.");
         }
 
         private NextDecision DecideNext(JsonNode root, RestJsonResponse response, int itemCount, PagingCursor cursor)
@@ -359,12 +370,11 @@ namespace AnointedAutomation.ETL
         {
             public PagingCursor(RestJsonProfile profile)
             {
-                PageNumber = profile.Paging.PageStart ?? 0;
-                Offset = profile.Paging.OffsetStart ?? 0;
+                PageNumber = profile.Paging.PageStart.HasValue ? profile.Paging.PageStart.Value : 0;
+                Offset = profile.Paging.OffsetStart.HasValue ? profile.Paging.OffsetStart.Value : 0;
             }
 
             public string? Cursor { get; set; }
-            public bool Done { get; set; }
             public Uri? NextUri { get; set; }
             public int Offset { get; set; }
             public int PageNumber { get; set; }
