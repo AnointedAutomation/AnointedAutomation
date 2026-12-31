@@ -35,6 +35,22 @@ for (int y = 0; y < matrix.Size; y++)
 
 To turn the matrix into an SVG or PNG, add [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging).
 
+### Reconcile key sets
+
+```csharp
+using System;
+using System.Collections.Generic;
+using AnointedAutomation.Algorithms.Sets;
+
+IReadOnlyList<string> expected = new List<string> { "a", "b", "c" };
+IReadOnlyList<string> actual = new List<string> { "b", "c", "d" };
+ReconcileResult<string> result = SetReconcile.Reconcile(expected, actual, StringComparer.Ordinal);
+Console.WriteLine($"Missing: {string.Join(", ", result.Missing)}");
+Console.WriteLine($"Coverage: {result.Coverage:0.000}");
+```
+
+`Reconcile` builds the actual set once, then walks expected once and actual once: missing and matched keep expected order, extra keeps actual order, duplicates count once, and coverage is matched over distinct expected (1.0 when expected is empty). It throws `ArgumentNullException` for a null input or comparer.
+
 ## Algorithm catalog
 
 Anything that wraps around is a circle: clocks, compass headings, weekdays, months, ring buffers and rotating schedules. Learn it once, then recognize it everywhere.
