@@ -12,6 +12,10 @@ preflight from Node or .NET and get the same answers.
 
 MIT licensed. Requires Node.js 20 or newer. Installs with `npm install @anointedautomation/anointed-deliverability`.
 
+## Deprecation notice
+
+Support for Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 ## Coverage
 
 | Area | Checks | Source RFC or page |

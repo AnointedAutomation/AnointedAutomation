@@ -11,6 +11,10 @@ MIT licensed. Not published to npm yet (checked 2026-12-09): `npm install @anoin
 `npx @anointedautomation/anointed-seo` answer E404, so clone the repository and run the kit from its folder, as
 [Install](#install) shows.
 
+## Deprecation notice
+
+Support for Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 ## Install
 
 The kit has no runtime dependencies, so Node 20+ runs a clone as it is:
