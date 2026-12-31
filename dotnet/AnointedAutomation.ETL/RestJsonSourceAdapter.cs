@@ -37,7 +37,7 @@ namespace AnointedAutomation.ETL
             catch (JsonException ex)
             {
                 LogMessage.Warning("REST/JSON response body is not valid JSON.", ex);
-                throw new RestJsonException(Convert.ToBase64String(body), "msg", ex);
+                throw new RestJsonException("malformed-body", "The response body is not valid JSON.", ex);
             }
         }
 
@@ -316,10 +316,12 @@ namespace AnointedAutomation.ETL
             Uri candidate;
             if (!Uri.TryCreate(link, UriKind.Absolute, out Uri? absolute))
             {
-                if (!Uri.TryCreate(response.FinalUri, link, out candidate!))
-                {
-                    throw new RestJsonException("unapproved-url", "The next link is not a valid URL.");
-                }
+                UriBuilder builder = new UriBuilder(response.FinalUri);
+                string path = link.StartsWith("/", StringComparison.Ordinal) ? link : "/" + link;
+                builder.Path = path;
+                builder.Query = null;
+                builder.Fragment = null;
+                candidate = builder.Uri;
             }
             else
             {

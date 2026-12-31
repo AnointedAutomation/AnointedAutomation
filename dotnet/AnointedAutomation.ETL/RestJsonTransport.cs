@@ -10,6 +10,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
@@ -536,6 +537,7 @@ namespace AnointedAutomation.ETL
             await EnsureEgressAsync(uri, cancellationToken).ConfigureAwait(false);
             string secret = await ResolveSecretAsync(cancellationToken).ConfigureAwait(false);
             int attempt = 0;
+            int backoffAttempt = 0;
             bool authRefreshUsed = false;
             while (true)
             {
@@ -565,7 +567,7 @@ namespace AnointedAutomation.ETL
                         throw new RestJsonException("http-" + status.ToString(CultureInfo.InvariantCulture), "The server returned HTTP " + status.ToString(CultureInfo.InvariantCulture) + " after retries.");
                     }
 
-                    TimeSpan delay = ComputeRetryDelay(status, response, attempt);
+                    TimeSpan delay = NextRetryDelay(status, response, ref backoffAttempt);
                     attempt++;
                     retries++;
                     await transport.DelayAsync(delay, cancellationToken).ConfigureAwait(false);
@@ -583,6 +585,7 @@ namespace AnointedAutomation.ETL
             await EnsureEgressAsync(uri, cancellationToken).ConfigureAwait(false);
             string secret = await ResolveSecretAsync(cancellationToken).ConfigureAwait(false);
             int attempt = 0;
+            int backoffAttempt = 0;
             bool authRefreshUsed = false;
             while (true)
             {
@@ -614,7 +617,7 @@ namespace AnointedAutomation.ETL
                     return new RestJsonResponse(status, Array.Empty<byte>(), uri);
                 }
 
-                TimeSpan delay = ComputeRetryDelay(status, response, attempt);
+                TimeSpan delay = NextRetryDelay(status, response, ref backoffAttempt);
                 attempt++;
                 retries++;
                 await transport.DelayAsync(delay, cancellationToken).ConfigureAwait(false);
@@ -654,7 +657,11 @@ namespace AnointedAutomation.ETL
             for (int i = 0; i < parts.Length; i++)
             {
                 if (current is not JsonObject obj) { return null; }
-                if (!obj.TryGetPropertyValue(parts[i], out JsonNode? next)) { return null; }
+                if (!obj.TryGetPropertyValue(parts[i], out JsonNode? next))
+                {
+                    next = obj.Where(prop => string.Equals(prop.Key, parts[i], StringComparison.Ordinal)).Select(prop => prop.Value).FirstOrDefault();
+                    if (next == null) { return null; }
+                }
                 current = next;
             }
 
@@ -759,7 +766,7 @@ namespace AnointedAutomation.ETL
             requestTimes.RemoveAll(t => t <= cutoff);
         }
 
-        private TimeSpan ComputeRetryDelay(int status, HttpResponseMessage response, int attempt)
+        private TimeSpan NextRetryDelay(int status, HttpResponseMessage response, ref int backoffAttempt)
         {
             if (status == 429)
             {
@@ -770,7 +777,9 @@ namespace AnointedAutomation.ETL
                 }
             }
 
-            return ComputeBackoff(attempt);
+            TimeSpan delay = ComputeBackoff(backoffAttempt);
+            backoffAttempt++;
+            return delay;
         }
 
         private TimeSpan? ParseRetryAfter(HttpResponseMessage response)

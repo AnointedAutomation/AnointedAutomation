@@ -146,7 +146,7 @@ namespace AnointedAutomation.ETL.Tests
             RestJsonProfile profile = CreateProfile(RestJsonPagingKind.Cursor, null);
             FakeHandler handler = new FakeHandler((request, ct) =>
             {
-                return Task.FromResult(JsonResponse("{\"data\":{\"items\":[{\"id\":\"" + HandlerId(request) + "\",\"name\":\"N\"}],\"next_cursor\":\"same\"}"));
+                return Task.FromResult(JsonResponse("{\"data\":{\"items\":[{\"id\":\"" + HandlerId(request) + "\",\"name\":\"N\"}],\"next_cursor\":\"same\"}}"));
             });
             RestJsonSourceAdapter adapter = new RestJsonSourceAdapter(profile, CreateLimits(), CreateTransport(), new HttpClient(handler), new StubCredentialProvider("token"));
 
