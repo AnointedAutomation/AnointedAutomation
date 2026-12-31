@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 
@@ -232,6 +233,27 @@ namespace AnointedAutomation.Compliance
         public string ToolVersion { get; set; } = string.Empty;
 
         /// <summary>
+        /// The outcome a finished result must carry for its controls: any failing control gives ControlsFailed, else any
+        /// control needing human evidence gives NeedsHumanEvidence, else Passed.
+        /// </summary>
+        /// <param name="controls">The control summaries.</param>
+        /// <returns>The outcome the controls require.</returns>
+        public static AuditOutcome OutcomeFromControls(IEnumerable<AuditControlSummary> controls)
+        {
+            if (controls != null && controls.Any(control => control != null && control.status == ControlStatus.Fail))
+            {
+                return AuditOutcome.ControlsFailed;
+            }
+
+            if (controls != null && controls.Any(control => control != null && control.status == ControlStatus.NeedsHumanEvidence))
+            {
+                return AuditOutcome.NeedsHumanEvidence;
+            }
+
+            return AuditOutcome.Passed;
+        }
+
+        /// <summary>
         /// Returns one page of <see cref="Findings"/>.
         /// </summary>
         /// <param name="cursor">Null for the first page, or the <see cref="AuditFindingPage.NextCursor"/> of the last one.</param>
@@ -281,6 +303,8 @@ namespace AnointedAutomation.Compliance
             {
                 finding.Validate();
             }
+
+            ValidateOutcome();
         }
 
         private int ParseCursor(string cursor)
@@ -308,6 +332,21 @@ namespace AnointedAutomation.Compliance
                 {
                     throw new InvalidOperationException("The audit result holds a control with no id or status.");
                 }
+            }
+        }
+
+        private void ValidateOutcome()
+        {
+            bool finished = outcome == AuditOutcome.Passed || outcome == AuditOutcome.ControlsFailed || outcome == AuditOutcome.NeedsHumanEvidence;
+            if (!finished)
+            {
+                return;
+            }
+
+            AuditOutcome expected = OutcomeFromControls(Controls);
+            if (outcome != expected)
+            {
+                throw new InvalidOperationException("The audit result outcome does not follow from its controls.");
             }
         }
 
@@ -348,6 +387,59 @@ namespace AnointedAutomation.Compliance
             NullValueHandling = NullValueHandling.Include,
             Converters = new List<JsonConverter> { new StringEnumConverter { AllowIntegerValues = false } }
         };
+
+        /// <summary>
+        /// Reads a finding page from JSON and validates it.
+        /// </summary>
+        /// <param name="json">The JSON.</param>
+        /// <returns>The page.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="json"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">The JSON holds no page, or the page is not consistent.</exception>
+        public static AuditFindingPage DeserializePage(string json)
+        {
+            if (json == null)
+            {
+                throw new ArgumentNullException(nameof(json));
+            }
+
+            AuditFindingPage? page = JsonConvert.DeserializeObject<AuditFindingPage>(json, Settings);
+            if (page == null)
+            {
+                throw new InvalidOperationException("Not an audit finding page.");
+            }
+
+            if (string.IsNullOrWhiteSpace(page.RunId))
+            {
+                throw new InvalidOperationException("The audit finding page has no run id.");
+            }
+
+            if (page.Items == null)
+            {
+                throw new InvalidOperationException("The audit finding page has no findings list.");
+            }
+
+            if (page.offset < 0)
+            {
+                throw new InvalidOperationException("The audit finding page has a negative offset.");
+            }
+
+            if (page.total < 0)
+            {
+                throw new InvalidOperationException("The audit finding page has a negative total.");
+            }
+
+            foreach (AuditFinding finding in page.Items)
+            {
+                if (finding == null)
+                {
+                    throw new InvalidOperationException("The audit finding page holds a null finding.");
+                }
+
+                finding.Validate();
+            }
+
+            return page;
+        }
 
         /// <summary>
         /// Reads a result from JSON and validates it.

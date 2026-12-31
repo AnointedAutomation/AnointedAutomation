@@ -267,18 +267,7 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
-            if (run.CountWithStatus(ControlStatus.Fail) > 0)
-            {
-                result.outcome = AuditOutcome.ControlsFailed;
-            }
-            else if (run.CountWithStatus(ControlStatus.NeedsHumanEvidence) > 0)
-            {
-                result.outcome = AuditOutcome.NeedsHumanEvidence;
-            }
-            else
-            {
-                result.outcome = AuditOutcome.Passed;
-            }
+            result.outcome = AuditResult.OutcomeFromControls(result.Controls);
         }
 
         private static AuditResult Incomplete(AuditResult result, AuditProfileInfo profile, Exception ex)

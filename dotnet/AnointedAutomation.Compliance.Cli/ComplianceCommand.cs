@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnointedAutomation.Compliance;
 using AnointedAutomation.Logging;
 
@@ -40,6 +41,12 @@ namespace AnointedAutomation.Compliance.Cli
         public string? BaselinePath { get; private set; }
 
         /// <summary>
+        /// Where to write the audit contract JSON, or null.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        public string? ContractPath { get; private set; }
+
+        /// <summary>
         /// The globs given with <c>--exclude</c>, in order, applied on top of
         /// <see cref="ScanOptions.DefaultExcludePatterns"/>.
         /// </summary>
@@ -75,6 +82,12 @@ namespace AnointedAutomation.Compliance.Cli
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Path { get; private set; } = ".";
+
+        /// <summary>
+        /// The resolved profile id.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
+        public string Profile { get; private set; } = string.Empty;
 
         /// <summary>
         /// Where to write the SARIF log, or null.
@@ -133,13 +146,9 @@ namespace AnointedAutomation.Compliance.Cli
             switch (argument)
             {
                 case "--framework":
-                    if (!TryParseFramework(value, out ComplianceFramework framework))
-                    {
-                        error = "The framework '" + value + "' is not soc2, iso27001, hipaa or gdpr.";
-                        return false;
-                    }
-
-                    Framework = framework;
+                    return TryApplyFramework(value, out error);
+                case "--contract":
+                    ContractPath = value;
                     break;
                 case "--path":
                     Path = value;
@@ -253,12 +262,20 @@ namespace AnointedAutomation.Compliance.Cli
             return true;
         }
 
-        /// <summary>
-        /// Parses a fail-on value.
-        /// </summary>
-        /// <param name="value">The value.</param>
-        /// <param name="failOn">The mode.</param>
-        /// <returns>True when the value is known.</returns>
+        private bool TryApplyFramework(string value, out string? error)
+        {
+            error = null;
+            if (!AuditProfiles.TryResolve(value, out AuditProfileInfo? profile) || profile == null)
+            {
+                error = "The framework '" + value + "' is not " + string.Join(", ", AuditProfiles.List().Select(candidate => candidate.Id)) + ".";
+                return false;
+            }
+
+            Framework = profile.framework;
+            Profile = profile.Id;
+            return true;
+        }
+
         private static bool TryParseFailOn(string value, out FailOn failOn)
         {
             switch (value.ToLowerInvariant())
@@ -278,42 +295,12 @@ namespace AnointedAutomation.Compliance.Cli
             }
         }
 
-        /// <summary>
-        /// Parses a framework name.
-        /// </summary>
-        /// <param name="value">The name.</param>
-        /// <param name="framework">The framework.</param>
-        /// <returns>True when the name is known.</returns>
-        private static bool TryParseFramework(string value, out ComplianceFramework framework)
-        {
-            switch (value.ToLowerInvariant())
-            {
-                case "soc2":
-                case "soc-2":
-                    framework = ComplianceFramework.Soc2;
-                    return true;
-                case "iso27001":
-                case "iso-27001":
-                    framework = ComplianceFramework.Iso27001;
-                    return true;
-                case "hipaa":
-                    framework = ComplianceFramework.Hipaa;
-                    return true;
-                case "gdpr":
-                    framework = ComplianceFramework.Gdpr;
-                    return true;
-                default:
-                    framework = ComplianceFramework.Unknown;
-                    return false;
-            }
-        }
-
         private bool Validate(out string? error)
         {
             error = null;
-            if (Framework == ComplianceFramework.Unknown)
+            if (string.IsNullOrWhiteSpace(Profile))
             {
-                error = "The --framework option is required (soc2, iso27001, hipaa or gdpr).";
+                error = "The --framework option is required (" + string.Join(", ", AuditProfiles.List().Select(candidate => candidate.Id)) + ").";
                 return false;
             }
 
