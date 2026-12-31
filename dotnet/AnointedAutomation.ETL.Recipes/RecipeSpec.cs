@@ -140,7 +140,8 @@ namespace AnointedAutomation.ETL.Recipes
             JsonObject? root;
             try
             {
-                root = JsonNode.Parse(json)?.AsObject();
+                JsonNode? parsed = JsonNode.Parse(json);
+                root = parsed == null ? null : parsed.AsObject();
             }
             catch (JsonException exception)
             {
@@ -522,9 +523,9 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The recipe JSON needs an 'inputs' array.", parameterName);
             }
 
-            foreach (JsonNode? item in node!.AsArray())
+            foreach (JsonNode? item in node.AsArray())
             {
-                JsonObject input = item!.AsObject()!;
+                JsonObject input = item!.AsObject();
                 string id = RequireString(input, "id", parameterName);
                 string kind = RequireString(input, "kind", parameterName);
                 if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
@@ -551,10 +552,12 @@ namespace AnointedAutomation.ETL.Recipes
 
             if (node.GetValueKind() != JsonValueKind.Object)
             {
-                throw new ArgumentException("The input '" + input["id"]?.GetValue<string>() + "' columns must be an object.", parameterName);
+                JsonNode? idNode = input["id"];
+                string idText = idNode == null ? "unknown" : idNode.GetValue<string>();
+                throw new ArgumentException("The input '" + idText + "' columns must be an object.", parameterName);
             }
 
-            foreach (KeyValuePair<string, JsonNode?> entry in node!.AsObject())
+            foreach (KeyValuePair<string, JsonNode?> entry in node.AsObject())
             {
                 string canonical = entry.Key;
                 if (string.IsNullOrWhiteSpace(canonical))
@@ -562,7 +565,7 @@ namespace AnointedAutomation.ETL.Recipes
                     throw new ArgumentException("A column mapping key must not be empty.", parameterName);
                 }
 
-                string header = entry.Value!.GetValue<string>()!;
+                string header = entry.Value!.GetValue<string>();
                 if (string.IsNullOrWhiteSpace(header))
                 {
                     throw new ArgumentException("The column mapping for '" + canonical + "' must not be empty.", parameterName);
@@ -590,7 +593,7 @@ namespace AnointedAutomation.ETL.Recipes
 
             foreach (JsonNode? item in node.AsArray())
             {
-                JsonObject parameter = item!.AsObject()!;
+                JsonObject parameter = item!.AsObject();
                 string id = RequireString(parameter, "id", parameterName);
                 string type = RequireString(parameter, "type", parameterName);
                 if (!string.Equals(type, "decimal", StringComparison.Ordinal) && !string.Equals(type, "int", StringComparison.Ordinal) && !string.Equals(type, "bool", StringComparison.Ordinal) && !string.Equals(type, "string", StringComparison.Ordinal))
@@ -636,7 +639,7 @@ namespace AnointedAutomation.ETL.Recipes
 
             foreach (JsonNode? item in node.AsArray())
             {
-                JsonObject output = item!.AsObject()!;
+                JsonObject output = item!.AsObject();
                 string id = RequireString(output, "id", parameterName);
                 string kind = RequireString(output, "kind", parameterName);
                 if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
@@ -653,7 +656,7 @@ namespace AnointedAutomation.ETL.Recipes
                 List<string> columns = new List<string>();
                 foreach (JsonNode? column in columnsNode.AsArray())
                 {
-                    string name = column.GetValue<string>()!;
+                    string name = column.GetValue<string>();
                     if (string.IsNullOrWhiteSpace(name))
                     {
                         throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
@@ -862,9 +865,9 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The maximum for parameter '" + id + "' is not a decimal: '" + max + "'.", id);
             }
 
-            if (minimumIsGreater(value, minimumOrDefault(min), maximumOrDefault(max)))
+            if (MinimumIsGreater(value, MinimumOrDefault(min), MaximumOrDefault(max)))
             {
-                throw new ArgumentException("The parameter '" + id + "' value " + value + " is outside the inclusive bounds [" + (min ?? "no minimum") + ", " + (max ?? "no maximum") + "].", id);
+                throw new ArgumentException("The parameter '" + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
             }
         }
 
@@ -880,9 +883,9 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The maximum for parameter '" + id + "' is not an int: '" + max + "'.", id);
             }
 
-            if (value < minimumOrDefaultInt(min) || value > maximumOrDefaultInt(max))
+            if (value < MinimumOrDefaultInt(min) || value > MaximumOrDefaultInt(max))
             {
-                throw new ArgumentException("The parameter '" + id + "' value " + value + " is outside the inclusive bounds [" + (min ?? "no minimum") + ", " + (max ?? "no maximum") + "].", id);
+                throw new ArgumentException("The parameter '" + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
             }
         }
 
@@ -898,43 +901,43 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The maximum for parameter '" + id + "' is not a bool: '" + max + "'.", id);
             }
 
-            if ((minimumOrDefaultBool(min) && !value) || (!maximumOrDefaultBool(max) && value))
+            if ((MinimumOrDefaultBool(min) && !value) || (!MaximumOrDefaultBool(max) && value))
             {
-                throw new ArgumentException("The parameter '" + id + "' value " + value + " is outside the inclusive bounds [" + (min ?? "no minimum") + ", " + (max ?? "no maximum") + "].", id);
+                throw new ArgumentException("The parameter '" + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
             }
         }
 
-        private static bool minimumIsGreater(decimal value, decimal minimum, decimal maximum)
+        private static bool MinimumIsGreater(decimal value, decimal minimum, decimal maximum)
         {
             return value < minimum || value > maximum;
         }
 
-        private static decimal minimumOrDefault(string? min)
+        private static decimal MinimumOrDefault(string? min)
         {
             return min != null && decimal.TryParse(min, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed) ? parsed : decimal.MinValue;
         }
 
-        private static decimal maximumOrDefault(string? max)
+        private static decimal MaximumOrDefault(string? max)
         {
             return max != null && decimal.TryParse(max, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed) ? parsed : decimal.MaxValue;
         }
 
-        private static int minimumOrDefaultInt(string? min)
+        private static int MinimumOrDefaultInt(string? min)
         {
             return min != null && int.TryParse(min, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : int.MinValue;
         }
 
-        private static int maximumOrDefaultInt(string? max)
+        private static int MaximumOrDefaultInt(string? max)
         {
             return max != null && int.TryParse(max, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : int.MaxValue;
         }
 
-        private static bool minimumOrDefaultBool(string? min)
+        private static bool MinimumOrDefaultBool(string? min)
         {
             return min != null && bool.TryParse(min, out bool parsed) && parsed;
         }
 
-        private static bool maximumOrDefaultBool(string? max)
+        private static bool MaximumOrDefaultBool(string? max)
         {
             return max != null && bool.TryParse(max, out bool parsed) && parsed;
         }

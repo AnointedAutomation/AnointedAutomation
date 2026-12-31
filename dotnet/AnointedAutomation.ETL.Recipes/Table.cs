@@ -308,7 +308,7 @@ namespace AnointedAutomation.ETL.Recipes
                         int number => number.ToString(CultureInfo.InvariantCulture),
                         long number => number.ToString(CultureInfo.InvariantCulture),
                         bool flag => flag ? "true" : "false",
-                        _ => value.ToString() ?? string.Empty
+                        _ => value.ToString() ?? throw new InvalidOperationException("The value could not be converted to a string.")
                     };
                 }
 
@@ -502,7 +502,8 @@ namespace AnointedAutomation.ETL.Recipes
                 case JsonValueKind.Null:
                     return string.Empty;
                 case JsonValueKind.String:
-                    return value.GetString() ?? string.Empty;
+                    string? text = value.GetString();
+                    return text ?? throw new InvalidOperationException("The string value is missing.");
                 case JsonValueKind.True:
                 case JsonValueKind.False:
                     return value.GetBoolean() ? "true" : "false";
