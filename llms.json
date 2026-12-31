@@ -1574,7 +1574,7 @@
         "INormalizerKind",
         "IConditionNodeKind",
         "IFieldRename",
-        IAggregateSpec,
+        "IAggregateSpec",
         "ISortKeySpec",
         "IPivotColumnSpec",
         "ILookupIssue",
