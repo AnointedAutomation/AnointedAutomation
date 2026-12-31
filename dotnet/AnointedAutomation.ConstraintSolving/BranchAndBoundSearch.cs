@@ -219,7 +219,7 @@ internal sealed class BranchAndBoundSearch
         return true;
     }
 
-    private bool PropagateConstraint(long[] lower, long[] upper, Constraint constraint, ref bool changed)
+    private static bool PropagateConstraint(long[] lower, long[] upper, Constraint constraint, ref bool changed)
     {
         if (constraint.Relation == Relation.LessOrEqual)
         {

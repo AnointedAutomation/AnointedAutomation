@@ -177,7 +177,7 @@ public sealed class ConstraintModel
         return _objectiveSense;
     }
 
-    private static void ValidateExpressionForModel(LinearExpression expression)
+    private void ValidateExpressionForModel(LinearExpression expression)
     {
         IntVariable? invalid = expression.Terms.Where(term => !_variables.Contains(term.Variable)).Select(term => term.Variable).FirstOrDefault();
         if (!ReferenceEquals(invalid, null))

@@ -1007,6 +1007,12 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.ConstraintSolving v1.0.0 (`dotnet/AnointedAutomation.ConstraintSolving/`)
+Finite-domain branch-and-bound solver for small integer models with linear constraints and one objective, bounds propagation and deterministic optima.
+
+- Tests: `AnointedAutomation.ConstraintSolving.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
