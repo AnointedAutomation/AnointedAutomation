@@ -84,6 +84,13 @@ namespace AnointedAutomation.Logging
         /// <summary>
         /// Factory constructor: uses the compiler-supplied caller information instead of a stack walk.
         /// </summary>
+        /// <param name="id">The identifier of the message.</param>
+        /// <param name="messageType">The level.</param>
+        /// <param name="message">The message text.</param>
+        /// <param name="exception">The exception to append, or null.</param>
+        /// <param name="callerMemberName">The calling member.</param>
+        /// <param name="callerFilePath">The calling source file.</param>
+        /// <param name="callerLineNumber">The calling source line.</param>
         private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string callerMemberName, string callerFilePath, int callerLineNumber)
             : this(id, messageType, message, exception, null, null, callerMemberName, callerFilePath, callerLineNumber)
         {
@@ -93,6 +100,15 @@ namespace AnointedAutomation.Logging
         /// Factory constructor with an explicit category (null derives it from the caller file) and call-site properties
         /// (merged over the active <see cref="Scope"/> properties).
         /// </summary>
+        /// <param name="id">The identifier of the message.</param>
+        /// <param name="messageType">The level.</param>
+        /// <param name="message">The message text.</param>
+        /// <param name="exception">The exception to append, or null.</param>
+        /// <param name="category">The category, or null to use the caller file name.</param>
+        /// <param name="callProperties">The properties given at the call site, or null.</param>
+        /// <param name="callerMemberName">The calling member.</param>
+        /// <param name="callerFilePath">The calling source file.</param>
+        /// <param name="callerLineNumber">The calling source line.</param>
         private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
             this.id = id;
@@ -556,6 +572,10 @@ namespace AnointedAutomation.Logging
 #endif
         }
 
+        /// <summary>Recovers the original method name from a compiler-generated async state machine frame.</summary>
+        /// <param name="declaringTypeName">The type of the frame's method.</param>
+        /// <param name="methodName">The frame's method name.</param>
+        /// <returns>"Type.Method" for a state machine's MoveNext; otherwise null.</returns>
         private static string? AsyncOperationName(string declaringTypeName, string methodName)
         {
             // Check if this is an async state machine generated method
@@ -577,6 +597,9 @@ namespace AnointedAutomation.Logging
             return null;
         }
 
+        /// <summary>Names the caller from the second stack frame when no better frame was found.</summary>
+        /// <param name="stackTrace">The captured stack.</param>
+        /// <returns>"Type.Method", or a text saying the caller is unresolved.</returns>
         private static string FallbackOperationName(StackTrace stackTrace)
         {
             StackFrame? frame = stackTrace.GetFrame(1);

@@ -134,6 +134,10 @@ namespace AnointedAutomation.Algorithms.Verification
             }
         }
 
+        /// <summary>Returns the text, rejecting a blank one.</summary>
+        /// <param name="text">The value to check.</param>
+        /// <param name="parameterName">The argument name used in the error.</param>
+        /// <returns>The same text.</returns>
         private static string Required(string text, string parameterName)
         {
             if (string.IsNullOrWhiteSpace(text))

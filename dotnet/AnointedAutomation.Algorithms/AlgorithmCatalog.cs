@@ -156,6 +156,9 @@ namespace AnointedAutomation.Algorithms
             return string.CompareOrdinal(left.Name, right.Name);
         }
 
+        /// <summary>Says whether a type is a plain value the command line can carry: long, int, double, decimal, bool, string or int[].</summary>
+        /// <param name="type">The type to check.</param>
+        /// <returns>True when it is one of them.</returns>
         private static bool IsScalarOrIntArray(Type type)
         {
             return type == typeof(long)
@@ -176,6 +179,15 @@ namespace AnointedAutomation.Algorithms
             return Build(typeof(AlgorithmCatalog).Assembly.GetTypes());
         }
 
+        /// <summary>
+        /// Checks that a marked method is public and static and, unless it is in-process only, that its return and parameter types
+        /// can cross a command line.
+        /// </summary>
+        /// <param name="type">The declaring type, named in errors.</param>
+        /// <param name="method">The marked method.</param>
+        /// <param name="attribute">Its algorithm attribute.</param>
+        /// <returns>The method's parameters.</returns>
+        /// <exception cref="InvalidOperationException">The method cannot be listed in the catalog.</exception>
         private static ParameterInfo[] ValidateSignature(Type type, MethodInfo method, AlgorithmAttribute attribute)
         {
             if (!method.IsPublic || !method.IsStatic)

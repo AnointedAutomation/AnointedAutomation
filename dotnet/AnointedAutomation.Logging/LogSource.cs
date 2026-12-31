@@ -12,6 +12,8 @@ namespace AnointedAutomation.Logging
     /// </summary>
     public sealed class LogSource
     {
+        /// <summary>Creates a logger for one category.</summary>
+        /// <param name="category">The category stamped on its messages.</param>
         internal LogSource(string category)
         {
             Category = category;

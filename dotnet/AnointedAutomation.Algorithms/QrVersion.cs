@@ -13,6 +13,12 @@ namespace AnointedAutomation.Algorithms.QrCode
     internal sealed class QrEcBlocks
     {
 
+        /// <summary>Creates a block layout.</summary>
+        /// <param name="ecPerBlock">Error-correction codewords per block.</param>
+        /// <param name="g1Blocks">Blocks in the first group.</param>
+        /// <param name="g1Data">Data codewords per first group block.</param>
+        /// <param name="g2Blocks">Blocks in the second group.</param>
+        /// <param name="g2Data">Data codewords per second group block.</param>
         public QrEcBlocks(int ecPerBlock, int g1Blocks, int g1Data, int g2Blocks, int g2Data)
         {
             EcCodewordsPerBlock = ecPerBlock;
@@ -21,10 +27,15 @@ namespace AnointedAutomation.Algorithms.QrCode
             Group2Blocks = g2Blocks;
             Group2DataCodewords = g2Data;
         }
+        /// <summary>Error-correction codewords per block.</summary>
         public int EcCodewordsPerBlock { get; }
+        /// <summary>Blocks in the first group.</summary>
         public int Group1Blocks { get; }
+        /// <summary>Data codewords in each first group block.</summary>
         public int Group1DataCodewords { get; }
+        /// <summary>Blocks in the second group.</summary>
         public int Group2Blocks { get; }
+        /// <summary>Data codewords in each second group block.</summary>
         public int Group2DataCodewords { get; }
 
         /// <summary>Total blocks across both groups.</summary>
@@ -83,24 +94,33 @@ namespace AnointedAutomation.Algorithms.QrCode
         };
 
         /// <summary>Alignment pattern centre coordinates for the version.</summary>
+        /// <param name="version">The QR version.</param>
+        /// <returns>The coordinates, empty for version 1.</returns>
         public static int[] AlignmentPatternCentres(int version)
         {
             return AlignmentCentres[version];
         }
 
         /// <summary>Bit length of the byte-mode character-count indicator for the version.</summary>
+        /// <param name="version">The QR version.</param>
+        /// <returns>8 up to version 9, then 16.</returns>
         public static int ByteModeCharCountBits(int version)
         {
             return version <= 9 ? 8 : 16;
         }
 
         /// <summary>EC block layout for the version and error-correction level.</summary>
+        /// <param name="version">The QR version.</param>
+        /// <param name="ecc">The error-correction level.</param>
+        /// <returns>The block layout.</returns>
         public static QrEcBlocks GetEcBlocks(int version, QrErrorCorrectionLevel ecc)
         {
             return Blocks[version][(int)ecc];
         }
 
         /// <summary>Module count along one side: 17 + 4 × version.</summary>
+        /// <param name="version">The QR version.</param>
+        /// <returns>The modules per side.</returns>
         public static int ModulesPerSide(int version)
         {
             return 17 + (4 * version);
@@ -110,6 +130,9 @@ namespace AnointedAutomation.Algorithms.QrCode
         /// Smallest version (1..<see cref="MaxVersion"/>) whose data capacity at the given
         /// EC level holds <paramref name="byteCount"/> bytes in byte mode, or -1 if none fits.
         /// </summary>
+        /// <param name="byteCount">The payload length in bytes.</param>
+        /// <param name="ecc">The error-correction level.</param>
+        /// <returns>The version number, or -1.</returns>
         public static int SmallestVersionFor(int byteCount, QrErrorCorrectionLevel ecc)
         {
             for (int v = 1; v <= MaxVersion; v++)
@@ -127,6 +150,8 @@ namespace AnointedAutomation.Algorithms.QrCode
         }
 
         /// <summary>Total codewords (data + EC) the version holds.</summary>
+        /// <param name="version">The QR version.</param>
+        /// <returns>The codeword count.</returns>
         public static int TotalCodewords(int version)
         {
             return TotalCodewordsByVersion[version];
@@ -136,6 +161,7 @@ namespace AnointedAutomation.Algorithms.QrCode
         /// Validates the EC block table against the published total-codeword capacity for every
         /// supported version/level. Returns true if all entries are internally consistent.
         /// </summary>
+        /// <returns>False when any entry disagrees with the version's capacity.</returns>
         public static bool ValidateTables()
         {
             for (int v = 1; v <= MaxVersion; v++)
@@ -153,6 +179,13 @@ namespace AnointedAutomation.Algorithms.QrCode
             return true;
         }
 
+        /// <summary>Short constructor that keeps the block table readable.</summary>
+        /// <param name="ec">Error-correction codewords per block.</param>
+        /// <param name="g1b">Blocks in the first group.</param>
+        /// <param name="g1d">Data codewords per first group block.</param>
+        /// <param name="g2b">Blocks in the second group.</param>
+        /// <param name="g2d">Data codewords per second group block.</param>
+        /// <returns>The layout.</returns>
         private static QrEcBlocks B(int ec, int g1b, int g1d, int g2b, int g2d)
         {
             return new QrEcBlocks(ec, g1b, g1d, g2b, g2d);

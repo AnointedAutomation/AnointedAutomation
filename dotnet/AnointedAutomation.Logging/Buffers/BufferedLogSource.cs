@@ -11,6 +11,8 @@ namespace AnointedAutomation.Logging.Buffers
         public const int MaxBufferedLogs = 1000;
 
         /// <summary>Adds a message and discards the oldest entries over the limit.</summary>
+        /// <param name="messages">The queue owned by the caller.</param>
+        /// <param name="message">The message to add.</param>
         protected static void AppendLog(ConcurrentQueue<LogMessage> messages, LogMessage message)
         {
             messages.Enqueue(message);
