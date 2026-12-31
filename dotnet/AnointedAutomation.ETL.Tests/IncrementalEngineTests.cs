@@ -87,8 +87,8 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(IncrementalCursor.FromSequence("5"), resumed.WatermarkBefore);
             Assert.Equal(IncrementalCursor.FromSequence("6"), resumed.WatermarkAfter);
             Assert.Equal(1, resumed.Written);
-            Assert.Fail("diag2 read=" + resumed.RecordsRead + " written=" + resumed.Written + " skipped=" + resumed.Skipped + " quarantined=" + resumed.Quarantined + " failed=" + resumed.Failed + " unresolved=" + resumed.Unresolved + " wb=" + (resumed.WatermarkBefore.HasValue ? resumed.WatermarkBefore.Value.Canonical : "-") + " wa=" + (resumed.WatermarkAfter.HasValue ? resumed.WatermarkAfter.Value.Canonical : "-"));
-            Assert.Equal(2, resumed.Skipped);
+            Assert.Equal(2, resumed.RecordsRead);
+            Assert.Equal(1, resumed.Skipped);
             Assert.Equal(0, resumed.Failed);
             Assert.Equal(6, target.Stored.Count);
             Assert.True(resumed.CheckpointSaved);
@@ -236,9 +236,14 @@ namespace AnointedAutomation.ETL.Tests
                 new IncrementalRunOptions(false, true, "fp:inc", null, incrementalPlan.ComputePlanHash()),
                 CancellationToken.None);
 
-            Assert.Fail("diag read=" + summary.RecordsRead + " written=" + summary.Written + " skipped=" + summary.Skipped + " quarantined=" + summary.Quarantined + " failed=" + summary.Failed + " unresolved=" + summary.Unresolved + " resumed=" + summary.Resumed + " wb=" + (summary.WatermarkBefore.HasValue ? summary.WatermarkBefore.Value.Canonical : "-") + " wa=" + (summary.WatermarkAfter.HasValue ? summary.WatermarkAfter.Value.Canonical : "-"));
             Assert.True(summary.Resumed);
+            Assert.Equal(3, summary.RecordsRead);
             Assert.Equal(2, summary.Written);
+            Assert.Equal(1, summary.Skipped);
+            Assert.Equal(0, summary.Failed);
+            Assert.Equal(2, summary.Rows.Count);
+            Assert.All(summary.Rows, row => Assert.Equal(RowOutcome.Written, row.Outcome));
+            Assert.Equal(5, target.Stored.Count);
         }
 
         /// <summary>Proves an approved backfill never advances the live watermark and a later incremental run still resumes from it.</summary>
@@ -279,7 +284,6 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(2, backfillSummary.PartitionsTotal);
             Assert.Equal(2, backfillSummary.PartitionsCompleted);
             Assert.Equal(10, backfillSummary.RecordsRead);
-            Assert.Fail(string.Join(" | ", backfillSummary.Partitions.Select(p => p.PartitionIndex + ":" + p.LowerBoundExclusive.Canonical + "->" + p.UpperBoundInclusive.Canonical + " read=" + p.RecordsRead + " written=" + p.Written + " skipped=" + p.Skipped)));
             Assert.Equal(10, backfillSummary.Written);
             Assert.Equal(0, backfillSummary.Skipped);
             Assert.Equal(0, backfillSummary.Failed);

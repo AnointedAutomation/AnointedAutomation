@@ -737,7 +737,7 @@ namespace AnointedAutomation.ETL
         /// <summary>Creates one timestamp-based backfill partition.</summary>
         private static IncrementalWindow CreateTimestampPartition(IncrementalBackfillPlan backfill, int index, long startTicks, long endTicks, decimal step)
         {
-            PartitionBoundsStatus status = GetTimestampBounds(backfill, index, startTicks, endTicks, step, out long lowerTicks, out long upperTicks);
+            PartitionBoundsStatus status = GetPartitionBounds(index, backfill.PartitionCount, startTicks, endTicks, step, out long lowerTicks, out long upperTicks);
             if (status == PartitionBoundsStatus.NotIncreasing)
             {
                 throw new InvalidOperationException("The backfill partition boundaries are not strictly increasing.");
@@ -1040,7 +1040,7 @@ namespace AnointedAutomation.ETL
             JsonObject? targetRow = mapped.Success && mapped.Target != null ? mapped.Target : null;
             RowResult rowResult = targetRow == null
                 ? new RowResult(record.SourceId, null, RowOutcome.Failed, "mapping-error", "Mapping failed.", null)
-                : await MigrationEngine.ApplyMappedAsync(record.Record, targetRow, context.Plan.Migration, context.Target, context.DryRun, cancellationToken).ConfigureAwait(false);
+                : await MigrationEngine.ApplyMappedAsync(record.Record, targetRow, context.Plan.Migration, context.Target, context.DryRun, reapplyExisting: true, cancellationToken).ConfigureAwait(false);
             RecordOutcome(record, rowResult, targetRow, versions, result, writtenRows);
         }
 

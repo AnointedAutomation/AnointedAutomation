@@ -477,7 +477,7 @@ namespace AnointedAutomation.ETL
                 return new RowResult(record.SourceId, targetKey, RowOutcome.Skipped, "dry-run", "Dry run performed zero target writes.", null);
             }
 
-            return await ApplyAsync(record.SourceId, targetKey, mapped.Target, context.Plan, context.Target, cancellationToken).ConfigureAwait(false);
+            return await ApplyAsync(record.SourceId, targetKey, mapped.Target, context.Plan, context.Target, reapplyExisting: false, cancellationToken).ConfigureAwait(false);
         }
 
         private static RunState CreateState(SourceIndex sourceIndex, MigrationCheckpoint? checkpoint, string planHash, string sourceFingerprint)
@@ -618,9 +618,9 @@ namespace AnointedAutomation.ETL
             return existing;
         }
 
-        internal static async Task<RowResult> ApplyAsync(string sourceId, string targetKey, JsonObject row, MigrationPlan plan, ITargetAdapter target, CancellationToken cancellationToken)
+        internal static async Task<RowResult> ApplyAsync(string sourceId, string targetKey, JsonObject row, MigrationPlan plan, ITargetAdapter target, bool reapplyExisting, CancellationToken cancellationToken)
         {
-            if (target.Capabilities.CanReadBack)
+            if (target.Capabilities.CanReadBack && !reapplyExisting)
             {
                 JsonObject? existing = await target.FindByKeyAsync(targetKey, cancellationToken).ConfigureAwait(false);
                 RowResult? existingResult = EvaluateExistingRow(existing, sourceId, targetKey, row, plan);
@@ -640,9 +640,10 @@ namespace AnointedAutomation.ETL
         /// <param name="plan">Migration plan.</param>
         /// <param name="target">Target adapter.</param>
         /// <param name="dryRun">When true, performs zero target writes.</param>
+        /// <param name="reapplyExisting">When true, upserts the row even when the target already contains an equal row; incremental overlap re-reads dedupe by checkpointed version, not by target equality.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>The row outcome.</returns>
-        internal static async Task<RowResult> ApplyMappedAsync(SourceRecord record, JsonObject mapped, MigrationPlan plan, ITargetAdapter target, bool dryRun, CancellationToken cancellationToken)
+        internal static async Task<RowResult> ApplyMappedAsync(SourceRecord record, JsonObject mapped, MigrationPlan plan, ITargetAdapter target, bool dryRun, bool reapplyExisting, CancellationToken cancellationToken)
         {
             string? sourceKey = TryReadString(record.Data, plan.SourceKeyField);
             if (string.IsNullOrWhiteSpace(sourceKey))
@@ -668,7 +669,7 @@ namespace AnointedAutomation.ETL
                 return new RowResult(record.SourceId, targetKey, RowOutcome.Skipped, "dry-run", "Dry run performed zero target writes.", null);
             }
 
-            return await ApplyAsync(record.SourceId, targetKey, mapped, plan, target, cancellationToken).ConfigureAwait(false);
+            return await ApplyAsync(record.SourceId, targetKey, mapped, plan, target, reapplyExisting, cancellationToken).ConfigureAwait(false);
         }
 
         internal static RowResult? EvaluateExistingRow(JsonObject? existing, string sourceId, string targetKey, JsonObject row, MigrationPlan plan)
