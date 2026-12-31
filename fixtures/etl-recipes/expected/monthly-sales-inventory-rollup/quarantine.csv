@@ -1,0 +1,4 @@
+rowNumber,source,reason,value
+5,sales-channel-a,invalid-quantity,0
+6,sales-channel-a,invalid-price,bad
+6,sales-channel-b,invalid-order-type,damage

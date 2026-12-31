@@ -1,0 +1,4 @@
+flagType,period,productKey,channel,detail
+missing-from-channel,*,SKU-002,channel-b,product has no sales or stock rows in this channel
+missing-from-channel,*,SKU-003,channel-a,product has no sales or stock rows in this channel
+stock-disagreement,2026-02,SKU-001,*,onHand: channel-a=4; channel-b=5

@@ -1,0 +1,5 @@
+channel,channelSku,productKey
+channel-a,SKU-001,SKU-001
+channel-b,B-001,SKU-001
+channel-b,B-003,SKU-003
+channel-b,B-004,SKU-004

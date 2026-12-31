@@ -1,0 +1,23 @@
+{
+  "id": "monthly-sales-inventory-rollup",
+  "version": "1.0.0",
+  "name": "Monthly sales and inventory rollup",
+  "description": "Map two or more sales channels to one product key by SKU, roll units, revenue, refunds and stock up by product and month, flag products missing from a channel and stock disagreements, and support incremental runs with an overlap window.",
+  "inputs": [
+    { "id": "sales-channel-a", "kind": "csv", "path": "../inputs/channel-a-sales.csv", "columns": {} },
+    { "id": "sales-channel-b", "kind": "csv", "path": "../inputs/channel-b-sales.csv", "columns": {} },
+    { "id": "stock-channel-a", "kind": "csv", "path": "../inputs/channel-a-stock.csv", "columns": {} },
+    { "id": "stock-channel-b", "kind": "csv", "path": "../inputs/channel-b-stock.csv", "columns": {} },
+    { "id": "sku-map", "kind": "csv", "path": "../inputs/sku-map.csv", "columns": { "channel": "channel", "sku": "channelSku", "productKey": "productKey" } }
+  ],
+  "parameters": [
+    { "id": "lowStockThreshold", "type": "int", "default": "5", "min": "0" },
+    { "id": "overlapDays", "type": "int", "default": "45", "min": "0" }
+  ],
+  "outputs": [
+    { "id": "rollup", "kind": "csv", "columns": ["period", "productKey", "unitsSold", "revenue", "refundUnits", "refunds", "netRevenue"] },
+    { "id": "stock", "kind": "csv", "columns": ["period", "productKey", "channel", "onHand", "lowStock"] },
+    { "id": "flags", "kind": "csv", "columns": ["flagType", "period", "productKey", "channel", "detail"] },
+    { "id": "quarantine", "kind": "csv", "columns": ["rowNumber", "source", "reason", "value"] }
+  ]
+}
