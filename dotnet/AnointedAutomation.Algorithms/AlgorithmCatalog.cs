@@ -104,12 +104,12 @@ namespace AnointedAutomation.Algorithms
         }
 
         /// <summary>
-        /// Tells whether a type is accepted by the catalog: the six scalar types every algorithm may use, an
-        /// <c>int[]</c> or <c>out int[]</c> parameter such as the one topological-sort needs, or a generic list or comparer
+        /// Tells whether a type is accepted by the catalog: the scalar types every algorithm may use, an
+        /// <c>int[]</c> or <c>decimal[]</c> (or their by-reference forms) such as the ones topological-sort and largest-remainder need, or a generic list or comparer
         /// such as the ones the generic Myers diff needs.
         /// </summary>
         /// <param name="type">The type to check.</param>
-        /// <returns>True when the type is long, int, double, decimal, bool, string, int[], a by-reference int[], IReadOnlyList&lt;&gt; or IEqualityComparer&lt;&gt;.</returns>
+        /// <returns>True when the type is long, int, double, decimal, bool, string, int[], decimal[], a by-reference int[] or decimal[], IReadOnlyList&lt;&gt; or IEqualityComparer&lt;&gt;.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="type"/> is null.</exception>
         internal static bool IsSupported(Type type)
         {
@@ -130,7 +130,7 @@ namespace AnointedAutomation.Algorithms
                 checkType = elementType;
             }
 
-            if (IsScalarOrIntArray(checkType))
+            if (IsScalarOrArray(checkType))
             {
                 return true;
             }
@@ -156,7 +156,7 @@ namespace AnointedAutomation.Algorithms
             return string.CompareOrdinal(left.Name, right.Name);
         }
 
-        private static bool IsScalarOrIntArray(Type type)
+        private static bool IsScalarOrArray(Type type)
         {
             return type == typeof(long)
                 || type == typeof(int)
@@ -164,7 +164,8 @@ namespace AnointedAutomation.Algorithms
                 || type == typeof(decimal)
                 || type == typeof(bool)
                 || type == typeof(string)
-                || type == typeof(int[]);
+                || type == typeof(int[])
+                || type == typeof(decimal[]);
         }
 
         /// <summary>
@@ -194,7 +195,7 @@ namespace AnointedAutomation.Algorithms
             {
                 throw new InvalidOperationException(
                     "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
-                    + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<> or IEqualityComparer<>.");
+                    + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], decimal[], IReadOnlyList<> or IEqualityComparer<>.");
             }
 
             ParameterInfo[] parameters = method.GetParameters();
@@ -205,7 +206,7 @@ namespace AnointedAutomation.Algorithms
                     throw new InvalidOperationException(
                         "The algorithm '" + attribute.Name + "' takes a parameter of type "
                         + parameters[p].ParameterType.Name
-                        + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<> or IEqualityComparer<>.");
+                        + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], decimal[], IReadOnlyList<> or IEqualityComparer<>.");
                 }
             }
 
