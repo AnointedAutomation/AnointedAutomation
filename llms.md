@@ -561,7 +561,7 @@ app.UseMiddleware<InvalidEndpointTrackerMiddleware>(trackerOptions); // InvalidE
 app.UseMiddleware<ApiKeyAuthMiddleware>("X-Api-Key", expectedKey, "/api");
 ```
 
-### AnointedAutomation.Concepts 5.3.0
+### AnointedAutomation.Concepts 5.4.0
 
 Use IBehaviorNode and IConcept, call both parsers statically, remove parser constructor arguments from reasoners and catch InterpretationRejectedException.
 
