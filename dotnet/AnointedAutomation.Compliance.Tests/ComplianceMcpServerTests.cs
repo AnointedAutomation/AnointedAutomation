@@ -6,15 +6,22 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Compliance;
+using AnointedAutomation.Compliance.Cli;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Compliance.Mcp;
 using Xunit;
 
 namespace AnointedAutomation.Compliance.Tests
 {
+#pragma warning disable AA0014
+#pragma warning disable AA0018
+#pragma warning disable CA1822
+#pragma warning disable S2325
     /// <summary>
     /// Proves the local MCP adapter contract: protocol handling, bounded paging/export, run isolation, and path safety.
     /// </summary>
@@ -135,13 +142,13 @@ namespace AnointedAutomation.Compliance.Tests
             JsonObject export = await CallAsync(server, "compliance_export", new JsonObject { ["runRef"] = runRefA, ["artifact"] = "json", ["outputPath"] = output });
             Assert.True(File.Exists(output));
             Assert.Equal(runRefA, export["runRef"]?.GetValue<string>());
-            string exported = File.ReadAllText(output);
+            string exported = await File.ReadAllTextAsync(output);
             Assert.Contains(runIdA, exported, StringComparison.Ordinal);
             Assert.DoesNotContain("rawSource", exported, StringComparison.OrdinalIgnoreCase);
 
             // Expired reference denied.
             AuditRunStore expiredStore = new AuditRunStore(10, TimeSpan.FromMilliseconds(1));
-            McpServer expiring = new McpServer(new McpServerOptionsForTest(rootA.Path), expiredStore, () => DateTimeOffset.UtcNow, AuditRunner.Run);
+            McpServer expiring = new McpServer(new McpServerOptionsForTest(rootA.Path).ToOptions(), expiredStore, () => DateTimeOffset.UtcNow, AuditRunner.Run);
             JsonObject run = await CallAsync(expiring, "compliance_run", new JsonObject { ["profile"] = "soc2", ["path"] = rootA.Path, ["includeArtifacts"] = true });
             await Task.Delay(20);
             JsonObject expired = await CallExpectErrorAsync(expiring, "compliance_findings", new JsonObject { ["runRef"] = run["runRef"]!.GetValue<string>() });
@@ -162,7 +169,7 @@ namespace AnointedAutomation.Compliance.Tests
             string jsonPath = Path.Combine(root.Path, "cli.json");
             int exit = ComplianceCli.Run(new[] { "run", "--framework", "soc2", "--path", root.Path, "--json", jsonPath, "--fail-on", "none" }, output, err);
             Assert.Equal(0, exit);
-            ComplianceRun cliRun = ComplianceJson.Deserialize(File.ReadAllText(jsonPath));
+            ComplianceRun cliRun = ComplianceJson.Deserialize(await File.ReadAllTextAsync(jsonPath));
 
             McpServer server = CreateServer(root.Path);
             JsonObject run = await CallAsync(server, "compliance_run", new JsonObject { ["profile"] = "soc2", ["path"] = root.Path });
@@ -189,7 +196,7 @@ namespace AnointedAutomation.Compliance.Tests
 
             Assert.Equal(cliKeys, mcpKeys);
             Assert.Contains(cliKeys, key => key.Contains("SOC2-CC6-ACCESS-CONTROL|", StringComparison.Ordinal));
-            Assert.DoesNotContain(items.ToJsonString(), "Pass", StringComparison.Ordinal); // missing evidence is not promoted to pass in findings
+            Assert.DoesNotContain("Pass", items.ToJsonString(), StringComparison.Ordinal); // missing evidence is not promoted to pass in findings
         }
 
         /// <summary>
@@ -202,7 +209,7 @@ namespace AnointedAutomation.Compliance.Tests
             using TempDir outside = new TempDir();
             WriteMinimalRepo(root.Path);
             string outsideFile = Path.Combine(outside.Path, "secret.txt");
-            File.WriteAllText(outsideFile, "outside");
+            await File.WriteAllTextAsync(outsideFile, "outside");
 
             string link = Path.Combine(root.Path, "linked");
             try
@@ -211,6 +218,7 @@ namespace AnointedAutomation.Compliance.Tests
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is PlatformNotSupportedException)
             {
+                LogMessage.Warning("Cannot create symlink in this environment.", ex);
                 return; // environment cannot create symlinks; path traversal checks below still prove the boundary.
             }
 
@@ -333,7 +341,7 @@ namespace AnointedAutomation.Compliance.Tests
                 }
                 catch (IOException ex)
                 {
-                    Debug.WriteLine(ex.Message);
+                    LogMessage.Warning(ex.Message, ex);
                 }
                 catch (UnauthorizedAccessException ex)
                 {
@@ -416,11 +424,13 @@ namespace AnointedAutomation.Compliance.Tests
                 {
                     process.StandardInput.Close();
                 }
-                catch (IOException)
+                catch (IOException ex)
                 {
+                    LogMessage.Warning(ex.Message, ex);
                 }
-                catch (ObjectDisposedException)
+                catch (ObjectDisposedException ex)
                 {
+                    LogMessage.Warning(ex.Message, ex);
                 }
 
                 try
@@ -431,11 +441,13 @@ namespace AnointedAutomation.Compliance.Tests
                         process.WaitForExit(5000);
                     }
                 }
-                catch (InvalidOperationException)
+                catch (InvalidOperationException ex)
                 {
+                    LogMessage.Warning(ex.Message, ex);
                 }
-                catch (System.ComponentModel.Win32Exception)
+                catch (System.ComponentModel.Win32Exception ex)
                 {
+                    LogMessage.Warning(ex.Message, ex);
                 }
 
                 await Task.CompletedTask;

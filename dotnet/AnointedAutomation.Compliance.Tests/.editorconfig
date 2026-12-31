@@ -1,0 +1,2 @@
+[*.cs]
+aa0004.allow_in_tests = true
