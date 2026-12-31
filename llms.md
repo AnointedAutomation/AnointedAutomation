@@ -1414,6 +1414,20 @@ dotnet tool install -g AnointedAutomation.Analyzers.Cli
 anointed-analyze ../MySolution.sln --baseline analyzers.baseline.json --sarif analyzers.sarif
 ```
 
+### AnointedAutomation.DocFill.Cli 1.0.0
+
+- Depends on: NuGet `Microsoft.CodeAnalysis.Workspaces.MSBuild`, `Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.Build.Locator` (and the MSBuild assemblies, compile only); AnointedAutomation `AnointedAutomation.Analyzers`, `AnointedAutomation.Logging`, `AnointedAutomation.Utility`
+- Namespaces: `AnointedAutomation.DocFill.Cli`
+- Key types: `DocFillCli`, `DocScanner`, `DocFileWork`, `DocWorkItem`, `ContentHasher`, `DocScanException`
+- Notes: The anointed-docfill dotnet tool: its scan command lists the members of a .sln or .csproj whose XML doc comment is missing or has missing or blank tags, using the same inspection as the AA0008, AA0009 and AA0010 rules. Exit codes: 0 nothing missing, 1 items, 2 bad input or a failed load. No environment variable, no network call, no file written.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DocFill.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DocFill.Cli/README.md)
+- Target: net10.0.
+
+```bash
+dotnet tool install -g AnointedAutomation.DocFill.Cli
+anointed-docfill scan ../MySolution.sln
+```
+
 ### AnointedAutomation.Reconciliation 1.0.1
 
 Match two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.

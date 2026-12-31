@@ -4,6 +4,7 @@
 
 - Add AA0008 (DocCommentMissing), AA0009 (DocCommentBlank) and AA0010 (DocCommentIncomplete) analyzers for complete XML doc comment validation.
 - AA0008 to AA0010 read `///` comments with or without `GenerateDocumentationFile`, through the public `DocCommentInspector`.
+- Add `DocCommentInspector.RequiredTags`, the tags a declaration's doc comment must carry.
 
 ## 1.2.1
 
