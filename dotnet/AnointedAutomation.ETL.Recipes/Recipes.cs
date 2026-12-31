@@ -117,7 +117,7 @@ namespace AnointedAutomation.ETL.Recipes
                 }
             }
 
-            return new RecipeLibrary(AppContext.BaseDirectory, definitions.ToList().AsReadOnly());
+            return new RecipeLibrary(AppContext.BaseDirectory, definitions.ToList());
         }
 
         /// <summary>
@@ -152,10 +152,6 @@ namespace AnointedAutomation.ETL.Recipes
             throw new RecipeInputException("The recipe '" + id + "' is not available. Available recipes: " + string.Join(", ", definitions.Select(definition => definition.Spec.Id)) + ".");
         }
 
-        internal void SetDefinitions(IReadOnlyList<RecipeDefinition> value)
-        {
-            Definitions = value;
-        }
     }
 
     internal static class RecipeFactory
@@ -166,14 +162,14 @@ namespace AnointedAutomation.ETL.Recipes
         /// <param name="id">The recipe id.</param>
         /// <returns>The implementation.</returns>
         /// <exception cref="RecipeInputException">The id is not a known recipe.</exception>
-        public static IRecipe Create(string id)
+        public static IRecipe Create(string id, RecipeSpec spec)
         {
             return id switch
             {
-                "supplier-price-cleanup" => new SupplierPriceCleanupRecipe(),
-                "contact-dedupe" => new ContactDedupeRecipe(),
-                "invoice-payment-reconciliation" => new InvoicePaymentReconciliationRecipe(),
-                "monthly-sales-inventory-rollup" => new MonthlySalesInventoryRollupRecipe(),
+                "supplier-price-cleanup" => new SupplierPriceCleanupRecipe(spec),
+                "contact-dedupe" => new ContactDedupeRecipe(spec),
+                "invoice-payment-reconciliation" => new InvoicePaymentReconciliationRecipe(spec),
+                "monthly-sales-inventory-rollup" => new MonthlySalesInventoryRollupRecipe(spec),
                 _ => throw new RecipeInputException("The recipe '" + id + "' is not implemented. Known recipes: supplier-price-cleanup, contact-dedupe, invoice-payment-reconciliation, monthly-sales-inventory-rollup.")
             };
         }

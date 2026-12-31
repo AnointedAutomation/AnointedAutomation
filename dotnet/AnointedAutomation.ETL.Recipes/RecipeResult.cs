@@ -8,6 +8,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -1391,7 +1392,7 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new RecipeStateException("The incremental state path must not be empty.");
             }
 
-            string directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
             {
                 Directory.CreateDirectory(directory);

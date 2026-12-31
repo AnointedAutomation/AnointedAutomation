@@ -9,6 +9,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -136,7 +137,7 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The recipe JSON must not be empty.", nameof(json));
             }
 
-            JsonObject root;
+            JsonObject? root;
             try
             {
                 root = JsonNode.Parse(json)?.AsObject();
@@ -309,7 +310,7 @@ namespace AnointedAutomation.ETL.Recipes
                     writer.WriteStartArray();
                     for (int columnIndex = 0; columnIndex < output.Columns.Count; columnIndex++)
                     {
-                        writer.WriteString(output.Columns[columnIndex]);
+                        writer.WriteStringValue(output.Columns[columnIndex]);
                     }
 
                     writer.WriteEndArray();
@@ -372,7 +373,7 @@ namespace AnointedAutomation.ETL.Recipes
             writer.WriteStartArray();
             for (int index = 0; index < output.Columns.Count; index++)
             {
-                writer.WriteString(output.Columns[index]);
+                writer.WriteStringValue(output.Columns[index]);
             }
 
             writer.WriteEndArray();
@@ -516,14 +517,14 @@ namespace AnointedAutomation.ETL.Recipes
         {
             List<RecipeInput> inputs = new List<RecipeInput>();
             JsonNode? node = root["inputs"];
-            if (node == null || !node.IsArray)
+            if (node == null || node.GetValueKind() != JsonValueKind.Array)
             {
                 throw new ArgumentException("The recipe JSON needs an 'inputs' array.", parameterName);
             }
 
-            foreach (JsonNode item in node!.AsArray())
+            foreach (JsonNode? item in node!.AsArray())
             {
-                JsonObject input = item!.AsObject();
+                JsonObject input = item!.AsObject()!;
                 string id = RequireString(input, "id", parameterName);
                 string kind = RequireString(input, "kind", parameterName);
                 if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
@@ -548,12 +549,12 @@ namespace AnointedAutomation.ETL.Recipes
                 return columns;
             }
 
-            if (!node.IsObject)
+            if (node.GetValueKind() != JsonValueKind.Object)
             {
                 throw new ArgumentException("The input '" + input["id"]?.GetValue<string>() + "' columns must be an object.", parameterName);
             }
 
-            foreach (KeyValuePair<string, JsonNode> entry in node!.AsObject())
+            foreach (KeyValuePair<string, JsonNode?> entry in node!.AsObject())
             {
                 string canonical = entry.Key;
                 if (string.IsNullOrWhiteSpace(canonical))
@@ -561,7 +562,7 @@ namespace AnointedAutomation.ETL.Recipes
                     throw new ArgumentException("A column mapping key must not be empty.", parameterName);
                 }
 
-                string header = entry.Value.GetValue<string>();
+                string header = entry.Value!.GetValue<string>()!;
                 if (string.IsNullOrWhiteSpace(header))
                 {
                     throw new ArgumentException("The column mapping for '" + canonical + "' must not be empty.", parameterName);
@@ -582,14 +583,14 @@ namespace AnointedAutomation.ETL.Recipes
                 return parameters;
             }
 
-            if (!node.IsArray)
+            if (node.GetValueKind() != JsonValueKind.Array)
             {
                 throw new ArgumentException("The recipe JSON 'parameters' must be an array.", parameterName);
             }
 
-            foreach (JsonNode item in node.AsArray())
+            foreach (JsonNode? item in node.AsArray())
             {
-                JsonObject parameter = item!.AsObject();
+                JsonObject parameter = item!.AsObject()!;
                 string id = RequireString(parameter, "id", parameterName);
                 string type = RequireString(parameter, "type", parameterName);
                 if (type != "decimal" && type != "int" && type != "bool" && type != "string")
@@ -628,14 +629,14 @@ namespace AnointedAutomation.ETL.Recipes
         {
             List<RecipeOutput> outputs = new List<RecipeOutput>();
             JsonNode? node = root["outputs"];
-            if (node == null || !node.IsArray)
+            if (node == null || node.GetValueKind() != JsonValueKind.Array)
             {
                 throw new ArgumentException("The recipe JSON needs an 'outputs' array.", parameterName);
             }
 
-            foreach (JsonNode item in node.AsArray())
+            foreach (JsonNode? item in node.AsArray())
             {
-                JsonObject output = item!.AsObject();
+                JsonObject output = item!.AsObject()!;
                 string id = RequireString(output, "id", parameterName);
                 string kind = RequireString(output, "kind", parameterName);
                 if (kind != "csv" && kind != "json")
@@ -644,15 +645,15 @@ namespace AnointedAutomation.ETL.Recipes
                 }
 
                 JsonNode? columnsNode = output["columns"];
-                if (columnsNode == null || !columnsNode.IsArray)
+                if (columnsNode == null || columnsNode.GetValueKind() != JsonValueKind.Array)
                 {
                     throw new ArgumentException("The output '" + id + "' needs a 'columns' array.", parameterName);
                 }
 
                 List<string> columns = new List<string>();
-                foreach (JsonNode column in columnsNode.AsArray())
+                foreach (JsonNode? column in columnsNode.AsArray())
                 {
-                    string name = column.GetValue<string>();
+                    string name = column.GetValue<string>()!;
                     if (string.IsNullOrWhiteSpace(name))
                     {
                         throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
@@ -1006,4 +1007,4 @@ namespace AnointedAutomation.ETL.Recipes
         public IReadOnlyList<string> Columns { get; }
     }
 }
-Jesus is King ✝️
+// Jesus is King ✝️
