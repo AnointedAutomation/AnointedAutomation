@@ -287,6 +287,140 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(result.Counts, back.Counts);
         }
 
+        /// <summary>
+        /// A finished result whose outcome says ControlsFailed but no control fails contradicts itself, and validation
+        /// refuses it instead of reporting a failure that never happened.
+        /// </summary>
+        [Fact]
+        public void Validate_OutcomeControlsFailedButNoControlFails_Throws()
+        {
+            AuditResult result = FinishedResult(AuditOutcome.ControlsFailed, new AuditControlSummary
+            {
+                ControlId = "C1",
+                Title = "Passing control",
+                status = ControlStatus.Pass
+            });
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => result.Validate());
+            Assert.Contains("does not follow from its controls", exception.Message);
+        }
+
+        /// <summary>
+        /// A finished result whose outcome says ControlsFailed but only a control needs human evidence contradicts
+        /// itself, because no control actually failed.
+        /// </summary>
+        [Fact]
+        public void Validate_OutcomeControlsFailedButOnlyHumanEvidence_Throws()
+        {
+            AuditResult result = FinishedResult(AuditOutcome.ControlsFailed, new AuditControlSummary
+            {
+                ControlId = "C1",
+                Title = "Awaiting evidence",
+                status = ControlStatus.NeedsHumanEvidence,
+                HumanEvidenceChecklist = new List<string> { "Signed review" }
+            });
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => result.Validate());
+            Assert.Contains("does not follow from its controls", exception.Message);
+        }
+
+        /// <summary>
+        /// A finished result whose outcome says NeedsHumanEvidence but a control fails contradicts itself, because a
+        /// failure outranks the human-evidence verdict.
+        /// </summary>
+        [Fact]
+        public void Validate_OutcomeNeedsHumanEvidenceButControlFails_Throws()
+        {
+            AuditResult result = FinishedResult(AuditOutcome.NeedsHumanEvidence, new AuditControlSummary
+            {
+                ControlId = "C1",
+                Title = "Failing control",
+                status = ControlStatus.Fail
+            });
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => result.Validate());
+            Assert.Contains("does not follow from its controls", exception.Message);
+        }
+
+        /// <summary>
+        /// A finished result whose outcome says NeedsHumanEvidence but no control needs human evidence contradicts
+        /// itself, and validation refuses it.
+        /// </summary>
+        [Fact]
+        public void Validate_OutcomeNeedsHumanEvidenceButNothingNeedsEvidence_Throws()
+        {
+            AuditResult result = FinishedResult(AuditOutcome.NeedsHumanEvidence, new AuditControlSummary
+            {
+                ControlId = "C1",
+                Title = "Passing control",
+                status = ControlStatus.Pass
+            });
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => result.Validate());
+            Assert.Contains("does not follow from its controls", exception.Message);
+        }
+
+        /// <summary>
+        /// Results whose outcome matches their controls validate cleanly: a pass, a failure and a human-evidence
+        /// verdict each pair with the outcome they require.
+        /// </summary>
+        [Fact]
+        public void Validate_OutcomeMatchesControls_DoesNotThrow()
+        {
+            FinishedResult(AuditOutcome.Passed, new AuditControlSummary
+            {
+                ControlId = "C1", Title = "Pass", status = ControlStatus.Pass
+            }).Validate();
+
+            FinishedResult(AuditOutcome.ControlsFailed, new AuditControlSummary
+            {
+                ControlId = "C1", Title = "Fail", status = ControlStatus.Fail
+            }).Validate();
+
+            FinishedResult(AuditOutcome.NeedsHumanEvidence, new AuditControlSummary
+            {
+                ControlId = "C1", Title = "Evidence", status = ControlStatus.NeedsHumanEvidence,
+                HumanEvidenceChecklist = new List<string> { "Signed review" }
+            }).Validate();
+        }
+
+        /// <summary>
+        /// A finished result whose outcome says Passed but carries a failing control contradicts itself, and
+        /// validation refuses it instead of reporting a clean audit.
+        /// </summary>
+        [Fact]
+        public void Validate_OutcomePassedButControlFails_Throws()
+        {
+            AuditResult result = FinishedResult(AuditOutcome.Passed, new AuditControlSummary
+            {
+                ControlId = "C1",
+                Title = "Failing control",
+                status = ControlStatus.Fail
+            });
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => result.Validate());
+            Assert.Contains("does not follow from its controls", exception.Message);
+        }
+
+        /// <summary>
+        /// A finished result whose outcome says Passed but a control needs human evidence contradicts itself, because
+        /// unreviewed evidence is not a pass.
+        /// </summary>
+        [Fact]
+        public void Validate_OutcomePassedButControlNeedsHumanEvidence_Throws()
+        {
+            AuditResult result = FinishedResult(AuditOutcome.Passed, new AuditControlSummary
+            {
+                ControlId = "C1",
+                Title = "Awaiting evidence",
+                status = ControlStatus.NeedsHumanEvidence,
+                HumanEvidenceChecklist = new List<string> { "Signed review" }
+            });
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => result.Validate());
+            Assert.Contains("does not follow from its controls", exception.Message);
+        }
+
         private static ComplianceRun Direct(string profile, string fixture)
         {
             CollectorContext context = new CollectorContext(Fixture(fixture));
@@ -300,6 +434,22 @@ namespace AnointedAutomation.Compliance.Tests
                     AuditProfiles.TryResolve(profile, out AuditProfileInfo? info);
                     return AuditRunner.AuditFramework(info!.framework, context);
             }
+        }
+
+        private static AuditResult FinishedResult(AuditOutcome outcome, params AuditControlSummary[] controls)
+        {
+            return new AuditResult
+            {
+                RunId = "run-test",
+                ContractVersion = AuditContract.Version,
+                Disclaimer = ComplianceRun.DisclaimerText,
+                outcome = outcome,
+                Scope = new ScanScope { maxScannedFiles = 10 },
+                Controls = new List<AuditControlSummary>(controls),
+                Counts = new SortedDictionary<string, int>(StringComparer.Ordinal),
+                Artifacts = new SortedDictionary<string, string>(StringComparer.Ordinal),
+                Findings = new List<AuditFinding>(),
+            };
         }
 
         private static string Fixture(string name)

@@ -104,7 +104,7 @@ namespace AnointedAutomation.Compliance.Cli
             AuditResult result = AuditRunner.Run(request, CancellationToken.None);
             if (HasFailedOutcome(result.outcome))
             {
-                error.WriteLine("The audit did not complete: " + result.Error + " Raise the limit with --max-files <n>.");
+                error.WriteLine(result.Error + " Raise the limit with --max-files <n>.");
                 return UsageError;
             }
 

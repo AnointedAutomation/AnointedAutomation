@@ -4,8 +4,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using AnointedAutomation.Compliance;
 using AnointedAutomation.Compliance.Cli;
 using AnointedAutomation.Logging;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AnointedAutomation.Compliance.Tests
@@ -301,6 +303,33 @@ namespace AnointedAutomation.Compliance.Tests
                 new StringWriter());
 
             Assert.Equal(0, next);
+        }
+
+        /// <summary>
+        /// The <c>--contract</c> option writes a versioned audit contract that holds the result and one finding page
+        /// per slice, so an external reader can page every finding without re-running the audit.
+        /// </summary>
+        [Fact]
+        public void Run_WithContract_WritesTheVersionedContract()
+        {
+            using TempDirectory temp = new TempDirectory();
+            string contract = Path.Combine(temp.Path, "contract.json");
+
+            int exitCode = ComplianceCli.Run(
+                new[] { "run", "--framework", "soc2", "--path", Fixture("clean"), "--contract", contract, "--fail-on", "none" },
+                new StringWriter(),
+                new StringWriter());
+
+            Assert.Equal(0, exitCode);
+            Assert.True(File.Exists(contract));
+
+            JObject document = JObject.Parse(File.ReadAllText(contract));
+            Assert.True(document.ContainsKey("Result"));
+            Assert.True(document.ContainsKey("FindingPages"));
+
+            AuditResult result = AuditContract.DeserializeResult(document["Result"]!.ToString());
+            Assert.Equal(AuditContract.Version, result.ContractVersion);
+            Assert.Equal(ComplianceFramework.Soc2, result.framework);
         }
         /// <summary>
         /// A complete run command parses into every option, so the action can pass a framework, a root, both reports, a
