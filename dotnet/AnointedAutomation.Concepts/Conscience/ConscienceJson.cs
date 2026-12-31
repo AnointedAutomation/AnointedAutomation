@@ -101,10 +101,10 @@ namespace AnointedAutomation.Concepts.Conscience
                 ActionId = result.ActionId,
                 Verdict = result.verdict.ToString(),
                 Source = result.source.ToString(),
-                Upheld = ConvertFacets(result.Upheld),
-                Violated = ConvertFacets(result.Violated),
-                Sins = ConvertSins(result.Sins),
-                Scripture = ConvertScripture(result.Scripture),
+                Upheld = ConvertToStrings(result.Upheld),
+                Violated = ConvertToStrings(result.Violated),
+                Sins = ConvertToStrings(result.Sins),
+                Scripture = ConvertToStrings(result.Scripture),
                 Affected = ConvertAffected(result.Affected),
                 Reason = result.Reason,
                 LovingAlternative = result.LovingAlternative,
@@ -127,32 +127,19 @@ namespace AnointedAutomation.Concepts.Conscience
             return list;
         }
 
-        private static List<string> ConvertFacets(IReadOnlyList<CharterFacetId> facets)
+        private static List<string> ConvertToStrings<T>(IReadOnlyList<T> values)
+            where T : struct
         {
-            List<string> names = new List<string>(facets.Count);
-            for (int i = 0; i < facets.Count; i++)
+            List<string> names = new List<string>(values.Count);
+            for (int i = 0; i < values.Count; i++)
             {
-                names.Add(facets[i].ToString());
-            }
-            return names;
-        }
+                string? name = values[i].ToString();
+                if (name == null)
+                {
+                    throw new InvalidOperationException("Value cannot be converted to a string.");
+                }
 
-        private static List<string> ConvertScripture(IReadOnlyList<ScriptureReference> scripture)
-        {
-            List<string> texts = new List<string>(scripture.Count);
-            for (int i = 0; i < scripture.Count; i++)
-            {
-                texts.Add(scripture[i].ToString());
-            }
-            return texts;
-        }
-
-        private static List<string> ConvertSins(IReadOnlyList<SinId> sins)
-        {
-            List<string> names = new List<string>(sins.Count);
-            for (int i = 0; i < sins.Count; i++)
-            {
-                names.Add(sins[i].ToString());
+                names.Add(name);
             }
             return names;
         }

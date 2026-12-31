@@ -285,13 +285,7 @@ namespace AnointedAutomation.Reconciliation
         /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
         private static int CompareAmbiguous(AmbiguousSet first, AmbiguousSet second)
         {
-            int byLeft = CompareIds(first.LeftIds, second.LeftIds);
-            if (byLeft != 0)
-            {
-                return byLeft;
-            }
-
-            return CompareIds(first.RightIds, second.RightIds);
+            return CompareIdPairs(first.LeftIds, first.RightIds, second.LeftIds, second.RightIds);
         }
 
         /// <summary>
@@ -319,13 +313,22 @@ namespace AnointedAutomation.Reconciliation
         /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
         private static int CompareConflicts(ReconConflict conflict1, ReconConflict conflict2)
         {
-            int byLeft = CompareIds(conflict1.LeftIds, conflict2.LeftIds);
+            return CompareIdPairs(conflict1.LeftIds, conflict1.RightIds, conflict2.LeftIds, conflict2.RightIds);
+        }
+
+        private static int CompareIdPairs(
+            IReadOnlyList<string> firstLeft,
+            IReadOnlyList<string> firstRight,
+            IReadOnlyList<string> secondLeft,
+            IReadOnlyList<string> secondRight)
+        {
+            int byLeft = CompareIds(firstLeft, secondLeft);
             if (byLeft != 0)
             {
                 return byLeft;
             }
 
-            return CompareIds(conflict1.RightIds, conflict2.RightIds);
+            return CompareIds(firstRight, secondRight);
         }
 
         /// <summary>

@@ -137,12 +137,12 @@ namespace AnointedAutomation.Analyzers.Tests
         if (flag)
         {
             int x = Compute();
-            Use(x);
+            Use(x + 1);
         }
         {|AA0024:else|}
         {
             int y = Compute();
-            Use(y);
+            Use(y + 1);
         }
     }
 }";

@@ -179,7 +179,7 @@ namespace AnointedAutomation.Analyzers
                 return token.StartsWith(VariablePrefix, StringComparison.Ordinal);
             }
 
-            private static bool TryGetLiteralPlaceholder(SyntaxToken token, out string? placeholder)
+            private bool TryGetLiteralPlaceholder(SyntaxToken token, out string? placeholder)
             {
                 placeholder = null;
                 if (!(token.Parent is LiteralExpressionSyntax literal) || literal.Token != token)
@@ -193,13 +193,13 @@ namespace AnointedAutomation.Analyzers
                 return true;
             }
 
-            private static bool TryGetRenamableSymbol(SyntaxToken token, out ISymbol? symbol)
+            private bool TryGetRenamableSymbol(SyntaxToken token, out ISymbol? symbol)
             {
                 symbol = GetSymbolForToken(token);
                 return symbol is ILocalSymbol || symbol is IParameterSymbol;
             }
 
-            private static ISymbol? GetSymbolForToken(SyntaxToken token)
+            private ISymbol? GetSymbolForToken(SyntaxToken token)
             {
                 SyntaxNode? parent = token.Parent;
                 if (parent == null)
@@ -225,34 +225,29 @@ namespace AnointedAutomation.Analyzers
                 return null;
             }
 
-            private static ISymbol? GetDeclaredSymbol(SyntaxToken token, SyntaxNode declaration)
+            private ISymbol? GetDeclaredSymbol(SyntaxToken token, SyntaxNode declaration)
             {
-                if (declaration is VariableDeclaratorSyntax declarator && declarator.Identifier == token)
-                {
-                    return model.GetDeclaredSymbol(declarator, CancellationToken.None);
-                }
+                SyntaxNode? declaringNode = GetMatchingDeclaration(token, declaration);
+                return declaringNode == null ? null : model.GetDeclaredSymbol(declaringNode, CancellationToken.None);
+            }
 
-                if (declaration is ParameterSyntax parameter && parameter.Identifier == token)
+            private static SyntaxNode? GetMatchingDeclaration(SyntaxToken token, SyntaxNode declaration)
+            {
+                switch (declaration)
                 {
-                    return model.GetDeclaredSymbol(parameter, CancellationToken.None);
+                    case VariableDeclaratorSyntax declarator when declarator.Identifier == token:
+                        return declarator;
+                    case ParameterSyntax parameter when parameter.Identifier == token:
+                        return parameter;
+                    case SingleVariableDesignationSyntax designation when designation.Identifier == token:
+                        return designation;
+                    case CatchDeclarationSyntax catchDeclaration when catchDeclaration.Identifier == token:
+                        return catchDeclaration;
+                    case ForEachStatementSyntax forEach when forEach.Identifier == token:
+                        return forEach;
+                    default:
+                        return null;
                 }
-
-                if (declaration is SingleVariableDesignationSyntax designation && designation.Identifier == token)
-                {
-                    return model.GetDeclaredSymbol(designation, CancellationToken.None);
-                }
-
-                if (declaration is CatchDeclarationSyntax catchDeclaration && catchDeclaration.Identifier == token)
-                {
-                    return model.GetDeclaredSymbol(catchDeclaration, CancellationToken.None);
-                }
-
-                if (declaration is ForEachStatementSyntax forEach && forEach.Identifier == token)
-                {
-                    return model.GetDeclaredSymbol(forEach, CancellationToken.None);
-                }
-
-                return null;
             }
 
             private static bool IsInsideNameOf(SyntaxNode node)
