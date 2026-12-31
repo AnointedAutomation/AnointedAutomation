@@ -299,7 +299,7 @@ namespace AnointedAutomation.ETL
                 throw new RestJsonException("invalid-profile", "The profile paging cursor path is required for cursor paging.");
             }
 
-            JsonNode? node = RestJsonRequestExecutor.Navigate(root, cursorPath!);
+            JsonNode? node = RestJsonRequestExecutor.Navigate(root, cursorPath);
             string? next = ReadNonEmptyString(node);
             if (next == null)
             {
