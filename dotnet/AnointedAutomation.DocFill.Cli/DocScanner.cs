@@ -25,6 +25,8 @@ namespace AnointedAutomation.DocFill.Cli
     {
         /// <summary>Guards the one MSBuild registration of the process.</summary>
         private static readonly object LocatorLock = new object();
+        /// <summary>The characters that separate path segments on any platform.</summary>
+        private static readonly char[] PathSeparators = { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
         /// <summary>How long the load, and then each project, may take.</summary>
         private readonly TimeSpan stepTimeout;
 
@@ -120,7 +122,7 @@ namespace AnointedAutomation.DocFill.Cli
         internal static bool IsBuildOutput(string projectDirectory, string filePath)
         {
             string[] segments = Path.GetRelativePath(projectDirectory, filePath)
-                .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                .Split(PathSeparators);
             return segments.Take(segments.Length - 1).Any(segment =>
                 string.Equals(segment, "obj", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(segment, "bin", StringComparison.OrdinalIgnoreCase));
