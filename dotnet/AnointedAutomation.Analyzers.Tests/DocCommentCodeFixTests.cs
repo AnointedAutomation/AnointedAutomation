@@ -278,7 +278,7 @@ class C
             CodeAction? action = await provider.GetFixAllProvider()!.GetFixAsync(context);
 
             Assert.NotNull(action);
-            Assert.Equal(Lines(fixedSource, "\n"), Lines(await ApplyAsync(document, action!), "\n"));
+            Assert.Equal(Lines(fixedSource, "\n"), Lines(await ApplyAsync(document, action), "\n"));
         }
 
         /// <summary>
