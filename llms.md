@@ -17,6 +17,34 @@ Open-source .NET / NuGet libraries by Anointed Automation Corporation, stewarded
 
 ## Packages
 
+### AnointedAutomation.Adapter.Excel 1.0.0
+
+Excel workbook source and target adapter for AnointedAutomation.ETL: reads selected visible sheets/ranges without executing formulas or external links, preserves leading zeros and date/decimal semantics, rejects malformed headers, and writes new files by default with formula-injection-safe export.
+
+- Depends on: NuGet ClosedXML, System.IO.Packaging; AnointedAutomation AnointedAutomation.ETL, AnointedAutomation.Logging, AnointedAutomation.Utility
+- Namespaces: `AnointedAutomation.Adapter.Excel`
+- Key types: `ExcelSourceAdapter`, `ExcelTargetAdapter`, `ExcelTypeMap`
+- Notes: `ExcelSourceAdapter` is an `ISourceAdapter` read-only `.xlsx` source with visible-sheet/range selection, schema from the header row, stable row order, leading-zero preservation, and workbook/sheet/schema fingerprint. `ExcelTargetAdapter` is an `ITargetAdapter` that writes rows by target key to a worksheet, creates a missing workbook or sheet, supports insert, upsert and readback by key, and does not overwrite an existing output file unless explicitly allowed. `ExcelTypeMap` provides explicit cell-to-ETL type mapping, UTC timestamp formatting, decimal scale and formula-injection protection. Only `.xlsx` workbooks are read or written; hidden sheets are skipped; formulas are never evaluated.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Adapter.Excel (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Adapter.Excel/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Adapter.Excel
+```
+
+### AnointedAutomation.Adapter.SQLite 1.0.0
+
+SQLite source and target adapter for AnointedAutomation.ETL: read-only source connections, schema metadata from PRAGMA, explicit type affinities and conversion rules, parameterized writes, and transaction-protected targets.
+
+- Depends on: NuGet Microsoft.Data.Sqlite, SQLitePCLRaw.lib.e_sqlite3; AnointedAutomation AnointedAutomation.ETL, AnointedAutomation.Logging, AnointedAutomation.Utility
+- Namespaces: `AnointedAutomation.Adapter.SQLite`
+- Key types: `SQLiteSourceAdapter`, `SQLiteTargetAdapter`, `SQLiteTypeMap`
+- Notes: `SQLiteSourceAdapter` is an `ISourceAdapter` read-only SQLite source (`Mode=ReadOnly`) with schema from `PRAGMA table_info`, stable `rowid` ordering, and schema/content fingerprint. `SQLiteTargetAdapter` is an `ITargetAdapter` with transaction-protected target, parameterized insert and upsert, readback by key, and no DDL. `SQLiteTypeMap` maps SQLite affinities to ETL types. All identifiers are validated and all values are bound as parameters; no dynamic SQL beyond bounded, validated identifiers.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Adapter.SQLite (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Adapter.SQLite/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Adapter.SQLite
+```
+
 ### AnointedAutomation.Algorithms 1.1.8
 
 Encode QR codes in pure C# with no native or third party dependency. Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection, circle arithmetic for anything that wraps around, scalar math ported from the Stride game engine (lerp, smooth step, exp decay, clamp, snap, power of two, alignment, angle units, sRGB), and a 64-bit image difference hash. Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.
