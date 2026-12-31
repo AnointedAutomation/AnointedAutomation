@@ -1,0 +1,3 @@
+<Project>
+  <!-- Stops the repository props: the fixture holds undocumented members on purpose, so no rule may run on it. -->
+</Project>

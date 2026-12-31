@@ -96,6 +96,39 @@ namespace AnointedAutomation.Analyzers
             }
         }
 
+        /// <summary>
+        /// Lists the tags the doc comment of a declaration must carry, in writing order: <c>summary</c>,
+        /// <c>typeparam:name</c>, <c>param:name</c> and <c>returns</c>.
+        /// </summary>
+        /// <param name="declaration">The declaration, a node for which <see cref="IsDocumentable"/> is true.</param>
+        /// <param name="symbol">The symbol the declaration declares.</param>
+        /// <returns>The tag keys.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public static ImmutableArray<string> RequiredTags(SyntaxNode declaration, ISymbol symbol)
+        {
+            if (declaration == null)
+            {
+                throw new ArgumentNullException(nameof(declaration));
+            }
+
+            if (symbol == null)
+            {
+                throw new ArgumentNullException(nameof(symbol));
+            }
+
+            ImmutableArray<string>.Builder tags = ImmutableArray.CreateBuilder<string>();
+            tags.Add(SummaryTag);
+            tags.AddRange(TypeParameterNames(symbol).Select(name => TypeParamTag + ":" + name));
+            tags.AddRange(ParameterNames(declaration, symbol).Select(name => ParamTag + ":" + name));
+            bool? returns = ReturnsRequired(symbol);
+            if (returns.HasValue && returns.Value)
+            {
+                tags.Add(ReturnsTag);
+            }
+
+            return tags.ToImmutable();
+        }
+
         /// <summary>Adds a finding for each blank element (AA0009).</summary>
         /// <param name="elements">The top-level elements of the doc comment.</param>
         /// <param name="findings">The list the findings are added to.</param>

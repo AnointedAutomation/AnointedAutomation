@@ -1143,6 +1143,13 @@ never holds the client secret, it opens the partner's OWN server start route in 
 - `AnointedSignInButton.kt`: Compose button (optional, `compileOnly` Compose).
 - Tests: `android/AnointedSSO/anointedsso/src/test` (JUnit4). CI: `.github/workflows/android-anointed-sso.yml`.
 
+### 66. AnointedAutomation.DocFill.Cli v1.0.0 (`dotnet/AnointedAutomation.DocFill.Cli/`)
+The `anointed-docfill` dotnet tool. `scan` lists the members of a .sln or .csproj whose XML doc comment is missing or has missing or blank tags, using `DocCommentInspector` from AnointedAutomation.Analyzers.
+
+- Key types: `DocFillCli`, `DocScanner`, `DocFileWork`, `DocWorkItem`, `ContentHasher`, `DocScanException`
+- Tests: `AnointedAutomation.DocFill.Cli.Tests`.
+- README.md: usage and reference.
+
 ## Inter-Library Dependencies
 
 ```
