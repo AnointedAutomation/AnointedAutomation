@@ -46,27 +46,28 @@ namespace AnointedAutomation.ETL
         /// <summary>Discovers the schema from the Google Sheets spreadsheet.</summary>
         public async Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
         {
-            var spreadsheet = await _service.Spreadsheets.Get(_spreadsheetId).ExecuteAsync(cancellationToken);
+            Spreadsheet spreadsheet = await _service.Spreadsheets.Get(_spreadsheetId).ExecuteAsync(cancellationToken);
 
-            var sheet = spreadsheet.Sheets.FirstOrDefault(s => !string.IsNullOrEmpty(s.Properties?.Title) && string.Equals(s.Properties.Title, GetSheetName(_range), StringComparison.Ordinal));
-            if (sheet == null)
-            {
-                throw new InvalidOperationException("Google Sheets: no sheet found with the specified range.");
-            }
+            Sheet sheet = spreadsheet.Sheets.First(s => !string.IsNullOrEmpty(s.Properties?.Title) && string.Equals(s.Properties.Title, GetSheetName(_range), StringComparison.Ordinal));
 
-            var range = sheet.Properties.Title;
-            var values = await _service.Spreadsheets.Values.Get(_spreadsheetId, range).ExecuteAsync(cancellationToken);
+            string range = sheet.Properties.Title;
+            ValueRange values = await _service.Spreadsheets.Values.Get(_spreadsheetId, range).ExecuteAsync(cancellationToken);
 
             if (values.Values == null || values.Values.Count == 0)
             {
                 return new DataSchema("GoogleSheets", new List<FieldSchema>());
             }
 
-            var headerRow = values.Values[0];
-            var fields = new List<FieldSchema>();
+            IList<object> headerRow = values.Values[0];
+            List<FieldSchema> fields = new List<FieldSchema>();
             for (int i = 0; i < headerRow.Count; i++)
             {
-                var headerName = headerRow[i]?.ToString() ?? throw new InvalidOperationException("Google Sheets header value cannot be null; explicit handling required for missing values.");
+                object? cell = headerRow[i];
+                if (cell == null)
+                {
+                    throw new InvalidOperationException("Google Sheets header value cannot be null; explicit handling required for missing values.");
+                }
+                string headerName = cell.ToString() ?? throw new InvalidOperationException("Google Sheets header value cannot be null; explicit handling required for missing values.");
                 fields.Add(new FieldSchema(headerName, FieldType.String, false, null));
             }
 
@@ -76,7 +77,7 @@ namespace AnointedAutomation.ETL
         private static string? GetSheetName(string? range)
         {
             if (string.IsNullOrEmpty(range)) return null;
-            var exclaimIdx = range.IndexOf('!');
+            int exclaimIdx = range.IndexOf('!');
             if (exclaimIdx >= 0)
             {
                 return range.Substring(0, exclaimIdx);
@@ -92,23 +93,22 @@ namespace AnointedAutomation.ETL
                  throw new InvalidOperationException("Google Sheets: range must be explicitly specified for key lookup.");
              }
 
-             var values = await _service.Spreadsheets.Values.Get(_spreadsheetId, _range).ExecuteAsync(cancellationToken);
+             ValueRange values = await _service.Spreadsheets.Values.Get(_spreadsheetId, _range).ExecuteAsync(cancellationToken);
 
              if (values.Values == null || values.Values.Count < 2)
              {
                  return null;
              }
 
-             // Search for the target key in the first column (skip header row)
              for (int row = 1; row < values.Values.Count; row++)
              {
-                 var keyCell = values.Values[row][0];
-                 if (keyCell != null && keyCell is string key && string.Equals(key, targetKey, StringComparison.Ordinal))
+                 object? keyCell = values.Values[row][0];
+                 if (keyCell is string key && string.Equals(key, targetKey, StringComparison.Ordinal))
                  {
-                     var data = new JsonObject();
+                     JsonObject data = new JsonObject();
                      for (int col = 0; col < values.Values[row].Count; col++)
                      {
-                         var cell = values.Values[row][col];
+                         object? cell = values.Values[row][col];
                          if (cell == null)
                          {
                              throw new InvalidOperationException("Google Sheets cell value cannot be null; explicit handling required for missing values.");
@@ -130,31 +130,27 @@ namespace AnointedAutomation.ETL
                 throw new InvalidOperationException("Google Sheets: range must be explicitly specified for write.");
             }
 
-            // Read existing values
-            var existing = await _service.Spreadsheets.Values.Get(_spreadsheetId, _range).ExecuteAsync(cancellationToken);
+            ValueRange existing = await _service.Spreadsheets.Values.Get(_spreadsheetId, _range).ExecuteAsync(cancellationToken);
 
-// Find the row to write to based on targetKey
-             int rowIndex = -1;
-             for (int i = 1; i < existing.Values.Count; i++)
-             {
-                 var keyCell = existing.Values[i][0];
-                 if (keyCell != null && keyCell is string key && string.Equals(key, targetKey, StringComparison.Ordinal))
-                 {
-                     rowIndex = i;
-                     break;
-                 }
-             }
-
-             // Build the row data from the JsonObject
-             var cellValues = row.Select(kvp => 
-                 kvp.Value == null 
-                     ? throw new InvalidOperationException("Target row value cannot be null; explicit handling required for missing values.") 
-                     : kvp.Value.ToString()).ToList();
-
-            // Write back to Google Sheets
-            var valueRange = new ValueRange
+            int rowIndex = -1;
+            for (int i = 1; i < existing.Values.Count; i++)
             {
-                Values = new List<List<object>> { (IList<object>)cellValues.Cast<object>().ToList() }
+                object? keyCell = existing.Values[i][0];
+                if (keyCell is string key && string.Equals(key, targetKey, StringComparison.Ordinal))
+                {
+                    rowIndex = i;
+                    break;
+                }
+            }
+
+            List<string> cellValues = row.Select(kvp =>
+                kvp.Value == null
+                    ? throw new InvalidOperationException("Target row value cannot be null; explicit handling required for missing values.")
+                    : kvp.Value.ToString() ?? throw new InvalidOperationException("Target row value cannot be null; explicit handling required for missing values.")).ToList();
+
+            ValueRange valueRange = new ValueRange
+            {
+                Values = new List<List<object>> { cellValues.Cast<object>().ToList() }
             };
 
             await _service.Spreadsheets.Values.Update(valueRange, _spreadsheetId, _range).ExecuteAsync(cancellationToken);

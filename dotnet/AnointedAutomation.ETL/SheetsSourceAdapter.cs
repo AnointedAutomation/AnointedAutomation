@@ -46,27 +46,28 @@ namespace AnointedAutomation.ETL
         /// <summary>Discovers the schema from the Google Sheets spreadsheet.</summary>
         public async Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
         {
-            var spreadsheet = await _service.Spreadsheets.Get(_spreadsheetId).ExecuteAsync(cancellationToken);
+            Spreadsheet spreadsheet = await _service.Spreadsheets.Get(_spreadsheetId).ExecuteAsync(cancellationToken);
 
-            var sheet = spreadsheet.Sheets.FirstOrDefault(s => !string.IsNullOrEmpty(s.Properties?.Title) && string.Equals(s.Properties.Title, GetSheetName(_range), StringComparison.Ordinal));
-            if (sheet == null)
-            {
-                throw new InvalidOperationException("Google Sheets: no sheet found with the specified range.");
-            }
+            Sheet sheet = spreadsheet.Sheets.First(s => !string.IsNullOrEmpty(s.Properties?.Title) && string.Equals(s.Properties.Title, GetSheetName(_range), StringComparison.Ordinal));
 
-            var range = sheet.Properties.Title;
-            var values = await _service.Spreadsheets.Values.Get(_spreadsheetId, range).ExecuteAsync(cancellationToken);
+            string range = sheet.Properties.Title;
+            ValueRange values = await _service.Spreadsheets.Values.Get(_spreadsheetId, range).ExecuteAsync(cancellationToken);
 
             if (values.Values == null || values.Values.Count == 0)
             {
                 return new DataSchema("GoogleSheets", new List<FieldSchema>());
             }
 
-            var headerRow = values.Values[0];
-            var fields = new List<FieldSchema>();
+            IList<object> headerRow = values.Values[0];
+            List<FieldSchema> fields = new List<FieldSchema>();
             for (int i = 0; i < headerRow.Count; i++)
             {
-                var headerName = headerRow[i]?.ToString() ?? throw new InvalidOperationException("Google Sheets header value cannot be null; explicit handling required for missing values.");
+                object? cell = headerRow[i];
+                if (cell == null)
+                {
+                    throw new InvalidOperationException("Google Sheets header value cannot be null; explicit handling required for missing values.");
+                }
+                string headerName = cell.ToString() ?? throw new InvalidOperationException("Google Sheets header value cannot be null; explicit handling required for missing values.");
                 fields.Add(new FieldSchema(headerName, FieldType.String, false, null));
             }
 
@@ -76,7 +77,7 @@ namespace AnointedAutomation.ETL
         private static string? GetSheetName(string? range)
         {
             if (string.IsNullOrEmpty(range)) return null;
-            var exclaimIdx = range.IndexOf('!');
+            int exclaimIdx = range.IndexOf('!');
             if (exclaimIdx >= 0)
             {
                 return range.Substring(0, exclaimIdx);
@@ -87,8 +88,8 @@ namespace AnointedAutomation.ETL
         /// <summary>Gets a stable fingerprint of source content/schema for revalidation.</summary>
         public async Task<string> GetFingerprintAsync(CancellationToken cancellationToken)
         {
-            var spreadsheet = await _service.Spreadsheets.Get(_spreadsheetId).ExecuteAsync(cancellationToken);
-            var hash = System.Security.Cryptography.SHA256.HashData(
+            Spreadsheet spreadsheet = await _service.Spreadsheets.Get(_spreadsheetId).ExecuteAsync(cancellationToken);
+            byte[] hash = System.Security.Cryptography.SHA256.HashData(
                 System.Text.Encoding.UTF8.GetBytes(spreadsheet.SpreadsheetId));
             return Convert.ToBase64String(hash);
         }
@@ -101,13 +102,13 @@ namespace AnointedAutomation.ETL
                 throw new InvalidOperationException("Google Sheets: range must be explicitly specified; cannot default to Sheet1!A1:Z10000.");
             }
 
-            var request = _service.Spreadsheets.Values.Get(_spreadsheetId, _range);
-            var response = await request.ExecuteAsync(cancellationToken);
+            SpreadsheetsResource.ValuesResource.GetRequest request = _service.Spreadsheets.Values.Get(_spreadsheetId, _range);
+            ValueRange response = await request.ExecuteAsync(cancellationToken);
 
             if (response.Values != null && response.Values.Count > 1)
             {
                 bool isHeader = true;
-                foreach (var row in response.Values)
+                foreach (IList<object> row in response.Values)
                 {
                     if (isHeader)
                     {
@@ -115,11 +116,11 @@ namespace AnointedAutomation.ETL
                         continue;
                     }
 
-                    var sourceId = Guid.NewGuid().ToString();
-                    var data = new JsonObject();
+                    string sourceId = Guid.NewGuid().ToString();
+                    JsonObject data = new JsonObject();
                     for (int i = 0; i < row.Count; i++)
                     {
-                        var cellValue = row[i];
+                        object? cellValue = row[i];
                         if (cellValue == null)
                         {
                             throw new InvalidOperationException("Google Sheets cell value cannot be null; explicit handling required for missing values.");
