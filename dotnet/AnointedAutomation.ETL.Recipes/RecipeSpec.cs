@@ -860,12 +860,12 @@ namespace AnointedAutomation.ETL.Recipes
 
         private static void CheckBound(string id, decimal value, string? min, string? max)
         {
-            if (min != null && !decimal.TryParse(min, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal minimum))
+            if (min != null && !decimal.TryParse(min, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal _))
             {
                 throw new ArgumentException("The minimum for parameter '" + id + "' is not a decimal: '" + min + "'.", id);
             }
 
-            if (max != null && !decimal.TryParse(max, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal maximum))
+            if (max != null && !decimal.TryParse(max, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal _))
             {
                 throw new ArgumentException("The maximum for parameter '" + id + "' is not a decimal: '" + max + "'.", id);
             }
@@ -878,12 +878,12 @@ namespace AnointedAutomation.ETL.Recipes
 
         private static void CheckBound(string id, int value, string? min, string? max)
         {
-            if (min != null && !int.TryParse(min, NumberStyles.Integer, CultureInfo.InvariantCulture, out int minimum))
+            if (min != null && !int.TryParse(min, NumberStyles.Integer, CultureInfo.InvariantCulture, out int _))
             {
                 throw new ArgumentException("The minimum for parameter '" + id + "' is not an int: '" + min + "'.", id);
             }
 
-            if (max != null && !int.TryParse(max, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maximum))
+            if (max != null && !int.TryParse(max, NumberStyles.Integer, CultureInfo.InvariantCulture, out int _))
             {
                 throw new ArgumentException("The maximum for parameter '" + id + "' is not an int: '" + max + "'.", id);
             }
@@ -896,12 +896,12 @@ namespace AnointedAutomation.ETL.Recipes
 
         private static void CheckBound(string id, bool value, string? min, string? max)
         {
-            if (min != null && !bool.TryParse(min, out bool minimum))
+            if (min != null && !bool.TryParse(min, out bool _))
             {
                 throw new ArgumentException("The minimum for parameter '" + id + "' is not a bool: '" + min + "'.", id);
             }
 
-            if (max != null && !bool.TryParse(max, out bool maximum))
+            if (max != null && !bool.TryParse(max, out bool _))
             {
                 throw new ArgumentException("The maximum for parameter '" + id + "' is not a bool: '" + max + "'.", id);
             }
