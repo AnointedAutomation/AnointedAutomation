@@ -55,6 +55,30 @@ dotnet tool install -g AnointedAutomation.Algorithms.Cli
 anointed-algo wrap-add 11 3 12
 ```
 
+### AnointedAutomation.Resilience 1.0.0
+
+Resilience policies for .NET on an injected TimeProvider: bounded retries with capped exponential backoff and injectable jitter for caller-classified transient failures, and a timeout that stays distinct from caller cancellation.
+
+- Depends on: NuGet none directly (Microsoft.Extensions.Logging.Abstractions comes in through AnointedAutomation.Logging); AnointedAutomation AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Resilience`
+- Key types: `IResiliencePolicy`, `IJitter`, `FullJitter`, `NoJitter`, `RetryPolicy`, `TimeoutPolicy`, `ResilienceTimeoutException`
+- Notes: `RetryPolicy(maxAttempts, baseDelay, maxDelay, isTransient, jitter, timeProvider)` counts every attempt including the first, retries only failures the caller's `isTransient` function classifies as transient, never retries caller cancellation, and rethrows the last exception unchanged. Delay before retry `n` is `min(maxDelay, baseDelay * 2^(n - 1))`, then `jitter.Apply(delay)`; `RetryPolicy.ComputeDelay(retryNumber, baseDelay, maxDelay)` returns that value without overflow. `FullJitter(Random)` returns a uniform wait in `[0, delay]`; `NoJitter` returns the delay unchanged. `TimeoutPolicy(timeout, timeProvider)` passes a token linked to the caller's token and the deadline, returns at the deadline even when the operation ignores its token, and throws `ResilienceTimeoutException` (with `Timeout`) on the deadline; caller cancellation stays `OperationCanceledException`. Every failed attempt and every timeout logs through `LogMessage.Warning` with attempt or timeout ids.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Resilience (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Resilience/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Resilience
+```
+
+```csharp
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using AnointedAutomation.Resilience;
+
+RetryPolicy retry = new RetryPolicy(3, TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(2), exception => true, new FullJitter(new Random(42)), TimeProvider.System);
+int result = await retry.ExecuteAsync(token => Task.FromResult(1), CancellationToken.None);
+```
+
 ### AnointedAutomation.Units 1.0.1
 
 Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.
