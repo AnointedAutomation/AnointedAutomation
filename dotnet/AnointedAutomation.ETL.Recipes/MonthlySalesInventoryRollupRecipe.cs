@@ -14,6 +14,10 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     public sealed class MonthlySalesInventoryRollupRecipe : IRecipe
     {
+        private const string CurrencyColumn = "currency";
+        private const string InventorySource = "inventory";
+        private const string SalesSource = "sales";
+
         private readonly RecipeSpec spec;
 
         /// <summary>
@@ -49,184 +53,80 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            Table sales = RecipeSupport.RequireInput(context, "sales");
-            Table inventory = RecipeSupport.RequireInput(context, "inventory");
-            RecipeSupport.RequireColumns(sales, "sales", "saleId", "saleDate", "sku", "currency", "quantity", "unitPrice");
-            RecipeSupport.RequireColumns(inventory, "inventory", "sku", "onHand");
-            RecipeOutput salesOutput = RecipeSupport.RequireOutput(context, "salesBySku");
-            RecipeOutput inventoryOutput = RecipeSupport.RequireOutput(context, "inventory");
-            RecipeOutput totalsOutput = RecipeSupport.RequireOutput(context, "currencyTotals");
-            RecipeOutput quarantineOutput = RecipeSupport.RequireOutput(context, "quarantine");
-            int lowStockThreshold = context.Parameters.GetInt("lowStockThreshold");
-            DateTimeOffset since = default(DateTimeOffset);
-            bool hasSince = false;
-            if (context.IsIncremental && !string.IsNullOrWhiteSpace(context.SinceUtc))
+            Table sales = RecipeSupport.RequireInput(context, SalesSource);
+            Table inventory = RecipeSupport.RequireInput(context, InventorySource);
+            RecipeSupport.RequireColumns(sales, SalesSource, "saleId", "saleDate", "sku", CurrencyColumn, "quantity", "unitPrice");
+            RecipeSupport.RequireColumns(inventory, InventorySource, "sku", "onHand");
+            RollupState state = new RollupState(
+                RecipeSupport.RequireOutput(context, "salesBySku"),
+                RecipeSupport.RequireOutput(context, InventorySource),
+                RecipeSupport.RequireOutput(context, "currencyTotals"),
+                RecipeSupport.RequireOutput(context, "quarantine"),
+                context.Parameters.GetInt("lowStockThreshold"))
             {
-                if (!DateTimeOffset.TryParse(context.SinceUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out since))
-                {
-                    throw new RecipeInputException("The incremental watermark '" + context.SinceUtc + "' is not a valid timestamp.");
-                }
-
-                hasSince = true;
-            }
-
-            List<IReadOnlyDictionary<string, object?>> quarantineRows = new List<IReadOnlyDictionary<string, object?>>();
-            Dictionary<string, SaleAggregate> aggregates = new Dictionary<string, SaleAggregate>(StringComparer.Ordinal);
-            Dictionary<string, decimal> currencyTotals = new Dictionary<string, decimal>(StringComparer.Ordinal);
-            DateTimeOffset? newestDate = null;
-            long invalidSales = 0;
-            long skippedSales = 0;
-            long validSales = 0;
-            long totalUnits = 0;
-
-            for (int index = 0; index < sales.Count; index++)
+                SinceUtc = context.SinceUtc,
+                Incremental = context.IsIncremental
+            };
+            state.ReadSince();
+            ReadSales(sales, state);
+            state.SalesRows = BuildSalesRows(state);
+            state.CurrencyRows = BuildCurrencyRows(state);
+            ReadInventory(inventory, state);
+            List<IReadOnlyDictionary<string, object?>> inventoryRows = BuildInventoryRows(state, out long lowStockItems);
+            string? watermark = state.NewestDate.HasValue
+                ? state.NewestDate.Value.ToString("O", CultureInfo.InvariantCulture)
+                : context.SinceUtc;
+            Dictionary<string, long> counts = new Dictionary<string, long>(StringComparer.Ordinal)
             {
-                IReadOnlyDictionary<string, string?> row = sales.Rows[index];
-                string saleDateText = Trim(Table.Get(row, "saleDate"));
-                if (!DateTimeOffset.TryParse(saleDateText, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTimeOffset saleDate))
-                {
-                    invalidSales++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, index + 1, "sales", "invalid-date", saleDateText));
-                    continue;
-                }
-
-                string sku = RecipeSupport.NormalizeKey(Table.Get(row, "sku"));
-                if (sku.Length == 0)
-                {
-                    invalidSales++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, index + 1, "sales", "missing-sku", saleDateText));
-                    continue;
-                }
-
-                string currency = RecipeSupport.NormalizeKey(Table.Get(row, "currency"));
-                if (!IsCurrency(currency))
-                {
-                    invalidSales++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, index + 1, "sales", "invalid-currency", currency));
-                    continue;
-                }
-
-                string quantityText = Trim(Table.Get(row, "quantity"));
-                if (!int.TryParse(quantityText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int quantity) || quantity <= 0)
-                {
-                    invalidSales++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, index + 1, "sales", "invalid-quantity", quantityText));
-                    continue;
-                }
-
-                string priceText = Trim(Table.Get(row, "unitPrice"));
-                if (!decimal.TryParse(priceText, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal unitPrice) || unitPrice < 0m)
-                {
-                    invalidSales++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, index + 1, "sales", "invalid-price", priceText));
-                    continue;
-                }
-
-                if (!newestDate.HasValue || saleDate > newestDate.Value)
-                {
-                    newestDate = saleDate;
-                }
-
-                if (hasSince && saleDate <= since)
-                {
-                    skippedSales++;
-                    continue;
-                }
-
-                validSales++;
-                totalUnits += quantity;
-                string month = saleDate.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-                string key = month + "\u001F" + sku + "\u001F" + currency;
-                if (!aggregates.TryGetValue(key, out SaleAggregate? aggregate))
-                {
-                    aggregate = new SaleAggregate
-                    {
-                        Currency = currency,
-                        Month = month,
-                        Sku = sku
-                    };
-                    aggregates[key] = aggregate;
-                }
-
-                aggregate.Units += quantity;
-                aggregate.Revenue += quantity * unitPrice;
-                if (!currencyTotals.TryGetValue(currency, out decimal existing))
-                {
-                    existing = 0m;
-                }
-
-                currencyTotals[currency] = existing + (quantity * unitPrice);
-            }
-
-            List<SaleAggregate> orderedAggregates = new List<SaleAggregate>(aggregates.Values);
-            orderedAggregates.Sort(CompareAggregates);
-            List<IReadOnlyDictionary<string, object?>> salesRows = new List<IReadOnlyDictionary<string, object?>>();
-            for (int index = 0; index < orderedAggregates.Count; index++)
+                ["currencyCount"] = state.CurrencyRows.Count,
+                ["invalidInventory"] = state.InvalidInventory,
+                ["invalidSales"] = state.InvalidSales,
+                ["inventoryItems"] = state.InventoryEntries.Count,
+                ["lowStockItems"] = lowStockItems,
+                ["rolledUpRows"] = state.SalesRows.Count,
+                ["skippedSales"] = state.SkippedSales,
+                ["totalInventory"] = inventory.Count,
+                ["totalSales"] = sales.Count,
+                ["totalUnits"] = state.TotalUnits,
+                ["validSales"] = state.ValidSales
+            };
+            Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> outputs = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(StringComparer.Ordinal)
             {
-                SaleAggregate aggregate = orderedAggregates[index];
-                Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
-                {
-                    ["month"] = aggregate.Month,
-                    ["sku"] = aggregate.Sku,
-                    ["currency"] = aggregate.Currency,
-                    ["unitsSold"] = aggregate.Units,
-                    ["revenue"] = RecipeSupport.FormatMoney(aggregate.Revenue)
-                };
-                salesRows.Add(RecipeSupport.CreateRow(salesOutput.Columns, values));
-            }
+                [state.SalesOutput.Id] = state.SalesRows,
+                [state.InventoryOutput.Id] = inventoryRows,
+                [state.CurrencyOutput.Id] = state.CurrencyRows,
+                [state.QuarantineOutput.Id] = state.QuarantineRows
+            };
+            return Task.FromResult(new RecipeExecutionResult(outputs, counts, watermark));
+        }
 
+        private static List<IReadOnlyDictionary<string, object?>> BuildCurrencyRows(RollupState state)
+        {
             List<IReadOnlyDictionary<string, object?>> currencyRows = new List<IReadOnlyDictionary<string, object?>>();
-            List<string> currencies = new List<string>(currencyTotals.Keys);
+            List<string> currencies = new List<string>(state.CurrencyTotals.Keys);
             currencies.Sort(StringComparer.Ordinal);
             for (int index = 0; index < currencies.Count; index++)
             {
                 string currency = currencies[index];
                 Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    ["currency"] = currency,
-                    ["revenue"] = RecipeSupport.FormatMoney(currencyTotals[currency])
+                    [CurrencyColumn] = currency,
+                    ["revenue"] = RecipeSupport.FormatMoney(state.CurrencyTotals[currency])
                 };
-                currencyRows.Add(RecipeSupport.CreateRow(totalsOutput.Columns, values));
+                currencyRows.Add(RecipeSupport.CreateRow(state.CurrencyOutput.Columns, values));
             }
 
-            List<InventoryEntry> inventoryEntries = new List<InventoryEntry>();
-            HashSet<string> seenSkus = new HashSet<string>(StringComparer.Ordinal);
-            long invalidInventory = 0;
-            for (int index = 0; index < inventory.Count; index++)
-            {
-                IReadOnlyDictionary<string, string?> row = inventory.Rows[index];
-                string sku = RecipeSupport.NormalizeKey(Table.Get(row, "sku"));
-                if (sku.Length == 0)
-                {
-                    invalidInventory++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, index + 1, "inventory", "missing-sku", string.Empty));
-                    continue;
-                }
+            return currencyRows;
+        }
 
-                string onHandText = Trim(Table.Get(row, "onHand"));
-                if (!int.TryParse(onHandText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int onHand) || onHand < 0)
-                {
-                    invalidInventory++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, index + 1, "inventory", "invalid-on-hand", onHandText));
-                    continue;
-                }
-
-                if (!seenSkus.Add(sku))
-                {
-                    invalidInventory++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, index + 1, "inventory", "duplicate-sku", sku));
-                    continue;
-                }
-
-                inventoryEntries.Add(new InventoryEntry(sku, onHand, onHand <= lowStockThreshold));
-            }
-
-            inventoryEntries.Sort(CompareInventory);
+        private static List<IReadOnlyDictionary<string, object?>> BuildInventoryRows(RollupState state, out long lowStockItems)
+        {
+            state.InventoryEntries.Sort(CompareInventory);
             List<IReadOnlyDictionary<string, object?>> inventoryRows = new List<IReadOnlyDictionary<string, object?>>();
-            long lowStockItems = 0;
-            for (int index = 0; index < inventoryEntries.Count; index++)
+            lowStockItems = 0;
+            for (int index = 0; index < state.InventoryEntries.Count; index++)
             {
-                InventoryEntry entry = inventoryEntries[index];
+                InventoryEntry entry = state.InventoryEntries[index];
                 if (entry.LowStock)
                 {
                     lowStockItems++;
@@ -238,34 +138,32 @@ namespace AnointedAutomation.ETL.Recipes
                     ["onHand"] = entry.OnHand,
                     ["lowStock"] = entry.LowStock
                 };
-                inventoryRows.Add(RecipeSupport.CreateRow(inventoryOutput.Columns, values));
+                inventoryRows.Add(RecipeSupport.CreateRow(state.InventoryOutput.Columns, values));
             }
 
-            string? watermark = newestDate.HasValue
-                ? newestDate.Value.ToString("O", CultureInfo.InvariantCulture)
-                : context.SinceUtc;
-            Dictionary<string, long> counts = new Dictionary<string, long>(StringComparer.Ordinal)
+            return inventoryRows;
+        }
+
+        private static List<IReadOnlyDictionary<string, object?>> BuildSalesRows(RollupState state)
+        {
+            List<SaleAggregate> orderedAggregates = new List<SaleAggregate>(state.Aggregates.Values);
+            orderedAggregates.Sort(CompareAggregates);
+            List<IReadOnlyDictionary<string, object?>> salesRows = new List<IReadOnlyDictionary<string, object?>>();
+            for (int index = 0; index < orderedAggregates.Count; index++)
             {
-                ["currencyCount"] = currencies.Count,
-                ["invalidInventory"] = invalidInventory,
-                ["invalidSales"] = invalidSales,
-                ["inventoryItems"] = inventoryEntries.Count,
-                ["lowStockItems"] = lowStockItems,
-                ["rolledUpRows"] = salesRows.Count,
-                ["skippedSales"] = skippedSales,
-                ["totalInventory"] = inventory.Count,
-                ["totalSales"] = sales.Count,
-                ["totalUnits"] = totalUnits,
-                ["validSales"] = validSales
-            };
-            Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> outputs = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(StringComparer.Ordinal)
-            {
-                [salesOutput.Id] = salesRows,
-                [inventoryOutput.Id] = inventoryRows,
-                [totalsOutput.Id] = currencyRows,
-                [quarantineOutput.Id] = quarantineRows
-            };
-            return Task.FromResult(new RecipeExecutionResult(outputs, counts, watermark));
+                SaleAggregate aggregate = orderedAggregates[index];
+                Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["month"] = aggregate.Month,
+                    ["sku"] = aggregate.Sku,
+                    [CurrencyColumn] = aggregate.Currency,
+                    ["unitsSold"] = aggregate.Units,
+                    ["revenue"] = RecipeSupport.FormatMoney(aggregate.Revenue)
+                };
+                salesRows.Add(RecipeSupport.CreateRow(state.SalesOutput.Columns, values));
+            }
+
+            return salesRows;
         }
 
         private static int CompareAggregates(SaleAggregate left, SaleAggregate right)
@@ -326,6 +224,50 @@ namespace AnointedAutomation.ETL.Recipes
             return RecipeSupport.CreateRow(output.Columns, values);
         }
 
+        private static void ReadInventory(Table inventory, RollupState state)
+        {
+            for (int index = 0; index < inventory.Count; index++)
+            {
+                IReadOnlyDictionary<string, string?> row = inventory.Rows[index];
+                if (!TryReadInventoryRow(row, state, out InventoryEntry? entry, out string reason, out string value))
+                {
+                    state.InvalidInventory++;
+                    state.QuarantineRows.Add(QuarantineRow(state.QuarantineOutput, index + 1, InventorySource, reason, value));
+                    continue;
+                }
+
+                state.InventoryEntries.Add(entry!);
+            }
+        }
+
+        private static void ReadSales(Table sales, RollupState state)
+        {
+            for (int index = 0; index < sales.Count; index++)
+            {
+                IReadOnlyDictionary<string, string?> row = sales.Rows[index];
+                if (!TryReadSalesRow(row, out SaleRow? parsed, out string reason, out string value))
+                {
+                    state.InvalidSales++;
+                    state.QuarantineRows.Add(QuarantineRow(state.QuarantineOutput, index + 1, SalesSource, reason, value));
+                    continue;
+                }
+
+                SaleRow sale = parsed!;
+                if (!state.NewestDate.HasValue || sale.SaleDate > state.NewestDate.Value)
+                {
+                    state.NewestDate = sale.SaleDate;
+                }
+
+                if (state.HasSince && sale.SaleDate <= state.Since)
+                {
+                    state.SkippedSales++;
+                    continue;
+                }
+
+                state.AddSale(sale);
+            }
+        }
+
         private static string Trim(string? value)
         {
             if (value == null)
@@ -334,6 +276,96 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return value.Trim();
+        }
+
+        private static bool TryReadInventoryRow(
+            IReadOnlyDictionary<string, string?> row,
+            RollupState state,
+            out InventoryEntry? entry,
+            out string reason,
+            out string value)
+        {
+            entry = null;
+            string sku = RecipeSupport.NormalizeKey(Table.Get(row, "sku"));
+            if (sku.Length == 0)
+            {
+                reason = "missing-sku";
+                value = string.Empty;
+                return false;
+            }
+
+            string onHandText = Trim(Table.Get(row, "onHand"));
+            if (!int.TryParse(onHandText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int onHand) || onHand < 0)
+            {
+                reason = "invalid-on-hand";
+                value = onHandText;
+                return false;
+            }
+
+            if (!state.SeenSkus.Add(sku))
+            {
+                reason = "duplicate-sku";
+                value = sku;
+                return false;
+            }
+
+            entry = new InventoryEntry(sku, onHand, onHand <= state.LowStockThreshold);
+            reason = string.Empty;
+            value = string.Empty;
+            return true;
+        }
+
+        private static bool TryReadSalesRow(
+            IReadOnlyDictionary<string, string?> row,
+            out SaleRow? parsed,
+            out string reason,
+            out string value)
+        {
+            parsed = null;
+            string saleDateText = Trim(Table.Get(row, "saleDate"));
+            if (!DateTimeOffset.TryParse(saleDateText, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTimeOffset saleDate))
+            {
+                reason = "invalid-date";
+                value = saleDateText;
+                return false;
+            }
+
+            string sku = RecipeSupport.NormalizeKey(Table.Get(row, "sku"));
+            if (sku.Length == 0)
+            {
+                reason = "missing-sku";
+                value = saleDateText;
+                return false;
+            }
+
+            string currency = RecipeSupport.NormalizeKey(Table.Get(row, CurrencyColumn));
+            if (!IsCurrency(currency))
+            {
+                reason = "invalid-currency";
+                value = currency;
+                return false;
+            }
+
+            string quantityText = Trim(Table.Get(row, "quantity"));
+            if (!int.TryParse(quantityText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int quantity) || quantity <= 0)
+            {
+                reason = "invalid-quantity";
+                value = quantityText;
+                return false;
+            }
+
+            string priceText = Trim(Table.Get(row, "unitPrice"));
+            if (!decimal.TryParse(priceText, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal unitPrice) || unitPrice < 0m)
+            {
+                reason = "invalid-price";
+                value = priceText;
+                return false;
+            }
+
+            parsed = new SaleRow(saleDate, sku, currency, quantity, unitPrice);
+            reason = string.Empty;
+            value = string.Empty;
+            return true;
         }
 
         private sealed class InventoryEntry
@@ -352,6 +384,111 @@ namespace AnointedAutomation.ETL.Recipes
             public string Sku { get; }
         }
 
+        private sealed class RollupState
+        {
+            public RollupState(
+                RecipeOutput salesOutput,
+                RecipeOutput inventoryOutput,
+                RecipeOutput currencyOutput,
+                RecipeOutput quarantineOutput,
+                int lowStockThreshold)
+            {
+                SalesOutput = salesOutput;
+                InventoryOutput = inventoryOutput;
+                CurrencyOutput = currencyOutput;
+                QuarantineOutput = quarantineOutput;
+                LowStockThreshold = lowStockThreshold;
+            }
+
+            public Dictionary<string, SaleAggregate> Aggregates { get; } = new Dictionary<string, SaleAggregate>(StringComparer.Ordinal);
+
+            public RecipeOutput CurrencyOutput { get; }
+
+            public List<IReadOnlyDictionary<string, object?>> CurrencyRows { get; set; } = new List<IReadOnlyDictionary<string, object?>>();
+
+            public Dictionary<string, decimal> CurrencyTotals { get; } = new Dictionary<string, decimal>(StringComparer.Ordinal);
+
+            public bool HasSince { get; private set; }
+
+            public bool Incremental { get; set; }
+
+            public long InvalidInventory { get; set; }
+
+            public long InvalidSales { get; set; }
+
+            public List<InventoryEntry> InventoryEntries { get; } = new List<InventoryEntry>();
+
+            public RecipeOutput InventoryOutput { get; }
+
+            public int LowStockThreshold { get; }
+
+            public DateTimeOffset? NewestDate { get; set; }
+
+            public RecipeOutput QuarantineOutput { get; }
+
+            public List<IReadOnlyDictionary<string, object?>> QuarantineRows { get; } = new List<IReadOnlyDictionary<string, object?>>();
+
+            public RecipeOutput SalesOutput { get; }
+
+            public List<IReadOnlyDictionary<string, object?>> SalesRows { get; set; } = new List<IReadOnlyDictionary<string, object?>>();
+
+            public HashSet<string> SeenSkus { get; } = new HashSet<string>(StringComparer.Ordinal);
+
+            public DateTimeOffset Since { get; private set; }
+
+            public string? SinceUtc { get; set; }
+
+            public long SkippedSales { get; set; }
+
+            public long TotalUnits { get; set; }
+
+            public long ValidSales { get; set; }
+
+            public void AddSale(SaleRow sale)
+            {
+                ValidSales++;
+                TotalUnits += sale.Quantity;
+                string month = sale.SaleDate.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+                string key = month + "\u001F" + sale.Sku + "\u001F" + sale.Currency;
+                if (!Aggregates.TryGetValue(key, out SaleAggregate? aggregate))
+                {
+                    aggregate = new SaleAggregate
+                    {
+                        Currency = sale.Currency,
+                        Month = month,
+                        Sku = sale.Sku
+                    };
+                    Aggregates[key] = aggregate;
+                }
+
+                aggregate.Units += sale.Quantity;
+                decimal revenue = sale.Quantity * sale.UnitPrice;
+                aggregate.Revenue += revenue;
+                if (!CurrencyTotals.TryGetValue(sale.Currency, out decimal existing))
+                {
+                    existing = 0m;
+                }
+
+                CurrencyTotals[sale.Currency] = existing + revenue;
+            }
+
+            public void ReadSince()
+            {
+                if (!Incremental || string.IsNullOrWhiteSpace(SinceUtc))
+                {
+                    return;
+                }
+
+                if (!DateTimeOffset.TryParse(SinceUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTimeOffset since))
+                {
+                    throw new RecipeInputException("The incremental watermark '" + SinceUtc + "' is not a valid timestamp.");
+                }
+
+                Since = since;
+                HasSince = true;
+            }
+        }
+
         private sealed class SaleAggregate
         {
             public string Currency { get; set; } = string.Empty;
@@ -363,6 +500,28 @@ namespace AnointedAutomation.ETL.Recipes
             public string Sku { get; set; } = string.Empty;
 
             public long Units { get; set; }
+        }
+
+        private sealed class SaleRow
+        {
+            public SaleRow(DateTimeOffset saleDate, string sku, string currency, int quantity, decimal unitPrice)
+            {
+                SaleDate = saleDate;
+                Sku = sku;
+                Currency = currency;
+                Quantity = quantity;
+                UnitPrice = unitPrice;
+            }
+
+            public string Currency { get; }
+
+            public int Quantity { get; }
+
+            public DateTimeOffset SaleDate { get; }
+
+            public string Sku { get; }
+
+            public decimal UnitPrice { get; }
         }
     }
 }

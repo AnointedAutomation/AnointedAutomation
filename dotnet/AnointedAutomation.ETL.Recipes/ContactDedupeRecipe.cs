@@ -13,6 +13,10 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     public sealed class ContactDedupeRecipe : IRecipe
     {
+        private const string ContactIdColumn = "contactId";
+        private const string EmailColumn = "email";
+        private const string PhoneColumn = "phone";
+
         private readonly RecipeSpec spec;
 
         /// <summary>
@@ -49,21 +53,230 @@ namespace AnointedAutomation.ETL.Recipes
 
             cancellationToken.ThrowIfCancellationRequested();
             Table contacts = RecipeSupport.RequireInput(context, "contacts");
-            RecipeSupport.RequireColumns(contacts, "contacts", "contactId", "email", "phone", "firstName", "lastName");
+            RecipeSupport.RequireColumns(contacts, "contacts", ContactIdColumn, EmailColumn, PhoneColumn, "firstName", "lastName");
             RecipeOutput uniqueOutput = RecipeSupport.RequireOutput(context, "unique");
             RecipeOutput duplicateOutput = RecipeSupport.RequireOutput(context, "duplicates");
             RecipeOutput quarantineOutput = RecipeSupport.RequireOutput(context, "quarantine");
-
-            List<ContactCandidate> candidates = new List<ContactCandidate>();
             List<IReadOnlyDictionary<string, object?>> quarantineRows = new List<IReadOnlyDictionary<string, object?>>();
-            long total = 0;
+            List<ContactCandidate> candidates = ReadCandidates(contacts, quarantineOutput, quarantineRows, out long total);
+            candidates.Sort(CompareCandidates);
+            SortedDictionary<int, List<int>> groups = GroupCandidates(candidates);
+            List<IReadOnlyDictionary<string, object?>> uniqueRows = new List<IReadOnlyDictionary<string, object?>>();
+            List<IReadOnlyDictionary<string, object?>> duplicateRows = new List<IReadOnlyDictionary<string, object?>>();
+            BuildOutputRows(candidates, groups, uniqueOutput, duplicateOutput, uniqueRows, duplicateRows, out long matchedByEmail, out long matchedByPhone);
+            Dictionary<string, long> counts = new Dictionary<string, long>(StringComparer.Ordinal)
+            {
+                ["duplicates"] = duplicateRows.Count,
+                ["matchedByEmail"] = matchedByEmail,
+                ["matchedByPhone"] = matchedByPhone,
+                ["quarantine"] = quarantineRows.Count,
+                ["total"] = total,
+                ["unique"] = uniqueRows.Count
+            };
+            Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> outputs = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(StringComparer.Ordinal)
+            {
+                [uniqueOutput.Id] = uniqueRows,
+                [duplicateOutput.Id] = duplicateRows,
+                [quarantineOutput.Id] = quarantineRows
+            };
+            return Task.FromResult(new RecipeExecutionResult(outputs, counts, null));
+        }
+
+        private static void AddDuplicateRows(
+            List<ContactCandidate> candidates,
+            List<int> members,
+            ContactCandidate survivor,
+            string survivorEmail,
+            string survivorPhone,
+            RecipeOutput duplicateOutput,
+            List<IReadOnlyDictionary<string, object?>> duplicateRows,
+            ref long matchedByEmail,
+            ref long matchedByPhone)
+        {
+            for (int memberIndex = 1; memberIndex < members.Count; memberIndex++)
+            {
+                ContactCandidate duplicate = candidates[members[memberIndex]];
+                bool emailMatches = survivorEmail.Length > 0 && string.Equals(RecipeSupport.NormalizeEmail(duplicate.Email), survivorEmail, StringComparison.Ordinal);
+                bool phoneMatches = survivorPhone.Length > 0 && string.Equals(RecipeSupport.NormalizePhone(duplicate.Phone), survivorPhone, StringComparison.Ordinal);
+                string matchedBy = MatchReason(emailMatches, phoneMatches);
+                if (emailMatches)
+                {
+                    matchedByEmail++;
+                }
+
+                if (phoneMatches)
+                {
+                    matchedByPhone++;
+                }
+
+                duplicateRows.Add(DuplicateRow(duplicateOutput, duplicate, survivor.ContactId, matchedBy));
+            }
+        }
+
+        private static void BuildGroups(int[] parent, SortedDictionary<int, List<int>> groups, int index)
+        {
+            int root = Find(parent, index);
+            if (!groups.TryGetValue(root, out List<int>? group))
+            {
+                group = new List<int>();
+                groups[root] = group;
+            }
+
+            group.Add(index);
+        }
+
+        private static void BuildOutputRows(
+            List<ContactCandidate> candidates,
+            SortedDictionary<int, List<int>> groups,
+            RecipeOutput uniqueOutput,
+            RecipeOutput duplicateOutput,
+            List<IReadOnlyDictionary<string, object?>> uniqueRows,
+            List<IReadOnlyDictionary<string, object?>> duplicateRows,
+            out long matchedByEmail,
+            out long matchedByPhone)
+        {
+            matchedByEmail = 0;
+            matchedByPhone = 0;
+            foreach (List<int> members in groups.Values)
+            {
+                members.Sort();
+                ContactCandidate survivor = candidates[members[0]];
+                string survivorEmail = RecipeSupport.NormalizeEmail(survivor.Email);
+                string survivorPhone = RecipeSupport.NormalizePhone(survivor.Phone);
+                uniqueRows.Add(UniqueRow(uniqueOutput, survivor, members.Count - 1));
+                AddDuplicateRows(
+                    candidates,
+                    members,
+                    survivor,
+                    survivorEmail,
+                    survivorPhone,
+                    duplicateOutput,
+                    duplicateRows,
+                    ref matchedByEmail,
+                    ref matchedByPhone);
+            }
+        }
+
+        private static int CompareCandidates(ContactCandidate left, ContactCandidate right)
+        {
+            int idComparison = string.CompareOrdinal(left.ContactId, right.ContactId);
+            if (idComparison != 0)
+            {
+                return idComparison;
+            }
+
+            return left.RowNumber.CompareTo(right.RowNumber);
+        }
+
+        private static int[] CreateParent(int count)
+        {
+            int[] parent = new int[count];
+            for (int index = 0; index < count; index++)
+            {
+                parent[index] = index;
+            }
+
+            return parent;
+        }
+
+        private static IReadOnlyDictionary<string, object?> DuplicateRow(
+            RecipeOutput output,
+            ContactCandidate duplicate,
+            string duplicateOf,
+            string matchedBy)
+        {
+            Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                [ContactIdColumn] = duplicate.ContactId,
+                ["duplicateOf"] = duplicateOf,
+                ["matchedBy"] = matchedBy,
+                [EmailColumn] = duplicate.Email,
+                [PhoneColumn] = duplicate.Phone
+            };
+            return RecipeSupport.CreateRow(output.Columns, values);
+        }
+
+        private static int Find(int[] parent, int index)
+        {
+            int current = index;
+            while (parent[current] != current)
+            {
+                parent[current] = parent[parent[current]];
+                current = parent[current];
+            }
+
+            return current;
+        }
+
+        private static SortedDictionary<int, List<int>> GroupCandidates(List<ContactCandidate> candidates)
+        {
+            int count = candidates.Count;
+            int[] parent = CreateParent(count);
+            Dictionary<string, int> emailFirst = new Dictionary<string, int>(StringComparer.Ordinal);
+            Dictionary<string, int> phoneFirst = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int index = 0; index < count; index++)
+            {
+                ContactCandidate candidate = candidates[index];
+                UnionByKey(parent, emailFirst, RecipeSupport.NormalizeEmail(candidate.Email), index);
+                UnionByKey(parent, phoneFirst, RecipeSupport.NormalizePhone(candidate.Phone), index);
+            }
+
+            SortedDictionary<int, List<int>> groups = new SortedDictionary<int, List<int>>();
+            for (int index = 0; index < count; index++)
+            {
+                BuildGroups(parent, groups, index);
+            }
+
+            return groups;
+        }
+
+        private static string MatchReason(bool emailMatches, bool phoneMatches)
+        {
+            if (emailMatches && phoneMatches)
+            {
+                return "email+phone";
+            }
+
+            if (emailMatches)
+            {
+                return "email";
+            }
+
+            return "phone";
+        }
+
+        private static IReadOnlyDictionary<string, object?> QuarantineRow(
+            RecipeOutput output,
+            int rowNumber,
+            string reason,
+            string email,
+            string phone)
+        {
+            Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["rowNumber"] = rowNumber,
+                ["reason"] = reason,
+                [EmailColumn] = email,
+                [PhoneColumn] = phone
+            };
+            return RecipeSupport.CreateRow(output.Columns, values);
+        }
+
+        private static List<ContactCandidate> ReadCandidates(
+            Table contacts,
+            RecipeOutput quarantineOutput,
+            List<IReadOnlyDictionary<string, object?>> quarantineRows,
+            out long total)
+        {
+            List<ContactCandidate> candidates = new List<ContactCandidate>();
+            total = 0;
             for (int index = 0; index < contacts.Count; index++)
             {
                 total++;
                 IReadOnlyDictionary<string, string?> row = contacts.Rows[index];
-                string contactId = Trim(Table.Get(row, "contactId"));
-                string email = Trim(Table.Get(row, "email"));
-                string phone = Trim(Table.Get(row, "phone"));
+                string contactId = Trim(Table.Get(row, ContactIdColumn));
+                string email = Trim(Table.Get(row, EmailColumn));
+                string phone = Trim(Table.Get(row, PhoneColumn));
                 if (contactId.Length == 0)
                 {
                     quarantineRows.Add(QuarantineRow(quarantineOutput, index + 1, "missing-contact-id", email, phone));
@@ -85,178 +298,7 @@ namespace AnointedAutomation.ETL.Recipes
                     index + 1));
             }
 
-            candidates.Sort(CompareCandidates);
-            int count = candidates.Count;
-            int[] parent = new int[count];
-            for (int index = 0; index < count; index++)
-            {
-                parent[index] = index;
-            }
-
-            Dictionary<string, int> emailFirst = new Dictionary<string, int>(StringComparer.Ordinal);
-            Dictionary<string, int> phoneFirst = new Dictionary<string, int>(StringComparer.Ordinal);
-            for (int index = 0; index < count; index++)
-            {
-                ContactCandidate candidate = candidates[index];
-                string email = RecipeSupport.NormalizeEmail(candidate.Email);
-                if (email.Length > 0)
-                {
-                    if (emailFirst.TryGetValue(email, out int existingEmail))
-                    {
-                        Union(parent, existingEmail, index);
-                    }
-                    else
-                    {
-                        emailFirst[email] = index;
-                    }
-                }
-
-                string phone = RecipeSupport.NormalizePhone(candidate.Phone);
-                if (phone.Length > 0)
-                {
-                    if (phoneFirst.TryGetValue(phone, out int existingPhone))
-                    {
-                        Union(parent, existingPhone, index);
-                    }
-                    else
-                    {
-                        phoneFirst[phone] = index;
-                    }
-                }
-            }
-
-            SortedDictionary<int, List<int>> groups = new SortedDictionary<int, List<int>>();
-            for (int index = 0; index < count; index++)
-            {
-                int root = Find(parent, index);
-                if (!groups.TryGetValue(root, out List<int>? group))
-                {
-                    group = new List<int>();
-                    groups[root] = group;
-                }
-
-                group.Add(index);
-            }
-
-            List<IReadOnlyDictionary<string, object?>> uniqueRows = new List<IReadOnlyDictionary<string, object?>>();
-            List<IReadOnlyDictionary<string, object?>> duplicateRows = new List<IReadOnlyDictionary<string, object?>>();
-            long matchedByEmail = 0;
-            long matchedByPhone = 0;
-            foreach (KeyValuePair<int, List<int>> entry in groups)
-            {
-                List<int> members = entry.Value;
-                members.Sort();
-                int survivorIndex = members[0];
-                ContactCandidate survivor = candidates[survivorIndex];
-                string survivorEmail = RecipeSupport.NormalizeEmail(survivor.Email);
-                string survivorPhone = RecipeSupport.NormalizePhone(survivor.Phone);
-                uniqueRows.Add(UniqueRow(uniqueOutput, survivor, members.Count - 1));
-                for (int memberIndex = 1; memberIndex < members.Count; memberIndex++)
-                {
-                    ContactCandidate duplicate = candidates[members[memberIndex]];
-                    bool emailMatches = survivorEmail.Length > 0 && string.Equals(RecipeSupport.NormalizeEmail(duplicate.Email), survivorEmail, StringComparison.Ordinal);
-                    bool phoneMatches = survivorPhone.Length > 0 && string.Equals(RecipeSupport.NormalizePhone(duplicate.Phone), survivorPhone, StringComparison.Ordinal);
-                    string matchedBy;
-                    if (emailMatches && phoneMatches)
-                    {
-                        matchedBy = "email+phone";
-                    }
-                    else if (emailMatches)
-                    {
-                        matchedBy = "email";
-                    }
-                    else
-                    {
-                        matchedBy = "phone";
-                    }
-
-                    if (emailMatches)
-                    {
-                        matchedByEmail++;
-                    }
-
-                    if (phoneMatches)
-                    {
-                        matchedByPhone++;
-                    }
-
-                    duplicateRows.Add(DuplicateRow(duplicateOutput, duplicate, survivor.ContactId, matchedBy));
-                }
-            }
-
-            Dictionary<string, long> counts = new Dictionary<string, long>(StringComparer.Ordinal)
-            {
-                ["duplicates"] = duplicateRows.Count,
-                ["matchedByEmail"] = matchedByEmail,
-                ["matchedByPhone"] = matchedByPhone,
-                ["quarantine"] = quarantineRows.Count,
-                ["total"] = total,
-                ["unique"] = uniqueRows.Count
-            };
-            Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> outputs = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(StringComparer.Ordinal)
-            {
-                [uniqueOutput.Id] = uniqueRows,
-                [duplicateOutput.Id] = duplicateRows,
-                [quarantineOutput.Id] = quarantineRows
-            };
-            return Task.FromResult(new RecipeExecutionResult(outputs, counts, null));
-        }
-
-        private static int CompareCandidates(ContactCandidate left, ContactCandidate right)
-        {
-            int idComparison = string.CompareOrdinal(left.ContactId, right.ContactId);
-            if (idComparison != 0)
-            {
-                return idComparison;
-            }
-
-            return left.RowNumber.CompareTo(right.RowNumber);
-        }
-
-        private static IReadOnlyDictionary<string, object?> DuplicateRow(
-            RecipeOutput output,
-            ContactCandidate duplicate,
-            string duplicateOf,
-            string matchedBy)
-        {
-            Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["contactId"] = duplicate.ContactId,
-                ["duplicateOf"] = duplicateOf,
-                ["matchedBy"] = matchedBy,
-                ["email"] = duplicate.Email,
-                ["phone"] = duplicate.Phone
-            };
-            return RecipeSupport.CreateRow(output.Columns, values);
-        }
-
-        private static int Find(int[] parent, int index)
-        {
-            int current = index;
-            while (parent[current] != current)
-            {
-                parent[current] = parent[parent[current]];
-                current = parent[current];
-            }
-
-            return current;
-        }
-
-        private static IReadOnlyDictionary<string, object?> QuarantineRow(
-            RecipeOutput output,
-            int rowNumber,
-            string reason,
-            string email,
-            string phone)
-        {
-            Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["rowNumber"] = rowNumber,
-                ["reason"] = reason,
-                ["email"] = email,
-                ["phone"] = phone
-            };
-            return RecipeSupport.CreateRow(output.Columns, values);
+            return candidates;
         }
 
         private static string Trim(string? value)
@@ -283,13 +325,30 @@ namespace AnointedAutomation.ETL.Recipes
             parent[higher] = lower;
         }
 
+        private static void UnionByKey(int[] parent, Dictionary<string, int> firstByKey, string key, int index)
+        {
+            if (key.Length == 0)
+            {
+                return;
+            }
+
+            if (firstByKey.TryGetValue(key, out int existing))
+            {
+                Union(parent, existing, index);
+            }
+            else
+            {
+                firstByKey[key] = index;
+            }
+        }
+
         private static IReadOnlyDictionary<string, object?> UniqueRow(RecipeOutput output, ContactCandidate survivor, int duplicateCount)
         {
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["contactId"] = survivor.ContactId,
-                ["email"] = survivor.Email,
-                ["phone"] = survivor.Phone,
+                [ContactIdColumn] = survivor.ContactId,
+                [EmailColumn] = survivor.Email,
+                [PhoneColumn] = survivor.Phone,
                 ["firstName"] = survivor.FirstName,
                 ["lastName"] = survivor.LastName,
                 ["duplicates"] = duplicateCount
