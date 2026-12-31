@@ -57,7 +57,7 @@ namespace AnointedAutomation.DocFill.Cli
                     return DocReplyResult.Refused("the answer has an unknown or repeated DocId.");
                 }
 
-                Dictionary<string, string>? tags = Tags(member, item);
+                Dictionary<string, string>? tags = ReadTags(member, item);
                 if (tags == null)
                 {
                     return DocReplyResult.Refused("the tags of " + item.DocId + " are not exactly the needed ones with text.");
@@ -75,7 +75,7 @@ namespace AnointedAutomation.DocFill.Cli
         /// <param name="member">What was answered.</param>
         /// <param name="item">What was asked.</param>
         /// <returns>The texts by key, or null when they are not exactly the needed ones with text.</returns>
-        private static Dictionary<string, string>? Tags(ReplyMember member, DocWorkItem item)
+        private static Dictionary<string, string>? ReadTags(ReplyMember member, DocWorkItem item)
         {
             Dictionary<string, string> tags = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (ReplyTag? tag in member.Tags)
