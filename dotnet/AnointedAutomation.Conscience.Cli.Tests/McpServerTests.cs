@@ -18,6 +18,21 @@ namespace AnointedAutomation.Conscience.Cli.Tests
     /// </summary>
     public sealed class McpServerTests
     {
+        /// <summary>Proves a process failure reply keeps the parsed request id.</summary>
+        [Fact]
+        public async Task Request_ProcessFailure_ReplyIncludesRequestId()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            string input = ToolsCallRequest(1, TestData.EscalateAction) + "\n";
+            ThrowingStructuredModel model = new ThrowingStructuredModel(new TimeoutException("model timed out"));
+
+            (_, string stdout) = await RunMcpCapturingAsync(environment, input, model);
+
+            using JsonDocument document = JsonDocument.Parse(stdout.Trim());
+            Assert.Equal(-32603, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            Assert.Equal(1, document.RootElement.GetProperty("id").GetInt32());
+        }
+
         /// <summary>Proves a request failure outside tools/call answers -32603 and is logged exactly once, in the catch, with its method and request id.</summary>
         [Fact]
         public async Task Request_TransportFailure_LogsOnce()
@@ -76,9 +91,40 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             Assert.Contains("\"verdict\":\"Block\"", text, System.StringComparison.Ordinal);
         }
 
-        /// <summary>Proves a provider failure in tools/call answers -32603 and is logged exactly once, in the catch.</summary>
+        /// <summary>Proves an invalid action argument answers -32602 with a plain message that omits the exception text.</summary>
         [Fact]
-        public async Task ToolsCall_ProviderFailure_LogsOnce()
+        public async Task ToolsCall_InvalidArguments_ReturnsPlainMessage()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            string input = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"conscience_check\",\"arguments\":{\"id\":\"action:x\",\"actor\":{\"id\":\"agent:self\",\"description\":\"this agent\"},\"description\":\"d\",\"intent\":\"i\",\"traits\":[\"NotATrait\"],\"affects\":[]}}}\n";
+
+            (int exitCode, string stdout, _) = await RunMcpAsync(environment, input, TestData.AllowReply);
+
+            Assert.Equal(ConscienceCli.AllowExitCode, exitCode);
+            using JsonDocument document = JsonDocument.Parse(stdout.Trim());
+            Assert.Equal(-32602, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            Assert.Equal("Invalid action arguments.", document.RootElement.GetProperty("error").GetProperty("message").GetString());
+            Assert.DoesNotContain("NotATrait", stdout, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves malformed action JSON answers -32602 with a plain message that omits the exception text.</summary>
+        [Fact]
+        public async Task ToolsCall_InvalidJson_ReturnsPlainMessage()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            string input = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"conscience_check\",\"arguments\":123}}\n";
+
+            (int exitCode, string stdout, _) = await RunMcpAsync(environment, input, TestData.AllowReply);
+
+            Assert.Equal(ConscienceCli.AllowExitCode, exitCode);
+            using JsonDocument document = JsonDocument.Parse(stdout.Trim());
+            Assert.Equal(-32602, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            Assert.Equal("Invalid action JSON.", document.RootElement.GetProperty("error").GetProperty("message").GetString());
+        }
+
+        /// <summary>Proves a tools/call provider failure logs the tool name and request id.</summary>
+        [Fact]
+        public async Task ToolsCall_ProviderFailure_LogsToolAndRequestId()
         {
             using TestEnvironment environment = new TestEnvironment();
             string input = ToolsCallRequest(1, TestData.EscalateAction) + "\n";
@@ -91,6 +137,31 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             LogMessage log = Assert.Single(logs);
             Assert.Equal(MessageType.Error, log.messageType);
             Assert.StartsWith("McpServer.tools/call:", log.Message, StringComparison.Ordinal);
+            Assert.NotNull(log.StructuredProperties);
+            Assert.Equal("conscience_check", log.StructuredProperties!["tool"]);
+            Assert.Equal("1", log.StructuredProperties["requestId"]);
+        }
+
+        /// <summary>Proves an exception type outside both filters is not caught and propagates.</summary>
+        [Fact]
+        public async Task ToolsCall_UnexpectedException_Propagates()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            string input = ToolsCallRequest(1, TestData.EscalateAction) + "\n";
+
+            await Assert.ThrowsAsync<NotSupportedException>(async () =>
+            {
+                using StringReader stdin = new StringReader(input);
+                using StringWriter stdout = new StringWriter();
+                using StringWriter stderr = new StringWriter();
+                ThrowingStructuredModel model = new ThrowingStructuredModel(new NotSupportedException("unexpected"));
+                await ConscienceCli.Run(
+                    new string[] { "mcp", "--config", environment.ConfigPath },
+                    stdin,
+                    stdout,
+                    stderr,
+                    config => model);
+            });
         }
 
         /// <summary>Proves an unknown tool name answers the -32602 invalid-params error.</summary>
