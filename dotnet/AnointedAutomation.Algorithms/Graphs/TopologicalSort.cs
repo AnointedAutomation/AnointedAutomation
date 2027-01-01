@@ -30,8 +30,19 @@ namespace AnointedAutomation.Algorithms.Graphs
             "topological-sort 3 [0,0] [1,2] => [0,1,2]")]
         public static bool TryStableOrder(int nodeCount, int[] edgeFrom, int[] edgeTo, out int[] order, out int[] cycle)
         {
-            ValidateInput(nodeCount, edgeFrom, edgeTo);
-            List<int>[] outgoing = BuildGraph(nodeCount, edgeFrom, edgeTo, out int[] indegree);
+            GraphNaming naming = new GraphNaming
+            {
+                CountName = nameof(nodeCount),
+                CountDisplay = "node count",
+                FromName = nameof(edgeFrom),
+                ToName = nameof(edgeTo),
+                ArrayPhrase = "edge",
+                MinimumPhrase = "zero or more",
+            };
+
+            GraphInput.Validate(nodeCount, edgeFrom, edgeTo, naming, 0);
+
+            List<int>[] outgoing = GraphInput.BuildAdjacency(nodeCount, edgeFrom, edgeTo, naming, out int[] indegree);
             SortedSet<int> ready = new SortedSet<int>();
             for (int i = 0; i < nodeCount; i++)
             {
@@ -69,42 +80,6 @@ namespace AnointedAutomation.Algorithms.Graphs
             order = Array.Empty<int>();
             cycle = FindCycle(nodeCount, outgoing, indegree);
             return false;
-        }
-
-        private static List<int>[] BuildGraph(int nodeCount, int[] edgeFrom, int[] edgeTo, out int[] indegree)
-        {
-            List<int>[] outgoing = new List<int>[nodeCount];
-            indegree = new int[nodeCount];
-            for (int i = 0; i < nodeCount; i++)
-            {
-                outgoing[i] = new List<int>();
-            }
-
-            for (int e = 0; e < edgeFrom.Length; e++)
-            {
-                int from = edgeFrom[e];
-                int to = edgeTo[e];
-                if (from < 0 || from >= nodeCount)
-                {
-                    throw new ArgumentOutOfRangeException(
-                        nameof(edgeFrom),
-                        "The from node at edge " + e + " must be between 0 and " + (nodeCount - 1)
-                        + ", but it is " + from + ".");
-                }
-
-                if (to < 0 || to >= nodeCount)
-                {
-                    throw new ArgumentOutOfRangeException(
-                        nameof(edgeTo),
-                        "The to node at edge " + e + " must be between 0 and " + (nodeCount - 1)
-                        + ", but it is " + to + ".");
-                }
-
-                outgoing[from].Add(to);
-                indegree[to]++;
-            }
-
-            return outgoing;
         }
 
         /// <summary>
@@ -173,34 +148,6 @@ namespace AnointedAutomation.Algorithms.Graphs
             foreach (int node in path)
             {
                 deadEnd[node] = true;
-            }
-        }
-
-        private static void ValidateInput(int nodeCount, int[] edgeFrom, int[] edgeTo)
-        {
-            if (nodeCount < 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(nodeCount),
-                    "The node count must be zero or more, but it is " + nodeCount + ".");
-            }
-
-            if (edgeFrom == null)
-            {
-                throw new ArgumentNullException(nameof(edgeFrom));
-            }
-
-            if (edgeTo == null)
-            {
-                throw new ArgumentNullException(nameof(edgeTo));
-            }
-
-            if (edgeFrom.Length != edgeTo.Length)
-            {
-                throw new ArgumentException(
-                    "The edge arrays must be the same length, but edgeFrom has " + edgeFrom.Length
-                    + " values and edgeTo has " + edgeTo.Length + " values.",
-                    nameof(edgeTo));
             }
         }
     }
