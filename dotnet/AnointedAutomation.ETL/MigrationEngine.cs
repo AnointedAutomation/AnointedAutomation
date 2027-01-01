@@ -76,8 +76,6 @@ namespace AnointedAutomation.ETL
         }
 
         /// <summary>Runs preview/validate/dry-run or apply+verify.</summary>
-[System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Maintainability", "CA1502", Justification = "Complexity analysis: gate stream separation for PreLoad/PostLoad phases")]
-[System.Diagnostics.CodeAnalysis.SuppressMessage("StyleCopAnalyzableItem", "S3776:CognitiveComplexity", Justification = "Cognitive analysis: gate stream separation for PreLoad/PostLoad phases")]
         public async Task<RunSummary> RunAsync(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target, MigrationRunOptions options, CancellationToken cancellationToken, IProgress<MigrationProgress>? progress = null)
         {
             cancellationToken.ThrowIfCancellationRequested();
