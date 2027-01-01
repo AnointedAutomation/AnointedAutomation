@@ -1,7 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 // SvelteKit handlers on top of @anointedautomation/sso's createWebHandlers (SvelteKit speaks Web Request/Response).
 
-import { AnointedSsoError, createWebHandlers } from "@anointedautomation/sso";
+import { AnointedSsoError, createWebHandlers, validateAnointedClient } from "@anointedautomation/sso";
 
 /**
  * @summary    Build a 302 redirect Response, resolving a path against the request URL.
@@ -30,9 +30,7 @@ export function redirectTo(request, target, setCookies = []) {
 function validateOptions(options) {
   if (typeof options !== "object" || options === null) throw new AnointedSsoError("config", "options must be an object");
   const { client, onSignedIn, onSignOut } = options;
-  if (typeof client !== "object" || client === null || typeof client.createAuthorizeRequest !== "function" || typeof client.handleCallback !== "function") {
-    throw new AnointedSsoError("config", "client must be the result of createAnointedClient()");
-  }
+  validateAnointedClient(client);
   if (typeof onSignedIn !== "function") throw new AnointedSsoError("config", "onSignedIn is required");
   if (onSignOut !== undefined && typeof onSignOut !== "function") throw new AnointedSsoError("config", "onSignOut must be a function");
 }

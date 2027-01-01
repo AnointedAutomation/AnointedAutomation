@@ -2,26 +2,15 @@
 // The four handlers against the fake provider from the core kit's tests: fake h3 v2 style events ({req}) for the
 // flow, and a real h3 v1 app on a local HTTP server to prove the toWebRequest path and Response passthrough.
 
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import crypto from "node:crypto";
 import http from "node:http";
 import { createApp, eventHandler, toNodeListener } from "h3";
-import { BACKCHANNEL_LOGOUT_EVENT, createAnointedClient } from "@anointedautomation/sso";
 import { createAnointedEventHandlers, redirectTo } from "../src/index.js";
-import { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, startFakeIdp } from "../../anointed-sso/test/helpers/fakeIdp.js";
+import { CLIENT_ID } from "../../anointed-sso/test/helpers/fakeIdp.js";
+import * as scenarios from "../../anointed-sso/test/helpers/handlerScenarios.js";
 
-let idp;
-let client;
-
-before(async () => {
-  idp = await startFakeIdp();
-  client = createAnointedClient({ issuer: idp.issuer, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, redirectUri: REDIRECT_URI });
-});
-
-after(async () => {
-  await idp.close();
-});
+const { idp, client, logoutToken } = await scenarios.useAdapterFixture();
 
 /**
  * @summary    A fake h3 v2 style event wrapping a web Request.
@@ -33,18 +22,6 @@ function eventFor(url, init) {
   return { req: new Request(url, init) };
 }
 
-/**
- * @summary    A valid Logout Token signed by the fake provider.
- * @returns {string}
- */
-function logoutToken() {
-  const now = Math.floor(Date.now() / 1000);
-  return idp.sign(
-    { iss: idp.issuer, aud: CLIENT_ID, iat: now, exp: now + 120, jti: crypto.randomUUID(), sub: "4kT9xQ2mZ", sid: "grant-1", events: { [BACKCHANNEL_LOGOUT_EVENT]: {} } },
-    { typ: "logout+jwt" },
-  );
-}
-
 test("start -> provider -> callback signs in, passes client and event to onSignedIn and clears the flow cookie", async () => {
   let seen = null;
   const handlers = createAnointedEventHandlers({
@@ -54,73 +31,40 @@ test("start -> provider -> callback signs in, passes client and event to onSigne
       return redirectTo(request, result.returnTo === null ? "/" : result.returnTo, [`app_session=${result.user.sub}; Path=/; HttpOnly`]);
     },
   });
-
-  const startRes = await handlers.start(eventFor("http://localhost:3000/api/auth/anointed/start?returnTo=/orders"));
-  assert.equal(startRes.status, 302);
-  const flowCookie = startRes.headers.getSetCookie()[0].split(";")[0];
-
-  const callbackUrl = await idp.authorize(startRes.headers.get("location"));
-  const callbackEvent = eventFor(callbackUrl, { headers: { cookie: flowCookie } });
-  const res = await handlers.callback(callbackEvent);
-  assert.equal(res.status, 302);
-  assert.equal(res.headers.get("location"), "http://localhost:3000/orders");
-  const cookies = res.headers.getSetCookie();
-  assert.ok(cookies.some((c) => c.startsWith("app_session=4kT9xQ2mZ")));
-  assert.ok(cookies.some((c) => c.startsWith("aa_sso_flow=") && /Max-Age=0|Expires=/i.test(c)));
+  const { res, callbackInput } = await scenarios.completeStartCallback({
+    idp,
+    handlers,
+    toInput: eventFor,
+    startUrl: "http://localhost:3000/api/auth/anointed/start?returnTo=/orders",
+  });
+  scenarios.assertSignedInRedirect(res);
   assert.equal(seen.client, client);
-  assert.equal(seen.event, callbackEvent);
+  assert.equal(seen.event, callbackInput);
 });
 
 test("returnToParam renames the start query parameter", async () => {
-  const seen = [];
-  const handlers = createAnointedEventHandlers({
-    client,
-    onSignedIn: (r, request) => {
-      seen.push(r.returnTo);
-      return redirectTo(request, "/");
-    },
-    returnToParam: "next",
-  });
-  const startRes = await handlers.start(eventFor("http://localhost:3000/start?next=/billing"));
-  const flowCookie = startRes.headers.getSetCookie()[0].split(";")[0];
-  const callbackUrl = await idp.authorize(startRes.headers.get("location"));
-  await handlers.callback(eventFor(callbackUrl, { headers: { cookie: flowCookie } }));
-  assert.deepEqual(seen, ["/billing"]);
+  await scenarios.assertReturnToParam({ createHandlers: createAnointedEventHandlers, idp, toInput: eventFor, client, redirectTo });
 });
 
 test("callback without a flow cookie goes to onError, with the default 400 when none is given", async () => {
-  const errors = [];
-  const withHandler = createAnointedEventHandlers({
+  await scenarios.assertCallbackWithoutFlowCookie({
+    createHandlers: createAnointedEventHandlers,
+    toInput: eventFor,
     client,
-    onSignedIn: (_r, request) => redirectTo(request, "/"),
-    onError: (err) => {
-      errors.push(err.code);
-      return new Response("nope", { status: 401 });
-    },
+    redirectTo,
+    url: "http://localhost:3000/api/auth/anointed/callback?code=x&state=y",
   });
-  const url = "http://localhost:3000/api/auth/anointed/callback?code=x&state=y";
-  assert.equal((await withHandler.callback(eventFor(url))).status, 401);
-  assert.equal(errors.length, 1);
-
-  const plain = createAnointedEventHandlers({ client, onSignedIn: (_r, request) => redirectTo(request, "/") });
-  assert.equal((await plain.callback(eventFor(url))).status, 400);
 });
 
 test("backchannelLogout verifies the token and calls onLogout; bad token is 400", async () => {
-  const notices = [];
-  const handlers = createAnointedEventHandlers({
+  await scenarios.assertBackchannelLogout({
+    createHandlers: createAnointedEventHandlers,
+    toInput: eventFor,
     client,
-    onSignedIn: (_r, request) => redirectTo(request, "/"),
-    onLogout: (logout) => {
-      notices.push(logout.sub);
-    },
+    redirectTo,
+    logoutToken,
+    url: "http://localhost:3000/api/auth/anointed/backchannel-logout",
   });
-  const post = (body) =>
-    handlers.backchannelLogout(eventFor("http://localhost:3000/api/auth/anointed/backchannel-logout", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body }));
-  assert.equal((await post(`logout_token=${logoutToken()}`)).status, 200);
-  assert.deepEqual(notices, ["4kT9xQ2mZ"]);
-  assert.equal((await post("logout_token=garbage")).status, 400);
-  assert.equal((await post("")).status, 400);
 });
 
 test("backchannelLogout and logout throw a config error when their callbacks are missing", async () => {
@@ -190,21 +134,14 @@ test("a real h3 v1 app: the start route works through toWebRequest and a returne
 });
 
 test("options are validated up front and events must be objects", async () => {
-  assert.throws(() => createAnointedEventHandlers(undefined), { code: "config" });
-  assert.throws(() => createAnointedEventHandlers({ onSignedIn: () => {} }), { code: "config" });
-  assert.throws(() => createAnointedEventHandlers({ client: {}, onSignedIn: () => {} }), { code: "config" });
-  assert.throws(() => createAnointedEventHandlers({ client }), { code: "config" });
-  assert.throws(() => createAnointedEventHandlers({ client, onSignedIn: () => {}, onSignOut: "no" }), { code: "config" });
-  assert.throws(() => createAnointedEventHandlers({ client, onSignedIn: () => {}, postLogoutRedirectUri: "" }), { code: "config" });
-  assert.throws(() => createAnointedEventHandlers({ client, onSignedIn: () => {}, returnToParam: "" }), { code: "config" });
+  scenarios.assertInvalidOptions(createAnointedEventHandlers, client, [
+    { client, onSignedIn: () => {}, onSignOut: "no" },
+    { client, onSignedIn: () => {}, postLogoutRedirectUri: "" },
+  ]);
   const handlers = createAnointedEventHandlers({ client, onSignedIn: () => {} });
   await assert.rejects(() => handlers.start(undefined), { code: "config" });
 });
 
 test("redirectTo resolves against the request, appends cookies and rejects an empty target", () => {
-  const res = redirectTo(new Request("https://app.example/api/auth/anointed/callback"), "/home", ["a=1", "b=2"]);
-  assert.equal(res.status, 302);
-  assert.equal(res.headers.get("location"), "https://app.example/home");
-  assert.deepEqual(res.headers.getSetCookie(), ["a=1", "b=2"]);
-  assert.throws(() => redirectTo(new Request("https://app.example/"), ""), { code: "config" });
+  scenarios.assertRedirectTo(redirectTo, "/api/auth/anointed/callback");
 });
