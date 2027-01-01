@@ -1272,6 +1272,28 @@ Provider-neutral ADO.NET input binding and bounded asynchronous row streaming.
 - Notes: AddInput binds typed parameters. StreamAsync owns the reader and leaves command and connection disposal to the caller.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Repository.Relational
 
+### AnointedAutomation.Repository.Snowflake 1.0.0
+
+Snowflake warehouse helpers (ADO.NET): scoped session context, identifier quoting, typed parameters, bounded/streaming/keyset queries, query ID and error accounting, capability detection, explicit DML and guarded MERGE.
+
+- Depends on: none
+- Namespaces: `AnointedAutomation.Repository.Snowflake`
+- Key types: `SnowflakeSession`, `SnowflakeParameter`, `SnowflakeExecutionResult`, `SnowflakeKeysetRequest`, `SnowflakeMergeRequest`, `SnowflakeMergeExecutor`, `SnowflakeDml`, `SnowflakeIdentifier`, `SnowflakeMergeDuplicateGuard`, `SnowflakeTableCapabilities`, `SnowflakeTableKind`
+- Notes: `SnowflakeIdentifier.Quote/Qualified` double-quote identifiers (rejects embedded quotes). `SnowflakeMergeDuplicateGuard` rejects duplicate source keys across batches before MERGE DML. `SnowflakeTableCapabilities` reports hybrid-vs-standard support and `DetectAsync` proves the kind from metadata. Merge requires enforced unique constraints and rejects duplicate target keys before DML. `SnowflakeSession` requires an open caller-owned connection and never creates objects or retries uncertain writes.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Repository.Snowflake (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.Snowflake/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Repository.Snowflake
+```
+
+```csharp
+using AnointedAutomation.Repository.Snowflake;
+
+string table = SnowflakeIdentifier.Qualified("DB", "SCH", "TBL");
+SnowflakeMergeDuplicateGuard.RejectDuplicateSourceKeys(rows, r => r.Id);
+bool canTryInsert = new SnowflakeTableCapabilities(SnowflakeTableKind.Hybrid).TryInsertSupported;
+```
+
 ### AnointedAutomation.Serialization 2.1.1
 
 One home for naming rules, JSON presets and tolerant converters, shared by the other packages. Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.
