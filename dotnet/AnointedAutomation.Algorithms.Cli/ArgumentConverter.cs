@@ -67,6 +67,11 @@ namespace AnointedAutomation.Algorithms.Cli
                 return "int[]";
             }
 
+            if (type.IsByRef && type.GetElementType() == typeof(double[]))
+            {
+                return "double[]";
+            }
+
             if (IsStringGenericType(type, typeof(IReadOnlyList<>)))
             {
                 return "IReadOnlyList<string>";
@@ -129,6 +134,39 @@ namespace AnointedAutomation.Algorithms.Cli
             return T.TryParse(raw, style, CultureInfo.InvariantCulture, out T value) ? value : null;
         }
 
+        /// <summary>
+        /// Reads a double array written as <c>[a,b]</c>, where the commas separate numbers and no spaces are allowed.
+        /// </summary>
+        /// <param name="raw">The text the user typed, for example <c>[1,2,3,4]</c> or <c>[]</c>.</param>
+        /// <returns>The numbers, or null when the text is not a bracketed list of numbers.</returns>
+        private static double[]? ParseDoubleArray(string raw)
+        {
+            if (raw.Length < 2 || raw[0] != '[' || raw[raw.Length - 1] != ']')
+            {
+                return null;
+            }
+
+            if (raw.Length == 2)
+            {
+                return Array.Empty<double>();
+            }
+
+            string[] parts = raw.Substring(1, raw.Length - 2).Split(',');
+            double[] numbers = new double[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                double number;
+                if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out number))
+                {
+                    return null;
+                }
+
+                numbers[i] = number;
+            }
+
+            return numbers;
+        }
+
         private static object? ParseScalar(string raw, Type type)
         {
             if (type == typeof(long))
@@ -161,8 +199,13 @@ namespace AnointedAutomation.Algorithms.Cli
                 return ParseIntArray(raw);
             }
 
+            if (type == typeof(double[]))
+            {
+                return ParseDoubleArray(raw);
+            }
+
             throw new InvalidOperationException(
-                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<string> or IEqualityComparer<string>.");
+                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], double[], IReadOnlyList<string> or IEqualityComparer<string>.");
         }
 
         private static string[]? ParseStringArray(string raw)
@@ -232,7 +275,12 @@ namespace AnointedAutomation.Algorithms.Cli
                 return "string";
             }
 
-            return type == typeof(int[]) ? "int[]" : null;
+            if (type == typeof(int[]))
+            {
+                return "int[]";
+            }
+
+            return type == typeof(double[]) ? "double[]" : null;
         }
     }
 }

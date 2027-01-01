@@ -61,6 +61,7 @@ The scalar algorithms come from the Stride game engine, in five pattern-named ar
 - Angles: `degrees-to-radians` and the degree, radian, gradian and revolution conversions.
 - Color: `srgb-to-linear`, `linear-to-srgb`.
 - Hashing: `stable-bucket` puts a salt and key in the same bucket every run for percentage rollouts, A/B splits and sharding.
+- Statistics: `percentile` gives the value below which a fraction of samples fall (Hyndman-Fan type 7).
 
 ```csharp
 using AnointedAutomation.Algorithms.Interpolation;

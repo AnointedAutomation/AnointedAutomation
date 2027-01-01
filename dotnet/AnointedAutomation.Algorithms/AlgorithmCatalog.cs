@@ -164,7 +164,8 @@ namespace AnointedAutomation.Algorithms
                 || type == typeof(decimal)
                 || type == typeof(bool)
                 || type == typeof(string)
-                || type == typeof(int[]);
+                || type == typeof(int[])
+                || type == typeof(double[]);
         }
 
         /// <summary>
