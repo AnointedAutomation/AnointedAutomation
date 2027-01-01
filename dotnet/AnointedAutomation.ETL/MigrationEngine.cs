@@ -83,41 +83,29 @@ namespace AnointedAutomation.ETL
             string planHash = plan.ComputePlanHash();
             string sourceFingerprint = await source.GetFingerprintAsync(cancellationToken).ConfigureAwait(false);
 
-            QualityGateStream? preLoadGateStream = null;
-            QualityGateStream? postLoadGateStream = null;
-
+            QualityGateCoordinator? qualityGateCoordinator = null;
             if (options.QualityGates != null)
             {
-                preLoadGateStream = new QualityGateStream(options.QualityGates, sourceFingerprint, QualityGatePhase.PreLoad);
-                postLoadGateStream = new QualityGateStream(options.QualityGates, sourceFingerprint, QualityGatePhase.PostLoad);
+                qualityGateCoordinator = new QualityGateCoordinator(options.QualityGates, sourceFingerprint);
             }
 
-            SourceIndex sourceIndex = await BuildSourceIndexAsync(source, plan, preLoadGateStream, cancellationToken).ConfigureAwait(false);
-            if (preLoadGateStream != null)
+            SourceIndex sourceIndex = await BuildSourceIndexAsync(source, plan, qualityGateCoordinator == null ? null : qualityGateCoordinator.RecordPre, cancellationToken).ConfigureAwait(false);
+            RunSummary? blockedSummary = CompletePreLoadQualityGates(qualityGateCoordinator, plan, options);
+            if (blockedSummary != null)
             {
-                preLoadGateStream.Complete();
-                if (preLoadGateStream.HasBlockingFailure)
-                {
-                    return BuildBlockedSummary(plan, options, sourceFingerprint, preLoadGateStream.BuildReport(QualityGatePhase.PreLoad));
-                }
+                return blockedSummary;
             }
 
             AssertFingerprint(options, sourceFingerprint, planHash);
             MigrationCheckpoint? checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
             RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprint);
-            if (preLoadGateStream != null)
-            {
-                state.QuarantineAll = preLoadGateStream.QuarantineAll;
-                foreach (string quarantinedId in preLoadGateStream.QuarantinedSourceIds)
-                {
-                    state.QuarantineSourceIds.Add(quarantinedId);
-                }
-            }
+            ApplyQualityGateQuarantine(state, qualityGateCoordinator);
 
             Dictionary<string, List<int>> keyIndex = sourceIndex.KeyIndex;
             Dictionary<string, List<int>> blockIndex = sourceIndex.BlockIndex;
             List<DuplicateGroup> duplicates = sourceIndex.Duplicates;
-            RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress, postLoadGateStream, sourceIndex.Records);
+            Action<SourceRecord>? postLoadRecorder = qualityGateCoordinator == null ? null : qualityGateCoordinator.RecordPost;
+            RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress, postLoadRecorder, sourceIndex.Records);
             context.CheckpointStore = checkpointStore;
             context.QuarantineAll = state.QuarantineAll;
             context.QuarantineSourceIds = state.QuarantineSourceIds;
@@ -125,17 +113,35 @@ namespace AnointedAutomation.ETL
             await ProcessStreamAsync(context, state, cancellationToken).ConfigureAwait(false);
             await SaveFinalCheckpointAsync(state, cancellationToken).ConfigureAwait(false);
 
-            if (postLoadGateStream != null)
+            if (qualityGateCoordinator != null)
             {
-                postLoadGateStream.Complete();
+                qualityGateCoordinator.CompletePost();
             }
 
             RunPhase phase = options.DryRun ? RunPhase.DryRun : RunPhase.Apply;
             RunSummaryInput summaryInput = new RunSummaryInput(plan.Name, planHash, sourceFingerprint, phase, options.DryRun, checkpoint != null, sourceIndex.Count, state.Results, plan.BatchSize);
-            summaryInput.QualityGateReport = postLoadGateStream == null ? null : postLoadGateStream.BuildReport(QualityGatePhase.PostLoad);
+            summaryInput.QualityGateReport = qualityGateCoordinator == null ? null : qualityGateCoordinator.BuildPostReport();
             return BuildSummary(summaryInput);
         }
 
+
+        private static RunSummary? CompletePreLoadQualityGates(QualityGateCoordinator? coordinator, MigrationPlan plan, MigrationRunOptions options)
+        {
+            if (coordinator == null) { return null; }
+            coordinator.CompletePre();
+            if (!coordinator.HasBlockingFailure) { return null; }
+            return coordinator.BuildBlockedSummary(plan, options);
+        }
+
+        private static void ApplyQualityGateQuarantine(RunState state, QualityGateCoordinator? coordinator)
+        {
+            if (coordinator == null) { return; }
+            state.QuarantineAll = coordinator.QuarantineAll;
+            foreach (string quarantinedId in coordinator.QuarantinedSourceIds)
+            {
+                state.QuarantineSourceIds.Add(quarantinedId);
+            }
+        }
 
         private async Task SaveFinalCheckpointAsync(RunState state, CancellationToken cancellationToken)
         {
@@ -581,7 +587,7 @@ namespace AnointedAutomation.ETL
             public List<SourceRecord> Records { get; }
         }
 
-        private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, QualityGateStream? gateStream, CancellationToken cancellationToken)
+        private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, Action<SourceRecord>? recordGate, CancellationToken cancellationToken)
         {
             List<SourceRecord> records = new List<SourceRecord>();
             List<string> sourceIds = new List<string>();
@@ -602,7 +608,7 @@ namespace AnointedAutomation.ETL
                     throw new InvalidOperationException("Source contains duplicate stable source id '" + record.SourceId + "'.");
                 }
 
-                RecordGate(gateStream, record);
+                if (recordGate != null) { recordGate(record); }
                 string? key = TryReadString(record.Data, plan.SourceKeyField);
                 records.Add(record);
                 sourceIds.Add(record.SourceId);
@@ -633,12 +639,6 @@ namespace AnointedAutomation.ETL
 
             List<DuplicateGroup> duplicates = DataQualityEngine.FindDuplicates(duplicateRows, new string[] { plan.SourceKeyField }).Groups.ToList();
             return new SourceIndex(records, sourceIds, keys, keyIndex, blockIndex, duplicates);
-        }
-
-        private static void RecordGate(QualityGateStream? gateStream, SourceRecord record)
-        {
-            if (gateStream == null) { return; }
-            gateStream.Add(record);
         }
 
         private static Dictionary<string, List<int>> BuildBlockIndex(Dictionary<string, List<int>> keyIndex)
@@ -672,7 +672,7 @@ namespace AnointedAutomation.ETL
 
         private static void RecordPostLoadGate(RecordProcessContext context, SourceRecord record, MapResult mapped, RowResult applied)
         {
-            if (context.PostLoadGateStream == null)
+            if (context.PostLoadRecorder == null)
             {
                 return;
             }
@@ -687,7 +687,7 @@ namespace AnointedAutomation.ETL
                 return;
             }
 
-            context.PostLoadGateStream.Add(new SourceRecord(record.SourceId, mapped.Target));
+            context.PostLoadRecorder(new SourceRecord(record.SourceId, mapped.Target));
         }
 
         private static async Task<RowResult> ProcessRecordAsync(SourceRecord record, int rowIndex, RecordProcessContext context, CancellationToken cancellationToken)
@@ -926,9 +926,9 @@ namespace AnointedAutomation.ETL
             JsonObject? found = await context.Target.FindByKeyAsync(existing.TargetKey, cancellationToken).ConfigureAwait(false);
             if (found != null && JsonNode.DeepEquals(found, mapped.Target))
             {
-                if (context.PostLoadGateStream != null)
+                if (context.PostLoadRecorder != null)
                 {
-                    context.PostLoadGateStream.Add(new SourceRecord(record.SourceId, found));
+                    context.PostLoadRecorder(new SourceRecord(record.SourceId, found));
                 }
                 return new RowResult(record.SourceId, existing.TargetKey, RowOutcome.Written, "reconciled-after-unknown", "Write outcome was unknown but readback confirmed the expected row.", null);
             }
@@ -1154,38 +1154,6 @@ namespace AnointedAutomation.ETL
             }
         }
 
-        private static RunSummary BuildBlockedSummary(MigrationPlan plan, MigrationRunOptions options, string sourceFingerprint, QualityGateReport report)
-        {
-            IReadOnlyList<QualityGateFinding> findings = report.Findings;
-            List<RowResult> rows = new List<RowResult>();
-            for (int i = 0; i < findings.Count; i++)
-            {
-                QualityGateFinding finding = findings[i];
-                rows.Add(new RowResult("quality-gate:" + finding.GateName, null, RowOutcome.Failed, finding.ReasonCode, finding.Message, finding.Evidence));
-            }
-
-            if (rows.Count == 0)
-            {
-                rows.Add(new RowResult("quality-gate", null, RowOutcome.Failed, "quality-gate-blocked", "A quality gate blocked the run.", null));
-            }
-
-            RunSummarySpec spec = new RunSummarySpec
-            {
-                PlanName = plan.Name,
-                PlanHash = plan.ComputePlanHash(),
-                SourceFingerprint = sourceFingerprint,
-                Phase = RunPhase.Validate,
-                DryRun = options.DryRun,
-                Resumed = false,
-                Total = rows.Count,
-                Failed = rows.Count,
-                Rows = rows,
-                MaxBufferedSourceRecords = rows.Count,
-                QualityGateReport = report
-            };
-            return new RunSummary(spec);
-        }
-
         private static RunSummary BuildSummary(RunSummaryInput input)
         {
             RunSummarySpec spec = new RunSummarySpec { PlanName = input.PlanName, PlanHash = input.PlanHash, SourceFingerprint = input.SourceFingerprint, Phase = input.Phase, DryRun = input.DryRun, Resumed = input.Resumed, Total = input.Total, Rows = input.Rows, MaxBufferedSourceRecords = input.MaxBufferedSourceRecords, QualityGateReport = input.QualityGateReport };
@@ -1293,7 +1261,7 @@ namespace AnointedAutomation.ETL
         }
         private sealed class RecordProcessContext
         {
-            public RecordProcessContext(MigrationPlan plan, DataMap dataMap, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates, SourceIndex sourceIndex, ITargetAdapter target, MigrationRunOptions options, IProgress<MigrationProgress>? progress, QualityGateStream? postLoadGateStream, IReadOnlyList<SourceRecord> sourceRecords)
+            public RecordProcessContext(MigrationPlan plan, DataMap dataMap, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates, SourceIndex sourceIndex, ITargetAdapter target, MigrationRunOptions options, IProgress<MigrationProgress>? progress, Action<SourceRecord>? postLoadRecorder, IReadOnlyList<SourceRecord> sourceRecords)
             {
                 Plan = plan;
                 DataMap = dataMap;
@@ -1304,7 +1272,7 @@ namespace AnointedAutomation.ETL
                 Target = target;
                 Options = options;
                 Progress = progress;
-                PostLoadGateStream = postLoadGateStream;
+                PostLoadRecorder = postLoadRecorder;
                 SourceRecords = sourceRecords;
             }
 
@@ -1315,7 +1283,7 @@ namespace AnointedAutomation.ETL
             public MigrationRunOptions Options { get; }
             public MigrationPlan Plan { get; }
             public IProgress<MigrationProgress>? Progress { get; }
-            public QualityGateStream? PostLoadGateStream { get; }
+            public Action<SourceRecord>? PostLoadRecorder { get; }
             public IReadOnlyList<SourceRecord> SourceRecords { get; }
             public ICheckpointStore CheckpointStore { get; set; } = default!;
             public SourceIndex SourceIndex { get; }
