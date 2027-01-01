@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+		<PackageId>AnointedAutomation.Foundations</PackageId>
+		<Version>1.0.0</Version>
+		<PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
+		<Title>AnointedAutomation.Foundations</Title>
+		<Company>Anointed Automation Corporation - Alexander Fields</Company>
+		<Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
+		<Description>Theoretical foundations library: a versioned theory catalog, assumptions with a grounding ledger, and predictions with expected and refuting observations.</Description>
+		<RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
+		<PackageTags>foundations;theory;catalog;grounding;assumption;prediction;epistemology</PackageTags>
+		<PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Foundations</PackageReleaseNotes>
+		<Authors>Anointed Automation Corporation, Alexander Fields</Authors>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+	</PropertyGroup>
+
+	<ItemGroup>
+	  <None Include="README.md" Pack="true" PackagePath="/" />
+	</ItemGroup>
+
+</Project>
