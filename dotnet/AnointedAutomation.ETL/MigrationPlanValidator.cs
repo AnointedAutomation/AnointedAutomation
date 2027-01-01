@@ -255,24 +255,38 @@ namespace AnointedAutomation.ETL
         }
     }
 
+    /// <summary>Inputs for one validation result.</summary>
+    internal sealed class MigrationPlanValidationInput
+    {
+        internal IReadOnlyList<string> Cycles { get; init; } = new List<string>();
+        internal IReadOnlyList<PlanFinding> Findings { get; init; } = new List<PlanFinding>();
+        internal string PlanVersion { get; init; } = string.Empty;
+        internal IReadOnlyList<string> RenamedFields { get; init; } = new List<string>();
+        internal bool RequiresStaging { get; init; }
+        internal string SourceFingerprint { get; init; } = string.Empty;
+        internal string TargetFingerprint { get; init; } = string.Empty;
+        internal IReadOnlyList<string> TopologicalOrder { get; init; } = new List<string>();
+        internal IReadOnlyList<MigrationDimension> UnsupportedDimensions { get; init; } = new List<MigrationDimension>();
+    }
+
     /// <summary>The result of validating one versioned plan against source and target profiles.</summary>
     public sealed class MigrationPlanValidation
     {
-        internal MigrationPlanValidation(string planVersion, string sourceFingerprint, string targetFingerprint, IReadOnlyList<PlanFinding> findings, IReadOnlyList<string> topologicalOrder, IReadOnlyList<string> cycles, IReadOnlyList<string> renamedFields, IReadOnlyList<MigrationDimension> unsupportedDimensions, bool requiresStaging)
+        internal MigrationPlanValidation(MigrationPlanValidationInput input)
         {
-            PlanVersion = planVersion;
-            SourceFingerprint = sourceFingerprint;
-            TargetFingerprint = targetFingerprint;
-            Findings = findings;
-            TopologicalOrder = topologicalOrder;
-            Cycles = cycles;
-            RenamedFields = renamedFields;
-            UnsupportedDimensions = unsupportedDimensions;
-            RequiresStaging = requiresStaging;
+            PlanVersion = input.PlanVersion;
+            SourceFingerprint = input.SourceFingerprint;
+            TargetFingerprint = input.TargetFingerprint;
+            Findings = input.Findings;
+            TopologicalOrder = input.TopologicalOrder;
+            Cycles = input.Cycles;
+            RenamedFields = input.RenamedFields;
+            UnsupportedDimensions = input.UnsupportedDimensions;
+            RequiresStaging = input.RequiresStaging;
             bool valid = true;
-            for (int i = 0; i < findings.Count; i++)
+            for (int i = 0; i < input.Findings.Count; i++)
             {
-                if (findings[i].Severity == PlanFindingSeverity.Error) { valid = false; }
+                if (input.Findings[i].Severity == PlanFindingSeverity.Error) { valid = false; }
             }
 
             IsValid = valid;
@@ -870,16 +884,18 @@ namespace AnointedAutomation.ETL
             {
                 RenamedFields.Sort(StringComparer.Ordinal);
                 UnsupportedDimensions.Sort();
-                return new MigrationPlanValidation(
-                    Plan.PlanVersion,
-                    Source.Fingerprint(),
-                    Target.Fingerprint(),
-                    new ReadOnlyCollection<PlanFinding>(new List<PlanFinding>(Findings)),
-                    new ReadOnlyCollection<string>(new List<string>(TopologicalOrder)),
-                    new ReadOnlyCollection<string>(new List<string>(Cycles)),
-                    new ReadOnlyCollection<string>(new List<string>(RenamedFields)),
-                    new ReadOnlyCollection<MigrationDimension>(new List<MigrationDimension>(UnsupportedDimensions)),
-                    RequiresStaging);
+                return new MigrationPlanValidation(new MigrationPlanValidationInput
+                {
+                    PlanVersion = Plan.PlanVersion,
+                    SourceFingerprint = Source.Fingerprint(),
+                    TargetFingerprint = Target.Fingerprint(),
+                    Findings = new ReadOnlyCollection<PlanFinding>(new List<PlanFinding>(Findings)),
+                    TopologicalOrder = new ReadOnlyCollection<string>(new List<string>(TopologicalOrder)),
+                    Cycles = new ReadOnlyCollection<string>(new List<string>(Cycles)),
+                    RenamedFields = new ReadOnlyCollection<string>(new List<string>(RenamedFields)),
+                    UnsupportedDimensions = new ReadOnlyCollection<MigrationDimension>(new List<MigrationDimension>(UnsupportedDimensions)),
+                    RequiresStaging = RequiresStaging,
+                });
             }
         }
     }

@@ -32,14 +32,14 @@ namespace AnointedAutomation.ETL
         public bool AllowResume { get; }
         /// <summary>Gets whether target writes are forbidden.</summary>
         public bool DryRun { get; }
-        /// <summary>Gets expected source fingerprint for revalidation.</summary>
-        public string? ExpectedSourceFingerprint { get; }
         /// <summary>Gets expected plan hash for revalidation.</summary>
         public string? ExpectedPlanHash { get; }
+        /// <summary>Gets expected source fingerprint for revalidation.</summary>
+        public string? ExpectedSourceFingerprint { get; }
     }
 
     /// <summary>Provider-neutral migration engine. It never performs DDL and never deletes by default.</summary>
-    public sealed class MigrationEngine
+    public sealed partial class MigrationEngine
     {
         private readonly ICheckpointStore checkpointStore;
 
@@ -77,16 +77,13 @@ namespace AnointedAutomation.ETL
             MigrationCheckpoint? checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
             SourceIndex sourceIndex = await BuildSourceIndexAsync(source, plan, cancellationToken).ConfigureAwait(false);
             RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprint);
-            Dictionary<string, List<int>> keyIndex = sourceIndex.KeyIndex;
-            Dictionary<string, List<int>> blockIndex = sourceIndex.BlockIndex;
-            List<DuplicateGroup> duplicates = sourceIndex.Duplicates;
-            RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress);
+            RecordProcessContext context = new RecordProcessContext(plan, sourceIndex, target, options, progress);
             context.Source = source;
             context.CheckpointStore = checkpointStore;
             await ProcessStreamAsync(context, state, cancellationToken).ConfigureAwait(false);
             await SaveFinalCheckpointAsync(state, cancellationToken).ConfigureAwait(false);
             RunPhase phase = options.DryRun ? RunPhase.DryRun : RunPhase.Apply;
-            return BuildSummary(new RunSummaryInput(plan.Name, planHash, sourceFingerprint, phase, options.DryRun, checkpoint != null, sourceIndex.Count, state.Results, plan.BatchSize));
+            return BuildSummary(new RunSummaryInput { PlanName = plan.Name, PlanHash = planHash, SourceFingerprint = sourceFingerprint, Phase = phase, DryRun = options.DryRun, Resumed = checkpoint != null, Total = sourceIndex.Count, Rows = state.Results, MaxBufferedSourceRecords = plan.BatchSize });
         }
 
 
@@ -362,10 +359,10 @@ namespace AnointedAutomation.ETL
             }
 
             public Dictionary<string, List<int>> BlockIndex { get; }
+            public int Count { get { return SourceIds.Count; } }
             public List<DuplicateGroup> Duplicates { get; }
             public Dictionary<string, List<int>> KeyIndex { get; }
             public List<string?> Keys { get; }
-            public int Count { get { return SourceIds.Count; } }
             public List<string> SourceIds { get; }
         }
 
@@ -505,8 +502,7 @@ namespace AnointedAutomation.ETL
                 }
             }
 
-            int savedCount = results.Count;
-            return new RunState(sourceIndex.Count, committed, results, resultIndex, planHash, sourceFingerprint, initialBlocked, savedCount, new HashSet<int>());
+            return new RunState(sourceIndex.Count, committed, results, resultIndex, planHash, sourceFingerprint, initialBlocked);
         }
 
         private static RowResult? EvaluateDuplicate(SourceRecord record, int rowIndex, MigrationPlan plan, Dictionary<string, List<int>> keyIndex)
@@ -943,13 +939,13 @@ namespace AnointedAutomation.ETL
         }
         private sealed class RecordProcessContext
         {
-            public RecordProcessContext(MigrationPlan plan, DataMap dataMap, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates, SourceIndex sourceIndex, ITargetAdapter target, MigrationRunOptions options, IProgress<MigrationProgress>? progress)
+            public RecordProcessContext(MigrationPlan plan, SourceIndex sourceIndex, ITargetAdapter target, MigrationRunOptions options, IProgress<MigrationProgress>? progress)
             {
                 Plan = plan;
-                DataMap = dataMap;
-                KeyIndex = keyIndex;
-                BlockIndex = blockIndex;
-                Duplicates = duplicates;
+                DataMap = DataMap.Create(plan.Mappings);
+                KeyIndex = sourceIndex.KeyIndex;
+                BlockIndex = sourceIndex.BlockIndex;
+                Duplicates = sourceIndex.Duplicates;
                 SourceIndex = sourceIndex;
                 Target = target;
                 Options = options;
@@ -957,13 +953,13 @@ namespace AnointedAutomation.ETL
             }
 
             public Dictionary<string, List<int>> BlockIndex { get; }
+            public ICheckpointStore CheckpointStore { get; set; } = default!;
             public DataMap DataMap { get; }
             public List<DuplicateGroup> Duplicates { get; }
             public Dictionary<string, List<int>> KeyIndex { get; }
             public MigrationRunOptions Options { get; }
             public MigrationPlan Plan { get; }
             public IProgress<MigrationProgress>? Progress { get; }
-            public ICheckpointStore CheckpointStore { get; set; } = default!;
             public ISourceAdapter Source { get; set; } = default!;
             public SourceIndex SourceIndex { get; }
             public ITargetAdapter Target { get; }
@@ -971,7 +967,7 @@ namespace AnointedAutomation.ETL
 
         private sealed class RunState
         {
-            public RunState(int total, HashSet<string> committed, List<RowResult> results, Dictionary<string, int> resultIndex, string planHash, string sourceFingerprint, bool initialBlocked, int savedCount, HashSet<int> dirtyIndices)
+            public RunState(int total, HashSet<string> committed, List<RowResult> results, Dictionary<string, int> resultIndex, string planHash, string sourceFingerprint, bool initialBlocked)
             {
                 Total = total;
                 Committed = committed;
@@ -980,45 +976,31 @@ namespace AnointedAutomation.ETL
                 PlanHash = planHash;
                 SourceFingerprint = sourceFingerprint;
                 InitialBlocked = initialBlocked;
-                SavedCount = savedCount;
-                DirtyIndices = dirtyIndices;
+                SavedCount = results.Count;
             }
 
-            public HashSet<int> DirtyIndices { get; }
             public HashSet<string> Committed { get; }
+            public HashSet<int> DirtyIndices { get; } = new HashSet<int>();
             public bool InitialBlocked { get; }
             public string PlanHash { get; }
-            public int SavedCount { get; set; }
-            public List<RowResult> Results { get; }
             public Dictionary<string, int> ResultIndex { get; }
+            public List<RowResult> Results { get; }
+            public int SavedCount { get; set; }
             public string SourceFingerprint { get; }
             public int Total { get; }
         }
 
         private sealed class RunSummaryInput
         {
-            public RunSummaryInput(string planName, string planHash, string sourceFingerprint, RunPhase phase, bool dryRun, bool resumed, int total, List<RowResult> rows, int maxBufferedSourceRecords)
-            {
-                PlanName = planName;
-                PlanHash = planHash;
-                SourceFingerprint = sourceFingerprint;
-                Phase = phase;
-                DryRun = dryRun;
-                Resumed = resumed;
-                Total = total;
-                Rows = rows;
-                MaxBufferedSourceRecords = maxBufferedSourceRecords;
-            }
-
-            public bool DryRun { get; }
-            public RunPhase Phase { get; }
-            public string PlanHash { get; }
-            public string PlanName { get; }
-            public bool Resumed { get; }
-            public int MaxBufferedSourceRecords { get; }
-            public List<RowResult> Rows { get; }
-            public string SourceFingerprint { get; }
-            public int Total { get; }
+            public bool DryRun { get; init; }
+            public int MaxBufferedSourceRecords { get; init; }
+            public RunPhase Phase { get; init; }
+            public string PlanHash { get; init; } = string.Empty;
+            public string PlanName { get; init; } = string.Empty;
+            public bool Resumed { get; init; }
+            public List<RowResult> Rows { get; init; } = new List<RowResult>();
+            public string SourceFingerprint { get; init; } = string.Empty;
+            public int Total { get; init; }
         }
 
         private sealed class VerificationCounts

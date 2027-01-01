@@ -31,6 +31,7 @@
     <ProjectReference Include="..\AnointedAutomation.Repository.Mongo\AnointedAutomation.Repository.Mongo.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Objects\AnointedAutomation.Objects.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Optimization\AnointedAutomation.Optimization.csproj" />
   </ItemGroup>
 
 </Project>
