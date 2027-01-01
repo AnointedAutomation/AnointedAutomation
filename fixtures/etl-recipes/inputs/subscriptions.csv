@@ -1,0 +1,11 @@
+subscriberId,customerEmail,productId,variantId,quantity,interval,nextBillingDate,status,discount,shippingAddress,prepaidUntil
+SUB-001,alice@example.com,PROD-A,VAR-1,1,monthly,2026-02-15T00:00:00+00:00,active,0,123 Main St,
+SUB-002,bob@example.com,PROD-A,VAR-1,2,monthly,2026-01-31T23:59:59-05:00,active,10,456 Oak Ave,
+SUB-003,carol@example.com,PROD-B,VAR-2,1,weekly,2026-03-01T12:00:00+02:00,paused,0,789 Pine Rd,
+SUB-004,dave@example.com,PROD-C,VAR-3,1,monthly,2026-02-28T00:00:00Z,cancelled,0,321 Elm St,
+SUB-005,eve@example.com,PROD-D,VAR-4,3,monthly,2026-04-15T08:30:00+09:00,prepaid,25,654 Maple Dr,2026-06-30
+SUB-006,frank@example.com,PROD-X,VAR-9,1,monthly,2026-05-10T00:00:00Z,active,5,987 Cedar Ln,
+SUB-007,grace@example.com,PROD-A,,1,monthly,2026-02-20T00:00:00Z,active,0,111 Birch St,
+SUB-008,heidi@example.com,PROD-B,VAR-2,0,monthly,2026-02-20T00:00:00Z,active,0,222 Spruce St,
+SUB-009,ivan@example.com,PROD-A,VAR-1,1,biweekly,2026-02-20T00:00:00Z,active,0,333 Willow St,
+SUB-010,judy@example.com,PROD-E,VAR-5,1,monthly,not-a-date,active,0,444 Ash St,

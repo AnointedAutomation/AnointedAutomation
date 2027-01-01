@@ -1,0 +1,6 @@
+subscriberId,reason
+SUB-004,cancelled-subscription
+SUB-006,unmappable-product
+SUB-007,missing-variant-id
+SUB-008,invalid-quantity
+SUB-010,invalid-next-billing-date

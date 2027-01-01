@@ -1,0 +1,4 @@
+sku,onHand,lowStock
+SKU-001,4,true
+SKU-002,10,false
+SKU-003,0,true

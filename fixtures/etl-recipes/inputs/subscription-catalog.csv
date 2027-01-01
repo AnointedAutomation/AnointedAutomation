@@ -1,0 +1,6 @@
+sourceProductId,destinationProductId,destinationVariantId
+PROD-A,DEST-001,VAR-1
+PROD-B,DEST-002,VAR-2
+PROD-C,DEST-003,VAR-3
+PROD-D,DEST-004,VAR-4
+PROD-E,DEST-005,VAR-5

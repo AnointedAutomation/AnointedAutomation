@@ -1,0 +1,16 @@
+{
+  "id": "subscription-migration",
+  "version": "1.0.0",
+  "name": "Subscription migration",
+  "description": "Moves subscribers between subscription systems without losing billing dates. Validates each subscription, maps products to the destination catalog, and lists subscriptions that cannot be moved automatically. Stored payment methods are never read or moved.",
+  "inputs": [
+    { "id": "subscriptions", "kind": "csv", "path": "../inputs/subscriptions.csv", "columns": {} },
+    { "id": "catalog", "kind": "csv", "path": "../inputs/subscription-catalog.csv", "columns": {} }
+  ],
+  "parameters": [],
+  "outputs": [
+    { "id": "migrated", "kind": "csv", "columns": ["subscriberId", "customerEmail", "destinationProductId", "destinationVariantId", "quantity", "interval", "nextBillingDate", "status"] },
+    { "id": "unmappable", "kind": "csv", "columns": ["subscriberId", "reason"] },
+    { "id": "beforeAfter", "kind": "csv", "columns": ["subscriberId", "beforeProductId", "afterProductId", "beforeNextBilling", "afterNextBilling"] }
+  ]
+}

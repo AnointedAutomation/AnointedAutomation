@@ -1,0 +1,5 @@
+sku,currency,price,reason
+SKU-005,USD,not-a-number,invalid-price
+SKU-006,XXX,4.00,unknown-currency
+SKU-001,USD,9.00,duplicate-sku
+,USD,1.00,missing-sku

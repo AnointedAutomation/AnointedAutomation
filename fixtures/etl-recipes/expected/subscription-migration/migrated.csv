@@ -1,0 +1,6 @@
+subscriberId,customerEmail,destinationProductId,destinationVariantId,quantity,interval,nextBillingDate,status
+SUB-001,alice@example.com,DEST-001,VAR-1,1,monthly,2026-02-15T00:00:00+00:00,active
+SUB-002,bob@example.com,DEST-001,VAR-1,2,monthly,2026-01-31T23:59:59-05:00,active
+SUB-003,carol@example.com,DEST-002,VAR-2,1,weekly,2026-03-01T12:00:00+02:00,paused
+SUB-005,eve@example.com,DEST-004,VAR-4,3,monthly,2026-04-15T08:30:00+09:00,prepaid
+SUB-009,ivan@example.com,DEST-001,VAR-1,1,biweekly,2026-02-20T00:00:00Z,active

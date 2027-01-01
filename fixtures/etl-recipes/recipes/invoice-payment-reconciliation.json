@@ -1,0 +1,19 @@
+{
+  "id": "invoice-payment-reconciliation",
+  "version": "1.0.0",
+  "name": "Invoice payment reconciliation",
+  "description": "Match invoices and payments by invoice id, currency and inclusive decimal tolerance, with per-currency totals.",
+  "inputs": [
+    { "id": "invoices", "kind": "csv", "path": "../inputs/invoices.csv", "columns": {} },
+    { "id": "payments", "kind": "csv", "path": "../inputs/payments.csv", "columns": {} }
+  ],
+  "parameters": [
+    { "id": "tolerance", "type": "decimal", "default": "0.01", "min": "0" }
+  ],
+  "outputs": [
+    { "id": "matched", "kind": "csv", "columns": ["invoiceId", "paymentId", "currency", "invoiceAmount", "paymentAmount", "difference"] },
+    { "id": "unmatchedInvoices", "kind": "csv", "columns": ["invoiceId", "currency", "amount", "reason"] },
+    { "id": "unmatchedPayments", "kind": "csv", "columns": ["paymentId", "invoiceId", "currency", "amount", "reason"] },
+    { "id": "totals", "kind": "csv", "columns": ["currency", "invoiceTotal", "paymentTotal", "matchedInvoiceTotal", "matchedPaymentTotal", "unmatchedInvoiceTotal", "unmatchedPaymentTotal"] }
+  ]
+}
