@@ -33,7 +33,7 @@ namespace AnointedAutomation.Repository.SqlServer
         /// <summary>
         /// True if this column is part of the primary key.
         /// </summary>
-        public bool IsKey { get; }
+        public bool IsKey { get; internal set; }
 
         /// <summary>
         /// True if this column is the rowversion/timestamp concurrency token.
@@ -57,7 +57,7 @@ namespace AnointedAutomation.Repository.SqlServer
     /// <typeparam name="T">The entity type.</typeparam>
     public sealed class SqlEntityModel<T> where T : class
     {
-        private static readonly SqlEntityModel<T> Instance = new SqlEntityModel<T>();
+        private static readonly Lazy<SqlEntityModel<T>> Instance = new Lazy<SqlEntityModel<T>>(() => new SqlEntityModel<T>());
 
         private SqlEntityModel()
         {
@@ -127,15 +127,21 @@ namespace AnointedAutomation.Repository.SqlServer
         /// <summary>
         /// Gets the cached model for <typeparamref name="T"/>.
         /// </summary>
-        public static SqlEntityModel<T> Get() => Instance;
+        public static SqlEntityModel<T> Get() => Instance.Value;
 
         private static void AddDefaultIdKey(Type type, List<SqlColumnMapping> columns, List<SqlColumnMapping> keys)
         {
             PropertyInfo? idProperty = type.GetProperty("Id", BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
             if (idProperty != null && idProperty.CanRead && idProperty.CanWrite)
             {
-                SqlColumnMapping idMapping = new SqlColumnMapping("Id", idProperty, true, false, false);
-                columns.Insert(0, idMapping);
+                SqlColumnMapping? idMapping = columns.Find(mapping => ReferenceEquals(mapping.Property, idProperty));
+                if (idMapping == null)
+                {
+                    throw new InvalidOperationException(
+                        $"Entity type '{type.FullName}' has an 'Id' property that cannot be read and written.");
+                }
+
+                idMapping.IsKey = true;
                 keys.Add(idMapping);
                 return;
             }
@@ -144,8 +150,20 @@ namespace AnointedAutomation.Repository.SqlServer
                 $"Entity type '{type.FullName}' has no primary key. Mark a property with [SqlKey] or name it 'Id'.");
         }
 
+        private static string DescribeOwner(PropertyInfo property)
+        {
+            Type? declaringType = property.DeclaringType;
+            if (declaringType == null)
+            {
+                return property.Name;
+            }
+
+            return declaringType.FullName + "." + property.Name;
+        }
+
         private static void MapProperty(PropertyInfo property, List<SqlColumnMapping> columns, List<SqlColumnMapping> keys, ref SqlColumnMapping? rowversion, ref SqlColumnMapping? identity)
         {
+            string owner = DescribeOwner(property);
             SqlColumnAttribute? columnAttr = property.GetCustomAttribute<SqlColumnAttribute>(inherit: true);
             SqlKeyAttribute? keyAttr = property.GetCustomAttribute<SqlKeyAttribute>(inherit: true);
             SqlRowversionAttribute? rowversionAttr = property.GetCustomAttribute<SqlRowversionAttribute>(inherit: true);
@@ -166,12 +184,30 @@ namespace AnointedAutomation.Repository.SqlServer
 
             if (isRowversion)
             {
+                if (rowversion != null)
+                {
+                    throw new InvalidOperationException(
+                        $"Entity type '{owner}' has more than one [SqlRowversion] column. Mark only one.");
+                }
+
                 rowversion = mapping;
             }
 
             if (isIdentity)
             {
+                if (identity != null)
+                {
+                    throw new InvalidOperationException(
+                        $"Entity type '{owner}' has more than one [SqlIdentity] column. Mark only one.");
+                }
+
                 identity = mapping;
+            }
+
+            if (isRowversion && isIdentity)
+            {
+                throw new InvalidOperationException(
+                    $"Column '{mapping.ColumnName}' on entity type '{owner}' cannot be both a rowversion and an identity column.");
             }
         }
 

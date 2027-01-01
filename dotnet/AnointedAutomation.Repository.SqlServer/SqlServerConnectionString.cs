@@ -34,8 +34,12 @@ namespace AnointedAutomation.Repository.SqlServer
                 Encrypt = options.Encrypt,
                 TrustServerCertificate = options.TrustServerCertificate,
                 Pooling = options.Pooling,
-                ApplicationName = options.ApplicationName,
             };
+
+            if (!string.IsNullOrEmpty(options.ApplicationName))
+            {
+                builder.ApplicationName = options.ApplicationName;
+            }
 
             if (options.MaxPoolSize > 0)
             {
