@@ -882,6 +882,41 @@
       "notes": "Owner<T>.Create(factory, release) takes exclusive ownership of a new payload and Owner<T>.Adopt(existing, release) takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease."
     },
     {
+      "id": "AnointedAutomation.PackageScan",
+      "version": "0.1.0",
+      "targetFramework": "net10.0",
+      "description": "Reads the full contents of installed npm and NuGet dependencies without executing any of them, inventories the network endpoints they name, and reports capability and threat findings with masked evidence, a verdict per package and an allow list that stops applying when the version or integrity hash changes.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.PackageScan",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.PackageScan",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.PackageScan/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.PackageScan"
+      ],
+      "keyTypes": [
+        "IPackageSource",
+        "NodeModulesSource",
+        "NuGetAssetsSource",
+        "ArchiveSource",
+        "ScannedPackage",
+        "ArchiveLimits",
+        "ArchiveEntry",
+        "NetworkEndpoint",
+        "ScanFinding",
+        "PackageEcosystem",
+        "DependencyKind",
+        "EndpointKind",
+        "FindingKind",
+        "FindingPhase",
+        "ScanVerdict"
+      ]
+    },
+    {
       "id": "AnointedAutomation.Pipelines",
       "version": "1.0.2",
       "targetFramework": "net10.0",

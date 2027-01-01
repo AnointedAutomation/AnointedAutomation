@@ -1602,6 +1602,20 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 dotnet add package AnointedAutomation.Ownership
 ```
 
+### AnointedAutomation.PackageScan 0.1.0
+
+Reads the full contents of installed npm and NuGet dependencies without executing any of them, inventories the network endpoints they name, and reports capability and threat findings with masked evidence, a verdict per package and an allow list that stops applying when the version or integrity hash changes.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.PackageScan`
+- Key types: `IPackageSource`, `NodeModulesSource`, `NuGetAssetsSource`, `ArchiveSource`, `ScannedPackage`, `ArchiveLimits`, `ArchiveEntry`, `NetworkEndpoint`, `ScanFinding`, `PackageEcosystem`, `DependencyKind`, `EndpointKind`, `FindingKind`, `FindingPhase`, `ScanVerdict`
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.PackageScan (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.PackageScan/README.md)
+- Target: net10.0.
+
+```bash
+dotnet add package AnointedAutomation.PackageScan
+```
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.2
