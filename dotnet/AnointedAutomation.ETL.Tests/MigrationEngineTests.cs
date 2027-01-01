@@ -559,6 +559,30 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Contains("s1", report.MissingSourceKeysSample);
         }
 
+        /// <summary>Proves a record that cannot be mapped is an unknown, so it cannot produce a key-set match.</summary>
+        [Fact]
+        public async Task VerifyKeySets_MappingFailed_IsNotKeySetMatch()
+        {
+            List<SourceRecord> rows = new List<SourceRecord>
+            {
+                new SourceRecord("1", JsonNode.Parse("{\"id\":\"1\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject())
+            };
+            FakeSource source = new FakeSource(rows);
+            FakeTarget target = new FakeTarget();
+
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            KeySetVerificationReport report = await MigrationEngine.VerifyKeySetsAsync(plan, source, target, CancellationToken.None);
+
+            Assert.Equal(1, report.SourceRecordCount);
+            Assert.Equal(0, report.MatchedCount);
+            Assert.Equal(0, report.MissingFromTargetCount);
+            Assert.Equal(0, report.UnverifiableCount);
+            Assert.Equal(1, report.MappingFailedCount);
+            Assert.False(report.KeySetsMatch);
+            Assert.False(report.ContentMatches);
+            Assert.Contains("1", report.MissingKeysSample);
+        }
+
         private static SourceRecord Row(string id)
         {
             return new SourceRecord(id, JsonNode.Parse("{\"id\":\"" + id + "\",\"name\":\"N" + id + "\",\"amount\":1.00,\"active\":true,\"when\":\"2026-01-01T00:00:00Z\",\"blob\":\"AA==\",\"meta\":{}}")!.AsObject());

@@ -1333,7 +1333,7 @@ namespace AnointedAutomation.ETL
             MissingSourceKeysSample = missingSourceKeysSample;
             MismatchedKeysSample = mismatchedKeysSample;
             UnverifiableCount = unverifiableCount;
-            KeySetsMatch = MissingFromTargetCount == 0 && missingSourceKeyCount == 0 && unverifiableCount == 0;
+            KeySetsMatch = MissingFromTargetCount == 0 && missingSourceKeyCount == 0 && mappingFailedCount == 0 && unverifiableCount == 0;
             ContentMatches = MatchedCount == SourceRecordCount;
         }
 
@@ -1341,7 +1341,7 @@ namespace AnointedAutomation.ETL
         public int ChecksumMismatchCount { get; }
         /// <summary>Gets whether every source record's content matched its target readback.</summary>
         public bool ContentMatches { get; }
-        /// <summary>Gets whether every source key is present in the target.</summary>
+        /// <summary>Gets whether every source record was mapped and its key is present in the target.</summary>
         public bool KeySetsMatch { get; }
         /// <summary>Gets matched count.</summary>
         public int MatchedCount { get; }
