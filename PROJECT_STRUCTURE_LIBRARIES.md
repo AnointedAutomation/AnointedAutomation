@@ -1007,6 +1007,13 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Grounding.Cli v1.0.0 (`dotnet/AnointedAutomation.Grounding.Cli/`)
+Local MCP stdio Christian grounding tool (`christian-grounding`): creed/rules profile, eBible verse lookup from a local corpus, and CanonReasoner claim examination. No model calls, no network, no keys.
+
+- Key types: `GroundingCli`, `McpServer`, `GroundingTools`, `EbibleCorpus`
+- Tests: `AnointedAutomation.Grounding.Cli.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

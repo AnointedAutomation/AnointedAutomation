@@ -26,6 +26,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Concepts.Gemini](https://www.nuget.org/packages/AnointedAutomation.Concepts.Gemini/) (optional Gemini adapter; publish after Concepts)
 - [AnointedAutomation.Concepts.OpenAI](https://www.nuget.org/packages/AnointedAutomation.Concepts.OpenAI/) (optional OpenAI adapter; publish after Concepts)
 - [AnointedAutomation.Conscience.Cli](https://www.nuget.org/packages/AnointedAutomation.Conscience.Cli/) (`conscience` dotnet tool; publish after Concepts)
+- [AnointedAutomation.Grounding.Cli](https://www.nuget.org/packages/AnointedAutomation.Grounding.Cli/) (`christian-grounding` dotnet tool; publish after Concepts)
 - [AnointedAutomation.ETL.Cli](https://www.nuget.org/packages/AnointedAutomation.ETL.Cli/) (`anointed-etl` dotnet tool; publish after Logging)
 - [AnointedAutomation.AiUseGuard](https://www.nuget.org/packages/AnointedAutomation.AiUseGuard/) (prompt-side PII and sensitive-content redaction with an AI-use policy template; publish after Concepts)
 - [AnointedAutomation.Serialization](https://www.nuget.org/packages/AnointedAutomation.Serialization/)

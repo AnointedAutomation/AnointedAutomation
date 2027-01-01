@@ -738,6 +738,19 @@ A dotnet tool (`conscience`) that checks a proposed agent action against the con
 dotnet tool install AnointedAutomation.Conscience.Cli
 ```
 
+### AnointedAutomation.Grounding.Cli 1.0.0
+
+A dotnet tool (`christian-grounding`) that exposes local Christian grounding over MCP stdio: creed/rules profile, eBible verse lookup, and CanonReasoner claim examination. No model calls, no network, no keys.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Concepts, AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Grounding.Cli`
+- Key types: `GroundingCli`, `McpServer`, `GroundingTools`, `EbibleCorpus`
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Grounding.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Grounding.Cli/README.md)
+
+```bash
+dotnet tool install AnointedAutomation.Grounding.Cli
+```
+
 ### AnointedAutomation.ETL.Cli 1.0.0
 
 Local data migration runner CLI and secure loopback host contract.
