@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-Reusable algorithms with no dependencies for the AnointedAutomation suite. Today it ships a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction, for developers who need QR codes without pulling in a native or third party imaging library. It also carries a self-describing catalog of algorithms: circle arithmetic, scalar math ported from the Stride game engine, and image difference hashing.
+Reusable algorithms with no dependencies for the AnointedAutomation suite. Today it ships a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction, for developers who need QR codes without pulling in a native or third party imaging library. It also carries a self-describing catalog of algorithms: circle arithmetic, scalar math ported from the Stride game engine, image difference hashing, and decay-weighted sums over event lists.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Algorithms.svg)](https://www.nuget.org/packages/AnointedAutomation.Algorithms) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.Algorithms.svg)](https://www.nuget.org/packages/AnointedAutomation.Algorithms)
 
@@ -61,6 +61,7 @@ The scalar algorithms come from the Stride game engine, in five pattern-named ar
 - Angles: `degrees-to-radians` and the degree, radian, gradian and revolution conversions.
 - Color: `srgb-to-linear`, `linear-to-srgb`.
 - Hashing: `stable-bucket` puts a salt and key in the same bucket every run for percentage rollouts, A/B splits and sharding; `difference-hash-64` computes a 64-bit fingerprint of an 8 by 9 grayscale image so near-identical images differ in few bits.
+- Statistics: `half-life-weighted-sum` sums the values scaled by their half-life fraction, so recent events count more and older events fade.
 
 ```csharp
 using AnointedAutomation.Algorithms.Interpolation;
@@ -135,7 +136,7 @@ Run `dotnet run calc.cs`. The first run builds; cached runs take about 0.3 s.
 
 ## API overview
 
-Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Calendar` and `AnointedAutomation.Algorithms`.
+Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Calendar`, `AnointedAutomation.Algorithms.Statistics` and `AnointedAutomation.Algorithms`.
 
 | Type | Kind | Purpose |
 |---|---|---|
@@ -151,6 +152,7 @@ Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorith
 | `TopologicalSort` | static class | `TryStableOrder(nodeCount, edgeFrom, edgeTo, out order, out cycle)` orders nodes with prerequisites first and returns a cycle when ordering fails. |
 | `BusinessDays` | static class | `Between(start, end, holidays)` counts the working days in (start, end], negated when end is below start, and `Add(start, businessDays, holidays)` steps forward to the n-th working day after start; holidays remove working days. |
 | `DifferenceHash` | static class | `DifferenceHash64(grayscale9x8)` fingerprints an 8 by 9 grayscale image as 64 bits from left-to-right pixel comparisons. |
+| `Decay` | static class | `HalfLifeWeightedSum(values, ages, halfLife)` sums the values scaled by their half-life fraction, so recent events count more and older events fade. |
 | `AlgorithmCatalog` | static class | `All` lists every algorithm, and `TryFind(name, out info)` finds one by its kebab-case name. |
 | `AlgorithmInfo` | sealed class | One catalog entry: name, pattern, inputs, output, example, `Method` and `Parameters`. |
 | `AlgorithmAttribute` | attribute | Describes one public static method: name, pattern, inputs, output and example. |
@@ -184,11 +186,17 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 
 ## Release notes
 
-### 1.1.8: business days and image difference hash
+### 1.1.8: business days, image difference hash and decay
 
 - `AnointedAutomation.Algorithms.Calendar.BusinessDays.Between(start, end, holidays)` counts the working days in (start, end], negated when end is below start, and `AnointedAutomation.Algorithms.Calendar.BusinessDays.Add(start, businessDays, holidays)` steps forward to the n-th working day after start; holidays remove working days and a null holidays set throws.
 - `AnointedAutomation.Algorithms.Hashing.DifferenceHash.DifferenceHash64(grayscale9x8)` takes 8 rows of 9 grayscale bytes in row-major order and returns a 64-bit fingerprint. Bit `r*8+c` is set when `pixel[r,c]` is greater than `pixel[r,c+1]`, so near-identical images differ in few bits.
 - A null image throws `ArgumentNullException`, and a length other than 72 throws `ArgumentException`. The algorithm is listed in the catalog as `difference-hash-64` with `inProcessOnly` set, because its byte-array input and `ulong` result do not cross a command line.
+- `AnointedAutomation.Algorithms.Statistics.Decay.HalfLifeWeightedSum(values, ages, halfLife)` sums the values scaled by their half-life fraction, the sum of `values[i] * 0.5^(ages[i] / halfLife)`, so recent events count more and the weight halves every half-life.
+- A null array, arrays of different lengths, a half-life that is not greater than zero and finite, a negative or NaN age, or a NaN value throws; two empty arrays return 0. It is in the catalog as `half-life-weighted-sum` with `inProcessOnly` set, so the command-line tool does not offer it.
+
+### 1.1.7: (patch)
+
+### 1.1.6: (patch)
 
 ### 1.1.5: stable bucket
 
