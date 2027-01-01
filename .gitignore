@@ -78,3 +78,5 @@ dotnet/AnointedAutomation.APIMiddlewares/Bombs/
 
 # BenchmarkDotNet
 **/BenchmarkDotNet.Artifacts/
+
+.worktrees/

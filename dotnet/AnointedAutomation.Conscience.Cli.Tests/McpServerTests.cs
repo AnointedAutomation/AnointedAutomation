@@ -3,7 +3,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Anthropic;
 using AnointedAutomation.Concepts.Reasoning.Language;
@@ -49,7 +51,7 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             Assert.Equal(MessageType.Error, log.messageType);
             Assert.StartsWith("McpServer: a JSON-RPC request failed", log.Message, StringComparison.Ordinal);
             Assert.NotNull(log.StructuredProperties);
-            Assert.Equal("tools/call", log.StructuredProperties!["method"]);
+            Assert.Equal("conscience_check", log.StructuredProperties!["tool"]);
             Assert.Equal("1", log.StructuredProperties["requestId"]);
         }
 
@@ -91,6 +93,26 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             Assert.Contains("\"verdict\":\"Block\"", text, System.StringComparison.Ordinal);
         }
 
+        /// <summary>Proves HttpRequestException is caught as a process failure with error code -32603 and one log entry containing the tool name and request id.</summary>
+        [Fact]
+        public async Task ToolsCall_HttpRequestException_Returns32603()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            string input = ToolsCallRequest(1, TestData.EscalateAction) + "\n";
+            HttpRequestException ex = new HttpRequestException("model unreachable");
+
+            (List<LogMessage> logs, string stdout) = await RunMcpCapturingAsync(environment, input, new ThrowingStructuredModel(ex));
+
+            using JsonDocument document = JsonDocument.Parse(stdout.Trim());
+            Assert.Equal(-32603, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            LogMessage log = Assert.Single(logs);
+            Assert.Equal(MessageType.Error, log.messageType);
+            Assert.StartsWith("McpServer: a JSON-RPC request failed.", log.Message, StringComparison.Ordinal);
+            Assert.NotNull(log.StructuredProperties);
+            Assert.Equal("conscience_check", log.StructuredProperties!["tool"]);
+            Assert.Equal("1", log.StructuredProperties["requestId"]);
+        }
+
         /// <summary>Proves an invalid action argument answers -32602 with a plain message that omits the exception text.</summary>
         [Fact]
         public async Task ToolsCall_InvalidArguments_ReturnsPlainMessage()
@@ -122,6 +144,26 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             Assert.Equal("Invalid action JSON.", document.RootElement.GetProperty("error").GetProperty("message").GetString());
         }
 
+        /// <summary>Proves InvalidOperationException is caught as a process failure with error code -32603 and one log entry containing the tool name and request id.</summary>
+        [Fact]
+        public async Task ToolsCall_InvalidOperationException_Returns32603()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            string input = ToolsCallRequest(1, TestData.EscalateAction) + "\n";
+            InvalidOperationException ex = new InvalidOperationException("model state");
+
+            (List<LogMessage> logs, string stdout) = await RunMcpCapturingAsync(environment, input, new ThrowingStructuredModel(ex));
+
+            using JsonDocument document = JsonDocument.Parse(stdout.Trim());
+            Assert.Equal(-32603, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            LogMessage log = Assert.Single(logs);
+            Assert.Equal(MessageType.Error, log.messageType);
+            Assert.StartsWith("McpServer: a JSON-RPC request failed.", log.Message, StringComparison.Ordinal);
+            Assert.NotNull(log.StructuredProperties);
+            Assert.Equal("conscience_check", log.StructuredProperties!["tool"]);
+            Assert.Equal("1", log.StructuredProperties["requestId"]);
+        }
+
         /// <summary>Proves a tools/call provider failure logs the tool name and request id.</summary>
         [Fact]
         public async Task ToolsCall_ProviderFailure_LogsToolAndRequestId()
@@ -136,7 +178,47 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             Assert.Equal(-32603, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
             LogMessage log = Assert.Single(logs);
             Assert.Equal(MessageType.Error, log.messageType);
-            Assert.StartsWith("McpServer.tools/call:", log.Message, StringComparison.Ordinal);
+            Assert.StartsWith("McpServer: a JSON-RPC request failed.", log.Message, StringComparison.Ordinal);
+            Assert.NotNull(log.StructuredProperties);
+            Assert.Equal("conscience_check", log.StructuredProperties!["tool"]);
+            Assert.Equal("1", log.StructuredProperties["requestId"]);
+        }
+
+        /// <summary>Proves TaskCanceledException is caught as a process failure with error code -32603 and one log entry containing the tool name and request id.</summary>
+        [Fact]
+        public async Task ToolsCall_TaskCanceledException_Returns32603()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            string input = ToolsCallRequest(1, TestData.EscalateAction) + "\n";
+            TaskCanceledException ex = new TaskCanceledException("model canceled");
+
+            (List<LogMessage> logs, string stdout) = await RunMcpCapturingAsync(environment, input, new ThrowingStructuredModel(ex));
+
+            using JsonDocument document = JsonDocument.Parse(stdout.Trim());
+            Assert.Equal(-32603, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            LogMessage log = Assert.Single(logs);
+            Assert.Equal(MessageType.Error, log.messageType);
+            Assert.StartsWith("McpServer: a JSON-RPC request failed.", log.Message, StringComparison.Ordinal);
+            Assert.NotNull(log.StructuredProperties);
+            Assert.Equal("conscience_check", log.StructuredProperties!["tool"]);
+            Assert.Equal("1", log.StructuredProperties["requestId"]);
+        }
+
+        /// <summary>Proves TimeoutException is caught as a process failure with error code -32603 and one log entry containing the tool name and request id.</summary>
+        [Fact]
+        public async Task ToolsCall_TimeoutException_Returns32603()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            string input = ToolsCallRequest(1, TestData.EscalateAction) + "\n";
+            TimeoutException ex = new TimeoutException("model timed out");
+
+            (List<LogMessage> logs, string stdout) = await RunMcpCapturingAsync(environment, input, new ThrowingStructuredModel(ex));
+
+            using JsonDocument document = JsonDocument.Parse(stdout.Trim());
+            Assert.Equal(-32603, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            LogMessage log = Assert.Single(logs);
+            Assert.Equal(MessageType.Error, log.messageType);
+            Assert.StartsWith("McpServer: a JSON-RPC request failed.", log.Message, StringComparison.Ordinal);
             Assert.NotNull(log.StructuredProperties);
             Assert.Equal("conscience_check", log.StructuredProperties!["tool"]);
             Assert.Equal("1", log.StructuredProperties["requestId"]);
@@ -177,6 +259,7 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             using JsonDocument document = JsonDocument.Parse(stdout.Trim());
             Assert.Equal(-32602, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
         }
+
         /// <summary>Proves tools/list returns one tool named conscience_check with the action schema.</summary>
         [Fact]
         public async Task ToolsList_HasConscienceCheck()
@@ -207,6 +290,7 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             using JsonDocument document = JsonDocument.Parse(stdout.Trim());
             Assert.Equal(-32601, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
         }
+
 
         private static async Task<(int ExitCode, string StdOut, string StdErr)> RunMcpAsync(TestEnvironment environment, string stdinText, string modelReply)
         {

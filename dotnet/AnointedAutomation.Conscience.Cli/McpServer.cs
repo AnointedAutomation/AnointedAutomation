@@ -238,9 +238,9 @@ namespace AnointedAutomation.Conscience.Cli
                 LogMessage.Warning("McpServer.tools/call: the action JSON is invalid.", ex, ("tool", ToolName), (RequestIdField, id.HasValue ? id.Value.GetRawText() : null));
                 WriteErrorResponse(stdout, id, -32602, "Invalid action JSON.");
             }
-            catch (Exception ex) when (IsToolFailure(ex))
+            catch (Exception ex) when (IsToolFailure(ex) || IsProcessFailure(ex))
             {
-                LogMessage.Error("McpServer.tools/call: the conscience check failed.", ex, ("tool", ToolName), (RequestIdField, id.HasValue ? id.Value.GetRawText() : null));
+                LogMessage.Error("McpServer: a JSON-RPC request failed.", ex, ("tool", ToolName), (RequestIdField, id.HasValue ? id.Value.GetRawText() : null));
                 SendErrorReply(stdout, id);
             }
         }
