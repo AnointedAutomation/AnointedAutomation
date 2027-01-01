@@ -60,11 +60,6 @@ public static class SnowflakeIdentifier
             throw new ArgumentException("Identifier must be a one, two or three part name.", nameof(value));
         }
 
-        foreach (string part in parts)
-        {
-            Quote(part);
-        }
-
         return Qualified(parts);
     }
 }
