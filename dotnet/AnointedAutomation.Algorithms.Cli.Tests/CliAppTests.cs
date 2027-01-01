@@ -31,7 +31,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             JsonElement parameters = root.GetProperty("parameters");
             Assert.Equal(1, parameters.GetArrayLength());
             Assert.Equal("values", parameters[0].GetProperty("name").GetString());
-            Assert.Equal("IReadOnlyList<double>", parameters[0].GetProperty("type").GetString());
+            Assert.Equal("double[]", parameters[0].GetProperty("type").GetString());
         }
 
         /// <summary>

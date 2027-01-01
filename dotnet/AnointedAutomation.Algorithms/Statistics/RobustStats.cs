@@ -11,25 +11,32 @@ namespace AnointedAutomation.Algorithms.Statistics
     /// </summary>
     public static class RobustStats
     {
-        /// <summary>MAD.</summary>
+        /// <summary>
+        /// Returns the raw median absolute deviation of <paramref name="values" />.
+        /// </summary>
+        /// <param name="values">The values to measure.</param>
+        /// <returns>The median of the absolute deviations from the median, without 1.4826 scaling.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="values" /> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="values" /> is empty.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="values" /> contains NaN.</exception>
         [Algorithm(
             "median-absolute-deviation",
             "Find values far from the rest without letting the outliers skew the measure.",
-            "values (IReadOnlyList<double>)",
+            "values (double[])",
             "double",
             "median-absolute-deviation [1,2,3,4,100] => 1")]
-        public static double MedianAbsoluteDeviation(IReadOnlyList<double> values)
+        public static double MedianAbsoluteDeviation(double[] values)
         {
             if (values == null)
             {
                 throw new ArgumentNullException(nameof(values));
             }
-            if (values.Count == 0)
+            if (values.Length == 0)
             {
                 throw new ArgumentException("The values must not be empty.", nameof(values));
             }
             int i;
-            for (i = 0; i < values.Count; i++)
+            for (i = 0; i < values.Length; i++)
             {
                 InputGuard.NotNaN(values[i], nameof(values));
             }
@@ -38,26 +45,35 @@ namespace AnointedAutomation.Algorithms.Statistics
             return Median(deviations);
         }
 
-        /// <summary>MAD.</summary>
+        /// <summary>
+        /// Returns the ascending indices of the values whose absolute deviation from the median exceeds k times the MAD.
+        /// </summary>
+        /// <param name="values">The values to test.</param>
+        /// <param name="k">The multiplier applied to the MAD.</param>
+        /// <returns>The ascending indices of the outliers.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="values" /> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="values" /> is empty.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="values" /> contains NaN or <paramref name="k" /> is NaN.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="k" /> is negative.</exception>
         [Algorithm(
             "robust-outlier-indices",
             "Find values far from the rest without letting the outliers skew the measure.",
-            "values (IReadOnlyList<double>), k (double >= 0)",
+            "values (double[]), k (double >= 0)",
             "int[]",
             "robust-outlier-indices [1,2,3,4,100] 3 => 4")]
-        public static int[] RobustOutlierIndices(IReadOnlyList<double> values, double k)
+        public static int[] RobustOutlierIndices(double[] values, double k)
         {
             if (values == null)
             {
                 throw new ArgumentNullException(nameof(values));
             }
-            if (values.Count == 0)
+            if (values.Length == 0)
             {
                 throw new ArgumentException("The values must not be empty.", nameof(values));
             }
             InputGuard.NotNaN(k, nameof(k));
             int i;
-            for (i = 0; i < values.Count; i++)
+            for (i = 0; i < values.Length; i++)
             {
                 InputGuard.NotNaN(values[i], nameof(values));
             }
@@ -91,12 +107,12 @@ namespace AnointedAutomation.Algorithms.Statistics
             return result;
         }
 
-        private static double[] DeviationsFromMedian(IReadOnlyList<double> values)
+        private static double[] DeviationsFromMedian(double[] values)
         {
             double median = Median(values);
-            double[] deviations = new double[values.Count];
+            double[] deviations = new double[values.Length];
             int i;
-            for (i = 0; i < values.Count; i++)
+            for (i = 0; i < values.Length; i++)
             {
                 deviations[i] = Math.Abs(values[i] - median);
             }
@@ -113,11 +129,11 @@ namespace AnointedAutomation.Algorithms.Statistics
             return deviation > k * mad;
         }
 
-        private static double Median(IReadOnlyList<double> values)
+        private static double Median(double[] values)
         {
-            double[] copy = new double[values.Count];
+            double[] copy = new double[values.Length];
             int i;
-            for (i = 0; i < values.Count; i++)
+            for (i = 0; i < values.Length; i++)
             {
                 copy[i] = values[i];
             }

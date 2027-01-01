@@ -23,6 +23,15 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
+        /// Proves that a NaN value has no well-defined median, so it throws rather than producing a result.
+        /// </summary>
+        [Fact]
+        public void MedianAbsoluteDeviation_NaN_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => RobustStats.MedianAbsoluteDeviation(new[] { 1.0, double.NaN, 3.0 }));
+        }
+
+        /// <summary>
         /// Proves that a null or empty value array has no median, so each throws rather than returning a fallback.
         /// </summary>
         [Fact]
@@ -51,6 +60,16 @@ namespace AnointedAutomation.Algorithms.Tests
         public void RobustOutlierIndices_MultipleValues_Ascending()
         {
             Assert.Equal(new[] { 4, 5 }, RobustStats.RobustOutlierIndices(new[] { 1.0, 2.0, 3.0, 4.0, 100.0, 200.0 }, 3.0));
+        }
+
+        /// <summary>
+        /// Proves that a NaN k or NaN value throws rather than silently yielding a partial result.
+        /// </summary>
+        [Fact]
+        public void RobustOutlierIndices_NaN_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => RobustStats.RobustOutlierIndices(new[] { 1.0, 2.0, 3.0 }, double.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => RobustStats.RobustOutlierIndices(new[] { 1.0, double.NaN, 3.0 }, 3.0));
         }
 
         /// <summary>

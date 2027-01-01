@@ -83,7 +83,7 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             throw new InvalidOperationException(
-                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<double>, IReadOnlyList<string> or IEqualityComparer<string>.");
+                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], double[], IReadOnlyList<double>, IReadOnlyList<string> or IEqualityComparer<string>.");
         }
 
         private static bool IsDoubleGenericType(Type type, Type definition)
@@ -202,7 +202,7 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             throw new InvalidOperationException(
-                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<double>, IReadOnlyList<string> or IEqualityComparer<string>.");
+                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], double[], IReadOnlyList<double>, IReadOnlyList<string> or IEqualityComparer<string>.");
         }
 
         private static string[]? ParseStringArray(string raw)
@@ -223,6 +223,11 @@ namespace AnointedAutomation.Algorithms.Cli
         private static object? ParseValue(string raw, Type type)
         {
             if (IsDoubleGenericType(type, typeof(IReadOnlyList<>)))
+            {
+                return ParseDoubleArray(raw);
+            }
+
+            if (type == typeof(double[]))
             {
                 return ParseDoubleArray(raw);
             }
@@ -280,6 +285,11 @@ namespace AnointedAutomation.Algorithms.Cli
             if (type == typeof(int[]))
             {
                 return "int[]";
+            }
+
+            if (type == typeof(double[]))
+            {
+                return "double[]";
             }
 
             if (IsDoubleGenericType(type, typeof(IReadOnlyList<>)))

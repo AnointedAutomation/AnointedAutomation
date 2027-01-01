@@ -71,7 +71,7 @@ double half = InterpolationMath.Lerp(0, 10, 0.25); // a quarter of the way: 2.5
 double price = RangeMath.Snap(1.23, 0.05);         // rounded to five cents: 1.25
 ```
 
-Robust statistics take an `IReadOnlyList<double>` and leave the 1.4826 scaling to the caller: the MAD is the raw median absolute deviation, and a value is an outlier when its deviation from the median exceeds `k` times the MAD (or is nonzero when the MAD is zero).
+Robust statistics take a `double[]` and leave the 1.4826 scaling to the caller: the MAD is the raw median absolute deviation, and a value is an outlier when its deviation from the median exceeds `k` times the MAD (or is nonzero when the MAD is zero).
 
 ### Find, then refute
 
