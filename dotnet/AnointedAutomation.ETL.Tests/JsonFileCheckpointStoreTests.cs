@@ -74,6 +74,35 @@ namespace AnointedAutomation.ETL.Tests
             }
         }
 
+        /// <summary>Proves a corrupt or truncated checkpoint file fails fast with a clear exception instead of returning null.</summary>
+        [Fact]
+        public async Task LoadCorrupt_ThrowsClearException()
+        {
+            string root = TempDir();
+            try
+            {
+                JsonFileCheckpointStore store = new JsonFileCheckpointStore(root);
+                MigrationCheckpoint checkpoint = CreateCheckpoint("plan-hash", "fp:1", "src-1",
+                    ("src-1", "tgt-1", RowOutcome.Written));
+
+                await store.SaveAsync(checkpoint, CancellationToken.None);
+
+                string corruptPath = Directory.EnumerateFiles(root, "*.json").First();
+                await File.WriteAllTextAsync(corruptPath, "{ not valid json ");
+
+                InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => store.LoadAsync("plan-hash", "fp:1", CancellationToken.None));
+                Assert.Contains(corruptPath, error.Message, StringComparison.Ordinal);
+                Assert.Contains("plan-hash", error.Message, StringComparison.Ordinal);
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, recursive: true);
+                }
+            }
+        }
+
         /// <summary>Proves appending a delta merges rows by source id, replaces an existing row, adds new rows, and advances the last committed id.</summary>
         [Fact]
         public async Task Append_MergesRowsBySourceId()

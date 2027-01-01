@@ -176,9 +176,12 @@ namespace AnointedAutomation.ETL
             int sourceRecordCount = 0;
             int matchedCount = 0;
             int missingFromTargetCount = 0;
+            int missingSourceKeyCount = 0;
             int checksumMismatchCount = 0;
             int mappingFailedCount = 0;
+            int unverifiableCount = 0;
             List<string> missingKeys = new List<string>();
+            List<string> missingSourceKeys = new List<string>();
             List<string> mismatchedKeys = new List<string>();
             bool readBackSupported = target.Capabilities.CanReadBack;
 
@@ -188,10 +191,10 @@ namespace AnointedAutomation.ETL
                 sourceRecordCount++;
 
                 (VerifyRecordOutcome outcome, string? targetKey) = await VerifyOneRecordAsync(plan, dataMap, record, target, readBackSupported, cancellationToken).ConfigureAwait(false);
-                ApplyOutcome(outcome, targetKey, record, ref matchedCount, ref missingFromTargetCount, ref checksumMismatchCount, ref mappingFailedCount, missingKeys, mismatchedKeys);
+                ApplyOutcome(outcome, targetKey, record, ref matchedCount, ref missingFromTargetCount, ref missingSourceKeyCount, ref checksumMismatchCount, ref mappingFailedCount, ref unverifiableCount, missingKeys, missingSourceKeys, mismatchedKeys);
             }
 
-            return new KeySetVerificationReport(sourceRecordCount, matchedCount, missingFromTargetCount, checksumMismatchCount, mappingFailedCount, readBackSupported, missingKeys.AsReadOnly(), mismatchedKeys.AsReadOnly());
+            return new KeySetVerificationReport(sourceRecordCount, matchedCount, missingFromTargetCount, missingSourceKeyCount, checksumMismatchCount, mappingFailedCount, readBackSupported, unverifiableCount, missingKeys.AsReadOnly(), missingSourceKeys.AsReadOnly(), mismatchedKeys.AsReadOnly());
         }
 
         private enum VerifyRecordOutcome
@@ -257,7 +260,7 @@ namespace AnointedAutomation.ETL
             return (outcome, targetKey);
         }
 
-        private static void ApplyOutcome(VerifyRecordOutcome outcome, string? targetKey, SourceRecord record, ref int matchedCount, ref int missingFromTargetCount, ref int checksumMismatchCount, ref int mappingFailedCount, List<string> missingKeys, List<string> mismatchedKeys)
+        private static void ApplyOutcome(VerifyRecordOutcome outcome, string? targetKey, SourceRecord record, ref int matchedCount, ref int missingFromTargetCount, ref int missingSourceKeyCount, ref int checksumMismatchCount, ref int mappingFailedCount, ref int unverifiableCount, List<string> missingKeys, List<string> missingSourceKeys, List<string> mismatchedKeys)
         {
             if (outcome == VerifyRecordOutcome.Matched)
             {
@@ -288,8 +291,14 @@ namespace AnointedAutomation.ETL
 
             if (outcome == VerifyRecordOutcome.MissingSourceKey)
             {
-                missingFromTargetCount++;
-                AddSample(missingKeys, record.SourceId);
+                missingSourceKeyCount++;
+                AddSample(missingSourceKeys, record.SourceId);
+                return;
+            }
+
+            if (outcome == VerifyRecordOutcome.Unverifiable)
+            {
+                unverifiableCount++;
             }
         }
 
@@ -1300,19 +1309,23 @@ namespace AnointedAutomation.ETL
     public sealed class KeySetVerificationReport
     {
         /// <summary>Creates a report.</summary>
-        public KeySetVerificationReport(int sourceRecordCount, int matchedCount, int missingFromTargetCount, int checksumMismatchCount, int mappingFailedCount, bool readBackSupported, IReadOnlyList<string> missingKeysSample, IReadOnlyList<string> mismatchedKeysSample)
+        public KeySetVerificationReport(int sourceRecordCount, int matchedCount, int missingFromTargetCount, int missingSourceKeyCount, int checksumMismatchCount, int mappingFailedCount, bool readBackSupported, int unverifiableCount, IReadOnlyList<string> missingKeysSample, IReadOnlyList<string> missingSourceKeysSample, IReadOnlyList<string> mismatchedKeysSample)
         {
             if (missingKeysSample == null) { throw new ArgumentNullException(nameof(missingKeysSample)); }
+            if (missingSourceKeysSample == null) { throw new ArgumentNullException(nameof(missingSourceKeysSample)); }
             if (mismatchedKeysSample == null) { throw new ArgumentNullException(nameof(mismatchedKeysSample)); }
             SourceRecordCount = sourceRecordCount;
             MatchedCount = matchedCount;
             MissingFromTargetCount = missingFromTargetCount;
+            MissingSourceKeyCount = missingSourceKeyCount;
             ChecksumMismatchCount = checksumMismatchCount;
             MappingFailedCount = mappingFailedCount;
             ReadBackSupported = readBackSupported;
             MissingKeysSample = missingKeysSample;
+            MissingSourceKeysSample = missingSourceKeysSample;
             MismatchedKeysSample = mismatchedKeysSample;
-            KeySetsMatch = MissingFromTargetCount == 0;
+            UnverifiableCount = unverifiableCount;
+            KeySetsMatch = MissingFromTargetCount == 0 && missingSourceKeyCount == 0 && unverifiableCount == 0;
             ContentMatches = MatchedCount == SourceRecordCount;
         }
 
@@ -1330,10 +1343,16 @@ namespace AnointedAutomation.ETL
         public IReadOnlyList<string> MissingKeysSample { get; }
         /// <summary>Gets missing from target count.</summary>
         public int MissingFromTargetCount { get; }
+        /// <summary>Gets source records that have no source key and therefore cannot be matched to a target key.</summary>
+        public int MissingSourceKeyCount { get; }
+        /// <summary>Gets source ids of records that have no source key (capped at 20).</summary>
+        public IReadOnlyList<string> MissingSourceKeysSample { get; }
         /// <summary>Gets whether readback was supported.</summary>
         public bool ReadBackSupported { get; }
         /// <summary>Gets source record count.</summary>
         public int SourceRecordCount { get; }
+        /// <summary>Gets source records that could not be verified because the target does not support readback.</summary>
+        public int UnverifiableCount { get; }
         /// <summary>Gets mismatched key sample.</summary>
         public IReadOnlyList<string> MismatchedKeysSample { get; }
     }
