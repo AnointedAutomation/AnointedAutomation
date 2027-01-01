@@ -143,6 +143,36 @@ JsonNode? after = JsonNode.Parse("{\"a\":1,\"b\":3}");
 IReadOnlyList<JsonChange> changes = JsonDiffer.Diff(before, after, new JsonDiffOptions(new Dictionary<string, string>(StringComparer.Ordinal)));
 ```
 
+### AnointedAutomation.ChangeTracking 1.0.0
+
+Track object mutations against detached JSON snapshots: capture a baseline when the tracker is created, record ordered change sets at each checkpoint with RFC 6901 JSON Pointer paths, change kinds and old and new values, and compare the current object against the baseline. Comparison is delegated to AnointedAutomation.Diffing; the package holds no diff logic.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Diffing, AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.ChangeTracking`
+- Key types: `ChangeTrackingOptions`, `ChangeTracker`, `ChangeSet`, `ChangeEntry`, `ChangeKind`, `UnsupportedSnapshotException`
+- Notes: `ChangeTracker<T>(target, options)` captures the baseline at once. `Checkpoint()` diffs the previous checkpoint snapshot (initially the baseline) against now, appends a `ChangeSet` with the next sequence number starting at 1 and the `TimeProvider` time, and returns it; an empty set is still recorded. `GetChangesSinceBaseline()` diffs the baseline against now without recording. `History` is the recorded change sets in order. Paths are RFC 6901 JSON Pointers such as `/Total` or `/Ship/City`; arrays use positional indexes in this version and keyed collection paths from `collectionKeys` arrive in a later release. A snapshot uses `JsonSerializer.SerializeToNode` on a copy of the serializer options with `MaxDepth` 64 and `ReferenceHandler` null; old and new values are `DeepClone()`d. Cycles, the depth limit and unsupported types throw `UnsupportedSnapshotException` after logging with `LogMessage.Error`. Null inputs throw `ArgumentNullException`, an unset change kind or null change list entry throws `ArgumentException`, and a sequence below 1 throws `ArgumentOutOfRangeException`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ChangeTracking (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ChangeTracking/README.md)
+
+```bash
+dotnet add package AnointedAutomation.ChangeTracking
+```
+
+```csharp
+using System.Collections.Generic;
+using System.Text.Json;
+using AnointedAutomation.ChangeTracking;
+
+Order order = new Order { Total = 10m };
+ChangeTrackingOptions options = new ChangeTrackingOptions(
+    new JsonSerializerOptions(),
+    new Dictionary<string, string>(),
+    TimeProvider.System);
+ChangeTracker<Order> tracker = new ChangeTracker<Order>(order, options);
+order.Total = 12m;
+ChangeSet set = tracker.Checkpoint();
+IReadOnlyList<ChangeEntry> sinceBaseline = tracker.GetChangesSinceBaseline();
+```
+
 ### AnointedAutomation.Matching 1.0.0
 
 Rune-aware normalized Levenshtein similarity, weighted multi-field scoring with per-field contributions, and a threshold ranker that orders ties by id and flags ambiguous candidates without merging.

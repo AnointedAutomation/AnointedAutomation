@@ -1007,6 +1007,13 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.ChangeTracking v1.0.0 (`dotnet/AnointedAutomation.ChangeTracking/`)
+Track object mutations against detached JSON snapshots: capture a baseline, record ordered change sets at each checkpoint with RFC 6901 JSON Pointer paths, change kinds and old and new values, and compare the current object against the baseline using AnointedAutomation.Diffing.
+
+- Key types: `ChangeTrackingOptions`, `ChangeTracker`, `ChangeSet`, `ChangeEntry`, `ChangeKind`, `UnsupportedSnapshotException`
+- Tests: `AnointedAutomation.ChangeTracking.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
