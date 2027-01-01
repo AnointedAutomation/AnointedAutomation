@@ -7,6 +7,10 @@ Jesus is King ✝️
 A "Sign in with Anointed Automation" button, service and provider for Angular 17+ (standalone components). It only
 sends the browser to **your server's** start route. There are no secrets, no tokens and no OIDC logic in the browser.
 
+## Deprecation notice
+
+Support for Node.js 18 and Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 ## 5-minute quick start
 
 ### 1. Server: add the two routes

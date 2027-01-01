@@ -8,6 +8,10 @@ is the npm mirror of `AnointedAutomation.A11yAudit`: the same rule ids, criteria
 of the .NET kit ships here too, `area-alt`, `object-alt`, `empty-link`, `html-lang-valid`, the five static `aria-*`
 rules, `autocomplete-valid` and `label-content-name-mismatch` included.
 
+## Deprecation notice
+
+Support for Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 ## Install
 
 MIT licensed. Not published to npm yet, so `npm install @anointedautomation/anointed-a11y-audit` answers E404. Clone the
