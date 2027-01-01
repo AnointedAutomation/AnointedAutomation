@@ -98,6 +98,18 @@ int count = BusinessDays.Between(new DateOnly(2026, 12, 17), new DateOnly(2026, 
 
 It is listed in `AlgorithmCatalog` with `inProcessOnly` set, so the command-line tool does not offer it.
 
+### Ranking
+
+`RankingQuality.Ndcg(relevancesInRankedOrder, k, exponentialGain)` grades a ranked list against relevance judgments: each gain (the relevance, or 2^relevance - 1 when `exponentialGain` is set) is divided by log2(rank + 1), and the sum over the first k ranks is divided by the same sum for the judgments sorted descending. A k below one or a negative or NaN relevance throws, and an all-zero list throws because the ideal gain is zero.
+
+```csharp
+using AnointedAutomation.Algorithms.Ranking;
+
+double score = RankingQuality.Ndcg(new double[] { 3, 2, 1 }, 3, false); // 1
+```
+
+It is listed in `AlgorithmCatalog` with `inProcessOnly` set, so the command-line tool does not offer it.
+
 Every algorithm in the library carries an `[Algorithm]` attribute that says, in plain words, the pattern it solves, its inputs, its output and one worked example. `AlgorithmCatalog.All` reads those attributes from the public static methods, so a person or a tool finds an algorithm by what it is for:
 
 ```csharp
@@ -135,7 +147,7 @@ Run `dotnet run calc.cs`. The first run builds; cached runs take about 0.3 s.
 
 ## API overview
 
-Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Calendar` and `AnointedAutomation.Algorithms`.
+Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Calendar`, `AnointedAutomation.Algorithms.Ranking` and `AnointedAutomation.Algorithms`.
 
 | Type | Kind | Purpose |
 |---|---|---|
@@ -150,6 +162,7 @@ Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorith
 | `SrgbColor` | static class | `SRgbToLinear(value)` and `LinearToSRgb(value)` convert one color channel between the screen and linear light. |
 | `TopologicalSort` | static class | `TryStableOrder(nodeCount, edgeFrom, edgeTo, out order, out cycle)` orders nodes with prerequisites first and returns a cycle when ordering fails. |
 | `BusinessDays` | static class | `Between(start, end, holidays)` counts the working days in (start, end], negated when end is below start, and `Add(start, businessDays, holidays)` steps forward to the n-th working day after start; holidays remove working days. |
+| `RankingQuality` | static class | `Ndcg(relevancesInRankedOrder, k, exponentialGain)` grades a ranked list against relevance judgments with normalised discounted cumulative gain at k. |
 | `DifferenceHash` | static class | `DifferenceHash64(grayscale9x8)` fingerprints an 8 by 9 grayscale image as 64 bits from left-to-right pixel comparisons. |
 | `AlgorithmCatalog` | static class | `All` lists every algorithm, and `TryFind(name, out info)` finds one by its kebab-case name. |
 | `AlgorithmInfo` | sealed class | One catalog entry: name, pattern, inputs, output, example, `Method` and `Parameters`. |
@@ -184,7 +197,11 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 
 ## Release notes
 
-### 1.1.8: business days and image difference hash
+### 1.1.9: ranking quality
+
+- `AnointedAutomation.Algorithms.Ranking.RankingQuality.Ndcg(relevancesInRankedOrder, k, exponentialGain)` grades a ranked list against relevance judgments with normalised discounted cumulative gain at k, using gain 2^relevance - 1 when `exponentialGain` is set. A k below one, a negative or NaN relevance, or an all-zero list (undefined ratio) throws.
+
+### 1.1.8: business days
 
 - `AnointedAutomation.Algorithms.Calendar.BusinessDays.Between(start, end, holidays)` counts the working days in (start, end], negated when end is below start, and `AnointedAutomation.Algorithms.Calendar.BusinessDays.Add(start, businessDays, holidays)` steps forward to the n-th working day after start; holidays remove working days and a null holidays set throws.
 - `AnointedAutomation.Algorithms.Hashing.DifferenceHash.DifferenceHash64(grayscale9x8)` takes 8 rows of 9 grayscale bytes in row-major order and returns a 64-bit fingerprint. Bit `r*8+c` is set when `pixel[r,c]` is greater than `pixel[r,c+1]`, so near-identical images differ in few bits.
