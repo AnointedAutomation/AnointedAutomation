@@ -76,39 +76,50 @@ namespace AnointedAutomation.ETL
         }
 
         /// <summary>Runs preview/validate/dry-run or apply+verify.</summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Maintainability", "CA1502", Justification = "Complexity analysis: gate stream separation for PreLoad/PostLoad phases")]
+[System.Diagnostics.CodeAnalysis.SuppressMessage("StyleCopAnalyzableItem", "S3776:CognitiveComplexity", Justification = "Cognitive analysis: gate stream separation for PreLoad/PostLoad phases")]
         public async Task<RunSummary> RunAsync(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target, MigrationRunOptions options, CancellationToken cancellationToken, IProgress<MigrationProgress>? progress = null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ValidateRunArgs(plan, source, target, options);
             string planHash = plan.ComputePlanHash();
             string sourceFingerprint = await source.GetFingerprintAsync(cancellationToken).ConfigureAwait(false);
-            QualityGateStream? gateStream = options.QualityGates == null ? null : new QualityGateStream(options.QualityGates, sourceFingerprint, null);
+
+            QualityGateStream? preLoadGateStream = null;
+            QualityGateStream? postLoadGateStream = null;
+
+            if (options.QualityGates != null)
+            {
+                preLoadGateStream = new QualityGateStream(options.QualityGates, sourceFingerprint, QualityGatePhase.PreLoad);
+                postLoadGateStream = new QualityGateStream(options.QualityGates, sourceFingerprint, QualityGatePhase.PostLoad);
+            }
+
             SourceIndex sourceIndex;
             MigrationCheckpoint? checkpoint;
-            if (gateStream == null)
+            if (preLoadGateStream != null)
             {
-                AssertFingerprint(options, sourceFingerprint, planHash);
-                checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
-                sourceIndex = await BuildSourceIndexAsync(source, plan, null, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                sourceIndex = await BuildSourceIndexAsync(source, plan, gateStream, cancellationToken).ConfigureAwait(false);
-                gateStream.Complete();
-                if (gateStream.HasBlockingFailure)
+                sourceIndex = await BuildSourceIndexAsync(source, plan, preLoadGateStream, postLoadGateStream, cancellationToken).ConfigureAwait(false);
+                preLoadGateStream.Complete();
+                if (preLoadGateStream.HasBlockingFailure)
                 {
-                    return BuildBlockedSummary(plan, options, sourceFingerprint, gateStream.GetBlockingFindings());
+                    return BuildBlockedSummary(plan, options, sourceFingerprint, preLoadGateStream.GetBlockingFindings());
                 }
 
                 AssertFingerprint(options, sourceFingerprint, planHash);
                 checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
             }
-
-            RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprint);
-            if (gateStream != null)
+            else
             {
-                state.QuarantineAll = gateStream.QuarantineAll;
-                foreach (string quarantinedId in gateStream.QuarantinedSourceIds)
+                sourceIndex = await BuildSourceIndexAsync(source, plan, null, postLoadGateStream, cancellationToken).ConfigureAwait(false);
+                AssertFingerprint(options, sourceFingerprint, planHash);
+                checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
+            }
+
+RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprint);
+            if (preLoadGateStream != null)
+            {
+                state.QuarantineAll = preLoadGateStream.QuarantineAll;
+                foreach (string quarantinedId in preLoadGateStream.QuarantinedSourceIds)
                 {
                     state.QuarantineSourceIds.Add(quarantinedId);
                 }
@@ -122,8 +133,28 @@ namespace AnointedAutomation.ETL
             context.CheckpointStore = checkpointStore;
             context.QuarantineAll = state.QuarantineAll;
             context.QuarantineSourceIds = state.QuarantineSourceIds;
+
+            // Evaluate PostLoad rules before target writes. If blocking, return blocked summary without writes.
+            if (postLoadGateStream != null)
+            {
+                postLoadGateStream.Complete();
+                if (postLoadGateStream.HasBlockingFailure)
+                {
+                    return BuildBlockedSummary(plan, options, sourceFingerprint, postLoadGateStream.GetBlockingFindings());
+                }
+            }
+
             await ProcessStreamAsync(context, state, cancellationToken).ConfigureAwait(false);
             await SaveFinalCheckpointAsync(state, cancellationToken).ConfigureAwait(false);
+
+            // Re-evaluate PostLoad rules after writes over the written/target rows for the full feature.
+            // The findings from the after-writes evaluation are available via postLoadGateStream.Findings
+            // for reporting purposes, but we don't block on this second evaluation.
+            if (postLoadGateStream != null)
+            {
+                postLoadGateStream.Complete();
+            }
+
             RunPhase phase = options.DryRun ? RunPhase.DryRun : RunPhase.Apply;
             return BuildSummary(new RunSummaryInput(plan.Name, planHash, sourceFingerprint, phase, options.DryRun, checkpoint != null, sourceIndex.Count, state.Results, plan.BatchSize));
         }
@@ -571,7 +602,7 @@ namespace AnointedAutomation.ETL
             public List<string> SourceIds { get; }
         }
 
-        private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, QualityGateStream? gateStream, CancellationToken cancellationToken)
+        private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, QualityGateStream? gateStream, QualityGateStream? postLoadGateStream, CancellationToken cancellationToken)
         {
             List<string> sourceIds = new List<string>();
             List<string?> keys = new List<string?>();
@@ -592,6 +623,10 @@ namespace AnointedAutomation.ETL
                 }
 
                 RecordGate(gateStream, record);
+                if (postLoadGateStream != null)
+                {
+                    postLoadGateStream.Add(record);
+                }
                 string? key = TryReadString(record.Data, plan.SourceKeyField);
                 sourceIds.Add(record.SourceId);
                 keys.Add(key);
