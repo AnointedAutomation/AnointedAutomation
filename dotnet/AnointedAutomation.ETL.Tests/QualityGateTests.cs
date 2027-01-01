@@ -224,6 +224,36 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Empty(summary.QualityGateReport.Findings);
         }
 
+        /// <summary>Proves pre-load quarantine and a post-load target check both apply in one run without cross-phase leakage.</summary>
+        [Fact]
+        public async Task PreLoadAndPostLoadRules_ArePhaseSeparatedAndTargetAware()
+        {
+            List<SourceRecord> rows = new List<SourceRecord>
+            {
+                Order("O1", "C1", 10m, "USD", "2026-01-01T00:00:00Z", "A", 10m, 0m, 0m),
+                Order("O2", "C2", 20m, "EUR", "2026-01-01T00:00:00Z", "A", 20m, 0m, 0m)
+            };
+            QualityGateRule preLoadQuarantine = Rule(new QualityGateRuleSpec { Name = "currency.preload.quarantine", Phase = QualityGatePhase.PreLoad, Action = QualityGateAction.Quarantine, Kind = QualityCheckKind.AcceptedValues, Field = "currency", AcceptedValues = new string[] { "USD" }, MaxViolations = 0, MaxExamples = 1 });
+            QualityGateRule postLoadTarget = Rule(new QualityGateRuleSpec { Name = "settled.postload.required", Phase = QualityGatePhase.PostLoad, Action = QualityGateAction.Block, Kind = QualityCheckKind.NotNull, Field = "settledCurrency", MaxViolations = 0 });
+            MigrationPlan plan = PostLoadTargetPlan();
+            FakeTarget target = new FakeTarget();
+            MigrationRunOptions options = new MigrationRunOptions(false, true, "fp-mixed", plan.ComputePlanHash());
+
+            RunSummary summary = await MigrationQualityExtensions.RunWithQualityGatesAsync(new MigrationEngine(new InMemoryCheckpointStore()), plan, new FakeSource(rows, "fp-mixed"), target, options, new QualityGateRule[] { preLoadQuarantine, postLoadTarget }, CancellationToken.None);
+
+            Assert.Equal(1, target.Writes);
+            Assert.Equal(1, summary.Written);
+            Assert.Equal(1, summary.Quarantined);
+            Assert.Equal(0, summary.Failed);
+            Assert.NotNull(summary.QualityGateReport);
+            Assert.Equal(QualityGatePhase.PostLoad, summary.QualityGateReport.Phase);
+            Assert.Empty(summary.QualityGateReport.Findings);
+            RowResult quarantined = Assert.Single(summary.Rows, row => row.Outcome == RowOutcome.Quarantined);
+            Assert.Equal("O2", quarantined.SourceId);
+            RowResult written = Assert.Single(summary.Rows, row => row.Outcome == RowOutcome.Written);
+            Assert.Equal("O1", written.SourceId);
+        }
+
         /// <summary>Proves pre-load gate evaluation streams one pass without buffering and adds no extra source read inside a run.</summary>
         [Fact]
         public async Task PreLoadGate_StreamsOnceAndUsesEngineIndexPass()
