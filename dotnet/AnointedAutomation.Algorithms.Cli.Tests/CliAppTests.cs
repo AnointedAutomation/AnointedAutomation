@@ -15,8 +15,8 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
     {
 
         /// <summary>
-        /// Proves that <c>describe median-absolute-deviation</c> names the single input as an <c>IReadOnlyList&lt;double&gt;</c>,
-        /// so the card for a list-valued algorithm reads its parameter instead of failing the command-line type check.
+/// Proves that <c>describe median-absolute-deviation</c> names the single input as a <c>double[]</c>,
+/// so the card for a list-valued algorithm reads its parameter instead of failing the command-line type check.
         /// </summary>
         [Fact]
         public void Describe_MedianAbsoluteDeviation_PrintsDoubleList()
