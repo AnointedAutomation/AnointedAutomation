@@ -11,10 +11,165 @@ using Xunit;
 namespace AnointedAutomation.DocFill.Cli.Tests
 {
     /// <summary>
-    /// Covers the scan command's exit codes and output.
+    /// Covers the exit codes and output of the scan and fill commands.
     /// </summary>
     public class DocFillCliTests
     {
+        private const string Documented = "/// <summary>A class.</summary>\npublic class First\n{\n"
+            + "    public int A() => 1;\n\n    public int B() => 2;\n}\n";
+
+        /// <summary>
+        /// Proves a refused answer fails that file only, and the other file is still written.
+        /// </summary>
+        [Fact]
+        public async Task Apply_InvalidReplyForOneFile_Returns4_OtherFilesWritten()
+        {
+            Dictionary<string, string> sources = new Dictionary<string, string>
+            {
+                ["Bad.cs"] = "public class Bad { }",
+                ["Good.cs"] = "public class Good { }"
+            };
+            using (TempProject project = await TempProject.Create(sources, 10))
+            {
+                FakeStructuredLanguageModel model = new FakeStructuredLanguageModel(prompt => Task.FromResult(
+                    prompt.Contains("docId: T:Bad", StringComparison.Ordinal)
+                        ? "{\"members\":[]}"
+                        : FakeStructuredLanguageModel.Reply(prompt)));
+
+                int code = await Fill(project, "--apply", model, TextReader.Null);
+
+                Assert.Equal(4, code);
+                Assert.Equal(sources["Bad.cs"], await File.ReadAllTextAsync(project.Source("Bad.cs")));
+                Assert.Contains(
+                    "Text for summary.",
+                    await File.ReadAllTextAsync(project.Source("Good.cs")),
+                    StringComparison.Ordinal);
+            }
+        }
+
+        /// <summary>
+        /// Proves applying everything leaves no finding and exits 0.
+        /// </summary>
+        [Fact]
+        public async Task Apply_RescanClean_Returns0()
+        {
+            using (TempProject project = await TempProject.Create(
+                new Dictionary<string, string> { ["First.cs"] = Documented },
+                10))
+            {
+                int code = await Fill(project, "--apply", new FakeStructuredLanguageModel(), TextReader.Null);
+
+                Assert.Equal(0, code);
+                Assert.Contains(
+                    "/// <returns>Text for returns.</returns>",
+                    await File.ReadAllTextAsync(project.Source("First.cs")),
+                    StringComparison.Ordinal);
+            }
+        }
+
+        /// <summary>
+        /// Proves apply after a preview uses the cached answers.
+        /// </summary>
+        [Fact]
+        public async Task DryRunThenApply_SecondRunMakesZeroCalls()
+        {
+            using (TempProject project = await TempProject.Create(
+                new Dictionary<string, string> { ["First.cs"] = Documented },
+                10))
+            {
+                await Fill(project, "--dry-run", new FakeStructuredLanguageModel(), TextReader.Null);
+                FakeStructuredLanguageModel second = new FakeStructuredLanguageModel();
+
+                int code = await Fill(project, "--apply", second, TextReader.Null);
+
+                Assert.Equal(0, code);
+                Assert.Empty(second.Prompts);
+            }
+        }
+
+        /// <summary>
+        /// Proves a dry run writes the preview and no source.
+        /// </summary>
+        [Fact]
+        public async Task DryRun_WritesPreview_SourceUnchanged()
+        {
+            using (TempProject project = await TempProject.Create(
+                new Dictionary<string, string> { ["First.cs"] = Documented },
+                10))
+            {
+                int code = await Fill(project, "--dry-run", new FakeStructuredLanguageModel(), TextReader.Null);
+
+                Assert.Equal(0, code);
+                Assert.Equal(Documented, await File.ReadAllTextAsync(project.Source("First.cs")));
+                Assert.Contains(
+                    "### M:First.A",
+                    await File.ReadAllTextAsync(project.PreviewPath),
+                    StringComparison.Ordinal);
+            }
+        }
+
+        /// <summary>
+        /// Proves a missing key exits 2 before a model exists.
+        /// </summary>
+        [Fact]
+        public async Task Fill_MissingApiKey_Returns2BeforeAnyCall()
+        {
+            FakeStructuredLanguageModel model = new FakeStructuredLanguageModel();
+            int created = 0;
+
+            int code = await DocFillCli.Run(
+                new[] { "fill", "Any.sln", "--config", "none.json", "--apply" },
+                new StringWriter(),
+                TextReader.Null,
+                name => null,
+                options =>
+                {
+                    created++;
+                    return model;
+                },
+                CancellationToken.None);
+
+            Assert.Equal(2, code);
+            Assert.Equal(0, created);
+        }
+
+        /// <summary>
+        /// Proves fill without exactly one mode prints the usage and exits 2.
+        /// </summary>
+        [Fact]
+        public async Task Fill_NoModeFlag_Returns2()
+        {
+            StringWriter output = new StringWriter();
+
+            int code = await DocFillCli.Run(
+                new[] { "fill", "Any.sln", "--config", "none.json" },
+                output,
+                TextReader.Null,
+                CancellationToken.None);
+
+            Assert.Equal(2, code);
+            Assert.Contains("Usage:", output.ToString(), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Proves interactive mode writes what was accepted and nothing else.
+        /// </summary>
+        [Fact]
+        public async Task Interactive_AcceptFirstSkipSecond_WritesOnlyFirst()
+        {
+            using (TempProject project = await TempProject.Create(
+                new Dictionary<string, string> { ["First.cs"] = Documented },
+                10))
+            {
+                await Fill(project, "--interactive", new FakeStructuredLanguageModel(), new StringReader("y\nn\n"));
+
+                string written = await File.ReadAllTextAsync(project.Source("First.cs"));
+                int first = written.IndexOf("public int A()", StringComparison.Ordinal);
+                Assert.Contains("Text for summary.", written.Substring(0, first), StringComparison.Ordinal);
+                Assert.DoesNotContain("Text for", written.Substring(first), StringComparison.Ordinal);
+            }
+        }
+
         /// <summary>
         /// Proves anything but a scan of one path prints the usage and exits 2.
         /// </summary>
@@ -23,7 +178,7 @@ namespace AnointedAutomation.DocFill.Cli.Tests
         {
             StringWriter output = new StringWriter();
 
-            int code = await DocFillCli.Run(new[] { "erase" }, output, CancellationToken.None);
+            int code = await DocFillCli.Run(new[] { "erase" }, output, TextReader.Null, CancellationToken.None);
 
             Assert.Equal(2, code);
             Assert.Contains("Usage:", output.ToString(), StringComparison.Ordinal);
@@ -37,7 +192,11 @@ namespace AnointedAutomation.DocFill.Cli.Tests
         {
             StringWriter output = new StringWriter();
 
-            int code = await DocFillCli.Run(new[] { "scan", Fixtures.SampleProject() }, output, CancellationToken.None);
+            int code = await DocFillCli.Run(
+                new[] { "scan", Fixtures.SampleProject() },
+                output,
+                TextReader.Null,
+                CancellationToken.None);
 
             Assert.Equal(1, code);
             Assert.Contains(
@@ -68,7 +227,11 @@ namespace AnointedAutomation.DocFill.Cli.Tests
             LogMessage.LogAdded += handler;
             try
             {
-                int code = await DocFillCli.Run(new[] { "scan", path }, new StringWriter(), CancellationToken.None);
+                int code = await DocFillCli.Run(
+                    new[] { "scan", path },
+                    new StringWriter(),
+                    TextReader.Null,
+                    CancellationToken.None);
 
                 Assert.Equal(2, code);
                 Assert.Equal(MessageType.Error, Assert.Single(seen).messageType);
@@ -85,43 +248,38 @@ namespace AnointedAutomation.DocFill.Cli.Tests
         [Fact]
         public async Task Scan_NoItems_Returns0()
         {
-            string root = Path.Combine(Path.GetTempPath(), "docfill-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(root);
-            try
+            using (TempProject project = await TempProject.Create(new Dictionary<string, string>(), 1))
             {
-                // An empty props file keeps any props above the temp folder out of the load.
-                await File.WriteAllTextAsync(Path.Combine(root, "Directory.Build.props"), "<Project />");
-                string project = Path.Combine(root, "Empty.csproj");
-                await File.WriteAllTextAsync(
-                    project,
-                    "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
-                await RestoreAsync(project);
                 StringWriter output = new StringWriter();
 
-                int code = await DocFillCli.Run(new[] { "scan", project }, output, CancellationToken.None);
+                int code = await DocFillCli.Run(
+                    new[] { "scan", project.ProjectPath },
+                    output,
+                    TextReader.Null,
+                    CancellationToken.None);
 
                 Assert.Equal(0, code);
                 Assert.Contains("Total: 0", output.ToString(), StringComparison.Ordinal);
             }
-            finally
-            {
-                Directory.Delete(root, recursive: true);
-            }
         }
 
         /// <summary>
-        /// Restores a project so MSBuild can load it.
+        /// Runs fill over a temporary project with a fake model.
         /// </summary>
-        /// <param name="project">The project file.</param>
-        private static async Task RestoreAsync(string project)
+        /// <param name="project">The project.</param>
+        /// <param name="mode">The mode flag.</param>
+        /// <param name="model">The model to ask.</param>
+        /// <param name="input">The answers of an interactive run.</param>
+        /// <returns>The exit code.</returns>
+        private static Task<int> Fill(TempProject project, string mode, FakeStructuredLanguageModel model, TextReader input)
         {
-            using (System.Diagnostics.Process? process = System.Diagnostics.Process.Start("dotnet", new[] { "restore", project }))
-            using (CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2)))
-            {
-                Assert.NotNull(process);
-                await process.WaitForExitAsync(timeout.Token);
-                Assert.Equal(0, process.ExitCode);
-            }
+            return DocFillCli.Run(
+                new[] { "fill", project.ProjectPath, "--config", project.ConfigPath, mode },
+                new StringWriter(),
+                input,
+                name => "key",
+                options => model,
+                CancellationToken.None);
         }
     }
 }

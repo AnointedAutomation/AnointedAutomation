@@ -59,6 +59,33 @@ namespace AnointedAutomation.DocFill.Cli
         /// <exception cref="OperationCanceledException"><paramref name="ct"/> was cancelled.</exception>
         public async Task<IReadOnlyList<DocFileWork>> Scan(string solutionOrProjectPath, CancellationToken ct)
         {
+            DocScanResult result = await ScanAll(solutionOrProjectPath, ct).ConfigureAwait(false);
+            return result.Files;
+        }
+
+        /// <summary>
+        /// Decides whether a file is under the obj or bin folder of its project.
+        /// </summary>
+        /// <param name="projectDirectory">The folder of the project file.</param>
+        /// <param name="filePath">The source file.</param>
+        /// <returns>True for build output.</returns>
+        internal static bool IsBuildOutput(string projectDirectory, string filePath)
+        {
+            string[] segments = Path.GetRelativePath(projectDirectory, filePath)
+                .Split(PathSeparators);
+            return segments.Take(segments.Length - 1).Any(segment =>
+                string.Equals(segment, "obj", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(segment, "bin", StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Scans like <see cref="Scan"/>, and also names the files that have findings on existing doc comments.
+        /// </summary>
+        /// <param name="solutionOrProjectPath">The .sln or .csproj to scan.</param>
+        /// <param name="ct">The token that stops the scan.</param>
+        /// <returns>The work and the files with findings.</returns>
+        internal async Task<DocScanResult> ScanAll(string solutionOrProjectPath, CancellationToken ct)
+        {
             ArgumentNullException.ThrowIfNull(solutionOrProjectPath);
             ct.ThrowIfCancellationRequested();
             string extension = Path.GetExtension(solutionOrProjectPath);
@@ -109,23 +136,8 @@ namespace AnointedAutomation.DocFill.Cli
                         ct).ConfigureAwait(false);
                 }
 
-                return state.ToFiles();
+                return new DocScanResult(state.ToFiles(), state.FindingFiles);
             }
-        }
-
-        /// <summary>
-        /// Decides whether a file is under the obj or bin folder of its project.
-        /// </summary>
-        /// <param name="projectDirectory">The folder of the project file.</param>
-        /// <param name="filePath">The source file.</param>
-        /// <returns>True for build output.</returns>
-        internal static bool IsBuildOutput(string projectDirectory, string filePath)
-        {
-            string[] segments = Path.GetRelativePath(projectDirectory, filePath)
-                .Split(PathSeparators);
-            return segments.Take(segments.Length - 1).Any(segment =>
-                string.Equals(segment, "obj", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(segment, "bin", StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -280,10 +292,19 @@ namespace AnointedAutomation.DocFill.Cli
                     state.AddDocumented(compilation.AssemblyName, docId);
                 }
 
+                state.AddFindings(tree.FilePath, findings);
+
                 List<string> needed = NeededTags(declaration, symbol, findings);
                 if (needed.Count > 0)
                 {
-                    DocWorkItem item = new DocWorkItem(tree.FilePath, line, docId, symbol.Kind, needed, ContentHasher.Hash(declaration));
+                    DocWorkItem item = new DocWorkItem(
+                        tree.FilePath,
+                        line,
+                        docId,
+                        symbol.Kind,
+                        needed,
+                        ContentHasher.Hash(declaration),
+                        new DocDeclaration(declaration, symbol));
                     state.Add(compilation.AssemblyName, declaration.SpanStart, missing, item);
                 }
             }
@@ -355,6 +376,14 @@ namespace AnointedAutomation.DocFill.Cli
             /// <summary>The members that have a doc comment on some declaration.</summary>
             private readonly HashSet<(string? Assembly, string DocId)> documented = new HashSet<(string? Assembly, string DocId)>();
 
+            /// <summary>The files with a finding on an existing doc comment.</summary>
+            private readonly HashSet<string> findingFiles = new HashSet<string>(StringComparer.Ordinal);
+
+            /// <summary>
+            /// Gets the files with a finding on an existing doc comment.
+            /// </summary>
+            public IReadOnlySet<string> FindingFiles => findingFiles;
+
             /// <summary>
             /// Records a member that has tags to write.
             /// </summary>
@@ -375,6 +404,19 @@ namespace AnointedAutomation.DocFill.Cli
             public void AddDocumented(string? assembly, string docId)
             {
                 documented.Add((assembly, docId));
+            }
+
+            /// <summary>
+            /// Records the file when a finding is about a doc comment that exists.
+            /// </summary>
+            /// <param name="filePath">The file.</param>
+            /// <param name="findings">The findings of one declaration.</param>
+            public void AddFindings(string filePath, ImmutableArray<DocCommentFinding> findings)
+            {
+                if (findings.Any(finding => finding.kind != DocCommentFindingKind.Missing))
+                {
+                    findingFiles.Add(filePath);
+                }
             }
 
             /// <summary>

@@ -1418,14 +1418,15 @@ anointed-analyze ../MySolution.sln --baseline analyzers.baseline.json --sarif an
 
 - Depends on: NuGet `Microsoft.CodeAnalysis.Workspaces.MSBuild`, `Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.Build.Locator` (and the MSBuild assemblies, compile only); AnointedAutomation `AnointedAutomation.Analyzers`, `AnointedAutomation.Logging`, `AnointedAutomation.Utility`
 - Namespaces: `AnointedAutomation.DocFill.Cli`
-- Key types: `DocFillCli`, `DocScanner`, `DocFileWork`, `DocWorkItem`, `ContentHasher`, `DocScanException`
-- Notes: The anointed-docfill dotnet tool: its scan command lists the members of a .sln or .csproj whose XML doc comment is missing or has missing or blank tags, using the same inspection as the AA0008, AA0009 and AA0010 rules. Exit codes: 0 nothing missing, 1 items, 2 bad input or a failed load. No environment variable, no network call, no file written.
+- Key types: `DocFillCli`, `DocScanner`, `DocFiller`, `DocFillConfig`, `DocCache`, `DocWriter`, `DocFileWork`, `DocWorkItem`, `ContentHasher`, `DocScanException`
+- Notes: The anointed-docfill dotnet tool: its scan command lists the members of a .sln or .csproj whose XML doc comment is missing or has missing or blank tags, using the same inspection as the AA0008, AA0009 and AA0010 rules. Exit codes: 0 nothing missing, 1 items, 2 bad input or a failed load. `scan` needs no environment variable, makes no network call and writes no file. `fill` writes the missing tags with text from Claude; it needs `ANTHROPIC_API_KEY` and a `--config` file, and adds exit codes 3 (cost guard) and 4 (some files failed).
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DocFill.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DocFill.Cli/README.md)
 - Target: net10.0.
 
 ```bash
 dotnet tool install -g AnointedAutomation.DocFill.Cli
 anointed-docfill scan ../MySolution.sln
+anointed-docfill fill ../MySolution.sln --config docfill.json --dry-run
 ```
 
 ### AnointedAutomation.Reconciliation 1.0.1

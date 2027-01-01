@@ -17,7 +17,7 @@ namespace AnointedAutomation.DocFill.Cli
         /// Runs the command, linking Ctrl+C to the cancellation token, and returns its exit code.
         /// </summary>
         /// <param name="args">The command-line arguments.</param>
-        /// <returns>The exit code: 0, 1 or 2.</returns>
+        /// <returns>The exit code: 0 to 4, see the README.</returns>
         public static async Task<int> Main(string[] args)
         {
             using (CancellationTokenSource cancellation = new CancellationTokenSource())
@@ -30,7 +30,7 @@ namespace AnointedAutomation.DocFill.Cli
                 Console.CancelKeyPress += handler;
                 try
                 {
-                    return await DocFillCli.Run(args, Console.Out, cancellation.Token).ConfigureAwait(false);
+                    return await DocFillCli.Run(args, Console.Out, Console.In, cancellation.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException ex)
                 {
