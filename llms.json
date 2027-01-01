@@ -773,6 +773,35 @@
       "notes": "Install with dotnet tool install -g AnointedAutomation.Algorithms.Cli. anointed-algo list prints name<TAB>pattern per algorithm; describe <name> prints the JSON card; <name> <args...> prints {\"algorithm\",\"inputs\",\"result\"} on one line, for example anointed-algo wrap-add 11 3 12 prints result 2. Arguments are read with the invariant culture. Exit 0 success, 1 the algorithm threw, 2 a usage error, an unknown algorithm or an argument that does not fit its type."
     },
     {
+      "id": "AnointedAutomation.ConstraintSolving",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Finite-domain branch-and-bound solver for small integer models with linear constraints and one objective, bounds propagation and deterministic optima.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.ConstraintSolving",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ConstraintSolving",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ConstraintSolving/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.ConstraintSolving"
+      ],
+      "keyTypes": [
+        "ConstraintModel",
+        "IntVariable",
+        "LinearExpression",
+        "Constraint",
+        "Relation",
+        "ObjectiveSense",
+        "SolveStatus",
+        "SolveStopReason",
+        "SolverLimits",
+        "SolveResult"
+      ],
+      "notes": "AddVariable returns the IntVariable. AddConstraint and SetObjective reject a null expression, a variable from another model, and an expression range outside long. Solve requires an objective and non-null limits and time provider, runs to completion, and returns Optimal or Infeasible with stop reason Completed. Tied optima resolve to the first optimum in variable-insertion, ascending-value order."
+    },
+    {
       "id": "AnointedAutomation.Units",
       "version": "1.0.1",
       "targetFramework": "net10.0",

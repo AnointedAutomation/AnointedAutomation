@@ -281,6 +281,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.OpenData
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.OpenData.Tests", "AnointedAutomation.OpenData.Tests\AnointedAutomation.OpenData.Tests.csproj", "{7BE50F15-6E19-46D6-B8F4-3AC948000B04}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ConstraintSolving", "AnointedAutomation.ConstraintSolving\AnointedAutomation.ConstraintSolving.csproj", "{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ConstraintSolving.Tests", "AnointedAutomation.ConstraintSolving.Tests\AnointedAutomation.ConstraintSolving.Tests.csproj", "{B2C3D4E5-F6A7-8901-BCDE-F12345678901}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL", "AnointedAutomation.ETL\AnointedAutomation.ETL.csproj", "{83448B14-FBD9-48CE-9190-4F797F93725A}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Tests", "AnointedAutomation.ETL.Tests\AnointedAutomation.ETL.Tests.csproj", "{25032E5F-3F92-49B5-9E95-CD430DB2CD00}"

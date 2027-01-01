@@ -55,6 +55,16 @@ dotnet tool install -g AnointedAutomation.Algorithms.Cli
 anointed-algo wrap-add 11 3 12
 ```
 
+### AnointedAutomation.ConstraintSolving 1.0.0
+
+Finite-domain branch-and-bound solver for small integer models with bounded variables, linear constraints, one objective, bounds propagation, objective pruning and deterministic optima.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.ConstraintSolving`
+- Key types: `ConstraintModel`, `IntVariable`, `LinearExpression`, `Constraint`, `Relation`, `ObjectiveSense`, `SolveStatus`, `SolveStopReason`, `SolverLimits`, `SolveResult`
+- Notes: AddVariable returns the IntVariable. AddConstraint and SetObjective reject a null expression, a variable from another model, and an expression range outside long. Solve requires an objective and non-null limits and time provider, runs to completion, and returns Optimal or Infeasible with stop reason Completed. Tied optima resolve to the first optimum in variable-insertion, ascending-value order.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ConstraintSolving (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ConstraintSolving/README.md)
+
 ### AnointedAutomation.Units 1.0.1
 
 Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.
