@@ -672,20 +672,20 @@ namespace AnointedAutomation.ETL
             List<DataHealthFinding> findings,
             CancellationToken cancellationToken)
         {
-            List<MigrationRecord> records = new List<MigrationRecord>(rows.Count);
+            List<DataMigration.MigrationRecord> records = new List<DataMigration.MigrationRecord>(rows.Count);
             Dictionary<string, int> indexById = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int i = 0; i < rows.Count; i++)
             {
                 string id = i.ToString(CultureInfo.InvariantCulture);
-                records.Add(new MigrationRecord(id, rows[i]));
+                records.Add(new DataMigration.MigrationRecord(id, rows[i]));
                 indexById.Add(id, i);
             }
 
-            List<MatchField<MigrationRecord>> fields = new List<MatchField<MigrationRecord>>(recipe.MatchFields!.Count);
+            List<MatchField<DataMigration.MigrationRecord>> fields = new List<MatchField<DataMigration.MigrationRecord>>(recipe.MatchFields!.Count);
             for (int i = 0; i < recipe.MatchFields.Count; i++)
             {
                 DataHealthMatchField field = recipe.MatchFields[i];
-                fields.Add(new MatchField<MigrationRecord>(field.Field, field.Weight, record => Get(record.Fields, field.Field)));
+                fields.Add(new MatchField<DataMigration.MigrationRecord>(field.Field, field.Weight, record => Get(record.Fields, field.Field)));
             }
 
             List<string> blockingFields = new List<string> { recipe.MatchFields[0].Field };
