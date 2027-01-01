@@ -855,7 +855,7 @@
       "id": "AnointedAutomation.Ownership",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "Explicit ownership contracts for .NET: ownership attributes, the allocation-free OwnershipCell state machine (freestanding compatible) and the hosted Owner<T> with exclusive creation, adoption, move and exactly-once release. Checked contracts for the documented patterns, not proven memory safety.",
+      "description": "Explicit ownership contracts for .NET: ownership attributes, the allocation-free OwnershipCell state machine (freestanding compatible) and the hosted Owner<T> with exclusive creation, adoption, move, exactly-once release, shared read leases, one exclusive write lease and immutable read projections. Checked contracts for the documented patterns, not proven memory safety.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership/README.md",
@@ -877,9 +877,61 @@
         "OwnedFieldAttribute",
         "ImmutableViewAttribute",
         "ThreadShareableAttribute",
-        "ConcurrentInvocationAttribute"
+        "ConcurrentInvocationAttribute",
+        "ReadLease",
+        "WriteLease"
       ],
-      "notes": "Owner<T>.Create(factory, release) takes exclusive ownership of a new payload and Owner<T>.Adopt(existing, release) takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease."
+      "notes": "Owner<T>.Create(factory, release) takes exclusive ownership of a new payload and Owner<T>.Adopt(existing, release) takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease. BorrowRead<TView>(project) opens a shared ReadLease<TView> and BorrowWrite() opens one exclusive WriteLease<T>; read leases overlap, write blocks reads, and Move/Dispose are refused while a lease is open. The read projection shape is checked before the lease: TView must be an unmanaged value type, string, or [ImmutableView]; any other type throws OwnershipViolationException(WrongMode) naming the type. [ImmutableView] is a shallow promise, not a deep freeze, and preexisting aliases are not frozen."
+    },
+    {
+      "id": "AnointedAutomation.Ownership.Analyzers",
+      "version": "1.0.0",
+      "targetFramework": "netstandard2.0",
+      "description": "Roslyn analyzers for ownership contracts: shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration) and AA1001 (use after move).",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership.Analyzers",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Ownership.Analyzers"
+      ],
+      "keyTypes": [
+        "OwnershipAnalyzer",
+        "OwnershipFlowAnalysis",
+        "OwnershipState",
+        "ResourceFacts",
+        "OwnerStates",
+        "OwnershipFlowResult",
+        "OwnershipSymbols",
+        "OwnershipDiagnosticIds",
+        "UseAfterMoveRule"
+      ],
+      "notes": "Version 1.0.0, netstandard2.0. NuGet deps: none. AnointedAutomation deps: none. A development dependency: the dll ships in analyzers/dotnet/cs, the package has no lib/ folder and no dependencies."
+    },
+    {
+      "id": "AnointedAutomation.NativeMemory",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Checked native memory regions with caller-supplied regions, NativeRegion and RegionLease, for freestanding targets. Checked contracts for the documented patterns, not proven memory safety.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.NativeMemory",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.NativeMemory",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.NativeMemory/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Ownership"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.NativeMemory"
+      ],
+      "keyTypes": [
+        "NativeRegion",
+        "RegionLease"
+      ],
+      "notes": "NativeRegion.Create(address, length, alignment) rejects address 0, length 0, alignment not a power of two, address not a multiple of alignment and address + length overflow. RegionLease.TryRead(ref region, offset, out byte) and TryWrite(ref region, offset, byte) check the lease validity and bounds before dereferencing; writing through a read lease returns WrongMode and offset >= length returns OutOfBounds."
     },
     {
       "id": "AnointedAutomation.Pipelines",

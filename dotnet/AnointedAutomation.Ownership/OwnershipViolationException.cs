@@ -35,6 +35,18 @@ namespace AnointedAutomation.Ownership
         }
 
         /// <summary>
+        /// Creates the exception for one cell result with a caller-supplied message.
+        /// </summary>
+        /// <param name="result">The cell result that refused the call.</param>
+        /// <param name="message">The message that names the refused call and the bad value. Must not be null.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="message"/> is null.</exception>
+        public OwnershipViolationException(OwnershipResult result, string message)
+            : base(RequireMessage(message))
+        {
+            Result = result;
+        }
+
+        /// <summary>
         /// The cell result that refused the call.
         /// </summary>
         public OwnershipResult Result { get; }
@@ -48,6 +60,12 @@ namespace AnointedAutomation.Ownership
             }
 
             return messages[index];
+        }
+
+        private static string RequireMessage(string message)
+        {
+            ArgumentNullException.ThrowIfNull(message);
+            return message;
         }
     }
 }
