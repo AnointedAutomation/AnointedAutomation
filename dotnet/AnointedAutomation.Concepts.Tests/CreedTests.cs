@@ -108,6 +108,12 @@ namespace AnointedAutomation.Concepts.Tests
             {
                 if (!type.IsAbstract && baseType.IsAssignableFrom(type) && type.GetConstructor(System.Type.EmptyTypes) != null)
                 {
+                    // The concrete fruit leaves mirror catalog entries, which the creed lists once.
+                    if (typeof(FruitOfTheSpirit).IsAssignableFrom(type))
+                    {
+                        continue;
+                    }
+
                     types.Add(type);
                 }
             }

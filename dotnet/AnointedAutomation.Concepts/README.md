@@ -158,6 +158,33 @@ IReadOnlyList<VirtueEntry> opposing = SinCatalog.Get(SinId.Stealing).OpposingVir
 Resolution r = Reality.Revealed().Witness(new Act("fed the hungry", VirtueCatalog.Concept(VirtueId.FeedingTheHungry)));
 ```
 
+## Fruits of the Spirit (5.4.0)
+
+Namespace: `AnointedAutomation.Concepts` (source folder `Reality/Morals/Virtues/Fruits/`)
+
+One abstract class per fruit of the Spirit (Galatians 5:22-23), each reading its data from `VirtueCatalog` so nothing is stored twice. `IFruitOfTheSpirit` names the fruit (`Fruit`), and the abstract `FruitOfTheSpirit` base returns the same `Name`, `Restoration`, `Scripture` and `Upholds(DivineAttribute)` answers as `CataloguedVirtue` for its id. `Fruit` is `[JsonIgnore]`.
+
+| Abstract fruit | Sealed leaves |
+|---|---|
+| `Joy` | `Thankfulness`, `Worship` |
+| `Peace` | `Peacemaking`, `Contentment`, `Comfort` |
+| `Patience` | `Endurance` |
+| `Kindness` | `Compassion`, `Forgiveness`, `Generosity`, `Hospitality` |
+| `Goodness` | `Righteousness`, `JustRecompense`, `Integrity` |
+| `Fidelity` | `Trust`, `ObedienceToGod`, `CourageousFaith`, `Diligence` |
+| `Gentleness` | `Humility`, `Repentance`, `Reverence` |
+| `SelfControl` | `Purity`, `Wisdom` |
+
+`Agape` implements `IFruitOfTheSpirit` explicitly and returns `VirtueId.Love`; `SacrificialLove` inherits it. `Love` and `SelfSeekingLove` are not fruits (`SelfSeekingLove` derives from `Love`). The class is `Fidelity`, matching `VirtueId.Fidelity`, because `Faithfulness` is already a `DivineAttribute`.
+
+```csharp
+using AnointedAutomation.Concepts;
+
+IFruitOfTheSpirit fruit = new Compassion();
+VirtueId id = fruit.Fruit; // VirtueId.Kindness
+Resolution r = Reality.Revealed().Witness(new Act("helped the afflicted", new Compassion()));
+```
+
 ## Conscience charter (4.1.0)
 
 Namespace: `AnointedAutomation.Concepts.Conscience` (source folder `Conscience/`)

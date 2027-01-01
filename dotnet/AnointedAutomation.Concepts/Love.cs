@@ -14,8 +14,9 @@ namespace AnointedAutomation.Concepts
     /// given in 1 Corinthians 13:4-8 (the sixteen characteristics of what love is and is not),
     /// while its "energy" and direction flow from its <see cref="Source"/> — God Himself
     /// ("God is love." 1 John 4:8) — outward from a <see cref="Lover"/> toward a
-    /// <see cref="Beloved"/> (Matthew 22:37-39). This is agape: the self-giving, sacrificial love
-    /// supremely revealed at the cross (John 3:16; John 15:13).
+    /// <see cref="Beloved"/> (Matthew 22:37-39). This is agape (Greek ἀγάπη), the first fruit of
+    /// the Spirit (Galatians 5:22): the self-giving, sacrificial love supremely revealed at the
+    /// cross (John 3:16; John 15:13).
     ///
     /// <para>
     /// Love is <c>abstract</c> because what love <em>does</em> differs in every situation. The
