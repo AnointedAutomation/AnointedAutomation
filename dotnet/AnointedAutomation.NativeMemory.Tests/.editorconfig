@@ -1,0 +1,9 @@
+[*.cs]
+# The tests need the same pointer access as the package: the fake allocator backs real memory with
+# NativeMemory.AlignedAlloc and AlignedFree, and a test without a real address cannot prove checked access.
+dotnet_diagnostic.S6640.severity = none
+
+# The finalizer fallback and the lease keep-alive can only be observed by forcing a collection (issue #1168 names
+# these tests explicitly: Finalizer_FreesUndisposedBuffer, OpenLease_KeepsUnreachableBufferAlive). No other line in
+# this project touches the garbage collector.
+dotnet_diagnostic.S1215.severity = none
