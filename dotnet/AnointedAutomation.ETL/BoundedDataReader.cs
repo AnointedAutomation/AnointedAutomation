@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL
 {
@@ -146,6 +147,7 @@ namespace AnointedAutomation.ETL
             }
             catch (Exception ex)
             {
+                LogMessage.Warning("ETL.TypedColumnMap.GetValue: column value could not be converted.", ex, ("column", columnName), ("targetType", typeof(T).Name), ("exceptionType", ex.GetType().Name));
                 throw new InvalidCastException($"Column '{columnName}' value '{value}' cannot be converted to {typeof(T).Name}.", ex);
             }
         }
