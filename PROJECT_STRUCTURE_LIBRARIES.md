@@ -1007,6 +1007,13 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Resilience v1.0.0 (`dotnet/AnointedAutomation.Resilience/`)
+Resilience policies on an injected TimeProvider: bounded retries with capped exponential backoff and injectable jitter for caller-classified transient failures, and a timeout distinct from caller cancellation.
+
+- Key types: `IResiliencePolicy`, `IJitter`, `FullJitter`, `NoJitter`, `RetryPolicy`, `TimeoutPolicy`, `ResilienceTimeoutException`
+- Tests: `AnointedAutomation.Resilience.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

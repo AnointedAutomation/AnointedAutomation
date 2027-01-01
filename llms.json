@@ -773,6 +773,34 @@
       "notes": "Install with dotnet tool install -g AnointedAutomation.Algorithms.Cli. anointed-algo list prints name<TAB>pattern per algorithm; describe <name> prints the JSON card; <name> <args...> prints {\"algorithm\",\"inputs\",\"result\"} on one line, for example anointed-algo wrap-add 11 3 12 prints result 2. Arguments are read with the invariant culture. Exit 0 success, 1 the algorithm threw, 2 a usage error, an unknown algorithm or an argument that does not fit its type."
     },
     {
+      "id": "AnointedAutomation.Resilience",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Resilience policies on an injected TimeProvider: bounded retries with capped exponential backoff and injectable jitter for caller-classified transient failures, and a timeout distinct from caller cancellation.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Resilience",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Resilience",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Resilience/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Resilience"
+      ],
+      "keyTypes": [
+        "IResiliencePolicy",
+        "IJitter",
+        "FullJitter",
+        "NoJitter",
+        "RetryPolicy",
+        "TimeoutPolicy",
+        "ResilienceTimeoutException"
+      ],
+      "notes": "RetryPolicy(maxAttempts, baseDelay, maxDelay, isTransient, jitter, timeProvider) counts every attempt including the first, retries only failures the caller's isTransient function classifies as transient, never retries caller cancellation, and rethrows the last exception unchanged. Delay before retry n is min(maxDelay, baseDelay * 2^(n - 1)), then jitter.Apply(delay); RetryPolicy.ComputeDelay(retryNumber, baseDelay, maxDelay) returns that value without overflow. FullJitter(Random) returns a uniform wait in [0, delay]; NoJitter returns the delay unchanged. TimeoutPolicy(timeout, timeProvider) passes a token linked to the caller's token and the deadline, returns at the deadline even when the operation ignores its token, and throws ResilienceTimeoutException (with Timeout) on the deadline; caller cancellation stays OperationCanceledException. Every failed attempt and every timeout logs through LogMessage.Warning with attempt or timeout ids."
+    },
+    {
       "id": "AnointedAutomation.Units",
       "version": "1.0.1",
       "targetFramework": "net10.0",
