@@ -146,7 +146,7 @@ namespace AnointedAutomation.Repository.MySql
         {
             DbContextOptionsBuilder<DynamicDbContext> optionsBuilder = new DbContextOptionsBuilder<DynamicDbContext>();
 
-            // Use Pomelo MySQL provider
+            // Use Microting MySQL provider
             ServerVersion serverVersion = ServerVersion.AutoDetect(connectionString);
             optionsBuilder.UseMySql(connectionString, serverVersion);
 

@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-A generic repository and helper for MySQL on Entity Framework Core (Pomelo provider). `GenericRepository<T>` wraps any `DbContext` with async CRUD, paging, ordering and projection, and `MySqlHelper` adds connection testing, raw SQL, transactions and a log buffer, following the same style as [AnointedAutomation.Repository.Mongo](https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo).
+A generic repository and helper for MySQL on Entity Framework Core (Microting provider). `GenericRepository<T>` wraps any `DbContext` with async CRUD, paging, ordering and projection, and `MySqlHelper` adds connection testing, raw SQL, transactions and a log buffer, following the same style as [AnointedAutomation.Repository.Mongo](https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo).
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Repository.MySql.svg)](https://www.nuget.org/packages/AnointedAutomation.Repository.MySql) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.Repository.MySql.svg)](https://www.nuget.org/packages/AnointedAutomation.Repository.MySql)
 
@@ -16,7 +16,7 @@ dotnet add package AnointedAutomation.Repository.MySql
 - Dependencies:
   - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging)
   - [Microsoft.EntityFrameworkCore](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore) 10.0.14
-  - [Pomelo.EntityFrameworkCore.MySql](https://www.nuget.org/packages/Pomelo.EntityFrameworkCore.MySql) 9.0.0
+  - [Microting.EntityFrameworkCore.MySql](https://www.nuget.org/packages/Microting.EntityFrameworkCore.MySql) 10.0.16
   - [MySqlConnector](https://www.nuget.org/packages/MySqlConnector) 2.6.2 (pinned past GHSA-473q-m89c-ghf8)
 
 ## Quick start
@@ -86,7 +86,7 @@ Constructor: `GenericRepository<T>(DbContext context)`. Every write calls `SaveC
 | `ExecuteInTransactionAsync(Func<Task> action)` | Commits if the action succeeds, rolls back and rethrows if it throws. |
 | `TestConnection()` | `true` if the database is reachable; logs success or the error. |
 | `GetTableNames()` | Table names from `INFORMATION_SCHEMA` for the current database, or null on error. |
-| `CreateDbContext(string connectionString)` | Creates a `DynamicDbContext` using Pomelo with `ServerVersion.AutoDetect` (this opens a connection to detect the server version). |
+| `CreateDbContext(string connectionString)` | Creates a `DynamicDbContext` using Microting with `ServerVersion.AutoDetect` (this opens a connection to detect the server version). |
 | `static ConnectionStringBuilder(server, database, username, password, int port = 3306)` | Builds `Server=...;Port=...;Database=...;User=...;Password=...;`. |
 | `static MySqlHelperConnector(IMySqlHelper, string connectionString)` | Creates the context, sets the connection string and tests the connection. |
 | `static GetLogs()`, `static ClearLogs()`, events `LogAdded`, `LogCleared` | Static `LogMessage` buffer. |

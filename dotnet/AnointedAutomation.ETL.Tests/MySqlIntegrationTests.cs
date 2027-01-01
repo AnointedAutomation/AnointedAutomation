@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using AnointedAutomation.ETL;
 using AnointedAutomation.Logging;
@@ -124,7 +125,7 @@ namespace AnointedAutomation.ETL.Tests
             IReadOnlyList<RecordOutcome> mongoOutcomes = await new MongoRecordTarget(mongoHelper, collectionName, "id").WriteBatchAsync(rows, false, CancellationToken.None).ConfigureAwait(false);
             Assert.All(mongoOutcomes, outcome => Assert.Equal(RecordOutcomeKind.Written, outcome.Kind));
             IReadOnlyList<string> columns = new List<string> { "id", "name", "amount" };
-            MigrationSummary migrated = await MigrationEngine.RunAsync(new MongoRecordSource(mongoHelper, collectionName, null, "id"), new MySqlRecordTarget(mySqlHelper, null, "people", columns, "id"), new MigrationOptions(batchSize: 25, dryRun: false), CancellationToken.None).ConfigureAwait(false);
+            MigrationSummary migrated = await MigrationEngine.RunAsync(new StripFieldSource(new MongoRecordSource(mongoHelper, collectionName, null, "id"), "_id"), new MySqlRecordTarget(mySqlHelper, null, "people", columns, "id"), new MigrationOptions(batchSize: 25, dryRun: false), CancellationToken.None).ConfigureAwait(false);
             Assert.Equal(100, migrated.Written);
             Assert.Equal((100L, 49.50m), await QueryAggregateAsync(database.ConnectionString).ConfigureAwait(false));
         }
@@ -210,6 +211,36 @@ namespace AnointedAutomation.ETL.Tests
                 Assert.Equal(200, resumed.Written);
             }
             Assert.Equal((250L, 311.25m), await QueryAggregateAsync(connectionString).ConfigureAwait(false));
+        }
+
+        private sealed class StripFieldSource : IRecordSource
+        {
+            private readonly string _field;
+            private readonly IRecordSource _inner;
+
+            public StripFieldSource(IRecordSource inner, string field)
+            {
+                _inner = inner;
+                _field = field;
+            }
+
+            public AdapterCapabilities Capabilities => _inner.Capabilities;
+
+            public ValueTask DisposeAsync() => _inner.DisposeAsync();
+
+            public async IAsyncEnumerable<MigrationRecord> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+            {
+                await foreach (MigrationRecord record in _inner.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    Dictionary<string, FieldValue> fields = new Dictionary<string, FieldValue>(StringComparer.Ordinal);
+                    foreach (KeyValuePair<string, FieldValue> pair in record.Fields)
+                    {
+                        if (string.Equals(pair.Key, _field, StringComparison.Ordinal)) { continue; }
+                        fields[pair.Key] = pair.Value;
+                    }
+                    yield return new MigrationRecord(record.SourceKey, fields, record.SourceLineNumber);
+                }
+            }
         }
 
         private sealed class MySqlTestDatabase : IAsyncDisposable

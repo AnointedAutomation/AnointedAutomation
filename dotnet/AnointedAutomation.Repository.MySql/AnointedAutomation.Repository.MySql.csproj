@@ -10,7 +10,7 @@
 		<Title>AnointedAutomation.Repository.MySql</Title>
 		<Company>Anointed Automation Corporation - Alexander Fields</Company>
 		<Copyright>Copyright 2023 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
-		<Description>A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.</Description>
+		<Description>A generic repository and helper for MySQL over Entity Framework Core and the Microting provider.</Description>
 		<RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
 		<Version>3.0.4</Version>
 		<PackageTags>mysql;efcore;entity-framework-core;repository;pomelo;database;anointedautomation</PackageTags>
@@ -23,7 +23,7 @@
 	<ItemGroup>
 		<ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
-		<PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
+		<PackageReference Include="Microting.EntityFrameworkCore.MySql" Version="10.0.16" />
 		<!-- Pin transitive MySqlConnector past GHSA-473q-m89c-ghf8 (fixed in 2.6.1). -->
 		<PackageReference Include="MySqlConnector" Version="2.6.2" />
 	</ItemGroup>
