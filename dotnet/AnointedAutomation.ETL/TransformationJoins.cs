@@ -40,13 +40,15 @@ namespace AnointedAutomation.ETL
             int leftCount = input.Rows.Count;
             int rightCount = rightTable.Rows.Count;
             bool inMemory = leftCount <= options.MaxInMemoryRows && rightCount <= options.MaxInMemoryRows;
+            StepContext stepContext = new StepContext(step, stepIndex, input, tables, options, spill, cancellationToken);
+            JoinContext runtime = new JoinContext(stepContext, rightTable, plan, output, counters, issues);
             if (inMemory)
             {
-                ExecuteInMemory(step, input, rightTable, plan, options, output, counters, issues, cancellationToken);
+                ExecuteInMemory(runtime);
             }
             else
             {
-                ExecutePartitioned(step, input, rightTable, plan, options, spill, output, counters, issues, cancellationToken);
+                ExecutePartitioned(runtime);
             }
 
             AddMissingKeyIssue(step, counters, issues);
@@ -60,6 +62,47 @@ namespace AnointedAutomation.ETL
             {
                 issues.Add(new LookupIssue(step.Name, TransformationValues.KeyHash("<missing>"), "missing-key", counters.MissingKeyLeft, counters.MissingKeyRight));
             }
+        }
+
+        private sealed class JoinContext
+        {
+            public JoinContext(
+                StepContext context,
+                TransformationTable rightTable,
+                JoinPlan plan,
+                RowStore output,
+                JoinCounters counters,
+                List<LookupIssue> issues)
+            {
+                Context = context;
+                RightTable = rightTable;
+                Plan = plan;
+                Output = output;
+                Counters = counters;
+                Issues = issues;
+            }
+
+            public StepContext Context { get; }
+
+            public TransformationTable RightTable { get; }
+
+            public JoinPlan Plan { get; }
+
+            public RowStore Output { get; }
+
+            public JoinCounters Counters { get; }
+
+            public List<LookupIssue> Issues { get; }
+
+            public TransformationStep Step => Context.Step;
+
+            public TableState Input => Context.Input;
+
+            public TransformationOptions Options => Context.Options;
+
+            public SpillDirectory Spill => Context.Spill;
+
+            public CancellationToken CancellationToken => Context.CancellationToken;
         }
 
         private static TransformationStepCount BuildStepCount(int stepIndex, TransformationStep step, int leftCount, int outputCount, JoinCounters counters)
@@ -177,22 +220,13 @@ namespace AnointedAutomation.ETL
             return fields;
         }
 
-        private static void ExecuteInMemory(
-            TransformationStep step,
-            TableState input,
-            TransformationTable rightTable,
-            JoinPlan plan,
-            TransformationOptions options,
-            RowStore output,
-            JoinCounters counters,
-            List<LookupIssue> issues,
-            CancellationToken cancellationToken)
+        private static void ExecuteInMemory(JoinContext runtime)
         {
-            InMemoryJoin join = new InMemoryJoin(step, input, rightTable, plan, options, output, counters, issues, cancellationToken);
+            InMemoryJoin join = new InMemoryJoin(runtime);
             join.BuildIndex();
-            foreach (JsonObject leftRow in input.Rows.ReadRows(cancellationToken))
+            foreach (JsonObject leftRow in runtime.Input.Rows.ReadRows(runtime.CancellationToken))
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                runtime.CancellationToken.ThrowIfCancellationRequested();
                 join.ProcessLeftRow(leftRow);
             }
 
@@ -216,26 +250,17 @@ namespace AnointedAutomation.ETL
             private readonly TransformationTable rightTable;
             private readonly TransformationStep step;
 
-            public InMemoryJoin(
-                TransformationStep step,
-                TableState input,
-                TransformationTable rightTable,
-                JoinPlan plan,
-                TransformationOptions options,
-                RowStore output,
-                JoinCounters counters,
-                List<LookupIssue> issues,
-                CancellationToken cancellationToken)
+            public InMemoryJoin(JoinContext runtime)
             {
-                this.step = step;
-                this.input = input;
-                this.rightTable = rightTable;
-                this.plan = plan;
-                this.options = options;
-                this.output = output;
-                this.counters = counters;
-                this.issues = issues;
-                this.cancellationToken = cancellationToken;
+                this.step = runtime.Step;
+                this.input = runtime.Input;
+                this.rightTable = runtime.RightTable;
+                this.plan = runtime.Plan;
+                this.options = runtime.Options;
+                this.output = runtime.Output;
+                this.counters = runtime.Counters;
+                this.issues = runtime.Issues;
+                this.cancellationToken = runtime.CancellationToken;
             }
 
             public void BuildIndex()
@@ -377,29 +402,19 @@ namespace AnointedAutomation.ETL
             }
         }
 
-        private static void ExecutePartitioned(
-            TransformationStep step,
-            TableState input,
-            TransformationTable rightTable,
-            JoinPlan plan,
-            TransformationOptions options,
-            SpillDirectory spill,
-            RowStore output,
-            JoinCounters counters,
-            List<LookupIssue> issues,
-            CancellationToken cancellationToken)
+        private static void ExecutePartitioned(JoinContext runtime)
         {
-            using (SequenceStore sequences = new SequenceStore(spill, options.MaxInMemoryRows))
+            using (SequenceStore sequences = new SequenceStore(runtime.Spill, runtime.Options.MaxInMemoryRows))
             {
-                PartitionJoin join = new PartitionJoin(step, input, rightTable, plan, options, spill, sequences, counters, issues, cancellationToken);
+                PartitionJoin join = new PartitionJoin(runtime, sequences);
                 join.PartitionRows();
                 for (int bucket = 0; bucket < join.Partitions; bucket++)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    runtime.CancellationToken.ThrowIfCancellationRequested();
                     join.ProcessBucket(bucket);
                 }
 
-                ExternalRowSorter.SortInto(sequences.ReadAll(cancellationToken), RowSequenceOrderComparer.Instance, spill, options.MaxInMemoryRows, output, cancellationToken);
+                ExternalRowSorter.SortInto(sequences.ReadAll(runtime.CancellationToken), RowSequenceOrderComparer.Instance, runtime.Spill, runtime.Options.MaxInMemoryRows, runtime.Output, runtime.CancellationToken);
             }
         }
 
@@ -429,28 +444,18 @@ namespace AnointedAutomation.ETL
             private readonly SpillDirectory spill;
             private readonly TransformationStep step;
 
-            public PartitionJoin(
-                TransformationStep step,
-                TableState input,
-                TransformationTable rightTable,
-                JoinPlan plan,
-                TransformationOptions options,
-                SpillDirectory spill,
-                SequenceStore sequences,
-                JoinCounters counters,
-                List<LookupIssue> issues,
-                CancellationToken cancellationToken)
+            public PartitionJoin(JoinContext runtime, SequenceStore sequences)
             {
-                this.step = step;
-                this.input = input;
-                this.rightTable = rightTable;
-                this.plan = plan;
-                this.options = options;
-                this.spill = spill;
+                this.step = runtime.Step;
+                this.input = runtime.Input;
+                this.rightTable = runtime.RightTable;
+                this.plan = runtime.Plan;
+                this.options = runtime.Options;
+                this.spill = runtime.Spill;
                 this.sequences = sequences;
-                this.counters = counters;
-                this.issues = issues;
-                this.cancellationToken = cancellationToken;
+                this.counters = runtime.Counters;
+                this.issues = runtime.Issues;
+                this.cancellationToken = runtime.CancellationToken;
                 int maxCount = input.Rows.Count > rightTable.Rows.Count ? input.Rows.Count : rightTable.Rows.Count;
                 int partitionCount = (maxCount + options.MaxInMemoryRows - 1) / options.MaxInMemoryRows;
                 if (partitionCount < 2)
