@@ -84,6 +84,20 @@ FindThenRefuteResult<Finding> result = await FindThenRefute.RunAsync(
 
 It is listed in `AlgorithmCatalog` with `inProcessOnly` set, so the command-line tool does not offer it.
 
+### Business days
+
+`BusinessDays.Between(start, end, holidays)` counts the working days in (start, end], negated when end is below start, and `BusinessDays.Add(start, businessDays, holidays)` steps forward to the n-th working day after start; holidays remove working days and a null holidays set throws.
+
+```csharp
+using System.Collections.Generic;
+using AnointedAutomation.Algorithms.Calendar;
+
+IReadOnlySet<DateOnly> noHolidays = new HashSet<DateOnly>();
+int count = BusinessDays.Between(new DateOnly(2026, 12, 17), new DateOnly(2026, 12, 21), noHolidays); // 2
+```
+
+It is listed in `AlgorithmCatalog` with `inProcessOnly` set, so the command-line tool does not offer it.
+
 Every algorithm in the library carries an `[Algorithm]` attribute that says, in plain words, the pattern it solves, its inputs, its output and one worked example. `AlgorithmCatalog.All` reads those attributes from the public static methods, so a person or a tool finds an algorithm by what it is for:
 
 ```csharp
@@ -121,7 +135,7 @@ Run `dotnet run calc.cs`. The first run builds; cached runs take about 0.3 s.
 
 ## API overview
 
-Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs` and `AnointedAutomation.Algorithms`.
+Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Calendar` and `AnointedAutomation.Algorithms`.
 
 | Type | Kind | Purpose |
 |---|---|---|
@@ -135,6 +149,7 @@ Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorith
 | `AngleConversion` | static class | The eleven conversions between degrees, radians, gradians and revolutions. |
 | `SrgbColor` | static class | `SRgbToLinear(value)` and `LinearToSRgb(value)` convert one color channel between the screen and linear light. |
 | `TopologicalSort` | static class | `TryStableOrder(nodeCount, edgeFrom, edgeTo, out order, out cycle)` orders nodes with prerequisites first and returns a cycle when ordering fails. |
+| `BusinessDays` | static class | `Between(start, end, holidays)` counts the working days in (start, end], negated when end is below start, and `Add(start, businessDays, holidays)` steps forward to the n-th working day after start; holidays remove working days. |
 | `AlgorithmCatalog` | static class | `All` lists every algorithm, and `TryFind(name, out info)` finds one by its kebab-case name. |
 | `AlgorithmInfo` | sealed class | One catalog entry: name, pattern, inputs, output, example, `Method` and `Parameters`. |
 | `AlgorithmAttribute` | attribute | Describes one public static method: name, pattern, inputs, output and example. |
@@ -167,6 +182,10 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging): renders a `QrMatrix` to SVG or PNG.
 
 ## Release notes
+
+### 1.1.8: business days
+
+- `AnointedAutomation.Algorithms.Calendar.BusinessDays.Between(start, end, holidays)` counts the working days in (start, end], negated when end is below start, and `AnointedAutomation.Algorithms.Calendar.BusinessDays.Add(start, businessDays, holidays)` steps forward to the n-th working day after start; holidays remove working days and a null holidays set throws.
 
 ### 1.1.5: stable bucket
 

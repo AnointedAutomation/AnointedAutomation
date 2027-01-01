@@ -91,7 +91,7 @@ namespace AnointedAutomation.Algorithms.Tests
         [Fact]
         public void Catalog_All_IsSortedByNameAndHoldsTheCircleAlgorithms()
         {
-            Assert.Equal(33, AlgorithmCatalog.All.Count);
+            Assert.Equal(35, AlgorithmCatalog.All.Count);
             for (int i = 1; i < AlgorithmCatalog.All.Count; i++)
             {
                 Assert.True(
@@ -108,6 +108,16 @@ namespace AnointedAutomation.Algorithms.Tests
             AlgorithmInfo? distance;
             Assert.True(AlgorithmCatalog.TryFind("wrap-distance", out distance));
             Assert.NotNull(distance);
+
+            AlgorithmInfo? between;
+            Assert.True(AlgorithmCatalog.TryFind("business-days-between", out between));
+            Assert.NotNull(between);
+            Assert.Equal("business-days-between 2026-12-17 2026-12-21 => 2", between.Example);
+
+            AlgorithmInfo? addBusinessDays;
+            Assert.True(AlgorithmCatalog.TryFind("business-days-add", out addBusinessDays));
+            Assert.NotNull(addBusinessDays);
+            Assert.Equal("business-days-add 2026-12-17 1 => 2026-12-18", addBusinessDays.Example);
         }
 
         /// <summary>
