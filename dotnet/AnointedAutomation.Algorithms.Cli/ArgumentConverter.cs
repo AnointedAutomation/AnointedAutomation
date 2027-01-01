@@ -97,6 +97,39 @@ namespace AnointedAutomation.Algorithms.Cli
         }
 
         /// <summary>
+        /// Reads a double array written as <c>[a,b]</c>, where the commas separate numbers and no spaces are allowed.
+        /// </summary>
+        /// <param name="raw">The text the user typed, for example <c>[1,2,3,4]</c> or <c>[]</c>.</param>
+        /// <returns>The numbers, or null when the text is not a bracketed list of numbers.</returns>
+        private static double[]? ParseDoubleArray(string raw)
+        {
+            if (raw.Length < 2 || raw[0] != '[' || raw[raw.Length - 1] != ']')
+            {
+                return null;
+            }
+
+            if (raw.Length == 2)
+            {
+                return Array.Empty<double>();
+            }
+
+            string[] parts = raw.Substring(1, raw.Length - 2).Split(',');
+            double[] numbers = new double[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                double number;
+                if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out number))
+                {
+                    return null;
+                }
+
+                numbers[i] = number;
+            }
+
+            return numbers;
+        }
+
+        /// <summary>
         /// Reads an int array written as <c>[a,b]</c>, where the commas separate whole numbers and no spaces are allowed.
         /// </summary>
         /// <param name="raw">The text the user typed, for example <c>[0,0]</c> or <c>[]</c>.</param>
@@ -132,39 +165,6 @@ namespace AnointedAutomation.Algorithms.Cli
         private static object? ParseNumber<T>(string raw, NumberStyles style) where T : struct, INumberBase<T>
         {
             return T.TryParse(raw, style, CultureInfo.InvariantCulture, out T value) ? value : null;
-        }
-
-        /// <summary>
-        /// Reads a double array written as <c>[a,b]</c>, where the commas separate numbers and no spaces are allowed.
-        /// </summary>
-        /// <param name="raw">The text the user typed, for example <c>[1,2,3,4]</c> or <c>[]</c>.</param>
-        /// <returns>The numbers, or null when the text is not a bracketed list of numbers.</returns>
-        private static double[]? ParseDoubleArray(string raw)
-        {
-            if (raw.Length < 2 || raw[0] != '[' || raw[raw.Length - 1] != ']')
-            {
-                return null;
-            }
-
-            if (raw.Length == 2)
-            {
-                return Array.Empty<double>();
-            }
-
-            string[] parts = raw.Substring(1, raw.Length - 2).Split(',');
-            double[] numbers = new double[parts.Length];
-            for (int i = 0; i < parts.Length; i++)
-            {
-                double number;
-                if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out number))
-                {
-                    return null;
-                }
-
-                numbers[i] = number;
-            }
-
-            return numbers;
         }
 
         private static object? ParseScalar(string raw, Type type)
