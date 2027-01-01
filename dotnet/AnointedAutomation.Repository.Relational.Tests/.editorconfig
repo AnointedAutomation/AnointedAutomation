@@ -1,0 +1,11 @@
+[*.cs]
+dotnet_diagnostic.AA0011.severity = none
+dotnet_diagnostic.AA0012.severity = none
+dotnet_diagnostic.AA0013.severity = none
+dotnet_diagnostic.AA0014.severity = none
+dotnet_diagnostic.AA0015.severity = none
+dotnet_diagnostic.AA0016.severity = none
+dotnet_diagnostic.AA0017.severity = none
+dotnet_diagnostic.AA0018.severity = none
+dotnet_diagnostic.CS1591.severity = none
+dotnet_diagnostic.S3442.severity = none

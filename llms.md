@@ -1262,7 +1262,7 @@ Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
 
-### AnointedAutomation.Repository.Relational 0.1.0
+### AnointedAutomation.Repository.Relational 0.1.1
 
 Provider-neutral ADO.NET input binding and bounded asynchronous row streaming.
 
