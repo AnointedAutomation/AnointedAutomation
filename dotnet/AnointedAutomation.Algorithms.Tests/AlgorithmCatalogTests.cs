@@ -91,7 +91,7 @@ namespace AnointedAutomation.Algorithms.Tests
         [Fact]
         public void Catalog_All_IsSortedByNameAndHoldsTheCircleAlgorithms()
         {
-            Assert.Equal(33, AlgorithmCatalog.All.Count);
+            Assert.Equal(34, AlgorithmCatalog.All.Count);
             for (int i = 1; i < AlgorithmCatalog.All.Count; i++)
             {
                 Assert.True(
@@ -160,6 +160,20 @@ namespace AnointedAutomation.Algorithms.Tests
                 () => AlgorithmCatalog.Build(new Type[] { typeof(DateResult) }));
 
             Assert.Contains("returns DateTime", error.Message);
+        }
+
+        /// <summary>
+        /// Proves the assumption that the catalog lists every algorithm by its kebab-case name, so the new union-find
+        /// component label algorithm is discoverable with its example and three parameters.
+        /// </summary>
+        [Fact]
+        public void Catalog_ContainsDisjointSetComponentLabels()
+        {
+            AlgorithmInfo? info;
+            Assert.True(AlgorithmCatalog.TryFind("disjoint-set-component-labels", out info));
+            Assert.NotNull(info);
+            Assert.Equal(3, info.Parameters.Count);
+            Assert.Equal("disjoint-set-component-labels 5 [0,1,3] [1,2,4] => [0,0,0,3,3]", info.Example);
         }
 
         /// <summary>

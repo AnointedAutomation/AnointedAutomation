@@ -135,6 +135,7 @@ Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorith
 | `AngleConversion` | static class | The eleven conversions between degrees, radians, gradians and revolutions. |
 | `SrgbColor` | static class | `SRgbToLinear(value)` and `LinearToSRgb(value)` convert one color channel between the screen and linear light. |
 | `TopologicalSort` | static class | `TryStableOrder(nodeCount, edgeFrom, edgeTo, out order, out cycle)` orders nodes with prerequisites first and returns a cycle when ordering fails. |
+| `DisjointSet` | static class | `ComponentLabels(itemCount, pairA, pairB)` labels every item with the smallest id in its union-find component, so transitive "same as" pairs share a label. |
 | `AlgorithmCatalog` | static class | `All` lists every algorithm, and `TryFind(name, out info)` finds one by its kebab-case name. |
 | `AlgorithmInfo` | sealed class | One catalog entry: name, pattern, inputs, output, example, `Method` and `Parameters`. |
 | `AlgorithmAttribute` | attribute | Describes one public static method: name, pattern, inputs, output and example. |
@@ -167,6 +168,12 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging): renders a `QrMatrix` to SVG or PNG.
 
 ## Release notes
+
+### 1.1.8: disjoint-set component labels
+
+- `AnointedAutomation.Algorithms.Graphs.DisjointSet.ComponentLabels(itemCount, pairA, pairB)` labels every item with the smallest item id in its union-find component, so transitive "same as" pairs share a label and separate components never do.
+- Union-find uses path compression and union by rank, and a negative count, a null pair array, a length mismatch or an id outside the items throws instead of inventing a label.
+- The algorithm is listed in the catalog as `disjoint-set-component-labels`.
 
 ### 1.1.5: stable bucket
 
