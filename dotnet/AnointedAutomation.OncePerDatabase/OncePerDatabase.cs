@@ -17,8 +17,8 @@ namespace AnointedAutomation.Repository;
 /// </summary>
 public static class OncePerDatabase
 {
-    private static readonly ConcurrentDictionary<string, Entry> Entries = new ConcurrentDictionary<string, Entry>(StringComparer.Ordinal);
     private static readonly TimeSpan DefaultWaitTimeout = TimeSpan.FromSeconds(30);
+    private static readonly ConcurrentDictionary<string, Entry> Entries = new ConcurrentDictionary<string, Entry>(StringComparer.Ordinal);
 
     /// <summary>True when the provider, scope and database name already completed successfully.</summary>
     /// <param name="provider">The database provider (for example <c>mongo</c> or <c>relational</c>).</param>
@@ -81,7 +81,7 @@ public static class OncePerDatabase
 
         if (!owner)
         {
-            Wait(key, entry, prepared, provider, scope, databaseName, timeout);
+            Wait(entry, prepared, provider, scope, databaseName, timeout);
             return;
         }
 
@@ -194,7 +194,7 @@ public static class OncePerDatabase
         attempt.Complete(null);
     }
 
-    private static void Wait(string key, Entry entry, Attempt attempt, string provider, string scope, string databaseName, TimeSpan timeout)
+    private static void Wait(Entry entry, Attempt attempt, string provider, string scope, string databaseName, TimeSpan timeout)
     {
         Exception? failure;
         bool timedOut = false;
