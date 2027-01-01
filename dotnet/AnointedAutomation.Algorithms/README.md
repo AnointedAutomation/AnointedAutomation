@@ -135,7 +135,7 @@ Run `dotnet run calc.cs`. The first run builds; cached runs take about 0.3 s.
 
 ## API overview
 
-Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Calendar` and `AnointedAutomation.Algorithms`.
+Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Calendar`, `AnointedAutomation.Algorithms.Scheduling`, `AnointedAutomation.Algorithms.Timing` and `AnointedAutomation.Algorithms`.
 
 | Type | Kind | Purpose |
 |---|---|---|
@@ -151,6 +151,7 @@ Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorith
 | `TopologicalSort` | static class | `TryStableOrder(nodeCount, edgeFrom, edgeTo, out order, out cycle)` orders nodes with prerequisites first and returns a cycle when ordering fails. |
 | `BusinessDays` | static class | `Between(start, end, holidays)` counts the working days in (start, end], negated when end is below start, and `Add(start, businessDays, holidays)` steps forward to the n-th working day after start; holidays remove working days. |
 | `DifferenceHash` | static class | `DifferenceHash64(grayscale9x8)` fingerprints an 8 by 9 grayscale image as 64 bits from left-to-right pixel comparisons. |
+| `CapacityMath` | static class | `FitCount(freeCapacity, reserve, costPerJob, maxJobs)` counts how many equal jobs fit in free capacity after keeping a reserve, capped by a max. |
 | `AlgorithmCatalog` | static class | `All` lists every algorithm, and `TryFind(name, out info)` finds one by its kebab-case name. |
 | `AlgorithmInfo` | sealed class | One catalog entry: name, pattern, inputs, output, example, `Method` and `Parameters`. |
 | `AlgorithmAttribute` | attribute | Describes one public static method: name, pattern, inputs, output and example. |
@@ -189,6 +190,10 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 - `AnointedAutomation.Algorithms.Calendar.BusinessDays.Between(start, end, holidays)` counts the working days in (start, end], negated when end is below start, and `AnointedAutomation.Algorithms.Calendar.BusinessDays.Add(start, businessDays, holidays)` steps forward to the n-th working day after start; holidays remove working days and a null holidays set throws.
 - `AnointedAutomation.Algorithms.Hashing.DifferenceHash.DifferenceHash64(grayscale9x8)` takes 8 rows of 9 grayscale bytes in row-major order and returns a 64-bit fingerprint. Bit `r*8+c` is set when `pixel[r,c]` is greater than `pixel[r,c+1]`, so near-identical images differ in few bits.
 - A null image throws `ArgumentNullException`, and a length other than 72 throws `ArgumentException`. The algorithm is listed in the catalog as `difference-hash-64` with `inProcessOnly` set, because its byte-array input and `ulong` result do not cross a command line.
+
+### 1.1.9: capacity fit count
+
+- `AnointedAutomation.Algorithms.Scheduling.CapacityMath.FitCount(freeCapacity, reserve, costPerJob, maxJobs)` counts how many equal jobs fit in free capacity after keeping a reserve, capped by a maximum.
 
 ### 1.1.5: stable bucket
 
