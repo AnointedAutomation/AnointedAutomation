@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL
 {
@@ -155,6 +156,7 @@ namespace AnointedAutomation.ETL
             }
             catch (JsonException ex)
             {
+                LogMessage.Warning("Checkpoint store: the checkpoint file '" + path + "' for plan hash '" + planHash + "' is corrupt or truncated and cannot be deserialized.", ex);
                 throw new InvalidOperationException("The checkpoint file '" + path + "' for plan hash '" + planHash + "' is corrupt or truncated and cannot be deserialized.", ex);
             }
         }
