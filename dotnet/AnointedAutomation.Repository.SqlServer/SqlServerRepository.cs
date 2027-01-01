@@ -125,6 +125,8 @@ namespace AnointedAutomation.Repository.SqlServer
 
         /// <summary>
         /// Gets the next page using keyset paging on a single column, which stays stable when rows are inserted.
+        /// The orderBy column must uniquely identify a row (for example a single-column primary key); otherwise
+        /// <see cref="System.ArgumentException"/> is thrown because one boundary value cannot position among duplicates.
         /// </summary>
         /// <param name="whereSql">The WHERE clause without the leading WHERE keyword, or null.</param>
         /// <param name="orderBy">The single column to page by.</param>
@@ -144,6 +146,11 @@ namespace AnointedAutomation.Repository.SqlServer
             params object?[] parameters)
         {
             ValidateOrderBy(orderBy);
+            if (TieBreakerColumns(orderBy).Count > 0)
+            {
+                throw new ArgumentException("Keyset paging requires an orderBy column that uniquely identifies a row; the model's primary key contains additional columns.", nameof(orderBy));
+            }
+
             if (lastValue == null)
             {
                 throw new ArgumentException("The keyset lastValue must not be null.", nameof(lastValue));
@@ -157,7 +164,7 @@ namespace AnointedAutomation.Repository.SqlServer
 
             List<object?> values = new List<object?>(parameters.Length + 2);
             values.AddRange(parameters);
-            string sql = "SELECT * FROM " + _model.TableName;
+            string sql = $"SELECT * FROM {_model.TableName}";
             string conjunction;
             if (!string.IsNullOrWhiteSpace(whereSql))
             {
@@ -217,7 +224,7 @@ namespace AnointedAutomation.Repository.SqlServer
 
             List<object?> values = new List<object?>(parameters.Length + 2);
             values.AddRange(parameters);
-            string sql = "SELECT * FROM " + _model.TableName;
+            string sql = $"SELECT * FROM {_model.TableName}";
             if (!string.IsNullOrWhiteSpace(whereSql))
             {
                 sql += WhereSeparator + whereSql;
@@ -298,7 +305,7 @@ namespace AnointedAutomation.Repository.SqlServer
                 parameters = Array.Empty<object?>();
             }
 
-            string sql = "SELECT * FROM " + _model.TableName;
+            string sql = $"SELECT * FROM {_model.TableName}";
             if (!string.IsNullOrWhiteSpace(whereSql))
             {
                 sql += WhereSeparator + whereSql;

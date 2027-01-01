@@ -256,7 +256,7 @@ namespace AnointedAutomation.Repository.SqlServer
             }
 
             SqlEntityModel<T> model = SqlEntityModel<T>.Get();
-            string sql = "SELECT COUNT(*) FROM " + model.TableName;
+            string sql = $"SELECT COUNT(*) FROM {model.TableName}";
             if (!string.IsNullOrWhiteSpace(whereSql))
             {
                 sql += WhereClause + whereSql;
@@ -290,7 +290,7 @@ namespace AnointedAutomation.Repository.SqlServer
             object?[] values = keys.Select(mapping => mapping.Property.GetValue(entity)).ToArray();
 
             await OpenAsync(cancellationToken).ConfigureAwait(false);
-            await using SqlCommand command = CreateCommand("DELETE FROM " + model.TableName + WhereClause + where, values);
+            await using SqlCommand command = CreateCommand($"DELETE FROM {model.TableName}{WhereClause}{where}", values);
             int affected = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             return affected > 0;
         }
@@ -315,7 +315,7 @@ namespace AnointedAutomation.Repository.SqlServer
             SqlColumnMapping key = model.KeyColumns[0];
             await OpenAsync(cancellationToken).ConfigureAwait(false);
             await using SqlCommand command = CreateCommand(
-                "DELETE FROM " + model.TableName + WhereClause + SqlServerIdentifier.Quote(key.ColumnName) + ParameterPrefix + "0",
+                $"DELETE FROM {model.TableName}{WhereClause}{SqlServerIdentifier.Quote(key.ColumnName)}{ParameterPrefix}0",
                 new object?[] { keyValue });
             int affected = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             return affected > 0;
@@ -446,7 +446,7 @@ namespace AnointedAutomation.Repository.SqlServer
                 conditions.Add(SqlServerIdentifier.Quote(key.ColumnName) + ParameterPrefix + index.ToString(CultureInfo.InvariantCulture));
             }
 
-            string sql = "SELECT * FROM " + model.TableName + WhereClause + string.Join(AndClause, conditions);
+            string sql = $"SELECT * FROM {model.TableName}{WhereClause}{string.Join(AndClause, conditions)}";
             await OpenAsync(cancellationToken).ConfigureAwait(false);
             await using SqlCommand command = CreateCommand(sql, values.ToArray());
             await using SqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -481,7 +481,7 @@ namespace AnointedAutomation.Repository.SqlServer
             }
 
             SqlColumnMapping key = model.KeyColumns[0];
-            string sql = "SELECT * FROM " + model.TableName + WhereClause + SqlServerIdentifier.Quote(key.ColumnName) + ParameterPrefix + "0";
+            string sql = $"SELECT * FROM {model.TableName}{WhereClause}{SqlServerIdentifier.Quote(key.ColumnName)}{ParameterPrefix}0";
             await OpenAsync(cancellationToken).ConfigureAwait(false);
             await using SqlCommand command = CreateCommand(sql, new object?[] { keyValue });
             await using SqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -508,9 +508,7 @@ namespace AnointedAutomation.Repository.SqlServer
         public async Task<IReadOnlyList<string>> GetColumnNamesAsync(string table, string? schema = null, CancellationToken cancellationToken = default)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(table);
-            string sql = "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS " +
-                "WHERE TABLE_NAME = @p0 AND TABLE_SCHEMA = CASE WHEN @p1 IS NULL THEN SCHEMA_NAME() ELSE @p1 END " +
-                "ORDER BY ORDINAL_POSITION";
+            string sql = "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = @p0 AND TABLE_SCHEMA = CASE WHEN @p1 IS NULL THEN SCHEMA_NAME() ELSE @p1 END ORDER BY ORDINAL_POSITION";
             await OpenAsync(cancellationToken).ConfigureAwait(false);
             await using SqlCommand command = CreateCommand(sql, new object?[] { table, schema });
             await using SqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -531,9 +529,7 @@ namespace AnointedAutomation.Repository.SqlServer
         /// <returns>The base table names in name order.</returns>
         public async Task<IReadOnlyList<string>> GetTableNamesAsync(string? schema = null, CancellationToken cancellationToken = default)
         {
-            string sql = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES " +
-                "WHERE TABLE_TYPE = 'BASE TABLE' AND TABLE_SCHEMA = CASE WHEN @p0 IS NULL THEN SCHEMA_NAME() ELSE @p0 END " +
-                "ORDER BY TABLE_NAME";
+            string sql = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' AND TABLE_SCHEMA = CASE WHEN @p0 IS NULL THEN SCHEMA_NAME() ELSE @p0 END ORDER BY TABLE_NAME";
             await OpenAsync(cancellationToken).ConfigureAwait(false);
             await using SqlCommand command = CreateCommand(sql, new object?[] { schema });
             await using SqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -566,10 +562,10 @@ namespace AnointedAutomation.Repository.SqlServer
             List<SqlColumnMapping> generated = model.Columns.Where(mapping => mapping.IsIdentity || mapping.IsRowversion).ToList();
             string columns = string.Join(", ", writable.Select(mapping => SqlServerIdentifier.Quote(mapping.ColumnName)));
             string parameters = string.Join(", ", Enumerable.Range(0, writable.Count).Select(index => "@p" + index.ToString(CultureInfo.InvariantCulture)));
-            string sql = "INSERT INTO " + model.TableName + " (" + columns + ") VALUES (" + parameters + ")";
+            string sql = $"INSERT INTO {model.TableName} ({columns}) VALUES ({parameters})";
             if (generated.Count > 0)
             {
-                sql += " OUTPUT " + string.Join(", ", generated.Select(mapping => "INSERTED." + SqlServerIdentifier.Quote(mapping.ColumnName)));
+                sql += $" OUTPUT {string.Join(", ", generated.Select(mapping => $"INSERTED.{SqlServerIdentifier.Quote(mapping.ColumnName)}"))}";
             }
 
             await OpenAsync(cancellationToken).ConfigureAwait(false);
@@ -614,7 +610,7 @@ namespace AnointedAutomation.Repository.SqlServer
             }
             catch (SqlException exception) when (IsUniqueViolation(exception))
             {
-                LogMessage.Warning($"SqlServerHelper.InsertOrUpdateAsync: a unique target for {typeof(T).FullName} already exists; updating by the primary key.", exception);
+                LogMessage.Warning($"SqlServerHelper.InsertOrUpdateAsync: a unique target for {typeof(T).Name} already exists; updating by the primary key.", exception);
                 SqlEntityModel<T> model = SqlEntityModel<T>.Get();
                 Dictionary<string, object?> keyValues = new Dictionary<string, object?>(StringComparer.Ordinal);
                 foreach (SqlColumnMapping key in model.KeyColumns)
@@ -884,7 +880,7 @@ namespace AnointedAutomation.Repository.SqlServer
             }
             catch (SqlException exception) when (IsUniqueViolation(exception))
             {
-                LogMessage.Warning($"SqlServerHelper.TryInsertAsync: a unique constraint was violated while inserting {typeof(T).FullName}.", exception);
+                LogMessage.Warning($"SqlServerHelper.TryInsertAsync: a unique constraint was violated while inserting {typeof(T).Name}.", exception);
                 return false;
             }
         }
@@ -951,13 +947,13 @@ namespace AnointedAutomation.Repository.SqlServer
         private static string BuildExistsQuery<T>(string? whereSql) where T : class
         {
             SqlEntityModel<T> model = SqlEntityModel<T>.Get();
-            string sql = "SELECT CASE WHEN EXISTS (SELECT 1 FROM " + model.TableName;
+            string sql = $"SELECT CASE WHEN EXISTS (SELECT 1 FROM {model.TableName}";
             if (!string.IsNullOrWhiteSpace(whereSql))
             {
                 sql += WhereClause + whereSql;
             }
 
-            return sql + ") THEN 1 ELSE 0 END";
+            return $"{sql}) THEN 1 ELSE 0 END";
         }
 
         private SqlCommand CreateCommand(string sql, object?[] parameters)

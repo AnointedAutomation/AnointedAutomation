@@ -81,6 +81,8 @@ namespace AnointedAutomation.Repository.SqlServer
 
         /// <summary>
         /// Gets the next page using keyset paging on a single column, which stays stable when rows are inserted.
+        /// The orderBy column must uniquely identify a row (for example a single-column primary key); otherwise
+        /// <see cref="System.ArgumentException"/> is thrown because one boundary value cannot position among duplicates.
         /// </summary>
         /// <param name="whereSql">The WHERE clause without the leading WHERE keyword, or null.</param>
         /// <param name="orderBy">The single column to page by.</param>
