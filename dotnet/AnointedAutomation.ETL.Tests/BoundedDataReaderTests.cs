@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Data.Common;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -21,7 +22,7 @@ namespace AnointedAutomation.ETL.Tests
             {
                 table.Rows.Add(i, "n" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
-            using IDataReader reader = table.CreateDataReader();
+            using DbDataReader reader = table.CreateDataReader();
 
             int batchCount = 0;
             int rowCount = 0;
@@ -40,7 +41,7 @@ namespace AnointedAutomation.ETL.Tests
         {
             DataTable table = new DataTable();
             table.Columns.Add("id", typeof(int));
-            using IDataReader reader = table.CreateDataReader();
+            using DbDataReader reader = table.CreateDataReader();
 
             int batchCount = 0;
             await foreach (IReadOnlyList<object?[]> batch in BoundedDataReader.ReadBatchesAsync(reader, 10))
@@ -59,7 +60,7 @@ namespace AnointedAutomation.ETL.Tests
             {
                 table.Rows.Add(i);
             }
-            using IDataReader reader = table.CreateDataReader();
+            using DbDataReader reader = table.CreateDataReader();
             using CancellationTokenSource cts = new CancellationTokenSource();
 
             int count = 0;
@@ -87,7 +88,7 @@ namespace AnointedAutomation.ETL.Tests
         {
             DataTable table = new DataTable();
             table.Columns.Add("id", typeof(int));
-            using IDataReader reader = table.CreateDataReader();
+            using DbDataReader reader = table.CreateDataReader();
             Assert.Throws<ArgumentOutOfRangeException>(() => BoundedDataReader.ReadBatchesAsync(reader, 0));
         }
 
@@ -117,7 +118,39 @@ namespace AnointedAutomation.ETL.Tests
             Assert.False(map.HasColumn("nope"));
             Assert.Equal(42, map.GetValue<int>(row, "Id"));
             Assert.Equal("hello", map.GetValue<string>(row, "Name"));
-            Assert.Null(map.GetValue<string>(row, "Missing"));
+        }
+
+        [Fact]
+        public void TypedColumnMap_GetValue_MissingColumn_Throws()
+        {
+            DataTable table = new DataTable();
+            table.Columns.Add("Id", typeof(int));
+            table.Rows.Add(42);
+            using IDataReader reader = table.CreateDataReader();
+            reader.Read();
+            object?[] row = new object?[] { 42 };
+
+            TypedColumnMap map = new TypedColumnMap(reader);
+            KeyNotFoundException ex = Assert.Throws<KeyNotFoundException>(() => map.GetValue<string>(row, "Missing"));
+            Assert.Contains("Missing", ex.Message, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void TypedColumnMap_GetValue_InvalidConversion_ThrowsWithoutRawValue()
+        {
+            DataTable table = new DataTable();
+            table.Columns.Add("Id", typeof(string));
+            table.Rows.Add("sensitive-cell-value");
+            using IDataReader reader = table.CreateDataReader();
+            reader.Read();
+            object?[] row = new object?[] { "sensitive-cell-value" };
+
+            TypedColumnMap map = new TypedColumnMap(reader);
+            InvalidCastException ex = Assert.Throws<InvalidCastException>(() => map.GetValue<int>(row, "Id"));
+            Assert.Contains("Id", ex.Message, StringComparison.Ordinal);
+            Assert.Contains("ordinal 0", ex.Message, StringComparison.Ordinal);
+            Assert.Contains("Int32", ex.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("sensitive-cell-value", ex.Message, StringComparison.Ordinal);
         }
 
         [Fact]

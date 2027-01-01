@@ -3,14 +3,15 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Data.Common;
+using System.Globalization;
 using System.Threading;
-using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL
 {
     /// <summary>
-    /// Reads an <see cref="IDataReader"/> in bounded batches without materializing the whole result set.
+    /// Reads a <see cref="DbDataReader"/> in bounded batches without materializing the whole result set.
     /// Each yielded batch holds at most <c>batchSize</c> rows; rows are copied into detached arrays so the
     /// reader can advance.
     /// </summary>
@@ -27,7 +28,7 @@ namespace AnointedAutomation.ETL
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>An async sequence of row batches.</returns>
         public static IAsyncEnumerable<IReadOnlyList<object?[]>> ReadBatchesAsync(
-            IDataReader reader,
+            DbDataReader reader,
             int batchSize = DefaultBatchSize,
             CancellationToken cancellationToken = default)
         {
@@ -43,13 +44,13 @@ namespace AnointedAutomation.ETL
         }
 
         private static async IAsyncEnumerable<IReadOnlyList<object?[]>> ReadBatchesCoreAsync(
-            IDataReader reader,
+            DbDataReader reader,
             int batchSize,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             int fieldCount = reader.FieldCount;
             List<object?[]> batch = new List<object?[]>(batchSize);
-            while (reader.Read())
+            while (await reader.ReadAsync(cancellationToken))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 object[] values = new object[fieldCount];
@@ -70,7 +71,6 @@ namespace AnointedAutomation.ETL
             {
                 yield return batch;
             }
-            await Task.CompletedTask;
         }
     }
 
@@ -123,14 +123,21 @@ namespace AnointedAutomation.ETL
 
         /// <summary>
         /// Reads a typed value from <paramref name="row"/> at <paramref name="columnName"/>, returning
-        /// null when the cell is null or the column is absent.
+        /// null when the cell is null.
         /// </summary>
+        /// <exception cref="KeyNotFoundException">The column is not in the source reader.</exception>
+        /// <exception cref="ArgumentException">The row has no value at the column ordinal.</exception>
+        /// <exception cref="InvalidCastException">The cell value cannot be converted to the requested type.</exception>
         public T? GetValue<T>(object?[] row, string columnName)
         {
             int ordinal = GetOrdinal(columnName);
-            if (ordinal < 0 || ordinal >= row.Length)
+            if (ordinal < 0)
             {
-                return default;
+                throw new KeyNotFoundException($"Column '{columnName}' is not in the reader.");
+            }
+            if (ordinal >= row.Length)
+            {
+                throw new ArgumentException($"The row has no value at ordinal {ordinal.ToString(CultureInfo.InvariantCulture)} for column '{columnName}'.", nameof(row));
             }
             object? value = row[ordinal];
             if (value == null || value == DBNull.Value)
@@ -143,12 +150,12 @@ namespace AnointedAutomation.ETL
             }
             try
             {
-                return (T)Convert.ChangeType(value, typeof(T), System.Globalization.CultureInfo.InvariantCulture);
+                return (T)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture);
             }
             catch (Exception ex)
             {
-                LogMessage.Warning("ETL.TypedColumnMap.GetValue: column value could not be converted.", ex, ("column", columnName), ("targetType", typeof(T).Name), ("exceptionType", ex.GetType().Name));
-                throw new InvalidCastException($"Column '{columnName}' value '{value}' cannot be converted to {typeof(T).Name}.", ex);
+                LogMessage.Warning("ETL.TypedColumnMap.GetValue: column value could not be converted.", ex, ("column", columnName), ("ordinal", ordinal), ("targetType", typeof(T).Name), ("exceptionType", ex.GetType().Name));
+                throw new InvalidCastException($"Column '{columnName}' at ordinal {ordinal.ToString(CultureInfo.InvariantCulture)} cannot be converted to {typeof(T).Name}.", ex);
             }
         }
     }
