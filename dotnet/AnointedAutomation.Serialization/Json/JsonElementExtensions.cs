@@ -736,6 +736,23 @@ namespace AnointedAutomation.Serialization.Json
         public static string? RawTextOrNull(this JsonElement? value) =>
             value.HasValue ? value.Value.RawTextOrNull() : null;
 
+        /// <summary>Truncates a double toward zero to a long, or null when non-finite or out of range. Shared by the BSON readers.</summary>
+        public static long? TruncateToInt64OrNull(double d)
+        {
+            if (double.IsNaN(d) || double.IsInfinity(d))
+            {
+                return null;
+            }
+
+            double t = Math.Truncate(d);
+            if (t < -9223372036854775808.0 || t >= 9223372036854775808.0)
+            {
+                return null;
+            }
+
+            return (long)t;
+        }
+
         /// <summary>Gets <paramref name="prop"/> when it is a JSON array; otherwise false with default.</summary>
         public static bool TryGetArray(this JsonElement element, string prop, out JsonElement array)
         {
@@ -831,21 +848,5 @@ namespace AnointedAutomation.Serialization.Json
         }
 
         private static bool IsSign(char value) => value == '+' || value == '-';
-
-        private static long? TruncateToInt64OrNull(double d)
-        {
-            if (double.IsNaN(d) || double.IsInfinity(d))
-            {
-                return null;
-            }
-
-            double t = Math.Truncate(d);
-            if (t < -9223372036854775808.0 || t >= 9223372036854775808.0)
-            {
-                return null;
-            }
-
-            return (long)t;
-        }
     }
 }
