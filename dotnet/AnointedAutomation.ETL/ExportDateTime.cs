@@ -21,8 +21,7 @@ namespace AnointedAutomation.ETL
                 throw new ArgumentException("The time zone id must not be null or blank.", nameof(timeZoneId));
             }
 
-            TimeZoneInfo? matched = TimeZoneInfo.GetSystemTimeZones().FirstOrDefault(candidate => string.Equals(candidate.Id, timeZoneId, StringComparison.Ordinal));
-            if (matched == null)
+            if (!TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out TimeZoneInfo? matched) || matched == null)
             {
                 throw new ArgumentException("Unknown time zone '" + timeZoneId + "'.", nameof(timeZoneId));
             }
@@ -92,16 +91,11 @@ namespace AnointedAutomation.ETL
                 throw new ArgumentNullException(nameof(timeZone));
             }
 
-            string? format = column.Format;
-            if (format != null)
-            {
-                if (DateTimeOffset.TryParseExact(text, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset explicitResult))
-                {
-                    return explicitResult;
-                }
-
-                throw new ExportColumnException(ColumnLabelPrefix + column.Name + "' has a value that is not a date on row " + row + ".");
-            }
+             string? format = column.Format;
+             if (format != null)
+             {
+                 return ParseFormatted(column, text, row, timeZone, format);
+             }
 
             if (CarriesOffsetDesignator(text) && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset offsetResult))
             {
@@ -126,7 +120,25 @@ namespace AnointedAutomation.ETL
             return new DateTimeOffset(parsed, timeZone.GetUtcOffset(parsed));
         }
 
-        /// <summary>Proves whether the text carries an explicit UTC offset designator.</summary>
+        private static DateTimeOffset ParseFormatted(ExportColumn column, string text, int row, TimeZoneInfo timeZone, string format)
+        {
+            if (DateTime.TryParseExact(text, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime formatted))
+            {
+                if (timeZone.IsInvalidTime(formatted))
+                {
+                    throw new ExportColumnException(ColumnLabelPrefix + column.Name + "' has a time in a DST gap on row " + row + ".");
+                }
+
+                if (timeZone.IsAmbiguousTime(formatted))
+                {
+                    throw new ExportColumnException(ColumnLabelPrefix + column.Name + "' has an ambiguous time on row " + row + ".");
+                }
+
+                return new DateTimeOffset(formatted, timeZone.GetUtcOffset(formatted));
+            }
+
+            throw new ExportColumnException(ColumnLabelPrefix + column.Name + "' has a value that is not a date on row " + row + ".");
+        }
         /// <param name="text">The date text.</param>
         /// <returns>True when the text ends with a <c>Z</c> or has a <c>+</c> or <c>-</c> offset after the date part.</returns>
         private static bool CarriesOffsetDesignator(string text)
