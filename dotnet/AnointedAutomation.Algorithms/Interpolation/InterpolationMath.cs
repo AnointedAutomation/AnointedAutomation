@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 // Derived from Stride via the Anointed fork (https://github.com/AnointedAutomation/stride), MIT License, Copyright (c) .NET Foundation and Contributors, Stride contributors, Silicon Studio Corp.
 
 using System;
@@ -30,7 +31,12 @@ namespace AnointedAutomation.Algorithms.Interpolation
             "Move toward a target at a steady rate that is independent of frame or step size: smoothing, cooling, catching up.",
             "from (double), to (double), rate (double), step (double)",
             "double between from and to",
-            "exp-decay 0 10 1 1 => 6.321205588285577")]
+            "exp-decay 0 10 1 1 => 6.321205588285577",
+            "exponential-decay",
+            "Stewart, J. 2012. Calculus: Early Transcendentals, 8th ed., chapter on exponential growth and decay.",
+            "Continuous exponential decay; the per-step discrete recurrence is an approximation.",
+            Evidence.Approximation,
+            "cooling a hot object")]
         public static double ExpDecay(double from, double to, double rate, double step)
         {
             InputGuard.NotNaN(from, nameof(from));
@@ -58,7 +64,12 @@ namespace AnointedAutomation.Algorithms.Interpolation
             "Where a value sits between two others as a fraction: percent complete, position in a range.",
             "min (double), max (double > min), value (double)",
             "double, 0 at min and 1 at max",
-            "inverse-lerp 0 10 2.5 => 0.25")]
+            "inverse-lerp 0 10 2.5 => 0.25",
+            "linear-interpolation",
+            "https://en.wikipedia.org/wiki/Linear_interpolation",
+            "Defined for any endpoints; extrapolation outside [0, 1] is allowed but is not a physical law.",
+            Evidence.Proven,
+            "percent complete")]
         public static double InverseLerp(double min, double max, double value)
         {
             InputGuard.NotNaN(min, nameof(min));
@@ -82,7 +93,12 @@ namespace AnointedAutomation.Algorithms.Interpolation
             "Blend between two values by a fraction: progress bars, animation, price between two tiers.",
             "from (double), to (double), amount (double)",
             "double",
-            "lerp 0 10 0.25 => 2.5")]
+            "lerp 0 10 0.25 => 2.5",
+            "linear-interpolation",
+            "https://en.wikipedia.org/wiki/Linear_interpolation",
+            "Defined for any endpoints; extrapolation outside [0, 1] is allowed but is not a physical law.",
+            Evidence.Proven,
+            "progress bar")]
         public static double Lerp(double from, double to, double amount)
         {
             InputGuard.NotNaN(from, nameof(from));
@@ -105,7 +121,12 @@ namespace AnointedAutomation.Algorithms.Interpolation
             "Ease in and out with zero acceleration at the ends: very smooth transitions.",
             "amount (double)",
             "double in [0, 1]",
-            "smoother-step 0.5 => 0.5")]
+            "smoother-step 0.5 => 0.5",
+            "easing-functions",
+            "Meyer, R. 2016. Animation at Work. A Book Apart.",
+            "Defined on [0, 1]; the smoothstep polynomial is a design choice, not a law.",
+            Evidence.Approximation,
+            "UI transition")]
         public static double SmootherStep(double amount)
         {
             InputGuard.NotNaN(amount, nameof(amount));
@@ -134,7 +155,12 @@ namespace AnointedAutomation.Algorithms.Interpolation
             "Ease in and out between 0 and 1: smooth transitions, fades.",
             "amount (double)",
             "double in [0, 1]",
-            "smooth-step 0.5 => 0.5")]
+            "smooth-step 0.5 => 0.5",
+            "easing-functions",
+            "Meyer, R. 2016. Animation at Work. A Book Apart.",
+            "Defined on [0, 1]; the smoothstep polynomial is a design choice, not a law.",
+            Evidence.Approximation,
+            "fade transition")]
         public static double SmoothStep(double amount)
         {
             InputGuard.NotNaN(amount, nameof(amount));

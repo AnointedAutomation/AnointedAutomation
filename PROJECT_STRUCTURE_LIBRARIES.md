@@ -1007,6 +1007,13 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Foundations v1.0.0 (`dotnet/AnointedAutomation.Foundations/`)
+Theoretical foundations library: a versioned theory catalog (physics, math, statistics, ecology, economics, game theory, epistemology), assumptions with a grounding ledger that returns a three-valued verdict, and predictions with an expected observation and a refuting observation.
+
+- Key types: `Theory`, `TheoryCatalog`, `Assumption`, `GroundingLedger`, `Grounding`, `GroundingVerdict`, `Prediction`, `PredictionStatus`, `Evidence`
+- Tests: `AnointedAutomation.Foundations.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

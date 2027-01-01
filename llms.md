@@ -1603,6 +1603,35 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 dotnet add package AnointedAutomation.Ownership
 ```
 
+### AnointedAutomation.Foundations 1.0.0
+
+Theoretical foundations library for .NET: a versioned theory catalog (physics, math, statistics, ecology, economics, game theory, epistemology), assumptions with a grounding ledger that returns a three-valued verdict, and predictions with an expected observation and a refuting observation. Pure, in-memory and dependency-free.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Foundations`
+- Key types: `Theory`, `TheoryCatalog`, `Assumption`, `GroundingLedger`, `Grounding`, `GroundingVerdict`, `Prediction`, `PredictionStatus`, `Evidence`
+- Notes: `Theory` carries an id, name, statement, domain, sources, boundary conditions, falsifier and evidence, plus the optional `Obligation` and `NotApplicableWhen` for testing methods; the constructor refuses missing text or sources. `TheoryCatalog` is the curated, versioned set of theories and laws, queryable by id (`TryFind`), domain (`FindByDomain`) and keyword (`FindByKeyword`). `Assumption` links one assumption to theory ids. `GroundingLedger.Ground` resolves the links against the catalog and checks the domain against the linked theories' domains; the verdict is `Grounded`, `Contradicted` or `Ungrounded`, with ordered derivation steps. `Prediction` records the expected and refuting observations before a test runs and `Check` returns `Predicted`, `Refuted` or `Unobserved`. `Evidence` levels: Proven, Empirical, Approximation, Folklore, DesignTool.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Foundations (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Foundations/README.md)
+- Target: net10.0.
+
+```bash
+dotnet add package AnointedAutomation.Foundations
+```
+
+```csharp
+using AnointedAutomation.Foundations;
+
+Theory? theory = null;
+TheoryCatalog.TryFind("keplers-laws-newtonian-gravity", out theory);
+Assumption assumption = new Assumption(
+    "two-body-gravity",
+    "Two body systems are governed by Newtonian gravity.",
+    new string[] { "keplers-laws-newtonian-gravity" },
+    "physics");
+GroundingLedger ledger = new GroundingLedger();
+Grounding grounding = ledger.Ground(assumption);
+```
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.2

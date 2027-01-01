@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.Algorithms\AnointedAutomation.Algorithms.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Foundations\AnointedAutomation.Foundations.csproj" />
   </ItemGroup>
 
 </Project>

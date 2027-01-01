@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 using System;
 using System.Collections.Generic;
 
@@ -28,7 +29,12 @@ namespace AnointedAutomation.Algorithms.Sequences
             "Find the fewest inserts and deletes between two lists: text lines, playlists, version lists.",
             "before (IReadOnlyList<T>), after (IReadOnlyList<T>), comparer, maxEdits (int >= 0)",
             "edit runs in order",
-            "myers-diff [a,b,c] [a,c] ordinal 10 => equal 1, delete 1, equal 1")]
+            "myers-diff [a,b,c] [a,c] ordinal 10 => equal 1, delete 1, equal 1",
+            "edit-distance",
+            "Myers, G. 1986. An O(ND) Difference Algorithm and Its Variations.",
+            "Bounded by maxEdits; it does not align beyond the budget.",
+            Evidence.Proven,
+            "text diff")]
         public static IReadOnlyList<SequenceEdit> Myers<T>(
             IReadOnlyList<T> before,
             IReadOnlyList<T> after,

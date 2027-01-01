@@ -1,7 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 namespace AnointedAutomation.Algorithms
@@ -25,6 +27,56 @@ namespace AnointedAutomation.Algorithms
         public static IReadOnlyList<AlgorithmInfo> All
         {
             get { return LoadedAll.Value; }
+        }
+
+        /// <summary>
+        /// Gets every algorithm with the given evidence level, in name order (ordinal).
+        /// </summary>
+        /// <param name="evidence">The evidence level to match.</param>
+        /// <returns>The algorithms at that evidence level, possibly empty.</returns>
+        /// <exception cref="ArgumentException"><paramref name="evidence"/> is not a defined value.</exception>
+        public static IReadOnlyList<AlgorithmInfo> FindByEvidence(Evidence evidence)
+        {
+            if (!Enum.IsDefined(typeof(Evidence), evidence))
+            {
+                throw new ArgumentException(
+                    "The evidence must be one of Proven, Empirical, Approximation, Folklore, DesignTool.",
+                    nameof(evidence));
+            }
+
+            return All.Where(info => info.Evidence == evidence).ToList();
+        }
+
+        /// <summary>
+        /// Gets every algorithm whose foundation is the given theory id, in name order (ordinal).
+        /// </summary>
+        /// <param name="foundation">The theory id, for example <c>linear-interpolation</c>.</param>
+        /// <returns>The algorithms of that foundation, possibly empty.</returns>
+        /// <exception cref="ArgumentException"><paramref name="foundation"/> is null or white space.</exception>
+        public static IReadOnlyList<AlgorithmInfo> FindByFoundation(string foundation)
+        {
+            if (string.IsNullOrWhiteSpace(foundation))
+            {
+                throw new ArgumentException("A foundation is required.", nameof(foundation));
+            }
+
+            return All.Where(info => string.Equals(info.Foundation, foundation, StringComparison.Ordinal)).ToList();
+        }
+
+        /// <summary>
+        /// Gets every algorithm whose real-world analog is exactly the given text, in name order (ordinal).
+        /// </summary>
+        /// <param name="realWorldAnalog">The analog text, for example <c>clock arithmetic</c>.</param>
+        /// <returns>The algorithms with that analog, possibly empty.</returns>
+        /// <exception cref="ArgumentException"><paramref name="realWorldAnalog"/> is null or white space.</exception>
+        public static IReadOnlyList<AlgorithmInfo> FindByRealWorldAnalog(string realWorldAnalog)
+        {
+            if (string.IsNullOrWhiteSpace(realWorldAnalog))
+            {
+                throw new ArgumentException("A real-world analog is required.", nameof(realWorldAnalog));
+            }
+
+            return All.Where(info => string.Equals(info.RealWorldAnalog, realWorldAnalog, StringComparison.Ordinal)).ToList();
         }
 
         /// <summary>

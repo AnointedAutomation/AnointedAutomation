@@ -4,6 +4,7 @@
 // Stewarded by Alexander Fields
 
 using System.Linq;
+using AnointedAutomation.Foundations;
 
 namespace AnointedAutomation.Concepts.Epistemics
 {
@@ -13,7 +14,7 @@ namespace AnointedAutomation.Concepts.Epistemics
     /// claims and with one another only through the shared proposition vocabulary. "Materialist
     /// cosmology" claims sit here on exactly the same footing as "Genesis 1:1" claims.
     /// </summary>
-    public class TheologicalClaim
+    public class TheologicalClaim : IClaim<Proposition>
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="TheologicalClaim"/> class.

@@ -20,9 +20,9 @@ namespace AnointedAutomation.Algorithms.Tests
         public void Attribute_BlankText_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new AlgorithmAttribute("wrap-add", " ", "value (long)", "long", "wrap-add 1 => 1"));
+                () => new AlgorithmAttribute("wrap-add", " ", "value (long)", "long", "wrap-add 1 => 1", "foundation", "source", "boundary", Evidence.Proven));
             Assert.Throws<ArgumentException>(
-                () => new AlgorithmAttribute(string.Empty, "Wraps.", "value (long)", "long", "wrap-add 1 => 1"));
+                () => new AlgorithmAttribute(string.Empty, "Wraps.", "value (long)", "long", "wrap-add 1 => 1", "foundation", "source", "boundary", Evidence.Proven));
         }
 
         /// <summary>
@@ -33,7 +33,7 @@ namespace AnointedAutomation.Algorithms.Tests
         public void Attribute_InvalidName_Throws()
         {
             ArgumentException error = Assert.Throws<ArgumentException>(
-                () => new AlgorithmAttribute("Wrap_Add", "Adds.", "left (long)", "long", "Wrap_Add 1 => 1"));
+                () => new AlgorithmAttribute("Wrap_Add", "Adds.", "left (long)", "long", "Wrap_Add 1 => 1", "foundation", "source", "boundary", Evidence.Proven));
 
             Assert.Contains("must be kebab-case", error.Message);
         }
@@ -205,7 +205,7 @@ namespace AnointedAutomation.Algorithms.Tests
         private static class DateParameter
         {
             /// <summary>Takes a date, which the tool cannot read.</summary>
-            [Algorithm("sample-date", "Takes a date.", "moment (DateTime)", "long", "sample-date 2026-12-12 => 0")]
+            [Algorithm("sample-date", "Takes a date.", "moment (DateTime)", "long", "sample-date 2026-12-12 => 0", "linear-interpolation", "Test fixture.", "Test-only.", Evidence.Proven)]
             public static long Days(DateTime moment)
             {
                 return moment.Day;
@@ -218,7 +218,7 @@ namespace AnointedAutomation.Algorithms.Tests
         private static class DateResult
         {
             /// <summary>Returns a date, which the tool cannot print.</summary>
-            [Algorithm("sample-today", "Returns a date.", "none", "DateTime", "sample-today => 2026-12-12")]
+            [Algorithm("sample-today", "Returns a date.", "none", "DateTime", "sample-today => 2026-12-12", "linear-interpolation", "Test fixture.", "Test-only.", Evidence.Proven)]
             public static DateTime Today()
             {
                 return DateTime.UtcNow;
@@ -231,7 +231,7 @@ namespace AnointedAutomation.Algorithms.Tests
         private static class DuplicateOne
         {
             /// <summary>The first method of the duplicate name.</summary>
-            [Algorithm("sample-twice", "Says one.", "value (long)", "long", "sample-twice 1 => 1")]
+            [Algorithm("sample-twice", "Says one.", "value (long)", "long", "sample-twice 1 => 1", "linear-interpolation", "Test fixture.", "Test-only.", Evidence.Proven)]
             public static long One(long value)
             {
                 return value;
@@ -244,7 +244,7 @@ namespace AnointedAutomation.Algorithms.Tests
         private static class DuplicateTwo
         {
             /// <summary>The second method of the duplicate name.</summary>
-            [Algorithm("sample-twice", "Says two.", "value (long)", "long", "sample-twice 1 => 2")]
+            [Algorithm("sample-twice", "Says two.", "value (long)", "long", "sample-twice 1 => 2", "linear-interpolation", "Test fixture.", "Test-only.", Evidence.Proven)]
             public static long Two(long value)
             {
                 return value + 1;
@@ -257,7 +257,7 @@ namespace AnointedAutomation.Algorithms.Tests
         private static class HiddenMethod
         {
             /// <summary>A private method that carries the attribute.</summary>
-            [Algorithm("sample-hidden", "Hides.", "value (long)", "long", "sample-hidden 1 => 1")]
+            [Algorithm("sample-hidden", "Hides.", "value (long)", "long", "sample-hidden 1 => 1", "linear-interpolation", "Test fixture.", "Test-only.", Evidence.Proven)]
             internal static long Hidden(long value)
             {
                 return value;

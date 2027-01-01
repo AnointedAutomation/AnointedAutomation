@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 using System;
 
 namespace AnointedAutomation.Algorithms.Timing
@@ -28,7 +29,12 @@ namespace AnointedAutomation.Algorithms.Timing
             "Wait longer after each failed try, up to a ceiling: webhook retries, API retries, reconnects.",
             "baseTicks (long > 0), maxTicks (long >= baseTicks), attempt (int >= 1)",
             "long ticks in [baseTicks, maxTicks]",
-            "capped-exponential-backoff 10 100 4 => 80")]
+            "capped-exponential-backoff 10 100 4 => 80",
+            "exponential-backoff",
+            "Wikipedia, Exponential backoff.",
+            "Design rule; ignores queue length and system load; attempt starts at 1.",
+            Evidence.DesignTool,
+            "API retry")]
         public static long CappedExponentialTicks(long baseTicks, long maxTicks, int attempt)
         {
             if (baseTicks <= 0)

@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 // Derived from Stride via the Anointed fork (https://github.com/AnointedAutomation/stride), MIT License, Copyright (c) .NET Foundation and Contributors, Stride contributors, Silicon Studio Corp.
 
 using System;
@@ -27,7 +28,12 @@ namespace AnointedAutomation.Algorithms.Ranges
             "Keep a value inside limits: min/max prices, volume, health bars.",
             "value (double), min (double), max (double >= min)",
             "double in [min, max]",
-            "clamp 12 0 10 => 10")]
+            "clamp 12 0 10 => 10",
+            "range-clamping",
+            "ISO/IEC 14882:2020, section 24.2.3 (std::clamp).",
+            "Requires max >= min; NaN comparisons follow the underlying language rules.",
+            Evidence.Proven,
+            "volume limiter")]
         public static double Clamp(double value, double min, double max)
         {
             InputGuard.NotNaN(value, nameof(value));
@@ -58,7 +64,12 @@ namespace AnointedAutomation.Algorithms.Ranges
             "Check whether a value is within inclusive bounds.",
             "value (int), min (int), max (int >= min)",
             "bool",
-            "is-in-range 5 1 10 => true")]
+            "is-in-range 5 1 10 => true",
+            "range-clamping",
+            "ISO/IEC 14882:2020, section 24.2.3 (std::clamp).",
+            "Inclusive bounds; requires max >= min.",
+            Evidence.Proven,
+            "range check")]
         public static bool IsInRange(int value, int min, int max)
         {
             if (max < min)
@@ -85,7 +96,12 @@ namespace AnointedAutomation.Algorithms.Ranges
             "Round to the nearest step: grid snapping, price rounding to .05, time slots.",
             "value (double), step (double > 0)",
             "double, a multiple of step",
-            "snap 1.23 0.05 => 1.25")]
+            "snap 1.23 0.05 => 1.25",
+            "grid-snapping",
+            "IEEE Std 754-2019, section 5.3 (rounding).",
+            "Requires step > 0; midpoint uses AwayFromZero; binary floating point is not exact.",
+            Evidence.Approximation,
+            "price rounding")]
         public static double Snap(double value, double step)
         {
             InputGuard.NotNaN(value, nameof(value));

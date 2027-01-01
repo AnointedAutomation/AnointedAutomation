@@ -2662,6 +2662,34 @@
         "Scanner"
       ],
       "notes": "The tool runs the AA0020 gate once per command-line solution Build or Rebuild through Directory.Solution.targets, passing the solution path and configuration. Methods require 40 syntax tokens, exact types 60 and four-statement windows 80. Models with at least two properties or positional parameters ignore the type name. Enums and constants use exact tokens. Generated headers and files ending in .g.cs, .generated.cs or .designer.cs are skipped. Exit code 0 means clean, 1 means duplicates."
+    },
+    {
+      "id": "AnointedAutomation.Foundations",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Theoretical foundations library: a versioned theory catalog (physics, math, statistics, ecology, economics, game theory, epistemology), assumptions with a grounding ledger that returns a three-valued verdict, and predictions with an expected observation and a refuting observation.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Foundations",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Foundations",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Foundations/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Foundations"
+      ],
+      "keyTypes": [
+        "Theory",
+        "TheoryCatalog",
+        "Assumption",
+        "GroundingLedger",
+        "Grounding",
+        "GroundingVerdict",
+        "Prediction",
+        "PredictionStatus",
+        "Evidence"
+      ],
+      "notes": "`Theory` carries an id, name, statement, domain, sources, boundary conditions, falsifier and evidence, plus the optional `Obligation` and `NotApplicableWhen` for testing methods; the constructor refuses missing text or sources. `TheoryCatalog` is curated and versioned, queryable by id (`TryFind`), domain (`FindByDomain`) and keyword (`FindByKeyword`). `Assumption` links one assumption to theory ids. `GroundingLedger.Ground` resolves the links against the catalog and checks the domain against the linked theories' domains; the verdict is `Grounded`, `Contradicted` or `Ungrounded`, with ordered derivation steps. `Prediction` records the expected and refuting observations before a test runs and `Check` returns `Predicted`, `Refuted` or `Unobserved`. `Evidence` levels: Proven, Empirical, Approximation, Folklore, DesignTool."
     }
   ],
   "support": {

@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 // Derived from Stride via the Anointed fork (https://github.com/AnointedAutomation/stride), MIT License, Copyright (c) .NET Foundation and Contributors, Stride contributors, Silicon Studio Corp.
 
 using System;
@@ -27,7 +28,12 @@ namespace AnointedAutomation.Algorithms.Angles
             "Convert degrees to radians: trigonometry, physics, graphics.",
             "degrees (double)",
             "double radians",
-            "degrees-to-radians 180 => 3.141592653589793")]
+            "degrees-to-radians 180 => 3.141592653589793",
+            "angle-conversion",
+            "https://en.wikipedia.org/wiki/Radian",
+            "Exact unit conversion; no angular tolerance or wrap is applied.",
+            Evidence.Proven,
+            "surveying instrument")]
         public static double DegreesToRadians(double degrees)
         {
             InputGuard.NotNaN(degrees, nameof(degrees));
@@ -46,7 +52,12 @@ namespace AnointedAutomation.Algorithms.Angles
             "Convert degrees to revolutions: turns of a wheel, a motor or a spinner.",
             "degrees (double)",
             "double revolutions",
-            "degrees-to-revolutions 180 => 0.5")]
+            "degrees-to-revolutions 180 => 0.5",
+            "angle-conversion",
+            "https://en.wikipedia.org/wiki/Revolution_(angle)",
+            "Exact unit conversion; no angular tolerance or wrap is applied.",
+            Evidence.Proven,
+            "wheel rotation")]
         public static double DegreesToRevolutions(double degrees)
         {
             InputGuard.NotNaN(degrees, nameof(degrees));
@@ -65,7 +76,12 @@ namespace AnointedAutomation.Algorithms.Angles
             "Convert gradians to degrees: surveying and land measurement.",
             "gradians (double)",
             "double degrees",
-            "gradians-to-degrees 200 => 180")]
+            "gradians-to-degrees 200 => 180",
+            "angle-conversion",
+            "https://en.wikipedia.org/wiki/Gradian",
+            "Exact unit conversion; no angular tolerance or wrap is applied.",
+            Evidence.Proven,
+            "surveying instrument")]
         public static double GradiansToDegrees(double gradians)
         {
             InputGuard.NotNaN(gradians, nameof(gradians));
@@ -84,7 +100,12 @@ namespace AnointedAutomation.Algorithms.Angles
             "Convert gradians to radians: surveying and land measurement.",
             "gradians (double)",
             "double radians",
-            "gradians-to-radians 200 => 3.141592653589793")]
+            "gradians-to-radians 200 => 3.141592653589793",
+            "angle-conversion",
+            "https://en.wikipedia.org/wiki/Gradian",
+            "Exact unit conversion; no angular tolerance or wrap is applied.",
+            Evidence.Proven,
+            "surveying instrument")]
         public static double GradiansToRadians(double gradians)
         {
             InputGuard.NotNaN(gradians, nameof(gradians));
@@ -103,7 +124,12 @@ namespace AnointedAutomation.Algorithms.Angles
             "Convert gradians to revolutions: turns of a wheel, a motor or a spinner.",
             "gradians (double)",
             "double revolutions",
-            "gradians-to-revolutions 200 => 0.5")]
+            "gradians-to-revolutions 200 => 0.5",
+            "angle-conversion",
+            "https://en.wikipedia.org/wiki/Gradian",
+            "Exact unit conversion; no angular tolerance or wrap is applied.",
+            Evidence.Proven,
+            "surveying instrument")]
         public static double GradiansToRevolutions(double gradians)
         {
             InputGuard.NotNaN(gradians, nameof(gradians));
@@ -122,7 +148,12 @@ namespace AnointedAutomation.Algorithms.Angles
             "Convert radians to degrees: trigonometry, physics, graphics.",
             "radians (double)",
             "double degrees",
-            "radians-to-degrees 3.141592653589793 => 180")]
+            "radians-to-degrees 3.141592653589793 => 180",
+            "angle-conversion",
+            "https://en.wikipedia.org/wiki/Radian",
+            "Exact unit conversion; no angular tolerance or wrap is applied.",
+            Evidence.Proven,
+            "physics simulation")]
         public static double RadiansToDegrees(double radians)
         {
             InputGuard.NotNaN(radians, nameof(radians));
@@ -141,7 +172,12 @@ namespace AnointedAutomation.Algorithms.Angles
             "Convert radians to gradians: surveying and land measurement.",
             "radians (double)",
             "double gradians",
-            "radians-to-gradians 3.141592653589793 => 200")]
+            "radians-to-gradians 3.141592653589793 => 200",
+            "angle-conversion",
+            "https://en.wikipedia.org/wiki/Radian",
+            "Exact unit conversion; no angular tolerance or wrap is applied.",
+            Evidence.Proven,
+            "surveying instrument")]
         public static double RadiansToGradians(double radians)
         {
             InputGuard.NotNaN(radians, nameof(radians));
@@ -160,7 +196,12 @@ namespace AnointedAutomation.Algorithms.Angles
             "Convert radians to revolutions: turns of a wheel, a motor or a spinner.",
             "radians (double)",
             "double revolutions",
-            "radians-to-revolutions 3.141592653589793 => 0.5")]
+            "radians-to-revolutions 3.141592653589793 => 0.5",
+            "angle-conversion",
+            "https://en.wikipedia.org/wiki/Radian",
+            "Exact unit conversion; no angular tolerance or wrap is applied.",
+            Evidence.Proven,
+            "motor rotation")]
         public static double RadiansToRevolutions(double radians)
         {
             InputGuard.NotNaN(radians, nameof(radians));
@@ -179,7 +220,12 @@ namespace AnointedAutomation.Algorithms.Angles
             "Convert revolutions to degrees: turns of a wheel, a motor or a spinner.",
             "revolutions (double)",
             "double degrees",
-            "revolutions-to-degrees 0.5 => 180")]
+            "revolutions-to-degrees 0.5 => 180",
+            "angle-conversion",
+            "https://en.wikipedia.org/wiki/Revolution_(angle)",
+            "Exact unit conversion; no angular tolerance or wrap is applied.",
+            Evidence.Proven,
+            "wheel rotation")]
         public static double RevolutionsToDegrees(double revolutions)
         {
             InputGuard.NotNaN(revolutions, nameof(revolutions));
@@ -198,7 +244,12 @@ namespace AnointedAutomation.Algorithms.Angles
             "Convert revolutions to gradians: surveying and land measurement.",
             "revolutions (double)",
             "double gradians",
-            "revolutions-to-gradians 0.5 => 200")]
+            "revolutions-to-gradians 0.5 => 200",
+            "angle-conversion",
+            "https://en.wikipedia.org/wiki/Revolution_(angle)",
+            "Exact unit conversion; no angular tolerance or wrap is applied.",
+            Evidence.Proven,
+            "surveying instrument")]
         public static double RevolutionsToGradians(double revolutions)
         {
             InputGuard.NotNaN(revolutions, nameof(revolutions));
@@ -217,7 +268,12 @@ namespace AnointedAutomation.Algorithms.Angles
             "Convert revolutions to radians: turns of a wheel, a motor or a spinner.",
             "revolutions (double)",
             "double radians",
-            "revolutions-to-radians 0.5 => 3.141592653589793")]
+            "revolutions-to-radians 0.5 => 3.141592653589793",
+            "angle-conversion",
+            "https://en.wikipedia.org/wiki/Revolution_(angle)",
+            "Exact unit conversion; no angular tolerance or wrap is applied.",
+            Evidence.Proven,
+            "motor rotation")]
         public static double RevolutionsToRadians(double revolutions)
         {
             InputGuard.NotNaN(revolutions, nameof(revolutions));
