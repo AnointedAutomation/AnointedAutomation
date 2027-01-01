@@ -1,0 +1,161 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+using Google.Apis.Sheets.v4;
+using Google.Apis.Sheets.v4.Data;
+using Google.Apis.Services;
+using AnointedAutomation.ETL;
+
+namespace AnointedAutomation.ETL
+{
+    /// <summary>Writes mapped rows to a Google Sheets spreadsheet.</summary>
+    public class SheetsTargetAdapter : ITargetAdapter
+    {
+        private readonly string? _range;
+        private readonly SheetsService _service;
+        private readonly string _spreadsheetId;
+
+        /// <summary>Gets the provider capabilities for Google Sheets.</summary>
+        public ProviderCapabilities Capabilities => new ProviderCapabilities(
+            canRead: false,
+            canUpsert: true,
+            canWrite: true,
+            canReadBack: true,
+            supportsTransactions: false);
+
+        /// <summary>Gets the provider name.</summary>
+        public string Name => "GoogleSheets";
+
+        /// <summary>Initializes a new instance of the <see cref="SheetsTargetAdapter"/> class.</summary>
+        /// <param name="spreadsheetId">The Google Sheets spreadsheet ID.</param>
+        /// <param name="range">The A1-notation range to write (e.g. "Sheet1!A1:Z100").</param>
+        /// <param name="service">The SheetsService instance.</param>
+        public SheetsTargetAdapter(string spreadsheetId, string? range, SheetsService service)
+        {
+            _service = service;
+            _spreadsheetId = spreadsheetId;
+            _range = range;
+        }
+
+        /// <summary>Discovers the schema from the Google Sheets spreadsheet.</summary>
+        public async Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
+        {
+            Spreadsheet spreadsheet = await _service.Spreadsheets.Get(_spreadsheetId).ExecuteAsync(cancellationToken);
+
+            Sheet sheet = spreadsheet.Sheets.First(s => s.Properties != null && !string.IsNullOrEmpty(s.Properties.Title) && string.Equals(s.Properties.Title, GetSheetName(_range), StringComparison.Ordinal));
+
+            string range = sheet.Properties.Title;
+            ValueRange values = await _service.Spreadsheets.Values.Get(_spreadsheetId, range).ExecuteAsync(cancellationToken);
+
+            if (values.Values == null || values.Values.Count == 0)
+            {
+                return new DataSchema("GoogleSheets", new List<FieldSchema>());
+            }
+
+            IList<object> headerRow = values.Values[0];
+            List<FieldSchema> fields = new List<FieldSchema>();
+            for (int i = 0; i < headerRow.Count; i++)
+            {
+                object? cell = headerRow[i];
+                if (cell == null)
+                {
+                    throw new InvalidOperationException("Google Sheets header value cannot be null; explicit handling required for missing values.");
+                }
+                string headerName = cell.ToString() ?? throw new InvalidOperationException("Google Sheets header value cannot be null; explicit handling required for missing values.");
+                fields.Add(new FieldSchema(headerName, FieldType.String, false, null));
+            }
+
+            return new DataSchema("GoogleSheets", fields);
+        }
+
+        private static string? GetSheetName(string? range)
+        {
+            if (string.IsNullOrEmpty(range)) return null;
+            int exclaimIdx = range.IndexOf('!');
+            if (exclaimIdx >= 0)
+            {
+                return range.Substring(0, exclaimIdx);
+            }
+            return null;
+        }
+
+/// <summary>Checks whether a target key exists (for idempotency/readback).</summary>
+         public async Task<JsonObject?> FindByKeyAsync(string targetKey, CancellationToken cancellationToken)
+         {
+             if (string.IsNullOrEmpty(_range))
+             {
+                 throw new InvalidOperationException("Google Sheets: range must be explicitly specified for key lookup.");
+             }
+
+             ValueRange values = await _service.Spreadsheets.Values.Get(_spreadsheetId, _range).ExecuteAsync(cancellationToken);
+
+             if (values.Values == null || values.Values.Count < 2)
+             {
+                 return null;
+             }
+
+             for (int row = 1; row < values.Values.Count; row++)
+             {
+                 object? keyCell = values.Values[row][0];
+                 if (keyCell is string key && string.Equals(key, targetKey, StringComparison.Ordinal))
+                 {
+                     JsonObject data = new JsonObject();
+                     for (int col = 0; col < values.Values[row].Count; col++)
+                     {
+                         object? cell = values.Values[row][col];
+                         if (cell == null)
+                         {
+                             throw new InvalidOperationException("Google Sheets cell value cannot be null; explicit handling required for missing values.");
+                         }
+                         data[col] = cell.ToString();
+                     }
+                     return data;
+                 }
+             }
+
+             return null;
+         }
+
+        /// <summary>Writes a row by target key using explicit mode.</summary>
+        public async Task<WriteReceipt> WriteAsync(string targetKey, JsonObject row, ApplyMode mode, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(_range))
+            {
+                throw new InvalidOperationException("Google Sheets: range must be explicitly specified for write.");
+            }
+
+            ValueRange existing = await _service.Spreadsheets.Values.Get(_spreadsheetId, _range).ExecuteAsync(cancellationToken);
+
+            int rowIndex = -1;
+            for (int i = 1; i < existing.Values.Count; i++)
+            {
+                object? keyCell = existing.Values[i][0];
+                if (keyCell is string key && string.Equals(key, targetKey, StringComparison.Ordinal))
+                {
+                    rowIndex = i;
+                    break;
+                }
+            }
+
+            List<string> cellValues = row.Select(kvp =>
+                kvp.Value == null
+                    ? throw new InvalidOperationException("Target row value cannot be null; explicit handling required for missing values.")
+                    : kvp.Value.ToString() ?? throw new InvalidOperationException("Target row value cannot be null; explicit handling required for missing values.")).ToList();
+
+            ValueRange valueRange = new ValueRange
+            {
+                Values = new List<IList<object>> { cellValues.Cast<object>().ToList() }
+            };
+
+            await _service.Spreadsheets.Values.Update(valueRange, _spreadsheetId, _range).ExecuteAsync(cancellationToken);
+
+            return new WriteReceipt(WriteStatus.Applied, $"Row {(rowIndex >= 0 ? "updated" : "added")} for key {targetKey}");
+        }
+    }
+}
