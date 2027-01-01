@@ -2036,7 +2036,7 @@
       "keyTypes": [
         "OncePerDatabase"
       ],
-      "notes": "Concurrent first callers share one run; a failed run is removed and logged at Warning with the exception, so the next call retries. Blank provider, scope or database name throws ArgumentException; RunAsync also takes a CancellationToken for a waiting caller and Run runs synchronously under the gate."
+      "notes": "Concurrent first callers share one run; a failed run is removed and logged at Warning with the exception, so the next call retries. Blank provider, scope or database name throws ArgumentException; RunAsync also takes a CancellationToken for a waiting caller and Run runs synchronously under the gate with a wait timeout that throws a logged TimeoutException."
     },
     {
       "id": "AnointedAutomation.Repository.Mongo",

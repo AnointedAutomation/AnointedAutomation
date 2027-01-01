@@ -1223,7 +1223,7 @@ Runs lazy database setup work once per provider, scope and database name, with s
 - Depends on: AnointedAutomation AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.Repository`
 - Key types: `OncePerDatabase`
-- Notes: Concurrent first callers share one run; a failed run is removed and logged at Warning with the exception, so the next call retries. The key includes the provider. Blank provider, scope or database name throws ArgumentException; RunAsync also takes a CancellationToken for a waiting caller and Run runs synchronously under the gate.
+- Notes: Concurrent first callers share one run; a failed run is removed and logged at Warning with the exception, so the next call retries. The key includes the provider. Blank provider, scope or database name throws ArgumentException; RunAsync also takes a CancellationToken for a waiting caller and Run runs synchronously under the gate with a wait timeout that throws a logged TimeoutException.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.OncePerDatabase (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.OncePerDatabase/README.md)
 
 ```bash

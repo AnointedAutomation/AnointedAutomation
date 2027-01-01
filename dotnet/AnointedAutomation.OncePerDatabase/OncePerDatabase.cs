@@ -4,6 +4,7 @@ using AnointedAutomation.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,6 +18,7 @@ namespace AnointedAutomation.Repository;
 public static class OncePerDatabase
 {
     private static readonly ConcurrentDictionary<string, Entry> Entries = new ConcurrentDictionary<string, Entry>(StringComparer.Ordinal);
+    private static readonly TimeSpan DefaultWaitTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>True when the provider, scope and database name already completed successfully.</summary>
     /// <param name="provider">The database provider (for example <c>mongo</c> or <c>relational</c>).</param>
@@ -39,15 +41,37 @@ public static class OncePerDatabase
 
     /// <summary>
     /// Runs <paramref name="work"/> directly under the single-flight gate unless this provider and scope already
+    /// completed (or is running) for this database name. Waits at most 30 seconds for an in-flight run.
+    /// </summary>
+    /// <param name="provider">The database provider (for example <c>mongo</c> or <c>relational</c>).</param>
+    /// <param name="scope">What the work is (a name unique to the setup step).</param>
+    /// <param name="databaseName">The database the work is for.</param>
+    /// <param name="work">The work; an exception removes the entry so the next call runs it again.</param>
+    /// <exception cref="TimeoutException">Another caller's run does not finish within 30 seconds.</exception>
+    public static void Run(string provider, string scope, string databaseName, Action work)
+    {
+        Run(provider, scope, databaseName, work, DefaultWaitTimeout);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> directly under the single-flight gate unless this provider and scope already
     /// completed (or is running) for this database name.
     /// </summary>
     /// <param name="provider">The database provider (for example <c>mongo</c> or <c>relational</c>).</param>
     /// <param name="scope">What the work is (a name unique to the setup step).</param>
     /// <param name="databaseName">The database the work is for.</param>
     /// <param name="work">The work; an exception removes the entry so the next call runs it again.</param>
-    public static void Run(string provider, string scope, string databaseName, Action work)
+    /// <param name="timeout">How long to wait for another caller's in-flight run; must be greater than zero.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is not greater than zero.</exception>
+    /// <exception cref="TimeoutException">Another caller's run does not finish within <paramref name="timeout"/>.</exception>
+    public static void Run(string provider, string scope, string databaseName, Action work, TimeSpan timeout)
     {
         ArgumentNullException.ThrowIfNull(work);
+        if (timeout <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(timeout), timeout, "Timeout must be greater than zero.");
+        }
+
         string key = Key(provider, scope, databaseName);
         Attempt? prepared = Prepare(key, out Entry entry, out bool owner);
         if (prepared == null)
@@ -57,7 +81,7 @@ public static class OncePerDatabase
 
         if (!owner)
         {
-            Wait(entry, prepared);
+            Wait(key, entry, prepared, provider, scope, databaseName, timeout);
             return;
         }
 
@@ -67,7 +91,8 @@ public static class OncePerDatabase
         }
         catch (Exception exception)
         {
-            Fail(key, entry, prepared, provider, scope, databaseName, exception);
+            LogMessage.Warning($"OncePerDatabase: setup '{scope}' for {provider} database '{databaseName}' failed and will run again on the next call", exception);
+            Fail(key, entry, prepared, exception);
             throw;
         }
 
@@ -106,14 +131,15 @@ public static class OncePerDatabase
         }
         catch (Exception exception)
         {
-            Fail(key, entry, prepared, provider, scope, databaseName, exception);
+            LogMessage.Warning($"OncePerDatabase: setup '{scope}' for {provider} database '{databaseName}' failed and will run again on the next call", exception);
+            Fail(key, entry, prepared, exception);
             throw;
         }
 
         Succeed(entry, prepared);
     }
 
-    private static void Fail(string key, Entry entry, Attempt attempt, string provider, string scope, string databaseName, Exception exception)
+    private static void Fail(string key, Entry entry, Attempt attempt, Exception exception)
     {
         lock (entry.Sync)
         {
@@ -122,7 +148,6 @@ public static class OncePerDatabase
 
         Entries.TryRemove(new KeyValuePair<string, Entry>(key, entry));
         attempt.Complete(exception);
-        LogMessage.Warning($"OncePerDatabase: setup '{scope}' for {provider} database '{databaseName}' failed and will run again on the next call", exception);
     }
 
     private static string Key(string provider, string scope, string databaseName)
@@ -169,17 +194,33 @@ public static class OncePerDatabase
         attempt.Complete(null);
     }
 
-    private static void Wait(Entry entry, Attempt attempt)
+    private static void Wait(string key, Entry entry, Attempt attempt, string provider, string scope, string databaseName, TimeSpan timeout)
     {
         Exception? failure;
+        bool timedOut = false;
         lock (entry.Sync)
         {
+            long started = Stopwatch.GetTimestamp();
             while (!attempt.IsComplete)
             {
-                Monitor.Wait(entry.Sync);
+                TimeSpan remaining = timeout - Stopwatch.GetElapsedTime(started);
+                if (remaining <= TimeSpan.Zero)
+                {
+                    timedOut = true;
+                    break;
+                }
+
+                Monitor.Wait(entry.Sync, remaining);
             }
 
             failure = attempt.Failure;
+        }
+
+        if (timedOut)
+        {
+            TimeoutException timeoutException = new TimeoutException($"OncePerDatabase: timed out after {timeout} waiting for setup '{scope}' for {provider} database '{databaseName}'.");
+            LogMessage.Warning(timeoutException.Message, timeoutException);
+            throw timeoutException;
         }
 
         if (failure != null)
