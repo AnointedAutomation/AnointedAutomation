@@ -1,0 +1,5 @@
+<Project>
+  <Target Name="AnointedFreestandingAudit" AfterTargets="Build" Condition="'$(FreestandingAudit)' == 'true' and '$(FreestandingElfPath)' != '' and '$(FreestandingBinPath)' != '' and '$(FreestandingMapPath)' != '' and '$(FreestandingAuditOutPath)' != ''">
+    <Exec Command="dotnet &quot;$(MSBuildThisFileDirectory)../tools/anointed-freestanding.dll&quot; audit --elf &quot;$(FreestandingElfPath)&quot; --bin &quot;$(FreestandingBinPath)&quot; --map &quot;$(FreestandingMapPath)&quot; --out &quot;$(FreestandingAuditOutPath)&quot;" />
+  </Target>
+</Project>
