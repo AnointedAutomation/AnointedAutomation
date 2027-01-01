@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-Reusable algorithms with no dependencies for the AnointedAutomation suite. Today it ships a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction, for developers who need QR codes without pulling in a native or third party imaging library. It also carries a self-describing catalog of algorithms: circle arithmetic, scalar math ported from the Stride game engine, and image difference hashing.
+Reusable algorithms with no dependencies for the AnointedAutomation suite. Today it ships a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction, for developers who need QR codes without pulling in a native or third party imaging library. It also carries a self-describing catalog of algorithms: circle arithmetic, scalar math ported from the Stride game engine, image difference hashing, and profit margin and target pricing.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Algorithms.svg)](https://www.nuget.org/packages/AnointedAutomation.Algorithms) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.Algorithms.svg)](https://www.nuget.org/packages/AnointedAutomation.Algorithms)
 
@@ -61,6 +61,7 @@ The scalar algorithms come from the Stride game engine, in five pattern-named ar
 - Angles: `degrees-to-radians` and the degree, radian, gradian and revolution conversions.
 - Color: `srgb-to-linear`, `linear-to-srgb`.
 - Hashing: `stable-bucket` puts a salt and key in the same bucket every run for percentage rollouts, A/B splits and sharding; `difference-hash-64` computes a 64-bit fingerprint of an 8 by 9 grayscale image so near-identical images differ in few bits.
+- Finance: `margin`, `price-for-margin` for profit share and target pricing.
 
 ```csharp
 using AnointedAutomation.Algorithms.Interpolation;
@@ -135,7 +136,7 @@ Run `dotnet run calc.cs`. The first run builds; cached runs take about 0.3 s.
 
 ## API overview
 
-Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Calendar` and `AnointedAutomation.Algorithms`.
+Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Finance`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Calendar` and `AnointedAutomation.Algorithms`.
 
 | Type | Kind | Purpose |
 |---|---|---|
@@ -148,6 +149,7 @@ Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorith
 | `BinaryMath` | static class | `NextPowerOfTwo`, `PreviousPowerOfTwo`, `AlignUp`, `AlignDown` and `IsAligned` round whole numbers to powers of two and to alignments. |
 | `AngleConversion` | static class | The eleven conversions between degrees, radians, gradians and revolutions. |
 | `SrgbColor` | static class | `SRgbToLinear(value)` and `LinearToSRgb(value)` convert one color channel between the screen and linear light. |
+| `MarginMath` | static class | `Margin(price, cost)` returns profit as a share of price, and `PriceForMargin(cost, margin)` returns the price that yields a target margin over cost, with no rounding. |
 | `TopologicalSort` | static class | `TryStableOrder(nodeCount, edgeFrom, edgeTo, out order, out cycle)` orders nodes with prerequisites first and returns a cycle when ordering fails. |
 | `BusinessDays` | static class | `Between(start, end, holidays)` counts the working days in (start, end], negated when end is below start, and `Add(start, businessDays, holidays)` steps forward to the n-th working day after start; holidays remove working days. |
 | `DifferenceHash` | static class | `DifferenceHash64(grayscale9x8)` fingerprints an 8 by 9 grayscale image as 64 bits from left-to-right pixel comparisons. |
