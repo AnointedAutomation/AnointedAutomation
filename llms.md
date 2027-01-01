@@ -1471,6 +1471,31 @@ TransitionResult<string, string> result = door.Fire("Closed", "Open");
 // result.Outcome is Accepted; result.ResultingState is "Open"
 ```
 
+### AnointedAutomation.Filtering 1.0.0
+
+Typed filter trees for .NET: register fields, validate a filter tree, and compile it to an expression and predicate over registered fields. BCL only.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Filtering`
+- Key types: `FieldRegistry<T>`, `RegisteredField`, `FilterNode`, `FilterGroup`, `FilterCondition`, `LogicalOperator`, `FilterOperator`, `FilterError`, `FilterErrorKind`, `FilterValidationException`, `FilterCompiler<T>`, `CompiledFilter<T>`
+- Notes: `FieldRegistry<T>.Register(name, selector)` registers an ordinal, case-sensitive field name for a supported scalar type (string, int, long, decimal, double, bool, DateTime, DateTimeOffset, Guid, enum, or a nullable of those) and rejects duplicates. `FilterCompiler<T>.Validate` returns every error (unknown field, unsupported operator, conversion failure, wrong value count, empty group, too deep over 32 levels) with a path; `Compile` throws `FilterValidationException` on invalid input and otherwise returns a `CompiledFilter<T>` with both the expression tree and compiled predicate. Values are invariant-culture strings; string comparisons honor `IgnoreCase` as ordinal/ordinal-ignore-case.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Filtering (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Filtering/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Filtering
+```
+
+```csharp
+using AnointedAutomation.Filtering;
+
+FieldRegistry<Person> registry = new FieldRegistry<Person>();
+registry.Register("Name", x => x.Name);
+FilterCompiler<Person> compiler = new FilterCompiler<Person>(registry);
+FilterCondition condition = new FilterCondition("Name", FilterOperator.Equal, new[] { "Alice" }, false);
+CompiledFilter<Person> filter = compiler.Compile(condition);
+bool match = filter.Predicate(new Person { Name = "Alice" });
+```
+
 ### AnointedAutomation.Forms 1.0.1
 
 Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.

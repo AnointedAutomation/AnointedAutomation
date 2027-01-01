@@ -742,6 +742,12 @@ Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 180
 - Tests: `AnointedAutomation.Algorithms.Tests`.
 - README.md: usage and reference.
 
+### 27a. AnointedAutomation.Filtering v1.0.0 (`dotnet/AnointedAutomation.Filtering/`)
+Typed filter trees for .NET: register fields, validate a filter tree, and compile it to a predicate over registered fields. BCL only.
+
+- Tests: `AnointedAutomation.Filtering.Tests`.
+- README.md: usage and reference.
+
 ### 28. AnointedAutomation.Algorithms.Cli v1.0.0 (`dotnet/AnointedAutomation.Algorithms.Cli/`)
 anointed-algo: a command-line calculator that runs any AnointedAutomation.Algorithms algorithm and prints JSON.
 
