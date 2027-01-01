@@ -31,7 +31,17 @@ namespace AnointedAutomation.Algorithms.Graphs
             "reachable-states 4 [0] [1] [1] [2] => [0,1,2]")]
         public static int[] ReachableStates(int stateCount, int[] transitionFrom, int[] transitionTo, int start)
         {
-            ValidateInput(stateCount, transitionFrom, transitionTo);
+            GraphNaming naming = new GraphNaming
+            {
+                CountName = nameof(stateCount),
+                CountDisplay = "state count",
+                FromName = nameof(transitionFrom),
+                ToName = nameof(transitionTo),
+                ArrayPhrase = "transition",
+                MinimumPhrase = "at least 1",
+            };
+
+            GraphInput.Validate(stateCount, transitionFrom, transitionTo, naming, 1);
 
             if (start < 0 || start >= stateCount)
             {
@@ -41,7 +51,7 @@ namespace AnointedAutomation.Algorithms.Graphs
                     + ", but it is " + start + ".");
             }
 
-            List<int>[] adjacency = BuildAdjacencyList(stateCount, transitionFrom, transitionTo);
+            List<int>[] adjacency = GraphInput.BuildAdjacency(stateCount, transitionFrom, transitionTo, naming, out _);
 
             bool[] visited = new bool[stateCount];
             Queue<int> queue = new Queue<int>();
@@ -67,76 +77,5 @@ namespace AnointedAutomation.Algorithms.Graphs
                 .ToArray();
         }
 
-        /// <summary>
-        /// Builds an adjacency list from the transition edges.
-        /// </summary>
-        private static List<int>[] BuildAdjacencyList(int stateCount, int[] transitionFrom, int[] transitionTo)
-        {
-            List<int>[] adjacency = new List<int>[stateCount];
-            for (int i = 0; i < stateCount; i++)
-            {
-                adjacency[i] = new List<int>();
-            }
-
-            for (int i = 0; i < transitionFrom.Length; i++)
-            {
-                adjacency[transitionFrom[i]].Add(transitionTo[i]);
-            }
-
-            return adjacency;
-        }
-
-        /// <summary>
-        /// Validates the input parameters for <see cref="ReachableStates"/>.
-        /// </summary>
-        private static void ValidateInput(int stateCount, int[] transitionFrom, int[] transitionTo)
-        {
-            if (stateCount < 1)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(stateCount),
-                    "The state count must be at least 1, but it is " + stateCount + ".");
-            }
-
-            if (transitionFrom == null)
-            {
-                throw new ArgumentNullException(nameof(transitionFrom));
-            }
-
-            if (transitionTo == null)
-            {
-                throw new ArgumentNullException(nameof(transitionTo));
-            }
-
-            if (transitionFrom.Length != transitionTo.Length)
-            {
-                throw new ArgumentException(
-                    "The transition arrays must be the same length, but transitionFrom has " + transitionFrom.Length
-                    + " values and transitionTo has " + transitionTo.Length + " values.",
-                    nameof(transitionTo));
-            }
-
-            for (int i = 0; i < transitionFrom.Length; i++)
-            {
-                int from = transitionFrom[i];
-                int to = transitionTo[i];
-
-                if (from < 0 || from >= stateCount)
-                {
-                    throw new ArgumentOutOfRangeException(
-                        nameof(transitionFrom),
-                        "The from node at edge " + i + " must be between 0 and " + (stateCount - 1)
-                        + ", but it is " + from + ".");
-                }
-
-                if (to < 0 || to >= stateCount)
-                {
-                    throw new ArgumentOutOfRangeException(
-                        nameof(transitionTo),
-                        "The to node at edge " + i + " must be between 0 and " + (stateCount - 1)
-                        + ", but it is " + to + ".");
-                }
-            }
-        }
     }
 }
