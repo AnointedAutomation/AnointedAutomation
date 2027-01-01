@@ -91,7 +91,7 @@ namespace AnointedAutomation.Algorithms.Tests
         [Fact]
         public void Catalog_All_IsSortedByNameAndHoldsTheCircleAlgorithms()
         {
-            Assert.Equal(36, AlgorithmCatalog.All.Count);
+            Assert.Equal(38, AlgorithmCatalog.All.Count);
             for (int i = 1; i < AlgorithmCatalog.All.Count; i++)
             {
                 Assert.True(
@@ -118,6 +118,16 @@ namespace AnointedAutomation.Algorithms.Tests
             Assert.True(AlgorithmCatalog.TryFind("business-days-add", out addBusinessDays));
             Assert.NotNull(addBusinessDays);
             Assert.Equal("business-days-add 2026-12-17 1 => 2026-12-18", addBusinessDays.Example);
+
+            AlgorithmInfo? margin;
+            Assert.True(AlgorithmCatalog.TryFind("margin", out margin));
+            Assert.NotNull(margin);
+            Assert.Equal("margin 40 28 => 0.30", margin.Example);
+
+            AlgorithmInfo? priceForMargin;
+            Assert.True(AlgorithmCatalog.TryFind("price-for-margin", out priceForMargin));
+            Assert.NotNull(priceForMargin);
+            Assert.Equal("price-for-margin 28 0.30 => 40", priceForMargin.Example);
         }
 
         /// <summary>
