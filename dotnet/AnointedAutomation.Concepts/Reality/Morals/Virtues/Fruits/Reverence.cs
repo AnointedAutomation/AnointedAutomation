@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Reverence : Gentleness
     {
+        /// <summary>
+        /// Initializes the Reverence virtue.
+        /// </summary>
+        public Reverence() : base(VirtueId.Reverence)
+        {
+        }
     }
 }

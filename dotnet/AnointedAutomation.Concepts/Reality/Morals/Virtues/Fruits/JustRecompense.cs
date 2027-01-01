@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class JustRecompense : Goodness
     {
+        /// <summary>
+        /// Initializes the JustRecompense virtue.
+        /// </summary>
+        public JustRecompense() : base(VirtueId.JustRecompense)
+        {
+        }
     }
 }

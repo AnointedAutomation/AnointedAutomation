@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Compassion : Kindness
     {
+        /// <summary>
+        /// Initializes the Compassion virtue.
+        /// </summary>
+        public Compassion() : base(VirtueId.Compassion)
+        {
+        }
     }
 }

@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Integrity : Goodness
     {
+        /// <summary>
+        /// Initializes the Integrity virtue.
+        /// </summary>
+        public Integrity() : base(VirtueId.Integrity)
+        {
+        }
     }
 }

@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Thankfulness : Joy
     {
+        /// <summary>
+        /// Initializes the Thankfulness virtue.
+        /// </summary>
+        public Thankfulness() : base(VirtueId.Thankfulness)
+        {
+        }
     }
 }

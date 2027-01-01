@@ -11,7 +11,8 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Initializes the self-control fruit from its catalog entry.
         /// </summary>
-        protected SelfControl() : base(VirtueId.SelfControl)
+        /// <param name="virtue">The concrete virtue catalogued under this fruit.</param>
+        protected SelfControl(VirtueId virtue) : base(virtue)
         {
         }
 

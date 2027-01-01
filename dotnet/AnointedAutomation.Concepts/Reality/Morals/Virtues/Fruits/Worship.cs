@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Worship : Joy
     {
+        /// <summary>
+        /// Initializes the Worship virtue.
+        /// </summary>
+        public Worship() : base(VirtueId.Worship)
+        {
+        }
     }
 }

@@ -11,7 +11,8 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Initializes the gentleness fruit from its catalog entry.
         /// </summary>
-        protected Gentleness() : base(VirtueId.Gentleness)
+        /// <param name="virtue">The concrete virtue catalogued under this fruit.</param>
+        protected Gentleness(VirtueId virtue) : base(virtue)
         {
         }
 

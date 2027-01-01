@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class CourageousFaith : Fidelity
     {
+        /// <summary>
+        /// Initializes the CourageousFaith virtue.
+        /// </summary>
+        public CourageousFaith() : base(VirtueId.CourageousFaith)
+        {
+        }
     }
 }

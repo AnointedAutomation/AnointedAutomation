@@ -11,7 +11,8 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Initializes the patience fruit from its catalog entry.
         /// </summary>
-        protected Patience() : base(VirtueId.Patience)
+        /// <param name="virtue">The concrete virtue catalogued under this fruit.</param>
+        protected Patience(VirtueId virtue) : base(virtue)
         {
         }
 

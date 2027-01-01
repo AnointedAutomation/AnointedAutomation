@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Purity : SelfControl
     {
+        /// <summary>
+        /// Initializes the Purity virtue.
+        /// </summary>
+        public Purity() : base(VirtueId.Purity)
+        {
+        }
     }
 }

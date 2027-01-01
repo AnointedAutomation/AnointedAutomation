@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Endurance : Patience
     {
+        /// <summary>
+        /// Initializes the Endurance virtue.
+        /// </summary>
+        public Endurance() : base(VirtueId.Endurance)
+        {
+        }
     }
 }

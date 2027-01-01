@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Diligence : Fidelity
     {
+        /// <summary>
+        /// Initializes the Diligence virtue.
+        /// </summary>
+        public Diligence() : base(VirtueId.Diligence)
+        {
+        }
     }
 }

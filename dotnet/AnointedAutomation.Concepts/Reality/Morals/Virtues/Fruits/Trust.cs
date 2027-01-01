@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Trust : Fidelity
     {
+        /// <summary>
+        /// Initializes the Trust virtue.
+        /// </summary>
+        public Trust() : base(VirtueId.Trust)
+        {
+        }
     }
 }

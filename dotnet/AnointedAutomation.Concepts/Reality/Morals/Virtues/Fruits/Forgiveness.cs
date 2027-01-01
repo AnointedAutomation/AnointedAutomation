@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Forgiveness : Kindness
     {
+        /// <summary>
+        /// Initializes the Forgiveness virtue.
+        /// </summary>
+        public Forgiveness() : base(VirtueId.Forgiveness)
+        {
+        }
     }
 }

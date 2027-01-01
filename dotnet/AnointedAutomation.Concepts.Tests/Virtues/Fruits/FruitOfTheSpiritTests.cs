@@ -42,8 +42,8 @@ namespace AnointedAutomation.Concepts.Tests.Virtues.Fruits
 
             foreach (FruitOfTheSpirit leaf in leaves)
             {
-                CataloguedVirtue concept = VirtueCatalog.Concept(leaf.Fruit);
-                Assert.Equal(leaf.Fruit.ToString(), leaf.GetType().Name);
+                VirtueId id = (VirtueId)Enum.Parse(typeof(VirtueId), leaf.GetType().Name);
+                CataloguedVirtue concept = VirtueCatalog.Concept(id);
                 Assert.Equal(concept.Name, leaf.Name);
                 Assert.Equal(concept.Restoration, leaf.Restoration);
                 Assert.Equal(concept.Scripture, leaf.Scripture);

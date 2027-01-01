@@ -11,7 +11,8 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Initializes the goodness fruit from its catalog entry.
         /// </summary>
-        protected Goodness() : base(VirtueId.Goodness)
+        /// <param name="virtue">The concrete virtue catalogued under this fruit.</param>
+        protected Goodness(VirtueId virtue) : base(virtue)
         {
         }
 

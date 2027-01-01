@@ -11,7 +11,8 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Initializes the peace fruit from its catalog entry.
         /// </summary>
-        protected Peace() : base(VirtueId.Peace)
+        /// <param name="virtue">The concrete virtue catalogued under this fruit.</param>
+        protected Peace(VirtueId virtue) : base(virtue)
         {
         }
 

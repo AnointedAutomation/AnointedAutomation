@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Peacemaking : Peace
     {
+        /// <summary>
+        /// Initializes the Peacemaking virtue.
+        /// </summary>
+        public Peacemaking() : base(VirtueId.Peacemaking)
+        {
+        }
     }
 }

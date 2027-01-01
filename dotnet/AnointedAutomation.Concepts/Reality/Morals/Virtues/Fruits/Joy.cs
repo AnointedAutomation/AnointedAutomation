@@ -11,7 +11,8 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Initializes the joy fruit from its catalog entry.
         /// </summary>
-        protected Joy() : base(VirtueId.Joy)
+        /// <param name="virtue">The concrete virtue catalogued under this fruit.</param>
+        protected Joy(VirtueId virtue) : base(virtue)
         {
         }
 

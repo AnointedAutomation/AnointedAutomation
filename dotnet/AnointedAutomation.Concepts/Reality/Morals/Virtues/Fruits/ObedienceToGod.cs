@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class ObedienceToGod : Fidelity
     {
+        /// <summary>
+        /// Initializes the ObedienceToGod virtue.
+        /// </summary>
+        public ObedienceToGod() : base(VirtueId.ObedienceToGod)
+        {
+        }
     }
 }

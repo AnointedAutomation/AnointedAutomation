@@ -12,7 +12,8 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Initializes the fidelity fruit from its catalog entry.
         /// </summary>
-        protected Fidelity() : base(VirtueId.Fidelity)
+        /// <param name="virtue">The concrete virtue catalogued under this fruit.</param>
+        protected Fidelity(VirtueId virtue) : base(virtue)
         {
         }
 

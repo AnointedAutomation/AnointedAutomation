@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Contentment : Peace
     {
+        /// <summary>
+        /// Initializes the Contentment virtue.
+        /// </summary>
+        public Contentment() : base(VirtueId.Contentment)
+        {
+        }
     }
 }

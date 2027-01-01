@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Hospitality : Kindness
     {
+        /// <summary>
+        /// Initializes the Hospitality virtue.
+        /// </summary>
+        public Hospitality() : base(VirtueId.Hospitality)
+        {
+        }
     }
 }

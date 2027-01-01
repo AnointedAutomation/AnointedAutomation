@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Generosity : Kindness
     {
+        /// <summary>
+        /// Initializes the Generosity virtue.
+        /// </summary>
+        public Generosity() : base(VirtueId.Generosity)
+        {
+        }
     }
 }

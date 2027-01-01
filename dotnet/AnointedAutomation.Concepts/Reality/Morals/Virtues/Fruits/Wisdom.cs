@@ -7,5 +7,11 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class Wisdom : SelfControl
     {
+        /// <summary>
+        /// Initializes the Wisdom virtue.
+        /// </summary>
+        public Wisdom() : base(VirtueId.Wisdom)
+        {
+        }
     }
 }

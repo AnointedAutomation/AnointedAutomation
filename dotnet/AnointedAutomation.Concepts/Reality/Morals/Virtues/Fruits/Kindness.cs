@@ -11,7 +11,8 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Initializes the kindness fruit from its catalog entry.
         /// </summary>
-        protected Kindness() : base(VirtueId.Kindness)
+        /// <param name="virtue">The concrete virtue catalogued under this fruit.</param>
+        protected Kindness(VirtueId virtue) : base(virtue)
         {
         }
 
