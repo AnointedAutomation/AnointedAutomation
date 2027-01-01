@@ -15,6 +15,6 @@ internal static class Program
         }
 
         MSBuildLocator.RegisterDefaults();
-        return Scanner.Run(Path.GetFullPath(args[0]), args[1]);
+        return Scanner.Run(Path.GetFullPath(args[0]), args[1], Console.Out, Console.Error);
     }
 }

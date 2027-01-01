@@ -10,7 +10,7 @@
     <Title>AnointedAutomation.ETL</Title>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
-    <Description>Provider-neutral, resumable extract/transform/load engine: declarative plans, schema profiling and capability adapters, versioned plan validation, deterministic mapping and dependency order, dry-run, checkpointed idempotent apply, verify, machine-readable run summaries, and versioned typed transformation recipes with bounded lookup joins.</Description>
+    <Description>Provider-neutral, resumable extract/transform/load engine: declarative plans, schema profiling and capability adapters, versioned plan validation, deterministic mapping and dependency order, dry-run, checkpointed idempotent apply, verify, machine-readable run summaries, and versioned typed transformation recipes with bounded lookup joins. File-based export source readers (ExportCsvReader) read versioned column maps for processor payout, bank statement, ledger invoice and marketplace settlement exports and map rows to neutral records (ExportRecordKind: Payment, Fee, Refund, Payout, Deposit, Invoice) with exact decimal amounts, currency, explicit time zone dates and provider ids; sensitive columns are dropped at parse time and reported, and missing or unknown columns fail closed with the column named.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
     <Version>1.1.2</Version>
     <PackageTags>etl;migration;data-migration;extract;transform;load;idempotent;resume</PackageTags>
@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AnointedAutomation.ETL.Tests" />
+    <None Include="ExportColumnMaps\*.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="ExportColumnMaps" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
+using System.IO;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
@@ -39,7 +41,7 @@ public sealed class DeclarationTests
                 }
             }
             """;
-        Scanner scanner = new Scanner();
+        Scanner scanner = new Scanner(Console.Out, Console.Error);
         string copy = body.Replace("total = 0", "total = 7").Replace("return total", "return total * 2").Replace("total", "result");
         scanner.AddSource("A", "A.cs", body, CSharpParseOptions.Default);
         scanner.AddSource("B", "B.cs", copy, CSharpParseOptions.Default);
@@ -77,7 +79,7 @@ public sealed class DeclarationTests
     public void SmallMethodsInOneFileFail()
     {
         const string method = "int Sum(int x) { int total = x + 1; total += x * 2; total -= x / 3; total *= x + 4; total += x * 5; return total + x; }";
-        Scanner scanner = new Scanner();
+        Scanner scanner = new Scanner(Console.Out, Console.Error);
         string copy = method.Replace("Sum", "Calculate").Replace("total", "result");
         scanner.AddSource("A", "A.cs", "class A {" + method + copy + "}", CSharpParseOptions.Default);
         Assert.Equal(1, scanner.Check());
@@ -88,7 +90,7 @@ public sealed class DeclarationTests
     [InlineData("struct Name { public int X { get; set; } public int Y { get; set; } }")]
     public void TypesWithMatchingPropertiesFail(string declaration)
     {
-        Scanner scanner = new Scanner();
+        Scanner scanner = new Scanner(Console.Out, Console.Error);
         scanner.AddSource("A", "A.cs", "namespace A; " + declaration, CSharpParseOptions.Default);
         scanner.AddSource("B", "B.cs", "namespace B; " + declaration.Replace("Name", "Copy"), CSharpParseOptions.Default);
         Assert.Equal(1, scanner.Check());
@@ -96,7 +98,7 @@ public sealed class DeclarationTests
 
     private static int Compare(string project, string file, string code)
     {
-        Scanner scanner = new Scanner();
+        Scanner scanner = new Scanner(Console.Out, Console.Error);
         scanner.AddSource("A", "A.cs", Source, CSharpParseOptions.Default);
         scanner.AddSource(project, file, code, CSharpParseOptions.Default);
         return scanner.Check();

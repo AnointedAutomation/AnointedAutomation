@@ -1,0 +1,12 @@
+{
+  "name": "marketplace-settlements",
+  "version": "1",
+  "source": "MarketplaceSettlements",
+  "columns": [
+    { "name": "MarketplaceId", "record": "Payout", "property": "ProviderId", "required": true },
+    { "name": "SettlementId", "record": "Payout", "property": "RecordId", "required": true },
+    { "name": "Currency", "record": "Payout", "property": "Currency", "required": true },
+    { "name": "SettlementAmount", "record": "Payout", "property": "Amount", "required": true },
+    { "name": "SettlementDate", "record": "Payout", "property": "Date", "required": true, "timeZone": "UTC" }
+  ]
+}

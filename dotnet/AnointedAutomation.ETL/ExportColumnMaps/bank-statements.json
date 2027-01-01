@@ -1,0 +1,13 @@
+{
+  "name": "bank-statements",
+  "version": "1",
+  "source": "BankStatement",
+  "columns": [
+    { "name": "Date", "record": "Deposit", "property": "Date", "required": true, "timeZone": "America/New_York" },
+    { "name": "AccountId", "record": "Deposit", "property": "ProviderId", "required": true },
+    { "name": "Currency", "record": "Deposit", "property": "Currency", "required": true },
+    { "name": "Amount", "record": "Deposit", "property": "Amount", "required": true },
+    { "name": "Description", "record": null, "property": null },
+    { "name": "AccountNumber", "record": null, "property": null, "sensitive": true }
+  ]
+}
