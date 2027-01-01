@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using Xunit;
@@ -35,6 +36,21 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             {
                 Thread.CurrentThread.CurrentCulture = original;
             }
+        }
+
+        /// <summary>
+        /// Proves that a bracketed list of doubles is read with a dot as the decimal point and the commas split the
+        /// elements, so an algorithm taking <c>IReadOnlyList&lt;double&gt;</c> is callable from the command line.
+        /// </summary>
+        [Fact]
+        public void ArgumentConverter_ReadsDoubleList_InvariantCulture()
+        {
+            object read = ArgumentConverter.Convert("[1,2.5,-3]", typeof(IReadOnlyList<double>), "values");
+            IReadOnlyList<double> values = Assert.IsAssignableFrom<IReadOnlyList<double>>(read);
+            Assert.Equal(3, values.Count);
+            Assert.Equal(1.0, values[0]);
+            Assert.Equal(2.5, values[1]);
+            Assert.Equal(-3.0, values[2]);
         }
     }
 }

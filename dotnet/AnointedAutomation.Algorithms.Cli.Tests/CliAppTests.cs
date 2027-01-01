@@ -15,6 +15,26 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
     {
 
         /// <summary>
+        /// Proves that <c>describe median-absolute-deviation</c> names the single input as a <c>double[]</c>,
+        /// so the card for a list-valued algorithm reads its parameter instead of failing the command-line type check.
+        /// </summary>
+        [Fact]
+        public void Describe_MedianAbsoluteDeviation_PrintsDoubleList()
+        {
+            CliResult result = Run("describe", "median-absolute-deviation");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(string.Empty, result.Error);
+            using JsonDocument card = JsonDocument.Parse(result.Output);
+            JsonElement root = card.RootElement;
+            Assert.Equal("median-absolute-deviation", root.GetProperty("name").GetString());
+            JsonElement parameters = root.GetProperty("parameters");
+            Assert.Equal(1, parameters.GetArrayLength());
+            Assert.Equal("values", parameters[0].GetProperty("name").GetString());
+            Assert.Equal("double[]", parameters[0].GetProperty("type").GetString());
+        }
+
+        /// <summary>
         /// Proves that <c>describe myers-diff</c> closes the generic algorithm over string and names all four input
         /// parameters, so the catalog entry does not crash the tool and a caller sees the list and comparer types.
         /// </summary>
@@ -123,7 +143,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             string[] lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            Assert.Equal(32, lines.Length);
+            Assert.Equal(34, lines.Length);
             Assert.StartsWith("align-down\t", lines[0], StringComparison.Ordinal);
             for (int i = 0; i < lines.Length; i++)
             {
@@ -133,6 +153,8 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Contains(
                 "wrap-add\tAnything that wraps around: clocks, compass headings, weekdays, months, ring buffers, rotating schedules.",
                 lines);
+            Assert.Contains("median-absolute-deviation\t", result.Output);
+            Assert.Contains("robust-outlier-indices\t", result.Output);
         }
 
         /// <summary>
@@ -213,6 +235,25 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Equal(2, result.ExitCode);
             Assert.Equal(string.Empty, result.Output);
             Assert.Equal("argument 'step' must be long: got 'three'\n", result.Error);
+        }
+
+        /// <summary>
+        /// Proves that <c>robust-outlier-indices</c> runs through the tool: the double list crosses from a bracketed
+        /// argument and the outlier indices come back as JSON, so the new algorithm is callable from the command line.
+        /// </summary>
+        [Fact]
+        public void Run_RobustOutlierIndices_ReadsDoubleList()
+        {
+            CliResult result = Run("robust-outlier-indices", "[1,2,3,4,100]", "3");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(string.Empty, result.Error);
+            using JsonDocument payload = JsonDocument.Parse(result.Output);
+            JsonElement root = payload.RootElement;
+            Assert.Equal("robust-outlier-indices", root.GetProperty("algorithm").GetString());
+            JsonElement outliers = root.GetProperty("result");
+            Assert.Equal(1, outliers.GetArrayLength());
+            Assert.Equal(4, outliers[0].GetInt32());
         }
 
         /// <summary>
