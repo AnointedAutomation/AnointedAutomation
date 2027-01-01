@@ -61,6 +61,7 @@ The scalar algorithms come from the Stride game engine, in five pattern-named ar
 - Angles: `degrees-to-radians` and the degree, radian, gradian and revolution conversions.
 - Color: `srgb-to-linear`, `linear-to-srgb`.
 - Hashing: `stable-bucket` puts a salt and key in the same bucket every run for percentage rollouts, A/B splits and sharding; `difference-hash-64` computes a 64-bit fingerprint of an 8 by 9 grayscale image so near-identical images differ in few bits.
+- Statistics: `median-absolute-deviation` and `robust-outlier-indices` find values far from the rest without letting the outliers skew the measure.
 
 ```csharp
 using AnointedAutomation.Algorithms.Interpolation;
@@ -69,6 +70,8 @@ using AnointedAutomation.Algorithms.Ranges;
 double half = InterpolationMath.Lerp(0, 10, 0.25); // a quarter of the way: 2.5
 double price = RangeMath.Snap(1.23, 0.05);         // rounded to five cents: 1.25
 ```
+
+Robust statistics take a `double[]` and leave the 1.4826 scaling to the caller: the MAD is the raw median absolute deviation, and a value is an outlier when its deviation from the median exceeds `k` times the MAD (or is nonzero when the MAD is zero).
 
 ### Find, then refute
 
