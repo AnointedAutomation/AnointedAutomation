@@ -401,6 +401,32 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
+        /// Proves switch sections with different pattern types do not report even when their bodies match.
+        /// </summary>
+        [Fact]
+        public async Task SwitchSectionsDifferentPatternTypes_NoReport()
+        {
+            string source = @"class C
+{
+    void x() { }
+    void M(object value)
+    {
+        switch (value)
+        {
+            case int:
+                x();
+                break;
+            case long:
+                x();
+                break;
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source);
+        }
+
+        /// <summary>
         /// Proves two switch sections with differently named local variables report the second section.
         /// </summary>
         [Fact]
@@ -469,6 +495,27 @@ namespace AnointedAutomation.Analyzers.Tests
                 1 => ""a"",
                 {|AA0024:2|} => ""a"",
             };
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IdenticalBranchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves switch expression arms with different pattern types do not report even when their expressions match.
+        /// </summary>
+        [Fact]
+        public async Task SwitchExpressionArmsDifferentPatternTypes_NoReport()
+        {
+            string source = @"class C
+{
+    string M(object value)
+    {
+        return value switch
+        {
+            int => ""a"",
+            long => ""a"",
+        };
     }
 }";
 

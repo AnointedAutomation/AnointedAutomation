@@ -33,7 +33,7 @@ namespace AnointedAutomation.Analyzers
             category: DiagnosticIds.Category,
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true,
-            description: "In an if/else if/else chain, a switch statement, a switch expression or a conditional expression, two branches are identical when their statements or expressions are equivalent after consistent alpha-renaming of local variables, parameters, lambda parameters and pattern variables (trivia ignored). Member, type and method names stay; literals are compared by default, and aa0024.ignore_literals normalizes literals of one type to one placeholder. The message adds ' (same logic, different variable names)' when renaming was needed. For switch sections, the trailing break; is excluded and at least one other statement must remain. Switch expression discard arms (_) never match. Every later branch is reported on its first token (the else keyword, the case label, the arm or the ?): merge the conditions. A chain whose every branch is a single throw or return of a literal is still reported. Generated code is skipped.",
+            description: "In an if/else if/else chain, a switch statement, a switch expression or a conditional expression, two branches are identical when their statements or expressions are equivalent after consistent alpha-renaming of local variables, parameters, lambda parameters and pattern variables (trivia ignored). Member, type and method names stay; literals are compared by default, and aa0024.ignore_literals normalizes literals of one type to one placeholder. The message adds ' (same logic, different variable names)' when renaming was needed. For switch sections, the trailing break; is excluded and at least one other statement must remain. The case labels (patterns and guards) are part of the comparison, so different pattern types do not match; constant labels of the same type still compare equal. Switch expression discard arms (_) never match. Every later branch is reported on its first token (the else keyword, the case label, the arm or the ?): merge the conditions. A chain whose every branch is a single throw or return of a literal is still reported. Generated code is skipped.",
             helpLinkUri: HelpLink);
 
         /// <summary>
@@ -119,6 +119,44 @@ namespace AnointedAutomation.Analyzers
             }
         }
 
+        private sealed class SwitchSectionBranch
+        {
+            public SwitchSectionBranch(
+                SwitchSectionSyntax section,
+                CloneNormalizer.NormalizedBody labels,
+                CloneNormalizer.NormalizedBody body)
+            {
+                Section = section;
+                Labels = labels;
+                Body = body;
+            }
+
+            public SwitchSectionSyntax Section { get; }
+
+            public CloneNormalizer.NormalizedBody Labels { get; }
+
+            public CloneNormalizer.NormalizedBody Body { get; }
+        }
+
+        private sealed class SwitchExpressionBranch
+        {
+            public SwitchExpressionBranch(
+                SwitchExpressionArmSyntax arm,
+                CloneNormalizer.NormalizedBody pattern,
+                CloneNormalizer.NormalizedBody body)
+            {
+                Arm = arm;
+                Pattern = pattern;
+                Body = body;
+            }
+
+            public SwitchExpressionArmSyntax Arm { get; }
+
+            public CloneNormalizer.NormalizedBody Pattern { get; }
+
+            public CloneNormalizer.NormalizedBody Body { get; }
+        }
+
         private static void AnalyzeSwitchStatement(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader)
         {
             SwitchStatementSyntax switchStatement = (SwitchStatementSyntax)context.Node;
@@ -128,37 +166,65 @@ namespace AnointedAutomation.Analyzers
             }
 
             bool ignoreLiterals = reader.GetBool(switchStatement.SyntaxTree, IgnoreLiteralsKey, defaultValue: false);
-            for (int i = 1; i < switchStatement.Sections.Count; i++)
+            List<SwitchSectionBranch> branches = new List<SwitchSectionBranch>();
+            foreach (SwitchSectionSyntax section in switchStatement.Sections)
             {
-                SwitchSectionSyntax section = switchStatement.Sections[i];
                 int count = NonBreakStatementCount(section);
                 if (count == 0)
                 {
                     continue;
                 }
 
-                CloneNormalizer.NormalizedBody? sectionBody = null;
+                branches.Add(new SwitchSectionBranch(
+                    section,
+                    NormalizeLabels(section, context),
+                    NormalizeStatements(section, count, context, ignoreLiterals)));
+            }
+
+            for (int i = 1; i < branches.Count; i++)
+            {
                 for (int j = 0; j < i; j++)
                 {
-                    SwitchSectionSyntax earlier = switchStatement.Sections[j];
-                    if (NonBreakStatementCount(earlier) != count)
+                    if (!SameLabels(branches[i].Labels, branches[j].Labels))
                     {
                         continue;
                     }
 
-                    if (sectionBody == null)
+                    if (BodiesMatch(branches[i].Body, branches[j].Body, out bool renamed))
                     {
-                        sectionBody = NormalizeStatements(section, count, context, ignoreLiterals);
-                    }
-
-                    CloneNormalizer.NormalizedBody earlierBody = NormalizeStatements(earlier, count, context, ignoreLiterals);
-                    if (BodiesMatch(sectionBody, earlierBody, out bool renamed))
-                    {
-                        Report(context, section.Labels[0].Keyword.GetLocation(), LineOf(earlier.Labels[0].Keyword.GetLocation()), renamed);
+                        Report(
+                            context,
+                            branches[i].Section.Labels[0].Keyword.GetLocation(),
+                            LineOf(branches[j].Section.Labels[0].Keyword.GetLocation()),
+                            renamed);
                         break;
                     }
                 }
             }
+        }
+
+        private static CloneNormalizer.NormalizedBody NormalizeLabels(SwitchSectionSyntax section, SyntaxNodeAnalysisContext context)
+        {
+            List<SyntaxNode> labels = new List<SyntaxNode>(section.Labels.Count);
+            foreach (SwitchLabelSyntax label in section.Labels)
+            {
+                labels.Add(label);
+            }
+
+            // Labels are compared with literals ignored so case 1 and case 2 still match, while pattern
+            // types (int versus long) and guards stay part of the identity.
+            return CloneNormalizer.Normalize(
+                labels,
+                context.SemanticModel,
+                ignoreLiterals: true,
+                fixedParameters: null,
+                context.CancellationToken);
+        }
+
+        private static bool SameLabels(CloneNormalizer.NormalizedBody left, CloneNormalizer.NormalizedBody right)
+        {
+            return left.Comparison.Count == right.Comparison.Count
+                && left.Comparison.SequenceEqual(right.Comparison, StringComparer.Ordinal);
         }
 
         private static void AnalyzeSwitchExpression(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader)
@@ -170,31 +236,48 @@ namespace AnointedAutomation.Analyzers
             }
 
             bool ignoreLiterals = reader.GetBool(switchExpression.SyntaxTree, IgnoreLiteralsKey, defaultValue: false);
-            for (int i = 1; i < switchExpression.Arms.Count; i++)
+            List<SwitchExpressionBranch> arms = new List<SwitchExpressionBranch>();
+            foreach (SwitchExpressionArmSyntax arm in switchExpression.Arms)
             {
-                SwitchExpressionArmSyntax arm = switchExpression.Arms[i];
                 if (arm.Pattern is DiscardPatternSyntax)
                 {
                     continue;
                 }
 
-                CloneNormalizer.NormalizedBody armBody = Normalize(arm.Expression, context, ignoreLiterals);
+                arms.Add(new SwitchExpressionBranch(
+                    arm,
+                    NormalizePattern(arm.Pattern, context),
+                    Normalize(arm.Expression, context, ignoreLiterals)));
+            }
+
+            for (int i = 1; i < arms.Count; i++)
+            {
                 for (int j = 0; j < i; j++)
                 {
-                    SwitchExpressionArmSyntax earlier = switchExpression.Arms[j];
-                    if (earlier.Pattern is DiscardPatternSyntax)
+                    if (!SameLabels(arms[i].Pattern, arms[j].Pattern))
                     {
                         continue;
                     }
 
-                    CloneNormalizer.NormalizedBody earlierBody = Normalize(earlier.Expression, context, ignoreLiterals);
-                    if (BodiesMatch(armBody, earlierBody, out bool renamed))
+                    if (BodiesMatch(arms[i].Body, arms[j].Body, out bool renamed))
                     {
-                        Report(context, arm.Pattern.GetLocation(), LineOf(earlier.Pattern.GetLocation()), renamed);
+                        Report(context, arms[i].Arm.Pattern.GetLocation(), LineOf(arms[j].Arm.Pattern.GetLocation()), renamed);
                         break;
                     }
                 }
             }
+        }
+
+        private static CloneNormalizer.NormalizedBody NormalizePattern(PatternSyntax pattern, SyntaxNodeAnalysisContext context)
+        {
+            // Pattern labels are compared with literals ignored so constant arms 1 and 2 still match,
+            // while pattern types (int versus long) stay part of the identity.
+            return CloneNormalizer.Normalize(
+                pattern,
+                context.SemanticModel,
+                ignoreLiterals: true,
+                fixedParameters: null,
+                context.CancellationToken);
         }
 
         private static void AnalyzeConditionalExpression(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader)
