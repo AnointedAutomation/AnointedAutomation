@@ -160,6 +160,147 @@ namespace AnointedAutomation.ETL
             counts.Verified++;
         }
 
+        /// <summary>Verifies source/target key sets and record content using readback and canonical checksums.</summary>
+        /// <param name="plan">Migration plan.</param>
+        /// <param name="source">Source adapter.</param>
+        /// <param name="target">Target adapter.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A report comparing every source key/record to its target readback.</returns>
+        public static async Task<KeySetVerificationReport> VerifyKeySetsAsync(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target, CancellationToken cancellationToken)
+        {
+            if (plan == null) { throw new ArgumentNullException(nameof(plan)); }
+            if (source == null) { throw new ArgumentNullException(nameof(source)); }
+            if (target == null) { throw new ArgumentNullException(nameof(target)); }
+
+            DataMap dataMap = DataMap.Create(plan.Mappings);
+            int sourceRecordCount = 0;
+            int matchedCount = 0;
+            int missingFromTargetCount = 0;
+            int checksumMismatchCount = 0;
+            int mappingFailedCount = 0;
+            List<string> missingKeys = new List<string>();
+            List<string> mismatchedKeys = new List<string>();
+            bool readBackSupported = target.Capabilities.CanReadBack;
+
+            await foreach (SourceRecord record in source.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                sourceRecordCount++;
+
+                (VerifyRecordOutcome outcome, string? targetKey) = await VerifyOneRecordAsync(plan, dataMap, record, target, readBackSupported, cancellationToken).ConfigureAwait(false);
+                ApplyOutcome(outcome, targetKey, record, ref matchedCount, ref missingFromTargetCount, ref checksumMismatchCount, ref mappingFailedCount, missingKeys, mismatchedKeys);
+            }
+
+            return new KeySetVerificationReport(sourceRecordCount, matchedCount, missingFromTargetCount, checksumMismatchCount, mappingFailedCount, readBackSupported, missingKeys.AsReadOnly(), mismatchedKeys.AsReadOnly());
+        }
+
+        private enum VerifyRecordOutcome
+        {
+            Unknown = 0,
+            Matched = 1,
+            MissingFromTarget = 2,
+            ChecksumMismatch = 3,
+            MappingFailed = 4,
+            MissingSourceKey = 5,
+            Unverifiable = 6
+        }
+
+        private static async Task<(VerifyRecordOutcome Outcome, string? TargetKey)> VerifyOneRecordAsync(MigrationPlan plan, DataMap dataMap, SourceRecord record, ITargetAdapter target, bool readBackSupported, CancellationToken cancellationToken)
+        {
+            string? sourceKey = TryReadString(record.Data, plan.SourceKeyField);
+            if (string.IsNullOrWhiteSpace(sourceKey))
+            {
+                return (VerifyRecordOutcome.MissingSourceKey, null);
+            }
+
+            MapResult mapped = RecordMapper.Map(dataMap, record.Data);
+            if (!mapped.Success || mapped.Target == null)
+            {
+                return (VerifyRecordOutcome.MappingFailed, null);
+            }
+
+            string? targetKeyFromMap = TryReadString(mapped.Target, plan.TargetKeyField);
+            string targetKey;
+            if (!string.IsNullOrWhiteSpace(targetKeyFromMap))
+            {
+                targetKey = targetKeyFromMap;
+            }
+            else
+            {
+                targetKey = sourceKey;
+            }
+
+            string sourceChecksum = CanonicalChecksum(mapped.Target);
+
+            if (!readBackSupported)
+            {
+                return (VerifyRecordOutcome.Unverifiable, targetKey);
+            }
+
+            JsonObject? found = await target.FindByKeyAsync(targetKey, cancellationToken).ConfigureAwait(false);
+            if (found == null)
+            {
+                return (VerifyRecordOutcome.MissingFromTarget, targetKey);
+            }
+
+            string targetChecksum = CanonicalChecksum(found);
+            VerifyRecordOutcome outcome;
+            if (string.Equals(sourceChecksum, targetChecksum, StringComparison.Ordinal))
+            {
+                outcome = VerifyRecordOutcome.Matched;
+            }
+            else
+            {
+                outcome = VerifyRecordOutcome.ChecksumMismatch;
+            }
+
+            return (outcome, targetKey);
+        }
+
+        private static void ApplyOutcome(VerifyRecordOutcome outcome, string? targetKey, SourceRecord record, ref int matchedCount, ref int missingFromTargetCount, ref int checksumMismatchCount, ref int mappingFailedCount, List<string> missingKeys, List<string> mismatchedKeys)
+        {
+            if (outcome == VerifyRecordOutcome.Matched)
+            {
+                matchedCount++;
+                return;
+            }
+
+            if (outcome == VerifyRecordOutcome.MissingFromTarget)
+            {
+                missingFromTargetCount++;
+                AddSample(missingKeys, targetKey);
+                return;
+            }
+
+            if (outcome == VerifyRecordOutcome.ChecksumMismatch)
+            {
+                checksumMismatchCount++;
+                AddSample(mismatchedKeys, targetKey);
+                return;
+            }
+
+            if (outcome == VerifyRecordOutcome.MappingFailed)
+            {
+                mappingFailedCount++;
+                AddSample(missingKeys, record.SourceId);
+                return;
+            }
+
+            if (outcome == VerifyRecordOutcome.MissingSourceKey)
+            {
+                missingFromTargetCount++;
+                AddSample(missingKeys, record.SourceId);
+            }
+        }
+
+        private static void AddSample(List<string> sample, string? value)
+        {
+            if (value != null && sample.Count < 20)
+            {
+                sample.Add(value);
+            }
+        }
+
         private static void ValidateCapabilities(MigrationPlan plan, ISourceAdapter source, ITargetAdapter target)
         {
             if (!source.Capabilities.CanRead)
@@ -588,6 +729,66 @@ namespace AnointedAutomation.ETL
             }
 
             return normalized;
+        }
+
+        private static string CanonicalChecksum(JsonObject row)
+        {
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(CanonicalJson(row))));
+        }
+
+        private static string CanonicalJson(JsonNode node)
+        {
+            StringBuilder sb = new StringBuilder();
+            AppendCanonical(sb, node);
+            return sb.ToString();
+        }
+
+        private static void AppendCanonical(StringBuilder sb, JsonNode? node)
+        {
+            if (node == null)
+            {
+                sb.Append("null");
+                return;
+            }
+
+            switch (node)
+            {
+                case JsonObject obj:
+                    sb.Append('{');
+                    bool first = true;
+                    foreach (KeyValuePair<string, JsonNode?> property in obj.OrderBy(p => p.Key, StringComparer.Ordinal))
+                    {
+                        if (!first)
+                        {
+                            sb.Append(',');
+                        }
+
+                        first = false;
+                        sb.Append(JsonSerializer.Serialize(property.Key));
+                        sb.Append(':');
+                        AppendCanonical(sb, property.Value);
+                    }
+
+                    sb.Append('}');
+                    break;
+                case JsonArray array:
+                    sb.Append('[');
+                    for (int i = 0; i < array.Count; i++)
+                    {
+                        if (i > 0)
+                        {
+                            sb.Append(',');
+                        }
+
+                        AppendCanonical(sb, array[i]);
+                    }
+
+                    sb.Append(']');
+                    break;
+                default:
+                    sb.Append(node.ToJsonString());
+                    break;
+            }
         }
 
         private static async Task<RowResult> ReconcileUnresolvedAsync(SourceRecord record, RowResult existing, RecordProcessContext context, CancellationToken cancellationToken)
@@ -1093,5 +1294,47 @@ namespace AnointedAutomation.ETL
         public int VerifiedPresentCount { get; }
         /// <summary>Gets written count.</summary>
         public int WrittenCount { get; }
+    }
+
+    /// <summary>Verification of source/target key sets and record content using readback and canonical checksums.</summary>
+    public sealed class KeySetVerificationReport
+    {
+        /// <summary>Creates a report.</summary>
+        public KeySetVerificationReport(int sourceRecordCount, int matchedCount, int missingFromTargetCount, int checksumMismatchCount, int mappingFailedCount, bool readBackSupported, IReadOnlyList<string> missingKeysSample, IReadOnlyList<string> mismatchedKeysSample)
+        {
+            if (missingKeysSample == null) { throw new ArgumentNullException(nameof(missingKeysSample)); }
+            if (mismatchedKeysSample == null) { throw new ArgumentNullException(nameof(mismatchedKeysSample)); }
+            SourceRecordCount = sourceRecordCount;
+            MatchedCount = matchedCount;
+            MissingFromTargetCount = missingFromTargetCount;
+            ChecksumMismatchCount = checksumMismatchCount;
+            MappingFailedCount = mappingFailedCount;
+            ReadBackSupported = readBackSupported;
+            MissingKeysSample = missingKeysSample;
+            MismatchedKeysSample = mismatchedKeysSample;
+            KeySetsMatch = MissingFromTargetCount == 0;
+            ContentMatches = MatchedCount == SourceRecordCount;
+        }
+
+        /// <summary>Gets checksum mismatch count.</summary>
+        public int ChecksumMismatchCount { get; }
+        /// <summary>Gets whether every source record's content matched its target readback.</summary>
+        public bool ContentMatches { get; }
+        /// <summary>Gets whether every source key is present in the target.</summary>
+        public bool KeySetsMatch { get; }
+        /// <summary>Gets matched count.</summary>
+        public int MatchedCount { get; }
+        /// <summary>Gets mapping failed count.</summary>
+        public int MappingFailedCount { get; }
+        /// <summary>Gets missing key sample.</summary>
+        public IReadOnlyList<string> MissingKeysSample { get; }
+        /// <summary>Gets missing from target count.</summary>
+        public int MissingFromTargetCount { get; }
+        /// <summary>Gets whether readback was supported.</summary>
+        public bool ReadBackSupported { get; }
+        /// <summary>Gets source record count.</summary>
+        public int SourceRecordCount { get; }
+        /// <summary>Gets mismatched key sample.</summary>
+        public IReadOnlyList<string> MismatchedKeysSample { get; }
     }
 }
