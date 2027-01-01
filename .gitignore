@@ -1,6 +1,9 @@
 # Ignore Visual Studio folder
 .vs/
 
+# Ignore local git worktrees
+.worktrees/
+
 # Ignore build folders (all projects)
 **/bin/
 **/obj/
@@ -78,3 +81,6 @@ dotnet/AnointedAutomation.APIMiddlewares/Bombs/
 
 # BenchmarkDotNet
 **/BenchmarkDotNet.Artifacts/
+
+# Local scratch inspection projects
+.tmp-inspect/

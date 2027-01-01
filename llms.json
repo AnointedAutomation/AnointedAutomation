@@ -2116,6 +2116,36 @@
       "notes": "AddInput binds typed parameters. StreamAsync owns the reader and leaves command and connection disposal to the caller."
     },
     {
+      "id": "AnointedAutomation.Repository.Snowflake",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Snowflake warehouse helpers: ADO.NET session scoping, identifier quoting, typed parameters, bounded/streaming/keyset queries, query ID/error accounting, capability detection, explicit DML and guarded MERGE.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Repository.Snowflake",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Repository.Snowflake",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.Snowflake/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Repository.Snowflake"
+      ],
+      "keyTypes": [
+        "SnowflakeSession",
+        "SnowflakeParameter",
+        "SnowflakeExecutionResult",
+        "SnowflakeKeysetRequest",
+        "SnowflakeMergeRequest",
+        "SnowflakeMergeExecutor",
+        "SnowflakeDml",
+        "SnowflakeIdentifier",
+        "SnowflakeMergeDuplicateGuard",
+        "SnowflakeTableCapabilities",
+        "SnowflakeTableKind"
+      ],
+      "notes": "SnowflakeIdentifier.Quote/Qualified double-quote identifiers (rejects embedded quotes). SnowflakeMergeDuplicateGuard rejects duplicate source keys across batches before MERGE DML. SnowflakeTableCapabilities reports hybrid-vs-standard support and DetectAsync proves the kind from metadata. Merge requires enforced unique constraints and rejects duplicate target keys before DML. SnowflakeSession requires an open caller-owned connection and never creates objects or retries uncertain writes."
+    },
+    {
       "id": "AnointedAutomation.Serialization",
       "version": "2.1.1",
       "targetFramework": "net10.0",
