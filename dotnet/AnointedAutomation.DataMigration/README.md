@@ -19,12 +19,12 @@ dotnet add package AnointedAutomation.DataMigration
 |---|---|
 | `MigrationRecord` | One source row: a stable id, a field dictionary and optional lineage that is never merged. |
 | `MatchingConfiguration` | Configurable exact id fields, normalized blocking keys, weighted fuzzy fields, threshold, ambiguity margin, candidate and comparison bounds and survivor policy. |
-| `DataMigrationEngine` | `Run(records, configuration)` returns deterministic reviewable groups; `ApplyDecisions(report, decisions)` applies reviewer decisions to a new report. Input is never mutated and comparisons are bounded by blocking, never all-pairs. |
+| `DataMigrationEngine` | `Run(records, configuration)` returns deterministic reviewable groups; `FindProbableDuplicatePairs(records, configuration, cancellationToken, out truncatedBlockCount)` returns accepted pairs within the same blocking and per-block caps; `ApplyDecisions(report, decisions)` applies reviewer decisions to a new report. Input is never mutated and comparisons are bounded by blocking, never all-pairs. |
 | `SurvivorPolicy` | `Unknown`, `KeepFirst`, `KeepLast`, `KeepHighestScore`, `Manual`. |
 | `ReviewDecision` | `Unknown`, `Accept`, `Reject`, `Ambiguous`, `Defer`. |
 | `MatchGroup` | One reviewable group: members, kind, survivor, best score, comparisons, contributions and applied decisions. |
 | `EntityDecision` | Typed reviewer decision: record, group, decision, reason code, survivor and evidence field names only (no values). |
-| `MatchingReport` | Version, rules, all groups, the review queue, counts, truncation count and total comparisons. |
+| `ProbableDuplicatePair` | One accepted probable-duplicate pair scored inside a normalized blocking block. |
 
 ## Behavior
 
