@@ -788,11 +788,11 @@ namespace AnointedAutomation.ETL.Tests
 
             public async IAsyncEnumerable<SourceRecord> ReadAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
             {
-                for (int i = 0; i < rows.Count; i++)
+                foreach (SourceRecord row in rows)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     await Task.Yield();
-                    yield return rows[i];
+                    yield return row;
                 }
             }
 
