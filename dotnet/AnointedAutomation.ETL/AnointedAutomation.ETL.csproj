@@ -12,7 +12,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>Provider-neutral, resumable extract/transform/load engine: declarative plans, schema profiling and capability adapters, versioned plan validation, deterministic mapping and dependency order, dry-run, checkpointed idempotent apply, verify, machine-readable run summaries, and versioned typed transformation recipes with bounded lookup joins.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <PackageTags>etl;migration;data-migration;extract;transform;load;idempotent;resume</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.ETL</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
