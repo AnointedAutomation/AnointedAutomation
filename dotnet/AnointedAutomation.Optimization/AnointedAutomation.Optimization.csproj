@@ -36,11 +36,11 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AnointedAutomation.Optimization.Tests" />
-    <InternalsVisibleTo Include="AnointedAutomation.Repository.Mongo" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../AnointedAutomation.Utility/AnointedAutomation.Utility.csproj" />
     <ProjectReference Include="../AnointedAutomation.ETL/AnointedAutomation.ETL.csproj" />
+    <ProjectReference Include="../AnointedAutomation.Repository.Mongo/AnointedAutomation.Repository.Mongo.csproj" />
   </ItemGroup>
 </Project>

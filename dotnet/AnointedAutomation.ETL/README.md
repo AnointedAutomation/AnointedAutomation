@@ -2,12 +2,44 @@
 
 Jesus is King ✝️
 
-Provider-neutral, resumable extract/transform/load engine. A caller supplies a declarative `MigrationPlan` and adapters; the engine performs discover, preview/validate, dry-run, operator-approved apply, and verify with machine-readable results.
+Provider-neutral ETL contracts and adapters for record migration between CSV/JSONL, MongoDB, and MySQL. Adapters implement a common source/target contract; the engine handles mapping, dry-run verification, deterministic resume by stable key, and per-row outcomes.
 
-## Installation
+## Capabilities
 
-```bash
-dotnet add package AnointedAutomation.ETL
+| Adapter | Read | Write | Dry-run | Resume by key | Transactions | Upsert | Notes |
+|---|---:|---:|---:|---:|---:|---:|---|
+| CSV (`CsvRecordSource` / `CsvRecordTarget`) | Yes | Yes | Yes | Yes | No | No | RFC 4180 streaming parser/writer; preserves field text; atomic temp-file commit on write. |
+| JSONL (`JsonlRecordSource` / `JsonlRecordTarget`) | Yes | Yes | Yes | Yes | No | No | One JSON object per line; typed envelopes preserve DateTimeOffset/Binary/ObjectId/Double; atomic temp-file commit. |
+| MongoDB (`MongoRecordSource` / `MongoRecordTarget`) | Yes | Yes | Yes | Yes | No | Yes | Reads via `IMongoHelper.StreamAsync`; writes via `IMongoHelper.BulkWriteAsync` upserts with per-row outcomes. |
+| MySQL (`MySqlRecordSource` / `MySqlRecordTarget`) | Yes | Yes | Yes | Yes | Yes | Yes | Existing table only; allowlisted quoted identifiers; bound parameters; keyset paging read; transactional batch upsert. |
+
+## Connection setup
+
+```csharp
+using AnointedAutomation.ETL;
+using AnointedAutomation.Repository.Mongo;
+using AnointedAutomation.Repository.MySql;
+
+// MongoDB (uses existing AnointedAutomation.Repository.Mongo helper)
+MongoHelper mongo = new MongoHelper("myDatabase", "mongodb://localhost:27017");
+IRecordSource mongoSource = new MongoRecordSource(mongo, "customers", filter: null, keyField: "id");
+IRecordTarget mongoTarget = new MongoRecordTarget(mongo, "customers_import", keyField: "id");
+
+// MySQL (uses existing AnointedAutomation.Repository.MySql helper; target table must already exist)
+MySqlHelper mysql = new MySqlHelper("Server=127.0.0.1;Port=3306;Database=mydb;Uid=user;Pwd=secret;");
+IRecordSource mysqlSource = new MySqlRecordSource(mysql, schema: null, table: "customers", columns: new[] { "id", "name", "amount" }, keyColumn: "id");
+IRecordTarget mysqlTarget = new MySqlRecordTarget(mysql, schema: null, table: "customers", columns: new[] { "id", "name", "amount" }, keyColumn: "id");
+
+// File adapters
+using StreamReader csv = new StreamReader("input.csv");
+IRecordSource csvSource = new CsvRecordSource(csv, new CsvOptions(), keyField: "id");
+IRecordTarget jsonlTarget = new JsonlRecordTarget("out.jsonl", keyField: "id");
+
+MigrationSummary summary = await MigrationEngine.RunAsync(
+    csvSource,
+    jsonlTarget,
+    new MigrationOptions(batchSize: 500, dryRun: false, resumeAfterSourceKey: null),
+    cancellationToken);
 ```
 
 - Target framework: `net10.0`
@@ -33,6 +65,24 @@ foreach (CsvRecord record in CsvRecordReader.Read(sr, new CsvOptions { Delimiter
 }
 CsvRecordWriter.PublishNewFile("output.csv", CsvRecordReader.Read(sr, new CsvOptions()));
 ```
+
+- No DDL, no deletion, no arbitrary SQL from plans.
+- MySQL identifiers are allowlisted and quoted; values are bound parameters.
+- Credentials/DSNs/customer data are not logged.
+- File targets are written atomically (temp file then move); dry-run leaves no output file.
+
+## Limits
+
+- MySQL target schema must already exist; the adapter validates identifiers/columns but does not create tables.
+- Resume is deterministic by stable source key (`MigrationOptions.ResumeAfterSourceKey`); durable checkpoint storage is part of the broader ETL engine (#1912).
+- MySQL integration tests require a disposable MySQL instance (`ETL_MYSQL_CONNECTION_STRING`); unit tests cover SQL shape, identifier validation, and typed mapping.
+
+## Plan-based engine
+
+Provider-neutral, resumable extract/transform/load engine. A caller supplies a declarative `MigrationPlan` and adapters; the engine performs discover, preview/validate, dry-run, operator-approved apply, and verify with machine-readable results.
+
+- Target framework: `net10.0`
+- Dependencies: `AnointedAutomation.DataMapper`, `AnointedAutomation.DataQuality`, `AnointedAutomation.Matching`, `AnointedAutomation.Logging`, `AnointedAutomation.Repository.Mongo`, `AnointedAutomation.Repository.MySql`
 
 ## What is inside
 
