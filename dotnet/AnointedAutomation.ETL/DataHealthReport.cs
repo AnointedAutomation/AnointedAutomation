@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.DataMigration;
 using AnointedAutomation.DataQuality;
 using AnointedAutomation.Matching;
 
@@ -378,8 +379,17 @@ namespace AnointedAutomation.ETL
         /// <summary>The largest sample size a caller may ask for.</summary>
         public const int MaximumSampleLimit = 20;
 
-        /// <summary>Creates options with defaults: a bounded read, masked samples and three samples per finding.</summary>
-        public DataHealthOptions() : this(DefaultMaxRecords, false, DefaultSampleLimit)
+        /// <summary>Creates options with defaults: a bounded read, masked samples, three samples per finding and the MatchingConfiguration block bounds.</summary>
+        public DataHealthOptions() : this(DefaultMaxRecords, false, DefaultSampleLimit, MatchingConfiguration.DefaultMaxCandidatesPerBlock, MatchingConfiguration.DefaultMaxComparisonsPerBlock)
+        {
+        }
+
+        /// <summary>Creates options with the default per-block candidate and comparison caps.</summary>
+        /// <param name="maxRecords">Read bound from 1 to <see cref="SchemaSampler.MaximumRecordBound"/>.</param>
+        /// <param name="includeUnmaskedSamples">True only when the caller explicitly wants raw sample values.</param>
+        /// <param name="sampleLimit">Sample count per finding from 0 to <see cref="MaximumSampleLimit"/>.</param>
+        public DataHealthOptions(int maxRecords, bool includeUnmaskedSamples, int sampleLimit)
+            : this(maxRecords, includeUnmaskedSamples, sampleLimit, MatchingConfiguration.DefaultMaxCandidatesPerBlock, MatchingConfiguration.DefaultMaxComparisonsPerBlock)
         {
         }
 
@@ -387,7 +397,9 @@ namespace AnointedAutomation.ETL
         /// <param name="maxRecords">Read bound from 1 to <see cref="SchemaSampler.MaximumRecordBound"/>.</param>
         /// <param name="includeUnmaskedSamples">True only when the caller explicitly wants raw sample values.</param>
         /// <param name="sampleLimit">Sample count per finding from 0 to <see cref="MaximumSampleLimit"/>.</param>
-        public DataHealthOptions(int maxRecords, bool includeUnmaskedSamples, int sampleLimit)
+        /// <param name="maxCandidatesPerBlock">Maximum candidates scored in one probable-duplicate block, greater than 0.</param>
+        /// <param name="maxComparisonsPerBlock">Maximum pair comparisons scored in one probable-duplicate block, greater than 0.</param>
+        public DataHealthOptions(int maxRecords, bool includeUnmaskedSamples, int sampleLimit, int maxCandidatesPerBlock, int maxComparisonsPerBlock)
         {
             if (maxRecords < 1 || maxRecords > SchemaSampler.MaximumRecordBound)
             {
@@ -399,13 +411,31 @@ namespace AnointedAutomation.ETL
                 throw new ArgumentOutOfRangeException(nameof(sampleLimit), "The sample limit must be from 0 to " + MaximumSampleLimit + ".");
             }
 
+            if (maxCandidatesPerBlock < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxCandidatesPerBlock), "The per-block candidate bound must be greater than 0.");
+            }
+
+            if (maxComparisonsPerBlock < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxComparisonsPerBlock), "The per-block comparison bound must be greater than 0.");
+            }
+
             IncludeUnmaskedSamples = includeUnmaskedSamples;
+            MaxCandidatesPerBlock = maxCandidatesPerBlock;
+            MaxComparisonsPerBlock = maxComparisonsPerBlock;
             MaxRecords = maxRecords;
             SampleLimit = sampleLimit;
         }
 
         /// <summary>Gets whether raw sample values are included; false by default.</summary>
         public bool IncludeUnmaskedSamples { get; }
+
+        /// <summary>Gets the maximum candidates scored in one probable-duplicate block.</summary>
+        public int MaxCandidatesPerBlock { get; }
+
+        /// <summary>Gets the maximum pair comparisons scored in one probable-duplicate block.</summary>
+        public int MaxComparisonsPerBlock { get; }
 
         /// <summary>Gets the record bound.</summary>
         public int MaxRecords { get; }
@@ -417,10 +447,6 @@ namespace AnointedAutomation.ETL
     /// <summary>Runs a read-only data health recipe against any <see cref="ISourceAdapter"/> and never writes.</summary>
     public static class DataHealthReportEngine
     {
-        private static readonly WhitespaceCollapseNormalizer BlockKeyNormalizer = new WhitespaceCollapseNormalizer();
-
-        private const string BlankMatchBlockKey = "\u0000blank";
-
         /// <summary>Runs a health recipe against one source with default options and no related sources.</summary>
         /// <param name="source">Source adapter; it is opened read-only.</param>
         /// <param name="recipe">Validated health recipe.</param>
@@ -646,109 +672,51 @@ namespace AnointedAutomation.ETL
             List<DataHealthFinding> findings,
             CancellationToken cancellationToken)
         {
-            List<MatchField<HealthRow>> fields = new List<MatchField<HealthRow>>(recipe.MatchFields!.Count);
+            List<MigrationRecord> records = new List<MigrationRecord>(rows.Count);
+            Dictionary<string, int> indexById = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                string id = i.ToString(CultureInfo.InvariantCulture);
+                records.Add(new MigrationRecord(id, rows[i]));
+                indexById.Add(id, i);
+            }
+
+            List<MatchField<MigrationRecord>> fields = new List<MatchField<MigrationRecord>>(recipe.MatchFields!.Count);
             for (int i = 0; i < recipe.MatchFields.Count; i++)
             {
                 DataHealthMatchField field = recipe.MatchFields[i];
-                fields.Add(new MatchField<HealthRow>(field.Field, field.Weight, row => Get(row.Values, field.Field)));
+                fields.Add(new MatchField<MigrationRecord>(field.Field, field.Weight, record => Get(record.Fields, field.Field)));
             }
 
-            MatchScorer<HealthRow> scorer = new MatchScorer<HealthRow>(
+            List<string> blockingFields = new List<string> { recipe.MatchFields[0].Field };
+            MatchingConfiguration configuration = new MatchingConfiguration(
+                Array.Empty<string>(),
+                blockingFields,
                 fields,
-                row => row.Index.ToString(CultureInfo.InvariantCulture),
-                recipe.MatchThreshold!.Value,
-                recipe.MatchAmbiguityMargin!.Value,
-                recipe.MatchIgnoreCase);
-            List<HealthRow> healthRows = new List<HealthRow>(rows.Count);
-            for (int i = 0; i < rows.Count; i++)
-            {
-                healthRows.Add(new HealthRow(i, rows[i]));
-            }
-
+                new MatchingConfiguration.ScoreBounds(recipe.MatchThreshold!.Value, recipe.MatchAmbiguityMargin!.Value),
+                recipe.MatchIgnoreCase,
+                options.MaxCandidatesPerBlock,
+                options.MaxComparisonsPerBlock,
+                SurvivorPolicy.Manual);
+            IReadOnlyList<ProbableDuplicatePair> pairs = DataMigrationEngine.FindProbableDuplicatePairs(records, configuration, cancellationToken, out int truncatedBlocks);
             Accumulator accumulator = new Accumulator(DataHealthFindingKind.ProbableDuplicate, "match-fields", "probable-duplicate", options);
-            double threshold = recipe.MatchThreshold.Value;
-            foreach (List<HealthRow> block in BuildBlocks(healthRows, fields, recipe.MatchIgnoreCase).Values)
+            foreach (ProbableDuplicatePair pair in pairs)
             {
-                ScoreBlock(block, scorer, threshold, accumulator, cancellationToken);
+                accumulator.AddRaw(
+                    "row " + indexById[pair.FirstId].ToString(CultureInfo.InvariantCulture) +
+                    " ~ row " + indexById[pair.SecondId].ToString(CultureInfo.InvariantCulture));
             }
 
             AddIfPresent(accumulator, findings);
-        }
-
-        private static void ScoreBlock(
-            List<HealthRow> block,
-            MatchScorer<HealthRow> scorer,
-            double threshold,
-            Accumulator accumulator,
-            CancellationToken cancellationToken)
-        {
-            for (int i = 0; i < block.Count; i++)
+            if (truncatedBlocks > 0)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                for (int j = i + 1; j < block.Count; j++)
-                {
-                    if ((j & 0x3F) == 0)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                    }
-
-                    MatchCandidate<HealthRow> candidate = scorer.Score(block[i], block[j]);
-                    if (candidate.Score.HasValue && candidate.Score.Value >= threshold)
-                    {
-                        accumulator.AddRaw(
-                            "row " + block[i].Index.ToString(CultureInfo.InvariantCulture) +
-                            " ~ row " + block[j].Index.ToString(CultureInfo.InvariantCulture));
-                    }
-                }
+                findings.Add(new DataHealthFinding(
+                    DataHealthFindingKind.ProbableDuplicate,
+                    "match-fields",
+                    "probable-duplicate-blocked",
+                    truncatedBlocks,
+                    new[] { "blocks over MaxCandidatesPerBlock=" + options.MaxCandidatesPerBlock + " or MaxComparisonsPerBlock=" + options.MaxComparisonsPerBlock + " were not compared" }));
             }
-        }
-
-        private static Dictionary<string, List<HealthRow>> BuildBlocks(
-            List<HealthRow> rows,
-            IReadOnlyList<MatchField<HealthRow>> fields,
-            bool ignoreCase)
-        {
-            Dictionary<string, List<HealthRow>> blocks = new Dictionary<string, List<HealthRow>>(StringComparer.Ordinal);
-            for (int i = 0; i < rows.Count; i++)
-            {
-                HealthRow row = rows[i];
-                string? key = null;
-                for (int f = 0; f < fields.Count && key == null; f++)
-                {
-                    string? value = Get(row.Values, fields[f].Name);
-                    if (!string.IsNullOrWhiteSpace(value))
-                    {
-                        key = NormalizeBlockKey(value, ignoreCase);
-                    }
-                }
-
-                if (key == null)
-                {
-                    key = BlankMatchBlockKey;
-                }
-
-                if (!blocks.TryGetValue(key, out List<HealthRow>? block))
-                {
-                    block = new List<HealthRow>();
-                    blocks.Add(key, block);
-                }
-
-                block.Add(row);
-            }
-
-            return blocks;
-        }
-
-        private static string NormalizeBlockKey(string value, bool ignoreCase)
-        {
-            string? collapsed = BlockKeyNormalizer.Normalize(value);
-            if (collapsed == null)
-            {
-                throw new InvalidOperationException("A non-null match value normalized to a null block key.");
-            }
-
-            string composed = collapsed.Normalize(NormalizationForm.FormC);
-            return ignoreCase ? composed.ToUpperInvariant() : composed;
         }
 
         private static async Task CollectReferencesAsync(
@@ -971,19 +939,6 @@ namespace AnointedAutomation.ETL
             internal bool ReachedLimit { get; }
 
             internal IReadOnlyList<IReadOnlyDictionary<string, string?>> Rows { get; }
-        }
-
-        private sealed class HealthRow
-        {
-            internal HealthRow(int index, IReadOnlyDictionary<string, string?> values)
-            {
-                Index = index;
-                Values = values;
-            }
-
-            internal int Index { get; }
-
-            internal IReadOnlyDictionary<string, string?> Values { get; }
         }
 
         private sealed class Accumulator

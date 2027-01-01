@@ -13,6 +13,9 @@ namespace AnointedAutomation.DataMigration
     /// </summary>
     public sealed class MatchingConfiguration
     {
+        /// <summary>The default maximum number of candidates scored in one blocking block.</summary>
+        public const int DefaultMaxCandidatesPerBlock = 1000;
+
         /// <summary>The default maximum number of pair comparisons scored in one blocking block.</summary>
         public const int DefaultMaxComparisonsPerBlock = 1000;
 

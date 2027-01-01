@@ -207,6 +207,109 @@ namespace AnointedAutomation.ETL.Tests
                 DataHealthReportEngine.CollectProbableDuplicates(rows, recipe, new DataHealthOptions(), findings, source.Token));
         }
 
+        /// <summary>Proves a block over MaxCandidatesPerBlock is routed to the blocked finding instead of being compared all-pairs.</summary>
+        [Fact]
+        public async Task ProbableDuplicates_OversizedBlock_IsReportedBlocked()
+        {
+            DataHealthReport report = await DataHealthReportEngine.RunAsync(
+                new FakeHealthSource("donors", DuplicateRows(), canWrite: false),
+                DuplicateRecipe(),
+                new Dictionary<string, ISourceAdapter>(StringComparer.Ordinal),
+                new DataHealthOptions(100, false, 3, 2, 1000),
+                CancellationToken.None);
+
+            DataHealthFinding blocked = Find(report, DataHealthFindingKind.ProbableDuplicate, "match-fields", "probable-duplicate-blocked");
+            Assert.Equal(1, blocked.Count);
+            Assert.Null(TryFind(report, DataHealthFindingKind.ProbableDuplicate, "match-fields", "probable-duplicate"));
+        }
+
+        /// <summary>Proves a block over MaxComparisonsPerBlock stops scoring and is reported instead of being compared all-pairs.</summary>
+        [Fact]
+        public async Task ProbableDuplicates_ComparisonCappedBlock_IsReportedBlocked()
+        {
+            DataHealthReport report = await DataHealthReportEngine.RunAsync(
+                new FakeHealthSource("donors", DuplicateRows(), canWrite: false),
+                DuplicateRecipe(),
+                new Dictionary<string, ISourceAdapter>(StringComparer.Ordinal), new DataHealthOptions(100, false, 3, 1000, 2),
+                CancellationToken.None);
+
+            DataHealthFinding blocked = Find(report, DataHealthFindingKind.ProbableDuplicate, "match-fields", "probable-duplicate-blocked");
+            Assert.Equal(1, blocked.Count);
+            Assert.Null(TryFind(report, DataHealthFindingKind.ProbableDuplicate, "match-fields", "probable-duplicate"));
+        }
+
+        /// <summary>Proves the per-block bounds apply separately to each block, so two blocks at the comparison limit both score fully.</summary>
+        [Fact]
+        public async Task ProbableDuplicates_CapIsPerBlock()
+        {
+            DataHealthReport report = await DataHealthReportEngine.RunAsync(
+                new FakeHealthSource("donors", TwoDuplicateGroupsRows(), canWrite: false),
+                DuplicateRecipe(),
+                new Dictionary<string, ISourceAdapter>(StringComparer.Ordinal), new DataHealthOptions(100, false, 3, 1000, 3),
+                CancellationToken.None);
+
+            DataHealthFinding finding = Find(report, DataHealthFindingKind.ProbableDuplicate, "match-fields", "probable-duplicate");
+            Assert.Equal(6, finding.Count);
+            Assert.Null(TryFind(report, DataHealthFindingKind.ProbableDuplicate, "match-fields", "probable-duplicate-blocked"));
+        }
+
+        private static IReadOnlyList<SourceRecord> DuplicateRows()
+        {
+            return new[]
+            {
+                Row(0, "1", "Alice", "alice@example.com", "2024-01-01", "10.00", "P1"),
+                Row(1, "2", "Alice", "alice@example.com", "2024-01-02", "11.00", "P1"),
+                Row(2, "3", "Alice", "alice@example.com", "2024-01-03", "12.00", "P1"),
+                Row(3, "4", "Alice", "alice@example.com", "2024-01-04", "13.00", "P1"),
+                Row(4, "5", "Alice", "alice@example.com", "2024-01-05", "14.00", "P1")
+            };
+        }
+
+        private static IReadOnlyList<SourceRecord> TwoDuplicateGroupsRows()
+        {
+            return new[]
+            {
+                Row(0, "1", "Alice", "alice@example.com", "2024-01-01", "10.00", "P1"),
+                Row(1, "2", "Alice", "alice@example.com", "2024-01-02", "11.00", "P1"),
+                Row(2, "3", "Alice", "alice@example.com", "2024-01-03", "12.00", "P1"),
+                Row(3, "4", "Bob", "bob@example.com", "2024-01-04", "13.00", "P1"),
+                Row(4, "5", "Bob", "bob@example.com", "2024-01-05", "14.00", "P1"),
+                Row(5, "6", "Bob", "bob@example.com", "2024-01-06", "15.00", "P1")
+            };
+        }
+
+        private static DataHealthRecipe DuplicateRecipe()
+        {
+            return new DataHealthRecipe
+            {
+                PlanVersion = DataHealthRecipe.SupportedDataHealthPlanVersion,
+                Name = "duplicate-cap",
+                ObjectName = "donors",
+                MatchFields = new List<DataHealthMatchField>
+                {
+                    new DataHealthMatchField { Field = "name", Weight = 1.0 },
+                    new DataHealthMatchField { Field = "email", Weight = 1.0 }
+                },
+                MatchThreshold = 0.9,
+                MatchAmbiguityMargin = 0.05,
+                MatchIgnoreCase = true
+            };
+        }
+
+        private static DataHealthFinding? TryFind(DataHealthReport report, DataHealthFindingKind kind, string field, string ruleId)
+        {
+            for (int i = 0; i < report.Findings.Count; i++)
+            {
+                DataHealthFinding finding = report.Findings[i];
+                if (finding.Kind == kind && string.Equals(finding.Field, field, StringComparison.Ordinal) && string.Equals(finding.RuleId, ruleId, StringComparison.Ordinal))
+                {
+                    return finding;
+                }
+            }
+
+            return null;
+        }
+
         private static IReadOnlyList<SourceRecord> BlockedDuplicateRows()
         {
             return new[]

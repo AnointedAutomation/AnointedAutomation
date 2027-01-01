@@ -11,7 +11,7 @@ dotnet add package AnointedAutomation.ETL
 ```
 
 - Target framework: `net10.0`
-- Dependencies: `AnointedAutomation.DataMapper`, `AnointedAutomation.DataQuality`, `AnointedAutomation.Matching`, `AnointedAutomation.GraphTheory`, `AnointedAutomation.Logging`, `AnointedAutomation.RulesEngine`
+- Dependencies: `AnointedAutomation.DataMapper`, `AnointedAutomation.DataMigration`, `AnointedAutomation.DataQuality`, `AnointedAutomation.Matching`, `AnointedAutomation.GraphTheory`, `AnointedAutomation.Logging`, `AnointedAutomation.RulesEngine`
 
 ## CSV / DataTable / IDataReader utilities
 
@@ -162,7 +162,7 @@ TransformationResult result = await TransformationEngine.RunAsync(restored, orde
 read-only sources. The recipe has no target and declares no writes; a source that reports write capability is
 still only read. The report combines schema profiling (`SchemaSampler`), completeness and format checks
 (`AnointedAutomation.DataQuality`), exact duplicate groups and probable duplicate scoring without merging
-(`AnointedAutomation.Matching`), orphaned references, and date/amount outliers. Probable duplicate comparison is blocked by the first match field's normalized value (the next field is used when the first is blank), so pairs that do not share a block key are not compared. Each finding carries an exact
+(`AnointedAutomation.Matching`), orphaned references, and date/amount outliers. Probable duplicate comparison is blocked by the first match field's normalized value; rows with a blank value for that field have no block key and are not compared, so pairs that do not share a block key are not compared. Blocks over MaxCandidatesPerBlock or MaxComparisonsPerBlock are routed to review rather than compared all-pairs. Each finding carries an exact
 count and a bounded sample that is masked by default; `DataHealthSummary` is the machine-readable starting plan
 for another recipe. Repeat runs produce identical output.
 
