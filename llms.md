@@ -1249,9 +1249,9 @@ IMongoHelper mongo = new MongoHelper("mydb", connectionString);
 
 ### AnointedAutomation.Repository.MySql 3.0.4
 
-Generic EF Core repository for MySQL via Pomelo. A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.
+Generic EF Core repository for MySQL via Microting. A generic repository and helper for MySQL over Entity Framework Core and the Microting provider.
 
-- Depends on: NuGet Microsoft.EntityFrameworkCore 10.0.14, Pomelo.EntityFrameworkCore.MySql 9.0.0, MySqlConnector 2.6.2; AnointedAutomation AnointedAutomation.Logging
+- Depends on: NuGet Microsoft.EntityFrameworkCore 10.0.14, Microting.EntityFrameworkCore.MySql 10.0.16, MySqlConnector 2.6.2; AnointedAutomation AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.Repository.MySql`
 - Key types: `GenericRepository<T>`, `IGenericRepository<T>`, `MySqlHelper`, `IMySqlHelper`, `MySqlHelperFactory`, `DynamicDbContext`
 - Notes: GenericRepository<T> wraps any DbContext: GetByIdAsync, GetAllAsync, FindAsync, FindSingleAsync. Breaking in 2.0.0: compiled with nullable reference types enabled; MySqlHelper.Database throws InvalidOperationException when read before it is set and rejects null, DbName and ConnectionString are string?; GetByIdAsync, FirstOrDefaultAsync and FindSingleAsync return Task<T?>; a predicate that means no filter is Expression<Func<T, bool>>?; GetTableNames returns List<string>?. See the package CHANGELOG.md. Breaking in 3.0.0: requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage members, e.Log) through MySqlHelper.LogAdded and GetLogs().

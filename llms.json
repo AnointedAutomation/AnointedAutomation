@@ -2067,14 +2067,14 @@
       "id": "AnointedAutomation.Repository.MySql",
       "version": "3.0.4",
       "targetFramework": "net10.0",
-      "description": "A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.",
+      "description": "A generic repository and helper for MySQL over Entity Framework Core and the Microting provider.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Repository.MySql",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Repository.MySql",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.MySql/README.md",
       "dependencies": {
         "nuget": [
           "Microsoft.EntityFrameworkCore 10.0.14",
-          "Pomelo.EntityFrameworkCore.MySql 9.0.0",
+          "Microting.EntityFrameworkCore.MySql 10.0.16",
           "MySqlConnector 2.6.2"
         ],
         "anointed": [
