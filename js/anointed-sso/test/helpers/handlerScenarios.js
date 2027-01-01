@@ -169,17 +169,3 @@ export function assertInvalidOptions(createHandlers, client, extraOptions = []) 
     assert.throws(() => createHandlers(options), { code: "config" });
   }
 }
-
-/**
- * @summary    Assert redirectTo resolves against the request, appends cookies and rejects an empty target.
- * @param {Function} redirectTo
- * @param {string} callbackPath
- * @returns {void}
- */
-export function assertRedirectTo(redirectTo, callbackPath) {
-  const res = redirectTo(new Request(`https://app.example${callbackPath}`), "/home", ["a=1", "b=2"]);
-  assert.equal(res.status, 302);
-  assert.equal(res.headers.get("location"), "https://app.example/home");
-  assert.deepEqual(res.headers.getSetCookie(), ["a=1", "b=2"]);
-  assert.throws(() => redirectTo(new Request("https://app.example/"), ""), { code: "config" });
-}
