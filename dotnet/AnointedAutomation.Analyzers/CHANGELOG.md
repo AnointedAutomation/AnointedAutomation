@@ -1,5 +1,10 @@
 # Changelog: AnointedAutomation.Analyzers
 
+## 1.3.0
+
+- Add AA0023 (Error): a method with a block body identical to an earlier method's within the same type declaration (all partial parts included) is reported on its name; call the shared implementation or merge the methods. It replaces SonarAnalyzer S4144, and the package ships a global config that sets S4144 to none.
+- Add AA0024 (Error): an if, switch, switch expression or conditional branch identical to an earlier branch is reported on its first token; merge the conditions. It replaces SonarAnalyzer S1871, and the package ships a global config that sets S1871 to none.
+
 ## 1.2.1
 
 - Internal refactor: move the symbol-type helper into `SymbolTypes` and the `build_property.IsTestProject` key into `AnalyzerPropertyKeys`; no public rule, diagnostic, option or behavior changed.

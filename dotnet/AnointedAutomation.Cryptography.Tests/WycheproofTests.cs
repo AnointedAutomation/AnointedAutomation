@@ -92,11 +92,7 @@ namespace AnointedAutomation.Cryptography.Tests
                     {
                         Assert.True(verified, identifier);
                     }
-                    else if (string.Equals(result, "invalid", StringComparison.Ordinal))
-                    {
-                        Assert.False(verified, identifier);
-                    }
-                    else if (smallOrder)
+                    else if (string.Equals(result, "invalid", StringComparison.Ordinal) || smallOrder)
                     {
                         Assert.False(verified, identifier);
                     }

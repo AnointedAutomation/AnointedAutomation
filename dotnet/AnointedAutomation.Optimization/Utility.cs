@@ -325,16 +325,9 @@ namespace AnointedAutomation.Optimization
         }
 
         /// <summary>Returns the substrings that <paramref name="stringToCompare"/> contains.</summary>
-        public static IEnumerable<string> WhereContains(string stringToCompare, string[]? subStrings, bool ignoreCase)
+        public static IEnumerable<string> WhereContains(string stringToCompare, string[]? values, bool ignoreCase)
         {
-            if (string.IsNullOrEmpty(stringToCompare) || subStrings == null)
-            {
-                return Enumerable.Empty<string>();
-            }
-
-            return ignoreCase
-                ? subStrings.Where(substring => stringToCompare.Contains(substring, StringComparison.CurrentCultureIgnoreCase))
-                : subStrings.Where(stringToCompare.Contains);
+            return WhereContains(stringToCompare, values == null ? null : new List<string>(values), ignoreCase);
         }
     }
 }

@@ -290,9 +290,6 @@ namespace AnointedAutomation.Voice.Chat
             {
                 switch (type)
                 {
-                    case ChatFrameType.Hello:
-                        connection.Close(VoiceCloseReason.ProtocolViolation);
-                        return;
                     case ChatFrameType.Ping:
                         if (payload.Length > VoiceProtocol.MaxPingBytes)
                         {

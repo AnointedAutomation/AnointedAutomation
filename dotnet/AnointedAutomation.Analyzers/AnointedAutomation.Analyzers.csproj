@@ -16,9 +16,9 @@
     <Title>AnointedAutomation.Analyzers</Title>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>
     <Copyright>Copyright © 2023 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
-    <Description>Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0019), excluding reserved AA0008-10, a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.</Description>
+    <Description>Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0024), excluding reserved AA0008-10, a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.2.1</Version>
+    <Version>1.3.0</Version>
     <PackageTags>analyzers;roslyn;code-quality;anointedautomation</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Analyzers</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
@@ -30,6 +30,15 @@
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The alpha-normalization algorithm lives in AnointedAutomation.Algorithms; Roslyn analyzers must target
+         netstandard2.0, so the analyzer compiles the same source files into its own assembly instead of taking a
+         package dependency. -->
+    <Compile Include="..\AnointedAutomation.Algorithms\Sequences\TokenSequence.cs" Link="Algorithms\TokenSequence.cs" />
+    <Compile Include="..\AnointedAutomation.Algorithms\AlgorithmAttribute.cs" Link="Algorithms\AlgorithmAttribute.cs" />
+    <Compile Include="..\AnointedAutomation.Algorithms\AlgorithmInfo.cs" Link="Algorithms\AlgorithmInfo.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />

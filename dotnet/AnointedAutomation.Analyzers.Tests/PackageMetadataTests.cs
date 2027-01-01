@@ -37,7 +37,10 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves the rule ids are the contiguous run excluding XML documentation reservations (#1212), from AA0001 to the highest one, so a range can describe them.
+        /// Proves every defined rule id is well formed, none is the reserved documentation range AA0008 through
+        /// AA0010 (#1212), and the ids are sorted without duplicates: they need no longer be one contiguous run,
+        /// because later batches add ids that earlier batches reserve for other tools (AA0020, for example, is the
+        /// SolutionChecks duplicate-declaration check in another assembly).
         /// </summary>
         [Fact]
         public void DefinedRuleIds_OnlySkipReservedDocumentationIds()
@@ -46,8 +49,14 @@ namespace AnointedAutomation.Analyzers.Tests
 
             Assert.NotEmpty(ids);
             Assert.All(ids, id => Assert.Matches(RuleIdPattern, id));
-            List<string> expected = Enumerable.Range(1, ids.Count + 3).Where(n => n < 8 || n > 10).Select(n => "AA" + n.ToString("D4")).ToList();
-            Assert.Equal(expected, ids);
+            Assert.DoesNotContain("AA0008", ids);
+            Assert.DoesNotContain("AA0009", ids);
+            Assert.DoesNotContain("AA0010", ids);
+
+            for (int i = 1; i < ids.Count; i++)
+            {
+                Assert.True(string.Compare(ids[i - 1], ids[i], StringComparison.Ordinal) < 0, "Rule ids must be sorted and unique.");
+            }
         }
 
         /// <summary>
