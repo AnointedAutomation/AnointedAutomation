@@ -36,6 +36,7 @@ namespace AnointedAutomation.ETL
     {
         private readonly ExportColumnMap _map;
         private readonly HashSet<string> _mapColumnNames;
+        private readonly Dictionary<ExportColumn, TimeZoneInfo> _timeZones;
 
         /// <summary>Creates a reader for one column map.</summary>
         /// <param name="map">The column map. Not null.</param>
@@ -48,6 +49,16 @@ namespace AnointedAutomation.ETL
 
             _map = map;
             Map = map;
+            _timeZones = new Dictionary<ExportColumn, TimeZoneInfo>();
+            for (int index = 0; index < map.Columns.Count; index++)
+            {
+                ExportColumn column = map.Columns[index];
+                if (!string.IsNullOrWhiteSpace(column.TimeZone) && string.Equals(column.Property, "Date", StringComparison.Ordinal))
+                {
+                    _timeZones.Add(column, ExportDateTime.ResolveTimeZone(column.TimeZone));
+                }
+            }
+
             HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
             for (int index = 0; index < map.Columns.Count; index++)
             {
@@ -130,6 +141,49 @@ namespace AnointedAutomation.ETL
             return new ExportSourceReadResult(parsedRecords, droppedColumns);
         }
 
+        /// <summary>Streams every record from <paramref name="reader"/> asynchronously without buffering the file.</summary>
+        /// <param name="reader">The text to read. Not null.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <param name="options">The CSV parsing options. Default RFC 4180 options.</param>
+        /// <returns>The parsed neutral records in file order.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="reader"/> is null.</exception>
+        /// <exception cref="ExportColumnException">The file has no header, its header does not match the column map, or a value is invalid.</exception>
+        /// <exception cref="CsvException">The CSV stream cannot be parsed.</exception>
+        public IAsyncEnumerable<ExportRecord> ReadAsyncRecords(TextReader reader, CancellationToken cancellationToken = default, CsvOptions? options = null)
+        {
+            ArgumentNullException.ThrowIfNull(reader);
+            return ReadAsyncRecordsCore(reader, cancellationToken, options);
+        }
+
+        private async IAsyncEnumerable<ExportRecord> ReadAsyncRecordsCore(TextReader reader, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken, CsvOptions? options)
+        {
+            CsvOptions resolved = ResolveOptions(options);
+            IAsyncEnumerator<CsvRecord> enumerator = CsvRecordReader.ReadAsync(reader, cancellationToken, resolved).GetAsyncEnumerator(cancellationToken);
+            try
+            {
+                if (!await enumerator.MoveNextAsync().ConfigureAwait(false))
+                {
+                    throw new ExportColumnException("The file has no header record.");
+                }
+
+                CsvRecord header = enumerator.Current;
+                ValidateHeader(header);
+                Dictionary<string, int> columnIndexes = BuildColumnIndexes(header);
+                while (await enumerator.MoveNextAsync().ConfigureAwait(false))
+                {
+                    List<ExportRecord> rowRecords = ReadRow(enumerator.Current, columnIndexes);
+                    for (int index = 0; index < rowRecords.Count; index++)
+                    {
+                        yield return rowRecords[index];
+                    }
+                }
+            }
+            finally
+            {
+                await enumerator.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+
         private static CsvOptions ResolveOptions(CsvOptions? options)
         {
             if (options != null)
@@ -197,49 +251,172 @@ namespace AnointedAutomation.ETL
 
         private List<ExportRecord> ReadRow(CsvRecord row, Dictionary<string, int> columnIndexes)
         {
-            Dictionary<ExportRecordKind, RowRecordValues> valuesByKind = new Dictionary<ExportRecordKind, RowRecordValues>();
-            List<ExportRecordKind> kindOrder = new List<ExportRecordKind>();
+            RowAccumulator accumulator = new RowAccumulator();
             for (int index = 0; index < _map.Columns.Count; index++)
             {
                 ExportColumn column = _map.Columns[index];
-                if (column.Sensitive || column.RecordKind == null)
-                {
-                    continue;
-                }
-
-                string? cell = GetCell(row, columnIndexes[column.Name]);
-                if (cell == null || cell.Length == 0)
-                {
-                    if (column.Required)
-                    {
-                        throw new ExportColumnException("Column '" + column.Name + "' is empty on row " + row.LogicalRow + ".");
-                    }
-
-                    continue;
-                }
-
-                if (!valuesByKind.ContainsKey(column.RecordKind.Value))
-                {
-                    RowRecordValues values = new RowRecordValues();
-                    valuesByKind.Add(column.RecordKind.Value, values);
-                    kindOrder.Add(column.RecordKind.Value);
-                }
-
-                ApplyColumn(column, cell, valuesByKind[column.RecordKind.Value]);
+                accumulator.Add(column, GetCell(row, columnIndexes[column.Name]), row.LogicalRow, _timeZones);
             }
 
-            List<ExportRecord> rowRecords = new List<ExportRecord>();
-            for (int index = 0; index < kindOrder.Count; index++)
-            {
-                rowRecords.Add(CreateRecord(kindOrder[index], valuesByKind[kindOrder[index]]));
-            }
-
-            return rowRecords;
+            return accumulator.CreateRecords(row.LogicalRow);
         }
 
-        private static ExportRecord CreateRecord(ExportRecordKind kind, RowRecordValues values)
+        /// <summary>Accumulates the records one CSV row contributes, sharing row-level values across record kinds.</summary>
+        private sealed class RowAccumulator
         {
-            return new ExportRecord(kind, values.ProviderId, values.RecordId, values.Currency, values.Amount, values.Date);
+            private const string ColumnPrefix = "Column '";
+            private readonly Dictionary<ExportRecordKind, string> emptyAmounts = new Dictionary<ExportRecordKind, string>();
+            private readonly List<ExportRecordKind> kindOrder = new List<ExportRecordKind>();
+            private readonly HashSet<ExportRecordKind> kindsWithAmount = new HashSet<ExportRecordKind>();
+            private readonly HashSet<ExportRecordKind> kindsWithCurrency = new HashSet<ExportRecordKind>();
+            private readonly HashSet<ExportRecordKind> kindsWithDate = new HashSet<ExportRecordKind>();
+            private readonly HashSet<ExportRecordKind> kindsWithProvider = new HashSet<ExportRecordKind>();
+            private readonly RowRecordValues shared = new RowRecordValues();
+            private readonly Dictionary<ExportRecordKind, RowRecordValues> valuesByKind = new Dictionary<ExportRecordKind, RowRecordValues>();
+
+            public void Add(ExportColumn column, string? cell, int row, Dictionary<ExportColumn, TimeZoneInfo> timeZones)
+            {
+                if (column.Sensitive || column.RecordKind == null)
+                {
+                    return;
+                }
+
+                if (cell == null || cell.Length == 0)
+                {
+                    HandleEmpty(column, row);
+                    return;
+                }
+
+                RowRecordValues values = GetOrCreate(column.RecordKind.Value);
+                ApplyColumn(column, cell, values, row, timeZones);
+                TrackShared(column, cell, values);
+                TrackAmount(column, column.RecordKind.Value);
+            }
+
+            private void HandleEmpty(ExportColumn column, int row)
+            {
+                if (column.Required)
+                {
+                    throw new ExportColumnException(ColumnPrefix + column.Name + "' is empty on row " + row + ".");
+                }
+
+                if (string.Equals(column.Property, "Amount", StringComparison.Ordinal))
+                {
+                    emptyAmounts[column.RecordKind!.Value] = column.Name;
+                }
+            }
+
+            private RowRecordValues GetOrCreate(ExportRecordKind kind)
+            {
+                if (!valuesByKind.ContainsKey(kind))
+                {
+                    RowRecordValues values = new RowRecordValues();
+                    valuesByKind.Add(kind, values);
+                    kindOrder.Add(kind);
+                }
+
+                return valuesByKind[kind];
+            }
+
+            private void TrackShared(ExportColumn column, string cell, RowRecordValues values)
+            {
+                if (string.Equals(column.Property, "ProviderId", StringComparison.Ordinal))
+                {
+                    shared.ProviderId = cell;
+                    kindsWithProvider.Add(column.RecordKind!.Value);
+                }
+                else if (string.Equals(column.Property, "Currency", StringComparison.Ordinal))
+                {
+                    shared.Currency = cell;
+                    kindsWithCurrency.Add(column.RecordKind!.Value);
+                }
+                else if (string.Equals(column.Property, "Date", StringComparison.Ordinal))
+                {
+                    shared.Date = values.Date;
+                    kindsWithDate.Add(column.RecordKind!.Value);
+                }
+            }
+
+            private void TrackAmount(ExportColumn column, ExportRecordKind kind)
+            {
+                if (string.Equals(column.Property, "Amount", StringComparison.Ordinal))
+                {
+                    kindsWithAmount.Add(kind);
+                }
+            }
+
+            public List<ExportRecord> CreateRecords(int row)
+            {
+                for (int index = 0; index < kindOrder.Count; index++)
+                {
+                    ExportRecordKind kind = kindOrder[index];
+                    RowRecordValues values = valuesByKind[kind];
+                    if (!kindsWithProvider.Contains(kind))
+                    {
+                        values.ProviderId = shared.ProviderId;
+                    }
+
+                    if (!kindsWithCurrency.Contains(kind))
+                    {
+                        values.Currency = shared.Currency;
+                    }
+
+                    if (!kindsWithDate.Contains(kind))
+                    {
+                        values.Date = shared.Date;
+                    }
+
+                    if (values.RecordId != null && !kindsWithAmount.Contains(kind) && emptyAmounts.TryGetValue(kind, out string? emptyAmountColumn))
+                    {
+                        throw new ExportColumnException(ColumnPrefix + emptyAmountColumn + "' is empty on row " + row + ".");
+                    }
+                }
+
+                List<ExportRecord> rowRecords = new List<ExportRecord>();
+                for (int index = 0; index < kindOrder.Count; index++)
+                {
+                    rowRecords.Add(CreateRecord(kindOrder[index], valuesByKind[kindOrder[index]]));
+                }
+
+                return rowRecords;
+            }
+
+            private static ExportRecord CreateRecord(ExportRecordKind kind, RowRecordValues values)
+            {
+                return new ExportRecord(kind, values.ProviderId, values.RecordId, values.Currency, values.Amount, values.Date);
+            }
+
+            private static void ApplyColumn(ExportColumn column, string cell, RowRecordValues values, int row, Dictionary<ExportColumn, TimeZoneInfo> timeZones)
+            {
+                switch (column.Property)
+                {
+                    case "ProviderId":
+                        values.ProviderId = cell;
+                        break;
+                    case "RecordId":
+                        values.RecordId = cell;
+                        break;
+                    case "Currency":
+                        values.Currency = cell;
+                        break;
+                    case "Amount":
+                        values.Amount = ParseAmount(column, cell, row);
+                        break;
+                    case "Date":
+                        values.Date = ExportDateTime.Parse(column, cell, row, timeZones[column]);
+                        break;
+                }
+            }
+
+            private static decimal ParseAmount(ExportColumn column, string text, int row)
+            {
+                if (!decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value))
+                {
+                    throw new ExportColumnException(ColumnPrefix + column.Name + "' has a value that is not a decimal on row " + row + ".");
+                }
+
+                return value;
+            }
         }
 
         private static string? GetCell(CsvRecord row, int index)
@@ -250,38 +427,6 @@ namespace AnointedAutomation.ETL
             }
 
             return null;
-        }
-
-        private static void ApplyColumn(ExportColumn column, string cell, RowRecordValues values)
-        {
-            switch (column.Property)
-            {
-                case "ProviderId":
-                    values.ProviderId = cell;
-                    break;
-                case "RecordId":
-                    values.RecordId = cell;
-                    break;
-                case "Currency":
-                    values.Currency = cell;
-                    break;
-                case "Amount":
-                    values.Amount = ParseAmount(column, cell);
-                    break;
-                case "Date":
-                    values.Date = ExportDateTime.Parse(column, cell);
-                    break;
-            }
-        }
-
-        private static decimal ParseAmount(ExportColumn column, string text)
-        {
-            if (!decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value))
-            {
-                throw new ExportColumnException("Column '" + column.Name + "' has a value that is not a decimal: '" + text + "'.");
-            }
-
-            return value;
         }
 
         /// <summary>The values one row contributes to each record kind it produces.</summary>

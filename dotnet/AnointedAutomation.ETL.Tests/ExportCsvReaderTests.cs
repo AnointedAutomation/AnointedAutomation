@@ -31,8 +31,11 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(ExportRecordKind.Fee, result.Records[2].Kind);
             Assert.Equal(ExportRecordKind.Payout, result.Records[3].Kind);
             Assert.Equal(ExportRecordKind.Refund, result.Records[4].Kind);
-            Assert.Equal(975.50m, TotalForCurrency(result.Records, "USD"));
-            Assert.Equal(50.00m, TotalForCurrency(result.Records, "EUR"));
+            Assert.Equal(965.50m, TotalForCurrency(result.Records, "USD"));
+            Assert.Equal(45.00m, TotalForCurrency(result.Records, "EUR"));
+            Assert.All(result.Records, record => Assert.NotNull(record.Currency));
+            Assert.All(result.Records, record => Assert.NotNull(record.Date));
+            Assert.All(result.Records, record => Assert.NotNull(record.ProviderId));
             Assert.Single(result.DroppedColumns);
             Assert.Equal("CardNumber", result.DroppedColumns[0]);
             Assert.DoesNotContain("4111 1111 1111 1111", AllStringValues(result.Records));
@@ -135,6 +138,8 @@ namespace AnointedAutomation.ETL.Tests
             ExportColumnException exception = Assert.Throws<ExportColumnException>(() => new ExportCsvReader(map).Read(new StringReader(csv)));
 
             Assert.Contains("PayoutAmount", exception.Message);
+            Assert.Contains("row 2", exception.Message);
+            Assert.DoesNotContain("lots", exception.Message);
         }
 
         /// <summary>Proves a non-date value fails with the column named.</summary>
@@ -181,6 +186,81 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Single(result.Records);
             Assert.Equal(ExportRecordKind.Payout, result.Records[0].Kind);
             Assert.Equal(1000.50m, result.Records[0].Amount);
+        }
+
+        /// <summary>Proves a fee id with an empty fee amount fails closed on the row instead of emitting zero.</summary>
+        [Fact]
+        public void ProcessorPayouts_FeeWithEmptyAmountFailsClosedWithColumnAndRow()
+        {
+            string csv = BuildCsv(
+                new string[] { "ProcessorId", "PayoutId", "Currency", "PayoutAmount", "PayoutDate", "CardNumber", "FeeId", "FeeAmount", "RefundId", "RefundAmount" },
+                new string[] { "P-100", "P-9001", "USD", "1000.50", "2024-01-15T12:00:00Z", "", "", "", "", "" },
+                new string[] { "P-100", "P-9002", "USD", "-25.00", "2024-01-15T12:00:00Z", "", "F-1", "", "", "" });
+            ExportColumnMap map = ExportColumnMapLoader.LoadFile(ColumnMapLocator.Find("processor-payouts.json"));
+
+            ExportColumnException exception = Assert.Throws<ExportColumnException>(() => new ExportCsvReader(map).Read(new StringReader(csv)));
+
+            Assert.Contains("FeeAmount", exception.Message);
+            Assert.Contains("row 3", exception.Message);
+        }
+
+        /// <summary>Proves a DST gap time is rejected naming the column and row.</summary>
+        [Fact]
+        public void BankStatement_RejectsDstGapTimeWithColumnAndRow()
+        {
+            string csv = BuildCsv(
+                new string[] { "Date", "AccountId", "Currency", "Amount", "Description", "AccountNumber" },
+                new string[] { "2024-03-10T02:30:00", "ACC-1", "USD", "1.00", "Gap", "" });
+            ExportColumnMap map = ExportColumnMapLoader.LoadFile(ColumnMapLocator.Find("bank-statements.json"));
+
+            ExportColumnException exception = Assert.Throws<ExportColumnException>(() => new ExportCsvReader(map).Read(new StringReader(csv)));
+
+            Assert.Contains("Date", exception.Message);
+            Assert.Contains("DST gap", exception.Message);
+            Assert.Contains("row 2", exception.Message);
+        }
+
+        /// <summary>Proves a DST overlap time is rejected naming the column and row.</summary>
+        [Fact]
+        public void BankStatement_RejectsDstAmbiguousTimeWithColumnAndRow()
+        {
+            string csv = BuildCsv(
+                new string[] { "Date", "AccountId", "Currency", "Amount", "Description", "AccountNumber" },
+                new string[] { "2024-11-03T01:30:00", "ACC-1", "USD", "1.00", "Overlap", "" });
+            ExportColumnMap map = ExportColumnMapLoader.LoadFile(ColumnMapLocator.Find("bank-statements.json"));
+
+            ExportColumnException exception = Assert.Throws<ExportColumnException>(() => new ExportCsvReader(map).Read(new StringReader(csv)));
+
+            Assert.Contains("Date", exception.Message);
+            Assert.Contains("ambiguous", exception.Message);
+            Assert.Contains("row 2", exception.Message);
+        }
+
+        /// <summary>Proves the streaming reader produces the same records as the buffered reader.</summary>
+        [Fact]
+        public async Task ExportCsvReader_ReadAsyncRecords_ProducesSameRecordsAsBuffered()
+        {
+            string csv = BuildCsv(
+                new string[] { "ProcessorId", "PayoutId", "Currency", "PayoutAmount", "PayoutDate", "CardNumber", "FeeId", "FeeAmount", "RefundId", "RefundAmount" },
+                new string[] { "P-100", "P-9001", "USD", "1000.50", "2024-01-15T12:00:00Z", "", "", "", "", "" },
+                new string[] { "P-100", "P-9002", "USD", "-25.00", "2024-01-15T12:00:00Z", "", "F-1", "-10.00", "", "" });
+            ExportColumnMap map = ExportColumnMapLoader.LoadFile(ColumnMapLocator.Find("processor-payouts.json"));
+            ExportCsvReader reader = new ExportCsvReader(map);
+            ExportSourceReadResult buffered = await reader.ReadAsync(new StringReader(csv));
+
+            List<ExportRecord> streamed = new List<ExportRecord>();
+            await foreach (ExportRecord record in reader.ReadAsyncRecords(new StringReader(csv)))
+            {
+                streamed.Add(record);
+            }
+
+            Assert.Equal(buffered.Records.Count, streamed.Count);
+            for (int index = 0; index < streamed.Count; index++)
+            {
+                Assert.Equal(buffered.Records[index].Amount, streamed[index].Amount);
+                Assert.Equal(buffered.Records[index].Currency, streamed[index].Currency);
+                Assert.Equal(buffered.Records[index].RecordId, streamed[index].RecordId);
+            }
         }
 
         /// <summary>Builds CSV text from rows of cells.</summary>

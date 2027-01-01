@@ -4,7 +4,7 @@
   "source": "LedgerInvoices",
   "columns": [
     { "name": "InvoiceId", "record": "Invoice", "property": "RecordId", "required": true },
-    { "name": "InvoiceDate", "record": "Invoice", "property": "Date", "required": true, "timeZone": "UTC" },
+    { "name": "InvoiceDate", "record": "Invoice", "property": "Date", "required": true, "timeZone": "UTC", "format": "yyyy-MM-dd" },
     { "name": "Currency", "record": "Invoice", "property": "Currency", "required": true },
     { "name": "InvoiceTotal", "record": "Invoice", "property": "Amount", "required": true }
   ]

@@ -40,11 +40,13 @@ namespace AnointedAutomation.ETL
         /// <param name="required">True when the column must be present in every row.</param>
         /// <param name="sensitive">True when the column holds a card number or bank account number and is dropped at parse time.</param>
         /// <param name="timeZone">The time zone for a Date column, or null.</param>
-        public ExportColumn(string name, ExportRecordKind? recordKind, string? property, bool required, bool sensitive, string? timeZone)
+        /// <param name="format">The exact format for a Date column, or null.</param>
+        public ExportColumn(string name, ExportRecordKind? recordKind, string? property, bool required, bool sensitive, string? timeZone, string? format = null)
         {
             ValidateName(name);
             ValidateMapping(name, recordKind, property, required, sensitive);
             ValidateTimeZone(name, property, timeZone);
+            ValidateFormat(name, format);
 
             Name = name;
             RecordKind = recordKind;
@@ -52,6 +54,7 @@ namespace AnointedAutomation.ETL
             Required = required;
             Sensitive = sensitive;
             TimeZone = timeZone;
+            Format = format;
         }
 
         /// <summary>Gets the CSV column name.</summary>
@@ -71,6 +74,9 @@ namespace AnointedAutomation.ETL
 
         /// <summary>Gets the time zone for a Date column, or null.</summary>
         public string? TimeZone { get; }
+
+        /// <summary>Gets the exact format for a Date column, or null to use invariant parsing.</summary>
+        public string? Format { get; }
 
         private static void ValidateName(string name)
         {
@@ -116,6 +122,14 @@ namespace AnointedAutomation.ETL
             if (!AllowedProperties.Contains(property))
             {
                 throw new ArgumentException("Unknown record property '" + property + "' for column '" + name + "'.", nameof(property));
+            }
+        }
+
+        private static void ValidateFormat(string name, string? format)
+        {
+            if (format != null && string.IsNullOrWhiteSpace(format))
+            {
+                throw new ArgumentException("A date format must not be blank: '" + name + "'.", nameof(format));
             }
         }
 
@@ -317,7 +331,7 @@ namespace AnointedAutomation.ETL
                 recordKind = parsed;
             }
 
-            return new ExportColumn(dto.Name, recordKind, dto.Property, dto.Required, dto.Sensitive, dto.TimeZone);
+            return new ExportColumn(dto.Name, recordKind, dto.Property, dto.Required, dto.Sensitive, dto.TimeZone, dto.Format);
         }
     }
 
@@ -341,6 +355,9 @@ namespace AnointedAutomation.ETL
 
         [JsonPropertyName("timeZone")]
         public string? TimeZone { get; set; }
+
+        [JsonPropertyName("format")]
+        public string? Format { get; set; }
     }
 
     /// <summary>A JSON DTO for an export column map.</summary>

@@ -9,6 +9,7 @@ namespace AnointedAutomation.ETL
     /// <summary>Parsing of export dates with explicit time zone handling.</summary>
     public static class ExportDateTime
     {
+        private const string ColumnLabelPrefix = "Column '";
         /// <summary>Resolves a time zone id, such as <c>UTC</c> or <c>America/New_York</c>.</summary>
         /// <param name="timeZoneId">The time zone id. Not null or blank.</param>
         /// <returns>The resolved time zone.</returns>
@@ -37,13 +38,70 @@ namespace AnointedAutomation.ETL
         /// <exception cref="ExportColumnException">The text is not a date.</exception>
         public static DateTimeOffset Parse(ExportColumn column, string text)
         {
-            string? timeZoneId = column.TimeZone;
-            if (timeZoneId == null)
+            if (column == null)
             {
-                throw new ArgumentException("A Date column must declare a time zone.");
+                throw new ArgumentNullException(nameof(column));
             }
 
-            TimeZoneInfo timeZone = ResolveTimeZone(timeZoneId);
+            if (string.IsNullOrWhiteSpace(column.TimeZone))
+            {
+                throw new ArgumentException("A Date column must declare a time zone.", nameof(column));
+            }
+
+            return Parse(column, text, 0, ResolveTimeZone(column.TimeZone));
+        }
+
+        /// <summary>Parses an export date cell and reports the row when the value is invalid.</summary>
+        /// <param name="column">The column the value came from.</param>
+        /// <param name="text">The date text. Not null.</param>
+        /// <param name="row">The logical row number in the source file.</param>
+        /// <returns>The parsed date with its explicit time zone.</returns>
+        /// <exception cref="ArgumentException">The column's time zone is unknown.</exception>
+        /// <exception cref="ExportColumnException">The text is not a date or falls in a DST gap or overlap.</exception>
+        public static DateTimeOffset Parse(ExportColumn column, string text, int row)
+        {
+            if (column == null)
+            {
+                throw new ArgumentNullException(nameof(column));
+            }
+
+            if (string.IsNullOrWhiteSpace(column.TimeZone))
+            {
+                throw new ArgumentException("A Date column must declare a time zone.", nameof(column));
+            }
+
+            return Parse(column, text, row, ResolveTimeZone(column.TimeZone));
+        }
+
+        /// <summary>Parses an export date cell with a time zone already resolved once per column.</summary>
+        /// <param name="column">The column the value came from.</param>
+        /// <param name="text">The date text. Not null.</param>
+        /// <param name="row">The logical row number in the source file.</param>
+        /// <param name="timeZone">The column's time zone, resolved once per column.</param>
+        /// <returns>The parsed date with its explicit time zone.</returns>
+        /// <exception cref="ExportColumnException">The text is not a date or falls in a DST gap or overlap.</exception>
+        public static DateTimeOffset Parse(ExportColumn column, string text, int row, TimeZoneInfo timeZone)
+        {
+            if (column == null)
+            {
+                throw new ArgumentNullException(nameof(column));
+            }
+
+            if (timeZone == null)
+            {
+                throw new ArgumentNullException(nameof(timeZone));
+            }
+
+            string? format = column.Format;
+            if (format != null)
+            {
+                if (DateTimeOffset.TryParseExact(text, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset explicitResult))
+                {
+                    return explicitResult;
+                }
+
+                throw new ExportColumnException(ColumnLabelPrefix + column.Name + "' has a value that is not a date on row " + row + ".");
+            }
 
             if (CarriesOffsetDesignator(text) && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset offsetResult))
             {
@@ -52,7 +110,17 @@ namespace AnointedAutomation.ETL
 
             if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsed))
             {
-                throw new ExportColumnException("Column '" + column.Name + "' has a value that is not a date: '" + text + "'.");
+                throw new ExportColumnException(ColumnLabelPrefix + column.Name + "' has a value that is not a date on row " + row + ".");
+            }
+
+            if (timeZone.IsInvalidTime(parsed))
+            {
+                throw new ExportColumnException(ColumnLabelPrefix + column.Name + "' has a time in a DST gap on row " + row + ".");
+            }
+
+            if (timeZone.IsAmbiguousTime(parsed))
+            {
+                throw new ExportColumnException(ColumnLabelPrefix + column.Name + "' has an ambiguous time on row " + row + ".");
             }
 
             return new DateTimeOffset(parsed, timeZone.GetUtcOffset(parsed));

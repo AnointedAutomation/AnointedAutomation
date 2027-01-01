@@ -7,7 +7,7 @@
     { "name": "PayoutId", "record": "Payout", "property": "RecordId", "required": true },
     { "name": "Currency", "record": "Payout", "property": "Currency", "required": true },
     { "name": "PayoutAmount", "record": "Payout", "property": "Amount", "required": true },
-    { "name": "PayoutDate", "record": "Payout", "property": "Date", "required": true, "timeZone": "UTC" },
+    { "name": "PayoutDate", "record": "Payout", "property": "Date", "required": true, "timeZone": "UTC", "format": "yyyy-MM-ddTHH:mm:ssZ" },
     { "name": "CardNumber", "record": null, "property": null, "sensitive": true },
     { "name": "FeeId", "record": "Fee", "property": "RecordId" },
     { "name": "FeeAmount", "record": "Fee", "property": "Amount" },

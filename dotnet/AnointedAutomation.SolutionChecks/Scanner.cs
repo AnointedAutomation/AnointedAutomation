@@ -19,10 +19,10 @@ internal sealed class Scanner
     private readonly TextWriter _stderr;
     private readonly TextWriter _stdout;
 
-    internal Scanner(TextWriter? stdout = null, TextWriter? stderr = null)
+    internal Scanner(TextWriter stdout, TextWriter stderr)
     {
-        _stdout = stdout != null ? stdout : Console.Out;
-        _stderr = stderr != null ? stderr : Console.Error;
+        _stdout = stdout;
+        _stderr = stderr;
     }
 
     internal void AddSource(string name, string path, string source, CSharpParseOptions options)
@@ -44,11 +44,11 @@ internal sealed class Scanner
         return Report();
     }
 
-    internal static int Run(string solution, string configuration, TextWriter? output = null, TextWriter? error = null)
+    internal static int Run(string solution, string configuration, TextWriter output, TextWriter error)
     {
         ProjectGraph graph = new(solution, new Dictionary<string, string> { ["Configuration"] = configuration });
-        TextWriter stdout = output != null ? output : Console.Out;
-        TextWriter stderr = error != null ? error : Console.Error;
+        TextWriter stdout = output;
+        TextWriter stderr = error;
         Scanner scanner = new(stdout, stderr);
         string root = Path.GetDirectoryName(solution) ?? throw new InvalidOperationException(solution);
         int count = 0;
