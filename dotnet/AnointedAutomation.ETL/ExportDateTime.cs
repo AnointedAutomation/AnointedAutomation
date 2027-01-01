@@ -124,17 +124,24 @@ namespace AnointedAutomation.ETL
         {
             if (DateTime.TryParseExact(text, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime formatted))
             {
-                if (timeZone.IsInvalidTime(formatted))
+                if (formatted.Kind != DateTimeKind.Unspecified)
+                {
+                    return new DateTimeOffset(formatted.ToUniversalTime(), TimeSpan.Zero);
+                }
+
+                DateTime wall = DateTime.SpecifyKind(formatted, DateTimeKind.Unspecified);
+
+                if (timeZone.IsInvalidTime(wall))
                 {
                     throw new ExportColumnException(ColumnLabelPrefix + column.Name + "' has a time in a DST gap on row " + row + ".");
                 }
 
-                if (timeZone.IsAmbiguousTime(formatted))
+                if (timeZone.IsAmbiguousTime(wall))
                 {
                     throw new ExportColumnException(ColumnLabelPrefix + column.Name + "' has an ambiguous time on row " + row + ".");
                 }
 
-                return new DateTimeOffset(formatted, timeZone.GetUtcOffset(formatted));
+                return new DateTimeOffset(wall, timeZone.GetUtcOffset(wall));
             }
 
             throw new ExportColumnException(ColumnLabelPrefix + column.Name + "' has a value that is not a date on row " + row + ".");
