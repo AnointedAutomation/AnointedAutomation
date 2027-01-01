@@ -258,7 +258,7 @@ CREATE TABLE dbo.SqlServerTestPaging (
                 .ToList();
             Assert.Equal(5, ascending.Count);
             Assert.Equal(5, ascending.Distinct().Count());
-            Assert.Equal(ascending.OrderBy(id => id).ToArray(), ascending.ToArray());
+            Assert.True(ascending.SequenceEqual(ascending.OrderBy(id => id)));
             Assert.Equal(ascending.Take(2).Reverse().Select(id => id).ToArray(), descending.Select(entity => entity.Id).ToArray());
         }
 

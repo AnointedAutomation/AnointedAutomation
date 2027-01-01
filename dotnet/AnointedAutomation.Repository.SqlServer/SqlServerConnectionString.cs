@@ -86,8 +86,8 @@ namespace AnointedAutomation.Repository.SqlServer
             }
             catch (ArgumentException ex)
             {
-                // The connection string itself is never logged: it may hold the user and password.
                 LogMessage.Warning("SqlServerConnectionString.DescribeTarget: the connection string could not be parsed.", ex);
+                // The connection string itself is never logged: it may hold the user and password.
                 return "(unparseable connection string)";
             }
         }

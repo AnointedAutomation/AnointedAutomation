@@ -678,9 +678,10 @@ namespace AnointedAutomation.Repository.SqlServer
         /// <typeparam name="T">The mapped row type.</typeparam>
         /// <param name="sql">The parameterized SQL text using <c>@p0</c>, <c>@p1</c>, ... placeholders.</param>
         /// <param name="map">Maps a <see cref="SqlDataReader"/> row to <typeparamref name="T"/>.</param>
+        /// <param name="cancellationToken">The token to cancel the attempt.</param>
         /// <param name="parameters">The parameter values, bound positionally to the placeholders.</param>
         /// <returns>The mapped rows.</returns>
-        public async Task<List<T>> QueryAsync<T>(string sql, Func<SqlDataReader, T> map, params object?[] parameters)
+        public async Task<List<T>> QueryAsync<T>(string sql, Func<SqlDataReader, T> map, CancellationToken cancellationToken = default, params object?[] parameters)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(sql);
             ArgumentNullException.ThrowIfNull(map);
@@ -689,11 +690,11 @@ namespace AnointedAutomation.Repository.SqlServer
                 parameters = Array.Empty<object?>();
             }
 
-            await OpenAsync().ConfigureAwait(false);
+            await OpenAsync(cancellationToken).ConfigureAwait(false);
             await using SqlCommand command = CreateCommand(sql, parameters);
-            await using SqlDataReader reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
+            await using SqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             List<T> rows = new List<T>();
-            while (await reader.ReadAsync().ConfigureAwait(false))
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 rows.Add(map(reader));
             }
@@ -972,17 +973,6 @@ namespace AnointedAutomation.Repository.SqlServer
             return command;
         }
 
-        private static string DescribeOwner(PropertyInfo property)
-        {
-            Type? declaringType = property.DeclaringType;
-            if (declaringType == null)
-            {
-                return property.Name;
-            }
-
-            return declaringType.FullName + "." + property.Name;
-        }
-
         private void Dispose(bool disposing)
         {
             if (!disposing || _disposed)
@@ -1077,7 +1067,7 @@ namespace AnointedAutomation.Repository.SqlServer
                 return value;
             }
 
-            throw new InvalidOperationException($"The key values are missing '{key.ColumnName}' (or '{key.Property.Name}') for entity type '{DescribeOwner(key.Property)}'.");
+            throw new InvalidOperationException($"The key values are missing '{key.ColumnName}' (or '{key.Property.Name}') for entity type '{(key.Property.DeclaringType == null ? key.Property.Name : key.Property.DeclaringType.FullName + "." + key.Property.Name)}'.");
         }
 
         private async IAsyncEnumerable<T> StreamCoreAsync<T>(

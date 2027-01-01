@@ -4,6 +4,7 @@ using Microsoft.Data.SqlClient;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -16,8 +17,8 @@ namespace AnointedAutomation.Repository.SqlServer
     /// <typeparam name="T">The entity type.</typeparam>
     public sealed class SqlServerRepository<T> : IGenericSqlServerRepository<T> where T : class
     {
-        private const string AndClause = " AND ";
-        private const string WhereClause = " WHERE ";
+        private const string AndSeparator = " AND ";
+        private const string WhereSeparator = " WHERE ";
         private readonly ISqlServerHelper _helper;
         private readonly SqlEntityModel<T> _model;
 
@@ -160,22 +161,29 @@ namespace AnointedAutomation.Repository.SqlServer
             string conjunction;
             if (!string.IsNullOrWhiteSpace(whereSql))
             {
-                sql += WhereClause + whereSql;
-                conjunction = AndClause;
+                sql += WhereSeparator + whereSql;
+                conjunction = AndSeparator;
             }
             else
             {
-                sql += WhereClause;
+                sql += WhereSeparator;
                 conjunction = string.Empty;
             }
 
+            string directionText = descending ? " DESC" : " ASC";
             int lastValueIndex = values.Count;
             sql += conjunction + SqlServerIdentifier.Quote(orderBy) + (descending ? " < " : " > ") + "@p" + lastValueIndex.ToString(CultureInfo.InvariantCulture);
             values.Add(lastValue);
-            sql += " ORDER BY " + SqlServerIdentifier.Quote(orderBy) + (descending ? " DESC" : " ASC");
+            sql += " ORDER BY " + SqlServerIdentifier.Quote(orderBy) + directionText;
+            string keysetTieBreakers = string.Join(", ", TieBreakerColumns(orderBy).Select(column => SqlServerIdentifier.Quote(column) + directionText));
+            if (!string.IsNullOrEmpty(keysetTieBreakers))
+            {
+                sql += ", " + keysetTieBreakers;
+            }
+
             sql += " OFFSET 0 ROWS FETCH NEXT @p" + values.Count.ToString(CultureInfo.InvariantCulture) + " ROWS ONLY";
             values.Add(take);
-            List<T> rows = await _helper.QueryAsync<T>(sql, reader => MapEntity(reader), values.ToArray()).ConfigureAwait(false);
+            List<T> rows = await _helper.QueryAsync<T>(sql, reader => MapEntity(reader), cancellationToken, values.ToArray()).ConfigureAwait(false);
             return rows;
         }
 
@@ -212,15 +220,22 @@ namespace AnointedAutomation.Repository.SqlServer
             string sql = "SELECT * FROM " + _model.TableName;
             if (!string.IsNullOrWhiteSpace(whereSql))
             {
-                sql += WhereClause + whereSql;
+                sql += WhereSeparator + whereSql;
             }
 
-            sql += " ORDER BY " + SqlServerIdentifier.Quote(orderBy) + (descending ? " DESC" : " ASC");
+            string pagedDirectionText = descending ? " DESC" : " ASC";
+            sql += " ORDER BY " + SqlServerIdentifier.Quote(orderBy) + pagedDirectionText;
+            string pagedTieBreakers = string.Join(", ", TieBreakerColumns(orderBy).Select(column => SqlServerIdentifier.Quote(column) + pagedDirectionText));
+            if (!string.IsNullOrEmpty(pagedTieBreakers))
+            {
+                sql += ", " + pagedTieBreakers;
+            }
+
             sql += " OFFSET @p" + values.Count.ToString(CultureInfo.InvariantCulture) +
                 " ROWS FETCH NEXT @p" + (values.Count + 1).ToString(CultureInfo.InvariantCulture) + " ROWS ONLY";
             values.Add(skip);
             values.Add(take);
-            List<T> rows = await _helper.QueryAsync<T>(sql, reader => MapEntity(reader), values.ToArray()).ConfigureAwait(false);
+            List<T> rows = await _helper.QueryAsync<T>(sql, reader => MapEntity(reader), cancellationToken, values.ToArray()).ConfigureAwait(false);
             return rows;
         }
 
@@ -286,7 +301,7 @@ namespace AnointedAutomation.Repository.SqlServer
             string sql = "SELECT * FROM " + _model.TableName;
             if (!string.IsNullOrWhiteSpace(whereSql))
             {
-                sql += WhereClause + whereSql;
+                sql += WhereSeparator + whereSql;
             }
 
             sql += " ORDER BY " + SqlServerIdentifier.Quote(orderBy);
@@ -326,6 +341,15 @@ namespace AnointedAutomation.Repository.SqlServer
         private T MapEntity(SqlDataReader reader)
         {
             return SqlServerHelper.MapEntityRow<T>(_model, reader);
+        }
+
+        private List<string> TieBreakerColumns(string orderBy)
+        {
+            return _model.KeyColumns
+                .Where(key => !string.Equals(key.ColumnName, orderBy, StringComparison.OrdinalIgnoreCase))
+                .Select(key => key.ColumnName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         private static void ValidateOrderBy(string orderBy)

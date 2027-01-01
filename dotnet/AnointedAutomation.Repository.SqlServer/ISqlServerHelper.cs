@@ -154,8 +154,9 @@ namespace AnointedAutomation.Repository.SqlServer
         /// <typeparam name="T">The mapped row type.</typeparam>
         /// <param name="sql">The parameterized SQL text using <c>@p0</c>, <c>@p1</c>, ... placeholders.</param>
         /// <param name="map">Maps a <see cref="Microsoft.Data.SqlClient.SqlDataReader"/> row to <typeparamref name="T"/>.</param>
+        /// <param name="cancellationToken">The token to cancel the attempt.</param>
         /// <param name="parameters">The parameter values, bound positionally to the placeholders.</param>
-        Task<List<T>> QueryAsync<T>(string sql, Func<Microsoft.Data.SqlClient.SqlDataReader, T> map, params object?[] parameters);
+        Task<List<T>> QueryAsync<T>(string sql, Func<Microsoft.Data.SqlClient.SqlDataReader, T> map, CancellationToken cancellationToken = default, params object?[] parameters);
 
         /// <summary>
         /// Rolls back the current transaction.
