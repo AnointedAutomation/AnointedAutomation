@@ -26,9 +26,11 @@ namespace AnointedAutomation.ETL
         }
 
         /// <summary>
-        /// Runs migration with pre-load and post-load quality gates evaluated in the engine's single index pass before any
-        /// target write. Blocking findings return a blocked summary with the observed fingerprint. Quarantine findings
-        /// mark affected rows as <see cref="RowOutcome.Quarantined"/> and write only unaffected rows.
+        /// Runs migration with pre-load quality gates evaluated in the engine index pass and post-load quality gates
+        /// evaluated after writes over the written and skipped target rows. Blocking pre-load findings return a blocked
+        /// summary with the observed fingerprint and prevent target writes. Quarantine findings mark affected rows as
+        /// <see cref="RowOutcome.Quarantined"/> and write only unaffected rows. Post-load findings are reported as a
+        /// post-load finding without rollback.
         /// </summary>
         /// <param name="engine">Engine.</param>
         /// <param name="plan">Plan.</param>
