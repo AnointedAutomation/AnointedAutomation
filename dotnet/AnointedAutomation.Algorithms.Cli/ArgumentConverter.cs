@@ -67,6 +67,11 @@ namespace AnointedAutomation.Algorithms.Cli
                 return "int[]";
             }
 
+            if (type.IsByRef && type.GetElementType() == typeof(decimal[]))
+            {
+                return "decimal[]";
+            }
+
             if (IsStringGenericType(type, typeof(IReadOnlyList<>)))
             {
                 return "IReadOnlyList<string>";
@@ -78,7 +83,7 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             throw new InvalidOperationException(
-                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<string> or IEqualityComparer<string>.");
+                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], decimal[], IReadOnlyList<string> or IEqualityComparer<string>.");
         }
 
         private static bool IsGenericType(Type type, Type definition)
@@ -89,6 +94,39 @@ namespace AnointedAutomation.Algorithms.Cli
         private static bool IsStringGenericType(Type type, Type definition)
         {
             return IsGenericType(type, definition) && type.GetGenericArguments()[0] == typeof(string);
+        }
+
+        /// <summary>
+        /// Reads a decimal array written as <c>[a,b]</c>, where the commas separate decimal numbers and no spaces are allowed.
+        /// </summary>
+        /// <param name="raw">The text the user typed, for example <c>[1,1,1]</c> or <c>[]</c>.</param>
+        /// <returns>The numbers, or null when the text is not a bracketed list of decimal numbers.</returns>
+        private static decimal[]? ParseDecimalArray(string raw)
+        {
+            if (raw.Length < 2 || raw[0] != '[' || raw[raw.Length - 1] != ']')
+            {
+                return null;
+            }
+
+            if (raw.Length == 2)
+            {
+                return Array.Empty<decimal>();
+            }
+
+            string[] parts = raw.Substring(1, raw.Length - 2).Split(',');
+            decimal[] numbers = new decimal[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                decimal number;
+                if (!decimal.TryParse(parts[i], NumberStyles.Number, CultureInfo.InvariantCulture, out number))
+                {
+                    return null;
+                }
+
+                numbers[i] = number;
+            }
+
+            return numbers;
         }
 
         /// <summary>
@@ -161,8 +199,13 @@ namespace AnointedAutomation.Algorithms.Cli
                 return ParseIntArray(raw);
             }
 
+            if (type == typeof(decimal[]))
+            {
+                return ParseDecimalArray(raw);
+            }
+
             throw new InvalidOperationException(
-                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<string> or IEqualityComparer<string>.");
+                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], decimal[], IReadOnlyList<string> or IEqualityComparer<string>.");
         }
 
         private static string[]? ParseStringArray(string raw)
@@ -232,7 +275,12 @@ namespace AnointedAutomation.Algorithms.Cli
                 return "string";
             }
 
-            return type == typeof(int[]) ? "int[]" : null;
+            if (type == typeof(int[]))
+            {
+                return "int[]";
+            }
+
+            return type == typeof(decimal[]) ? "decimal[]" : null;
         }
     }
 }
