@@ -291,7 +291,6 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             Assert.Equal(-32601, document.RootElement.GetProperty("error").GetProperty("code").GetInt32());
         }
 
-
         private static async Task<(int ExitCode, string StdOut, string StdErr)> RunMcpAsync(TestEnvironment environment, string stdinText, string modelReply)
         {
             FakeStructuredModel model = new FakeStructuredModel(modelReply);
