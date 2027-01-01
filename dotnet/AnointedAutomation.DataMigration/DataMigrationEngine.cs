@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using AnointedAutomation.DataQuality;
 using AnointedAutomation.Matching;
 
@@ -72,6 +73,82 @@ namespace AnointedAutomation.DataMigration
                 reviewQueue,
                 report.TotalComparisons,
                 report.TruncatedBlockCount);
+        }
+
+        /// <summary>
+        /// Scores probable duplicate pairs within normalized blocking blocks. Rows are grouped by the configured
+        /// blocking fields and only pairs inside a block are scored. A block over MaxCandidatesPerBlock or a block
+        /// that reaches MaxComparisonsPerBlock is not compared all-pairs: it is counted in <paramref name="truncatedBlockCount"/>
+        /// and contributes no pairs, so the caller can report it for review. Input records are never mutated.
+        /// Exact id fields are not included; use Run when exact groups are also needed.
+        /// </summary>
+        /// <param name="records">The records to score, in stable order.</param>
+        /// <param name="configuration">The matching configuration; blocking fields, fuzzy fields, threshold, ambiguity margin, bounds and ignore case.</param>
+        /// <param name="cancellationToken">Cancellation token checked before each block and while scoring pairs.</param>
+        /// <param name="truncatedBlockCount">The number of blocks that exceeded a bound and were not scored.</param>
+        /// <returns>The accepted pairs, each with its source ids and score.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="records"/> or <paramref name="configuration"/> is null.</exception>
+        /// <exception cref="OperationCanceledException">The token was canceled before a block was scored.</exception>
+        public static IReadOnlyList<ProbableDuplicatePair> FindProbableDuplicatePairs(
+            IReadOnlyList<MigrationRecord> records,
+            MatchingConfiguration configuration,
+            CancellationToken cancellationToken,
+            out int truncatedBlockCount)
+        {
+            if (object.ReferenceEquals(records, null))
+            {
+                throw new ArgumentNullException(nameof(records));
+            }
+
+            if (object.ReferenceEquals(configuration, null))
+            {
+                throw new ArgumentNullException(nameof(configuration));
+            }
+
+            if (configuration.BlockingFields.Count == 0 || configuration.FuzzyFields.Count == 0)
+            {
+                truncatedBlockCount = 0;
+                return Array.Empty<ProbableDuplicatePair>();
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            List<MigrationRecord> snapshot = new List<MigrationRecord>(records);
+            (List<IReadOnlyDictionary<string, string?>> BlockingRows, List<int> RowToRecord) blocking =
+                BuildBlockingRows(snapshot, configuration, new HashSet<string>(StringComparer.Ordinal));
+            DuplicateReport blockingReport = DataQualityEngine.FindDuplicates(blocking.BlockingRows, configuration.BlockingFields);
+            MatchScorer<MigrationRecord> scorer = new MatchScorer<MigrationRecord>(
+                configuration.FuzzyFields,
+                record => record.SourceId,
+                configuration.Threshold,
+                configuration.AmbiguityMargin,
+                configuration.IgnoreCase);
+            List<ProbableDuplicatePair> pairs = new List<ProbableDuplicatePair>();
+            int truncated = 0;
+            for (int groupIndex = 0; groupIndex < blockingReport.Groups.Count; groupIndex++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                List<MigrationRecord> members = BuildMembers(snapshot, blocking.RowToRecord, blockingReport.Groups[groupIndex]);
+                if (members.Count > configuration.MaxCandidatesPerBlock)
+                {
+                    truncated++;
+                    continue;
+                }
+
+                BlockEvaluation evaluation = ScoreBlockPairs(members, scorer, configuration);
+                if (evaluation.ComparisonLimitReached)
+                {
+                    truncated++;
+                    continue;
+                }
+
+                foreach (AcceptedEdge edge in evaluation.AcceptedEdges)
+                {
+                    pairs.Add(new ProbableDuplicatePair(members[edge.FirstIndex].SourceId, members[edge.SecondIndex].SourceId, edge.Score));
+                }
+            }
+
+            truncatedBlockCount = truncated;
+            return pairs;
         }
 
         /// <summary>

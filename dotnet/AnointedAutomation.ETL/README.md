@@ -11,7 +11,7 @@ dotnet add package AnointedAutomation.ETL
 ```
 
 - Target framework: `net10.0`
-- Dependencies: `AnointedAutomation.DataMapper`, `AnointedAutomation.DataQuality`, `AnointedAutomation.Matching`, `AnointedAutomation.GraphTheory`, `AnointedAutomation.Logging`, `AnointedAutomation.RulesEngine`
+- Dependencies: `AnointedAutomation.DataMapper`, `AnointedAutomation.DataMigration`, `AnointedAutomation.DataQuality`, `AnointedAutomation.Matching`, `AnointedAutomation.GraphTheory`, `AnointedAutomation.Logging`, `AnointedAutomation.RulesEngine`
 
 ## CSV / DataTable / IDataReader utilities
 
@@ -155,6 +155,33 @@ TransformationResult result = await TransformationEngine.RunAsync(restored, orde
 - Filters use the three-valued result of RulesEngine conditions; `IndeterminatePolicy` is `Exclude`, `Include` or `Error`, with indeterminate rows counted. Condition, cast, split, concatenate and lookup type mismatches fail with clear messages that name the step, row index and field, without raw business values.
 - Joins and sort are bounded by partitioning into spill files and external merge sort under `SpillDirectory` (system temp by default, owner-only permissions on non-Windows). Each run cleans its spill directory on success, cancellation and failure. Output order is deterministic and stable.
 - `TransformationResult.StepCounts` reconciles filtered, distinct, joined, expanded and aggregated counts per step; `Lineage` names source fields and the producing step for every final field.
+
+## Read-only data health report
+
+`DataHealthReportEngine` runs a versioned `DataHealthRecipe` against any `ISourceAdapter` and its related
+read-only sources. The recipe has no target and declares no writes; a source that reports write capability is
+still only read. The report combines schema profiling (`SchemaSampler`), completeness and format checks
+(`AnointedAutomation.DataQuality`), exact duplicate groups and probable duplicate scoring without merging
+(`AnointedAutomation.Matching`), orphaned references, and date/amount outliers. Probable duplicate comparison is blocked by the first match field's normalized value; rows with a blank value for that field have no block key and are not compared, so pairs that do not share a block key are not compared. Blocks over MaxCandidatesPerBlock or MaxComparisonsPerBlock are routed to review rather than compared all-pairs. Each finding carries an exact
+count and a bounded sample that is masked by default; `DataHealthSummary` is the machine-readable starting plan
+for another recipe. Repeat runs produce identical output.
+
+```csharp
+DataHealthRecipe recipe = new DataHealthRecipe
+{
+    PlanVersion = DataHealthRecipe.SupportedDataHealthPlanVersion,
+    Name = "donor-health",
+    ObjectName = "donors",
+    KeyFields = new List<string> { "id" },
+    RequiredFields = new List<string> { "name" },
+    FormatChecks = new List<DataHealthFormatRule> { new DataHealthFormatRule { Field = "email", RuleId = "email-format", Pattern = "^[^@]+@[^@]+$" } },
+    References = new List<DataHealthReferenceRule> { new DataHealthReferenceRule { FromField = "parent_id", ToObject = "parents", ToField = "id" } },
+    AmountRanges = new List<DataHealthAmountRangeRule> { new DataHealthAmountRangeRule { Field = "amount", Min = 0m, Max = 1000000m } }
+};
+DataHealthReport report = await DataHealthReportEngine.RunAsync(source, recipe, new DataHealthOptions(), cancellationToken);
+string json = report.ToJson();
+string startingPlan = report.Summary.ToJson();
+```
 
 ## Safety and limits
 
