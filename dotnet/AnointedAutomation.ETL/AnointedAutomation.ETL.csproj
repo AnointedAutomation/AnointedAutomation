@@ -25,6 +25,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="AnointedAutomation.ETL.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.DataMapper\AnointedAutomation.DataMapper.csproj" />
     <ProjectReference Include="..\AnointedAutomation.DataQuality\AnointedAutomation.DataQuality.csproj" />
     <ProjectReference Include="..\AnointedAutomation.GraphTheory\AnointedAutomation.GraphTheory.csproj" />

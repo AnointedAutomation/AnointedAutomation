@@ -123,7 +123,7 @@ namespace AnointedAutomation.ETL
         [JsonPropertyOrder(5)]
         public List<DataHealthFormatRule>? FormatChecks { get; set; }
 
-        /// <summary>Gets or sets the weighted fields for probable duplicate scoring through Matching.</summary>
+        /// <summary>Gets or sets the weighted fields for probable duplicate scoring through Matching. Probable duplicate comparison is blocked by the first field's normalized value (the next field is used when the first is blank), so pairs that do not share a block key are not compared.</summary>
         [JsonPropertyOrder(6)]
         public List<DataHealthMatchField>? MatchFields { get; set; }
 

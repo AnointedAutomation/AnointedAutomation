@@ -417,6 +417,10 @@ namespace AnointedAutomation.ETL
     /// <summary>Runs a read-only data health recipe against any <see cref="ISourceAdapter"/> and never writes.</summary>
     public static class DataHealthReportEngine
     {
+        private static readonly WhitespaceCollapseNormalizer BlockKeyNormalizer = new WhitespaceCollapseNormalizer();
+
+        private const string BlankMatchBlockKey = "\u0000blank";
+
         /// <summary>Runs a health recipe against one source with default options and no related sources.</summary>
         /// <param name="source">Source adapter; it is opened read-only.</param>
         /// <param name="recipe">Validated health recipe.</param>
@@ -492,7 +496,7 @@ namespace AnointedAutomation.ETL
                 new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string?>>>(StringComparer.Ordinal);
             List<DataHealthFinding> findings = new List<DataHealthFinding>();
             CollectRequiredAndFormat(primary.Rows, recipe, options, findings);
-            CollectDuplicates(primary.Rows, recipe, options, findings);
+            CollectDuplicates(primary.Rows, recipe, options, findings, cancellationToken);
             await CollectReferencesAsync(primary.Rows, recipe, relatedSources, relatedRows, options, findings, cancellationToken).ConfigureAwait(false);
             CollectRanges(primary.Rows, recipe, options, findings);
 
@@ -601,7 +605,8 @@ namespace AnointedAutomation.ETL
             IReadOnlyList<IReadOnlyDictionary<string, string?>> rows,
             DataHealthRecipe recipe,
             DataHealthOptions options,
-            List<DataHealthFinding> findings)
+            List<DataHealthFinding> findings,
+            CancellationToken cancellationToken)
         {
             if (recipe.KeyFields != null && recipe.KeyFields.Count > 0)
             {
@@ -610,7 +615,7 @@ namespace AnointedAutomation.ETL
 
             if (recipe.MatchFields != null && recipe.MatchFields.Count > 0)
             {
-                CollectProbableDuplicates(rows, recipe, options, findings);
+                CollectProbableDuplicates(rows, recipe, options, findings, cancellationToken);
             }
         }
 
@@ -634,11 +639,12 @@ namespace AnointedAutomation.ETL
             AddIfPresent(accumulator, findings);
         }
 
-        private static void CollectProbableDuplicates(
+        internal static void CollectProbableDuplicates(
             IReadOnlyList<IReadOnlyDictionary<string, string?>> rows,
             DataHealthRecipe recipe,
             DataHealthOptions options,
-            List<DataHealthFinding> findings)
+            List<DataHealthFinding> findings,
+            CancellationToken cancellationToken)
         {
             List<MatchField<HealthRow>> fields = new List<MatchField<HealthRow>>(recipe.MatchFields!.Count);
             for (int i = 0; i < recipe.MatchFields.Count; i++)
@@ -661,21 +667,88 @@ namespace AnointedAutomation.ETL
 
             Accumulator accumulator = new Accumulator(DataHealthFindingKind.ProbableDuplicate, "match-fields", "probable-duplicate", options);
             double threshold = recipe.MatchThreshold.Value;
-            for (int i = 0; i < healthRows.Count; i++)
+            foreach (List<HealthRow> block in BuildBlocks(healthRows, fields, recipe.MatchIgnoreCase).Values)
             {
-                for (int j = i + 1; j < healthRows.Count; j++)
-                {
-                    MatchCandidate<HealthRow> candidate = scorer.Score(healthRows[i], healthRows[j]);
-                    if (candidate.Score.HasValue && candidate.Score.Value >= threshold)
-                    {
-                        accumulator.AddRaw(
-                            "row " + i.ToString(CultureInfo.InvariantCulture) +
-                            " ~ row " + j.ToString(CultureInfo.InvariantCulture));
-                    }
-                }
+                ScoreBlock(block, scorer, threshold, accumulator, cancellationToken);
             }
 
             AddIfPresent(accumulator, findings);
+        }
+
+        private static void ScoreBlock(
+            List<HealthRow> block,
+            MatchScorer<HealthRow> scorer,
+            double threshold,
+            Accumulator accumulator,
+            CancellationToken cancellationToken)
+        {
+            for (int i = 0; i < block.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                for (int j = i + 1; j < block.Count; j++)
+                {
+                    if ((j & 0x3F) == 0)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+
+                    MatchCandidate<HealthRow> candidate = scorer.Score(block[i], block[j]);
+                    if (candidate.Score.HasValue && candidate.Score.Value >= threshold)
+                    {
+                        accumulator.AddRaw(
+                            "row " + block[i].Index.ToString(CultureInfo.InvariantCulture) +
+                            " ~ row " + block[j].Index.ToString(CultureInfo.InvariantCulture));
+                    }
+                }
+            }
+        }
+
+        private static Dictionary<string, List<HealthRow>> BuildBlocks(
+            List<HealthRow> rows,
+            IReadOnlyList<MatchField<HealthRow>> fields,
+            bool ignoreCase)
+        {
+            Dictionary<string, List<HealthRow>> blocks = new Dictionary<string, List<HealthRow>>(StringComparer.Ordinal);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                HealthRow row = rows[i];
+                string? key = null;
+                for (int f = 0; f < fields.Count && key == null; f++)
+                {
+                    string? value = Get(row.Values, fields[f].Name);
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        key = NormalizeBlockKey(value, ignoreCase);
+                    }
+                }
+
+                if (key == null)
+                {
+                    key = BlankMatchBlockKey;
+                }
+
+                if (!blocks.TryGetValue(key, out List<HealthRow>? block))
+                {
+                    block = new List<HealthRow>();
+                    blocks.Add(key, block);
+                }
+
+                block.Add(row);
+            }
+
+            return blocks;
+        }
+
+        private static string NormalizeBlockKey(string value, bool ignoreCase)
+        {
+            string? collapsed = BlockKeyNormalizer.Normalize(value);
+            if (collapsed == null)
+            {
+                throw new InvalidOperationException("A non-null match value normalized to a null block key.");
+            }
+
+            string composed = collapsed.Normalize(NormalizationForm.FormC);
+            return ignoreCase ? composed.ToUpperInvariant() : composed;
         }
 
         private static async Task CollectReferencesAsync(

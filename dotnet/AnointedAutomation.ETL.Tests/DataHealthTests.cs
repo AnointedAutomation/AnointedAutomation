@@ -142,6 +142,95 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Contains("parents", error.Message, StringComparison.Ordinal);
         }
 
+        /// <summary>Proves probable duplicate scoring is blocked by the first match field, so a high-scoring pair that differs in the first field is not compared.</summary>
+        [Fact]
+        public async Task HealthReport_ProbableDuplicates_BlockedByFirstMatchField()
+        {
+            DataHealthReport report = await DataHealthReportEngine.RunAsync(
+                new FakeHealthSource("donors", BlockedDuplicateRows(), canWrite: false),
+                BlockedDuplicateRecipe(new List<DataHealthMatchField>
+                {
+                    new DataHealthMatchField { Field = "name", Weight = 1.0 },
+                    new DataHealthMatchField { Field = "email", Weight = 1.0 }
+                }),
+                CancellationToken.None);
+
+            DataHealthFinding finding = Find(report, DataHealthFindingKind.ProbableDuplicate, "match-fields", "probable-duplicate");
+            Assert.Equal(1, finding.Count);
+            Assert.Contains("row 0 ~ row 1", finding.Samples, StringComparer.Ordinal);
+        }
+
+        /// <summary>Proves the blocked near-duplicate pair is reported when it shares the first match field, so the blocking test is not hiding a low score.</summary>
+        [Fact]
+        public async Task HealthReport_ProbableDuplicates_SameFirstField_IsReported()
+        {
+            DataHealthReport report = await DataHealthReportEngine.RunAsync(
+                new FakeHealthSource("donors", BlockedDuplicateRows(), canWrite: false),
+                BlockedDuplicateRecipe(new List<DataHealthMatchField>
+                {
+                    new DataHealthMatchField { Field = "email", Weight = 1.0 },
+                    new DataHealthMatchField { Field = "name", Weight = 1.0 }
+                }),
+                CancellationToken.None);
+
+            DataHealthFinding finding = Find(report, DataHealthFindingKind.ProbableDuplicate, "match-fields", "probable-duplicate");
+            Assert.Equal(3, finding.Count);
+            Assert.Contains("row 0 ~ row 2", finding.Samples, StringComparer.Ordinal);
+        }
+
+        /// <summary>Proves the probable duplicate loop throws when the caller's token is canceled before scoring.</summary>
+        [Fact]
+        public void ProbableDuplicates_HonorsCancellation()
+        {
+            using var source = new CancellationTokenSource();
+            source.Cancel();
+            List<DataHealthFinding> findings = new List<DataHealthFinding>();
+            DataHealthRecipe recipe = new DataHealthRecipe
+            {
+                PlanVersion = DataHealthRecipe.SupportedDataHealthPlanVersion,
+                Name = "cancel-duplicates",
+                ObjectName = "donors",
+                MatchFields = new List<DataHealthMatchField>
+                {
+                    new DataHealthMatchField { Field = "name", Weight = 1.0 }
+                },
+                MatchThreshold = 0.9,
+                MatchAmbiguityMargin = 0.05
+            };
+            IReadOnlyList<IReadOnlyDictionary<string, string?>> rows = new IReadOnlyDictionary<string, string?>[]
+            {
+                new Dictionary<string, string?>(StringComparer.Ordinal) { { "name", "Alice" } },
+                new Dictionary<string, string?>(StringComparer.Ordinal) { { "name", "Alicia" } }
+            };
+
+            Assert.Throws<OperationCanceledException>(() =>
+                DataHealthReportEngine.CollectProbableDuplicates(rows, recipe, new DataHealthOptions(), findings, source.Token));
+        }
+
+        private static IReadOnlyList<SourceRecord> BlockedDuplicateRows()
+        {
+            return new[]
+            {
+                Row(0, "1", "Alice Smith", "alice@example.com", "2024-01-01", "10.00", "P1"),
+                Row(1, "2", "Alice Smith", "alice@example.com", "2024-01-02", "11.00", "P1"),
+                Row(2, "3", "Alice Smyth", "alice@example.com", "2024-01-03", "12.00", "P1")
+            };
+        }
+
+        private static DataHealthRecipe BlockedDuplicateRecipe(IReadOnlyList<DataHealthMatchField> matchFields)
+        {
+            return new DataHealthRecipe
+            {
+                PlanVersion = DataHealthRecipe.SupportedDataHealthPlanVersion,
+                Name = "blocked-duplicates",
+                ObjectName = "donors",
+                MatchFields = new List<DataHealthMatchField>(matchFields),
+                MatchThreshold = 0.9,
+                MatchAmbiguityMargin = 0.05,
+                MatchIgnoreCase = true
+            };
+        }
+
         private static Dictionary<string, ISourceAdapter> RelatedSources()
         {
             return new Dictionary<string, ISourceAdapter>(StringComparer.Ordinal)
