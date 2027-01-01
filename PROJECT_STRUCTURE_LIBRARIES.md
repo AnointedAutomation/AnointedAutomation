@@ -993,6 +993,11 @@ Local data migration runner (`anointed-etl`): discover, validate, preview, dry-r
 - Tests: `AnointedAutomation.ETL.Cli.Tests`.
 - README.md: setup, commands, API and UI integration.
 
+### 66. AnointedAutomation.ETL.Recipes v1.0.0 (`dotnet/AnointedAutomation.ETL.Recipes/`)
+
+- Reusable business recipe templates.
+- Tests: `AnointedAutomation.ETL.Recipes.Tests`.
+
 ### 64. AnointedAutomation.Ownership v1.0.0 (`dotnet/AnointedAutomation.Ownership/`)
 Explicit ownership contracts for .NET: ownership attributes, the allocation-free freestanding OwnershipCell state machine and the hosted Owner<T> with exclusive creation, adoption, move and exactly-once release.
 

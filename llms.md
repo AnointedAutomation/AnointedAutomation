@@ -974,6 +974,10 @@ RunSummary dry = await new MigrationEngine(new InMemoryCheckpointStore()).RunAsy
 ```
 
 Jesus is King ✝️
+### AnointedAutomation.ETL.Recipes 1.0.0
+
+- Summary: Reusable business recipe templates.
+
 ### AnointedAutomation.DataMapper 1.0.2
 
 
