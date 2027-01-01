@@ -178,7 +178,7 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(1, summary.Quarantined);
             Assert.Equal(1, summary.Written);
             Assert.Equal(1, target.Writes);
-            Assert.Equal(2, source.Reads);
+            Assert.Equal(1, source.Reads);
             RowResult quarantined = Assert.Single(summary.Rows, r => r.Outcome == RowOutcome.Quarantined);
             Assert.Equal("O1", quarantined.SourceId);
         }

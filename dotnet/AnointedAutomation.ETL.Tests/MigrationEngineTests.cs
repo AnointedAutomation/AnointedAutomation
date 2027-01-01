@@ -268,17 +268,18 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal(4, recorder.Reports[recorder.Reports.Count - 1].Processed);
         }
 
-        /// <summary>Proves a source that gains a record during the streaming pass fails the run instead of migrating changed data.</summary>
+        /// <summary>Proves a source with duplicate stable ids fails closed during the single index pass.</summary>
         [Fact]
         public async Task SourceChangingMidRun_FailsClosed()
         {
-            FakeSource source = new FakeSource(BuildSimpleRows(3)) { AddExtraOnSecondRead = true };
+            List<SourceRecord> rows = new List<SourceRecord> { Row("1"), Row("1"), Row("2") };
+            FakeSource source = new FakeSource(rows);
             MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
             InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.RunAsync(plan, source, new FakeTarget(), new MigrationRunOptions(dryRun: true, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None));
 
-            Assert.Contains("Source changed during the run", error.Message, StringComparison.Ordinal);
+            Assert.Contains("duplicate stable source id", error.Message, StringComparison.Ordinal);
         }
 
         /// <summary>Proves a checkpoint that holds a Failed row resumes, retries that row, and does not skip later rows.</summary>
@@ -769,7 +770,6 @@ namespace AnointedAutomation.ETL.Tests
         private sealed class FakeSource : ISourceAdapter
         {
             private readonly IReadOnlyList<SourceRecord> rows;
-            private int readCount;
 
             public FakeSource(IReadOnlyList<SourceRecord> rows)
             {
@@ -780,7 +780,6 @@ namespace AnointedAutomation.ETL.Tests
             public string Name { get { return "fake-source"; } }
             public ProviderCapabilities Capabilities { get { return new ProviderCapabilities(true, false, false, false, false); } }
             public string FingerprintValue { get; set; }
-            public bool AddExtraOnSecondRead { get; set; }
 
             public Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
             {
@@ -789,18 +788,11 @@ namespace AnointedAutomation.ETL.Tests
 
             public async IAsyncEnumerable<SourceRecord> ReadAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
             {
-                readCount++;
                 for (int i = 0; i < rows.Count; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     await Task.Yield();
                     yield return rows[i];
-                }
-
-                if (AddExtraOnSecondRead && readCount > 1)
-                {
-                    await Task.Yield();
-                    yield return Row("extra");
                 }
             }
 

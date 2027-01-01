@@ -117,8 +117,7 @@ namespace AnointedAutomation.ETL
             Dictionary<string, List<int>> keyIndex = sourceIndex.KeyIndex;
             Dictionary<string, List<int>> blockIndex = sourceIndex.BlockIndex;
             List<DuplicateGroup> duplicates = sourceIndex.Duplicates;
-            RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress, postLoadGateStream);
-            context.Source = source;
+            RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress, postLoadGateStream, sourceIndex.Records);
             context.CheckpointStore = checkpointStore;
             context.QuarantineAll = state.QuarantineAll;
             context.QuarantineSourceIds = state.QuarantineSourceIds;
@@ -382,7 +381,7 @@ namespace AnointedAutomation.ETL
         {
             bool blocked = state.InitialBlocked;
             int rowIndex = 0;
-            await foreach (SourceRecord record in context.Source.ReadAsync(cancellationToken).ConfigureAwait(false))
+            foreach (SourceRecord record in context.SourceRecords)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 ValidateStreamRecord(record, rowIndex, state, context);
@@ -563,8 +562,9 @@ namespace AnointedAutomation.ETL
 
         private sealed class SourceIndex
         {
-            public SourceIndex(List<string> sourceIds, List<string?> keys, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates)
+            public SourceIndex(List<SourceRecord> records, List<string> sourceIds, List<string?> keys, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates)
             {
+                Records = records;
                 SourceIds = sourceIds;
                 Keys = keys;
                 KeyIndex = keyIndex;
@@ -578,10 +578,12 @@ namespace AnointedAutomation.ETL
             public List<string?> Keys { get; }
             public int Count { get { return SourceIds.Count; } }
             public List<string> SourceIds { get; }
+            public List<SourceRecord> Records { get; }
         }
 
         private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, QualityGateStream? gateStream, CancellationToken cancellationToken)
         {
+            List<SourceRecord> records = new List<SourceRecord>();
             List<string> sourceIds = new List<string>();
             List<string?> keys = new List<string?>();
             Dictionary<string, List<int>> keyIndex = new Dictionary<string, List<int>>(StringComparer.Ordinal);
@@ -602,6 +604,7 @@ namespace AnointedAutomation.ETL
 
                 RecordGate(gateStream, record);
                 string? key = TryReadString(record.Data, plan.SourceKeyField);
+                records.Add(record);
                 sourceIds.Add(record.SourceId);
                 keys.Add(key);
                 if (!string.IsNullOrWhiteSpace(key))
@@ -620,8 +623,8 @@ namespace AnointedAutomation.ETL
             }
 
             Dictionary<string, List<int>> blockIndex = BuildBlockIndex(keyIndex);
-            List<IReadOnlyDictionary<string, string?>> duplicateRows = new List<IReadOnlyDictionary<string, string?>>(rowIndex);
-            for (int i = 0; i < rowIndex; i++)
+            List<IReadOnlyDictionary<string, string?>> duplicateRows = new List<IReadOnlyDictionary<string, string?>>(records.Count);
+            for (int i = 0; i < records.Count; i++)
             {
                 Dictionary<string, string?> row = new Dictionary<string, string?>(StringComparer.Ordinal);
                 row[plan.SourceKeyField] = keys[i];
@@ -629,7 +632,7 @@ namespace AnointedAutomation.ETL
             }
 
             List<DuplicateGroup> duplicates = DataQualityEngine.FindDuplicates(duplicateRows, new string[] { plan.SourceKeyField }).Groups.ToList();
-            return new SourceIndex(sourceIds, keys, keyIndex, blockIndex, duplicates);
+            return new SourceIndex(records, sourceIds, keys, keyIndex, blockIndex, duplicates);
         }
 
         private static void RecordGate(QualityGateStream? gateStream, SourceRecord record)
@@ -1290,7 +1293,7 @@ namespace AnointedAutomation.ETL
         }
         private sealed class RecordProcessContext
         {
-            public RecordProcessContext(MigrationPlan plan, DataMap dataMap, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates, SourceIndex sourceIndex, ITargetAdapter target, MigrationRunOptions options, IProgress<MigrationProgress>? progress, QualityGateStream? postLoadGateStream)
+            public RecordProcessContext(MigrationPlan plan, DataMap dataMap, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates, SourceIndex sourceIndex, ITargetAdapter target, MigrationRunOptions options, IProgress<MigrationProgress>? progress, QualityGateStream? postLoadGateStream, IReadOnlyList<SourceRecord> sourceRecords)
             {
                 Plan = plan;
                 DataMap = dataMap;
@@ -1302,6 +1305,7 @@ namespace AnointedAutomation.ETL
                 Options = options;
                 Progress = progress;
                 PostLoadGateStream = postLoadGateStream;
+                SourceRecords = sourceRecords;
             }
 
             public Dictionary<string, List<int>> BlockIndex { get; }
@@ -1312,8 +1316,8 @@ namespace AnointedAutomation.ETL
             public MigrationPlan Plan { get; }
             public IProgress<MigrationProgress>? Progress { get; }
             public QualityGateStream? PostLoadGateStream { get; }
+            public IReadOnlyList<SourceRecord> SourceRecords { get; }
             public ICheckpointStore CheckpointStore { get; set; } = default!;
-            public ISourceAdapter Source { get; set; } = default!;
             public SourceIndex SourceIndex { get; }
             public ITargetAdapter Target { get; }
             public bool QuarantineAll { get; set; }
