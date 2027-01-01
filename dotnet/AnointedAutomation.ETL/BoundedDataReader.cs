@@ -154,8 +154,8 @@ namespace AnointedAutomation.ETL
             }
             catch (Exception ex)
             {
-                LogMessage.Warning("ETL.TypedColumnMap.GetValue: column value could not be converted.", ex, ("column", columnName), ("ordinal", ordinal), ("targetType", typeof(T).Name), ("exceptionType", ex.GetType().Name));
-                throw new InvalidCastException($"Column '{columnName}' at ordinal {ordinal.ToString(CultureInfo.InvariantCulture)} cannot be converted to {typeof(T).Name}.", ex);
+                LogMessage.Warning("ETL.TypedColumnMap.GetValue: column value could not be converted.", ("column", columnName), ("ordinal", ordinal), ("targetType", typeof(T).Name), ("exceptionType", ex.GetType().Name));
+                throw new InvalidCastException($"Column '{columnName}' at ordinal {ordinal.ToString(CultureInfo.InvariantCulture)} cannot be converted to {typeof(T).Name}.");
             }
         }
     }

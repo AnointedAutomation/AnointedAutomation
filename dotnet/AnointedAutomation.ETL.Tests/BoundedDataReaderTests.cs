@@ -151,6 +151,8 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Contains("ordinal 0", ex.Message, StringComparison.Ordinal);
             Assert.Contains("Int32", ex.Message, StringComparison.Ordinal);
             Assert.DoesNotContain("sensitive-cell-value", ex.Message, StringComparison.Ordinal);
+            Assert.Null(ex.InnerException);
+            Assert.DoesNotContain("sensitive-cell-value", ex.ToString(), StringComparison.Ordinal);
         }
 
         [Fact]
