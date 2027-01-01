@@ -136,6 +136,40 @@ Anthropic, Gemini and OpenAI use `ProviderOptions` for validation and a common r
 - `ReturnUnusedMemoryToOS()` - Private method for OS memory return
 - Uses .NET's no-GC region feature for optimization
 
+### 3b. AnointedAutomation.NativeMemory v1.0.0
+
+**Purpose & Functionality:**
+- Safe native memory buffers with checked allocation, aligned allocation, and exactly-once release via <see cref="SafeHandle"/>
+- Provides bounds-checked read/write access to native memory through <see cref="NativeBuffer{T}"/>
+- Allocation validates length, alignment, and overflow before allocating; allocation failure throws <see cref="NativeAllocationException"/>
+- Accessor methods throw <see cref="ArgumentOutOfRangeException"/> for out-of-range indices and <see cref="ObjectDisposedException"/> after disposal
+
+**Key Classes:**
+- `NativeBuffer<T>` - A managed wrapper around native memory that provides bounds-checked read/write access where `T : unmanaged`
+  - `static NativeBuffer<T> Allocate(INativeAllocator allocator, int length, int alignment)` - allocates checked native memory
+  - `int Length` - number of elements in the buffer
+  - `T Read(int index)` - reads an element at the specified index (throws <see cref="ArgumentOutOfRangeException"/> if index is out of range)
+  - `void Write(int index, T value)` - writes an element at the specified index (throws <see cref="ArgumentOutOfRangeException"/> if index is out of range)
+  - `SpanLease<T> BorrowSpan()` - borrows the whole buffer as a `Span<T>` that keeps the memory alive until the lease is disposed; no member returns a bare `Span<T>`
+  - `void Dispose()` - releases the allocated native memory exactly once; the <see cref="SafeHandle"/> finalizer serves as a cleanup fallback when the caller never disposes
+
+- `SpanLease<T>` - A `ref struct` that holds the borrowed `Span<T>` (its `Span` property throws `ObjectDisposedException` after `Dispose`) and releases its reference exactly once
+
+- `NativeAllocationHandle` - An <see cref="internal sealed class"/> : <see cref="SafeHandle"/> whose <c>ReleaseHandle</c> calls the allocator's <c>Free</c> method exactly once
+- `NativeAllocationException` - An <see cref="OutOfMemoryException"/> subclass thrown when a native memory allocation fails, carrying the requested byte count and alignment
+- `SystemNativeAllocator` - The singleton allocator that uses `NativeMemory.AlignedAlloc` and `NativeMemory.AlignedFree`
+
+**Dependencies:**
+- **Internal:** AnointedAutomation.Ownership
+- **External:** .NET 10.0 (net10.0) framework only
+
+**Public API Surface:**
+- `NativeBuffer<T>.Allocate(INativeAllocator, int, int)` - static factory for allocation
+- `NativeBuffer<T>.Length` - read-only property
+- `NativeBuffer<T>.Read(int)` / `NativeBuffer<T>.Write(int, T)` - bounds-checked accessors
+- `NativeAllocationHandle` - internal SafeHandle for exactly-once release
+- `NativeAllocationException` - exception for allocation failure
+
 ### 4. AnointedAutomation.APIMiddlewares v0.0.16
 
 **Purpose & Functionality:**

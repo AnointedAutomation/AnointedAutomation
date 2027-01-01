@@ -75,3 +75,6 @@ dotnet/AnointedAutomation.APIMiddlewares/Bombs/
 
 # Local git worktrees
 .worktrees/
+
+# BenchmarkDotNet
+**/BenchmarkDotNet.Artifacts/

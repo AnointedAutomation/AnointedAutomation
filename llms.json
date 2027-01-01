@@ -886,6 +886,32 @@
       "notes": "Owner<T>.Create(factory, release) takes exclusive ownership of a new payload and Owner<T>.Adopt(existing, release) takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease."
     },
     {
+      "id": "AnointedAutomation.NativeMemory",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Checked native memory buffers: NativeBuffer<T> allocates aligned memory through a caller-supplied INativeAllocator, bounds-checks element access, lends a Span<T> through a lease, and releases exactly once through a SafeHandle with a finalizer fallback. Checked contracts for the documented patterns, not proven memory safety.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.NativeMemory",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.NativeMemory",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.NativeMemory/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Ownership"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.NativeMemory"
+      ],
+      "keyTypes": [
+        "NativeBuffer",
+        "SpanLease",
+        "INativeAllocator",
+        "SystemNativeAllocator",
+        "NativeAllocationException"
+      ],
+      "notes": "NativeBuffer<T>.Allocate(INativeAllocator allocator, int length, int alignment) is the only factory: a null allocator throws ArgumentNullException, length < 1, an alignment that is not a positive power of two and length * sizeof(T) above int.MaxValue throw ArgumentOutOfRangeException before any allocation, and an allocator that returns IntPtr.Zero throws NativeAllocationException with the byte count and alignment. Read and Write check the index against [0, Length) and throw ObjectDisposedException after Dispose. BorrowSpan returns a SpanLease<T> that adds one SafeHandle reference; Dispose ends it exactly once, Span after that throws ObjectDisposedException, and a buffer disposed while leased frees the memory when the last lease ends. SystemNativeAllocator.Instance uses NativeMemory.AlignedAlloc and AlignedFree; the memory is not zeroed."
+    },
+    {
       "id": "AnointedAutomation.Pipelines",
       "version": "1.0.2",
       "targetFramework": "net10.0",

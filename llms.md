@@ -1093,6 +1093,29 @@ using VoiceControlClient control = await VoiceControlClient.ConnectAsync(host, p
 await control.SendAsync(VoiceControlCommand.SetAllowed("party:42", "user-1", new[] { "user-2" }), ct);
 ```
 
+### AnointedAutomation.NativeMemory 1.0.0
+
+Checked native memory buffers: aligned allocation through a caller-supplied `INativeAllocator`, bounds-checked access, a `Span<T>` lease that keeps the memory alive, and exactly-once release via `SafeHandle` with a finalizer fallback.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Ownership
+- Namespaces: `AnointedAutomation.NativeMemory`
+- Key types: `NativeBuffer`, `SpanLease`, `INativeAllocator`, `SystemNativeAllocator`, `NativeAllocationException`
+- Notes: `NativeBuffer<T>.Allocate(INativeAllocator allocator, int length, int alignment)` is the only factory: it validates the null allocator, `length < 1`, an alignment that is not a positive power of two and `length * sizeof(T)` above `int.MaxValue` before any allocation. `Read` and `Write` check the index against `[0, Length)` and throw `ObjectDisposedException` after `Dispose`. `BorrowSpan()` returns a `SpanLease<T>` that adds one `SafeHandle` reference; `Dispose` ends it exactly once, `Span` after that throws `ObjectDisposedException`, and a buffer disposed while leased frees the memory when the last lease ends. `NativeBuffer<T>` has no member that returns a bare `Span<T>`. `SystemNativeAllocator.Instance` uses `NativeMemory.AlignedAlloc` and `AlignedFree`; the memory is not zeroed. Designed for .NET only; checked contracts for the documented patterns, not proven memory safety.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.NativeMemory (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.NativeMemory/README.md)
+
+```bash
+dotnet add package AnointedAutomation.NativeMemory
+```
+
+```csharp
+using AnointedAutomation.NativeMemory;
+
+var allocator = SystemNativeAllocator.Instance;
+using var buffer = NativeBuffer<int>.Allocate(allocator, 10, 64);
+buffer.Write(0, 42);
+var value = buffer.Read(0);
+```
+
 ### AnointedAutomation.Notifications 1.0.1
 
 Channel-independent notification messages for .NET: build a message once, validate it, format it per channel with a caller-supplied formatter, and resolve one delivery channel per recipient from preferences, exclusions and an ordered fallback list. Pure, synchronous, in-memory and dependency-free: no I/O, no clock reads, no third party NuGet.
