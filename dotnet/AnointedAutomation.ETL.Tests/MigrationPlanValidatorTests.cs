@@ -543,6 +543,11 @@ namespace AnointedAutomation.ETL.Tests
                 Writes++;
                 return Task.FromResult(new WriteReceipt(WriteStatus.Applied, "Applied."));
             }
+
+            public Task AbortAsync(CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
         }
     }
 }

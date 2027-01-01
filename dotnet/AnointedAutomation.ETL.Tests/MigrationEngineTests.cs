@@ -111,7 +111,7 @@ namespace AnointedAutomation.ETL.Tests
             FakeSource source = new FakeSource(rows);
             FakeTarget target = new FakeTarget();
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
-            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
             RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: true, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None);
 
             source.FingerprintValue = "different";
@@ -129,7 +129,7 @@ namespace AnointedAutomation.ETL.Tests
             FakeSource source = new FakeSource(rows);
             FakeTarget target = new FakeTarget { UnknownOnWriteCount = 1, ApplyOnUnknown = true };
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
-            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
 
             RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:1", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
 
@@ -152,7 +152,7 @@ namespace AnointedAutomation.ETL.Tests
             FakeTarget target = new FakeTarget { UnknownOnWriteCount = 1, ApplyOnUnknown = false, CanReadBackValue = false };
             InMemoryCheckpointStore store = new InMemoryCheckpointStore();
             MigrationEngine engine = new MigrationEngine(store);
-            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
 
             RunSummary summary = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: "fp:2", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
 
@@ -192,7 +192,7 @@ namespace AnointedAutomation.ETL.Tests
         [Fact]
         public async Task Errors_FailClosed()
         {
-            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
             FakeTarget badDecimal = new FakeTarget();
@@ -208,6 +208,38 @@ namespace AnointedAutomation.ETL.Tests
 
             FakeTarget noUpsert = new FakeTarget { CanUpsertValue = false };
             await Assert.ThrowsAsync<InvalidOperationException>(() => engine.RunAsync(plan, new FakeSource(badRows), noUpsert, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None));
+        }
+
+        /// <summary>Proves cancelling mid-run aborts the target and rolls back the writes already applied.</summary>
+        [Fact]
+        public async Task Cancellation_MidRun_AbortsTarget()
+        {
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
+            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
+            FakeTarget target = new FakeTarget { BlockFirstWrite = true };
+            using CancellationTokenSource cts = new CancellationTokenSource();
+
+            FakeSource source = new FakeSource(BuildSimpleRows(100));
+            string fingerprint = await source.GetFingerprintAsync(CancellationToken.None);
+            Task<RunSummary> run = engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: fingerprint, expectedPlanHash: plan.ComputePlanHash()), cts.Token);
+            DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+            while (target.Writes == 0 && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(10);
+            }
+
+            if (target.Writes == 0)
+            {
+                await run.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+
+            Assert.True(target.Writes > 0, "The first write was not reached.");
+            await cts.CancelAsync();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+            Assert.Equal(1, target.AbortCount);
+            Assert.Empty(target.Stored);
+            target.FirstWriteGate.TrySetResult(true);
         }
 
         /// <summary>Proves a nested foreign-key path maps to the target field and parents are written before children.</summary>
@@ -257,7 +289,7 @@ namespace AnointedAutomation.ETL.Tests
         {
             ProgressRecorder recorder = new ProgressRecorder();
             FakeTarget target = new FakeTarget();
-            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
             RunSummary summary = await engine.RunAsync(plan, new FakeSource(BuildSimpleRows(4)), target, new MigrationRunOptions(dryRun: false, allowResume: false, expectedSourceFingerprint: "fp:4", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None, recorder);
@@ -273,7 +305,7 @@ namespace AnointedAutomation.ETL.Tests
         public async Task SourceChangingMidRun_FailsClosed()
         {
             FakeSource source = new FakeSource(BuildSimpleRows(3)) { AddExtraOnSecondRead = true };
-            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
             MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
 
             InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.RunAsync(plan, source, new FakeTarget(), new MigrationRunOptions(dryRun: true, allowResume: false, expectedSourceFingerprint: null), CancellationToken.None));
@@ -311,7 +343,7 @@ namespace AnointedAutomation.ETL.Tests
             FakeSource source = new FakeSource(new List<SourceRecord> { Row("1") });
             FakeTarget target = new FakeTarget { UnknownOnWriteCount = 1, ApplyOnUnknown = true, CanReadBackValue = false };
             InMemoryCheckpointStore store = new InMemoryCheckpointStore();
-            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
             MigrationEngine engine = new MigrationEngine(store);
 
             RunSummary first = await engine.RunAsync(plan, source, target, new MigrationRunOptions(dryRun: false, allowResume: true, expectedSourceFingerprint: "fp:1", expectedPlanHash: plan.ComputePlanHash()), CancellationToken.None);
@@ -335,7 +367,7 @@ namespace AnointedAutomation.ETL.Tests
         [Fact]
         public async Task Plan_SerializesAndRunsAfterRoundTrip()
         {
-            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
             string json = JsonSerializer.Serialize(plan);
             MigrationPlan restored = JsonSerializer.Deserialize<MigrationPlan>(json)!;
             FakeTarget target = new FakeTarget();
@@ -422,7 +454,7 @@ namespace AnointedAutomation.ETL.Tests
         [Fact]
         public void ValidateSchemaCompatibility_SourceNameMismatch_ReportsIssue()
         {
-            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
 
             SchemaCompatibility result = plan.ValidateSchemaCompatibility("other-src", "dst");
 
@@ -436,7 +468,7 @@ namespace AnointedAutomation.ETL.Tests
         [Fact]
         public void ValidateSchemaCompatibility_TargetNameMismatch_ReportsIssue()
         {
-            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 10);
+            MigrationPlan plan = CreatePlan(DuplicatePolicy.Error, ApplyMode.Upsert, 1);
 
             SchemaCompatibility result = plan.ValidateSchemaCompatibility("src", "other-dst");
 
@@ -627,6 +659,9 @@ namespace AnointedAutomation.ETL.Tests
             public bool CanReadBackValue { get; set; } = true;
             public bool CanUpsertValue { get; set; } = true;
             public int MaxBufferedBatch { get; set; }
+            public int AbortCount { get; private set; }
+            public TaskCompletionSource<bool> FirstWriteGate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            public bool BlockFirstWrite { get; set; }
 
             public string Name { get { return "fake-target"; } }
             public ProviderCapabilities Capabilities { get { return new ProviderCapabilities(true, true, CanUpsertValue, CanReadBackValue, false); } }
@@ -644,14 +679,14 @@ namespace AnointedAutomation.ETL.Tests
                 return Task.FromResult<JsonObject?>(value == null ? null : (JsonObject)value.DeepClone());
             }
 
-            public Task<WriteReceipt> WriteAsync(string targetKey, JsonObject row, ApplyMode mode, CancellationToken cancellationToken)
+            public async Task<WriteReceipt> WriteAsync(string targetKey, JsonObject row, ApplyMode mode, CancellationToken cancellationToken)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 Writes++;
                 MaxBufferedBatch = Math.Max(MaxBufferedBatch, 1);
                 if (Writes == FailOnWriteCount)
                 {
-                    return Task.FromResult(new WriteReceipt(WriteStatus.Failed, "Injected failure."));
+                    return new WriteReceipt(WriteStatus.Failed, "Injected failure.");
                 }
 
                 if (Writes == UnknownOnWriteCount)
@@ -661,17 +696,30 @@ namespace AnointedAutomation.ETL.Tests
                         Stored[targetKey] = (JsonObject)row.DeepClone();
                     }
 
-                    return Task.FromResult(new WriteReceipt(WriteStatus.UnknownOutcome, "Injected unknown outcome."));
+                    return new WriteReceipt(WriteStatus.UnknownOutcome, "Injected unknown outcome.");
                 }
 
                 if (mode == ApplyMode.Insert && Stored.ContainsKey(targetKey))
                 {
-                    return Task.FromResult(new WriteReceipt(WriteStatus.Failed, "Key exists."));
+                    return new WriteReceipt(WriteStatus.Failed, "Key exists.");
                 }
 
                 Stored[targetKey] = (JsonObject)row.DeepClone();
                 WriteOrder.Add(targetKey);
-                return Task.FromResult(new WriteReceipt(WriteStatus.Applied, "Applied."));
+                if (Writes == 1 && BlockFirstWrite)
+                {
+                    await FirstWriteGate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                return new WriteReceipt(WriteStatus.Applied, "Applied.");
+            }
+
+            public Task AbortAsync(CancellationToken cancellationToken)
+            {
+                AbortCount++;
+                Stored.Clear();
+                WriteOrder.Clear();
+                return Task.CompletedTask;
             }
         }
     }

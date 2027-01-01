@@ -37,11 +37,11 @@ namespace AnointedAutomation.ETL
             Key = key;
         }
 
-        /// <summary>Gets the key or name of the secret inside the provider. This is not secret material.</summary>
-        public string Key { get; }
-
         /// <summary>Gets the id of the credential provider that holds the secret.</summary>
         public string ProviderId { get; }
+
+        /// <summary>Gets the key or name of the secret inside the provider. This is not secret material.</summary>
+        public string Key { get; }
 
         /// <summary>Returns a masked representation; the key is not printed.</summary>
         /// <returns>The masked text.</returns>
@@ -184,6 +184,32 @@ namespace AnointedAutomation.ETL
                 + ", write=" + WriteCredentials.ProviderId + "/" + WriteCredentials.Key + ")";
         }
 
+        private static bool ContainsAny(string value, string characters)
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (characters.IndexOf(value[i]) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool ContainsWhitespaceOrControl(string value)
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (char.IsWhiteSpace(value[i]) || char.IsControl(value[i]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static void RequireDatabase(string database, string parameterName)
         {
             if (string.IsNullOrWhiteSpace(database))
@@ -228,32 +254,6 @@ namespace AnointedAutomation.ETL
                     throw new ArgumentException("The provider name contains an illegal character.", parameterName);
                 }
             }
-        }
-
-        private static bool ContainsAny(string value, string characters)
-        {
-            for (int i = 0; i < value.Length; i++)
-            {
-                if (characters.IndexOf(value[i]) >= 0)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static bool ContainsWhitespaceOrControl(string value)
-        {
-            for (int i = 0; i < value.Length; i++)
-            {
-                if (char.IsWhiteSpace(value[i]) || char.IsControl(value[i]))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
     }
 
@@ -321,11 +321,11 @@ namespace AnointedAutomation.ETL
             _timeProvider = timeProvider;
         }
 
-        /// <summary>Gets the immutable allowed subject names for certificate validation.</summary>
-        public IReadOnlyList<string> AllowedSubjectNames { get; }
-
         /// <summary>Gets whether invalid certificates are allowed.</summary>
         public bool AllowInvalidCertificate { get; }
+
+        /// <summary>Gets the immutable allowed subject names for certificate validation.</summary>
+        public IReadOnlyList<string> AllowedSubjectNames { get; }
 
         /// <summary>Gets whether TLS is required.</summary>
         public bool RequireSsl { get; }
@@ -358,13 +358,26 @@ namespace AnointedAutomation.ETL
             RequireTrustedChain(certificate, host);
         }
 
-        private void RequireValidityTime(X509Certificate2 certificate, string host)
+        private static bool MatchesName(X509Certificate2 certificate, string name)
         {
-            DateTime nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
-            if (certificate.NotBefore.ToUniversalTime() > nowUtc || certificate.NotAfter.ToUniversalTime() < nowUtc)
+            X509SubjectAlternativeNameExtension? san = null;
+            foreach (X509Extension extension in certificate.Extensions)
             {
-                throw new TlsCertificateValidationException("The certificate for host '" + host + "' is expired or not yet valid.");
+                X509SubjectAlternativeNameExtension? found = extension as X509SubjectAlternativeNameExtension;
+                if (found != null)
+                {
+                    san = found;
+                    break;
+                }
             }
+
+            if (san != null && san.EnumerateDnsNames().Any(dnsName => string.Equals(dnsName, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+
+            string simpleName = certificate.GetNameInfo(X509NameType.SimpleName, false);
+            return string.Equals(simpleName, name, StringComparison.OrdinalIgnoreCase);
         }
 
         private void RequireMatchingName(X509Certificate2 certificate, string host)
@@ -425,26 +438,13 @@ namespace AnointedAutomation.ETL
             }
         }
 
-        private static bool MatchesName(X509Certificate2 certificate, string name)
+        private void RequireValidityTime(X509Certificate2 certificate, string host)
         {
-            X509SubjectAlternativeNameExtension? san = null;
-            foreach (X509Extension extension in certificate.Extensions)
+            DateTime nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+            if (certificate.NotBefore.ToUniversalTime() > nowUtc || certificate.NotAfter.ToUniversalTime() < nowUtc)
             {
-                X509SubjectAlternativeNameExtension? found = extension as X509SubjectAlternativeNameExtension;
-                if (found != null)
-                {
-                    san = found;
-                    break;
-                }
+                throw new TlsCertificateValidationException("The certificate for host '" + host + "' is expired or not yet valid.");
             }
-
-            if (san != null && san.EnumerateDnsNames().Any(dnsName => string.Equals(dnsName, name, StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
-
-            string simpleName = certificate.GetNameInfo(X509NameType.SimpleName, false);
-            return string.Equals(simpleName, name, StringComparison.OrdinalIgnoreCase);
         }
     }
 
