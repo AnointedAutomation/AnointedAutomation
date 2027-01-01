@@ -5,6 +5,7 @@ using Microsoft.Build.Execution;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -15,6 +16,14 @@ internal sealed class Scanner
     private readonly Dictionary<string, List<Candidate>> candidates = new(StringComparer.Ordinal);
     private readonly HashSet<string> files = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private readonly Dictionary<string, List<Site>> groups = new(StringComparer.Ordinal);
+    private readonly TextWriter _stderr;
+    private readonly TextWriter _stdout;
+
+    internal Scanner(TextWriter? stdout = null, TextWriter? stderr = null)
+    {
+        _stdout = stdout != null ? stdout : Console.Out;
+        _stderr = stderr != null ? stderr : Console.Error;
+    }
 
     internal void AddSource(string name, string path, string source, CSharpParseOptions options)
     {
@@ -35,10 +44,12 @@ internal sealed class Scanner
         return Report();
     }
 
-    internal static int Run(string solution, string configuration)
+    internal static int Run(string solution, string configuration, TextWriter? output = null, TextWriter? error = null)
     {
         ProjectGraph graph = new(solution, new Dictionary<string, string> { ["Configuration"] = configuration });
-        Scanner scanner = new();
+        TextWriter stdout = output != null ? output : Console.Out;
+        TextWriter stderr = error != null ? error : Console.Error;
+        Scanner scanner = new(stdout, stderr);
         string root = Path.GetDirectoryName(solution) ?? throw new InvalidOperationException(solution);
         int count = 0;
         foreach (ProjectInstance project in graph.ProjectNodes.Select(node => node.ProjectInstance).OrderBy(n => n.FullPath, StringComparer.Ordinal))
@@ -48,7 +59,7 @@ internal sealed class Scanner
             count++;
         }
         if (scanner.files.Count == 0) throw new InvalidOperationException("No C# compile inputs found.");
-        Console.Error.WriteLine($"AA solution checks: {count} project evaluations, {scanner.files.Count} source files.");
+        stderr.WriteLine($"AA solution checks: {count} project evaluations, {scanner.files.Count} source files.");
         return scanner.Check();
     }
 
@@ -229,10 +240,10 @@ internal sealed class Scanner
             ends[site.File] = Math.Max(previousEnd, site.End);
             if (site.Block && site.Offset < previousEnd) continue;
             string prefix = site.Block ? "block in " : string.Empty;
-            Console.Error.WriteLine($"{site.File}({site.Line}): error AA0020: {prefix}{site.Member} duplicates {other.Member} at {other.File}({other.Line}) [{site.Project}]");
+            _stderr.WriteLine($"{site.File}({site.Line}): error AA0020: {prefix}{site.Member} duplicates {other.Member} at {other.File}({other.Line}) [{site.Project}]");
             failures++;
         }
-        Console.WriteLine($"AA0020 duplicate declarations: {failures}");
+        _stdout.WriteLine($"AA0020 duplicate declarations: {failures}");
         return failures == 0 ? 0 : 1;
     }
 

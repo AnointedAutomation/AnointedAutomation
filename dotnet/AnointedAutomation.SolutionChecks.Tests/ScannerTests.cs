@@ -215,22 +215,10 @@ EndGlobal");
     {
         StringWriter outWriter = new();
         StringWriter errWriter = new();
-        TextWriter oldOut = Console.Out;
-        TextWriter oldErr = Console.Error;
-        Console.SetOut(outWriter);
-        Console.SetError(errWriter);
-        try
-        {
-            int result = Scanner.Run(solution, configuration);
-            stdout = outWriter.ToString();
-            stderr = errWriter.ToString();
-            return result;
-        }
-        finally
-        {
-            Console.SetOut(oldOut);
-            Console.SetError(oldErr);
-        }
+        int result = Scanner.Run(solution, configuration, outWriter, errWriter);
+        stdout = outWriter.ToString();
+        stderr = errWriter.ToString();
+        return result;
     }
 
     private static void WriteCsproj(string path, string compileItem)
