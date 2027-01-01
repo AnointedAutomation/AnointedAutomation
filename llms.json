@@ -2294,7 +2294,7 @@
     },
     {
       "id": "AnointedAutomation.Scheduling",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "targetFramework": "net10.0",
       "description": "Recurrence schedule calculations for .NET with no dependencies: daily, weekly and monthly occurrences in a caller-supplied IANA time zone, with documented rules for DST gaps (spring forward moves forward by the gap), DST overlaps (fall back uses the earlier instant) and month-end days (31st clamps to last day of month).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Scheduling",
@@ -2311,7 +2311,8 @@
         "RecurrenceFrequency",
         "RecurrenceRule",
         "RecurrenceCalculator",
-        "MaxOccurrences"
+        "MaxOccurrences",
+        "Periodic"
       ],
       "notes": "The API is pure, synchronous and in-memory; no I/O, no clock reads, no static mutable state. Caller programming errors throw ArgumentNullException, ArgumentException or ArgumentOutOfRangeException at the public boundary. Occurrence k is always computed from the anchor (anchor + k * interval), never by adding to the previous occurrence, so month-end dates never drift. Start is exclusive, end is inclusive; all outputs are UTC DateTimeOffset. The Quick Start example in the package README is compiled and run as a test. RecurrenceFrequency has Unknown = 0 (rejected by RecurrenceRule), Daily = 1, Weekly = 2, Monthly = 3."
     },
