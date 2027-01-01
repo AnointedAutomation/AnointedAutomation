@@ -2017,6 +2017,28 @@
       "notes": "ToChunks<T>(chunkSize) is an extension on IEnumerable<T>. 1.1.0 (breaking): compiled against AnointedAutomation.Serialization 2.0.2 and this package's own JsonElement accessors are removed; use AnointedAutomation.Serialization.Json.JsonElementExtensions, which already carried every one of them. 1.1.0 (breaking): BsonMap is now the ONE implementation of the 18 shared null-safe BSON accessors, with the behaviour Repository.Mongo pinned: narrowing (Int64 to int, Double and Decimal128 to integral) is range-checked and never wraps, GetNumberAsStringOrNull renders Int64 exactly above 2^53, AsStringOrNull returns null for BsonNull instead of the text BsonNull, decimal-string parsing is culture-invariant, and every document overload accepts a null document. Repository.Mongo's copy in BsonValueExtensions is gone; that package keeps only its Mongo-specific readers."
     },
     {
+      "id": "AnointedAutomation.OncePerDatabase",
+      "version": "0.1.0",
+      "targetFramework": "net10.0",
+      "description": "Runs lazy database setup work once per scope and database name, with single-flight concurrency and retry after a failed run.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.OncePerDatabase",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.OncePerDatabase",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.OncePerDatabase/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Repository"
+      ],
+      "keyTypes": [
+        "OncePerDatabase"
+      ],
+      "notes": "Concurrent first callers share one run; a failed run is removed and logged at Warning with the exception, so the next call retries. Blank scope or database name throws ArgumentException."
+    },
+    {
       "id": "AnointedAutomation.Repository.Mongo",
       "version": "6.2.0",
       "targetFramework": "net10.0",
@@ -2034,6 +2056,7 @@
         "anointed": [
           "AnointedAutomation.Logging",
           "AnointedAutomation.Objects",
+          "AnointedAutomation.OncePerDatabase",
           "AnointedAutomation.Optimization",
           "AnointedAutomation.Serialization"
         ]
@@ -2131,15 +2154,18 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.Relational/README.md",
       "dependencies": {
         "nuget": [],
-        "anointed": []
+        "anointed": [
+          "AnointedAutomation.OncePerDatabase"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.Repository.Relational"
       ],
       "keyTypes": [
-        "RelationalCommand"
+        "RelationalCommand",
+        "RelationalOncePerDatabase"
       ],
-      "notes": "AddInput binds typed parameters. StreamAsync owns the reader and leaves command and connection disposal to the caller."
+      "notes": "AddInput binds typed parameters. StreamAsync owns the reader and leaves command and connection disposal to the caller. RelationalOncePerDatabase runs lazy setup work once per scope and database name, with single-flight concurrency and retry after a failed run."
     },
     {
       "id": "AnointedAutomation.Repository.Snowflake",

@@ -1,11 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using AnointedAutomation.Logging;
+using AnointedAutomation.Repository;
 using MongoDB.Driver;
 using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace AnointedAutomation.Repository.Mongo
@@ -18,16 +15,13 @@ namespace AnointedAutomation.Repository.Mongo
     /// </summary>
     public static class MongoOncePerDatabase
     {
-        private static readonly ConcurrentDictionary<string, Lazy<Task>> Runs = new ConcurrentDictionary<string, Lazy<Task>>(StringComparer.Ordinal);
-
         /// <summary>True when the scope already completed successfully for the database name.</summary>
         /// <param name="scope">The scope.</param>
         /// <param name="databaseName">The database name.</param>
         /// <returns>Whether the work is marked done.</returns>
         public static bool IsDone(string scope, string databaseName)
         {
-            Lazy<Task>? run;
-            return Runs.TryGetValue(Key(scope, databaseName), out run) && run.IsValueCreated && run.Value.IsCompletedSuccessfully;
+            return OncePerDatabase.IsDone(scope, databaseName);
         }
 
         /// <summary>Runs <paramref name="work"/> unless this scope already completed (or is running) for this database name.</summary>
@@ -36,12 +30,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="work">The work; an exception removes the entry so the next call runs it again.</param>
         public static void Run(string scope, string databaseName, Action work)
         {
-            ArgumentNullException.ThrowIfNull(work);
-            RunAsync(scope, databaseName, () =>
-            {
-                work();
-                return Task.CompletedTask;
-            }).GetAwaiter().GetResult();
+            OncePerDatabase.Run(scope, databaseName, work);
         }
 
         /// <summary>
@@ -52,21 +41,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="databaseName">The database the work is for.</param>
         /// <param name="work">The work; an exception removes the entry so the next call runs it again.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
-        public static async Task RunAsync(string scope, string databaseName, Func<Task> work)
+        public static Task RunAsync(string scope, string databaseName, Func<Task> work)
         {
-            ArgumentNullException.ThrowIfNull(work);
-            string key = Key(scope, databaseName);
-            Lazy<Task> run = Runs.GetOrAdd(key, _ => new Lazy<Task>(work, LazyThreadSafetyMode.ExecutionAndPublication));
-            try
-            {
-                await run.Value.ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Runs.TryRemove(new KeyValuePair<string, Lazy<Task>>(key, run));
-                LogMessage.Warning($"MongoOncePerDatabase: setup '{scope}' for database '{databaseName}' failed and will run again on the next call", ex);
-                throw;
-            }
+            return OncePerDatabase.RunAsync(scope, databaseName, work);
         }
 
         /// <summary>Same as <see cref="RunAsync(string, string, Func{Task})"/>, keyed by the name of <paramref name="database"/>.</summary>
@@ -98,13 +75,6 @@ namespace AnointedAutomation.Repository.Mongo
                 throw new InvalidOperationException($"MongoOncePerDatabase: the helper has no database name for scope {scope}.");
             }
             return RunAsync(scope, name, work);
-        }
-
-        private static string Key(string scope, string databaseName)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(scope);
-            ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
-            return scope + "|" + databaseName;
         }
     }
 }

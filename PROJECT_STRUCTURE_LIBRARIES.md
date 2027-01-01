@@ -812,6 +812,12 @@ A generic repository and helper for MySQL over Entity Framework Core and the Pom
 - Tests: `AnointedAutomation.Repository.MySql.Tests`.
 - README.md: usage and reference.
 
+### 34b. AnointedAutomation.OncePerDatabase v0.1.0 (`dotnet/AnointedAutomation.OncePerDatabase/`)
+Runs lazy database setup work once per scope and database name, with single-flight concurrency and retry after a failed run.
+
+- Tests: `AnointedAutomation.OncePerDatabase.Tests`.
+- README.md: usage and reference.
+
 ### 34. AnointedAutomation.Repository.Relational v0.1.0 (`dotnet/AnointedAutomation.Repository.Relational/`)
 Provider-neutral ADO.NET input binding and bounded asynchronous row streaming.
 
