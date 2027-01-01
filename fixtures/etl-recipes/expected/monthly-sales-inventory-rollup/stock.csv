@@ -1,0 +1,7 @@
+period,productKey,channel,onHand,lowStock
+2026-02,SKU-001,channel-a,4,true
+2026-02,SKU-001,channel-b,5,true
+2026-02,SKU-002,channel-a,7,false
+2026-02,SKU-003,channel-b,3,true
+2026-02,SKU-004,channel-a,2,true
+2026-02,SKU-004,channel-b,2,true

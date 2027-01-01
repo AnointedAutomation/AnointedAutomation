@@ -1007,6 +1007,13 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.ETL.Recipes v1.0.0 (`dotnet/AnointedAutomation.ETL.Recipes/`)
+Reusable, versioned business recipe templates for AnointedAutomation.ETL: editable monthly sales and inventory rollup recipe across several channels with read-only preview, exact approval, dry-run, bounded apply, manifest verification and safe incremental runs with overlap windows.
+
+- Key types: `RecipeLibrary`, `RecipeRunner`, `RecipeRun`, `RecipeResult`, `RecipeManifest`, `RecipeApproval`, `RecipeGrant`, `RecipeIncrementalState`, `RecipeSpec`, `IRecipe`, `MonthlySalesInventoryRollupRecipe`, `Table`
+- Tests: `AnointedAutomation.ETL.Recipes.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

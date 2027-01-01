@@ -1,0 +1,7 @@
+orderId,orderDate,sku,quantity,unitPrice,orderType
+A1,2026-01-05,SKU-001,2,10.00,sale
+A2,2026-01-20,SKU-001,1,12.00,refund
+A3,2026-02-02,SKU-002,3,5.00,sale
+A4,2026-01-15,SKU-004,1,20.00,sale
+A5,2026-01-25,SKU-001,0,10.00,sale
+A6,2026-02-10,SKU-002,1,bad,sale

@@ -974,6 +974,24 @@ RunSummary dry = await new MigrationEngine(new InMemoryCheckpointStore()).RunAsy
 ```
 
 Jesus is King ✝️
+### AnointedAutomation.ETL.Recipes 1.0.0
+- Reusable, versioned business recipe templates for AnointedAutomation.ETL: editable monthly sales and inventory rollup recipe across several channels with read-only preview, exact approval, dry-run, bounded apply, manifest verification and safe incremental runs with overlap windows.
+- Target frameworks: net10.0
+- NuGet dependencies: (none)
+- AnointedAutomation dependencies: AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.ETL, AnointedAutomation.Logging, AnointedAutomation.Matching, AnointedAutomation.Reconciliation, AnointedAutomation.Reporting
+- Namespaces: `AnointedAutomation.ETL.Recipes`
+- Key types: `RecipeLibrary`, `RecipeRunner`, `RecipeRun`, `RecipeRunRequest`, `RecipeResult`, `RecipeManifest`, `RecipeApproval`, `RecipeGrant`, `RecipeIncrementalState`, `RecipeSpec`, `RecipeInput`, `RecipeOutput`, `RecipeParameter`, `RecipeExecutionContext`, `RecipeExecutionResult`, `IRecipe`, `MonthlySalesInventoryRollupRecipe`, `Table`, `RecipeException`, `RecipeInputException`, `RecipeApprovalException`, `RecipeManifestException`, `RecipeStateException`, `RecipeDataException`
+- Notes: `RecipeLibrary.Load` reads editable JSON recipe specs. `RecipeRunner.PreviewAsync` and `DryRunAsync` write nothing, and `ApplyAsync` requires an exact `RecipeApproval` or a bounded `RecipeGrant`, writes outputs atomically and verifies the manifest. `MonthlySalesInventoryRollupRecipe` reads two or more `sales-<channel>` inputs, matching `stock-<channel>` inputs and a `sku-map` table, rolls units, revenue, refunds and stock up by period and product key, flags missing channels and stock disagreements, quarantines invalid rows with stable reasons, and uses an overlap window with seen order keys so a late order in a reported month is added once without double counting.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL.Recipes (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL.Recipes/README.md)
+- NuGet: https://www.nuget.org/packages/AnointedAutomation.ETL.Recipes
+- Version: 1.0.0
+
+Install:
+```bash
+dotnet add package AnointedAutomation.ETL.Recipes
+```
+
+Jesus is King ✝️
 ### AnointedAutomation.DataMapper 1.0.2
 
 

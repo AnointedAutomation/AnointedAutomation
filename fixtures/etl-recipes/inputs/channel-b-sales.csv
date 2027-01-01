@@ -1,0 +1,7 @@
+orderId,orderDate,sku,quantity,unitPrice,orderType
+B1,2026-01-07,B-001,1,11.00,sale
+B2,2026-01-18,B-001,2,10.50,sale
+B3,2026-02-05,B-003,2,7.50,sale
+B4,2026-02-08,B-004,1,18.00,sale
+B5,2026-01-12,B-001,1,10.00,refund
+B6,2026-02-11,B-003,1,7.50,damage
