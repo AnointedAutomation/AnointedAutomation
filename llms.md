@@ -1597,7 +1597,7 @@ Language model options, schema conversion and retry handling for AI providers.
 - Target: net10.0. Depends on AnointedAutomation.Concepts.
 - Types: ProviderOptions
 
-### AnointedAutomation.SolutionChecks 1.0.0
+### AnointedAutomation.SolutionChecks 1.0.1
 
 The aa-solution tool checks evaluated C# sources within and across projects on solution Build and Rebuild. GitHub Actions runs AA0020 on pushes, pull requests and merge groups. Every detected duplicate fails the check. Individual project builds can bypass solution targets.
 
