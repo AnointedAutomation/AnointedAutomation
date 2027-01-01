@@ -951,7 +951,7 @@ string json = ComplianceJson.Serialize(run);
 ```
 
 
-### AnointedAutomation.ETL 1.1.1
+### AnointedAutomation.ETL 1.1.2
 - Provider-neutral resumable extract/transform/load engine: declarative plans, source/target schema profiles with keys, unique indexes, references, constraints and provider metadata, versioned plan validation with deterministic dependency order and approval expiry, schema compatibility validation with MigrationPlan.ValidateSchemaCompatibility, deterministic mapping/validation, dry-run, checkpointed idempotent apply, verify, and machine-readable summaries. Also shared CSV/DataTable/IDataReader/typed conversion utilities (CsvRecordReader, CsvRecordWriter, CsvOptions, DataTableConverter, DataReaderConverter, ChunkDataReader, JsonFlattener). Also versioned typed business transformation recipes with bounded lookup joins.
 - Target frameworks: net10.0
 - NuGet dependencies: (none)
