@@ -26,6 +26,25 @@ it stays quiet (generated code, test projects).
 
 AA9000 is not a rule: it is the error the analyzer infrastructure reports when an analyzer option cannot be read.
 
+## Third-party rules replaced by Microsoft rules
+
+The shipped `build/AnointedAutomation.Analyzers.globalconfig` turns off the third-party rules below and enables the
+Microsoft rule that replaces each one as an error. `build/AnointedAutomation.Analyzers.props` sets
+`EnforceCodeStyleInBuild` to true so the IDE rules run in the build.
+
+| Third-party rule | Microsoft replacement | Setting |
+|------------------|----------------------|---------|
+| S1172, RCS1163 (unused parameter) | IDE0060 | error, `dotnet_code_quality_unused_parameters = all` |
+| S1144, RCS1213 (unused private member) | IDE0051 | error |
+| S4487 (unread private field) | IDE0052 | error |
+| S1854 (dead store), S1481 (unused local) | IDE0059 | error (compiler CS0168 and CS0219 also apply) |
+| MA0046 (use EventHandler&lt;T&gt; for events) | CA1003 | error, `dotnet_code_quality.CA1003.api_surface = all` |
+| MA0004 (ConfigureAwait) | CA2007 | not in the package; set per repository where MA0004 is enabled |
+
+MA0004 is not in the Anointed curated rule set, so the package does not enable CA2007. A repository that enables
+MA0004 replaces it with `dotnet_diagnostic.CA2007.severity = error` in its own `.editorconfig`. S107 is replaced by
+AA0019 (see [AA0019.md](AA0019.md)).
+
 The adoption record for this repository (counts and the plan to zero) is [ADOPTION.md](ADOPTION.md).
 
 ## Writing a rule page
