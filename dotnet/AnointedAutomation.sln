@@ -299,7 +299,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Cli"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Ownership", "AnointedAutomation.Ownership\AnointedAutomation.Ownership.csproj", "{EB3E70B2-2221-42B9-809B-2EDE64609285}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Ownership.Tests", "AnointedAutomation.Ownership.Tests\AnointedAutomation.Ownership.Tests.csproj", "{D7D4393E-45C9-47AB-A514-07506EFC5039}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Ownership.Analyzers", "AnointedAutomation.Ownership.Analyzers\AnointedAutomation.Ownership.Analyzers.csproj", "{A1B2C3D4-1111-2222-3333-444455556666}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Freestanding", "AnointedAutomation.Freestanding\AnointedAutomation.Freestanding.csproj", "{B1B2C3D4-2222-3333-4444-555566667777}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Freestanding.Tests", "AnointedAutomation.Freestanding.Tests\AnointedAutomation.Freestanding.Tests.csproj", "{C1B2C3D4-3333-4444-5555-666677778888}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

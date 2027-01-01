@@ -773,6 +773,57 @@
       "notes": "Install with dotnet tool install -g AnointedAutomation.Algorithms.Cli. anointed-algo list prints name<TAB>pattern per algorithm; describe <name> prints the JSON card; <name> <args...> prints {\"algorithm\",\"inputs\",\"result\"} on one line, for example anointed-algo wrap-add 11 3 12 prints result 2. Arguments are read with the invariant culture. Exit 0 success, 1 the algorithm threw, 2 a usage error, an unknown algorithm or an argument that does not fit its type."
     },
     {
+      "id": "AnointedAutomation.Freestanding",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Freestanding C# subset contract and fail-closed validator for the supported C# subset.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Freestanding",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Freestanding",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Freestanding/README.md",
+      "dependencies": {
+        "nuget": [
+          "Microsoft.CodeAnalysis.CSharp 4.14.0"
+        ],
+        "anointed": [
+          "AnointedAutomation.Ownership.Analyzers",
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Freestanding.Validation"
+      ],
+      "keyTypes": [
+        "FreestandingValidator",
+        "FreestandingValidationResult",
+        "FreestandingCompilationFactory",
+        "FreestandingDiagnostic"
+      ],
+      "notes": "Freestanding C# subset contract and fail-closed validator."
+    },
+    {
+      "id": "AnointedAutomation.Ownership.Analyzers",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Ownership validation with pragma suppression and use-after-move heuristics.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership.Analyzers",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/README.md",
+      "dependencies": {
+        "nuget": [
+          "Microsoft.CodeAnalysis.CSharp 4.14.0"
+        ],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Ownership.Analyzers"
+      ],
+      "keyTypes": [
+        "OwnershipValidation",
+        "OwnershipDiagnostic"
+      ],
+      "notes": "Ownership validation with pragma suppression and use-after-move heuristics."
+    },
+    {
       "id": "AnointedAutomation.Units",
       "version": "1.0.1",
       "targetFramework": "net10.0",

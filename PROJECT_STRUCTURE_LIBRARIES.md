@@ -1007,6 +1007,20 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Freestanding v1.0.0 (`dotnet/AnointedAutomation.Freestanding/`)
+Freestanding C# subset contract and fail-closed validator.
+
+- Key types: `FreestandingValidator`, `FreestandingValidationResult`, `FreestandingCompilationFactory`, `FreestandingDiagnostic`
+- Tests: `AnointedAutomation.Freestanding.Tests`.
+- README.md: usage and reference.
+
+### 67. AnointedAutomation.Ownership.Analyzers v1.0.0 (`dotnet/AnointedAutomation.Ownership.Analyzers/`)
+Ownership validation with pragma suppression and use-after-move heuristics.
+
+- Key types: `OwnershipValidation`, `OwnershipDiagnostic`
+- Tests: (none; analyzer)
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
