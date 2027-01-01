@@ -271,3 +271,6 @@ jobs:
 
       - name: Test npm release failure isolation with a fake registry
         run: .github/scripts/test-npm-publish.sh
+
+      - name: Test the merge-approved-develop decision
+        run: .github/scripts/test-merge-approved-decide.sh
