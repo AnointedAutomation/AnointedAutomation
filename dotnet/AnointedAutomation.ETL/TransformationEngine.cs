@@ -373,7 +373,8 @@ namespace AnointedAutomation.ETL
                         state = outcome.State;
                     }
 
-                    return BuildResult(recipe, recipeHash, rows.Count, state, stepCounts, lookupIssues, spill, cancellationToken);
+                    ResultContext resultContext = new ResultContext(recipe, recipeHash, rows.Count, state, stepCounts, lookupIssues, spill);
+                    return BuildResult(resultContext, cancellationToken);
                 }
                 finally
                 {
@@ -419,36 +420,63 @@ namespace AnointedAutomation.ETL
             return producers;
         }
 
-        private static TransformationResult BuildResult(
-            TransformationRecipe recipe,
-            string recipeHash,
-            int inputRows,
-            TableState state,
-            List<TransformationStepCount> stepCounts,
-            List<LookupIssue> lookupIssues,
-            SpillDirectory spill,
-            CancellationToken cancellationToken)
+        private sealed class ResultContext
         {
-            List<JsonObject> outputRows = new List<JsonObject>(state.Rows.Count);
-            foreach (JsonObject row in state.Rows.ReadRows(cancellationToken))
+            public ResultContext(
+                TransformationRecipe recipe,
+                string recipeHash,
+                int inputRows,
+                TableState state,
+                List<TransformationStepCount> stepCounts,
+                List<LookupIssue> lookupIssues,
+                SpillDirectory spill)
             {
-                outputRows.Add(OrderRowBySchema(row, state.Schema));
+                Recipe = recipe;
+                RecipeHash = recipeHash;
+                InputRows = inputRows;
+                State = state;
+                StepCounts = stepCounts;
+                LookupIssues = lookupIssues;
+                Spill = spill;
             }
 
-            List<FieldLineageEntry> lineage = BuildLineage(state);
+            public TransformationRecipe Recipe { get; }
+
+            public string RecipeHash { get; }
+
+            public int InputRows { get; }
+
+            public TableState State { get; }
+
+            public List<TransformationStepCount> StepCounts { get; }
+
+            public List<LookupIssue> LookupIssues { get; }
+
+            public SpillDirectory Spill { get; }
+        }
+
+        private static TransformationResult BuildResult(ResultContext context, CancellationToken cancellationToken)
+        {
+            List<JsonObject> outputRows = new List<JsonObject>(context.State.Rows.Count);
+            foreach (JsonObject row in context.State.Rows.ReadRows(cancellationToken))
+            {
+                outputRows.Add(OrderRowBySchema(row, context.State.Schema));
+            }
+
+            List<FieldLineageEntry> lineage = BuildLineage(context.State);
             TransformationResult result = new TransformationResult(
-                recipe.Name,
-                recipe.PlanVersion,
-                recipeHash,
-                state.Schema,
+                context.Recipe.Name,
+                context.Recipe.PlanVersion,
+                context.RecipeHash,
+                context.State.Schema,
                 outputRows,
-                inputRows,
-                stepCounts,
+                context.InputRows,
+                context.StepCounts,
                 lineage,
-                lookupIssues,
-                spill.FilesCreated,
-                spill.FilesCreated > 0);
-            state.Dispose();
+                context.LookupIssues,
+                context.Spill.FilesCreated,
+                context.Spill.FilesCreated > 0);
+            context.State.Dispose();
             return result;
         }
 
@@ -545,7 +573,7 @@ namespace AnointedAutomation.ETL
             ColumnMap columns)
         {
             DataSchema outputSchema = WithSchemaName(input.Schema, columns.OutputFields);
-            RowStore output = TransformationDataMapper.Map(input, columns.Specs, step.Name, spill, options, cancellationToken, false, out _);
+            RowStore output = TransformationDataMapper.Map(input, columns.Specs, step.Name, spill, options, cancellationToken, out _);
             TransformationStepCount count = new TransformationStepCount(stepIndex, step.Name, step.Kind, input.Rows.Count, output.Count, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             return new TransformationStepOutcome(new TableState(outputSchema, output, columns.Origins, columns.Producers), count, new List<LookupIssue>());
         }
@@ -757,7 +785,7 @@ namespace AnointedAutomation.ETL
 
             DataSchema outputSchema = WithSchemaName(input.Schema, outputFields);
             int changed;
-            RowStore output = TransformationDataMapper.Map(input, specs, step.Name, spill, options, cancellationToken, true, out changed);
+            RowStore output = TransformationDataMapper.Map(input, specs, step.Name, spill, options, cancellationToken, out changed);
             return CompleteSingleField(step, stepIndex, input, outputSchema, output, fieldName, changed);
         }
 
@@ -1199,6 +1227,37 @@ namespace AnointedAutomation.ETL
             public Dictionary<string, HashSet<string>> SeenCells = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         }
 
+        private sealed class PivotContext
+        {
+            public PivotContext(
+                TransformationStep step,
+                List<string> keyFields,
+                FieldSchema pivotFieldSchema,
+                FieldSchema valueFieldSchema,
+                PivotPlan plan,
+                PivotState state)
+            {
+                Step = step;
+                KeyFields = keyFields;
+                PivotFieldSchema = pivotFieldSchema;
+                ValueFieldSchema = valueFieldSchema;
+                Plan = plan;
+                State = state;
+            }
+
+            public TransformationStep Step { get; }
+
+            public List<string> KeyFields { get; }
+
+            public FieldSchema PivotFieldSchema { get; }
+
+            public FieldSchema ValueFieldSchema { get; }
+
+            public PivotPlan Plan { get; }
+
+            public PivotState State { get; }
+        }
+
         private static TransformationStepOutcome ExecutePivot(
             TransformationStep step,
             int stepIndex,
@@ -1217,11 +1276,12 @@ namespace AnointedAutomation.ETL
             FieldSchema valueFieldSchema = TransformationValues.RequireField(input.Schema, step.ValueField!, step.Name);
             PivotPlan plan = BuildPivotPlan(step, input, keyFields, valueFieldSchema);
             PivotState state = new PivotState();
+            PivotContext pivot = new PivotContext(step, keyFields, pivotFieldSchema, valueFieldSchema, plan, state);
             int rowIndex = 0;
             foreach (JsonObject row in input.Rows.ReadRows(cancellationToken))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                ProcessPivotRow(row, rowIndex, step, keyFields, pivotFieldSchema, valueFieldSchema, plan, state);
+                ProcessPivotRow(pivot, row, rowIndex);
                 rowIndex++;
             }
 
@@ -1261,11 +1321,11 @@ namespace AnointedAutomation.ETL
             return plan;
         }
 
-        private static void ProcessPivotRow(JsonObject row, int rowIndex, TransformationStep step, List<string> keyFields, FieldSchema pivotFieldSchema, FieldSchema valueFieldSchema, PivotPlan plan, PivotState state)
+        private static void ProcessPivotRow(PivotContext context, JsonObject row, int rowIndex)
         {
-            string key = TransformationValues.BuildDistinctKey(row, keyFields);
-            JsonObject outputRow = GetOrCreatePivotRow(row, key, keyFields, state);
-            ApplyPivotCell(row, rowIndex, step, pivotFieldSchema, valueFieldSchema, plan, state, key, outputRow);
+            string key = TransformationValues.BuildDistinctKey(row, context.KeyFields);
+            JsonObject outputRow = GetOrCreatePivotRow(row, key, context.KeyFields, context.State);
+            ApplyPivotCell(context, row, rowIndex, key, outputRow);
         }
 
         private static JsonObject GetOrCreatePivotRow(JsonObject row, string key, List<string> keyFields, PivotState state)
@@ -1293,17 +1353,13 @@ namespace AnointedAutomation.ETL
             return created;
         }
 
-        private static void ApplyPivotCell(
-            JsonObject row,
-            int rowIndex,
-            TransformationStep step,
-            FieldSchema pivotFieldSchema,
-            FieldSchema valueFieldSchema,
-            PivotPlan plan,
-            PivotState state,
-            string key,
-            JsonObject outputRow)
+        private static void ApplyPivotCell(PivotContext context, JsonObject row, int rowIndex, string key, JsonObject outputRow)
         {
+            TransformationStep step = context.Step;
+            FieldSchema pivotFieldSchema = context.PivotFieldSchema;
+            FieldSchema valueFieldSchema = context.ValueFieldSchema;
+            PivotPlan plan = context.Plan;
+            PivotState state = context.State;
             JsonNode? pivotNode;
             if (!row.TryGetPropertyValue(pivotFieldSchema.Name, out pivotNode) || pivotNode == null)
             {

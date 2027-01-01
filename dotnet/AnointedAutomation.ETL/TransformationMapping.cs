@@ -71,6 +71,26 @@ namespace AnointedAutomation.ETL
             return output;
         }
 
+        /// <summary>Maps rows and counts every changed row.</summary>
+        /// <param name="input">Input rows.</param>
+        /// <param name="specs">Field mappings.</param>
+        /// <param name="stepName">Step name used in error messages.</param>
+        /// <param name="spill">Spill directory for the output store.</param>
+        /// <param name="options">Memory limits.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <param name="changedRows">Rows whose mapped value differs from the source row.</param>
+        public static RowStore Map(
+            TableState input,
+            List<FieldMapSpec> specs,
+            string stepName,
+            SpillDirectory spill,
+            TransformationOptions options,
+            CancellationToken cancellationToken,
+            out int changedRows)
+        {
+            return Map(input, specs, stepName, spill, options, cancellationToken, true, out changedRows);
+        }
+
         private static DataMap CreateDataMap(List<FieldMapSpec> specs, string stepName)
         {
             List<FieldMapping> mappings = new List<FieldMapping>(specs.Count);

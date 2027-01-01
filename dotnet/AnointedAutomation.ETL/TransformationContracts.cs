@@ -132,6 +132,26 @@ namespace AnointedAutomation.ETL
     /// <summary>Counts for one executed step.</summary>
     public sealed class TransformationStepCount
     {
+        /// <summary>Creates step counts with the remaining counters zero.</summary>
+        /// <param name="stepIndex">Zero-based step index.</param>
+        /// <param name="stepName">Step name.</param>
+        /// <param name="kind">Step kind.</param>
+        /// <param name="inputRows">Rows read by the step.</param>
+        /// <param name="outputRows">Rows written by the step.</param>
+        /// <param name="filteredRows">Rows removed by a Filter step.</param>
+        /// <param name="indeterminateRows">Rows whose Filter condition was indeterminate.</param>
+        public TransformationStepCount(
+            int stepIndex,
+            string stepName,
+            TransformationStepKind kind,
+            int inputRows,
+            int outputRows,
+            int filteredRows,
+            int indeterminateRows)
+            : this(stepIndex, stepName, kind, inputRows, outputRows, filteredRows, indeterminateRows, 0, 0, 0, 0, 0, 0, 0)
+        {
+        }
+
         /// <summary>Creates step counts.</summary>
         /// <param name="stepIndex">Zero-based step index.</param>
         /// <param name="stepName">Step name.</param>
@@ -343,6 +363,26 @@ namespace AnointedAutomation.ETL
     /// <summary>Complete deterministic outcome of one transformation run.</summary>
     public sealed class TransformationResult
     {
+        /// <summary>Creates a transformation result without lineage, lookup issues or spill details.</summary>
+        /// <param name="recipeName">Recipe name.</param>
+        /// <param name="planVersion">Recipe plan version.</param>
+        /// <param name="recipeHash">Recipe hash.</param>
+        /// <param name="schema">Output schema.</param>
+        /// <param name="rows">Output rows.</param>
+        /// <param name="inputRows">Input row count before any step.</param>
+        /// <param name="stepCounts">Counts for every step in order.</param>
+        public TransformationResult(
+            string recipeName,
+            string planVersion,
+            string recipeHash,
+            DataSchema schema,
+            IReadOnlyList<JsonObject> rows,
+            int inputRows,
+            IReadOnlyList<TransformationStepCount> stepCounts)
+            : this(recipeName, planVersion, recipeHash, schema, rows, inputRows, stepCounts, Array.Empty<FieldLineageEntry>(), Array.Empty<LookupIssue>(), 0, false)
+        {
+        }
+
         /// <summary>Creates a transformation result.</summary>
         /// <param name="recipeName">Recipe name.</param>
         /// <param name="planVersion">Recipe plan version.</param>
