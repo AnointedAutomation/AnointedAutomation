@@ -59,6 +59,11 @@ namespace AnointedAutomation.ETL
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>Write outcome.</returns>
         Task<WriteReceipt> WriteAsync(string targetKey, JsonObject row, ApplyMode mode, CancellationToken cancellationToken);
+
+        /// <summary>Aborts the target, rolling back any partial writes where possible.</summary>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        Task AbortAsync(CancellationToken cancellationToken);
     }
 
     /// <summary>Result of a target write attempt.</summary>

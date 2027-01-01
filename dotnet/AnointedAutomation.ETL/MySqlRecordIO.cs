@@ -185,7 +185,8 @@ namespace AnointedAutomation.ETL
             if (temporal != null) { return temporal; }
             if (raw is byte[] bytes) { return FieldValue.FromBinary(bytes); }
             if (raw is Guid g) { return FieldValue.FromString(g.ToString("D", CultureInfo.InvariantCulture)); }
-            return FromFallback(raw);
+            FieldValue fallback = FromFallback(raw);
+            return fallback;
         }
 
         internal static string KeyToString(FieldValue value)

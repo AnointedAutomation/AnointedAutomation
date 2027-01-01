@@ -12,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.DataMapper;
 using AnointedAutomation.DataQuality;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Matching;
 
 namespace AnointedAutomation.ETL
@@ -80,7 +81,17 @@ namespace AnointedAutomation.ETL
             RecordProcessContext context = new RecordProcessContext(plan, sourceIndex, target, options, progress);
             context.Source = source;
             context.CheckpointStore = checkpointStore;
-            await ProcessStreamAsync(context, state, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await ProcessStreamAsync(context, state, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException ex)
+            {
+                string batchKeys = RecordSupport.BatchRange(state.Results);
+                LogMessage.Warning("MigrationEngine.RunAsync cancelled; aborting target. plan=" + plan.Name + " batchKeys=" + batchKeys + " outcomes=" + state.Results.Count.ToString(CultureInfo.InvariantCulture), ex);
+                await AbortSafeAsync(target).ConfigureAwait(false);
+                throw;
+            }
             await SaveFinalCheckpointAsync(state, cancellationToken).ConfigureAwait(false);
             RunPhase phase = options.DryRun ? RunPhase.DryRun : RunPhase.Apply;
             return BuildSummary(new RunSummaryInput { PlanName = plan.Name, PlanHash = planHash, SourceFingerprint = sourceFingerprint, Phase = phase, DryRun = options.DryRun, Resumed = checkpoint != null, Total = sourceIndex.Count, Rows = state.Results, MaxBufferedSourceRecords = plan.BatchSize });
@@ -936,6 +947,18 @@ namespace AnointedAutomation.ETL
             }
 
             return current;
+        }
+
+        private static async Task AbortSafeAsync(ITargetAdapter target)
+        {
+            try
+            {
+                await target.AbortAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception abortEx) when (abortEx is not OperationCanceledException)
+            {
+                LogMessage.Error("MigrationEngine.RunAsync target abort failed. target=" + target.GetType().Name + ".", abortEx);
+            }
         }
         private sealed class RecordProcessContext
         {
