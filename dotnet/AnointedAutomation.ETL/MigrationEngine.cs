@@ -231,6 +231,7 @@ namespace AnointedAutomation.ETL
             else
             {
                 targetKey = sourceKey;
+                mapped.Target[plan.TargetKeyField] = sourceKey;
             }
 
             string sourceChecksum = CanonicalChecksum(mapped.Target);
