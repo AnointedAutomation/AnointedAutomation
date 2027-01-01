@@ -55,6 +55,30 @@ dotnet tool install -g AnointedAutomation.Algorithms.Cli
 anointed-algo wrap-add 11 3 12
 ```
 
+### AnointedAutomation.Statistics 1.0.0
+
+Numerically stable descriptive statistics (mean, median, sample and population variance and standard deviation) and probability distributions (binomial PMF and CDF, normal PDF and CDF) with no dependencies and documented tolerances.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Statistics`
+- Key types: `Descriptive`, `BinomialDistribution`, `NormalDistribution`
+- Notes: `Descriptive` takes `ReadOnlySpan<double>`: `Mean`, `Median`, `SampleVariance`, `PopulationVariance`, `SampleStandardDeviation`, `PopulationStandardDeviation`. Empty input throws `ArgumentException`; NaN or infinity throws `ArgumentOutOfRangeException` naming the index; one value has population variance 0 and sample variance throws. Mean and variance use Welford's one-pass algorithm. `BinomialDistribution(int trials, double probability)` has `Pmf(int successes)` and `Cdf(int successes)`, with exact handling of p = 0 and p = 1. `NormalDistribution(double mean, double standardDeviation)` has `Pdf(double x)` and `Cdf(double x)`; the CDF uses Cody's approximation of the complementary error function. Tolerances: descriptive results 1e-12 relative, binomial 1e-12 relative, normal CDF 1e-14 absolute.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Statistics (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Statistics/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Statistics
+```
+
+```csharp
+using AnointedAutomation.Statistics;
+
+double mean = Descriptive.Mean(new double[] { 2, 4, 4, 4, 5, 5, 7, 9 }); // 5
+BinomialDistribution binomial = new BinomialDistribution(10, 0.5);
+double pmf = binomial.Pmf(5); // 0.24609375
+NormalDistribution normal = new NormalDistribution(0.0, 1.0);
+double cdf = normal.Cdf(1.96); // 0.9750021048517795
+```
+
 ### AnointedAutomation.Units 1.0.1
 
 Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.

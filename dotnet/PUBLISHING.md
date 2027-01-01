@@ -42,6 +42,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.ETL](https://www.nuget.org/packages/AnointedAutomation.ETL/) (publish after DataMapper, DataQuality, Matching, GraphTheory, Logging, RulesEngine)
 - [AnointedAutomation.Mathematics](https://www.nuget.org/packages/AnointedAutomation.Mathematics/)
 - [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory/)
+- [AnointedAutomation.Statistics](https://www.nuget.org/packages/AnointedAutomation.Statistics/) (descriptive statistics and binomial and normal distributions; no dependencies)
 - [AnointedAutomation.Compliance](https://www.nuget.org/packages/AnointedAutomation.Compliance/)
 - [AnointedAutomation.Voice](https://www.nuget.org/packages/AnointedAutomation.Voice/)
 - [AnointedAutomation.Objects](https://www.nuget.org/packages/AnointedAutomation.Objects/)
