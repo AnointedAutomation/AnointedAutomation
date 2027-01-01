@@ -17,7 +17,7 @@ namespace AnointedAutomation.Algorithms.Cli
         /// Converts one raw argument to the given type.
         /// </summary>
         /// <param name="raw">The text the user typed.</param>
-        /// <param name="type">The parameter type: long, int, double, decimal, bool, string, int[], IReadOnlyList&lt;string&gt; or IEqualityComparer&lt;string&gt;.</param>
+        /// <param name="type">The parameter type: long, int, double, decimal, bool, string, int[], IReadOnlyList&lt;double&gt;, IReadOnlyList&lt;string&gt; or IEqualityComparer&lt;string&gt;.</param>
         /// <param name="parameterName">The parameter name, used in the error message.</param>
         /// <returns>The typed value.</returns>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
@@ -67,6 +67,11 @@ namespace AnointedAutomation.Algorithms.Cli
                 return "int[]";
             }
 
+            if (IsDoubleGenericType(type, typeof(IReadOnlyList<>)))
+            {
+                return "IReadOnlyList<double>";
+            }
+
             if (IsStringGenericType(type, typeof(IReadOnlyList<>)))
             {
                 return "IReadOnlyList<string>";
@@ -78,7 +83,12 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             throw new InvalidOperationException(
-                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<string> or IEqualityComparer<string>.");
+                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<double>, IReadOnlyList<string> or IEqualityComparer<string>.");
+        }
+
+        private static bool IsDoubleGenericType(Type type, Type definition)
+        {
+            return IsGenericType(type, definition) && type.GetGenericArguments()[0] == typeof(double);
         }
 
         private static bool IsGenericType(Type type, Type definition)
@@ -89,6 +99,36 @@ namespace AnointedAutomation.Algorithms.Cli
         private static bool IsStringGenericType(Type type, Type definition)
         {
             return IsGenericType(type, definition) && type.GetGenericArguments()[0] == typeof(string);
+        }
+
+        /// <summary>
+        /// Reads a double list written as <c>[1,2.5]</c>, where commas separate numbers and no spaces are allowed.
+        /// </summary>
+        /// <param name="raw">The text the user typed, for example <c>[1,2.5]</c> or <c>[]</c>.</param>
+        /// <returns>The doubles, or null when the text is not a bracketed list of numbers.</returns>
+        private static double[]? ParseDoubleArray(string raw)
+        {
+            if (raw.Length < 2 || raw[0] != '[' || raw[raw.Length - 1] != ']')
+            {
+                return null;
+            }
+
+            if (raw.Length == 2)
+            {
+                return Array.Empty<double>();
+            }
+
+            string[] parts = raw.Substring(1, raw.Length - 2).Split(',');
+            double[] numbers = new double[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out numbers[i]))
+                {
+                    return null;
+                }
+            }
+
+            return numbers;
         }
 
         /// <summary>
@@ -162,7 +202,7 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             throw new InvalidOperationException(
-                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<string> or IEqualityComparer<string>.");
+                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<double>, IReadOnlyList<string> or IEqualityComparer<string>.");
         }
 
         private static string[]? ParseStringArray(string raw)
@@ -182,6 +222,11 @@ namespace AnointedAutomation.Algorithms.Cli
 
         private static object? ParseValue(string raw, Type type)
         {
+            if (IsDoubleGenericType(type, typeof(IReadOnlyList<>)))
+            {
+                return ParseDoubleArray(raw);
+            }
+
             if (IsStringGenericType(type, typeof(IReadOnlyList<>)))
             {
                 return ParseStringArray(raw);
@@ -232,7 +277,17 @@ namespace AnointedAutomation.Algorithms.Cli
                 return "string";
             }
 
-            return type == typeof(int[]) ? "int[]" : null;
+            if (type == typeof(int[]))
+            {
+                return "int[]";
+            }
+
+            if (IsDoubleGenericType(type, typeof(IReadOnlyList<>)))
+            {
+                return "IReadOnlyList<double>";
+            }
+
+            return null;
         }
     }
 }
