@@ -211,9 +211,8 @@ namespace AnointedAutomation.Concepts.Conscience
                     return found;
                 }
 
-                Lazy<Task<ConscienceResult>> created = null!;
-                created = new Lazy<Task<ConscienceResult>>(
-                    () => JudgeShared(cacheKey, created, action, actionKey),
+                Lazy<Task<ConscienceResult>> created = new Lazy<Task<ConscienceResult>>(
+                    () => JudgeOnce(action, actionKey),
                     LazyThreadSafetyMode.ExecutionAndPublication);
                 if (inFlight.TryAdd(cacheKey, created))
                 {
@@ -227,7 +226,7 @@ namespace AnointedAutomation.Concepts.Conscience
         /// store once more (another judge may have stored the answer after the first miss), then composes,
         /// calls, parses and decides, and keeps whichever record the store holds first. The shared call runs
         /// with its own bounded timeout so a model that never answers cannot leave the in-flight entry stuck
-        /// forever; when the timeout fires the shared task faults, <see cref="JudgeShared"/> removes this exact
+        /// forever; when the timeout fires the shared task faults, <see cref="Leave"/> removes this exact
         /// entry, and the next check retries. It does not take a caller's token, because other checks may
         /// have joined it.
         /// </summary>
@@ -268,30 +267,22 @@ namespace AnointedAutomation.Concepts.Conscience
         }
 
         /// <summary>
-        /// Runs the shared call and removes its in-flight entry before the task completes, so a
-        /// waiter that resumes after a failure never sees the finished entry and the next check
-        /// retries. The removal is in a finally inside the task, so a call that fails before it yields
-        /// also leaves the map, and it removes only this exact entry, so a newer one is never removed.
+        /// Removes the in-flight entry when the shared call finishes. The removal is attached to the
+        /// task and not run inside it, because a call that never yields would leave the map before
+        /// <c>TryAdd</c> stored it, and the finished task would then stay for good and be answered to
+        /// every later check. It removes only this exact entry, so it never removes a newer one for the
+        /// same content.
         /// </summary>
         /// <param name="cacheKey">The in-flight key.</param>
-        /// <param name="lazy">The shared call this entry holds.</param>
-        /// <param name="action">The action to judge.</param>
-        /// <param name="actionKey">The action key.</param>
-        /// <returns>The result.</returns>
-        private async Task<ConscienceResult> JudgeShared(
-            string cacheKey,
-            Lazy<Task<ConscienceResult>> lazy,
-            ConscienceAction action,
-            string actionKey)
+        /// <param name="lazy">The shared call, including the task that finishes it.</param>
+        private void Leave(string cacheKey, Lazy<Task<ConscienceResult>> lazy)
         {
-            try
-            {
-                return await JudgeOnce(action, actionKey).ConfigureAwait(false);
-            }
-            finally
-            {
-                inFlight.TryRemove(new KeyValuePair<string, Lazy<Task<ConscienceResult>>>(cacheKey, lazy));
-            }
+            KeyValuePair<string, Lazy<Task<ConscienceResult>>> entry = new KeyValuePair<string, Lazy<Task<ConscienceResult>>>(cacheKey, lazy);
+            lazy.Value.ContinueWith(
+                delegate (Task finished) { inFlight.TryRemove(entry); },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
         }
 
         /// <summary>
@@ -332,7 +323,21 @@ namespace AnointedAutomation.Concepts.Conscience
 
             string cacheKey = owner.OwnerId + "|" + actionKey + "|" + model.Name;
             Lazy<Task<ConscienceResult>> lazy = InFlight(cacheKey, action, actionKey);
-            return await lazy.Value.WaitAsync(ct).ConfigureAwait(false);
+            Task<ConscienceResult> shared;
+            try
+            {
+                shared = lazy.Value;
+            }
+            catch (Exception exception)
+            {
+                LogMessage.Error($"Conscience judgment failed for action {action.Id} model {model.Name}", exception);
+                inFlight.TryRemove(new KeyValuePair<string, Lazy<Task<ConscienceResult>>>(cacheKey, lazy));
+                throw;
+            }
+
+            Leave(cacheKey, lazy);
+
+            return await shared.WaitAsync(ct).ConfigureAwait(false);
         }
 
         private static List<ScriptureReference> ScriptureFor(
