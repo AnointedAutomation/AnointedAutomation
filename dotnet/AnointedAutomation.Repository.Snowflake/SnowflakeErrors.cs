@@ -34,7 +34,8 @@ public static class SnowflakeErrors
             BindingFlags.Public | BindingFlags.Instance);
         if (sqlState != null)
         {
-            if (sqlState.GetValue(exception) is string code && code.Length > 0)
+            string? code = sqlState.GetValue(exception) as string;
+            if (code != null && code.Length > 0)
             {
                 return code;
             }
@@ -42,7 +43,8 @@ public static class SnowflakeErrors
             return null;
         }
 
-        if (exception is DbException dbException && dbException.ErrorCode != 0)
+        DbException? dbException = exception as DbException;
+        if (dbException != null && dbException.ErrorCode != 0)
         {
             return dbException.ErrorCode.ToString(CultureInfo.InvariantCulture);
         }

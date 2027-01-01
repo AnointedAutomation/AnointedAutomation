@@ -22,12 +22,14 @@ public static class SnowflakeCommandInfo
                 name,
                 BindingFlags.Public | BindingFlags.Instance);
             if (property != null
-                && property.PropertyType == typeof(string)
-                && property.GetValue(command) is string value
-                && value.Length > 0)
+                && property.PropertyType == typeof(string))
             {
-                queryId = value;
-                return true;
+                string? value = property.GetValue(command) as string;
+                if (value != null && value.Length > 0)
+                {
+                    queryId = value;
+                    return true;
+                }
             }
         }
 
