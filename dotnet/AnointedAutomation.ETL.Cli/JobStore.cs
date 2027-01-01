@@ -77,6 +77,7 @@ namespace AnointedAutomation.ETL.Cli
         public void ClearCancel(string runId)
         {
             RunId.Validate(runId);
+            runId = Path.GetFileName(runId);
             string path = Path.Combine(this.directory, runId + ".cancel");
             try
             {
@@ -99,6 +100,7 @@ namespace AnointedAutomation.ETL.Cli
         public bool IsCancelRequested(string runId)
         {
             RunId.Validate(runId);
+            runId = Path.GetFileName(runId);
             string path = Path.Combine(this.directory, runId + ".cancel");
             return File.Exists(path);
         }
@@ -124,6 +126,7 @@ namespace AnointedAutomation.ETL.Cli
         public MigrationJob? Load(string runId)
         {
             RunId.Validate(runId);
+            runId = Path.GetFileName(runId);
             string path = Path.Combine(this.directory, runId + ".json");
             if (!File.Exists(path))
             {
@@ -138,6 +141,7 @@ namespace AnointedAutomation.ETL.Cli
         public void RequestCancel(string runId)
         {
             RunId.Validate(runId);
+            runId = Path.GetFileName(runId);
             string path = Path.Combine(this.directory, runId + ".cancel");
             WriteRestricted(path, DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
         }
@@ -151,7 +155,8 @@ namespace AnointedAutomation.ETL.Cli
             }
 
             RunId.Validate(job.RunId);
-            string path = Path.Combine(this.directory, job.RunId + ".json");
+            string runId = Path.GetFileName(job.RunId);
+            string path = Path.Combine(this.directory, runId + ".json");
             string tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             string json = JsonSerializer.Serialize(job, new JsonSerializerOptions { WriteIndented = true });
             WriteRestricted(tempPath, json);

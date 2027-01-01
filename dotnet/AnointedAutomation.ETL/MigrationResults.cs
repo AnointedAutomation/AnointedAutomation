@@ -12,6 +12,7 @@ namespace AnointedAutomation.ETL
     public sealed class RowResult
     {
         /// <summary>Creates a row result.</summary>
+        [System.Text.Json.Serialization.JsonConstructor]
         public RowResult(string sourceId, string? targetKey, RowOutcome outcome, string reasonCode, string message, JsonObject? evidence)
         {
             if (string.IsNullOrWhiteSpace(sourceId)) { throw new ArgumentException("The source id must not be empty.", nameof(sourceId)); }
@@ -169,6 +170,7 @@ namespace AnointedAutomation.ETL
     public sealed class MigrationCheckpoint
     {
         /// <summary>Creates checkpoint.</summary>
+        [System.Text.Json.Serialization.JsonConstructor]
         public MigrationCheckpoint(string planHash, string sourceFingerprint, string lastCommittedSourceId, IReadOnlyList<RowResult> rows)
         {
             if (string.IsNullOrWhiteSpace(planHash)) { throw new ArgumentException("The plan hash must not be empty.", nameof(planHash)); }
