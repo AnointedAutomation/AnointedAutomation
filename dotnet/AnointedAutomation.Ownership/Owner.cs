@@ -84,6 +84,91 @@ namespace AnointedAutomation.Ownership
         }
 
         /// <summary>
+        /// Opens a shared (read) lease that projects the payload through <paramref name="projection"/>. The lease keeps
+        /// the cell in the shared state until it is disposed, so move and release are refused while it is open.
+        /// </summary>
+        /// <typeparam name="U">The projected (immutable) view type.</typeparam>
+        /// <param name="projection">The projection from the payload to its immutable view. Must not be null.</param>
+        /// <returns>A read lease whose Value is the projection.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="projection"/> is null.</exception>
+        /// <exception cref="OwnershipViolationException">The owner is moved, released, or an exclusive lease is open.</exception>
+        public AnointedAutomation.Ownership.ReadLease<U> BorrowRead<U>(Func<T, U> projection)
+        {
+            ArgumentNullException.ThrowIfNull(projection);
+            uint leaseGeneration;
+            lock (gate)
+            {
+                if (!cell.IsLive)
+                {
+                    OwnershipResult releaseResult = cell.Release();
+                    throw new OwnershipViolationException(releaseResult);
+                }
+
+                OwnershipResult beginResult = cell.BeginShared(out leaseGeneration);
+                if (beginResult != OwnershipResult.Success)
+                {
+                    throw new OwnershipViolationException(beginResult);
+                }
+            }
+
+            U projected;
+            try
+            {
+                projected = projection(value);
+            }
+            catch
+            {
+                lock (gate)
+                {
+                    cell.EndShared(leaseGeneration);
+                }
+
+                throw;
+            }
+
+            return new AnointedAutomation.Ownership.ReadLease<U>(projected, () =>
+            {
+                lock (gate)
+                {
+                    cell.EndShared(leaseGeneration);
+                }
+            });
+        }
+
+        /// <summary>
+        /// Opens the one exclusive (write) lease over the payload. The lease keeps the cell in the exclusive state until
+        /// it is disposed, so move, release and any shared lease are refused while it is open.
+        /// </summary>
+        /// <returns>A write lease whose Value is the payload.</returns>
+        /// <exception cref="OwnershipViolationException">The owner is moved, released, or any lease is open.</exception>
+        public AnointedAutomation.Ownership.WriteLease<T> BorrowWrite()
+        {
+            uint leaseGeneration;
+            lock (gate)
+            {
+                if (!cell.IsLive)
+                {
+                    OwnershipResult releaseResult = cell.Release();
+                    throw new OwnershipViolationException(releaseResult);
+                }
+
+                OwnershipResult beginResult = cell.BeginExclusive(out leaseGeneration);
+                if (beginResult != OwnershipResult.Success)
+                {
+                    throw new OwnershipViolationException(beginResult);
+                }
+            }
+
+            return new AnointedAutomation.Ownership.WriteLease<T>(value, () =>
+            {
+                lock (gate)
+                {
+                    cell.EndExclusive(leaseGeneration);
+                }
+            });
+        }
+
+        /// <summary>
         /// Creates the payload and takes exclusive ownership of it.
         /// </summary>
         /// <param name="factory">The exclusive factory. Must not be null and must not return null.</param>
@@ -147,3 +232,5 @@ namespace AnointedAutomation.Ownership
         }
     }
 }
+
+// Jesus is King ✝️
