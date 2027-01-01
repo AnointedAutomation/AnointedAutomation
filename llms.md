@@ -55,6 +55,27 @@ dotnet tool install -g AnointedAutomation.Algorithms.Cli
 anointed-algo wrap-add 11 3 12
 ```
 
+### AnointedAutomation.Templating 1.0.0
+
+Parse a small `{{ }}` template syntax with dotted variable paths, escaped delimiters and nested if/else blocks into an immutable, thread-safe template, and render it against nested dictionaries with substituted values, if/else truth rules, plain-text or HTML-encoded output, and strict or non-strict missing-key reporting.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Templating`
+- Key types: `TemplateParser`, `Template`, `TemplateOptions`, `TemplateOutputMode`, `TemplateRenderException`, `RenderResult`, `TemplateSyntaxException`
+- Notes: `TemplateParser.Parse(source, options)` scans the source in one pass. Syntax: `{{path}}`, `{{#if path}}`, `{{else}}`, `{{/if}}`, `\{{` for a literal `{{` and `\\` for a literal `\`. Path segments match `[A-Za-z_][A-Za-z0-9_]*`, joined by dots. `TemplateOptions(maxNestingDepth, strict, outputMode)` requires all three values; `maxNestingDepth` must be in [1, 64] and `outputMode` is `PlainText` or `Html`. `Template.Render(values)` renders against `IReadOnlyDictionary<string, object?>`: substituted strings are data and never reparsed, `bool` renders `true`/`false`, `IFormattable` uses the invariant culture, `null` is empty, and other types throw `TemplateRenderException` with the path and tag position. A `#if` condition is false for missing (non-strict), `null`, `false`, an empty string, numeric zero and an empty `ICollection`, and true otherwise. Non-strict renders missing keys empty and reports each dotted path once in first-seen order in `RenderResult.MissingKeys`; strict mode throws `TemplateRenderException` instead. HTML mode encodes substituted values with `WebUtility.HtmlEncode` but never literal template text. Syntax errors throw `TemplateSyntaxException` with 1-based `Line` and `Column`: an unmatched `{{#if}}` reports its opening tag, a stray `{{else}}` or `{{/if}}` reports itself, and an unterminated `{{` reports its start.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Templating (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Templating/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Templating
+```
+
+```csharp
+using AnointedAutomation.Templating;
+
+TemplateOptions options = new TemplateOptions(maxNestingDepth: 4, strict: true, outputMode: TemplateOutputMode.Html);
+Template template = TemplateParser.Parse("Hello {{ user.name }}!", options);
+```
+
 ### AnointedAutomation.Units 1.0.1
 
 Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.
