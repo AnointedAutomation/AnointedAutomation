@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+		<PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
+		<Title>AnointedAutomation.Repository.SqlServer</Title>
+		<Company>Anointed Automation Corporation - Alexander Fields</Company>
+		<Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
+		<Description>A native Microsoft.Data.SqlClient helper and generic repository for SQL Server, with schema-qualified identifiers, parameterized values, transactions and isolation levels, explicit savepoints, rowversion optimistic concurrency, identity output and bounded streaming.</Description>
+		<RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
+		<Version>0.1.0</Version>
+		<PackageTags>sqlserver;microsoft.data.sqlclient;ado.net;repository;database;streaming;anointedautomation</PackageTags>
+		<PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Repository.SqlServer</PackageReleaseNotes>
+		<Authors>Anointed Automation Corporation, Alexander Fields</Authors>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
+		<PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.0" />
+		<!-- Microsoft.Data.SqlClient 6.0.0 pulls System.Security.Cryptography.Pkcs 9.0.0, which carries
+             known moderate/high vulnerabilities (GHSA-2fmv-rv2c-59x7, GHSA-846f-f764-76mx). This direct
+             reference raises the floor to the patched 10.0.16 for the whole graph. -->
+		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="README.md" Pack="true" PackagePath="/" />
+	</ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AnointedAutomation.Repository.SqlServer.Tests" />
+  </ItemGroup>
+
+</Project>
