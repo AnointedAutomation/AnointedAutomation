@@ -173,6 +173,26 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
+        /// Proves the two periodic algorithms are in the catalog under their kebab-case names with the documented
+        /// inputs and example, so the catalog offers the cadence math a caller or a tool can find and run.
+        /// </summary>
+        [Fact]
+        public void Catalog_PeriodicAlgorithms_ArePresent()
+        {
+            AlgorithmInfo? index;
+            Assert.True(AlgorithmCatalog.TryFind("period-index", out index));
+            Assert.NotNull(index);
+            Assert.Equal(3, index.Parameters.Count);
+            Assert.Equal("period-index 25 0 10 => 2", index.Example);
+
+            AlgorithmInfo? next;
+            Assert.True(AlgorithmCatalog.TryFind("next-occurrence", out next));
+            Assert.NotNull(next);
+            Assert.Equal(3, next.Parameters.Count);
+            Assert.Equal("next-occurrence 25 0 10 => 30", next.Example);
+        }
+
+        /// <summary>
         /// Proves that a name is looked up exactly, so a caller that types the wrong case is told the name is unknown.
         /// </summary>
         [Fact]

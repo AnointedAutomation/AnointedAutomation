@@ -62,6 +62,22 @@ namespace AnointedAutomation.Algorithms
         }
 
         /// <summary>
+        /// Refuses a length that is zero or negative, because a period of no size cannot place a value on a grid.
+        /// </summary>
+        /// <param name="value">The value to check.</param>
+        /// <param name="parameterName">The parameter name, used in the error message.</param>
+        /// <exception cref="ArgumentOutOfRangeException">The value is zero or negative.</exception>
+        internal static void PositiveLong(long value, string parameterName)
+        {
+            if (value <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    parameterName,
+                    "The value must be greater than zero, but it is " + value + ".");
+            }
+        }
+
+        /// <summary>
         /// Refuses a step that is not greater than zero, or that is infinite, because a step of no size cannot place a
         /// value on a grid and an endless one has no grid at all.
         /// </summary>

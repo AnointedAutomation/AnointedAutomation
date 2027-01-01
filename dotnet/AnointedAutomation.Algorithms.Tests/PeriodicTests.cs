@@ -1,11 +1,15 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using AnointedAutomation.Scheduling;
+using AnointedAutomation.Algorithms.Scheduling;
 using System;
 using Xunit;
 
-namespace AnointedAutomation.Scheduling.Tests
+namespace AnointedAutomation.Algorithms.Tests
 {
+    /// <summary>
+    /// Unit tests for the periodic schedule: floor division with a negative instant, the next occurrence strictly
+    /// after a given instant, and input that has no answer being refused.
+    /// </summary>
     public class PeriodicTests
     {
         /// <summary>Proves NextOccurrence returns 0 for after -5 with anchor 0 and period 10.</summary>
@@ -13,6 +17,14 @@ namespace AnointedAutomation.Scheduling.Tests
         public void NextOccurrence_MinusFive_ReturnsZero()
         {
             Assert.Equal(0L, Periodic.NextOccurrence(-5, 0, 10));
+        }
+
+        /// <summary>Proves NextOccurrence throws OverflowException when the next occurrence would exceed long.MaxValue.</summary>
+        [Fact]
+        public void NextOccurrence_Overflow_Throws()
+        {
+            long anchor = long.MaxValue - 100;
+            Assert.Throws<OverflowException>(() => Periodic.NextOccurrence(anchor + 5, anchor, 200));
         }
 
         /// <summary>Proves a non-positive period throws ArgumentOutOfRangeException.</summary>

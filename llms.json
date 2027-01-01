@@ -720,7 +720,8 @@
         "AnointedAutomation.Algorithms.Sequences",
         "AnointedAutomation.Algorithms.Verification",
         "AnointedAutomation.Algorithms.Statistics",
-        "AnointedAutomation.Algorithms.Timing"
+        "AnointedAutomation.Algorithms.Timing",
+        "AnointedAutomation.Algorithms.Scheduling"
       ],
       "keyTypes": [
         "QrEncoder",
@@ -750,9 +751,10 @@
         "VerifiedFinding",
         "FindThenRefuteResult",
         "Backoff",
-        "RobustStats"
+        "RobustStats",
+        "Periodic"
       ],
-      "notes": "QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. Backoff.CappedExponentialTicks(baseTicks, maxTicks, attempt) doubles the delay for each attempt and returns maxTicks as soon as another doubling would pass maxTicks, so a huge attempt number never overflows; its catalog name is capped-exponential-backoff. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name. SequenceDiff provides the Myers sequence comparison. RobustStats.MedianAbsoluteDeviation(values) returns the raw median absolute deviation, the median of absolute deviations from the median without 1.4826 scaling; RobustOutlierIndices(values, k) returns the ascending indices whose absolute deviation from the median exceeds k times that MAD, and when the MAD is zero a value is an outlier exactly when its deviation from the median is nonzero. Both take a double[] and reject null and empty values with ArgumentNullException or ArgumentException and a negative k with ArgumentOutOfRangeException. BusinessDays provides business-days-between (count the working days in (start, end] minus the given holidays, negated when end is below start) and business-days-add (step to the n-th working day after start); holidays remove working days and a null holidays set throws. It is in the catalog with inProcessOnly set, so anointed-algo does not offer it. DifferenceHash.DifferenceHash64(grayscale9x8) fingerprints an 8 by 9 grayscale image (72 bytes, row-major) as a ulong whose bit r*8+c is set when pixel[r,c] > pixel[r,c+1], so near-identical images differ in few bits; null throws ArgumentNullException and a length other than 72 throws ArgumentException, and it is in the catalog as difference-hash-64 with inProcessOnly set."
+      "notes": "QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. Backoff.CappedExponentialTicks(baseTicks, maxTicks, attempt) doubles the delay for each attempt and returns maxTicks as soon as another doubling would pass maxTicks, so a huge attempt number never overflows; its catalog name is capped-exponential-backoff. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name. SequenceDiff provides the Myers sequence comparison. RobustStats.MedianAbsoluteDeviation(values) returns the raw median absolute deviation, the median of absolute deviations from the median without 1.4826 scaling; RobustOutlierIndices(values, k) returns the ascending indices whose absolute deviation from the median exceeds k times that MAD, and when the MAD is zero a value is an outlier exactly when its deviation from the median is nonzero. Both take a double[] and reject null and empty values with ArgumentNullException or ArgumentException and a negative k with ArgumentOutOfRangeException. BusinessDays provides business-days-between (count the working days in (start, end] minus the given holidays, negated when end is below start) and business-days-add (step to the n-th working day after start); holidays remove working days and a null holidays set throws. It is in the catalog with inProcessOnly set, so anointed-algo does not offer it. DifferenceHash.DifferenceHash64(grayscale9x8) fingerprints an 8 by 9 grayscale image (72 bytes, row-major) as a ulong whose bit r*8+c is set when pixel[r,c] > pixel[r,c+1], so near-identical images differ in few bits; null throws ArgumentNullException and a length other than 72 throws ArgumentException, and it is in the catalog as difference-hash-64 with inProcessOnly set. Periodic.PeriodIndex(instant, anchor, period) returns the zero-based period containing the instant with floor division, and Periodic.NextOccurrence(after, anchor, period) returns the next occurrence strictly after it, both in caller-chosen ticks; a period of zero or negative throws ArgumentOutOfRangeException and arithmetic overflow throws OverflowException."
     },
     {
       "id": "AnointedAutomation.Algorithms.Cli",
@@ -2294,7 +2296,7 @@
     },
     {
       "id": "AnointedAutomation.Scheduling",
-      "version": "1.0.2",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Recurrence schedule calculations for .NET with no dependencies: daily, weekly and monthly occurrences in a caller-supplied IANA time zone, with documented rules for DST gaps (spring forward moves forward by the gap), DST overlaps (fall back uses the earlier instant) and month-end days (31st clamps to last day of month).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Scheduling",
@@ -2311,8 +2313,7 @@
         "RecurrenceFrequency",
         "RecurrenceRule",
         "RecurrenceCalculator",
-        "MaxOccurrences",
-        "Periodic"
+        "MaxOccurrences"
       ],
       "notes": "The API is pure, synchronous and in-memory; no I/O, no clock reads, no static mutable state. Caller programming errors throw ArgumentNullException, ArgumentException or ArgumentOutOfRangeException at the public boundary. Occurrence k is always computed from the anchor (anchor + k * interval), never by adding to the previous occurrence, so month-end dates never drift. Start is exclusive, end is inclusive; all outputs are UTC DateTimeOffset. The Quick Start example in the package README is compiled and run as a test. RecurrenceFrequency has Unknown = 0 (rejected by RecurrenceRule), Daily = 1, Weekly = 2, Monthly = 3."
     },
