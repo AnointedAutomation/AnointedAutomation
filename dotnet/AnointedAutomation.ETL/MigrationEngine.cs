@@ -119,7 +119,7 @@ namespace AnointedAutomation.ETL
             Dictionary<string, List<int>> keyIndex = sourceIndex.KeyIndex;
             Dictionary<string, List<int>> blockIndex = sourceIndex.BlockIndex;
             List<DuplicateGroup> duplicates = sourceIndex.Duplicates;
-            RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress, postLoadGateStream, records);
+            RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress, postLoadGateStream);
             context.Source = source;
             context.CheckpointStore = checkpointStore;
             context.QuarantineAll = state.QuarantineAll;
@@ -384,7 +384,7 @@ namespace AnointedAutomation.ETL
         {
             bool blocked = state.InitialBlocked;
             int rowIndex = 0;
-            foreach (SourceRecord record in context.SourceRecords)
+            await foreach (SourceRecord record in context.Source.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 ValidateStreamRecord(record, rowIndex, state, context);
@@ -582,59 +582,57 @@ namespace AnointedAutomation.ETL
             public List<string> SourceIds { get; }
         }
 
-private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, QualityGateStream? gateStream, CancellationToken cancellationToken)
-{
-             List<SourceRecord> records = new List<SourceRecord>();
-             List<string> sourceIds = new List<string>();
-             List<string?> keys = new List<string?>();
-             Dictionary<string, List<int>> keyIndex = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-             HashSet<string> idSet = new HashSet<string>(StringComparer.Ordinal);
-             int rowIndex = 0;
-             await foreach (SourceRecord record in source.ReadAsync(cancellationToken).ConfigureAwait(false))
-             {
-                 cancellationToken.ThrowIfCancellationRequested();
-                 if (record == null)
-                 {
-                     throw new InvalidOperationException("Source adapter returned a null record.");
-                 }
- 
-                 if (!idSet.Add(record.SourceId))
-                 {
-                     throw new InvalidOperationException("Source contains duplicate stable source id '" + record.SourceId + "'.");
-                 }
- 
-                 RecordGate(gateStream, record);
-                 string? key = TryReadString(record.Data, plan.SourceKeyField);
-                 records.Add(record);
-                 sourceIds.Add(record.SourceId);
-                 keys.Add(key);
-                 if (!string.IsNullOrWhiteSpace(key))
-                 {
-                     List<int>? list;
-                     if (!keyIndex.TryGetValue(key, out list))
-                     {
-                         list = new List<int>();
-                         keyIndex[key] = list;
-                     }
- 
-                     list.Add(rowIndex);
-                 }
- 
-                 rowIndex++;
-             }
- 
-             Dictionary<string, List<int>> blockIndex = BuildBlockIndex(keyIndex);
-             List<IReadOnlyDictionary<string, string?>> duplicateRows = new List<IReadOnlyDictionary<string, string?>>(records.Count);
-             for (int i = 0; i < records.Count; i++)
-             {
-                 Dictionary<string, string?> row = new Dictionary<string, string?>(StringComparer.Ordinal);
-                 row[plan.SourceKeyField] = keys[i];
-                 duplicateRows.Add(row);
-             }
- 
-             List<DuplicateGroup> duplicates = DataQualityEngine.FindDuplicates(duplicateRows, new string[] { plan.SourceKeyField }).Groups.ToList();
-             return new SourceIndex(sourceIds, keys, keyIndex, blockIndex, duplicates);
-         }
+        private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, QualityGateStream? gateStream, CancellationToken cancellationToken)
+        {
+            List<string> sourceIds = new List<string>();
+            List<string?> keys = new List<string?>();
+            Dictionary<string, List<int>> keyIndex = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            HashSet<string> idSet = new HashSet<string>(StringComparer.Ordinal);
+            int rowIndex = 0;
+            await foreach (SourceRecord record in source.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (record == null)
+                {
+                    throw new InvalidOperationException("Source adapter returned a null record.");
+                }
+
+                if (!idSet.Add(record.SourceId))
+                {
+                    throw new InvalidOperationException("Source contains duplicate stable source id '" + record.SourceId + "'.");
+                }
+
+                RecordGate(gateStream, record);
+                string? key = TryReadString(record.Data, plan.SourceKeyField);
+                sourceIds.Add(record.SourceId);
+                keys.Add(key);
+                if (!string.IsNullOrWhiteSpace(key))
+                {
+                    List<int>? list;
+                    if (!keyIndex.TryGetValue(key, out list))
+                    {
+                        list = new List<int>();
+                        keyIndex[key] = list;
+                    }
+
+                    list.Add(rowIndex);
+                }
+
+                rowIndex++;
+            }
+
+            Dictionary<string, List<int>> blockIndex = BuildBlockIndex(keyIndex);
+            List<IReadOnlyDictionary<string, string?>> duplicateRows = new List<IReadOnlyDictionary<string, string?>>(rowIndex);
+            for (int i = 0; i < rowIndex; i++)
+            {
+                Dictionary<string, string?> row = new Dictionary<string, string?>(StringComparer.Ordinal);
+                row[plan.SourceKeyField] = keys[i];
+                duplicateRows.Add(row);
+            }
+
+            List<DuplicateGroup> duplicates = DataQualityEngine.FindDuplicates(duplicateRows, new string[] { plan.SourceKeyField }).Groups.ToList();
+            return new SourceIndex(sourceIds, keys, keyIndex, blockIndex, duplicates);
+        }
 
         private static void RecordGate(QualityGateStream? gateStream, SourceRecord record)
         {
@@ -1165,10 +1163,10 @@ private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter sour
                 rows.Add(new RowResult("quality-gate:" + finding.GateName, null, RowOutcome.Failed, finding.ReasonCode, finding.Message, finding.Evidence));
             }
 
-if (rows.Count == 0)
-             {
-                 rows.Add(new RowResult("quality-gate", null, RowOutcome.Failed, "quality-gate-blocked", "A quality gate blocked the run.", new JsonObject { ["sourceFingerprint"] = sourceFingerprint });
-             }
+            if (rows.Count == 0)
+            {
+                rows.Add(new RowResult("quality-gate", null, RowOutcome.Failed, "quality-gate-blocked", "A quality gate blocked the run.", null));
+            }
 
             RunSummarySpec spec = new RunSummarySpec
             {
@@ -1292,25 +1290,37 @@ if (rows.Count == 0)
 
             return current;
         }
-private sealed class RecordProcessContext
-         {
-             public RecordProcessContext(MigrationPlan plan, DataMap dataMap, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates, SourceIndex sourceIndex, ITargetAdapter target, MigrationRunOptions options, IProgress<MigrationProgress>? progress, QualityGateStream? postLoadGateStream, List<SourceRecord> sourceRecords)
-             {
-                 Plan = plan;
-                 DataMap = dataMap;
-                 KeyIndex = keyIndex;
-                 BlockIndex = blockIndex;
-                 Duplicates = duplicates;
-                 SourceIndex = sourceIndex;
-                 Target = target;
-                 Options = options;
-                 Progress = progress;
-                 PostLoadGateStream = postLoadGateStream;
-                 SourceRecords = sourceRecords;
-             }
+        private sealed class RecordProcessContext
+        {
+            public RecordProcessContext(MigrationPlan plan, DataMap dataMap, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates, SourceIndex sourceIndex, ITargetAdapter target, MigrationRunOptions options, IProgress<MigrationProgress>? progress, QualityGateStream? postLoadGateStream)
+            {
+                Plan = plan;
+                DataMap = dataMap;
+                KeyIndex = keyIndex;
+                BlockIndex = blockIndex;
+                Duplicates = duplicates;
+                SourceIndex = sourceIndex;
+                Target = target;
+                Options = options;
+                Progress = progress;
+                PostLoadGateStream = postLoadGateStream;
+            }
 
-             public List<SourceRecord> SourceRecords { get; }
-         }
+            public Dictionary<string, List<int>> BlockIndex { get; }
+            public DataMap DataMap { get; }
+            public List<DuplicateGroup> Duplicates { get; }
+            public Dictionary<string, List<int>> KeyIndex { get; }
+            public MigrationRunOptions Options { get; }
+            public MigrationPlan Plan { get; }
+            public IProgress<MigrationProgress>? Progress { get; }
+            public QualityGateStream? PostLoadGateStream { get; }
+            public ICheckpointStore CheckpointStore { get; set; } = default!;
+            public ISourceAdapter Source { get; set; } = default!;
+            public SourceIndex SourceIndex { get; }
+            public ITargetAdapter Target { get; }
+            public bool QuarantineAll { get; set; }
+            public HashSet<string> QuarantineSourceIds { get; set; } = new HashSet<string>(StringComparer.Ordinal);
+        }
 
         private sealed class RunState
         {

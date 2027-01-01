@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -245,6 +247,28 @@ namespace AnointedAutomation.ETL.Tests
             JsonNode? example = Assert.Single(examples);
             Assert.Equal("R2", example!.GetValue<string>());
             Assert.DoesNotContain("duplicate-key", System.Text.Json.JsonSerializer.Serialize(finding), StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves cardinality-violation examples are hashed keys, not raw business values.</summary>
+        [Fact]
+        public void CardinalityViolation_ExamplesAreProtectedKeyHashes()
+        {
+            List<SourceRecord> rows = new List<SourceRecord>
+            {
+                new SourceRecord("R1", new JsonObject { ["id"] = "SECRET-KEY" }),
+                new SourceRecord("R2", new JsonObject { ["id"] = "SECRET-KEY" }),
+                new SourceRecord("R3", new JsonObject { ["id"] = "SECRET-KEY" })
+            };
+            QualityGateRule rule = Rule(new QualityGateRuleSpec { Name = "id.cardinality", Phase = QualityGatePhase.PreLoad, Action = QualityGateAction.Block, Kind = QualityCheckKind.Cardinality, Field = "id", MinInt = 1, MaxInt = 2, MaxViolations = 0, MaxExamples = 1 });
+
+            QualityGateReport report = QualityGateEvaluator.Evaluate(new QualityGateRule[] { rule }, rows, QualityGatePhase.PreLoad, "fp");
+
+            QualityGateFinding finding = Assert.Single(report.Findings);
+            JsonArray examples = finding.Evidence!["examples"]!.AsArray();
+            JsonNode? example = Assert.Single(examples);
+            string expected = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("SECRET-KEY")));
+            Assert.Equal(expected, example!.GetValue<string>());
+            Assert.DoesNotContain("SECRET-KEY", System.Text.Json.JsonSerializer.Serialize(finding), StringComparison.Ordinal);
         }
 
         /// <summary>Proves the same gate policy can be reused after a failed run and blocks until data is fixed.</summary>

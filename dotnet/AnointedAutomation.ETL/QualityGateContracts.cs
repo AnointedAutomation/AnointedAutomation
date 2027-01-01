@@ -28,7 +28,7 @@ namespace AnointedAutomation.ETL
         Unknown = 0,
         /// <summary>Evaluate before loading/mapping rows to target.</summary>
         PreLoad = 1,
-        /// <summary>Evaluate after mapping, before target writes complete.</summary>
+        /// <summary>Evaluate after target writes over the written and skipped rows.</summary>
         PostLoad = 2
     }
 

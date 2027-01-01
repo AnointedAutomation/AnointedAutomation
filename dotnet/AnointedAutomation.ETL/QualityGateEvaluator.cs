@@ -643,7 +643,7 @@ namespace AnointedAutomation.ETL
                     .OrderByDescending(entry => entry.Value)
                     .ThenBy(entry => entry.Key, StringComparer.Ordinal)
                     .Take(Rule.MaxExamples)
-                    .Select(entry => entry.Key)
+                    .Select(entry => TransformationValues.KeyHash(entry.Key))
                     .ToList();
                 QualityGateFinding? finding = BuildCountFinding("cardinality-violation", "Observed key cardinality is outside the expected bounds.", violationsFound, cardinalityCounts!.Count, cardinalityExamples);
                 if (finding != null && Rule.Action == QualityGateAction.Quarantine) { quarantineAllAffected = true; }
