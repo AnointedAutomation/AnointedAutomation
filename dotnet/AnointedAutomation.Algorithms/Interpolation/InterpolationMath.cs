@@ -7,8 +7,9 @@ using System;
 namespace AnointedAutomation.Algorithms.Interpolation
 {
     /// <summary>
-    /// Interpolation between two single numbers: a straight blend, the fraction a value takes in a range, the two smooth
-    /// eases and exponential decay. Learn the shapes once, then recognize them in progress bars, animation and smoothing.
+    /// Interpolation: a straight blend between two numbers, the fraction a value takes in a range, the two smooth eases,
+    /// exponential decay, and the value a curve of knots takes. Learn the shapes once, then recognize them in progress
+    /// bars, animation, smoothing, tiered pricing and curves over cost or size.
     /// </summary>
     public static class InterpolationMath
     {
@@ -90,6 +91,105 @@ namespace AnointedAutomation.Algorithms.Interpolation
             InputGuard.NotNaN(amount, nameof(amount));
 
             return ((1 - amount) * from) + (amount * to);
+        }
+
+        /// <summary>
+        /// Answers the value of a curve written as knots, the way a price over a quantity or a cost over a size is
+        /// usually written down: a straight line between neighboring knots, and the nearest end knot's value outside
+        /// them.
+        /// </summary>
+        /// <param name="knotX">The x of each knot, strictly ascending.</param>
+        /// <param name="knotY">The y of each knot, the same length as <paramref name="knotX"/>.</param>
+        /// <param name="x">The value to answer for.</param>
+        /// <returns>The first knot's y below the first knot and the last knot's y above the last; between two knots,
+        /// the straight line through them.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="knotX"/> or <paramref name="knotY"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or a knot value is NaN.</exception>
+        /// <exception cref="ArgumentException">The knot arrays have different lengths, hold fewer than one knot, or
+        /// <paramref name="knotX"/> is not strictly ascending.</exception>
+        /// <example>A curve through (50, 5), (100, 8) and (1000, 70):
+        /// <c>PiecewiseLinear(new double[] { 50, 100, 1000 }, new double[] { 5, 8, 70 }, 75)</c> returns 6.5.</example>
+        [Algorithm(
+            "piecewise-linear",
+            "A value given by knots and flat outside them: a curve over cost or size, tiered pricing, breakpoints.",
+            "knotX (double[] strictly ascending), knotY (double[] same length), x (double)",
+            "double; knotY[0] below the first knot, knotY[last] above the last, a straight line between",
+            "piecewise-linear [50,100,1000] [5,8,70] 75 => 6.5",
+            inProcessOnly = true)]
+        public static double PiecewiseLinear(double[] knotX, double[] knotY, double x)
+        {
+            if (knotX == null)
+            {
+                throw new ArgumentNullException(nameof(knotX));
+            }
+
+            if (knotY == null)
+            {
+                throw new ArgumentNullException(nameof(knotY));
+            }
+
+            InputGuard.NotNaN(x, nameof(x));
+            if (knotX.Length != knotY.Length)
+            {
+                throw new ArgumentException(
+                    "The knot arrays must be the same length, but knotX has " + knotX.Length
+                    + " values and knotY has " + knotY.Length + " values.",
+                    nameof(knotY));
+            }
+
+            if (knotX.Length < 1)
+            {
+                throw new ArgumentException(
+                    "The curve needs at least one knot, but no knot was given.",
+                    nameof(knotX));
+            }
+
+            for (int i = 0; i < knotX.Length; i++)
+            {
+                InputGuard.NotNaN(knotX[i], nameof(knotX));
+                InputGuard.NotNaN(knotY[i], nameof(knotY));
+            }
+
+            for (int i = 1; i < knotX.Length; i++)
+            {
+                if (!(knotX[i - 1] < knotX[i]))
+                {
+                    throw new ArgumentException(
+                        "The knot x values must be strictly ascending, but the knot at " + i + " is " + knotX[i]
+                        + " after " + knotX[i - 1] + ".",
+                        nameof(knotX));
+                }
+            }
+
+            int last = knotX.Length - 1;
+            if (x <= knotX[0])
+            {
+                return knotY[0];
+            }
+
+            if (x >= knotX[last])
+            {
+                return knotY[last];
+            }
+
+            int low = 0;
+            int high = knotX.Length;
+            while (low < high)
+            {
+                int middle = low + ((high - low) / 2);
+                if (x < knotX[middle])
+                {
+                    high = middle;
+                }
+                else
+                {
+                    low = middle + 1;
+                }
+            }
+
+            int segment = low - 1;
+            double fraction = (x - knotX[segment]) / (knotX[segment + 1] - knotX[segment]);
+            return Lerp(knotY[segment], knotY[segment + 1], fraction);
         }
 
         /// <summary>
