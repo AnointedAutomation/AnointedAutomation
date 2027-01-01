@@ -54,7 +54,8 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
 
         /// <summary>
         /// Proves a project that hangs until its timeout is logged and skipped, and the next project still reports its
-        /// finding.
+        /// finding. The budget is generous so a loaded test host cannot also time out the fast project; the slow
+        /// project blocks well beyond it.
         /// </summary>
         [Fact]
         public async Task SlowProject_TimesOutAndIsSkipped()
@@ -74,7 +75,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                     Array.Empty<GlobPattern>(),
                     fastProject.Root,
                     DiagnosticSeverity.Warning,
-                    TimeSpan.FromSeconds(1));
+                    TimeSpan.FromSeconds(5));
 
                 List<Finding> findings = await AnalysisEngine.RunAsync(
                     projects,
