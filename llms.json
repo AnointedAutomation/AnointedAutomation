@@ -895,9 +895,7 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.NativeMemory/README.md",
       "dependencies": {
         "nuget": [],
-        "anointed": [
-          "AnointedAutomation.Ownership"
-        ]
+        "anointed": []
       },
       "keyNamespaces": [
         "AnointedAutomation.NativeMemory"

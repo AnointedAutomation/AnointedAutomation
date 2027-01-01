@@ -27,10 +27,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\AnointedAutomation.Ownership\AnointedAutomation.Ownership.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
     <InternalsVisibleTo Include="AnointedAutomation.NativeMemory.Tests" />
   </ItemGroup>
 

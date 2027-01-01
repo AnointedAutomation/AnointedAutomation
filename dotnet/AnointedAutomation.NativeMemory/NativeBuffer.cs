@@ -117,9 +117,23 @@ public sealed unsafe class NativeBuffer<T> : IDisposable where T : unmanaged
 	/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is outside <c>[0, Length)</c>.</exception>
 	public T Read(int index)
 	{
-		ThrowIfDisposed();
-		ThrowIfOutOfRange(index);
-		return Unsafe.Read<T>(ElementAddress(index));
+		bool added = false;
+		_handle.DangerousAddRef(ref added);
+		if (!added)
+		{
+			throw new ObjectDisposedException(nameof(NativeBuffer<T>));
+		}
+
+		try
+		{
+			ThrowIfDisposed();
+			ThrowIfOutOfRange(index);
+			return Unsafe.Read<T>(ElementAddress(index));
+		}
+		finally
+		{
+			_handle.DangerousRelease();
+		}
 	}
 
 	/// <summary>Writes the specified value to the element at the given index.</summary>
@@ -129,9 +143,23 @@ public sealed unsafe class NativeBuffer<T> : IDisposable where T : unmanaged
 	/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is outside <c>[0, Length)</c>.</exception>
 	public void Write(int index, T value)
 	{
-		ThrowIfDisposed();
-		ThrowIfOutOfRange(index);
-		Unsafe.Write(ElementAddress(index), value);
+		bool added = false;
+		_handle.DangerousAddRef(ref added);
+		if (!added)
+		{
+			throw new ObjectDisposedException(nameof(NativeBuffer<T>));
+		}
+
+		try
+		{
+			ThrowIfDisposed();
+			ThrowIfOutOfRange(index);
+			Unsafe.Write(ElementAddress(index), value);
+		}
+		finally
+		{
+			_handle.DangerousRelease();
+		}
 	}
 
 	/// <summary>Returns the address of one element without any overflow in the byte offset.</summary>

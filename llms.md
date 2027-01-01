@@ -1097,7 +1097,7 @@ await control.SendAsync(VoiceControlCommand.SetAllowed("party:42", "user-1", new
 
 Checked native memory buffers: aligned allocation through a caller-supplied `INativeAllocator`, bounds-checked access, a `Span<T>` lease that keeps the memory alive, and exactly-once release via `SafeHandle` with a finalizer fallback.
 
-- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Ownership
+- Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.NativeMemory`
 - Key types: `NativeBuffer`, `SpanLease`, `INativeAllocator`, `SystemNativeAllocator`, `NativeAllocationException`
 - Notes: `NativeBuffer<T>.Allocate(INativeAllocator allocator, int length, int alignment)` is the only factory: it validates the null allocator, `length < 1`, an alignment that is not a positive power of two and `length * sizeof(T)` above `int.MaxValue` before any allocation. `Read` and `Write` check the index against `[0, Length)` and throw `ObjectDisposedException` after `Dispose`. `BorrowSpan()` returns a `SpanLease<T>` that adds one `SafeHandle` reference; `Dispose` ends it exactly once, `Span` after that throws `ObjectDisposedException`, and a buffer disposed while leased frees the memory when the last lease ends. `NativeBuffer<T>` has no member that returns a bare `Span<T>`. `SystemNativeAllocator.Instance` uses `NativeMemory.AlignedAlloc` and `AlignedFree`; the memory is not zeroed. Designed for .NET only; checked contracts for the documented patterns, not proven memory safety.
