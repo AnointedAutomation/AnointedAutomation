@@ -19,6 +19,7 @@ namespace AnointedAutomation.Foundations
         private const string AmmannOffuttSource = "Ammann and Offutt, 'Introduction to Software Testing'.";
         private const string Biology = "biology";
         private const string Causality = "causality";
+        private const string ComputerScience = "computer-science";
         private const string Epistemology = "epistemology";
         private const string EvidenceQuality = "evidence-quality";
         private const string GameTheory = "game-theory";
@@ -728,6 +729,76 @@ namespace AnointedAutomation.Foundations
                 new string[] { "FindThenRefute, AnointedAutomation.Algorithms.Verification." },
                 "A finding stands only when no independent refutation exists for it.",
                 "A finding that an independent refuter refutes.",
+                Evidence.DesignTool),
+
+            new Theory(
+                "exponential-decay",
+                "Exponential decay",
+                "A quantity decays exponentially at a rate proportional to how much is left, so the remaining amount follows an exponential curve.",
+                Math,
+                new string[] { "Stewart, J. 2012. Calculus: Early Transcendentals, 8th ed., chapter on exponential growth and decay." },
+                "Continuous decay; a discrete per-step recurrence is an approximation.",
+                "A quantity that does not decay exponentially while the model's assumptions hold.",
+                Evidence.Approximation),
+
+            new Theory(
+                "easing-functions",
+                "Easing functions",
+                "An easing function maps time in [0, 1] to an eased fraction; smoothstep and smootherstep are cubic or smoother polynomial curves with zero slope at the ends.",
+                Math,
+                new string[] { "Meyer, R. 2016. Animation at Work. A Book Apart." },
+                "Defined on [0, 1]; the polynomial is a design choice, not a law.",
+                "An input outside [0, 1] that the specification says must be clamped or rejected.",
+                Evidence.Approximation),
+
+            new Theory(
+                "range-clamping",
+                "Range clamping",
+                "Clamping a value to an inclusive range returns the value when it is inside and the nearest bound when it is outside.",
+                Math,
+                new string[] { "ISO/IEC 14882:2020, section 24.2.3 (std::clamp)." },
+                "Requires max >= min; NaN comparisons follow the underlying language rules.",
+                "A call with max < min that does not throw.",
+                Evidence.Proven),
+
+            new Theory(
+                "grid-snapping",
+                "Grid snapping",
+                "Snapping a value to a grid returns a multiple of the step, with a defined rule for midpoints.",
+                Math,
+                new string[] { "IEEE Std 754-2019, section 5.3 (rounding)." },
+                "Requires step > 0; midpoint uses AwayFromZero; binary floating point is not exact.",
+                "A positive step that produces a non-multiple or a different midpoint rule.",
+                Evidence.Approximation),
+
+            new Theory(
+                "calendar-arithmetic",
+                "Calendar arithmetic",
+                "Adding or counting days over a calendar uses the calendar's weekday and holiday rules; a working-day count depends on the stated week and holidays.",
+                "calendar",
+                new string[] { "ISO 8601-1:2019, Date and time — Representations for information interchange." },
+                "Monday-Friday work week; holidays are caller-supplied; no time zone or daylight-saving time.",
+                "A date sequence that skips or duplicates a weekday under the stated week and holiday rules.",
+                Evidence.DesignTool),
+
+            new Theory(
+                "stable-hashing",
+                "Stable hashing",
+                "A deterministic hash of a fixed input with a fixed salt and a fixed bucket count puts the key in the same bucket every run.",
+                ComputerScience,
+                new string[] { "Dietzfelbinger, M., Wegener, I. and Wormald, M. 1991. Hashing and Dynamic Allocation Sets." },
+                "Deterministic for a fixed salt, key and bucket count; not cryptographic; bucket count is 1..1000000.",
+                "The same salt, key and bucket count producing different buckets across runs.",
+                Evidence.DesignTool),
+
+            new Theory(
+                "perceptual-difference-hash",
+                "Perceptual difference hash",
+                "A perceptual difference hash turns a small grayscale bitmap into a fingerprint whose differing bits mark local transitions, so near-identical images differ in few bits.",
+                ComputerScience,
+                new string[] { "Zauner, C. 2010. Implementation and Benchmarking of Perceptual Image Hash Functions." },
+                "Requires a 72-byte 9x8 grayscale input; not robust to arbitrary color or layout changes.",
+                "Two visually identical images producing different hashes or different images producing identical hashes.",
                 Evidence.DesignTool)
         };
 

@@ -16,6 +16,28 @@ namespace AnointedAutomation.Foundations
     public sealed record Theory
     {
         /// <summary>
+        /// Creates a simple theory with no known counterexample.
+        /// </summary>
+        /// <param name="id">The stable id, for example <c>keplers-laws-newtonian-gravity</c>.</param>
+        /// <param name="name">The short name, for example <c>Kepler's laws and Newtonian gravity</c>.</param>
+        /// <param name="statement">What the theory claims, in plain words.</param>
+        /// <param name="domain">The domain the theory holds in, for example <c>physics</c>.</param>
+        /// <param name="sources">At least one source: a DOI or a URL.</param>
+        /// <param name="boundaryConditions">Where the theory stops holding.</param>
+        /// <param name="evidence">How the theory is supported.</param>
+        public Theory(
+            string id,
+            string name,
+            string statement,
+            string domain,
+            IReadOnlyList<string> sources,
+            string boundaryConditions,
+            Evidence evidence)
+            : this(id, name, statement, domain, sources, boundaryConditions, "No known counterexample.", evidence)
+        {
+        }
+
+        /// <summary>
         /// Creates the theory and checks every text it carries.
         /// </summary>
         /// <param name="id">The stable id, for example <c>keplers-laws-newtonian-gravity</c>.</param>

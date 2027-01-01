@@ -3,7 +3,8 @@
 // Edited by Takeria Thompson
 // Stewarded by Alexander Fields
 
-using System.Linq;
+using System.Collections.Generic;
+using AnointedAutomation.Foundations;
 
 namespace AnointedAutomation.Concepts.Epistemics
 {
@@ -14,12 +15,15 @@ namespace AnointedAutomation.Concepts.Epistemics
     /// never errors, and the domain boundaries on foundational claims keep it neutral about
     /// anything that cannot be tested from inside the universe.
     /// </summary>
+    /// <remarks>
+    /// The examination core is the domain-neutral <see cref="ClaimLedger{TClaim,TFoundation,TProposition}"/> in
+    /// <c>AnointedAutomation.Foundations</c>. This class maps its own claim, foundation and proposition types onto
+    /// that engine and maps the generic results back, so there is one engine and Concepts builds on it.
+    /// </remarks>
     public class EpistemicLedger
     {
-        private readonly System.Collections.Generic.List<TheologicalClaim> admitted;
+        private readonly ClaimLedger<TheologicalClaim, FoundationalClaim, Proposition> ledger;
 
-        private readonly System.Collections.Generic.List<FoundationalClaim> foundations;
-        private readonly System.Collections.Generic.List<Tension> tensions;
         /// <summary>
         /// Initializes a new instance of the <see cref="EpistemicLedger"/> class over a set of
         /// foundational claims.
@@ -27,28 +31,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <param name="foundations">The hand-curated foundational claims.</param>
         public EpistemicLedger(System.Collections.Generic.IEnumerable<FoundationalClaim> foundations)
         {
-            if (foundations == null)
-            {
-                throw new System.ArgumentNullException(nameof(foundations));
-            }
-
-            this.foundations = new System.Collections.Generic.List<FoundationalClaim>();
-            System.Collections.Generic.HashSet<string> names =
-                new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
-            foreach (FoundationalClaim foundation in foundations)
-            {
-                if (!names.Add(foundation.Name))
-                {
-                    throw new System.ArgumentException(
-                        "Duplicate foundational claim name: " + foundation.Name,
-                        nameof(foundations));
-                }
-
-                this.foundations.Add(foundation);
-            }
-
-            admitted = new System.Collections.Generic.List<TheologicalClaim>();
-            tensions = new System.Collections.Generic.List<Tension>();
+            ledger = new ClaimLedger<TheologicalClaim, FoundationalClaim, Proposition>(foundations);
         }
 
         /// <summary>
@@ -59,7 +42,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         {
             get
             {
-                return tensions;
+                return MapTensions(ledger.Tensions);
             }
         }
 
@@ -72,27 +55,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <returns>The examination the claim received.</returns>
         public Examination Admit(TheologicalClaim claim)
         {
-            Examination examination = Examine(claim);
-
-            System.Collections.Generic.List<Proposition> touched =
-                new System.Collections.Generic.List<Proposition>(claim.Asserts);
-            touched.AddRange(claim.Denies);
-            foreach (TheologicalClaim peer in admitted)
-            {
-                foreach (Proposition proposition in touched)
-                {
-                    bool collision =
-                        (claim.AssertsProposition(proposition) && peer.DeniesProposition(proposition))
-                        || (claim.DeniesProposition(proposition) && peer.AssertsProposition(proposition));
-                    if (collision)
-                    {
-                        tensions.Add(new Tension(peer, claim, proposition));
-                    }
-                }
-            }
-
-            admitted.Add(claim);
-            return examination;
+            return Map(ledger.Admit(claim));
         }
 
         /// <summary>
@@ -102,19 +65,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <returns>The claims touching it, in admission order.</returns>
         public System.Collections.Generic.IReadOnlyList<TheologicalClaim> ClaimsAbout(Proposition proposition)
         {
-            if (proposition == null)
-            {
-                throw new System.ArgumentNullException(nameof(proposition));
-            }
-
-            System.Collections.Generic.List<TheologicalClaim> matches =
-                new System.Collections.Generic.List<TheologicalClaim>();
-            foreach (TheologicalClaim claim in admitted.Where(claim => claim.AssertsProposition(proposition) || claim.DeniesProposition(proposition)))
-            {
-                matches.Add(claim);
-            }
-
-            return matches;
+            return ledger.ClaimsAbout(proposition);
         }
 
         /// <summary>
@@ -124,19 +75,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <returns>The claims from that source, in admission order.</returns>
         public System.Collections.Generic.IReadOnlyList<TheologicalClaim> ClaimsFrom(string source)
         {
-            if (string.IsNullOrWhiteSpace(source))
-            {
-                throw new System.ArgumentException("A source is required.", nameof(source));
-            }
-
-            System.Collections.Generic.List<TheologicalClaim> matches =
-                new System.Collections.Generic.List<TheologicalClaim>();
-            foreach (TheologicalClaim claim in admitted.Where(claim => claim.Source.Equals(source, System.StringComparison.Ordinal)))
-            {
-                matches.Add(claim);
-            }
-
-            return matches;
+            return ledger.ClaimsFrom(source);
         }
 
         /// <summary>
@@ -148,136 +87,37 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <returns>The examination, with verdict, standing, confidence, and derivation.</returns>
         public Examination Examine(TheologicalClaim claim)
         {
-            if (claim == null)
-            {
-                throw new System.ArgumentNullException(nameof(claim));
-            }
-
-            System.Collections.Generic.List<DerivationStep> derivation =
-                new System.Collections.Generic.List<DerivationStep>();
-            System.Collections.Generic.List<Proposition> touched =
-                new System.Collections.Generic.List<Proposition>(claim.Asserts);
-            touched.AddRange(claim.Denies);
-
-            // 1. Foundational check: collisions with the measuring stick, honoring domains.
-            foreach (Proposition proposition in touched)
-            {
-                Examination? result = FindCollision(claim, proposition, derivation);
-                if (result != null)
-                {
-                    return result;
-                }
-            }
-
-            // 2. Falsifiability boundary: if nothing the claim touches can ever be observed from
-            // inside the universe, the honest verdict is unfalsifiable, symmetrically for all
-            // traditions.
-            bool anyTestable = false;
-            foreach (Proposition proposition in touched)
-            {
-                if (proposition.Testability == Testability.EmpiricallyTestable)
-                {
-                    anyTestable = true;
-                    break;
-                }
-            }
-
-            if (!anyTestable)
-            {
-                derivation.Add(new DerivationStep(
-                    "Ledger",
-                    touched[0].Name,
-                    "unfalsifiable from inside the universe"));
-                return new Examination(claim, Verdict.Unfalsifiable, claim.Confidence, derivation);
-            }
-
-            // 3. Support: an applicable foundational claim agreeing with the claim.
-            foreach (Proposition proposition in touched)
-            {
-                Examination? result = FindSupport(claim, proposition, derivation);
-                if (result != null)
-                {
-                    return result;
-                }
-            }
-
-            // 4. Testable in principle, but nothing on the ledger bears on it.
-            derivation.Add(new DerivationStep(
-                "Ledger",
-                touched[0].Name,
-                "no applicable foundational claim bears on it"));
-            return new Examination(claim, Verdict.Undetermined, claim.Confidence, derivation);
+            return Map(ledger.Examine(claim));
         }
 
-        private Examination? FindCollision(TheologicalClaim claim, Proposition proposition, System.Collections.Generic.List<DerivationStep> derivation)
+        private static Examination Map(Examination<TheologicalClaim, Proposition> examination)
         {
-            foreach (FoundationalClaim foundation in foundations)
+            System.Collections.Generic.List<DerivationStep> derivation = new System.Collections.Generic.List<DerivationStep>();
+            foreach (ClaimDerivationStep step in examination.Derivation)
             {
-                if (foundation.Domain == LawDomain.IntraUniverse
-                    && proposition.Testability == Testability.BeyondObservation)
-                {
-                    if (foundation.AssertsProposition(proposition) || foundation.DeniesProposition(proposition))
-                    {
-                        derivation.Add(new DerivationStep(
-                            foundation.Name,
-                            proposition.Name,
-                            "domain skip: intra-universe authority does not reach beyond observation"));
-                    }
-
-                    continue;
-                }
-
-                bool collision =
-                    (claim.AssertsProposition(proposition) && foundation.DeniesProposition(proposition))
-                    || (claim.DeniesProposition(proposition) && foundation.AssertsProposition(proposition));
-                if (collision)
-                {
-                    derivation.Add(new DerivationStep(
-                        foundation.Name,
-                        proposition.Name,
-                        "collision: the claim and the foundational claim cannot both stand"));
-                    double contradictionConfidence = System.Math.Min(
-                        claim.Confidence, foundation.SurvivedFalsificationWeight);
-                    return new Examination(
-                        claim, Verdict.Contradicts, contradictionConfidence, derivation);
-                }
+                derivation.Add(new DerivationStep(step.Source, step.Target, step.Explanation));
             }
-            return null;
+
+            Verdict verdict = examination.Verdict switch
+            {
+                ClaimVerdict.Consistent => Verdict.Consistent,
+                ClaimVerdict.Contradicts => Verdict.Contradicts,
+                ClaimVerdict.Unfalsifiable => Verdict.Unfalsifiable,
+                _ => Verdict.Undetermined
+            };
+
+            return new Examination(examination.Claim, verdict, examination.Confidence, derivation);
         }
 
-        private Examination? FindSupport(TheologicalClaim claim, Proposition proposition, System.Collections.Generic.List<DerivationStep> derivation)
+        private static IReadOnlyList<Tension> MapTensions(IReadOnlyList<ClaimTension<TheologicalClaim, Proposition>> tensions)
         {
-            foreach (FoundationalClaim foundation in foundations)
+            System.Collections.Generic.List<Tension> mapped = new System.Collections.Generic.List<Tension>(tensions.Count);
+            foreach (ClaimTension<TheologicalClaim, Proposition> tension in tensions)
             {
-                if (foundation.Domain == LawDomain.IntraUniverse
-                    && proposition.Testability == Testability.BeyondObservation)
-                {
-                    continue;
-                }
-
-                // A foundational claim with zero survived-falsification weight (an unproven
-                // conjecture) has no strength to lend; agreement with it is not support.
-                if (foundation.SurvivedFalsificationWeight == 0.0)
-                {
-                    continue;
-                }
-
-                bool support =
-                    (claim.AssertsProposition(proposition) && foundation.AssertsProposition(proposition))
-                    || (claim.DeniesProposition(proposition) && foundation.DeniesProposition(proposition));
-                if (support)
-                {
-                    derivation.Add(new DerivationStep(
-                        foundation.Name,
-                        proposition.Name,
-                        "support: the foundational claim agrees"));
-                    double supportConfidence = System.Math.Min(
-                        claim.Confidence, foundation.SurvivedFalsificationWeight);
-                    return new Examination(
-                        claim, Verdict.Consistent, supportConfidence, derivation);
-                }
+                mapped.Add(new Tension(tension.First, tension.Second, tension.Proposition));
             }
-            return null;
+
+            return mapped;
         }
     }
 }

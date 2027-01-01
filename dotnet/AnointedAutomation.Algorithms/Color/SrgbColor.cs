@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 // Derived from Stride via the Anointed fork (https://github.com/AnointedAutomation/stride), MIT License, Copyright (c) .NET Foundation and Contributors, Stride contributors, Silicon Studio Corp.
 
 using System;
@@ -25,7 +26,12 @@ namespace AnointedAutomation.Algorithms.Color
             "Convert color brightness from linear light back to the screen (sRGB) for storage and display.",
             "value (double, 0 to 1)",
             "double, sRGB",
-            "linear-to-srgb 0.21404114048223255 => 0.5")]
+            "linear-to-srgb 0.21404114048223255 => 0.5",
+            "srgb-colorimetry",
+            "IEC 61966-2-1:1999, Specification for the synthesis of standard chromaticity coordinates.",
+            "Defined for channel values in [0, 1]; no gamut or color-management conversion.",
+            Evidence.Proven,
+            "display")]
         public static double LinearToSRgb(double value)
         {
             InputGuard.NotNaN(value, nameof(value));
@@ -48,7 +54,12 @@ namespace AnointedAutomation.Algorithms.Color
             "Convert color brightness from the screen (sRGB) to linear light for correct blending and lighting.",
             "value (double, 0 to 1)",
             "double, linear light",
-            "srgb-to-linear 0.5 => 0.21404114048223255")]
+            "srgb-to-linear 0.5 => 0.21404114048223255",
+            "srgb-colorimetry",
+            "IEC 61966-2-1:1999, Specification for the synthesis of standard chromaticity coordinates.",
+            "Defined for channel values in [0, 1]; no gamut or color-management conversion.",
+            Evidence.Proven,
+            "display")]
         public static double SRgbToLinear(double value)
         {
             InputGuard.NotNaN(value, nameof(value));

@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 using System;
 
 namespace AnointedAutomation.Algorithms.Hashing
@@ -24,6 +25,11 @@ namespace AnointedAutomation.Algorithms.Hashing
 			"grayscale9x8 (byte[] 72 bytes: 8 rows x 9 columns, row-major)",
 			"ulong 64-bit fingerprint (bit r*8+c set when pixel[r,c] > pixel[r,c+1])",
 			"difference-hash-64 [all 100] => 0",
+			"perceptual-difference-hash",
+			"Zauner, C. 2010. Implementation and Benchmarking of Perceptual Image Hash Functions.",
+			"Requires a 72-byte 9x8 grayscale input; not robust to arbitrary color or layout changes.",
+			Evidence.DesignTool,
+			"image duplicate detection",
 			inProcessOnly = true)]
 		public static ulong DifferenceHash64(byte[] grayscale9x8)
 		{

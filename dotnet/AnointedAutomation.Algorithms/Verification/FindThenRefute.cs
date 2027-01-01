@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -45,6 +46,11 @@ namespace AnointedAutomation.Algorithms.Verification
             "findings (IReadOnlyList<Finding>), refuter (IRefuter), maxConcurrency (int >= 1), maxAuxiliaryRescues (int >= 0), onRefuterError, cancellationToken",
             "survivors, refuted, weakened, untestable (each in input order)",
             "flagged refunds -> refuter argues each is legitimate -> act only on survivors",
+            "adversarial-verification",
+            "FindThenRefute, AnointedAutomation.Algorithms.Verification.",
+            "Only findings an independent refuter can check; a shared blind spot is not caught.",
+            Evidence.DesignTool,
+            "security review",
             inProcessOnly = true)]
         public static async Task<FindThenRefuteResult<TFinding>> RunAsync<TFinding>(
             IReadOnlyList<TFinding> findings,

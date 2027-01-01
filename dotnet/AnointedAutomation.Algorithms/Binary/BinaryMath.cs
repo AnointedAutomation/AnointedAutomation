@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 // Derived from Stride via the Anointed fork (https://github.com/AnointedAutomation/stride), MIT License, Copyright (c) .NET Foundation and Contributors, Stride contributors, Silicon Studio Corp.
 
 using System;
@@ -29,7 +30,12 @@ namespace AnointedAutomation.Algorithms.Binary
             "Round down to a multiple of an alignment: memory alignment, page sizes, batch sizes.",
             "value (int), alignment (int > 0, a power of two)",
             "int, a multiple of alignment at most value",
-            "align-down 13 8 => 8")]
+            "align-down 13 8 => 8",
+            "binary-alignment",
+            "Intel Corporation. 64 and IA-32 Architectures Optimization Reference Manual, alignment chapter.",
+            "Requires a positive power-of-two alignment; negative values follow two's-complement remainder.",
+            Evidence.Proven,
+            "memory allocator")]
         public static int AlignDown(int value, int alignment)
         {
             int mask = InputGuard.AlignmentMask(alignment);
@@ -53,7 +59,12 @@ namespace AnointedAutomation.Algorithms.Binary
             "Round up to a multiple of an alignment: memory alignment, page sizes, batch sizes.",
             "value (int), alignment (int > 0, a power of two)",
             "int, a multiple of alignment at least value",
-            "align-up 13 8 => 16")]
+            "align-up 13 8 => 16",
+            "binary-alignment",
+            "Intel Corporation. 64 and IA-32 Architectures Optimization Reference Manual, alignment chapter.",
+            "Requires a positive power-of-two alignment; negative values follow two's-complement remainder.",
+            Evidence.Proven,
+            "memory allocator")]
         public static int AlignUp(int value, int alignment)
         {
             int mask = InputGuard.AlignmentMask(alignment);
@@ -82,7 +93,12 @@ namespace AnointedAutomation.Algorithms.Binary
             "Check whether a value is a multiple of an alignment: memory alignment, page sizes, batch sizes.",
             "value (int), alignment (int > 0, a power of two)",
             "bool",
-            "is-aligned 16 8 => true")]
+            "is-aligned 16 8 => true",
+            "binary-alignment",
+            "Intel Corporation. 64 and IA-32 Architectures Optimization Reference Manual, alignment chapter.",
+            "Requires a positive power-of-two alignment; negative values follow two's-complement remainder.",
+            Evidence.Proven,
+            "memory allocator")]
         public static bool IsAligned(int value, int alignment)
         {
             int mask = InputGuard.AlignmentMask(alignment);
@@ -104,7 +120,12 @@ namespace AnointedAutomation.Algorithms.Binary
             "Round up to a power of two: buffer sizes, texture sizes, bucket counts.",
             "value (int, 0 to 1073741824)",
             "int, a power of two at least value, or 0 for 0",
-            "next-power-of-two 5 => 8")]
+            "next-power-of-two 5 => 8",
+            "binary-alignment",
+            "Intel Corporation. 64 and IA-32 Architectures Optimization Reference Manual, alignment chapter.",
+            "Requires a non-negative value; the result can overflow int for large inputs.",
+            Evidence.Proven,
+            "buffer sizing")]
         public static int NextPowerOfTwo(int value)
         {
             if (value < 0)
@@ -143,7 +164,12 @@ namespace AnointedAutomation.Algorithms.Binary
             "Round down to a power of two: buffer sizes, texture sizes, bucket counts.",
             "value (int > 0)",
             "int, the largest power of two at most value",
-            "previous-power-of-two 10 => 8")]
+            "previous-power-of-two 10 => 8",
+            "binary-alignment",
+            "Intel Corporation. 64 and IA-32 Architectures Optimization Reference Manual, alignment chapter.",
+            "Requires a positive value; the result is the largest power of two at most the value.",
+            Evidence.Proven,
+            "buffer sizing")]
         public static int PreviousPowerOfTwo(int value)
         {
             if (value <= 0)

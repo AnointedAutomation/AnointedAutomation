@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 using System;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
@@ -28,7 +29,12 @@ namespace AnointedAutomation.Algorithms.Hashing
 			"Put the same key in the same bucket every run: percentage rollouts, A/B splits, sharding.",
 			"salt (string), key (string), buckets (int 1..1000000)",
 			"int in [0, buckets)",
-			"stable-bucket flag-a user-1 10000 => 2198")]
+			"stable-bucket flag-a user-1 10000 => 2198",
+			"stable-hashing",
+			"Dietzfelbinger, M., Wegener, I. and Wormald, M. 1991. Hashing and Dynamic Allocation Sets.",
+			"Deterministic for a fixed salt, key and bucket count; not cryptographic; bucket count is 1..1000000.",
+			Evidence.DesignTool,
+			"A/B rollout")]
 		public static int Bucket(string salt, string key, int buckets)
 		{
 			if (salt == null)

@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 using System;
 using System.Collections.Generic;
 
@@ -27,7 +28,12 @@ namespace AnointedAutomation.Algorithms.Graphs
             "Order tasks so every prerequisite comes first: build steps, workflow steps, migrations.",
             "nodeCount (int >= 0), edgeFrom (int[]), edgeTo (int[] same length; edge means from before to)",
             "bool; order (int[]) when true, cycle (int[]) when false",
-            "topological-sort 3 [0,0] [1,2] => [0,1,2]")]
+            "topological-sort 3 [0,0] [1,2] => [0,1,2]",
+            "topological-ordering",
+            "Cormen, T. H., Leiserson, C. E., Rivest, R. L. and Stein, C. 2022. Introduction to Algorithms, 4th ed., section 22.4",
+            "Requires finite nodeCount and equal-length arrays; a cycle is reported, not ordered.",
+            Evidence.Proven,
+            "build system")]
         public static bool TryStableOrder(int nodeCount, int[] edgeFrom, int[] edgeTo, out int[] order, out int[] cycle)
         {
             ValidateInput(nodeCount, edgeFrom, edgeTo);

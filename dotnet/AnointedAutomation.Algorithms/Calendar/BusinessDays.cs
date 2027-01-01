@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,6 +29,11 @@ namespace AnointedAutomation.Algorithms.Calendar
             "start (DateOnly), businessDays (int >= 0), holidays (IReadOnlySet<DateOnly>)",
             "DateOnly, the business day that is businessDays steps forward from start",
             "business-days-add 2026-12-17 1 => 2026-12-18",
+            "calendar-arithmetic",
+            "ISO 8601-1:2019, Date and time — Representations for information interchange.",
+            "Monday-Friday work week; holidays are caller-supplied; no time zone or daylight-saving time.",
+            Evidence.DesignTool,
+            "business calendar",
             inProcessOnly = true)]
         public static DateOnly Add(DateOnly start, int businessDays, IReadOnlySet<DateOnly> holidays)
         {
@@ -78,6 +84,11 @@ namespace AnointedAutomation.Algorithms.Calendar
             "start (DateOnly), end (DateOnly), holidays (IReadOnlySet<DateOnly>)",
             "int, the count of working days in (start, end], negated when end is below start",
             "business-days-between 2026-12-17 2026-12-21 => 2",
+            "calendar-arithmetic",
+            "ISO 8601-1:2019, Date and time — Representations for information interchange.",
+            "Monday-Friday work week; holidays are caller-supplied; no time zone or daylight-saving time.",
+            Evidence.DesignTool,
+            "business calendar",
             inProcessOnly = true)]
         public static int Between(DateOnly start, DateOnly end, IReadOnlySet<DateOnly> holidays)
         {

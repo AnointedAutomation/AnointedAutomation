@@ -2,6 +2,7 @@
 
 // Edited by Takeria Thompson
 using AnointedAutomation.Concepts.Reasoning;
+using AnointedAutomation.Foundations;
 
 namespace AnointedAutomation.Concepts.Epistemics
 {
@@ -12,7 +13,7 @@ namespace AnointedAutomation.Concepts.Epistemics
     /// far unfalsified), False (falsified), Unknown (untested or unknowable). Unknown is the honest
     /// state for most of theology and is never defaulted or guessed away to False.
     /// </summary>
-    public class Proposition
+    public class Proposition : IProposition
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="Proposition"/> class with an
@@ -89,6 +90,10 @@ namespace AnointedAutomation.Concepts.Epistemics
         {
             get;
         }
+
+        string IProposition.Id => Name;
+
+        bool IProposition.IsEmpiricallyTestable => Testability == Testability.EmpiricallyTestable;
 
         /// <summary>
         /// Two propositions are the same vocabulary entry when their names match ordinally.

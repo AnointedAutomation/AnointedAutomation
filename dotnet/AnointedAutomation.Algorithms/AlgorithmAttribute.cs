@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+
 using System;
 
 namespace AnointedAutomation.Algorithms
@@ -11,6 +12,38 @@ namespace AnointedAutomation.Algorithms
     public sealed class AlgorithmAttribute : Attribute
     {
         /// <summary>
+        /// Creates the attribute for a foundation and its citation, using the foundation's own boundary and the
+        /// Proven evidence level.
+        /// </summary>
+        /// <param name="name">The kebab-case name, unique in the assembly, for example <c>wrap-add</c>.</param>
+        /// <param name="pattern">When to use the algorithm, in plain words.</param>
+        /// <param name="inputs">The parameters, for example <c>value (long), step (long), size (long &gt; 0)</c>.</param>
+        /// <param name="output">The result, for example <c>long in [0, size)</c>.</param>
+        /// <param name="example">One worked example, for example <c>wrap-add 11 3 12 =&gt; 2</c>.</param>
+        /// <param name="foundation">The theory id from <c>AnointedAutomation.Foundations.TheoryCatalog</c>.</param>
+        /// <param name="source">A citation: a DOI, paper, specification or URL.</param>
+        public AlgorithmAttribute(
+            string name,
+            string pattern,
+            string inputs,
+            string output,
+            string example,
+            string foundation,
+            string source)
+            : this(
+                name,
+                pattern,
+                inputs,
+                output,
+                example,
+                foundation,
+                source,
+                "The boundary is the foundation's own boundary.",
+                Evidence.Proven)
+        {
+        }
+
+        /// <summary>
         /// Creates the attribute and checks every text it carries.
         /// </summary>
         /// <param name="name">The kebab-case name, unique in the assembly, for example <c>wrap-add</c>.</param>
@@ -18,14 +51,41 @@ namespace AnointedAutomation.Algorithms
         /// <param name="inputs">The parameters, for example <c>value (long), step (long), size (long &gt; 0)</c>.</param>
         /// <param name="output">The result, for example <c>long in [0, size)</c>.</param>
         /// <param name="example">One worked example, for example <c>wrap-add 11 3 12 =&gt; 2</c>.</param>
-        /// <exception cref="ArgumentException">A text is null or whitespace, or the name is not kebab-case.</exception>
-        public AlgorithmAttribute(string name, string pattern, string inputs, string output, string example)
+        /// <param name="foundation">The theory id from <c>AnointedAutomation.Foundations.TheoryCatalog</c>, for example <c>keplers-laws-newtonian-gravity</c>.</param>
+        /// <param name="source">A citation: a DOI, paper, specification or URL.</param>
+        /// <param name="boundary">Where the foundation stops holding, for example <c>two-body only; ignores perturbations</c>.</param>
+        /// <param name="evidence">How the foundation is supported.</param>
+        /// <param name="realWorldAnalog">An optional natural process or system the algorithm models.</param>
+        /// <exception cref="ArgumentException">A required text is null or whitespace, the name is not kebab-case, the evidence is not defined, or the real-world analog is blank.</exception>
+        public AlgorithmAttribute(
+            string name,
+            string pattern,
+            string inputs,
+            string output,
+            string example,
+            string foundation,
+            string source,
+            string boundary,
+            Evidence evidence,
+            string? realWorldAnalog = null)
         {
             Name = Required(name, nameof(name));
             Pattern = Required(pattern, nameof(pattern));
             Inputs = Required(inputs, nameof(inputs));
             Output = Required(output, nameof(output));
             Example = Required(example, nameof(example));
+            Foundation = Required(foundation, nameof(foundation));
+            Source = Required(source, nameof(source));
+            Boundary = Required(boundary, nameof(boundary));
+            if (!Enum.IsDefined(typeof(Evidence), evidence))
+            {
+                throw new ArgumentException(
+                    "The evidence must be one of Proven, Empirical, Approximation, Folklore, DesignTool.",
+                    nameof(evidence));
+            }
+
+            Evidence = evidence;
+            RealWorldAnalog = string.IsNullOrWhiteSpace(realWorldAnalog) ? null : realWorldAnalog;
             if (!IsKebabCase(Name))
             {
                 throw new ArgumentException(
@@ -34,8 +94,17 @@ namespace AnointedAutomation.Algorithms
             }
         }
 
+        /// <summary>Gets where the foundation stops holding.</summary>
+        public string Boundary { get; }
+
+        /// <summary>Gets how the foundation is supported.</summary>
+        public Evidence Evidence { get; }
+
         /// <summary>Gets one worked example.</summary>
         public string Example { get; }
+
+        /// <summary>Gets the theory id from <c>AnointedAutomation.Foundations.TheoryCatalog</c> that grounds the algorithm.</summary>
+        public string Foundation { get; }
 
         /// <summary>
         /// Gets or sets whether the algorithm runs only inside a .NET process, because its parameters or result (an
@@ -56,6 +125,12 @@ namespace AnointedAutomation.Algorithms
 
         /// <summary>Gets the real-world pattern the algorithm solves, in plain words.</summary>
         public string Pattern { get; }
+
+        /// <summary>Gets an optional natural process or system the algorithm models.</summary>
+        public string? RealWorldAnalog { get; }
+
+        /// <summary>Gets the citation for the foundation: a DOI, paper, specification or URL.</summary>
+        public string Source { get; }
 
         /// <summary>
         /// Tells whether a name is kebab-case: lower-case letters and digits in groups of one or more, joined by single

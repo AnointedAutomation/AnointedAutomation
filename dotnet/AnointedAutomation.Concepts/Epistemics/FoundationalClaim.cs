@@ -4,6 +4,7 @@
 // Stewarded by Alexander Fields
 
 using System.Linq;
+using AnointedAutomation.Foundations;
 
 namespace AnointedAutomation.Concepts.Epistemics
 {
@@ -13,7 +14,7 @@ namespace AnointedAutomation.Concepts.Epistemics
     /// by definition and functions as bedrock only by the weight of falsification it has survived.
     /// Examples: non-contradiction, causality, conservation of energy, entropy.
     /// </summary>
-    public class FoundationalClaim
+    public class FoundationalClaim : IFoundationalClaim<Proposition>
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="FoundationalClaim"/> class.
@@ -135,6 +136,12 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public bool Falsifiable { get; } = true;
+
+        /// <summary>
+        /// Gets whether the foundation is limited to what can be observed from inside the universe, so it does
+        /// not bear on beyond-observation propositions.
+        /// </summary>
+        public bool IsIntraUniverse => Domain == LawDomain.IntraUniverse;
 
         /// <summary>
         /// Unique name of the foundational claim.
