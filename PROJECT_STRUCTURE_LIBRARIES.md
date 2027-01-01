@@ -1143,6 +1143,14 @@ never holds the client secret, it opens the partner's OWN server start route in 
 - `AnointedSignInButton.kt`: Compose button (optional, `compileOnly` Compose).
 - Tests: `android/AnointedSSO/anointedsso/src/test` (JUnit4). CI: `.github/workflows/android-anointed-sso.yml`.
 
+### 66. AnointedAutomation.Versioning v1.0.0 (`dotnet/AnointedAutomation.Versioning/`)
+
+Strict SemVer 2.0.0 parser and comparer, and explicit version ranges with inclusive or exclusive bounds and an explicit prerelease switch. No dependencies.
+
+- `SemanticVersion.cs` / `SemanticVersionParser.cs`: strict parsing and validation; comparison, equality and formatting.
+- `VersionRange.cs`: explicit bounds with inclusive/exclusive flags and a prerelease inclusion switch.
+- Tests: `AnointedAutomation.Versioning.Tests`.
+
 ## Inter-Library Dependencies
 
 ```
