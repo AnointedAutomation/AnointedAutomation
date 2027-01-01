@@ -291,9 +291,18 @@ Compiled with nullable reference types enabled (nullable was disabled before). C
 - `GetByIdAsync`, `GetSingleAsync`, `FindOneAndUpdateAsync` and `FindOneAndDeleteAsync` return `T?` (null when nothing matches); `sort` arguments are `SortDefinition<T>?` (null keeps natural order).
 - `RunInTransactionAsync` callbacks take `IClientSessionHandle?` (null when no transaction is used).
 
+## Capability matrix
+
+`MongoProviderCapabilities.Matrix` declares this package's support for each `AnointedAutomation.Repository.Relational.RepositoryCapability`. Callers check `Supports` before relying on a feature, and `Require` throws `UnsupportedRepositoryCapabilityException` with the declared reason for an unsupported capability.
+
+Supported: connection lifecycle, typed parameter safety, identifier safety, arbitrary schema, bounded streaming, exact and estimated totals, typed CRUD, conditional concurrency, native bulk reconciliation, transactions, audit history and opt-in queues.
+
+Unsupported (with a stated reason in the matrix): scoped tenant lifecycle, cancellation and timeouts, optional ORM, keyset pagination, transaction isolation, index metadata and schema metadata.
+
 ## Related packages
 
 - [AnointedAutomation.Objects](https://www.nuget.org/packages/AnointedAutomation.Objects): the models `BsonClassMapRegistrar` maps.
+- [AnointedAutomation.Repository.Relational](https://www.nuget.org/packages/AnointedAutomation.Repository.Relational): the shared capability matrix types.
 - [AnointedAutomation.Optimization](https://www.nuget.org/packages/AnointedAutomation.Optimization): the `BsonMap` accessors this package's `BsonValueExtensions` share.
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging): the `LogMessage` type used for the log buffer.
 - [AnointedAutomation.Objects.API](https://www.nuget.org/packages/AnointedAutomation.Objects.API): the matching JSON casing convention.

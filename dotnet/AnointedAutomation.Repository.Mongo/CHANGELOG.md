@@ -1,5 +1,9 @@
 # Changelog: AnointedAutomation.Repository.Mongo
 
+## Unreleased
+
+- Add `MongoProviderCapabilities` and its `ProviderCapabilityMatrix` on `AnointedAutomation.Repository.Relational`, declaring each cross-provider conformance capability as supported or unsupported with a reason.
+
 ## 6.2.0
 
 `User.timeOnline` and `IPInfo.timeOnline` are stored as whole seconds in an Int64 instead of the default driver string ("hh:mm:ss"), so a duration is a number (#1717).
