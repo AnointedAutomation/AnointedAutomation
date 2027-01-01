@@ -131,18 +131,20 @@ public sealed class SnowflakeSession
     /// <param name="parameters">Typed parameters; no text interpolation.</param>
     /// <param name="options">Optional per-command options.</param>
     /// <param name="cancellationToken">Cancels the command.</param>
+    /// <param name="operation">Caller name used in log lines.</param>
     /// <returns>Execution outcome, query ID and error accounting.</returns>
     public async Task<SnowflakeExecutionResult> ExecuteWithResultAsync(
         string sql,
         IEnumerable<SnowflakeParameter> parameters,
         SnowflakeCommandOptions? options = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string operation = "ExecuteNonQueryCoreAsync")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
         IReadOnlyList<SnowflakeParameter> bound = Bind(parameters);
         SnowflakeCommandOptions effective = ResolveOptions(options, Options);
         await ApplySessionSettingsAsync(effective, cancellationToken).ConfigureAwait(false);
-        return await ExecuteNonQueryCoreAsync(sql, bound, effective, cancellationToken).ConfigureAwait(false);
+        return await ExecuteNonQueryCoreAsync(sql, bound, effective, cancellationToken, operation).ConfigureAwait(false);
     }
 
     /// <summary>Returns the current session metadata.</summary>
@@ -371,7 +373,8 @@ public sealed class SnowflakeSession
         DbCommand? command,
         bool submitted,
         OperationCanceledException exception,
-        SnowflakeCommandOptions options)
+        SnowflakeCommandOptions options,
+        string operation)
     {
         string? queryId = QueryIdOf(command);
         SnowflakeQueryOutcome outcome = submitted
@@ -389,7 +392,7 @@ public sealed class SnowflakeSession
             options.Tags);
         result.SourceException = exception;
         LogMessage.Warning(
-            "SnowflakeSession.ExecuteNonQueryCoreAsync: operation canceled; " + message + " QueryId=" + queryId + ".",
+            operation + ": operation canceled; " + message + " QueryId=" + queryId + ".",
             exception);
         return result;
     }
@@ -427,7 +430,7 @@ public sealed class SnowflakeSession
         IReadOnlyList<SnowflakeParameter> parameters,
         CancellationToken cancellationToken)
     {
-        return await ExecuteWithResultAsync(mergeSql, parameters, request.CommandOptions, cancellationToken)
+        return await ExecuteWithResultAsync(mergeSql, parameters, request.CommandOptions, cancellationToken, "ExecuteMergeAsync")
             .ConfigureAwait(false);
     }
 
@@ -435,7 +438,8 @@ public sealed class SnowflakeSession
         string sql,
         IReadOnlyList<SnowflakeParameter> parameters,
         SnowflakeCommandOptions options,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string operation = "ExecuteNonQueryCoreAsync")
     {
         bool submitted = false;
         DbCommand? command = null;
@@ -460,11 +464,11 @@ public sealed class SnowflakeSession
         }
         catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
         {
-            return CancelledResult(command, submitted, exception, options);
+            return CancelledResult(command, submitted, exception, options, operation);
         }
         catch (DbException exception)
         {
-            return FailedResult(command, exception, options);
+            return FailedResult(command, exception, options, operation);
         }
         finally
         {
@@ -478,7 +482,8 @@ public sealed class SnowflakeSession
     private static SnowflakeExecutionResult FailedResult(
         DbCommand? command,
         DbException exception,
-        SnowflakeCommandOptions options)
+        SnowflakeCommandOptions options,
+        string operation)
     {
         string? queryId = QueryIdOf(command);
         string? errorCode = SnowflakeErrors.TryGetErrorCode(exception);
@@ -495,7 +500,7 @@ public sealed class SnowflakeSession
             options.Tags);
         result.SourceException = exception;
         LogMessage.Error(
-            "SnowflakeSession.ExecuteNonQueryCoreAsync: the command failed with "
+            operation + ": the command failed with "
             + errorCode + ". QueryId=" + queryId + ".",
             exception);
         return result;
