@@ -1,5 +1,11 @@
 # Changelog: AnointedAutomation.Analyzers
 
+## 1.3.0
+
+- Port NUnit.Analyzers 4.16.0 structure rules as AA0101 to AA0120 (NUnit1001 to NUnit1020), so test projects keep the same checks after NUnit.Analyzers is removed.
+- Add `THIRD_PARTY_NOTICES.md` (NUnit.Analyzers, MIT) packed into the nupkg.
+- The package globalconfig turns off NUnit1001 to NUnit1020.
+
 ## 1.2.1
 
 - Internal refactor: move the symbol-type helper into `SymbolTypes` and the `build_property.IsTestProject` key into `AnalyzerPropertyKeys`; no public rule, diagnostic, option or behavior changed.

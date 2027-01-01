@@ -14,3 +14,25 @@ is_global = true
 global_level = 1000
 
 dotnet_diagnostic.S107.severity = none
+
+# AA0101 to AA0120 replace NUnit.Analyzers NUnit1001 to NUnit1020.
+dotnet_diagnostic.NUnit1001.severity = none  # AA0101 replaces NUnit1001
+dotnet_diagnostic.NUnit1002.severity = none  # AA0102 replaces NUnit1002
+dotnet_diagnostic.NUnit1003.severity = none  # AA0103 replaces NUnit1003
+dotnet_diagnostic.NUnit1004.severity = none  # AA0104 replaces NUnit1004
+dotnet_diagnostic.NUnit1005.severity = none  # AA0105 replaces NUnit1005
+dotnet_diagnostic.NUnit1006.severity = none  # AA0106 replaces NUnit1006
+dotnet_diagnostic.NUnit1007.severity = none  # AA0107 replaces NUnit1007
+dotnet_diagnostic.NUnit1008.severity = none  # AA0108 replaces NUnit1008
+dotnet_diagnostic.NUnit1009.severity = none  # AA0109 replaces NUnit1009
+dotnet_diagnostic.NUnit1010.severity = none  # AA0110 replaces NUnit1010
+dotnet_diagnostic.NUnit1011.severity = none  # AA0111 replaces NUnit1011
+dotnet_diagnostic.NUnit1012.severity = none  # AA0112 replaces NUnit1012
+dotnet_diagnostic.NUnit1013.severity = none  # AA0113 replaces NUnit1013
+dotnet_diagnostic.NUnit1014.severity = none  # AA0114 replaces NUnit1014
+dotnet_diagnostic.NUnit1015.severity = none  # AA0115 replaces NUnit1015
+dotnet_diagnostic.NUnit1016.severity = none  # AA0116 replaces NUnit1016
+dotnet_diagnostic.NUnit1017.severity = none  # AA0117 replaces NUnit1017
+dotnet_diagnostic.NUnit1018.severity = none  # AA0118 replaces NUnit1018
+dotnet_diagnostic.NUnit1019.severity = none  # AA0119 replaces NUnit1019
+dotnet_diagnostic.NUnit1020.severity = none  # AA0120 replaces NUnit1020
