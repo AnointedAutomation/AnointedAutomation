@@ -669,6 +669,26 @@ namespace AnointedAutomation.ETL
             return new RowResult(sourceId, null, RowOutcome.Quarantined, "quality-gate-quarantine", "Row was quarantined by a quality gate.", Evidence("action", "Quarantine"));
         }
 
+        private static void RecordPostLoadGate(RecordProcessContext context, SourceRecord record, MapResult mapped, RowResult applied)
+        {
+            if (context.PostLoadGateStream == null)
+            {
+                return;
+            }
+
+            if (applied.Outcome != RowOutcome.Written && applied.Outcome != RowOutcome.Skipped)
+            {
+                return;
+            }
+
+            if (mapped.Target == null)
+            {
+                return;
+            }
+
+            context.PostLoadGateStream.Add(new SourceRecord(record.SourceId, mapped.Target));
+        }
+
         private static async Task<RowResult> ProcessRecordAsync(SourceRecord record, int rowIndex, RecordProcessContext context, CancellationToken cancellationToken)
         {
             string? sourceKey = TryReadString(record.Data, context.Plan.SourceKeyField);
@@ -708,10 +728,7 @@ namespace AnointedAutomation.ETL
             }
 
             RowResult applied = await ApplyAsync(record.SourceId, targetKey, mapped.Target, context.Plan, context.Target, cancellationToken).ConfigureAwait(false);
-            if (context.PostLoadGateStream != null && (applied.Outcome == RowOutcome.Written || applied.Outcome == RowOutcome.Skipped))
-            {
-                context.PostLoadGateStream.Add(new SourceRecord(record.SourceId, mapped.Target));
-            }
+            RecordPostLoadGate(context, record, mapped, applied);
 
             return applied;
         }
@@ -908,7 +925,10 @@ namespace AnointedAutomation.ETL
             JsonObject? found = await context.Target.FindByKeyAsync(existing.TargetKey, cancellationToken).ConfigureAwait(false);
             if (found != null && JsonNode.DeepEquals(found, mapped.Target))
             {
-                context.PostLoadGateStream?.Add(new SourceRecord(record.SourceId, found));
+                if (context.PostLoadGateStream != null)
+                {
+                    context.PostLoadGateStream.Add(new SourceRecord(record.SourceId, found));
+                }
                 return new RowResult(record.SourceId, existing.TargetKey, RowOutcome.Written, "reconciled-after-unknown", "Write outcome was unknown but readback confirmed the expected row.", null);
             }
 
@@ -1167,7 +1187,7 @@ namespace AnointedAutomation.ETL
 
         private static RunSummary BuildSummary(RunSummaryInput input)
         {
-            RunSummarySpec spec = new RunSummarySpec { PlanName = input.PlanName, PlanHash = input.PlanHash, SourceFingerprint = input.SourceFingerprint, Phase = input.Phase, DryRun = input.DryRun, Resumed = input.Resumed, Total = input.Total, Rows = input.Rows, MaxBufferedSourceRecords = input.MaxBufferedSourceRecords };
+            RunSummarySpec spec = new RunSummarySpec { PlanName = input.PlanName, PlanHash = input.PlanHash, SourceFingerprint = input.SourceFingerprint, Phase = input.Phase, DryRun = input.DryRun, Resumed = input.Resumed, Total = input.Total, Rows = input.Rows, MaxBufferedSourceRecords = input.MaxBufferedSourceRecords, QualityGateReport = input.QualityGateReport };
             for (int i = 0; i < input.Rows.Count; i++) { AddOutcome(spec, input.Rows[i].Outcome); }
             return new RunSummary(spec);
         }
@@ -1272,7 +1292,7 @@ namespace AnointedAutomation.ETL
         }
         private sealed class RecordProcessContext
         {
-            public RecordProcessContext(MigrationPlan plan, DataMap dataMap, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates, SourceIndex sourceIndex, ITargetAdapter target, MigrationRunOptions options, IProgress<MigrationProgress>? progress)
+            public RecordProcessContext(MigrationPlan plan, DataMap dataMap, Dictionary<string, List<int>> keyIndex, Dictionary<string, List<int>> blockIndex, List<DuplicateGroup> duplicates, SourceIndex sourceIndex, ITargetAdapter target, MigrationRunOptions options, IProgress<MigrationProgress>? progress, QualityGateStream? postLoadGateStream)
             {
                 Plan = plan;
                 DataMap = dataMap;
@@ -1283,6 +1303,7 @@ namespace AnointedAutomation.ETL
                 Target = target;
                 Options = options;
                 Progress = progress;
+                PostLoadGateStream = postLoadGateStream;
             }
 
             public Dictionary<string, List<int>> BlockIndex { get; }
@@ -1292,6 +1313,7 @@ namespace AnointedAutomation.ETL
             public MigrationRunOptions Options { get; }
             public MigrationPlan Plan { get; }
             public IProgress<MigrationProgress>? Progress { get; }
+            public QualityGateStream? PostLoadGateStream { get; }
             public ICheckpointStore CheckpointStore { get; set; } = default!;
             public ISourceAdapter Source { get; set; } = default!;
             public SourceIndex SourceIndex { get; }
@@ -1352,6 +1374,7 @@ namespace AnointedAutomation.ETL
             public List<RowResult> Rows { get; }
             public string SourceFingerprint { get; }
             public int Total { get; }
+            public QualityGateReport? QualityGateReport { get; set; }
         }
 
         private sealed class VerificationCounts

@@ -181,9 +181,9 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal("O1", quarantined.SourceId);
         }
 
-        /// <summary>Proves post-load rules are evaluated by RunWithQualityGatesAsync and block before target writes.</summary>
+        /// <summary>Proves post-load rules are evaluated after writes over the written rows and report a finding without rollback.</summary>
         [Fact]
-        public async Task PostLoadGate_IsEvaluatedAndBlocksWrites()
+        public async Task PostLoadGate_IsEvaluatedAfterWrites()
         {
             List<SourceRecord> rows = new List<SourceRecord> { Order("O1", "C1", 10m, "USD", "2026-01-01T00:00:00Z", "A", 10m, 0m, 0m) };
             QualityGateRule rule = Rule(new QualityGateRuleSpec { Name = "rows.zero.postload", Phase = QualityGatePhase.PostLoad, Action = QualityGateAction.Block, Kind = QualityCheckKind.RowCount, MinInt = 2, MaxInt = 10, MaxViolations = 0 });
@@ -191,11 +191,16 @@ namespace AnointedAutomation.ETL.Tests
 
             RunSummary summary = await MigrationQualityExtensions.RunWithQualityGatesAsync(new MigrationEngine(new InMemoryCheckpointStore()), OrderPlan(), new FakeSource(rows, "fp-post"), target, ApplyOptions("fp-post"), new QualityGateRule[] { rule }, CancellationToken.None);
 
-            Assert.Equal(0, target.Writes);
-            Assert.Equal(1, summary.Failed);
+            Assert.Equal(1, target.Writes);
+            Assert.Equal(1, summary.Written);
+            Assert.Equal(0, summary.Failed);
             Assert.Equal("fp-post", summary.SourceFingerprint);
-            RowResult blocked = Assert.Single(summary.Rows, r => string.Equals(r.ReasonCode, "row-count-out-of-bounds", StringComparison.Ordinal));
-            Assert.Equal("quality-gate:rows.zero.postload", blocked.SourceId);
+            Assert.NotNull(summary.QualityGateReport);
+            Assert.Equal(QualityGatePhase.PostLoad, summary.QualityGateReport.Phase);
+            Assert.True(summary.QualityGateReport.HasBlockingFailure);
+            QualityGateFinding finding = Assert.Single(summary.QualityGateReport.Findings);
+            Assert.Equal("rows.zero.postload", finding.GateName);
+            Assert.Equal("row-count-out-of-bounds", finding.ReasonCode);
         }
 
         /// <summary>Proves pre-load gate evaluation streams one pass without buffering and adds no extra source read inside a run.</summary>
