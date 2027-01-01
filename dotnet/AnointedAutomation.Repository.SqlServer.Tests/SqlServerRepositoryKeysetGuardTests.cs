@@ -46,7 +46,7 @@ namespace AnointedAutomation.Repository.SqlServer.Tests
             Assert.NotNull(result);
         }
 
-private sealed class FakeHelper : ISqlServerHelper
+        private sealed class FakeHelper : ISqlServerHelper
         {
             public SqlConnection Connection => throw new NotImplementedException();
             public string? ConnectionString { get; set; }
