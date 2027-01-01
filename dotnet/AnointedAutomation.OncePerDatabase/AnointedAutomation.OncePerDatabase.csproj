@@ -10,7 +10,7 @@
     <Title>AnointedAutomation.OncePerDatabase</Title>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
-    <Description>Runs lazy database setup work once per scope and database name, with single-flight concurrency and retry after a failed run.</Description>
+    <Description>Runs lazy database setup work once per provider, scope and database name, with single-flight concurrency and retry after a failed run.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
     <Version>0.1.0</Version>
     <PackageTags>database;repository;initialization;once;threading</PackageTags>

@@ -11,11 +11,41 @@ namespace AnointedAutomation.OncePerDatabase.Tests;
 
 public sealed class OncePerDatabaseTests
 {
+    private const string Provider = "test";
+
     /// <summary>Proves that IsDone is false before any run starts for the scope.</summary>
     [Fact]
     public void IsDone_BeforeAnyRun_IsFalse()
     {
-        Assert.False(Engine.IsDone(NewScope(), "tenant_a"));
+        Assert.False(Engine.IsDone(Provider, NewScope(), "tenant_a"));
+    }
+
+    /// <summary>Proves that cancelling a waiter cancels only its wait and not the shared run.</summary>
+    [Fact]
+    public async Task RunAsync_CancelledWaiter_ThrowsAndRunStillCompletes()
+    {
+        string scope = NewScope();
+        int runs = 0;
+        TaskCompletionSource release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Func<Task> work = async () =>
+        {
+            Interlocked.Increment(ref runs);
+            await release.Task;
+        };
+
+        Task owner = Engine.RunAsync(Provider, scope, "tenant_a", work);
+        using (CancellationTokenSource source = new CancellationTokenSource())
+        {
+            Task waiter = Engine.RunAsync(Provider, scope, "tenant_a", work, source.Token);
+            await source.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiter);
+        }
+
+        release.SetResult();
+        await owner;
+
+        Assert.Equal(1, runs);
+        Assert.True(Engine.IsDone(Provider, scope, "tenant_a"));
     }
 
     /// <summary>Proves that concurrent first callers share one in-flight run.</summary>
@@ -34,15 +64,15 @@ public sealed class OncePerDatabaseTests
         Task[] callers = new Task[8];
         for (int index = 0; index < callers.Length; index++)
         {
-            callers[index] = Task.Run(() => Engine.RunAsync(scope, "tenant_a", work));
+            callers[index] = Task.Run(() => Engine.RunAsync(Provider, scope, "tenant_a", work));
         }
         await Task.Delay(50);
-        Assert.False(Engine.IsDone(scope, "tenant_a"));
+        Assert.False(Engine.IsDone(Provider, scope, "tenant_a"));
         release.SetResult();
         await Task.WhenAll(callers);
 
         Assert.Equal(1, runs);
-        Assert.True(Engine.IsDone(scope, "tenant_a"));
+        Assert.True(Engine.IsDone(Provider, scope, "tenant_a"));
     }
 
     /// <summary>Proves that different database names run separately for the same scope.</summary>
@@ -52,12 +82,12 @@ public sealed class OncePerDatabaseTests
         string scope = NewScope();
         int runs = 0;
 
-        await Engine.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
-        await Engine.RunAsync(scope, "tenant_b", () => { runs++; return Task.CompletedTask; });
+        await Engine.RunAsync(Provider, scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
+        await Engine.RunAsync(Provider, scope, "tenant_b", () => { runs++; return Task.CompletedTask; });
 
         Assert.Equal(2, runs);
-        Assert.True(Engine.IsDone(scope, "tenant_a"));
-        Assert.True(Engine.IsDone(scope, "tenant_b"));
+        Assert.True(Engine.IsDone(Provider, scope, "tenant_a"));
+        Assert.True(Engine.IsDone(Provider, scope, "tenant_b"));
     }
 
     /// <summary>Proves that a failed run logs a Warning with the scope, does not mark done and runs again on the next call.</summary>
@@ -77,7 +107,7 @@ public sealed class OncePerDatabaseTests
         LogMessage.LogAdded += handler;
         try
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Engine.RunAsync(scope, "tenant_a", () => { runs++; throw new InvalidOperationException("boom"); }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Engine.RunAsync(Provider, scope, "tenant_a", () => { runs++; throw new InvalidOperationException("boom"); }));
         }
         finally
         {
@@ -85,15 +115,15 @@ public sealed class OncePerDatabaseTests
         }
 
         Assert.Equal(1, runs);
-        Assert.False(Engine.IsDone(scope, "tenant_a"));
+        Assert.False(Engine.IsDone(Provider, scope, "tenant_a"));
         Assert.NotNull(captured);
         Assert.Equal(MessageType.Warning, captured.messageType);
         Assert.False(string.IsNullOrEmpty(captured.ExceptionType));
 
-        await Engine.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
+        await Engine.RunAsync(Provider, scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
 
         Assert.Equal(2, runs);
-        Assert.True(Engine.IsDone(scope, "tenant_a"));
+        Assert.True(Engine.IsDone(Provider, scope, "tenant_a"));
     }
 
     /// <summary>Proves that a completed scope runs only once for the same database and then reports done.</summary>
@@ -103,21 +133,37 @@ public sealed class OncePerDatabaseTests
         string scope = NewScope();
         int runs = 0;
 
-        await Engine.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
-        await Engine.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
+        await Engine.RunAsync(Provider, scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
+        await Engine.RunAsync(Provider, scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
 
         Assert.Equal(1, runs);
-        Assert.True(Engine.IsDone(scope, "tenant_a"));
+        Assert.True(Engine.IsDone(Provider, scope, "tenant_a"));
     }
 
-    /// <summary>Proves that blank scope or database names throw ArgumentException before any work runs.</summary>
+    /// <summary>Proves that two providers with the same scope and database name do not collide.</summary>
     [Fact]
-    public void Run_BlankScopeOrDatabase_Throws()
+    public async Task RunAsync_TwoProvidersOneDatabaseName_RunSeparately()
+    {
+        string scope = NewScope();
+        int runs = 0;
+
+        await Engine.RunAsync("mongo", scope, "app", () => { runs++; return Task.CompletedTask; });
+        await Engine.RunAsync("relational", scope, "app", () => { runs++; return Task.CompletedTask; });
+
+        Assert.Equal(2, runs);
+        Assert.True(Engine.IsDone("mongo", scope, "app"));
+        Assert.True(Engine.IsDone("relational", scope, "app"));
+    }
+
+    /// <summary>Proves that blank provider, scope or database names throw ArgumentException before any work runs.</summary>
+    [Fact]
+    public void Run_BlankProviderScopeOrDatabase_Throws()
     {
         int runs = 0;
 
-        Assert.Throws<ArgumentException>(() => Engine.Run(" ", "tenant_a", () => runs++));
-        Assert.Throws<ArgumentException>(() => Engine.Run("scope", "", () => runs++));
+        Assert.Throws<ArgumentException>(() => Engine.Run(" ", NewScope(), "tenant_a", () => runs++));
+        Assert.Throws<ArgumentException>(() => Engine.Run(Provider, " ", "tenant_a", () => runs++));
+        Assert.Throws<ArgumentException>(() => Engine.Run(Provider, NewScope(), "", () => runs++));
         Assert.Equal(0, runs);
     }
 
@@ -125,7 +171,7 @@ public sealed class OncePerDatabaseTests
     [Fact]
     public void Run_NullWork_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => Engine.Run(NewScope(), "tenant_a", null!));
+        Assert.Throws<ArgumentNullException>(() => Engine.Run(Provider, NewScope(), "tenant_a", null!));
     }
 
     /// <summary>Proves that synchronous Run marks the scope done and ignores later calls.</summary>
@@ -135,11 +181,11 @@ public sealed class OncePerDatabaseTests
         string scope = NewScope();
         int runs = 0;
 
-        Engine.Run(scope, "tenant_a", () => runs++);
-        Engine.Run(scope, "tenant_a", () => runs++);
+        Engine.Run(Provider, scope, "tenant_a", () => runs++);
+        Engine.Run(Provider, scope, "tenant_a", () => runs++);
 
         Assert.Equal(1, runs);
-        Assert.True(Engine.IsDone(scope, "tenant_a"));
+        Assert.True(Engine.IsDone(Provider, scope, "tenant_a"));
     }
 
     private static string NewScope()

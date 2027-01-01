@@ -2,6 +2,7 @@
 
 using AnointedAutomation.Repository;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AnointedAutomation.Repository.Relational;
@@ -12,13 +13,15 @@ namespace AnointedAutomation.Repository.Relational;
 /// </summary>
 public static class RelationalOncePerDatabase
 {
+    private const string Provider = "relational";
+
     /// <summary>True when the scope already completed successfully for the database name.</summary>
     /// <param name="scope">The scope.</param>
     /// <param name="databaseName">The database name.</param>
     /// <returns>Whether the work is marked done.</returns>
     public static bool IsDone(string scope, string databaseName)
     {
-        return OncePerDatabase.IsDone(scope, databaseName);
+        return OncePerDatabase.IsDone(Provider, scope, databaseName);
     }
 
     /// <summary>Runs <paramref name="work"/> unless this scope already completed (or is running) for this database name.</summary>
@@ -27,7 +30,7 @@ public static class RelationalOncePerDatabase
     /// <param name="work">The work; an exception removes the entry so the next call runs it again.</param>
     public static void Run(string scope, string databaseName, Action work)
     {
-        OncePerDatabase.Run(scope, databaseName, work);
+        OncePerDatabase.Run(Provider, scope, databaseName, work);
     }
 
     /// <summary>
@@ -37,9 +40,10 @@ public static class RelationalOncePerDatabase
     /// <param name="scope">What the work is (a name unique to the setup step).</param>
     /// <param name="databaseName">The database the work is for.</param>
     /// <param name="work">The work; an exception removes the entry so the next call runs it again.</param>
+    /// <param name="cancellationToken">Cancels only this caller's wait for the in-flight run.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public static Task RunAsync(string scope, string databaseName, Func<Task> work)
+    public static Task RunAsync(string scope, string databaseName, Func<Task> work, CancellationToken cancellationToken = default)
     {
-        return OncePerDatabase.RunAsync(scope, databaseName, work);
+        return OncePerDatabase.RunAsync(Provider, scope, databaseName, work, cancellationToken);
     }
 }
