@@ -123,7 +123,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             string[] lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            Assert.Equal(32, lines.Length);
+            Assert.Equal(33, lines.Length);
             Assert.StartsWith("align-down\t", lines[0], StringComparison.Ordinal);
             for (int i = 0; i < lines.Length; i++)
             {
@@ -132,6 +132,9 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
 
             Assert.Contains(
                 "wrap-add\tAnything that wraps around: clocks, compass headings, weekdays, months, ring buffers, rotating schedules.",
+                lines);
+            Assert.Contains(
+                "disjoint-set-component-labels\tCluster items linked by pairwise same-as evidence: duplicates, merges and union-find groups.",
                 lines);
         }
 
