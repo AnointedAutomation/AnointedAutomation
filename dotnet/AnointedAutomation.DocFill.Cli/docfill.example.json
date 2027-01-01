@@ -1,0 +1,11 @@
+{
+  "model": "claude-sonnet-5-6",
+  "maxTokens": 16000,
+  "timeoutSeconds": 300,
+  "maxAttempts": 3,
+  "retryBaseDelayMilliseconds": 1000,
+  "maxCallsPerRun": 1500,
+  "maxInputCharsPerCall": 60000,
+  "cachePath": "docfill-cache.json",
+  "previewPath": "docfill-preview.md"
+}

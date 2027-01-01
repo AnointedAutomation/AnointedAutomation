@@ -1144,9 +1144,9 @@ never holds the client secret, it opens the partner's OWN server start route in 
 - Tests: `android/AnointedSSO/anointedsso/src/test` (JUnit4). CI: `.github/workflows/android-anointed-sso.yml`.
 
 ### 66. AnointedAutomation.DocFill.Cli v1.0.0 (`dotnet/AnointedAutomation.DocFill.Cli/`)
-The `anointed-docfill` dotnet tool. `scan` lists the members of a .sln or .csproj whose XML doc comment is missing or has missing or blank tags, using `DocCommentInspector` from AnointedAutomation.Analyzers.
+The `anointed-docfill` dotnet tool. `scan` lists the members of a .sln or .csproj whose XML doc comment is missing or has missing or blank tags, using `DocCommentInspector` from AnointedAutomation.Analyzers. `fill` asks Claude for those tags through `IStructuredLanguageModel` (AnointedAutomation.Concepts.Anthropic), caches the answers by content hash and writes them with `DocCommentSkeleton`; it needs `ANTHROPIC_API_KEY`.
 
-- Key types: `DocFillCli`, `DocScanner`, `DocFileWork`, `DocWorkItem`, `ContentHasher`, `DocScanException`
+- Key types: `DocFillCli`, `DocScanner`, `DocFiller`, `DocFillConfig`, `DocCache`, `DocPromptBuilder`, `DocReplyParser`, `DocWriter`, `DocFileWork`, `DocWorkItem`, `ContentHasher`, `DocScanException`
 - Tests: `AnointedAutomation.DocFill.Cli.Tests`.
 - README.md: usage and reference.
 

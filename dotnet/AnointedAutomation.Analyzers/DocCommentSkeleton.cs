@@ -56,6 +56,34 @@ namespace AnointedAutomation.Analyzers
             return SyntaxFactory.ParseLeadingTrivia(string.Concat(lines));
         }
 
+        /// <summary>Creates the change that puts whole comment lines in front of a declaration.</summary>
+        /// <param name="declaration">The declaration.</param>
+        /// <param name="comment">The indented lines, each ending with a line break, as <see cref="Build"/> writes them.</param>
+        /// <returns>The change. A declaration that shares its line with other code is moved to its own line.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public static TextChange Insertion(SyntaxNode declaration, string comment)
+        {
+            if (declaration == null)
+            {
+                throw new ArgumentNullException(nameof(declaration));
+            }
+
+            if (comment == null)
+            {
+                throw new ArgumentNullException(nameof(comment));
+            }
+
+            SourceText source = declaration.SyntaxTree.GetText();
+            TextLine line = source.Lines.GetLineFromPosition(declaration.SpanStart);
+            if (string.IsNullOrWhiteSpace(source.ToString(TextSpan.FromBounds(line.Start, declaration.SpanStart))))
+            {
+                return new TextChange(new TextSpan(line.Start, 0), comment);
+            }
+
+            string moved = LineBreak(source, declaration.SpanStart) + comment + Indent(source, declaration.SpanStart);
+            return new TextChange(new TextSpan(declaration.SpanStart, 0), moved);
+        }
+
         /// <summary>
         /// Repairs the tag set of an existing doc comment: adds the missing <c>param</c>, <c>typeparam</c> and
         /// <c>returns</c> elements in declaration order, removes the stale and unexpected ones, and removes an
@@ -104,23 +132,6 @@ namespace AnointedAutomation.Analyzers
             int start = declaration.SpanStart + repaired.Length - source.Length;
             return declaration.SyntaxTree.WithChangedText(repaired).GetRoot().DescendantNodes()
                 .First(node => node.RawKind == declaration.RawKind && node.SpanStart == start);
-        }
-
-        /// <summary>Creates the change that puts whole comment lines in front of a declaration.</summary>
-        /// <param name="declaration">The declaration.</param>
-        /// <param name="comment">The indented lines, each ending with a line break.</param>
-        /// <returns>The change. A declaration that shares its line with other code is moved to its own line.</returns>
-        internal static TextChange Insertion(SyntaxNode declaration, string comment)
-        {
-            SourceText source = declaration.SyntaxTree.GetText();
-            TextLine line = source.Lines.GetLineFromPosition(declaration.SpanStart);
-            if (string.IsNullOrWhiteSpace(source.ToString(TextSpan.FromBounds(line.Start, declaration.SpanStart))))
-            {
-                return new TextChange(new TextSpan(line.Start, 0), comment);
-            }
-
-            string moved = LineBreak(source, declaration.SpanStart) + comment + Indent(source, declaration.SpanStart);
-            return new TextChange(new TextSpan(declaration.SpanStart, 0), moved);
         }
 
         /// <summary>Creates the changes that write the missing elements next to the ones in declaration order.</summary>

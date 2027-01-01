@@ -19,13 +19,15 @@ namespace AnointedAutomation.DocFill.Cli
         /// <param name="kind">The kind of symbol.</param>
         /// <param name="neededTags">The tag keys to write.</param>
         /// <param name="contentHash">The hash of the declaration, see <see cref="ContentHasher"/>.</param>
+        /// <param name="declaration">The syntax and symbol of the member.</param>
         public DocWorkItem(
             string filePath,
             int line,
             string docId,
             SymbolKind kind,
             IReadOnlyList<string> neededTags,
-            string contentHash)
+            string contentHash,
+            DocDeclaration declaration)
         {
             FilePath = filePath;
             Line = line;
@@ -33,12 +35,18 @@ namespace AnointedAutomation.DocFill.Cli
             Kind = kind;
             NeededTags = neededTags;
             ContentHash = contentHash;
+            Declaration = declaration;
         }
 
         /// <summary>
         /// Gets the hash of the declaration.
         /// </summary>
         public string ContentHash { get; }
+
+        /// <summary>
+        /// Gets the syntax and symbol of the member.
+        /// </summary>
+        public DocDeclaration Declaration { get; }
 
         /// <summary>
         /// Gets the documentation comment id of the symbol.
