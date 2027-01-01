@@ -169,7 +169,7 @@ for another recipe. Repeat runs produce identical output.
 ```csharp
 DataHealthRecipe recipe = new DataHealthRecipe
 {
-    PlanVersion = DataHealthRecipe.SupportedPlanVersion,
+    PlanVersion = DataHealthRecipe.SupportedDataHealthPlanVersion,
     Name = "donor-health",
     ObjectName = "donors",
     KeyFields = new List<string> { "id" },

@@ -86,12 +86,12 @@ namespace AnointedAutomation.ETL
     /// <summary>A versioned, serializable, read-only data health plan. It has no target and declares no writes.</summary>
     public sealed class DataHealthRecipe
     {
-        private const string NullSuffix = " is null.";
+        private const string HealthNullSuffix = " is null.";
         private const string Prefix = "Health recipe ";
         private const string ReferencePrefix = "reference ";
 
         /// <summary>The only recipe plan version this engine accepts.</summary>
-        public const string SupportedPlanVersion = "1.0";
+        public const string SupportedDataHealthPlanVersion = "1.0";
 
         private static readonly JsonSerializerOptions SerializerOptions = new JsonSerializerOptions
         {
@@ -99,7 +99,7 @@ namespace AnointedAutomation.ETL
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         };
 
-        /// <summary>Gets or sets the recipe contract version; must be <see cref="SupportedPlanVersion"/>.</summary>
+        /// <summary>Gets or sets the recipe contract version; must be <see cref="SupportedDataHealthPlanVersion"/>.</summary>
         [JsonPropertyOrder(0)]
         public string PlanVersion { get; set; } = string.Empty;
 
@@ -155,9 +155,9 @@ namespace AnointedAutomation.ETL
         /// <exception cref="DataHealthException">The recipe is invalid; the message names the problem.</exception>
         public void Validate()
         {
-            if (!string.Equals(PlanVersion, SupportedPlanVersion, StringComparison.Ordinal))
+            if (!string.Equals(PlanVersion, SupportedDataHealthPlanVersion, StringComparison.Ordinal))
             {
-                throw new DataHealthException("The health recipe plan version '" + PlanVersion + "' is not supported; the supported version is '" + SupportedPlanVersion + "'.");
+                throw new DataHealthException("The health recipe plan version '" + PlanVersion + "' is not supported; the supported version is '" + SupportedDataHealthPlanVersion + "'.");
             }
 
             if (string.IsNullOrWhiteSpace(Name))
@@ -219,7 +219,7 @@ namespace AnointedAutomation.ETL
                 DataHealthFormatRule rule = FormatChecks[index];
                 if (rule == null)
                 {
-                    throw new DataHealthException(Prefix + "format check " + index + NullSuffix);
+                    throw new DataHealthException(Prefix + "format check " + index + HealthNullSuffix);
                 }
 
                 RequireName(rule.Field, "format check " + index + " field");
@@ -261,7 +261,7 @@ namespace AnointedAutomation.ETL
                 DataHealthMatchField field = MatchFields[index];
                 if (field == null)
                 {
-                    throw new DataHealthException(Prefix + "match field " + index + NullSuffix);
+                    throw new DataHealthException(Prefix + "match field " + index + HealthNullSuffix);
                 }
 
                 RequireName(field.Field, "match field " + index);
@@ -289,7 +289,7 @@ namespace AnointedAutomation.ETL
                 DataHealthReferenceRule rule = References[index];
                 if (rule == null)
                 {
-                    throw new DataHealthException(Prefix + ReferencePrefix + index + NullSuffix);
+                    throw new DataHealthException(Prefix + ReferencePrefix + index + HealthNullSuffix);
                 }
 
                 RequireName(rule.FromField, ReferencePrefix + index + " from field");
@@ -310,7 +310,7 @@ namespace AnointedAutomation.ETL
                 DataHealthDateRangeRule rule = DateRanges[index];
                 if (rule == null)
                 {
-                    throw new DataHealthException(Prefix + "date range " + index + NullSuffix);
+                    throw new DataHealthException(Prefix + "date range " + index + HealthNullSuffix);
                 }
 
                 RequireName(rule.Field, "date range " + index + " field");
@@ -338,7 +338,7 @@ namespace AnointedAutomation.ETL
                 DataHealthAmountRangeRule rule = AmountRanges[index];
                 if (rule == null)
                 {
-                    throw new DataHealthException(Prefix + "amount range " + index + NullSuffix);
+                    throw new DataHealthException(Prefix + "amount range " + index + HealthNullSuffix);
                 }
 
                 RequireName(rule.Field, "amount range " + index + " field");

@@ -122,7 +122,7 @@ namespace AnointedAutomation.ETL.Tests
             DataHealthRecipe restored = DataHealthRecipe.FromJson(json);
 
             Assert.Equal(json, restored.ToJson());
-            Assert.Equal(DataHealthRecipe.SupportedPlanVersion, restored.PlanVersion);
+            Assert.Equal(DataHealthRecipe.SupportedDataHealthPlanVersion, restored.PlanVersion);
 
             DataHealthRecipe unknown = BuildRecipe();
             unknown.PlanVersion = "2.0";
@@ -168,7 +168,7 @@ namespace AnointedAutomation.ETL.Tests
         {
             return new DataHealthRecipe
             {
-                PlanVersion = DataHealthRecipe.SupportedPlanVersion,
+                PlanVersion = DataHealthRecipe.SupportedDataHealthPlanVersion,
                 Name = "donor-health",
                 ObjectName = "donors",
                 KeyFields = new List<string> { "id" },
