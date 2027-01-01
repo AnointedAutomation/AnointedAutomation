@@ -77,6 +77,21 @@ namespace AnointedAutomation.ETL
             return text.Replace(secret, "*****", StringComparison.Ordinal);
         }
 
+        private static void AppendSegment(StringBuilder builder, int index, string value)
+        {
+            if (index > 0)
+            {
+                builder.Append(';');
+            }
+
+            builder.Append(value);
+        }
+
+        private static bool EqualsFound(int equals)
+        {
+            return equals > 0;
+        }
+
         private static bool IsSecretKey(string key)
         {
             string trimmed = key.Trim();
@@ -123,19 +138,28 @@ namespace AnointedAutomation.ETL
             return builder.ToString();
         }
 
-        private static bool EqualsFound(int equals)
+        private static string RedactUriPassword(string text)
         {
-            return equals > 0;
-        }
-
-        private static void AppendSegment(StringBuilder builder, int index, string value)
-        {
-            if (index > 0)
+            int scheme = text.IndexOf("://", StringComparison.Ordinal);
+            if (scheme < 0)
             {
-                builder.Append(';');
+                return text;
             }
 
-            builder.Append(value);
+            int authorityStart = scheme + 3;
+            int at = text.LastIndexOf('@');
+            if (at < authorityStart)
+            {
+                return text;
+            }
+
+            int colon = text.IndexOf(':', authorityStart);
+            if (colon < 0 || colon > at)
+            {
+                return text;
+            }
+
+            return text.Substring(0, colon + 1) + "*****" + text.Substring(at);
         }
 
         private static List<string> SplitSegments(string text)
@@ -172,30 +196,6 @@ namespace AnointedAutomation.ETL
 
             segments.Add(current.ToString());
             return segments;
-        }
-
-        private static string RedactUriPassword(string text)
-        {
-            int scheme = text.IndexOf("://", StringComparison.Ordinal);
-            if (scheme < 0)
-            {
-                return text;
-            }
-
-            int authorityStart = scheme + 3;
-            int at = text.LastIndexOf('@');
-            if (at < authorityStart)
-            {
-                return text;
-            }
-
-            int colon = text.IndexOf(':', authorityStart);
-            if (colon < 0 || colon > at)
-            {
-                return text;
-            }
-
-            return text.Substring(0, colon + 1) + "*****" + text.Substring(at);
         }
     }
 }

@@ -14,6 +14,12 @@ namespace AnointedAutomation.ETL
             return batch[0].SourceKey + ".." + batch[batch.Count - 1].SourceKey + " (count=" + batch.Count.ToString(CultureInfo.InvariantCulture) + ")";
         }
 
+        internal static string BatchRange(IReadOnlyList<RowResult> batch)
+        {
+            if (batch.Count == 0) { return "<empty>"; }
+            return batch[0].SourceId + ".." + batch[batch.Count - 1].SourceId + " (count=" + batch.Count.ToString(CultureInfo.InvariantCulture) + ")";
+        }
+
         internal static RecordOutcome? MissingKey(MigrationRecord record, string keyField)
         {
             if (!record.Fields.TryGetValue(keyField, out FieldValue? key) || key.Kind == FieldValueKind.Null || key.Kind == FieldValueKind.Absent)

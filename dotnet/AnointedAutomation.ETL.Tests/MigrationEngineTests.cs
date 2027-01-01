@@ -673,6 +673,11 @@ namespace AnointedAutomation.ETL.Tests
                 WriteOrder.Add(targetKey);
                 return Task.FromResult(new WriteReceipt(WriteStatus.Applied, "Applied."));
             }
+
+            public Task AbortAsync(CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
         }
     }
 }
