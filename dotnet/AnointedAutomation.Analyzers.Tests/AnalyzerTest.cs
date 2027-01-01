@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
+using System.IO;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -47,6 +49,58 @@ namespace AnointedAutomation.Analyzers.Tests
 
             Configure(test, settings, assemblyName, globalSettings: null);
             await test.RunAsync();
+        }
+
+        /// <summary>
+        /// Runs an analyzer over a source file that references NUnit.Framework, as a test project does.
+        /// </summary>
+        /// <typeparam name="TAnalyzer">The analyzer under test.</typeparam>
+        /// <param name="source">The test source, with markup for each expected diagnostic.</param>
+        /// <returns>A task that completes when the test has run.</returns>
+        internal static async Task VerifyNUnitAnalyzerAsync<TAnalyzer>(string source)
+            where TAnalyzer : DiagnosticAnalyzer, new()
+        {
+            CSharpAnalyzerTest<TAnalyzer, DefaultVerifier> test = new CSharpAnalyzerTest<TAnalyzer, DefaultVerifier>
+            {
+                TestCode = source
+            };
+
+            Configure(test, settings: null, assemblyName: null, globalSettings: null);
+            test.TestState.AdditionalReferences.Add(NUnitReference());
+            await test.RunAsync();
+        }
+
+        /// <summary>
+        /// Runs a NUnit analyzer and its code fix over a source file that references NUnit.Framework.
+        /// </summary>
+        /// <typeparam name="TAnalyzer">The analyzer under test.</typeparam>
+        /// <typeparam name="TCodeFix">The code-fix provider under test.</typeparam>
+        /// <param name="source">The test source with markup.</param>
+        /// <param name="fixedSource">The source after the fix.</param>
+        /// <returns>A task that completes when the test has run.</returns>
+        internal static async Task VerifyNUnitCodeFixAsync<TAnalyzer, TCodeFix>(string source, string fixedSource)
+            where TAnalyzer : DiagnosticAnalyzer, new()
+            where TCodeFix : CodeFixProvider, new()
+        {
+            CSharpCodeFixTest<TAnalyzer, TCodeFix, DefaultVerifier> test = new CSharpCodeFixTest<TAnalyzer, TCodeFix, DefaultVerifier>
+            {
+                TestCode = source,
+                FixedCode = fixedSource
+            };
+
+            Configure(test, settings: null, assemblyName: null, globalSettings: null);
+            test.TestState.AdditionalReferences.Add(NUnitReference());
+            test.FixedState.AdditionalReferences.Add(NUnitReference());
+            await test.RunAsync();
+        }
+
+        /// <summary>
+        /// Returns the metadata reference to the NUnit assembly used by the test compilations.
+        /// </summary>
+        /// <returns>The metadata reference.</returns>
+        internal static MetadataReference NUnitReference()
+        {
+            return MetadataReference.CreateFromFile(Path.Combine(AppContext.BaseDirectory, "nunit-net462", "nunit.framework.dll"));
         }
 
         /// <summary>

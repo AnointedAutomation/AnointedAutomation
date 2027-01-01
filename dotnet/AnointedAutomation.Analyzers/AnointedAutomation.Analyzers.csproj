@@ -16,9 +16,9 @@
     <Title>AnointedAutomation.Analyzers</Title>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>
     <Copyright>Copyright © 2023 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
-    <Description>Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0019), excluding reserved AA0008-10, a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.</Description>
+    <Description>Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0139), excluding reserved AA0008-10, AA0020-AA0100 and the excluded NUnit1028 rule AA0128, a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.2.1</Version>
+    <Version>1.3.0</Version>
     <PackageTags>analyzers;roslyn;code-quality;anointedautomation</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Analyzers</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
@@ -51,6 +51,7 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="THIRD_PARTY_NOTICES.md" Pack="true" PackagePath="/" />
     <!-- The props file is already a None item through the SDK's default globbing, so it is packed with Update. The
          package path names the file, not just the folder: a folder path would keep the project's own build/ folder
          in front and produce build/build/AnointedAutomation.Analyzers.props. -->

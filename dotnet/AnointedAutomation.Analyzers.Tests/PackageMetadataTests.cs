@@ -46,7 +46,31 @@ namespace AnointedAutomation.Analyzers.Tests
 
             Assert.NotEmpty(ids);
             Assert.All(ids, id => Assert.Matches(RuleIdPattern, id));
-            List<string> expected = Enumerable.Range(1, ids.Count + 3).Where(n => n < 8 || n > 10).Select(n => "AA" + n.ToString("D4")).ToList();
+            // The ids are a contiguous run excluding the documentation reservations (AA0008-AA0010) and the reserved
+            // gap AA0020-AA0100 that precedes the NUnit port range (AA0100-AA0399).
+            int highest = ids.Select(id => int.Parse(id.Substring(2), System.Globalization.CultureInfo.InvariantCulture)).Max();
+            List<string> expected = new List<string>();
+            for (int n = 1; n <= highest; n++)
+            {
+                if (n >= 8 && n <= 10)
+                {
+                    continue;
+                }
+
+                if (n >= 20 && n <= 100)
+                {
+                    continue;
+                }
+
+                if (n == 128)
+                {
+                    // NUnit1028 is out of scope for the port (issue 1756), so AA0128 is intentionally absent.
+                    continue;
+                }
+
+                expected.Add("AA" + n.ToString("D4", System.Globalization.CultureInfo.InvariantCulture));
+            }
+
             Assert.Equal(expected, ids);
         }
 
