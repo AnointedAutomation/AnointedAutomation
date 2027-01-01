@@ -1,0 +1,6 @@
+[*.cs]
+# This package exists to own native memory. Checked access needs an address, and the only way to hold one is
+# `unsafe` with NativeMemory.AlignedAlloc and Unsafe.Read/Write (issue #1168 sets AllowUnsafeBlocks for it), so the
+# generic S6640 "avoid unsafe code" policy cannot hold here. Every member that uses a pointer is bounds-checked or
+# ownership-checked and documented; nothing else in the package is unsafe.
+dotnet_diagnostic.S6640.severity = none
