@@ -55,8 +55,8 @@ long gap = CircularArithmetic.WrapDistance(11, 1, 12);  // shortest way round: 2
 
 The scalar algorithms come from the Stride game engine, in five pattern-named areas:
 
-- Interpolation: `lerp`, `inverse-lerp`, `smooth-step`, `smoother-step`, `exp-decay`.
-- Ranges: `clamp`, `snap`, `is-in-range`.
+- Interpolation: `lerp`, `inverse-lerp`, `smooth-step`, `smoother-step`, `exp-decay`, `piecewise-linear`.
+- Ranges: `clamp`, `snap`, `is-in-range`, `step-index`.
 - Binary rounding: `next-power-of-two`, `previous-power-of-two`, `align-up`, `align-down`, `is-aligned`.
 - Angles: `degrees-to-radians` and the degree, radian, gradian and revolution conversions.
 - Color: `srgb-to-linear`, `linear-to-srgb`.
@@ -129,8 +129,8 @@ Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorith
 | `QrMatrix` | sealed class | The encoded symbol. `int Size` is the module count per side; `bool IsDark(int x, int y)` reads one module. |
 | `QrErrorCorrectionLevel` | enum | `L` (~7% recovery), `M` (~15%), `Q` (~25%), `H` (~30%). |
 | `CircularArithmetic` | static class | `long WrapAdd(long value, long step, long size)` and `long WrapDistance(long from, long to, long size)` do modular arithmetic on any circle. |
-| `InterpolationMath` | static class | `Lerp`, `InverseLerp`, `SmoothStep`, `SmootherStep` and `ExpDecay` blend, ease and decay single numbers. |
-| `RangeMath` | static class | `Clamp(value, min, max)`, `Snap(value, step)` and `IsInRange(value, min, max)` keep a number inside limits or on a grid. |
+| `InterpolationMath` | static class | `Lerp`, `InverseLerp`, `SmoothStep`, `SmootherStep`, `ExpDecay` and `PiecewiseLinear` blend, ease, decay and join numbers along a curve. |
+| `RangeMath` | static class | `Clamp(value, min, max)`, `Snap(value, step)`, `IsInRange(value, min, max)` and `StepIndex(ascendingBounds, x, upperInclusive)` keep a number inside limits or on a grid and place it in a band. |
 | `BinaryMath` | static class | `NextPowerOfTwo`, `PreviousPowerOfTwo`, `AlignUp`, `AlignDown` and `IsAligned` round whole numbers to powers of two and to alignments. |
 | `AngleConversion` | static class | The eleven conversions between degrees, radians, gradians and revolutions. |
 | `SrgbColor` | static class | `SRgbToLinear(value)` and `LinearToSRgb(value)` convert one color channel between the screen and linear light. |
@@ -167,6 +167,11 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging): renders a `QrMatrix` to SVG or PNG.
 
 ## Release notes
+
+### 1.1.8: curves and bands
+
+- `AnointedAutomation.Algorithms.Interpolation.InterpolationMath.PiecewiseLinear(knotX, knotY, x)` joins knots with straight lines and holds the end knot's value outside them, refusing null arrays, mismatched lengths, no knots, non-ascending knots and NaN.
+- `AnointedAutomation.Algorithms.Ranges.RangeMath.StepIndex(ascendingBounds, x, upperInclusive)` finds the first ascending bound that reaches a value, or the number of bounds when none does, refusing null, non-ascending bounds and NaN.
 
 ### 1.1.5: stable bucket
 

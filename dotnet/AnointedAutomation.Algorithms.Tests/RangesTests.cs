@@ -138,5 +138,74 @@ namespace AnointedAutomation.Algorithms.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => RangeMath.Snap(1.23, -0.05));
             Assert.Throws<ArgumentOutOfRangeException>(() => RangeMath.Snap(1.23, double.PositiveInfinity));
         }
+
+        /// <summary>
+        /// Proves that a NaN value or bound is refused, because no band can be compared against it.
+        /// </summary>
+        [Fact]
+        public void StepIndex_NaN_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => RangeMath.StepIndex(new double[] { 100 }, double.NaN, true));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => RangeMath.StepIndex(new double[] { double.NaN }, 5, true));
+        }
+
+        /// <summary>
+        /// Proves that no bounds answer zero, because every value is past the last of no bounds.
+        /// </summary>
+        [Fact]
+        public void StepIndex_NoBounds_ReturnsZero()
+        {
+            Assert.Equal(0, RangeMath.StepIndex(Array.Empty<double>(), 5, true));
+        }
+
+        /// <summary>
+        /// Proves that bounds that do not strictly rise are refused, because a value could belong to either band.
+        /// </summary>
+        [Fact]
+        public void StepIndex_NotAscending_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => RangeMath.StepIndex(new double[] { 100, 100 }, 5, true));
+            Assert.Throws<ArgumentException>(() => RangeMath.StepIndex(new double[] { 500, 100 }, 5, true));
+        }
+
+        /// <summary>
+        /// Proves that a null bounds array is refused, because no band can be chosen from no array at all.
+        /// </summary>
+        [Fact]
+        public void StepIndex_NullBounds_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => RangeMath.StepIndex(null!, 5, true));
+        }
+
+        /// <summary>
+        /// Proves that an exclusive upper bound leaves a value equal to the bound for the next band, and answers the
+        /// number of bounds when the value is at or above all of them.
+        /// </summary>
+        [Fact]
+        public void StepIndex_UpperExclusive_ReturnsNextBound()
+        {
+            double[] bounds = new double[] { 100, 500 };
+
+            Assert.Equal(0, RangeMath.StepIndex(bounds, 99, false));
+            Assert.Equal(1, RangeMath.StepIndex(bounds, 100, false));
+            Assert.Equal(2, RangeMath.StepIndex(bounds, 500, false));
+        }
+
+        /// <summary>
+        /// Proves that an inclusive upper bound takes a value equal to the bound into the band it ends and answers the
+        /// number of bounds when the value is above all of them.
+        /// </summary>
+        [Fact]
+        public void StepIndex_UpperInclusive_ReturnsFirstReachingBound()
+        {
+            double[] bounds = new double[] { 250, 1000 };
+
+            Assert.Equal(0, RangeMath.StepIndex(bounds, 100, true));
+            Assert.Equal(0, RangeMath.StepIndex(bounds, 250, true));
+            Assert.Equal(1, RangeMath.StepIndex(bounds, 251, true));
+            Assert.Equal(2, RangeMath.StepIndex(bounds, 5000, true));
+        }
     }
 }

@@ -94,5 +94,75 @@ namespace AnointedAutomation.Algorithms.Ranges
 
             return Math.Round(value / step, MidpointRounding.AwayFromZero) * step;
         }
+
+        /// <summary>
+        /// Finds which band a value falls in among ascending upper bounds: the index of the first bound that reaches the
+        /// value, or the number of bounds when none does. Tiered pricing, size bands and grade cutoffs.
+        /// </summary>
+        /// <param name="ascendingBounds">The upper bound of each band, strictly ascending.</param>
+        /// <param name="x">The value to place.</param>
+        /// <param name="upperInclusive">True when a value on a bound belongs to the band that bound ends; false when it
+        /// belongs to the next band.</param>
+        /// <returns>The index of the first bound that reaches <paramref name="x"/>, or
+        /// <paramref name="ascendingBounds"/>'s length when none does.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="ascendingBounds"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or a bound is NaN.</exception>
+        /// <exception cref="ArgumentException"><paramref name="ascendingBounds"/> is not strictly ascending.</exception>
+        /// <example>With bands ending at 250 and 1000: <c>StepIndex(new double[] { 250, 1000 }, 251, true)</c> returns
+        /// 1.</example>
+        [Algorithm(
+            "step-index",
+            "Find the first tier or band a value falls in from ascending thresholds: tiered pricing, size bands, grades.",
+            "ascendingBounds (double[] strictly ascending), x (double), upperInclusive (bool)",
+            "int; the index of the first bound reaching x, or ascendingBounds.Length when none does",
+            "step-index [250,1000] 251 true => 1",
+            inProcessOnly = true)]
+        public static int StepIndex(double[] ascendingBounds, double x, bool upperInclusive)
+        {
+            if (ascendingBounds == null)
+            {
+                throw new ArgumentNullException(nameof(ascendingBounds));
+            }
+
+            InputGuard.NotNaN(x, nameof(x));
+            ValidateBounds(ascendingBounds);
+
+            int low = 0;
+            int high = ascendingBounds.Length;
+            while (low < high)
+            {
+                int middle = low + ((high - low) / 2);
+                bool reached = upperInclusive ? x <= ascendingBounds[middle] : x < ascendingBounds[middle];
+                if (reached)
+                {
+                    high = middle;
+                }
+                else
+                {
+                    low = middle + 1;
+                }
+            }
+
+            return low;
+        }
+
+        private static void ValidateBounds(double[] ascendingBounds)
+        {
+            for (int i = 0; i < ascendingBounds.Length; i++)
+            {
+                InputGuard.NotNaN(ascendingBounds[i], nameof(ascendingBounds));
+            }
+
+            for (int i = 1; i < ascendingBounds.Length; i++)
+            {
+                if (!(ascendingBounds[i - 1] < ascendingBounds[i]))
+                {
+                    throw new ArgumentException(
+                        "The bounds must be strictly ascending, but the bound at " + i + " is " + ascendingBounds[i]
+                        + " after " + ascendingBounds[i - 1] + ".",
+                        nameof(ascendingBounds));
+                }
+            }
+        }
     }
 }

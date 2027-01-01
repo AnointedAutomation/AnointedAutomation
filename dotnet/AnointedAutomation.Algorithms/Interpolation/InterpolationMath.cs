@@ -118,48 +118,8 @@ namespace AnointedAutomation.Algorithms.Interpolation
             inProcessOnly = true)]
         public static double PiecewiseLinear(double[] knotX, double[] knotY, double x)
         {
-            if (knotX == null)
-            {
-                throw new ArgumentNullException(nameof(knotX));
-            }
-
-            if (knotY == null)
-            {
-                throw new ArgumentNullException(nameof(knotY));
-            }
-
+            ValidateKnots(knotX, knotY);
             InputGuard.NotNaN(x, nameof(x));
-            if (knotX.Length != knotY.Length)
-            {
-                throw new ArgumentException(
-                    "The knot arrays must be the same length, but knotX has " + knotX.Length
-                    + " values and knotY has " + knotY.Length + " values.",
-                    nameof(knotY));
-            }
-
-            if (knotX.Length < 1)
-            {
-                throw new ArgumentException(
-                    "The curve needs at least one knot, but no knot was given.",
-                    nameof(knotX));
-            }
-
-            for (int i = 0; i < knotX.Length; i++)
-            {
-                InputGuard.NotNaN(knotX[i], nameof(knotX));
-                InputGuard.NotNaN(knotY[i], nameof(knotY));
-            }
-
-            for (int i = 1; i < knotX.Length; i++)
-            {
-                if (!(knotX[i - 1] < knotX[i]))
-                {
-                    throw new ArgumentException(
-                        "The knot x values must be strictly ascending, but the knot at " + i + " is " + knotX[i]
-                        + " after " + knotX[i - 1] + ".",
-                        nameof(knotX));
-                }
-            }
 
             int last = knotX.Length - 1;
             if (x <= knotX[0])
@@ -172,22 +132,7 @@ namespace AnointedAutomation.Algorithms.Interpolation
                 return knotY[last];
             }
 
-            int low = 0;
-            int high = knotX.Length;
-            while (low < high)
-            {
-                int middle = low + ((high - low) / 2);
-                if (x < knotX[middle])
-                {
-                    high = middle;
-                }
-                else
-                {
-                    low = middle + 1;
-                }
-            }
-
-            int segment = low - 1;
+            int segment = FindSegment(knotX, x);
             double fraction = (x - knotX[segment]) / (knotX[segment + 1] - knotX[segment]);
             return Lerp(knotY[segment], knotY[segment + 1], fraction);
         }
@@ -249,6 +194,71 @@ namespace AnointedAutomation.Algorithms.Interpolation
             }
 
             return amount * amount * (3 - (2 * amount));
+        }
+
+        private static int FindSegment(double[] knotX, double x)
+        {
+            int low = 0;
+            int high = knotX.Length;
+            while (low < high)
+            {
+                int middle = low + ((high - low) / 2);
+                if (x < knotX[middle])
+                {
+                    high = middle;
+                }
+                else
+                {
+                    low = middle + 1;
+                }
+            }
+
+            return low - 1;
+        }
+
+        private static void ValidateKnots(double[] knotX, double[] knotY)
+        {
+            if (knotX == null)
+            {
+                throw new ArgumentNullException(nameof(knotX));
+            }
+
+            if (knotY == null)
+            {
+                throw new ArgumentNullException(nameof(knotY));
+            }
+
+            if (knotX.Length != knotY.Length)
+            {
+                throw new ArgumentException(
+                    "The knot arrays must be the same length, but knotX has " + knotX.Length
+                    + " values and knotY has " + knotY.Length + " values.",
+                    nameof(knotY));
+            }
+
+            if (knotX.Length < 1)
+            {
+                throw new ArgumentException(
+                    "The curve needs at least one knot, but no knot was given.",
+                    nameof(knotX));
+            }
+
+            for (int i = 0; i < knotX.Length; i++)
+            {
+                InputGuard.NotNaN(knotX[i], nameof(knotX));
+                InputGuard.NotNaN(knotY[i], nameof(knotY));
+            }
+
+            for (int i = 1; i < knotX.Length; i++)
+            {
+                if (!(knotX[i - 1] < knotX[i]))
+                {
+                    throw new ArgumentException(
+                        "The knot x values must be strictly ascending, but the knot at " + i + " is " + knotX[i]
+                        + " after " + knotX[i - 1] + ".",
+                        nameof(knotX));
+                }
+            }
         }
     }
 }
