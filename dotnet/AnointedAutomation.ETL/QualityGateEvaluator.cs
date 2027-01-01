@@ -638,8 +638,13 @@ namespace AnointedAutomation.ETL
             private QualityGateFinding? CompleteCardinality()
             {
                 int violationsFound = CountOutOfIntBounds(cardinalityCounts!, Rule.MinInt, Rule.MaxInt);
-                List<string> cardinalityExamples = new List<string>();
-                if (violationsFound > 0 && Rule.MaxExamples > 0) { cardinalityExamples.Add("cardinality"); }
+                List<string> cardinalityExamples = cardinalityCounts!
+                    .Where(entry => IsOutsideIntBounds(entry.Value, Rule.MinInt, Rule.MaxInt))
+                    .OrderByDescending(entry => entry.Value)
+                    .ThenBy(entry => entry.Key, StringComparer.Ordinal)
+                    .Take(Rule.MaxExamples)
+                    .Select(entry => TransformationValues.KeyHash(entry.Key))
+                    .ToList();
                 QualityGateFinding? finding = BuildCountFinding("cardinality-violation", "Observed key cardinality is outside the expected bounds.", violationsFound, cardinalityCounts!.Count, cardinalityExamples);
                 if (finding != null && Rule.Action == QualityGateAction.Quarantine) { quarantineAllAffected = true; }
                 return finding;

@@ -94,28 +94,19 @@ namespace AnointedAutomation.ETL
                 postLoadGateStream = new QualityGateStream(options.QualityGates, sourceFingerprint, QualityGatePhase.PostLoad);
             }
 
-            SourceIndex sourceIndex;
-            MigrationCheckpoint? checkpoint;
+            SourceIndex sourceIndex = await BuildSourceIndexAsync(source, plan, preLoadGateStream, cancellationToken).ConfigureAwait(false);
             if (preLoadGateStream != null)
             {
-                sourceIndex = await BuildSourceIndexAsync(source, plan, preLoadGateStream, postLoadGateStream, cancellationToken).ConfigureAwait(false);
                 preLoadGateStream.Complete();
                 if (preLoadGateStream.HasBlockingFailure)
                 {
-                    return BuildBlockedSummary(plan, options, sourceFingerprint, preLoadGateStream.GetBlockingFindings());
+                    return BuildBlockedSummary(plan, options, sourceFingerprint, preLoadGateStream.BuildReport(QualityGatePhase.PreLoad));
                 }
-
-                AssertFingerprint(options, sourceFingerprint, planHash);
-                checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
-            }
-            else
-            {
-                sourceIndex = await BuildSourceIndexAsync(source, plan, null, postLoadGateStream, cancellationToken).ConfigureAwait(false);
-                AssertFingerprint(options, sourceFingerprint, planHash);
-                checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
             }
 
-RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprint);
+            AssertFingerprint(options, sourceFingerprint, planHash);
+            MigrationCheckpoint? checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
+            RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprint);
             if (preLoadGateStream != null)
             {
                 state.QuarantineAll = preLoadGateStream.QuarantineAll;
@@ -128,35 +119,24 @@ RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprin
             Dictionary<string, List<int>> keyIndex = sourceIndex.KeyIndex;
             Dictionary<string, List<int>> blockIndex = sourceIndex.BlockIndex;
             List<DuplicateGroup> duplicates = sourceIndex.Duplicates;
-            RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress);
+            RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress, postLoadGateStream);
             context.Source = source;
             context.CheckpointStore = checkpointStore;
             context.QuarantineAll = state.QuarantineAll;
             context.QuarantineSourceIds = state.QuarantineSourceIds;
 
-            // Evaluate PostLoad rules before target writes. If blocking, return blocked summary without writes.
-            if (postLoadGateStream != null)
-            {
-                postLoadGateStream.Complete();
-                if (postLoadGateStream.HasBlockingFailure)
-                {
-                    return BuildBlockedSummary(plan, options, sourceFingerprint, postLoadGateStream.GetBlockingFindings());
-                }
-            }
-
             await ProcessStreamAsync(context, state, cancellationToken).ConfigureAwait(false);
             await SaveFinalCheckpointAsync(state, cancellationToken).ConfigureAwait(false);
 
-            // Re-evaluate PostLoad rules after writes over the written/target rows for the full feature.
-            // The findings from the after-writes evaluation are available via postLoadGateStream.Findings
-            // for reporting purposes, but we don't block on this second evaluation.
             if (postLoadGateStream != null)
             {
                 postLoadGateStream.Complete();
             }
 
             RunPhase phase = options.DryRun ? RunPhase.DryRun : RunPhase.Apply;
-            return BuildSummary(new RunSummaryInput(plan.Name, planHash, sourceFingerprint, phase, options.DryRun, checkpoint != null, sourceIndex.Count, state.Results, plan.BatchSize));
+            RunSummaryInput summaryInput = new RunSummaryInput(plan.Name, planHash, sourceFingerprint, phase, options.DryRun, checkpoint != null, sourceIndex.Count, state.Results, plan.BatchSize);
+            summaryInput.QualityGateReport = postLoadGateStream == null ? null : postLoadGateStream.BuildReport(QualityGatePhase.PostLoad);
+            return BuildSummary(summaryInput);
         }
 
 
@@ -602,7 +582,7 @@ RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprin
             public List<string> SourceIds { get; }
         }
 
-        private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, QualityGateStream? gateStream, QualityGateStream? postLoadGateStream, CancellationToken cancellationToken)
+        private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, QualityGateStream? gateStream, CancellationToken cancellationToken)
         {
             List<string> sourceIds = new List<string>();
             List<string?> keys = new List<string?>();
@@ -623,10 +603,6 @@ RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprin
                 }
 
                 RecordGate(gateStream, record);
-                if (postLoadGateStream != null)
-                {
-                    postLoadGateStream.Add(record);
-                }
                 string? key = TryReadString(record.Data, plan.SourceKeyField);
                 sourceIds.Add(record.SourceId);
                 keys.Add(key);
@@ -731,7 +707,13 @@ RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprin
                 return new RowResult(record.SourceId, targetKey, RowOutcome.Skipped, "dry-run", "Dry run performed zero target writes.", null);
             }
 
-            return await ApplyAsync(record.SourceId, targetKey, mapped.Target, context.Plan, context.Target, cancellationToken).ConfigureAwait(false);
+            RowResult applied = await ApplyAsync(record.SourceId, targetKey, mapped.Target, context.Plan, context.Target, cancellationToken).ConfigureAwait(false);
+            if (context.PostLoadGateStream != null && (applied.Outcome == RowOutcome.Written || applied.Outcome == RowOutcome.Skipped))
+            {
+                context.PostLoadGateStream.Add(new SourceRecord(record.SourceId, mapped.Target));
+            }
+
+            return applied;
         }
 
         private static RunState CreateState(SourceIndex sourceIndex, MigrationCheckpoint? checkpoint, string planHash, string sourceFingerprint)
@@ -926,6 +908,7 @@ RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprin
             JsonObject? found = await context.Target.FindByKeyAsync(existing.TargetKey, cancellationToken).ConfigureAwait(false);
             if (found != null && JsonNode.DeepEquals(found, mapped.Target))
             {
+                context.PostLoadGateStream?.Add(new SourceRecord(record.SourceId, found));
                 return new RowResult(record.SourceId, existing.TargetKey, RowOutcome.Written, "reconciled-after-unknown", "Write outcome was unknown but readback confirmed the expected row.", null);
             }
 
@@ -1150,8 +1133,9 @@ RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprin
             }
         }
 
-        private static RunSummary BuildBlockedSummary(MigrationPlan plan, MigrationRunOptions options, string sourceFingerprint, IReadOnlyList<QualityGateFinding> findings)
+        private static RunSummary BuildBlockedSummary(MigrationPlan plan, MigrationRunOptions options, string sourceFingerprint, QualityGateReport report)
         {
+            IReadOnlyList<QualityGateFinding> findings = report.Findings;
             List<RowResult> rows = new List<RowResult>();
             for (int i = 0; i < findings.Count; i++)
             {
@@ -1175,7 +1159,8 @@ RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprin
                 Total = rows.Count,
                 Failed = rows.Count,
                 Rows = rows,
-                MaxBufferedSourceRecords = rows.Count
+                MaxBufferedSourceRecords = rows.Count,
+                QualityGateReport = report
             };
             return new RunSummary(spec);
         }

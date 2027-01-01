@@ -67,6 +67,7 @@ namespace AnointedAutomation.ETL
             Skipped = spec.Skipped;
             SourceFingerprint = spec.SourceFingerprint;
             MaxBufferedSourceRecords = spec.MaxBufferedSourceRecords;
+            QualityGateReport = spec.QualityGateReport;
             Total = spec.Total;
             Unresolved = spec.Unresolved;
             Written = spec.Written;
@@ -96,6 +97,8 @@ namespace AnointedAutomation.ETL
         [JsonPropertyOrder(2)] public string SourceFingerprint { get; }
         /// <summary>Gets maximum buffered source records.</summary>
         [JsonPropertyOrder(14)] public int MaxBufferedSourceRecords { get; }
+        /// <summary>Gets the quality gate report for the evaluated phase, when gates were supplied.</summary>
+        [JsonPropertyOrder(15)] public QualityGateReport? QualityGateReport { get; }
         /// <summary>Gets total rows.</summary>
         [JsonPropertyOrder(6)] public int Total { get; }
         /// <summary>Gets unresolved count.</summary>
@@ -146,6 +149,8 @@ namespace AnointedAutomation.ETL
         public string PlanHash { get; set; } = string.Empty;
         /// <summary>Gets or sets plan name.</summary>
         public string PlanName { get; set; } = string.Empty;
+        /// <summary>Gets or sets the quality gate report for the evaluated phase.</summary>
+        public QualityGateReport? QualityGateReport { get; set; }
         /// <summary>Gets or sets quarantined.</summary>
         public int Quarantined { get; set; }
         /// <summary>Gets or sets resumed.</summary>
