@@ -131,20 +131,19 @@ public sealed class SnowflakeSession
     /// <param name="parameters">Typed parameters; no text interpolation.</param>
     /// <param name="options">Optional per-command options.</param>
     /// <param name="cancellationToken">Cancels the command.</param>
-    /// <param name="operation">Caller name used in log lines.</param>
     /// <returns>Execution outcome, query ID and error accounting.</returns>
     public async Task<SnowflakeExecutionResult> ExecuteWithResultAsync(
         string sql,
         IEnumerable<SnowflakeParameter> parameters,
         SnowflakeCommandOptions? options = null,
-        CancellationToken cancellationToken = default,
-        string operation = "ExecuteNonQueryCoreAsync")
+        CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sql);
-        IReadOnlyList<SnowflakeParameter> bound = Bind(parameters);
-        SnowflakeCommandOptions effective = ResolveOptions(options, Options);
-        await ApplySessionSettingsAsync(effective, cancellationToken).ConfigureAwait(false);
-        return await ExecuteNonQueryCoreAsync(sql, bound, effective, cancellationToken, operation).ConfigureAwait(false);
+        return await ExecuteWithResultAsync(
+            sql,
+            parameters,
+            options,
+            cancellationToken,
+            "SnowflakeSession.ExecuteWithResultAsync").ConfigureAwait(false);
     }
 
     /// <summary>Returns the current session metadata.</summary>
@@ -430,7 +429,7 @@ public sealed class SnowflakeSession
         IReadOnlyList<SnowflakeParameter> parameters,
         CancellationToken cancellationToken)
     {
-        return await ExecuteWithResultAsync(mergeSql, parameters, request.CommandOptions, cancellationToken, "ExecuteMergeAsync")
+        return await ExecuteWithResultAsync(mergeSql, parameters, request.CommandOptions, cancellationToken, "SnowflakeSession.ExecuteMergeAsync")
             .ConfigureAwait(false);
     }
 
@@ -477,6 +476,20 @@ public sealed class SnowflakeSession
                 await command.DisposeAsync().ConfigureAwait(false);
             }
         }
+    }
+
+    private async Task<SnowflakeExecutionResult> ExecuteWithResultAsync(
+        string sql,
+        IEnumerable<SnowflakeParameter> parameters,
+        SnowflakeCommandOptions? options,
+        CancellationToken cancellationToken,
+        string operation)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sql);
+        IReadOnlyList<SnowflakeParameter> bound = Bind(parameters);
+        SnowflakeCommandOptions effective = ResolveOptions(options, Options);
+        await ApplySessionSettingsAsync(effective, cancellationToken).ConfigureAwait(false);
+        return await ExecuteNonQueryCoreAsync(sql, bound, effective, cancellationToken, operation).ConfigureAwait(false);
     }
 
     private static SnowflakeExecutionResult FailedResult(

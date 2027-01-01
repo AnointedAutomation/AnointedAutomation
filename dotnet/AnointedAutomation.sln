@@ -306,6 +306,7 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Ownership.Tests", "AnointedAutomation.Ownership.Tests\AnointedAutomation.Ownership.Tests.csproj", "{D7D4393E-45C9-47AB-A514-07506EFC5039}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.NativeMemory.Benchmarks", "AnointedAutomation.NativeMemory.Benchmarks\AnointedAutomation.NativeMemory.Benchmarks.csproj", "{C7DA5CE5-B03C-41E7-A441-6EC4C6B14F2A}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Repository.Snowflake", "AnointedAutomation.Repository.Snowflake\AnointedAutomation.Repository.Snowflake.csproj", "{AF7B0660-F481-4313-9446-4EBDEB83A605}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Repository.Snowflake.Tests", "AnointedAutomation.Repository.Snowflake.Tests\AnointedAutomation.Repository.Snowflake.Tests.csproj", "{4594956C-6442-4B39-AEDE-680833291127}"
