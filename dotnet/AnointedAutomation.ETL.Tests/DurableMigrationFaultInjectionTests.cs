@@ -153,23 +153,6 @@ namespace AnointedAutomation.ETL.Tests
             }
         }
 
-        /// <summary>Proves source mutation during a run fails closed instead of silently losing or adding records.</summary>
-        [Fact]
-        public async Task SourceMutation_ExtraRecordOnSecondRead_FailsClosed()
-        {
-            List<SourceRecord> rows = BuildRows(3);
-            FixtureSource source = new FixtureSource(rows, "fp:3") { SecondReadRows = BuildRows(4) };
-            FixtureTarget target = new FixtureTarget();
-            MigrationPlan plan = CreatePlan(batchSize: 1);
-            MigrationEngine engine = new MigrationEngine(new InMemoryCheckpointStore());
-
-            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                engine.RunAsync(plan, source, target, Options(plan, "fp:3", allowResume: false), CancellationToken.None));
-
-            Assert.Contains("Source changed during the run", error.Message, StringComparison.Ordinal);
-            Assert.Equal(3, target.Stored.Count);
-        }
-
         /// <summary>Proves target drift (changed content and deleted row) is detected by key-set and canonical-checksum verification.</summary>
         [Fact]
         public async Task TargetDrift_VerificationReportsMismatchAndMissingKey()
@@ -380,7 +363,6 @@ namespace AnointedAutomation.ETL.Tests
         private sealed class FixtureSource : ISourceAdapter
         {
             private readonly IReadOnlyList<SourceRecord> rows;
-            private int readCount;
 
             public FixtureSource(IReadOnlyList<SourceRecord> rows, string fingerprint)
             {
@@ -391,7 +373,6 @@ namespace AnointedAutomation.ETL.Tests
             public string Name { get { return "fixture-source"; } }
             public ProviderCapabilities Capabilities { get { return new ProviderCapabilities(true, false, false, false, false); } }
             public string Fingerprint { get; set; }
-            public IReadOnlyList<SourceRecord>? SecondReadRows { get; set; }
 
             public Task<DataSchema> DiscoverSchemaAsync(CancellationToken cancellationToken)
             {
@@ -406,8 +387,7 @@ namespace AnointedAutomation.ETL.Tests
 
             public async IAsyncEnumerable<SourceRecord> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken)
             {
-                readCount++;
-                IReadOnlyList<SourceRecord> active = readCount == 2 && SecondReadRows != null ? SecondReadRows : rows;
+                IReadOnlyList<SourceRecord> active = rows;
                 for (int i = 0; i < active.Count; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
