@@ -121,6 +121,81 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
+        /// Proves that a curve through the knots gives the interpolated value between them and holds the end knot's
+        /// value outside them.
+        /// </summary>
+        [Fact]
+        public void PiecewiseLinear_Knots_ReturnsExpected()
+        {
+            double[] knotX = new double[] { 50, 100, 1000 };
+            double[] knotY = new double[] { 5, 8, 70 };
+
+            Assert.Equal(6.5, InterpolationMath.PiecewiseLinear(knotX, knotY, 75), 9);
+            Assert.Equal(39.0, InterpolationMath.PiecewiseLinear(knotX, knotY, 550), 9);
+            Assert.Equal(5.0, InterpolationMath.PiecewiseLinear(knotX, knotY, 10), 9);
+            Assert.Equal(70.0, InterpolationMath.PiecewiseLinear(knotX, knotY, 2000), 9);
+            Assert.Equal(8.0, InterpolationMath.PiecewiseLinear(knotX, knotY, 100), 9);
+        }
+
+        /// <summary>
+        /// Proves that knot arrays of different lengths are refused, because each x needs one y.
+        /// </summary>
+        [Fact]
+        public void PiecewiseLinear_LengthMismatch_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => InterpolationMath.PiecewiseLinear(new double[] { 1, 2 }, new double[] { 1 }, 1));
+        }
+
+        /// <summary>
+        /// Proves that a NaN to answer for or a NaN knot is refused, because no line passes through it.
+        /// </summary>
+        [Fact]
+        public void PiecewiseLinear_NaN_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => InterpolationMath.PiecewiseLinear(new double[] { 1, 2 }, new double[] { 3, 4 }, double.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => InterpolationMath.PiecewiseLinear(new double[] { 1, double.NaN }, new double[] { 3, 4 }, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => InterpolationMath.PiecewiseLinear(new double[] { 1, 2 }, new double[] { 3, double.NaN }, 1));
+        }
+
+        /// <summary>
+        /// Proves that a curve with no knots is refused, because there is no value to answer with.
+        /// </summary>
+        [Fact]
+        public void PiecewiseLinear_NoKnots_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => InterpolationMath.PiecewiseLinear(Array.Empty<double>(), Array.Empty<double>(), 1));
+        }
+
+        /// <summary>
+        /// Proves that an x that is not strictly above the one before is refused, so a segment is never ambiguous.
+        /// </summary>
+        [Fact]
+        public void PiecewiseLinear_NotAscending_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => InterpolationMath.PiecewiseLinear(new double[] { 1, 1 }, new double[] { 2, 3 }, 1));
+            Assert.Throws<ArgumentException>(
+                () => InterpolationMath.PiecewiseLinear(new double[] { 2, 1 }, new double[] { 2, 3 }, 1));
+        }
+
+        /// <summary>
+        /// Proves that a null knot array is refused, because a curve cannot be drawn from no array at all.
+        /// </summary>
+        [Fact]
+        public void PiecewiseLinear_NullKnots_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => InterpolationMath.PiecewiseLinear(null!, new double[] { 1 }, 1));
+            Assert.Throws<ArgumentNullException>(
+                () => InterpolationMath.PiecewiseLinear(new double[] { 1 }, null!, 1));
+        }
+
+        /// <summary>
         /// Proves that the smoother ease is exactly halfway at the halfway point, the result the fork's SmootherStep
         /// gives.
         /// </summary>
