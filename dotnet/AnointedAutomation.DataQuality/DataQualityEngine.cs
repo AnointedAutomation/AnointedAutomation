@@ -104,7 +104,7 @@ namespace AnointedAutomation.DataQuality
                     continue;
                 }
 
-                string groupKey = string.Join("\u001F", keyValues);
+                string groupKey = JoinKey(keyValues);
                 if (!rowsByKey.TryGetValue(groupKey, out List<int>? groupRows))
                 {
                     groupRows = new List<int>();
@@ -171,7 +171,12 @@ namespace AnointedAutomation.DataQuality
             return normalizedRows.AsReadOnly();
         }
 
-        private static string[]? ReadKey(IReadOnlyDictionary<string, string?> row, IReadOnlyList<string> keyFields)
+        internal static string JoinKey(string[] keyValues)
+        {
+            return string.Join("\u001F", keyValues);
+        }
+
+        internal static string[]? ReadKey(IReadOnlyDictionary<string, string?> row, IReadOnlyList<string> keyFields)
         {
             string[] values = new string[keyFields.Count];
             for (int index = 0; index < keyFields.Count; index++)
@@ -187,7 +192,7 @@ namespace AnointedAutomation.DataQuality
             return values;
         }
 
-        private static void ValidateKeyFields(IReadOnlyList<string> keyFields)
+        internal static void ValidateKeyFields(IReadOnlyList<string> keyFields)
         {
             if (keyFields.Count == 0)
             {

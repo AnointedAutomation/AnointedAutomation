@@ -21,11 +21,18 @@ namespace AnointedAutomation.ETL
     {
         /// <summary>Creates options.</summary>
         public MigrationRunOptions(bool dryRun, bool allowResume, string? expectedSourceFingerprint, string? expectedPlanHash = null)
+            : this(dryRun, allowResume, expectedSourceFingerprint, expectedPlanHash, null)
+        {
+        }
+
+        /// <summary>Creates options with quality gate rules.</summary>
+        public MigrationRunOptions(bool dryRun, bool allowResume, string? expectedSourceFingerprint, string? expectedPlanHash, IReadOnlyList<QualityGateRule>? qualityGates)
         {
             DryRun = dryRun;
             AllowResume = allowResume;
             ExpectedSourceFingerprint = expectedSourceFingerprint;
             ExpectedPlanHash = expectedPlanHash;
+            QualityGates = qualityGates;
         }
 
         /// <summary>Gets whether resume from checkpoint is allowed.</summary>
@@ -36,6 +43,8 @@ namespace AnointedAutomation.ETL
         public string? ExpectedSourceFingerprint { get; }
         /// <summary>Gets expected plan hash for revalidation.</summary>
         public string? ExpectedPlanHash { get; }
+        /// <summary>Gets quality gate rules evaluated before target writes, when supplied.</summary>
+        public IReadOnlyList<QualityGateRule>? QualityGates { get; }
     }
 
     /// <summary>Provider-neutral migration engine. It never performs DDL and never deletes by default.</summary>
@@ -73,16 +82,46 @@ namespace AnointedAutomation.ETL
             ValidateRunArgs(plan, source, target, options);
             string planHash = plan.ComputePlanHash();
             string sourceFingerprint = await source.GetFingerprintAsync(cancellationToken).ConfigureAwait(false);
-            AssertFingerprint(options, sourceFingerprint, planHash);
-            MigrationCheckpoint? checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
-            SourceIndex sourceIndex = await BuildSourceIndexAsync(source, plan, cancellationToken).ConfigureAwait(false);
+            QualityGateStream? gateStream = options.QualityGates == null ? null : new QualityGateStream(options.QualityGates, sourceFingerprint, null);
+            SourceIndex sourceIndex;
+            MigrationCheckpoint? checkpoint;
+            if (gateStream == null)
+            {
+                AssertFingerprint(options, sourceFingerprint, planHash);
+                checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
+                sourceIndex = await BuildSourceIndexAsync(source, plan, null, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                sourceIndex = await BuildSourceIndexAsync(source, plan, gateStream, cancellationToken).ConfigureAwait(false);
+                gateStream.Complete();
+                if (gateStream.HasBlockingFailure)
+                {
+                    return BuildBlockedSummary(plan, options, sourceFingerprint, gateStream.GetBlockingFindings());
+                }
+
+                AssertFingerprint(options, sourceFingerprint, planHash);
+                checkpoint = options.AllowResume ? await checkpointStore.LoadAsync(planHash, sourceFingerprint, cancellationToken).ConfigureAwait(false) : null;
+            }
+
             RunState state = CreateState(sourceIndex, checkpoint, planHash, sourceFingerprint);
+            if (gateStream != null)
+            {
+                state.QuarantineAll = gateStream.QuarantineAll;
+                foreach (string quarantinedId in gateStream.QuarantinedSourceIds)
+                {
+                    state.QuarantineSourceIds.Add(quarantinedId);
+                }
+            }
+
             Dictionary<string, List<int>> keyIndex = sourceIndex.KeyIndex;
             Dictionary<string, List<int>> blockIndex = sourceIndex.BlockIndex;
             List<DuplicateGroup> duplicates = sourceIndex.Duplicates;
             RecordProcessContext context = new RecordProcessContext(plan, DataMap.Create(plan.Mappings), keyIndex, blockIndex, duplicates, sourceIndex, target, options, progress);
             context.Source = source;
             context.CheckpointStore = checkpointStore;
+            context.QuarantineAll = state.QuarantineAll;
+            context.QuarantineSourceIds = state.QuarantineSourceIds;
             await ProcessStreamAsync(context, state, cancellationToken).ConfigureAwait(false);
             await SaveFinalCheckpointAsync(state, cancellationToken).ConfigureAwait(false);
             RunPhase phase = options.DryRun ? RunPhase.DryRun : RunPhase.Apply;
@@ -412,7 +451,11 @@ namespace AnointedAutomation.ETL
         private static async Task<bool> HandleNewRecordAsync(SourceRecord record, int rowIndex, RunState state, RecordProcessContext context, bool blocked, CancellationToken cancellationToken)
         {
             RowResult rowResult;
-            if (blocked)
+            if (IsQuarantined(record.SourceId, context))
+            {
+                rowResult = BuildQuarantinedResult(record.SourceId);
+            }
+            else if (blocked)
             {
                 rowResult = new RowResult(record.SourceId, null, RowOutcome.Unresolved, "blocked-by-unresolved", "Stopped because a previous write outcome is unresolved.", null);
             }
@@ -528,7 +571,7 @@ namespace AnointedAutomation.ETL
             public List<string> SourceIds { get; }
         }
 
-        private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, CancellationToken cancellationToken)
+        private static async Task<SourceIndex> BuildSourceIndexAsync(ISourceAdapter source, MigrationPlan plan, QualityGateStream? gateStream, CancellationToken cancellationToken)
         {
             List<string> sourceIds = new List<string>();
             List<string?> keys = new List<string?>();
@@ -548,6 +591,7 @@ namespace AnointedAutomation.ETL
                     throw new InvalidOperationException("Source contains duplicate stable source id '" + record.SourceId + "'.");
                 }
 
+                RecordGate(gateStream, record);
                 string? key = TryReadString(record.Data, plan.SourceKeyField);
                 sourceIds.Add(record.SourceId);
                 keys.Add(key);
@@ -579,6 +623,12 @@ namespace AnointedAutomation.ETL
             return new SourceIndex(sourceIds, keys, keyIndex, blockIndex, duplicates);
         }
 
+        private static void RecordGate(QualityGateStream? gateStream, SourceRecord record)
+        {
+            if (gateStream == null) { return; }
+            gateStream.Add(record);
+        }
+
         private static Dictionary<string, List<int>> BuildBlockIndex(Dictionary<string, List<int>> keyIndex)
         {
             Dictionary<string, List<int>> blockIndex = new Dictionary<string, List<int>>(StringComparer.Ordinal);
@@ -596,6 +646,16 @@ namespace AnointedAutomation.ETL
             }
 
             return blockIndex;
+        }
+
+        private static bool IsQuarantined(string sourceId, RecordProcessContext context)
+        {
+            return context.QuarantineAll || context.QuarantineSourceIds.Contains(sourceId);
+        }
+
+        private static RowResult BuildQuarantinedResult(string sourceId)
+        {
+            return new RowResult(sourceId, null, RowOutcome.Quarantined, "quality-gate-quarantine", "Row was quarantined by a quality gate.", Evidence("action", "Quarantine"));
         }
 
         private static async Task<RowResult> ProcessRecordAsync(SourceRecord record, int rowIndex, RecordProcessContext context, CancellationToken cancellationToken)
@@ -1055,6 +1115,36 @@ namespace AnointedAutomation.ETL
             }
         }
 
+        private static RunSummary BuildBlockedSummary(MigrationPlan plan, MigrationRunOptions options, string sourceFingerprint, IReadOnlyList<QualityGateFinding> findings)
+        {
+            List<RowResult> rows = new List<RowResult>();
+            for (int i = 0; i < findings.Count; i++)
+            {
+                QualityGateFinding finding = findings[i];
+                rows.Add(new RowResult("quality-gate:" + finding.GateName, null, RowOutcome.Failed, finding.ReasonCode, finding.Message, finding.Evidence));
+            }
+
+            if (rows.Count == 0)
+            {
+                rows.Add(new RowResult("quality-gate", null, RowOutcome.Failed, "quality-gate-blocked", "A quality gate blocked the run.", null));
+            }
+
+            RunSummarySpec spec = new RunSummarySpec
+            {
+                PlanName = plan.Name,
+                PlanHash = plan.ComputePlanHash(),
+                SourceFingerprint = sourceFingerprint,
+                Phase = RunPhase.Validate,
+                DryRun = options.DryRun,
+                Resumed = false,
+                Total = rows.Count,
+                Failed = rows.Count,
+                Rows = rows,
+                MaxBufferedSourceRecords = rows.Count
+            };
+            return new RunSummary(spec);
+        }
+
         private static RunSummary BuildSummary(RunSummaryInput input)
         {
             RunSummarySpec spec = new RunSummarySpec { PlanName = input.PlanName, PlanHash = input.PlanHash, SourceFingerprint = input.SourceFingerprint, Phase = input.Phase, DryRun = input.DryRun, Resumed = input.Resumed, Total = input.Total, Rows = input.Rows, MaxBufferedSourceRecords = input.MaxBufferedSourceRecords };
@@ -1186,6 +1276,8 @@ namespace AnointedAutomation.ETL
             public ISourceAdapter Source { get; set; } = default!;
             public SourceIndex SourceIndex { get; }
             public ITargetAdapter Target { get; }
+            public bool QuarantineAll { get; set; }
+            public HashSet<string> QuarantineSourceIds { get; set; } = new HashSet<string>(StringComparer.Ordinal);
         }
 
         private sealed class RunState
@@ -1206,6 +1298,8 @@ namespace AnointedAutomation.ETL
             public HashSet<int> DirtyIndices { get; }
             public HashSet<string> Committed { get; }
             public bool InitialBlocked { get; }
+            public bool QuarantineAll { get; set; }
+            public HashSet<string> QuarantineSourceIds { get; } = new HashSet<string>(StringComparer.Ordinal);
             public string PlanHash { get; }
             public int SavedCount { get; set; }
             public List<RowResult> Results { get; }
