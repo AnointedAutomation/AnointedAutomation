@@ -4,8 +4,9 @@
 
 import assert from "node:assert/strict";
 import { after } from "node:test";
-import { BACKCHANNEL_LOGOUT_EVENT, createAnointedClient } from "../../src/index.js";
-import { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, startFakeIdp } from "./fakeIdp.js";
+import { BACKCHANNEL_LOGOUT_EVENT } from "../../src/index.js";
+import { makeClient } from "./client.js";
+import { CLIENT_ID, startFakeIdp } from "./fakeIdp.js";
 import { makeLogoutToken } from "./logoutToken.js";
 
 /**
@@ -14,7 +15,7 @@ import { makeLogoutToken } from "./logoutToken.js";
  */
 export async function startAdapterFixture() {
   const idp = await startFakeIdp();
-  const client = createAnointedClient({ issuer: idp.issuer, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, redirectUri: REDIRECT_URI });
+  const client = makeClient(idp);
   const logoutToken = makeLogoutToken({ idp, issuer: idp.issuer, clientId: CLIENT_ID, event: BACKCHANNEL_LOGOUT_EVENT });
   return { idp, client, logoutToken };
 }
