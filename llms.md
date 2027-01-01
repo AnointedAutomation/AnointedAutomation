@@ -56,6 +56,21 @@ dotnet tool install -g AnointedAutomation.Algorithms.Cli
 anointed-algo wrap-add 11 3 12
 ```
 
+### AnointedAutomation.Freestanding.Cli 1.0.0
+
+Build a freestanding x86-64 image from the validated C# subset through the AnointedAutomation.Freestanding pipeline.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Freestanding, AnointedAutomation.Logging
+- Namespaces: none public (a dotnet tool)
+- Key types: `anointed-freestanding`, `build`, `FreestandingPipeline`
+- Notes: `anointed-freestanding build @response.rsp` reads source/reference/object/image-base/entry/output lines and emits .elf/.bin/.map/.symbols.json. Exit 0 success, 1 validation or link error, 2 usage/internal error.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Freestanding.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Freestanding.Cli/README.md)
+
+```bash
+dotnet tool install -g AnointedAutomation.Freestanding.Cli
+anointed-freestanding build @freestanding.rsp
+```
+
 ### AnointedAutomation.Units 1.0.1
 
 Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.

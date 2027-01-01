@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <OutputType>Library</OutputType>
+    <FreestandingTarget>true</FreestandingTarget>
+    <FreestandingCliDll>$(MSBuildThisFileDirectory)..\..\..\AnointedAutomation.Freestanding.Cli\bin\Release\net10.0\AnointedAutomation.Freestanding.Cli.dll</FreestandingCliDll>
+    <FreestandingImageBase>0x100000</FreestandingImageBase>
+    <FreestandingEntry>TinyTarget.Entry.Main(int)</FreestandingEntry>
+  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)..\..\..\AnointedAutomation.Freestanding\build\AnointedAutomation.Freestanding.targets" />
+</Project>

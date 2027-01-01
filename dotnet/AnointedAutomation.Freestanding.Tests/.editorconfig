@@ -1,0 +1,21 @@
+[*.cs]
+dotnet_diagnostic.AA0011.severity = none
+dotnet_diagnostic.AA0012.severity = none
+dotnet_diagnostic.AA0013.severity = none
+dotnet_diagnostic.AA0014.severity = none
+dotnet_diagnostic.S108.severity = none
+dotnet_diagnostic.S1125.severity = none
+dotnet_diagnostic.S1144.severity = none
+dotnet_diagnostic.S2325.severity = none
+dotnet_diagnostic.S3776.severity = none
+dotnet_diagnostic.S4487.severity = none
+dotnet_diagnostic.S6608.severity = none
+dotnet_diagnostic.S8969.severity = none
+dotnet_diagnostic.CA1502.severity = none
+dotnet_diagnostic.CA1506.severity = none
+dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.S3871.severity = none
+dotnet_diagnostic.CS1591.severity = none
+dotnet_diagnostic.AA0005.severity = none
+dotnet_diagnostic.AA0019.severity = none
+dotnet_diagnostic.AA0006.severity = none
