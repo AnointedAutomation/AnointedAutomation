@@ -219,18 +219,14 @@ namespace AnointedAutomation.Search.Analysis
             {
                 return false;
             }
-            if (!_splitOnCaseChange && IsAlpha(lastType) && IsAlpha(type))
+
+            if (!_splitOnCaseChange && IsAlpha(lastType) && IsAlpha(type)
+                || IsUpper(lastType) && IsAlpha(type)
+                || !_splitOnNumerics && IsAlphaNumericBoundary(lastType, type))
             {
                 return false;
             }
-            else if (IsUpper(lastType) && IsAlpha(type))
-            {
-                return false;
-            }
-            else if (!_splitOnNumerics && IsAlphaNumericBoundary(lastType, type))
-            {
-                return false;
-            }
+
             return true;
         }
 

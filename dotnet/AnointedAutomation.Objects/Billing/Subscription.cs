@@ -313,10 +313,6 @@ namespace AnointedAutomation.Objects.Billing
             {
                 return fromDate.AddYears(1);
             }
-            else if (isBilledMonthly)
-            {
-                return fromDate.AddMonths(1);
-            }
             else
             {
                 // Default to monthly

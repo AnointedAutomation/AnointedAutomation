@@ -23,11 +23,7 @@ namespace AnointedAutomation.GrantKit.Trimming
             {
                 throw new ArgumentNullException(nameof(Limit));
             }
-            if (wordCounting == WordCounting.Whitespace)
-            {
-                this.wordCounting = wordCounting;
-            }
-            else if (wordCounting == WordCounting.Unicode)
+            if (wordCounting == WordCounting.Whitespace || wordCounting == WordCounting.Unicode)
             {
                 this.wordCounting = wordCounting;
             }

@@ -314,18 +314,18 @@ namespace AnointedAutomation.Reconciliation
         /// <summary>
         /// Orders conflicts by their left ids, then by their right ids.
         /// </summary>
-        /// <param name="first">The first conflict to compare.</param>
-        /// <param name="second">The second conflict to compare.</param>
+        /// <param name="conflict1">The first conflict to compare.</param>
+        /// <param name="conflict2">The second conflict to compare.</param>
         /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
-        private static int CompareConflicts(ReconConflict first, ReconConflict second)
+        private static int CompareConflicts(ReconConflict conflict1, ReconConflict conflict2)
         {
-            int byLeft = CompareIds(first.LeftIds, second.LeftIds);
+            int byLeft = CompareIds(conflict1.LeftIds, conflict2.LeftIds);
             if (byLeft != 0)
             {
                 return byLeft;
             }
 
-            return CompareIds(first.RightIds, second.RightIds);
+            return CompareIds(conflict1.RightIds, conflict2.RightIds);
         }
 
         /// <summary>

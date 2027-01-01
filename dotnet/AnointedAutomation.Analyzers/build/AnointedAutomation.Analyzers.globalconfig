@@ -14,3 +14,7 @@ is_global = true
 global_level = 1000
 
 dotnet_diagnostic.S107.severity = none
+# AA0023 replaces S4144.
+dotnet_diagnostic.S4144.severity = none
+# AA0024 replaces S1871.
+dotnet_diagnostic.S1871.severity = none
