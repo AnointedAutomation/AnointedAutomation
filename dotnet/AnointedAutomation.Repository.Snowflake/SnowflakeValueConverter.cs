@@ -17,7 +17,8 @@ public static class SnowflakeValueConverter
     public static T Convert<T>(object? value)
     {
         Type target = typeof(T);
-        if (value == null || value is DBNull)
+        DBNull? dbNull = value as DBNull;
+        if (value == null || dbNull != null)
         {
             return ConvertNull<T>(target);
         }
@@ -49,19 +50,20 @@ public static class SnowflakeValueConverter
 
     private static object? ConvertSimple(object value, Type effective)
     {
-        if (effective == typeof(Guid) && value is string text)
+        string? text = value as string;
+        if (effective == typeof(Guid) && text != null)
         {
             return Guid.Parse(text, CultureInfo.InvariantCulture);
         }
 
-        if (effective == typeof(string) && value is string stringValue)
+        if (effective == typeof(string) && text != null)
         {
-            return stringValue;
+            return text;
         }
 
-        if (effective == typeof(bool) && value is string boolText)
+        if (effective == typeof(bool) && text != null)
         {
-            return bool.Parse(boolText);
+            return bool.Parse(text);
         }
 
         return null;
@@ -80,14 +82,16 @@ public static class SnowflakeValueConverter
 
     private static object? ConvertTemporal(object value, Type effective)
     {
-        if (effective == typeof(DateTime) && value is DateTimeOffset dateTimeOffset)
+        DateTimeOffset? dateTimeOffset = value as DateTimeOffset?;
+        if (effective == typeof(DateTime) && dateTimeOffset != null)
         {
-            return dateTimeOffset.DateTime;
+            return dateTimeOffset.Value.DateTime;
         }
 
-        if (effective == typeof(DateTimeOffset) && value is DateTime dateTime)
+        DateTime? dateTime = value as DateTime?;
+        if (effective == typeof(DateTimeOffset) && dateTime != null)
         {
-            return new DateTimeOffset(dateTime);
+            return new DateTimeOffset(dateTime.Value);
         }
 
         return null;

@@ -168,7 +168,7 @@ public sealed class SnowflakeParameter
             long or int or short or byte or sbyte or ushort or uint => SnowflakeType.Int64,
             decimal => SnowflakeType.Decimal,
             double or float => SnowflakeType.Double,
-            DateTime => value is DateTime { Kind: DateTimeKind.Utc }
+            DateTime => IsUtcDateTime(value)
                 ? SnowflakeType.TimestampLtz
                 : SnowflakeType.TimestampNtz,
             DateTimeOffset => SnowflakeType.TimestampTz,
@@ -183,19 +183,38 @@ public sealed class SnowflakeParameter
     {
         return type switch
         {
-            SnowflakeType.Text => value is string or Guid,
-            SnowflakeType.Boolean => value is bool,
-            SnowflakeType.Int64 => value is long or int or short or byte or sbyte or ushort or uint,
-            SnowflakeType.Decimal => value is decimal,
-            SnowflakeType.Double => value is double or float,
-            SnowflakeType.Date => value is DateOnly,
-            SnowflakeType.TimestampNtz => value is DateTime,
-            SnowflakeType.TimestampLtz => value is DateTime,
-            SnowflakeType.TimestampTz => value is DateTimeOffset,
-            SnowflakeType.Variant or SnowflakeType.Array or SnowflakeType.Object => value is string,
-            SnowflakeType.Binary => value is byte[],
+            SnowflakeType.Text => IsType(value, typeof(string), typeof(Guid)),
+            SnowflakeType.Boolean => IsType(value, typeof(bool)),
+            SnowflakeType.Int64 => IsType(
+                value,
+                typeof(long),
+                typeof(int),
+                typeof(short),
+                typeof(byte),
+                typeof(sbyte),
+                typeof(ushort),
+                typeof(uint)),
+            SnowflakeType.Decimal => IsType(value, typeof(decimal)),
+            SnowflakeType.Double => IsType(value, typeof(double), typeof(float)),
+            SnowflakeType.Date => IsType(value, typeof(DateOnly)),
+            SnowflakeType.TimestampNtz => IsType(value, typeof(DateTime)),
+            SnowflakeType.TimestampLtz => IsType(value, typeof(DateTime)),
+            SnowflakeType.TimestampTz => IsType(value, typeof(DateTimeOffset)),
+            SnowflakeType.Variant or SnowflakeType.Array or SnowflakeType.Object => IsType(value, typeof(string)),
+            SnowflakeType.Binary => IsType(value, typeof(byte[])),
             _ => false
         };
+    }
+
+    private static bool IsType(object value, params Type[] types)
+    {
+        return Array.IndexOf(types, value.GetType()) >= 0;
+    }
+
+    private static bool IsUtcDateTime(object value)
+    {
+        DateTime? dateTime = value as DateTime?;
+        return dateTime.HasValue && dateTime.Value.Kind == DateTimeKind.Utc;
     }
 
     private static DbType MapDbType(SnowflakeType type)
@@ -225,9 +244,10 @@ public sealed class SnowflakeParameter
         byte? precision,
         byte? scale)
     {
-        if (precision == null && type == SnowflakeType.Decimal && value is decimal)
+        decimal? decimalValue = value as decimal?;
+        if (precision == null && type == SnowflakeType.Decimal && decimalValue != null)
         {
-            (byte resolvedPrecision, byte resolvedScale) = DescribeDecimal(Convert.ToDecimal(value, CultureInfo.InvariantCulture));
+            (byte resolvedPrecision, byte resolvedScale) = DescribeDecimal(decimalValue.Value);
             precision = resolvedPrecision;
             scale = resolvedScale;
         }

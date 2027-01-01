@@ -82,15 +82,17 @@ public sealed class SnowflakeTableCapabilities
         }
 
         object? value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-        if (value == null || value is DBNull)
+        DBNull? dbNull = value as DBNull;
+        if (value == null || dbNull != null)
         {
             throw new InvalidOperationException("Snowflake metadata did not report IS_HYBRID for the table.");
         }
 
         bool hybrid;
-        if (value is bool flag)
+        bool? flag = value as bool?;
+        if (flag != null)
         {
-            hybrid = flag;
+            hybrid = flag.Value;
         }
         else
         {
