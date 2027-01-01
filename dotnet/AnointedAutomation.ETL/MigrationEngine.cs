@@ -339,7 +339,7 @@ namespace AnointedAutomation.ETL
                 ValidateStreamRecord(record, rowIndex, state, context);
                 if (state.Committed.Contains(record.SourceId))
                 {
-                    blocked = await HandleCommittedAsync(record, state, context, blocked, cancellationToken).ConfigureAwait(false);
+                    blocked = await HandleCommittedAsync(record, rowIndex, state, context, blocked, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
@@ -374,7 +374,7 @@ namespace AnointedAutomation.ETL
             }
         }
 
-        private static async Task<bool> HandleCommittedAsync(SourceRecord record, RunState state, RecordProcessContext context, bool blocked, CancellationToken cancellationToken)
+        private static async Task<bool> HandleCommittedAsync(SourceRecord record, int rowIndex, RunState state, RecordProcessContext context, bool blocked, CancellationToken cancellationToken)
         {
             if (!state.ResultIndex.TryGetValue(record.SourceId, out int existingIndex))
             {
@@ -387,7 +387,15 @@ namespace AnointedAutomation.ETL
                 return blocked;
             }
 
-            RowResult reconciled = await ReconcileUnresolvedAsync(record, existing, context, cancellationToken).ConfigureAwait(false);
+            RowResult reconciled;
+            if (!blocked && string.IsNullOrWhiteSpace(existing.TargetKey))
+            {
+                reconciled = await ProcessRecordAsync(record, rowIndex, context, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                reconciled = await ReconcileUnresolvedAsync(record, existing, context, cancellationToken).ConfigureAwait(false);
+            }
             if (reconciled.Outcome != existing.Outcome)
             {
                 // Replace the row in place so the result index stays valid without
