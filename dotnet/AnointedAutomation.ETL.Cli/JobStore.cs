@@ -77,6 +77,7 @@ namespace AnointedAutomation.ETL.Cli
         public void ClearCancel(string runId)
         {
             RunId.Validate(runId);
+            runId = Path.GetFileName(runId);
             string path = Path.Combine(this.directory, runId + ".cancel");
             try
             {
@@ -99,6 +100,7 @@ namespace AnointedAutomation.ETL.Cli
         public bool IsCancelRequested(string runId)
         {
             RunId.Validate(runId);
+            runId = Path.GetFileName(runId);
             string path = Path.Combine(this.directory, runId + ".cancel");
             return File.Exists(path);
         }
