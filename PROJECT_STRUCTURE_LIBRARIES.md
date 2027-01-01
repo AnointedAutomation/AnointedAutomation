@@ -1007,6 +1007,13 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Payments v1.0.0 (`dotnet/AnointedAutomation.Payments/`)
+Encrypted per-provider credential sets per owner and mode: immutable rehydratable records sealed with AES-256-GCM and versioned master keys, exact provider/owner/mode resolution with no fallback, key rotation, and redacted secret access.
+
+- Key types: `ProviderCredentialSet`, `ProviderCredentialKey`, `SealedCredentialPayload`, `ProviderCredentialSealer`, `ProviderCredentialResolver`, `ProviderSecrets`, `IProviderCredentialStore`, `ResolvedProviderCredentials`, `CredentialOpenException`, `ProviderCredentialsMissingException`
+- Tests: `AnointedAutomation.Payments.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

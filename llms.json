@@ -1244,9 +1244,9 @@
     },
     {
       "id": "AnointedAutomation.Enums",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "targetFramework": "net10.0",
-      "description": "Shared enumerations for AnointedAutomation packages: payment types, providers, transaction and subscription statuses, payment operations, card types, webhook events, moderation categories, and sort direction for pagination.",
+      "description": "Shared enumerations for AnointedAutomation packages: payment types, providers, modes, transaction and subscription statuses, payment operations, card types, webhook events, moderation categories, and sort direction for pagination.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Enums",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Enums",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Enums/README.md",
@@ -1258,6 +1258,7 @@
         "AnointedAutomation.Enums"
       ],
       "keyTypes": [
+        "PaymentMode",
         "PaymentProvider",
         "PaymentType",
         "TransactionStatus",
@@ -1267,7 +1268,45 @@
         "Sin",
         "SortDirection"
       ],
-      "notes": "Used by Objects billing models. 1.1.0 adds SortDirection for keyset pagination."
+      "notes": "Used by Objects billing models. 1.1.0 adds SortDirection for keyset pagination. 1.2.0 adds PaymentMode (None, Test, Live) for provider credential resolution."
+    },
+    {
+      "id": "AnointedAutomation.Payments",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Provider-neutral payment attempt records and encrypted per-provider credential sets. Immutable gateway transactions with a finite state machine, plus sealed credential storage resolved exactly by provider, owner and mode.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Payments",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Payments",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Payments/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Cryptography",
+          "AnointedAutomation.Enums",
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.StateMachines"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Payments.Transactions",
+        "AnointedAutomation.Payments.Credentials"
+      ],
+      "keyTypes": [
+        "GatewayTransaction",
+        "GatewayTransactionLifecycle",
+        "IGatewayTransactionStore",
+        "ProviderCredentialSet",
+        "ProviderCredentialKey",
+        "SealedCredentialPayload",
+        "ProviderSecrets",
+        "ProviderCredentialSealer",
+        "ProviderCredentialResolver",
+        "IProviderCredentialStore",
+        "ResolvedProviderCredentials",
+        "CredentialOpenException",
+        "ProviderCredentialsMissingException"
+      ],
+      "notes": "Secrets sealed with AES-256-GCM (AesGcm256) using caller-supplied versioned 32-byte master keys. AAD binds ciphertext to Id|Provider|OwnerId|Mode|KeyVersion. Resolution is exact on (Provider, OwnerId, Mode) with no fallback; missing throws ProviderCredentialsMissingException. ProviderSecrets is redacted and non-enumerable."
     },
     {
       "id": "AnointedAutomation.Pagination",
