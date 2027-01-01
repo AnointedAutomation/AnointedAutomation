@@ -1522,6 +1522,41 @@ string token = CursorCodec.Encode(cursor);
 KeysetCursor<int, int> decoded = CursorCodec.Decode<int, int>(token, SortDirection.Ascending);
 ```
 
+### AnointedAutomation.Payments 1.0.0
+
+Provider-neutral payment attempt records: an immutable gateway transaction with internal and external references and one finite state machine that is the only way it changes state.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.StateMachines
+- Namespaces: `AnointedAutomation.Payments.Transactions`
+- Key types: `GatewayTransaction`, `GatewayTransactionState`, `GatewayTransactionTrigger`, `GatewayTransitionOutcome`, `GatewayTransactionLifecycle`, `InternalReferenceGenerator`, `IGatewayTransactionStore`
+- Notes: `GatewayTransaction` is immutable; every change returns a new instance with `Version + 1`. `GatewayTransactionLifecycle.Create` builds a transaction with an internal reference of the form `gtx_` plus 26 Crockford base32 characters. `Apply` returns a `GatewayTransitionOutcome` with `Applied`, `Transaction`, `From`, `RejectionReason` and `IsLateSuccess`; unlisted (state, trigger) pairs are rejected as not-applied with reason `<From> does not accept <Trigger>`, never thrown. `ApplyRefund` tracks `AmountRefunded` and rejects over-refunds with reason `refund exceeds remaining amount`. `AttachExternalReference` sets the provider reference once (same value is a no-op, a different value throws). `IGatewayTransactionStore` provides `InsertAsync`, `FindByInternalReferenceAsync`, `FindByExternalReferenceAsync`, `TryReplaceAsync` and `ListByStatesAsync`. `Failed`, `Cancelled` and `Refunded` are terminal; `Expired` is not (a late provider success moves to `Succeeded` and sets `IsLateSuccess`).
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Payments (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Payments/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Payments
+```
+
+```csharp
+using AnointedAutomation.Enums;
+using AnointedAutomation.Payments.Transactions;
+
+GatewayTransaction transaction = GatewayTransactionLifecycle.Create(
+    PaymentProvider.Stripe,
+    1999,
+    "USD",
+    DateTime.UtcNow,
+    TimeSpan.FromMinutes(30),
+    new Dictionary<string, string> { ["orderId"] = "A-1001" });
+
+GatewayTransitionOutcome accepted = GatewayTransactionLifecycle.Apply(
+    transaction,
+    GatewayTransactionTrigger.ProviderAccepted,
+    DateTime.UtcNow,
+    null);
+
+transaction = accepted.Transaction;
+```
+
 ### AnointedAutomation.Webhooks 1.0.1
 
 Provider-independent webhook delivery decisions for .NET with no I/O: envelope validation with the caller's payload validator on the original bytes, new/duplicate/expired classification against caller-supplied receipt state, and bounded retry or give-up decisions. The package holds no state and reads no clock: the caller owns the wiring, the storage and the deduplication.
