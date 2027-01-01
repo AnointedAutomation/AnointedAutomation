@@ -205,6 +205,25 @@ namespace AnointedAutomation.ETL.Tests
             Assert.Equal("row-count-out-of-bounds", finding.ReasonCode);
         }
 
+        /// <summary>Proves post-load rules evaluate the written target rows rather than the source rows.</summary>
+        [Fact]
+        public async Task PostLoadGate_EvaluatesWrittenTargetRows()
+        {
+            List<SourceRecord> rows = new List<SourceRecord> { Order("O1", "C1", 10m, "USD", "2026-01-01T00:00:00Z", "A", 10m, 0m, 0m) };
+            QualityGateRule rule = Rule(new QualityGateRuleSpec { Name = "settled.currency.required", Phase = QualityGatePhase.PostLoad, Action = QualityGateAction.Block, Kind = QualityCheckKind.NotNull, Field = "settledCurrency", MaxViolations = 0 });
+            MigrationPlan plan = PostLoadTargetPlan();
+            FakeTarget target = new FakeTarget();
+            MigrationRunOptions options = new MigrationRunOptions(false, true, "fp-post-target", plan.ComputePlanHash());
+
+            RunSummary summary = await MigrationQualityExtensions.RunWithQualityGatesAsync(new MigrationEngine(new InMemoryCheckpointStore()), plan, new FakeSource(rows, "fp-post-target"), target, options, new QualityGateRule[] { rule }, CancellationToken.None);
+
+            Assert.Equal(1, target.Writes);
+            Assert.Equal(1, summary.Written);
+            Assert.NotNull(summary.QualityGateReport);
+            Assert.Equal(QualityGatePhase.PostLoad, summary.QualityGateReport.Phase);
+            Assert.Empty(summary.QualityGateReport.Findings);
+        }
+
         /// <summary>Proves pre-load gate evaluation streams one pass without buffering and adds no extra source read inside a run.</summary>
         [Fact]
         public async Task PreLoadGate_StreamsOnceAndUsesEngineIndexPass()
@@ -317,6 +336,24 @@ namespace AnointedAutomation.ETL.Tests
                 BatchSize = 100,
                 Mappings = new FieldMapping[] { FieldMapping.Create("id", "id").Required(), FieldMapping.Create("customerId", "customerId").Required(), FieldMapping.Create("amount", "amount").Required(), FieldMapping.Create("currency", "currency").Required() },
                 TargetSchema = new FieldSchema[] { new FieldSchema("id", FieldType.String, true, null), new FieldSchema("customerId", FieldType.String, true, null), new FieldSchema("amount", FieldType.Decimal, true, 2), new FieldSchema("currency", FieldType.String, true, null) }
+            });
+        }
+
+        private static MigrationPlan PostLoadTargetPlan()
+        {
+            return new MigrationPlan(new MigrationPlanSpec
+            {
+                PlanVersion = "1.0",
+                Name = "orders-settled",
+                SourceSchemaName = "src",
+                TargetSchemaName = "dst",
+                SourceKeyField = "id",
+                TargetKeyField = "id",
+                ApplyMode = ApplyMode.Upsert,
+                DuplicatePolicy = DuplicatePolicy.Error,
+                BatchSize = 100,
+                Mappings = new FieldMapping[] { FieldMapping.Create("id", "id").Required(), FieldMapping.Create("customerId", "customerId").Required(), FieldMapping.Create("amount", "amount").Required(), FieldMapping.Create("currency", "settledCurrency").Required() },
+                TargetSchema = new FieldSchema[] { new FieldSchema("id", FieldType.String, true, null), new FieldSchema("customerId", FieldType.String, true, null), new FieldSchema("amount", FieldType.Decimal, true, 2), new FieldSchema("settledCurrency", FieldType.String, true, null) }
             });
         }
 
