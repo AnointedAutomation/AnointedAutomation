@@ -1602,6 +1602,21 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 dotnet add package AnointedAutomation.Ownership
 ```
 
+### AnointedAutomation.NativeMemory 1.0.0
+
+Caller-supplied native memory regions for .NET: NativeRegion and RegionLease with shared read and exclusive write leases, bounds-checked byte access and argument validation. The region owns no memory; the caller supplies address, length and alignment.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Ownership
+- Namespaces: `AnointedAutomation.NativeMemory`
+- Key types: `NativeRegion`, `RegionLease`
+- Notes: NativeRegion.Create validates address, length, alignment and overflow. RegionLease.TryRead and TryWrite check the lease and bounds before touching memory; writing through a read lease returns WrongMode.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.NativeMemory (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.NativeMemory/README.md)
+- Target: net10.0.
+
+```bash
+dotnet add package AnointedAutomation.NativeMemory
+```
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.2
