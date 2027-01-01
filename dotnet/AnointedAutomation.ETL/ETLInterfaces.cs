@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -123,10 +124,19 @@ namespace AnointedAutomation.ETL
         /// <returns>Task.</returns>
         Task SaveAsync(MigrationCheckpoint checkpoint, CancellationToken cancellationToken);
 
-        /// <summary>Appends a checkpoint delta for a batch.</summary>
-        /// <param name="checkpoint">Checkpoint delta.</param>
-        /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>Task.</returns>
+        /// <summary>
+        /// Appends a checkpoint delta for a batch. The checkpoint carries the plan hash, source fingerprint, last
+        /// committed source id and the batch's committed row outcomes; implementations merge the rows into the
+        /// stored checkpoint without replacing earlier rows. The append is atomic per batch: a failure or
+        /// cancellation must leave the previously persisted checkpoint unchanged. When
+        /// <paramref name="cancellationToken"/> is canceled, the method must throw
+        /// <see cref="OperationCanceledException"/> and must not commit the delta.
+        /// </summary>
+        /// <param name="checkpoint">Checkpoint delta containing the committed rows and last committed source id for the batch.</param>
+        /// <param name="cancellationToken">Token that cancels the append.</param>
+        /// <returns>A task that completes when the delta is durably appended.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="checkpoint"/> is null.</exception>
+        /// <exception cref="OperationCanceledException">The operation was canceled before the delta was appended.</exception>
         Task AppendAsync(MigrationCheckpoint checkpoint, CancellationToken cancellationToken);
     }
 }
