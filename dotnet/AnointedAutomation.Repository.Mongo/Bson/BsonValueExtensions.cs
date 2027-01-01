@@ -2,11 +2,12 @@
 
 // Edited by Takeria Thompson
 //
-// Lenient, never-throwing BsonDocument / BsonValue readers. The shared accessors (Has, GetStringOr, GetIntOr,
+// Lenient, never-throwing BsonDocument / BsonValue readers. The public shared accessors (Has, GetStringOr, GetIntOr,
 // GetLongOr, GetDoubleOr, GetBoolOr, GetDateTimeOr, GetNullableDateTime, GetTrimmedStringOrNull,
 // GetNumberAsStringOrNull, GetDoubleCoercedOr, GetDoubleCoercedOrNull, GetBoolCoercedOrNull, AsStringOrNull,
 // AsInt64Or, AsBooleanOr, AsNullableUtcDateTime) live once in AnointedAutomation.Optimization.BsonMap (#798);
-// this class keeps only the Mongo-specific readers and calls the shared ones through the Optimization import.
+// the shared numeric/string helpers they and this class use live once in this assembly's internal BsonValueReaders.
+// This class keeps only the Mongo-specific readers and calls those shared helpers.
 // Deliberate fixes versus the legacy copies (documented per member):
 //   * BsonNull is never rendered as the text "BsonNull".
 //   * Narrowing (Int64 -> int, double -> long/int) is range-checked: overflow yields the fallback/null, never a wrapped value.
@@ -17,7 +18,6 @@
 
 using System;
 using System.Globalization;
-using AnointedAutomation.Optimization;
 using MongoDB.Bson;
 
 namespace AnointedAutomation.Repository.Mongo.Bson
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
                 return null;
             }
 
-            long? n = value.AsInt64TruncOrNull(includeDecimal128: false);
+            long? n = BsonValueReaders.AsInt64TruncOrNull(value, includeDecimal128: false);
             if (n.HasValue)
             {
                 return n;
@@ -52,7 +52,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// <summary>Long from Int64, Int32 or Double (truncated, range-checked); <paramref name="fallback"/> otherwise (strings too).</summary>
         public static long AsInt64TruncOr(this BsonValue? value, long fallback = 0)
         {
-            long? parsed = value.AsInt64TruncOrNull(includeDecimal128: false);
+            long? parsed = BsonValueReaders.AsInt64TruncOrNull(value, includeDecimal128: false);
             return parsed != null ? parsed.Value : fallback;
         }
 
@@ -110,7 +110,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// wrapped on overflow; fixed.)
         /// </summary>
         public static int? AsNullableInt32Trunc(this BsonValue? value) =>
-            value.AsInt32TruncOrNull(includeDecimal128: false);
+            BsonValueReaders.AsInt32TruncOrNull(value, includeDecimal128: false);
 
         /// <summary>
         /// A quantity: Int32; Int64 within int range; a Double within 0.0001 of an integer (rounded, range-checked); a string
@@ -212,7 +212,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
                     continue;
                 }
 
-                long? n = v.AsInt64TruncOrNull(includeDecimal128: true);
+                long? n = BsonValueReaders.AsInt64TruncOrNull(v, includeDecimal128: true);
                 if (n.HasValue)
                 {
                     return n.Value;
@@ -230,7 +230,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// <summary>Int64, Int32 or Double (truncated, range-checked) as long; strings/Decimal128/other give the fallback.</summary>
         public static long GetInt64TruncOr(this BsonDocument? doc, string name, long fallback = 0)
         {
-            long? value = doc.GetValueOrNull(name).AsInt64TruncOrNull(includeDecimal128: false);
+            long? value = BsonValueReaders.AsInt64TruncOrNull(doc.GetValueOrNull(name), includeDecimal128: false);
             return value != null ? value.Value : fallback;
         }
 
@@ -280,7 +280,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// <summary><c>GetStringOrNull</c> with "" collapsed to null. Whitespace kept, no trim.</summary>
         public static string? GetNonEmptyStringOrNull(this BsonDocument? doc, string name)
         {
-            string? s = doc.GetStringOrNull(name);
+            string? s = BsonValueReaders.GetStringOrNull(doc, name);
             return string.IsNullOrEmpty(s) ? null : s;
         }
 
@@ -352,7 +352,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
 
         /// <summary>The element when present and not BsonNull; otherwise null. Null doc gives null.</summary>
         public static BsonValue? GetValueOrNull(this BsonDocument? doc, string name) =>
-            doc.Has(name) ? doc[name] : null;
+            BsonValueReaders.Has(doc, name) ? doc[name] : null;
 
         /// <summary>The first of <paramref name="keys"/> present and not BsonNull; null when none.</summary>
         public static BsonValue? PickFirstNonNull(this BsonDocument? doc, params string[]? keys)

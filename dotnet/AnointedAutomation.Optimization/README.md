@@ -13,7 +13,7 @@ dotnet add package AnointedAutomation.Optimization
 ```
 
 - Target framework: `net10.0`
-- Dependencies: `MongoDB.Bson` (used only by the `BsonMap` accessors), `AnointedAutomation.Logging` (conversion and delete failures are logged as Warnings), `AnointedAutomation.Serialization` (the `JsonElement` accessors moved there in 1.1.0)
+- Dependencies: `MongoDB.Bson` (used only by the `BsonMap` accessors), `AnointedAutomation.Logging` (conversion and delete failures are logged as Warnings), `AnointedAutomation.Serialization` (the `JsonElement` accessors moved there in 1.1.0), `AnointedAutomation.Repository.Mongo` (shared BSON reader helpers, one implementation for both packages)
 
 Namespace: `AnointedAutomation.Optimization`.
 
