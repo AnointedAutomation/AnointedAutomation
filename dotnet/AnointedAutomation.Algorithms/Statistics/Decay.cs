@@ -81,22 +81,35 @@ namespace AnointedAutomation.Algorithms.Statistics
                     "The half-life must be greater than zero and finite, but it is " + halfLife + ".");
             }
 
-            for (int i = 0; i < ages.Length; i++)
-            {
-                if (double.IsNaN(ages[i]) || ages[i] < 0)
-                {
-                    throw new ArgumentOutOfRangeException(
-                        nameof(ages),
-                        "The age at index " + i + " must not be NaN or below zero, but it is " + ages[i] + ".");
-                }
+for (int i = 0; i < ages.Length; i++)
+    {
+        // Check for NaN in ages using InputGuard
+        InputGuard.NotNaN(ages[i], nameof(ages));
+        // Check for negative ages
+        if (ages[i] < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(ages),
+                "The age at index " + i + " must not be NaN or below zero, but it is " + ages[i] + ".");
+        }
+        // Check for infinite ages
+        if (double.IsInfinity(ages[i]))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(ages),
+                "The age at index " + i + " must be finite, but it is infinite.");
+        }
 
-                if (double.IsNaN(values[i]))
-                {
-                    throw new ArgumentOutOfRangeException(
-                        nameof(values),
-                        "The value at index " + i + " must not be NaN, but it is " + values[i] + ".");
-                }
-            }
+        // Check for NaN in values using InputGuard
+        InputGuard.NotNaN(values[i], nameof(values));
+        // Check for infinite values
+        if (double.IsInfinity(values[i]))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(values),
+                "The value at index " + i + " must be finite, but it is infinite.");
+        }
+    }
         }
     }
 }

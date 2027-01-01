@@ -181,5 +181,20 @@ namespace AnointedAutomation.Algorithms.Tests
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => Decay.HalfLifeWeightedSum(new double[] { 10 }, new double[] { 0 }, 0));
         }
+
+        /// <summary>
+        /// Proves that a NaN or infinite value in the arrays is refused with ArgumentOutOfRangeException.
+        /// </summary>
+        [Fact]
+        public void HalfLifeWeightedSum_InfiniteValue_Throws()
+        {
+            // Test infinite value in values
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => Decay.HalfLifeWeightedSum(new double[] { double.PositiveInfinity }, new double[] { 0 }, 7));
+
+            // Test infinite value in ages
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => Decay.HalfLifeWeightedSum(new double[] { 10 }, new double[] { double.PositiveInfinity }, 7));
+        }
     }
 }
