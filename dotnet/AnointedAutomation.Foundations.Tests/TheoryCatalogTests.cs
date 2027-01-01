@@ -37,6 +37,36 @@ namespace AnointedAutomation.Foundations.Tests
         }
 
         /// <summary>
+        /// Proves that the catalog finds theories by domain and by keyword.
+        /// </summary>
+        [Fact]
+        public void Catalog_FindByDomain_AndFindByKeyword()
+        {
+            IReadOnlyList<Theory> physics = TheoryCatalog.FindByDomain("physics");
+            Assert.NotEmpty(physics);
+            foreach (Theory theory in physics)
+            {
+                Assert.Equal("physics", theory.Domain);
+            }
+
+            IReadOnlyList<Theory> popper = TheoryCatalog.FindByKeyword("Popper");
+            Assert.Contains(popper, theory => string.Equals(theory.Id, "hypothetico-deductive", StringComparison.Ordinal));
+
+            IReadOnlyList<Theory> mill = TheoryCatalog.FindByKeyword("Mill");
+            Assert.Contains(mill, theory => string.Equals(theory.Id, "mills-method-difference", StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Proves that a missing domain or keyword is refused.
+        /// </summary>
+        [Fact]
+        public void Catalog_FindByDomain_WithoutDomain_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => TheoryCatalog.FindByDomain(" "));
+            Assert.Throws<ArgumentException>(() => TheoryCatalog.FindByKeyword(" "));
+        }
+
+        /// <summary>
         /// Proves that the required seed ids are present, so the ids are stable.
         /// </summary>
         [Fact]
@@ -120,36 +150,6 @@ namespace AnointedAutomation.Foundations.Tests
             Assert.NotNull(kepler);
             Assert.False(TheoryCatalog.TryFind("no-such-theory", out Theory? missing));
             Assert.Null(missing);
-        }
-
-        /// <summary>
-        /// Proves that the catalog finds theories by domain and by keyword.
-        /// </summary>
-        [Fact]
-        public void Catalog_FindByDomain_AndFindByKeyword()
-        {
-            List<Theory> physics = TheoryCatalog.FindByDomain("physics");
-            Assert.NotEmpty(physics);
-            foreach (Theory theory in physics)
-            {
-                Assert.Equal("physics", theory.Domain);
-            }
-
-            List<Theory> popper = TheoryCatalog.FindByKeyword("Popper");
-            Assert.Contains(popper, theory => theory.Id == "hypothetico-deductive");
-
-            List<Theory> mill = TheoryCatalog.FindByKeyword("Mill");
-            Assert.Contains(mill, theory => theory.Id == "mills-method-difference");
-        }
-
-        /// <summary>
-        /// Proves that a missing domain or keyword is refused.
-        /// </summary>
-        [Fact]
-        public void Catalog_FindByDomain_WithoutDomain_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => TheoryCatalog.FindByDomain(" "));
-            Assert.Throws<ArgumentException>(() => TheoryCatalog.FindByKeyword(" "));
         }
     }
 }

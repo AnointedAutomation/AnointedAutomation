@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Foundations
 {
@@ -115,15 +116,7 @@ namespace AnointedAutomation.Foundations
         /// <returns>The theory, or null when no theory has that id.</returns>
         private Theory? Find(string id)
         {
-            foreach (Theory theory in theories)
-            {
-                if (string.Equals(theory.Id, id, StringComparison.Ordinal))
-                {
-                    return theory;
-                }
-            }
-
-            return null;
+            return theories.FirstOrDefault(theory => string.Equals(theory.Id, id, StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -135,20 +128,9 @@ namespace AnointedAutomation.Foundations
         /// <returns>True when a linked theory's domain covers the domain.</returns>
         private static bool IsInDomain(string domain, List<Theory> linked)
         {
-            foreach (Theory theory in linked)
-            {
-                if (string.Equals(theory.Domain, domain, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-
-                if (domain.StartsWith(theory.Domain + ".", StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return linked.Any(theory =>
+                string.Equals(theory.Domain, domain, StringComparison.Ordinal)
+                || domain.StartsWith(theory.Domain + ".", StringComparison.Ordinal));
         }
     }
 }

@@ -14,6 +14,44 @@ namespace AnointedAutomation.Foundations.Tests
     public class GroundingLedgerTests
     {
         /// <summary>
+        /// Proves that an assumption is refused without an id or statement, without theory ids,
+        /// or with a white-space domain or theory id.
+        /// </summary>
+        [Fact]
+        public void Assumption_InvalidInput_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new Assumption(" ", "Statement.", new string[0]));
+            Assert.Throws<ArgumentException>(() => new Assumption("id", " ", new string[0]));
+            Assert.Throws<ArgumentNullException>(() => new Assumption("id", "Statement.", null!));
+            Assert.Throws<ArgumentException>(() => new Assumption(
+                "id",
+                "Statement.",
+                new string[] { " " }));
+            Assert.Throws<ArgumentException>(() => new Assumption(
+                "id",
+                "Statement.",
+                new string[0],
+                " "));
+        }
+
+        /// <summary>
+        /// Proves that a domain outside every linked theory is contradicted.
+        /// </summary>
+        [Fact]
+        public void Ground_DomainOutsideLinkedTheories_IsContradicted()
+        {
+            GroundingLedger ledger = new GroundingLedger();
+            Assumption assumption = new Assumption(
+                "economics-assumption",
+                "An assumption about price.",
+                new string[] { "keplers-laws-newtonian-gravity" },
+                "economics");
+            Grounding grounding = ledger.Ground(assumption);
+            Assert.Equal(GroundingVerdict.Contradicted, grounding.Verdict);
+            Assert.Contains(grounding.Derivation, step => step.Contains("outside every linked theory's domain"));
+        }
+
+        /// <summary>
         /// Proves that an assumption linked to a known theory and a covered domain is grounded.
         /// </summary>
         [Fact]
@@ -46,23 +84,6 @@ namespace AnointedAutomation.Foundations.Tests
         }
 
         /// <summary>
-        /// Proves that a domain outside every linked theory is contradicted.
-        /// </summary>
-        [Fact]
-        public void Ground_DomainOutsideLinkedTheories_IsContradicted()
-        {
-            GroundingLedger ledger = new GroundingLedger();
-            Assumption assumption = new Assumption(
-                "economics-assumption",
-                "An assumption about price.",
-                new string[] { "keplers-laws-newtonian-gravity" },
-                "economics");
-            Grounding grounding = ledger.Ground(assumption);
-            Assert.Equal(GroundingVerdict.Contradicted, grounding.Verdict);
-            Assert.Contains(grounding.Derivation, step => step.Contains("outside every linked theory's domain"));
-        }
-
-        /// <summary>
         /// Proves that an unknown theory id makes the assumption ungrounded.
         /// </summary>
         [Fact]
@@ -87,31 +108,11 @@ namespace AnointedAutomation.Foundations.Tests
             GroundingLedger ledger = new GroundingLedger();
             Assumption assumption = new Assumption(
                 "unlinked",
-                "An assumption with no link.");
+                "An assumption with no link.",
+                new string[0]);
             Grounding grounding = ledger.Ground(assumption);
             Assert.Equal(GroundingVerdict.Ungrounded, grounding.Verdict);
             Assert.Contains(grounding.Derivation, step => step.Contains("links to no theory"));
-        }
-
-        /// <summary>
-        /// Proves that an assumption is refused without an id or statement, without theory ids,
-        /// or with a white-space domain or theory id.
-        /// </summary>
-        [Fact]
-        public void Assumption_InvalidInput_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => new Assumption(" ", "Statement.", new string[0]));
-            Assert.Throws<ArgumentException>(() => new Assumption("id", " ", new string[0]));
-            Assert.Throws<ArgumentNullException>(() => new Assumption("id", "Statement.", null));
-            Assert.Throws<ArgumentException>(() => new Assumption(
-                "id",
-                "Statement.",
-                new string[] { " " }));
-            Assert.Throws<ArgumentException>(() => new Assumption(
-                "id",
-                "Statement.",
-                new string[0],
-                " "));
         }
     }
 }

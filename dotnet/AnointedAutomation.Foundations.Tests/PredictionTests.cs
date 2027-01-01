@@ -38,7 +38,7 @@ namespace AnointedAutomation.Foundations.Tests
                 "A sample prediction.",
                 "the widget is red",
                 "the widget is blue");
-            Assert.Throws<ArgumentNullException>(() => prediction.Check(null));
+            Assert.Throws<ArgumentNullException>(() => prediction.Check(null!));
         }
 
         /// <summary>

@@ -42,32 +42,6 @@ namespace AnointedAutomation.Foundations.Tests
         }
 
         /// <summary>
-        /// Proves that a theory without sources is refused.
-        /// </summary>
-        [Fact]
-        public void Theory_WithoutSources_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => new Theory(
-                "sample-theory",
-                "Sample theory",
-                "A sample statement.",
-                "sample",
-                new string[0],
-                "The theory stops when X.",
-                "An observation that violates the statement.",
-                Evidence.Proven));
-            Assert.Throws<ArgumentException>(() => new Theory(
-                "sample-theory",
-                "Sample theory",
-                "A sample statement.",
-                "sample",
-                null,
-                "The theory stops when X.",
-                "An observation that violates the statement.",
-                Evidence.Proven));
-        }
-
-        /// <summary>
         /// Proves that a theory without a boundary condition or a falsifier is refused.
         /// </summary>
         [Fact]
@@ -90,6 +64,32 @@ namespace AnointedAutomation.Foundations.Tests
                 new string[] { "https://example.com/source" },
                 "The boundary.",
                 " ",
+                Evidence.Proven));
+        }
+
+        /// <summary>
+        /// Proves that a theory without sources is refused.
+        /// </summary>
+        [Fact]
+        public void Theory_WithoutSources_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new Theory(
+                "sample-theory",
+                "Sample theory",
+                "A sample statement.",
+                "sample",
+                new string[0],
+                "The theory stops when X.",
+                "An observation that violates the statement.",
+                Evidence.Proven));
+            Assert.Throws<ArgumentException>(() => new Theory(
+                "sample-theory",
+                "Sample theory",
+                "A sample statement.",
+                "sample",
+                null!,
+                "The theory stops when X.",
+                "An observation that violates the statement.",
                 Evidence.Proven));
         }
 
