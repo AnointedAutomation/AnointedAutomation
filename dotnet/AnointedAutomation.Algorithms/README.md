@@ -191,7 +191,7 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 - `AnointedAutomation.Algorithms.Hashing.DifferenceHash.DifferenceHash64(grayscale9x8)` takes 8 rows of 9 grayscale bytes in row-major order and returns a 64-bit fingerprint. Bit `r*8+c` is set when `pixel[r,c]` is greater than `pixel[r,c+1]`, so near-identical images differ in few bits.
 - A null image throws `ArgumentNullException`, and a length other than 72 throws `ArgumentException`. The algorithm is listed in the catalog as `difference-hash-64` with `inProcessOnly` set, because its byte-array input and `ulong` result do not cross a command line.
 
-### 1.1.8: capacity fit count
+### 1.1.9: capacity fit count
 
 - `AnointedAutomation.Algorithms.Scheduling.CapacityMath.FitCount(freeCapacity, reserve, costPerJob, maxJobs)` counts how many equal jobs fit in free capacity after keeping a reserve, capped by a maximum.
 
