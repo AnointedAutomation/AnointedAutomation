@@ -28,8 +28,15 @@ namespace AnointedAutomation.Search.Index
         [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public required bool Positions { get; init; }
 
+        /// <summary>Throws when a scoring option is out of range.</summary>
+        /// <param name="field">The field name, used in the error.</param>
         internal void Validate(string field) => ValidateScoring(field, Boost, K1, B);
 
+        /// <summary>Checks that the boost and K1 are positive and that B is between 0 and 1.</summary>
+        /// <param name="field">The field name, used in the error.</param>
+        /// <param name="Boost">The score multiplier of the field.</param>
+        /// <param name="K1">The BM25 term frequency saturation.</param>
+        /// <param name="B">The BM25 length normalization weight.</param>
         private static void ValidateScoring(string field, decimal Boost, decimal K1, decimal B)
         {
             if (Boost <= 0m)

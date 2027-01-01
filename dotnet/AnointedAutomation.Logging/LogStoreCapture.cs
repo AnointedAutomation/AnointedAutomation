@@ -28,6 +28,8 @@ namespace AnointedAutomation.Logging
         private readonly LogStoreCapture? _parent;
         private volatile bool _disposed;
 
+        /// <summary>Creates a capture nested inside the one that is current.</summary>
+        /// <param name="parent">The outer capture, or null.</param>
         private LogStoreCapture(LogStoreCapture? parent)
         {
             _parent = parent;

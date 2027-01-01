@@ -142,26 +142,49 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Empty(donor.Emails);
             Assert.Null(donor.HouseholdId);
         }
+        /// <summary>Builds a test address.</summary>
+        /// <returns>The address.</returns>
         private static PostalAddress Address()
         {
             return new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
         }
 
+        /// <summary>Builds a test donor.</summary>
+        /// <returns>The donor.</returns>
         private static Donor Donor()
         {
             return new Donor("donor-1", "Example Donor", "Donor", Address(), new List<string>(), null);
         }
 
+        /// <summary>Builds a test gift on a given date.</summary>
+        /// <param name="date">The gift date.</param>
+        /// <param name="kind">The gift kind.</param>
+        /// <param name="amountMinor">The amount in minor units, or null.</param>
+        /// <param name="currency">The currency code.</param>
+        /// <param name="description">The non-cash description, or null.</param>
+        /// <param name="nonCashCategory">The non-cash category.</param>
+        /// <param name="benefits">The goods or services given in return.</param>
+        /// <returns>The gift.</returns>
         private static Gift Gift(DateOnly date, GiftKind kind, long? amountMinor, string currency, string? description, NonCashCategory nonCashCategory, IReadOnlyList<GiftBenefit> benefits)
         {
             return new Gift("gift-1", "donor-1", date, (kind, amountMinor, currency), (description, nonCashCategory), null, benefits);
         }
 
+        /// <summary>Builds a test gift on the default date.</summary>
+        /// <param name="kind">The gift kind.</param>
+        /// <param name="amountMinor">The amount in minor units, or null.</param>
+        /// <param name="currency">The currency code.</param>
+        /// <param name="description">The non-cash description, or null.</param>
+        /// <param name="nonCashCategory">The non-cash category.</param>
+        /// <param name="benefits">The goods or services given in return.</param>
+        /// <returns>The gift.</returns>
         private static Gift Gift(GiftKind kind, long? amountMinor, string currency, string? description, NonCashCategory nonCashCategory, IReadOnlyList<GiftBenefit> benefits)
         {
             return Gift(new DateOnly(2026, 12, 1), kind, amountMinor, currency, description, nonCashCategory, benefits);
         }
 
+        /// <summary>Builds a test organization.</summary>
+        /// <returns>The organization.</returns>
         private static Organization Organization()
         {
             return new Organization("Example Charity", "12-3456789", Address(), false, null, null);

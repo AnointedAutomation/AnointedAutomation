@@ -12,10 +12,12 @@ using Xunit;
 
 namespace AnointedAutomation.OpenData.Tests.Socrata
 {
+    /// <summary>Tests for the Socrata client and its query building.</summary>
     public sealed class SocrataClientTests
     {
         private static readonly Uri Domain = new Uri("https://data.example.gov");
 
+        /// <summary>Checks that a query without a watermark has no where clause and orders by the field then the row id.</summary>
         [Fact]
         public void BuildRelativeUrl_NoWatermark_OrdersByFieldThenId()
         {
@@ -24,6 +26,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.DoesNotContain("$where", url, StringComparison.Ordinal);
         }
 
+        /// <summary>Checks that a custom where clause is used alone when there is no watermark.</summary>
         [Fact]
         public void BuildRelativeUrl_OnlyWhere_UsesItAlone()
         {
@@ -31,12 +34,14 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.Contains("$where=state = 'TX'&", Decoded(query), StringComparison.Ordinal);
         }
 
+        /// <summary>Checks that a single quote in a watermark value is escaped.</summary>
         [Fact]
         public void BuildRelativeUrl_QuoteInValue_IsEscaped()
         {
             Assert.Contains("'O''Neil'", Decoded(Query("O'Neil", "r")), StringComparison.Ordinal);
         }
 
+        /// <summary>Checks that the watermark clause and the custom where clause are joined with AND.</summary>
         [Fact]
         public void BuildRelativeUrl_WithWatermarkAndWhere_JoinsWithAnd()
         {
@@ -44,6 +49,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.Contains("$where=((updated_at > 'v') OR (updated_at = 'v' AND :id > 'r')) AND (state = 'TX')&", Decoded(query), StringComparison.Ordinal);
         }
 
+        /// <summary>Checks that a watermark produces a clause that does not skip rows sharing the same value.</summary>
         [Fact]
         public void BuildRelativeUrl_WithWatermark_UsesTieSafeClause()
         {
@@ -51,12 +57,14 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.Contains("$where=(updated_at > '2026-01-01') OR (updated_at = '2026-01-01' AND :id > 'row-5')&", url, StringComparison.Ordinal);
         }
 
+        /// <summary>Checks that a blank application token is rejected.</summary>
         [Fact]
         public void Constructor_BlankToken_Throws()
         {
             Assert.Throws<ArgumentException>(() => new SocrataClient(new HttpClient(), " ", TimeSpan.FromSeconds(5)));
         }
 
+        /// <summary>Checks that a rate limit response without a retry header reports no retry delay.</summary>
         [Fact]
         public async Task GetPageAsync_429WithoutHeader_RetryAfterIsNull()
         {
@@ -64,6 +72,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.Null(exception.RetryAfterSeconds);
         }
 
+        /// <summary>Checks that a rate limit response reports the retry delay from its header.</summary>
         [Fact]
         public async Task GetPageAsync_429_ThrowsWithRetryAfter()
         {
@@ -73,6 +82,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.Equal(30, exception.RetryAfterSeconds);
         }
 
+        /// <summary>Checks that a server error throws with the status code and only a bounded excerpt of the body.</summary>
         [Fact]
         public async Task GetPageAsync_500_ThrowsSocrataException()
         {
@@ -81,6 +91,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.DoesNotContain(new string('x', 501), exception.Message, StringComparison.Ordinal);
         }
 
+        /// <summary>Checks that a cancelled token stops the request.</summary>
         [Fact]
         public async Task GetPageAsync_CancelledToken_Throws()
         {
@@ -89,6 +100,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Client(new StubHandler(HttpStatusCode.OK, "[]")).GetPageAsync(Query(null, null), source.Token));
         }
 
+        /// <summary>Checks that an empty result has no rows and no watermark.</summary>
         [Fact]
         public async Task GetPageAsync_EmptyArray_ReturnsNullWatermark()
         {
@@ -98,12 +110,14 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.Null(page.LastRowId);
         }
 
+        /// <summary>Checks that a response that is not a JSON array is rejected.</summary>
         [Fact]
         public async Task GetPageAsync_NotArray_ThrowsSocrataException()
         {
             await Assert.ThrowsAsync<SocrataException>(() => Client(new StubHandler(HttpStatusCode.OK, "{}")).GetPageAsync(Query(null, null), CancellationToken.None));
         }
 
+        /// <summary>Checks that the page reports the watermark and row id of its last row.</summary>
         [Fact]
         public async Task GetPageAsync_ReturnsLastWatermarkAndRowId()
         {
@@ -114,6 +128,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.Equal("row-2", page.LastRowId);
         }
 
+        /// <summary>Checks that the application token is sent in its header.</summary>
         [Fact]
         public async Task GetPageAsync_SendsAppTokenHeader()
         {
@@ -124,6 +139,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.Equal(new[] { "token" }, values);
         }
 
+        /// <summary>Checks that a request that outlasts the timeout throws a timeout exception.</summary>
         [Fact]
         public async Task GetPageAsync_Timeout_ThrowsTimeoutException()
         {
@@ -133,6 +149,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             await Assert.ThrowsAsync<TimeoutException>(() => client.GetPageAsync(Query(null, null), CancellationToken.None));
         }
 
+        /// <summary>Checks that a client created without a token sends no token header.</summary>
         [Fact]
         public async Task GetPageAsync_WithoutToken_SendsNoAppTokenHeader()
         {
@@ -143,6 +160,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.False(handler.LastRequest.Headers.Contains("X-App-Token"));
         }
 
+        /// <summary>Checks that the where filter is sent with the request.</summary>
         [Fact]
         public async Task GetWhereAsync_SendsFilter()
         {
@@ -152,60 +170,86 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.Contains("$where=license_no = '42'", Uri.UnescapeDataString(handler.LastRequest!.RequestUri!.PathAndQuery), StringComparison.Ordinal);
         }
 
+        /// <summary>Checks that a malformed dataset id is rejected.</summary>
         [Fact]
         public void Validate_BadDatasetId_Throws()
         {
             Assert.Throws<ArgumentException>(() => (Query(null, null) with { DatasetId = "abc" }).Validate());
         }
 
+        /// <summary>Checks that an unsafe watermark field name is rejected.</summary>
         [Fact]
         public void Validate_BadField_Throws()
         {
             Assert.Throws<ArgumentException>(() => (Query(null, null) with { WatermarkField = "x; drop" }).Validate());
         }
 
+        /// <summary>Checks that a watermark value without a row id is rejected.</summary>
         [Fact]
         public void Validate_HalfWatermark_Throws()
         {
             Assert.Throws<ArgumentException>(() => Query("v", null).Validate());
         }
 
+        /// <summary>Checks that a domain that is not https is rejected.</summary>
         [Fact]
         public void Validate_HttpDomain_Throws()
         {
             Assert.Throws<ArgumentException>(() => (Query(null, null) with { DomainBase = new Uri("http://data.example.gov") }).Validate());
         }
 
+        /// <summary>Checks that a page limit of zero is rejected.</summary>
         [Fact]
         public void Validate_LimitZero_Throws()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => (Query(null, null) with { Limit = 0 }).Validate());
         }
 
+        /// <summary>Creates a client that sends its requests to the given handler.</summary>
+        /// <param name="handler">The stub handler.</param>
+        /// <returns>The client.</returns>
         private static SocrataClient Client(StubHandler handler) => new SocrataClient(new HttpClient(handler), "token", TimeSpan.FromSeconds(5));
 
+        /// <summary>Builds the relative URL of a query and URL-decodes it.</summary>
+        /// <param name="query">The query.</param>
+        /// <returns>The decoded URL.</returns>
         private static string Decoded(SocrataQuery query) => Uri.UnescapeDataString(query.BuildRelativeUrl());
 
+        /// <summary>Creates a test query against the sample dataset.</summary>
+        /// <param name="value">The watermark value, or null.</param>
+        /// <param name="rowId">The watermark row id, or null.</param>
+        /// <returns>The query.</returns>
         private static SocrataQuery Query(string? value, string? rowId) =>
             new SocrataQuery(Domain, "abcd-1234", "updated_at", value, rowId, null, 100);
 
+        /// <summary>A message handler that returns a canned response and records the request.</summary>
         private sealed class StubHandler : HttpMessageHandler
         {
             private readonly HttpStatusCode _status;
             private readonly string _body;
 
+            /// <summary>Creates a handler with a fixed response.</summary>
+            /// <param name="status">The status code to return.</param>
+            /// <param name="body">The body to return.</param>
             public StubHandler(HttpStatusCode status, string body)
             {
                 _status = status;
                 _body = body;
             }
 
+            /// <summary>Gets or sets how long to wait before responding.</summary>
             public TimeSpan Delay { get; set; }
 
+            /// <summary>Gets the last request received.</summary>
             public HttpRequestMessage? LastRequest { get; private set; }
 
+            /// <summary>Gets or sets the retry delay to send in the response, if any.</summary>
             public int? RetryAfterSeconds { get; set; }
 
+            /// <summary>Records the request, waits for the delay and returns the canned response.</summary>
+            /// <param name="request">The request.</param>
+            /// <param name="cancellationToken">The cancellation token.</param>
+            /// <returns>The canned response.</returns>
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 LastRequest = request;

@@ -9,8 +9,10 @@ using Xunit;
 
 namespace AnointedAutomation.SolutionChecks.Tests;
 
+/// <summary>Tests the scanner against whole solutions written to disk.</summary>
 public sealed class ScannerTests
 {
+    /// <summary>Checks that duplicates are reported on every one of consecutive scans.</summary>
     [Fact]
     public void ConsecutiveScansReportDuplicates()
     {
@@ -41,6 +43,7 @@ public sealed class ScannerTests
         }
     }
 
+    /// <summary>Checks that methods with different bodies are not reported.</summary>
     [Fact]
     public void DistinctMethodBodiesAreNotDuplicates()
     {
@@ -76,6 +79,7 @@ public sealed class ScannerTests
         }
     }
 
+    /// <summary>Checks that duplicated code in generated files is skipped.</summary>
     [Fact]
     public void GeneratedFilesAreSkipped()
     {
@@ -134,6 +138,7 @@ EndGlobal");
         }
     }
 
+    /// <summary>Checks that copies with renamed locals and parameters are detected across projects.</summary>
     [Fact]
     public void RenamedLocalsAndParametersAreDetectedAcrossProjects()
     {
@@ -171,6 +176,9 @@ EndGlobal");
         }
     }
 
+    /// <summary>Writes a temporary solution with one project for each source.</summary>
+    /// <param name="projects">The project names and their source code.</param>
+    /// <returns>The root folder and the solution file path.</returns>
     private static (string Root, string Solution) CreateSolution(IEnumerable<(string Name, string Source)> projects)
     {
         string root = Path.Combine(Path.GetTempPath(), "AA solution ScannerTests " + Guid.NewGuid().ToString("N"));
@@ -211,6 +219,12 @@ EndGlobal");
         return (root, solution);
     }
 
+    /// <summary>Runs the scanner while capturing the console.</summary>
+    /// <param name="solution">The solution file path.</param>
+    /// <param name="configuration">The build configuration.</param>
+    /// <param name="stdout">Receives the standard output.</param>
+    /// <param name="stderr">Receives the error output.</param>
+    /// <returns>The exit code of the scanner.</returns>
     private static int RunAndCapture(string solution, string configuration, out string stdout, out string stderr)
     {
         StringWriter outWriter = new();
@@ -233,6 +247,9 @@ EndGlobal");
         }
     }
 
+    /// <summary>Writes a minimal project file that compiles one source item.</summary>
+    /// <param name="path">The project file path.</param>
+    /// <param name="compileItem">The source file to include.</param>
     private static void WriteCsproj(string path, string compileItem)
     {
         File.WriteAllText(path,

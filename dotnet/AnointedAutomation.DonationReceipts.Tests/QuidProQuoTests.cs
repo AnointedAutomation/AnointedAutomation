@@ -176,6 +176,9 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Equal(10000L, result.DeductibleMinor);
         }
 
+        /// <summary>Builds a single concert ticket benefit.</summary>
+        /// <param name="valueMinor">The ticket value in minor units.</param>
+        /// <returns>The benefits.</returns>
         private static List<GiftBenefit> Ticket(long valueMinor)
         {
             return new List<GiftBenefit> { new GiftBenefit("A concert ticket", valueMinor, false, false) };

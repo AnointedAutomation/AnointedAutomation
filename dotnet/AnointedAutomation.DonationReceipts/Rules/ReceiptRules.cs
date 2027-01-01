@@ -33,6 +33,9 @@ namespace AnointedAutomation.DonationReceipts.Rules
         }
 
         /// <summary>Chooses the rule path: property, quid pro quo, or the standard no-benefits receipt.</summary>
+        /// <param name="gift">The gift.</param>
+        /// <param name="reportableBenefits">The benefits that must be reported.</param>
+        /// <returns>The receipt path.</returns>
         private static ReceiptPath PathFor(Gift gift, List<GiftBenefit> reportableBenefits)
         {
             if (gift.Kind == GiftKind.NonCash)
@@ -50,6 +53,9 @@ namespace AnointedAutomation.DonationReceipts.Rules
         /// The benefits that count as goods or services: substantial, and at a religious organization not an
         /// intangible religious benefit, which IRS Publication 1771 does not treat as goods or services.
         /// </summary>
+        /// <param name="organization">The organization.</param>
+        /// <param name="gift">The gift.</param>
+        /// <returns>The benefits that must be reported.</returns>
         private static List<GiftBenefit> ReportableBenefits(Organization organization, Gift gift)
         {
             List<GiftBenefit> benefits = new List<GiftBenefit>();
@@ -72,6 +78,11 @@ namespace AnointedAutomation.DonationReceipts.Rules
         }
 
         /// <summary>Chooses and fills the one statement the acknowledgment carries.</summary>
+        /// <param name="organization">The organization.</param>
+        /// <param name="gift">The gift.</param>
+        /// <param name="reportableBenefits">The benefits that must be reported.</param>
+        /// <param name="texts">The statement wording.</param>
+        /// <returns>The statement for the acknowledgment.</returns>
         private static string StatementFor(Organization organization, Gift gift, List<GiftBenefit> reportableBenefits, StatementTexts texts)
         {
             // IRS Publication 1771, "Written acknowledgment": whenever the charity provided goods or services, the

@@ -71,6 +71,12 @@ namespace AnointedAutomation.Algorithms.Graphs
             return false;
         }
 
+        /// <summary>Builds the adjacency lists and indegrees, rejecting edges that point outside the nodes.</summary>
+        /// <param name="nodeCount">The number of nodes.</param>
+        /// <param name="edgeFrom">The start node of each edge.</param>
+        /// <param name="edgeTo">The end node of each edge.</param>
+        /// <param name="indegree">Receives the number of incoming edges per node.</param>
+        /// <returns>The outgoing targets per node in declaration order.</returns>
         private static List<int>[] BuildGraph(int nodeCount, int[] edgeFrom, int[] edgeTo, out int[] indegree)
         {
             List<int>[] outgoing = new List<int>[nodeCount];
@@ -155,6 +161,10 @@ namespace AnointedAutomation.Algorithms.Graphs
                 "No cycle was found among the remaining nodes, but " + nodeCount + " nodes were offered.");
         }
 
+        /// <summary>Finds the first edge target that the Kahn pass did not remove.</summary>
+        /// <param name="targets">The outgoing targets of one node.</param>
+        /// <param name="indegree">The remaining indegree per node.</param>
+        /// <returns>The target node, or -1 when none remains.</returns>
         private static int FirstRemainingTarget(List<int> targets, int[] indegree)
         {
             foreach (int target in targets)
@@ -168,6 +178,9 @@ namespace AnointedAutomation.Algorithms.Graphs
             return -1;
         }
 
+        /// <summary>Records that a walked path leads to no cycle, so it is not walked again.</summary>
+        /// <param name="path">The nodes walked.</param>
+        /// <param name="deadEnd">The flags to set.</param>
         private static void MarkDeadEnds(List<int> path, bool[] deadEnd)
         {
             foreach (int node in path)
@@ -176,6 +189,10 @@ namespace AnointedAutomation.Algorithms.Graphs
             }
         }
 
+        /// <summary>Rejects a negative node count, missing edge arrays or arrays of different lengths.</summary>
+        /// <param name="nodeCount">The number of nodes.</param>
+        /// <param name="edgeFrom">The start node of each edge.</param>
+        /// <param name="edgeTo">The end node of each edge.</param>
         private static void ValidateInput(int nodeCount, int[] edgeFrom, int[] edgeTo)
         {
             if (nodeCount < 0)

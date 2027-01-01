@@ -48,6 +48,10 @@ namespace AnointedAutomation.DonationReceipts
             return BuildResult(ordered, groups, emailJoins, findings);
         }
 
+        /// <summary>Turns the do-not-merge id pairs into index pairs.</summary>
+        /// <param name="pairs">The donor id pairs.</param>
+        /// <param name="indexById">The index of each donor id.</param>
+        /// <returns>The blocked index pairs.</returns>
         private static List<(int Left, int Right)> BuildBlockedPairs(IReadOnlyList<(string, string)> pairs, Dictionary<string, int> indexById)
         {
             List<(int Left, int Right)> blocked = new List<(int Left, int Right)>();
@@ -67,6 +71,12 @@ namespace AnointedAutomation.DonationReceipts
             return blocked;
         }
 
+        /// <summary>Builds the households and findings from the joined groups.</summary>
+        /// <param name="ordered">The donors in id order.</param>
+        /// <param name="groups">The joined groups.</param>
+        /// <param name="emailJoins">The joins made through shared emails.</param>
+        /// <param name="findings">The findings collected so far.</param>
+        /// <returns>The result.</returns>
         private static HouseholdResult BuildResult(IReadOnlyList<Donor> ordered, HouseholdGroups groups,
             List<EmailJoin> emailJoins, List<ReceiptFinding> findings)
         {
@@ -109,11 +119,19 @@ namespace AnointedAutomation.DonationReceipts
             return new HouseholdResult(households, findings);
         }
 
+        /// <summary>Orders donors by id.</summary>
+        /// <param name="left">The first item.</param>
+        /// <param name="right">The second item.</param>
+        /// <returns>Negative, zero or positive as the first sorts before, with or after the second.</returns>
         private static int CompareDonors(Donor left, Donor right)
         {
             return string.CompareOrdinal(left.Id, right.Id);
         }
 
+        /// <summary>Orders findings by code and then by their details.</summary>
+        /// <param name="left">The first item.</param>
+        /// <param name="right">The second item.</param>
+        /// <returns>Negative, zero or positive as the first sorts before, with or after the second.</returns>
         private static int CompareFindings(ReceiptFinding left, ReceiptFinding right)
         {
             int byCode = string.CompareOrdinal(left.Code, right.Code);
@@ -133,11 +151,19 @@ namespace AnointedAutomation.DonationReceipts
             return string.CompareOrdinal(left.Message, right.Message);
         }
 
+        /// <summary>Orders households by their primary donor id.</summary>
+        /// <param name="left">The first item.</param>
+        /// <param name="right">The second item.</param>
+        /// <returns>Negative, zero or positive as the first sorts before, with or after the second.</returns>
         private static int CompareHouseholds(Household left, Household right)
         {
             return string.CompareOrdinal(left.Primary.Id, right.Primary.Id);
         }
 
+        /// <summary>Assigns a household id to each group.</summary>
+        /// <param name="ordered">The donors in id order.</param>
+        /// <param name="finalRoot">The group root of each donor.</param>
+        /// <returns>The household id of each root.</returns>
         private static Dictionary<int, string> HouseholdIds(IReadOnlyList<Donor> ordered, int[] finalRoot)
         {
             Dictionary<int, string> idByRoot = new Dictionary<int, string>();
@@ -156,6 +182,9 @@ namespace AnointedAutomation.DonationReceipts
             return idByRoot;
         }
 
+        /// <summary>Indexes donors by id.</summary>
+        /// <param name="ordered">The donors in id order.</param>
+        /// <returns>The index of each donor id.</returns>
         private static Dictionary<string, int> IndexDonors(IReadOnlyList<Donor> ordered)
         {
             Dictionary<string, int> indexById = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -169,6 +198,9 @@ namespace AnointedAutomation.DonationReceipts
             return indexById;
         }
 
+        /// <summary>Joins donors who share a family name and a normalized address.</summary>
+        /// <param name="ordered">The donors in id order.</param>
+        /// <param name="groups">The household groups to join.</param>
         private static void JoinByAddress(IReadOnlyList<Donor> ordered, HouseholdGroups groups)
         {
             Dictionary<string, int> firstByAddress = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -192,6 +224,11 @@ namespace AnointedAutomation.DonationReceipts
             }
         }
 
+        /// <summary>Joins donors who share a normalized email address.</summary>
+        /// <param name="ordered">The donors in id order.</param>
+        /// <param name="groups">The household groups to join.</param>
+        /// <param name="options">The grouping options.</param>
+        /// <param name="emailJoins">Receives the joins made.</param>
         private static void JoinByEmail(IReadOnlyList<Donor> ordered, HouseholdGroups groups, HouseholdOptions options, List<EmailJoin> emailJoins)
         {
             Dictionary<string, int> firstByEmail = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -221,6 +258,9 @@ namespace AnointedAutomation.DonationReceipts
             }
         }
 
+        /// <summary>Joins donors who carry the same household id.</summary>
+        /// <param name="ordered">The donors in id order.</param>
+        /// <param name="groups">The household groups to join.</param>
         private static void JoinByHouseholdId(IReadOnlyList<Donor> ordered, HouseholdGroups groups)
         {
             Dictionary<string, int> firstByHouseholdId = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -243,6 +283,11 @@ namespace AnointedAutomation.DonationReceipts
             }
         }
 
+        /// <summary>Lists the members of each group with the reason they joined.</summary>
+        /// <param name="ordered">The donors in id order.</param>
+        /// <param name="finalRoot">The group root of each donor.</param>
+        /// <param name="groups">The joined groups.</param>
+        /// <returns>The members of each root.</returns>
         private static Dictionary<int, List<HouseholdMember>> Members(IReadOnlyList<Donor> ordered, int[] finalRoot, HouseholdGroups groups)
         {
             Dictionary<int, List<HouseholdMember>> membersByRoot = new Dictionary<int, List<HouseholdMember>>();
@@ -262,6 +307,9 @@ namespace AnointedAutomation.DonationReceipts
             return membersByRoot;
         }
 
+        /// <summary>Builds a comparable key from a postal address.</summary>
+        /// <param name="address">The address.</param>
+        /// <returns>The key, or null when the address is too incomplete to compare.</returns>
         private static string? NormalizeAddress(PostalAddress address)
         {
             string line1 = NormalizeAddressPart(address.Line1);
@@ -279,6 +327,9 @@ namespace AnointedAutomation.DonationReceipts
             return string.Join("|", line1, line2, city, region, postalCode, countryCode);
         }
 
+        /// <summary>Normalizes one address field for comparison.</summary>
+        /// <param name="value">The field value.</param>
+        /// <returns>The normalized text, empty when blank.</returns>
         private static string NormalizeAddressPart(string? value)
         {
             if (string.IsNullOrWhiteSpace(value))
@@ -289,6 +340,10 @@ namespace AnointedAutomation.DonationReceipts
             return string.Join(" ", value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
         }
 
+        /// <summary>Normalizes an email address for comparison.</summary>
+        /// <param name="email">The email address.</param>
+        /// <param name="stripPlusTag">Whether to remove a plus tag.</param>
+        /// <returns>The normalized address.</returns>
         private static string NormalizeEmail(string email, bool stripPlusTag)
         {
             string normalized = email.Trim().ToLowerInvariant();
@@ -312,11 +367,17 @@ namespace AnointedAutomation.DonationReceipts
             return normalized.Substring(0, plus) + normalized.Substring(at);
         }
 
+        /// <summary>Normalizes a family name for comparison.</summary>
+        /// <param name="familyName">The family name.</param>
+        /// <returns>The normalized name.</returns>
         private static string NormalizeFamilyName(string familyName)
         {
             return familyName.Trim().ToUpperInvariant();
         }
 
+        /// <summary>Copies the donors into a list sorted by id.</summary>
+        /// <param name="donors">The donors.</param>
+        /// <returns>The sorted donors.</returns>
         private static List<Donor> OrderDonors(IEnumerable<Donor> donors)
         {
             List<Donor> ordered = new List<Donor>();
@@ -334,8 +395,13 @@ namespace AnointedAutomation.DonationReceipts
             return ordered;
         }
 
+        /// <summary>A merge of two donors made because they share an email.</summary>
         private readonly struct EmailJoin
         {
+            /// <summary>Records an email join.</summary>
+            /// <param name="first">The index of the first donor.</param>
+            /// <param name="joining">The index of the donor that joined.</param>
+            /// <param name="email">The shared address.</param>
             internal EmailJoin(int first, int joining, string email)
             {
                 First = first;
@@ -343,12 +409,16 @@ namespace AnointedAutomation.DonationReceipts
                 Email = email;
             }
 
+            /// <summary>Gets the shared email address.</summary>
             internal string Email { get; }
 
+            /// <summary>Gets the index of the first donor.</summary>
             internal int First { get; }
 
+            /// <summary>Gets the index of the donor that joined.</summary>
             internal int Joining { get; }        }
 
+        /// <summary>Union-find grouping of donors that respects the do-not-merge pairs.</summary>
         private sealed class HouseholdGroups
         {
             private readonly List<(int Left, int Right)> _blockedPairs;
@@ -357,6 +427,10 @@ namespace AnointedAutomation.DonationReceipts
             private readonly IReadOnlyList<Donor> _ordered;
             private readonly int[] _parent;
 
+            /// <summary>Creates one group for each donor.</summary>
+            /// <param name="ordered">The donors in id order.</param>
+            /// <param name="blockedPairs">Index pairs that must stay apart.</param>
+            /// <param name="findings">Receives findings about refused joins.</param>
             internal HouseholdGroups(IReadOnlyList<Donor> ordered, List<(int Left, int Right)> blockedPairs, List<ReceiptFinding> findings)
             {
                 _ordered = ordered;
@@ -370,8 +444,12 @@ namespace AnointedAutomation.DonationReceipts
                 }
             }
 
+            /// <summary>Gets the reason each donor joined its household.</summary>
             internal HouseholdJoinReason[] Reasons { get; }
 
+            /// <summary>Finds the root of the group holding a donor.</summary>
+            /// <param name="index">The donor index.</param>
+            /// <returns>The root index.</returns>
             internal int Find(int index)
             {
                 int root = index;
@@ -390,6 +468,11 @@ namespace AnointedAutomation.DonationReceipts
                 return root;
             }
 
+            /// <summary>Joins the groups of two donors unless a do-not-merge pair forbids it.</summary>
+            /// <param name="first">The first donor index.</param>
+            /// <param name="joining">The donor index joining it.</param>
+            /// <param name="reason">Why they are joined.</param>
+            /// <returns>True when the groups are joined by this call.</returns>
             internal bool Join(int first, int joining, HouseholdJoinReason reason)
             {
                 int firstRoot = Find(first);
@@ -428,6 +511,11 @@ namespace AnointedAutomation.DonationReceipts
                 return true;
             }
 
+            /// <summary>Checks whether joining two groups would unite a do-not-merge pair.</summary>
+            /// <param name="leftRoot">The root of the first group.</param>
+            /// <param name="rightRoot">The root of the second group.</param>
+            /// <param name="pair">Receives the blocking pair.</param>
+            /// <returns>True when the join is blocked.</returns>
             private bool IsBlocked(int leftRoot, int rightRoot, out (int Left, int Right) pair)
             {
                 for (int i = 0; i < _blockedPairs.Count; i++)

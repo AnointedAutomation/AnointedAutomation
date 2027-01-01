@@ -52,6 +52,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         /// <param name="items">The items to shuffle.</param>
         /// <param name="random">The seeded shuffle source.</param>
         /// <returns>A new list with the same items.</returns>
+        /// <typeparam name="TItem">The list element type.</typeparam>
         protected static IReadOnlyList<TItem> Shuffle<TItem>(IReadOnlyList<TItem> items, Random random)
         {
             List<TItem> copy = new List<TItem>(items);
@@ -169,6 +170,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 (_clock, _prefix, _start, _donorFilingDeadline));
         }
 
+        /// <summary>Builds the receipt described by the fixture.</summary>
+        /// <returns>The receipt.</returns>
         private Receipt Build()
         {
             ReceiptOptions options = new ReceiptOptions(
@@ -285,6 +288,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
     {
         private static readonly string[] Outputs = { FixtureLoader.StatementsJsonOutput };
 
+        /// <summary>Creates the generated fixture of two thousand gifts.</summary>
+        /// <param name="caseName">The fixture case name.</param>
         internal TwoThousandGiftFixture(string caseName)
             : base(
                 caseName,
@@ -307,6 +312,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return Outputs;
         }
 
+        /// <summary>Builds the donors of the generated fixture.</summary>
+        /// <returns>The donors.</returns>
         private static IReadOnlyList<Donor> BuildDonors()
         {
             PostalAddress address = new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
@@ -316,6 +323,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
             };
         }
 
+        /// <summary>Builds two thousand generated gifts.</summary>
+        /// <returns>The gifts.</returns>
         private static IReadOnlyList<Gift> BuildGifts()
         {
             DateOnly firstDay = new DateOnly(2026, 1, 1);
@@ -335,6 +344,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return gifts;
         }
 
+        /// <summary>Builds the organization of the generated fixture.</summary>
+        /// <returns>The organization.</returns>
         private static Organization BuildOrganization()
         {
             PostalAddress address = new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");

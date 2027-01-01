@@ -12,8 +12,10 @@ using Xunit;
 
 namespace AnointedAutomation.Repository.Relational.Tests;
 
+/// <summary>Tests for parameter binding and row streaming on database commands.</summary>
 public sealed class RelationalCommandTests
 {
+    /// <summary>Checks that bound values are sent as parameters and never placed in the command text.</summary>
     [Fact]
     public void BindKeepsValuesOutOfText()
     {
@@ -42,6 +44,7 @@ public sealed class RelationalCommandTests
         Assert.Same(DBNull.Value, amount.Value);
     }
 
+    /// <summary>Checks that invalid parameter settings are rejected before any parameter is created.</summary>
     [Fact]
     public void BindRejectsInvalidMetadataBeforeCreatingInputs()
     {
@@ -51,6 +54,9 @@ public sealed class RelationalCommandTests
         Assert.Throws<ArgumentOutOfRangeException>(() => command.AddInput("@n", DbType.Decimal, 1M, precision: 2, scale: 3));
     }
 
+    /// <summary>Checks that a non-positive row limit or timeout is rejected before the command runs.</summary>
+    /// <param name="limit">The row limit.</param>
+    /// <param name="timeout">The timeout in seconds.</param>
     [Theory]
     [InlineData(0, 10)]
     [InlineData(10, 0)]
@@ -61,6 +67,7 @@ public sealed class RelationalCommandTests
         Assert.Throws<ArgumentOutOfRangeException>(() => command.StreamAsync(limit, timeout, row => row.FieldCount));
     }
 
+    /// <summary>Checks that an already cancelled token stops the stream before the command runs.</summary>
     [Fact]
     public async Task StreamCancelsBeforeOpening()
     {
@@ -70,6 +77,7 @@ public sealed class RelationalCommandTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => rows.MoveNextAsync().AsTask());
     }
 
+    /// <summary>Checks that cancelling between rows ends the stream.</summary>
     [Fact]
     public async Task StreamCancelsBetweenRows()
     {
@@ -84,6 +92,9 @@ public sealed class RelationalCommandTests
         reader.Verify(r => r.DisposeAsync(), Times.Once);
     }
 
+    /// <summary>Checks that the reader is disposed when the row limit is reached or the caller stops early.</summary>
+    /// <param name="limit">The row limit.</param>
+    /// <param name="requested">How many rows the caller reads.</param>
     [Theory]
     [InlineData(2, 2)]
     [InlineData(5, 1)]
@@ -107,6 +118,7 @@ public sealed class RelationalCommandTests
         reader.Verify(r => r.DisposeAsync(), Times.Once);
     }
 
+    /// <summary>Checks that the reader is disposed when the row mapper throws.</summary>
     [Fact]
     public async Task StreamDisposesOnMapperFailure()
     {
@@ -118,6 +130,7 @@ public sealed class RelationalCommandTests
         reader.Verify(r => r.DisposeAsync(), Times.Once);
     }
 
+    /// <summary>Checks that the stream ends when the result has no more rows.</summary>
     [Fact]
     public async Task StreamStopsAtEndOfResult()
     {
@@ -130,6 +143,10 @@ public sealed class RelationalCommandTests
         reader.Verify(r => r.DisposeAsync(), Times.Once);
     }
 
+    /// <summary>Creates a mock command whose reader keeps returning rows.</summary>
+    /// <param name="reader">The reader mock to set up.</param>
+    /// <param name="token">The token the command expects.</param>
+    /// <returns>The command.</returns>
     private static DbCommand CreateCommand(Mock<DbDataReader> reader, CancellationToken token)
     {
         Mock<DbCommand> command = new Mock<DbCommand>().SetupAllProperties();

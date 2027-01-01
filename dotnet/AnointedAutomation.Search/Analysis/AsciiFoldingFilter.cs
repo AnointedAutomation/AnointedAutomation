@@ -1263,6 +1263,7 @@ namespace AnointedAutomation.Search.Analysis
         };
         private readonly bool _preserveOriginal;
 
+        /// <summary>Creates a filter that replaces non-ASCII characters in each token with their ASCII equivalents.</summary>
         /// <param name="preserveOriginal">Also emit the unfolded term at the same position (after the folded one).</param>
         public AsciiFoldingFilter(bool preserveOriginal)
         {
@@ -1295,6 +1296,8 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>The ASCII folded form of <paramref name="text"/> (Lucene foldToASCII).</summary>
+        /// <param name="text">The text to fold to ASCII.</param>
+        /// <returns>The folded text, with characters that have an ASCII equivalent replaced by it.</returns>
         public static string Fold(string text)
         {
             if (text == null)

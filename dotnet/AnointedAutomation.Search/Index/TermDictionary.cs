@@ -49,6 +49,9 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>The half open index range [lo, hi) of terms starting with <paramref name="prefix"/>.</summary>
+        /// <param name="prefix">The prefix the terms must start with.</param>
+        /// <param name="lo">Receives the index of the first matching term.</param>
+        /// <param name="hi">Receives the index after the last matching term.</param>
         public void PrefixRange(string prefix, out int lo, out int hi)
         {
             if (prefix == null)
@@ -64,6 +67,8 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>Index of the first term &gt;= <paramref name="term"/> (Lucene seekCeil).</summary>
+        /// <param name="term">The term to seek.</param>
+        /// <returns>The index of that term, or the number of terms when all are smaller.</returns>
         public int SeekCeil(string term)
         {
             int lo = 0;

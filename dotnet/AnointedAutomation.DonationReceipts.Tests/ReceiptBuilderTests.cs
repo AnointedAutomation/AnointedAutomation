@@ -418,16 +418,24 @@ namespace AnointedAutomation.DonationReceipts.Tests
 
             Assert.Equal("Gift gift-1 belongs to donor donor-1, not donor-2.", error.Message);
         }
+        /// <summary>Builds a test address.</summary>
+        /// <returns>The address.</returns>
         private static PostalAddress Address()
         {
             return new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
         }
 
+        /// <summary>Builds a test donor.</summary>
+        /// <returns>The donor.</returns>
         private static Donor Donor()
         {
             return new Donor("donor-1", "Example Donor", "Donor", Address(), new List<string>(), null);
         }
 
+        /// <summary>Builds receipt options.</summary>
+        /// <param name="issuedOn">The issue date.</param>
+        /// <param name="donorFilingDeadline">The donor filing deadline, or null.</param>
+        /// <returns>The options.</returns>
         private static ReceiptOptions Options(DateOnly issuedOn, DateOnly? donorFilingDeadline)
         {
             return new ReceiptOptions(
@@ -437,6 +445,9 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 donorFilingDeadline);
         }
 
+        /// <summary>Builds a test organization.</summary>
+        /// <param name="isReligiousOrg">Whether it is a religious organization.</param>
+        /// <returns>The organization.</returns>
         private static Organization Organization(bool isReligiousOrg)
         {
             return new Organization("Example Charity", "12-3456789", Address(), isReligiousOrg, null, null);

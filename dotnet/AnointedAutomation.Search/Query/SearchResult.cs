@@ -9,6 +9,7 @@ using System.Collections.Generic;
 namespace AnointedAutomation.Search.Query
 {
     /// <summary>One ranked document (Lucene ScoreDoc).</summary>
+    /// <typeparam name="TDocument">The type of the indexed documents.</typeparam>
     public sealed class SearchHit<TDocument>
     {
         /// <summary>The document's position in the indexed list.</summary>
@@ -25,6 +26,7 @@ namespace AnointedAutomation.Search.Query
     }
 
     /// <summary>A page of ranked documents (Lucene TopDocs).</summary>
+    /// <typeparam name="TDocument">The type of the indexed documents.</typeparam>
     public sealed class SearchResult<TDocument>
     {
         /// <summary>The matching hits, best first.</summary>

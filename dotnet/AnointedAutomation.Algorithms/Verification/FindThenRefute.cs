@@ -138,6 +138,8 @@ namespace AnointedAutomation.Algorithms.Verification
             return rejected;
         }
 
+        /// <summary>Reads each task's exception so a failed refutation is not reported as unobserved.</summary>
+        /// <param name="running">The finished refutations.</param>
         private static void ObserveAll(List<Task> running)
         {
             for (int i = 0; i < running.Count; i++)
@@ -147,6 +149,11 @@ namespace AnointedAutomation.Algorithms.Verification
             }
         }
 
+        /// <summary>Splits the verdicts into survivors, refuted, weakened and untestable, keeping input order.</summary>
+        /// <typeparam name="TFinding">The finding type.</typeparam>
+        /// <param name="results">One verdict per finding.</param>
+        /// <returns>The grouped result.</returns>
+        /// <exception cref="InvalidOperationException">A finding has no verdict.</exception>
         private static FindThenRefuteResult<TFinding> Partition<TFinding>(VerifiedFinding<TFinding>?[] results)
             where TFinding : Finding
         {
@@ -183,6 +190,11 @@ namespace AnointedAutomation.Algorithms.Verification
                 survivors.AsReadOnly(), refuted.AsReadOnly(), weakened.AsReadOnly(), untestable.AsReadOnly());
         }
 
+        /// <summary>Refutes the statistical findings whose null hypothesis is not rejected, so they never reach the refuter.</summary>
+        /// <typeparam name="TFinding">The finding type.</typeparam>
+        /// <param name="findings">The candidate findings.</param>
+        /// <param name="results">Receives the refuted verdicts at their input positions.</param>
+        /// <exception cref="ArgumentException">The statistical findings do not share one alpha.</exception>
         private static void ScreenStatistical<TFinding>(IReadOnlyList<TFinding> findings, VerifiedFinding<TFinding>?[] results)
             where TFinding : Finding
         {
@@ -228,6 +240,13 @@ namespace AnointedAutomation.Algorithms.Verification
             }
         }
 
+        /// <summary>Rejects null arguments, null findings and out of range limits before the run starts.</summary>
+        /// <typeparam name="TFinding">The finding type.</typeparam>
+        /// <param name="findings">The candidate findings.</param>
+        /// <param name="refuter">The refuter.</param>
+        /// <param name="maxConcurrency">The concurrency limit.</param>
+        /// <param name="maxAuxiliaryRescues">The rescue limit.</param>
+        /// <param name="onRefuterError">The error callback.</param>
         private static void Validate<TFinding>(
             IReadOnlyList<TFinding> findings,
             IRefuter<TFinding> refuter,
@@ -287,6 +306,13 @@ namespace AnointedAutomation.Algorithms.Verification
             private readonly IRefuter<TFinding> refuter;
             private readonly VerifiedFinding<TFinding>?[] results;
 
+            /// <summary>Creates the shared state and its concurrency slots.</summary>
+            /// <param name="refuter">The independent refuter.</param>
+            /// <param name="maxConcurrency">The most refutations running at once.</param>
+            /// <param name="maxAuxiliaryRescues">The most auxiliary-only rescues per finding.</param>
+            /// <param name="onRefuterError">Called when the refuter throws.</param>
+            /// <param name="results">The verdict array to write.</param>
+            /// <param name="linked">The cancellation source of the run.</param>
             internal RefutationRun(
                 IRefuter<TFinding> refuter,
                 int maxConcurrency,
@@ -315,7 +341,6 @@ namespace AnointedAutomation.Algorithms.Verification
             /// </summary>
             /// <param name="finding">The finding.</param>
             /// <param name="index">Its input index.</param>
-            /// <returns>A task that completes when the verdict is recorded.</returns>
             internal async Task RefuteOneAsync(TFinding finding, int index)
             {
                 try
@@ -341,6 +366,11 @@ namespace AnointedAutomation.Algorithms.Verification
                 }
             }
 
+            /// <summary>Turns a refuter's answer into a verdict; a missing result, argument or verdict is untestable.</summary>
+            /// <param name="finding">The finding.</param>
+            /// <param name="answer">The refuter's answer, or null.</param>
+            /// <param name="maxAuxiliaryRescues">The rescue limit.</param>
+            /// <returns>The finding with its verdict.</returns>
             private static VerifiedFinding<TFinding> Judge(TFinding finding, RefutationResult? answer, int maxAuxiliaryRescues)
             {
                 if (answer == null)
@@ -367,6 +397,13 @@ namespace AnointedAutomation.Algorithms.Verification
                 }
             }
 
+            /// <summary>
+            /// Accepts a weakened verdict only when it names a listed auxiliary, and refutes a finding rescued that way too often.
+            /// </summary>
+            /// <param name="finding">The finding.</param>
+            /// <param name="answer">The weakened answer.</param>
+            /// <param name="maxAuxiliaryRescues">The rescue limit.</param>
+            /// <returns>The finding with its verdict.</returns>
             private static VerifiedFinding<TFinding> JudgeWeakened(TFinding finding, RefutationResult answer, int maxAuxiliaryRescues)
             {
                 bool listed = false;

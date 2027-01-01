@@ -14,6 +14,10 @@ namespace AnointedAutomation.DataMapper
         private readonly string? _reason;
         private readonly JsonNode? _value;
 
+        /// <summary>Creates a conversion outcome; used by the factory members.</summary>
+        /// <param name="success">Whether the conversion worked.</param>
+        /// <param name="value">The converted value, or null when there is none.</param>
+        /// <param name="reason">Why the conversion failed, or null on success.</param>
         private ConversionResult(bool success, JsonNode? value, string? reason)
         {
             _success = success;

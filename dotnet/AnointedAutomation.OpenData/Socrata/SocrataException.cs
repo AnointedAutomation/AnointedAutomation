@@ -23,6 +23,9 @@ namespace AnointedAutomation.OpenData.Socrata
         /// <summary>The HTTP status code.</summary>
         public int StatusCode { get; }
 
+        /// <summary>Shortens a response body so it can be put in an exception message.</summary>
+        /// <param name="body">The response body.</param>
+        /// <returns>The body, cut to the maximum excerpt length.</returns>
         private static string Excerpt(string body)
         {
             ArgumentNullException.ThrowIfNull(body);

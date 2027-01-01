@@ -18,6 +18,9 @@ namespace AnointedAutomation.Search.Analysis
     {
         private readonly Dictionary<string, List<string[]>> _map;
 
+        /// <summary>Creates a map from analyzed input phrases to their replacements.</summary>
+        /// <param name="map">The replacement phrases keyed by the input phrase.</param>
+        /// <param name="maxInputWords">The longest input phrase, in words.</param>
         private SynonymMap(Dictionary<string, List<string[]>> map, int maxInputWords)
         {
             _map = map;
@@ -36,6 +39,10 @@ namespace AnointedAutomation.Search.Analysis
         public int MaxInputWords { get; }
 
         /// <summary>Builds a map from equivalence groups and one way rules, analyzing every phrase.</summary>
+        /// <param name="analyzer">The analyzer applied to every phrase.</param>
+        /// <param name="groups">Groups of phrases that are all synonyms of each other.</param>
+        /// <param name="oneWay">Rules that rewrite a phrase to other phrases, not the other way round.</param>
+        /// <returns>The built map.</returns>
         public static SynonymMap Build(TextAnalyzer analyzer, IEnumerable<IReadOnlyList<string>> groups, IEnumerable<KeyValuePair<string, IReadOnlyList<string>>> oneWay)
         {
             ArgumentNullException.ThrowIfNull(analyzer);
@@ -75,6 +82,10 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>The outputs (each a word sequence) for an input word sequence; empty when none.</summary>
+        /// <param name="words">The words to read the phrase from.</param>
+        /// <param name="start">The index of the first word of the phrase.</param>
+        /// <param name="count">The number of words in the phrase.</param>
+        /// <returns>The replacement phrases, each split into words; empty when the phrase has no synonyms.</returns>
         public IReadOnlyList<string[]> Lookup(IReadOnlyList<string> words, int start, int count)
         {
             string key = Key(words, start, count);
@@ -86,6 +97,12 @@ namespace AnointedAutomation.Search.Analysis
             return Array.Empty<string[]>();
         }
 
+        /// <summary>Records one replacement for an input phrase, skipping identical and repeated pairs.</summary>
+        /// <param name="map">The replacement phrases keyed by the input phrase.</param>
+        /// <param name="seen">The replacements already recorded for each input phrase.</param>
+        /// <param name="input">The words of the phrase to match.</param>
+        /// <param name="output">The words of the replacement.</param>
+        /// <returns>The number of words in the input, or 0 when input and output are the same phrase.</returns>
         private static int Add(Dictionary<string, List<string[]>> map, Dictionary<string, HashSet<string>> seen, string[] input, string[] output)
         {
             string key = string.Join(" ", input);
@@ -108,6 +125,10 @@ namespace AnointedAutomation.Search.Analysis
             return input.Length;
         }
 
+        /// <summary>Analyzes every phrase of a synonym group, dropping those that yield no words.</summary>
+        /// <param name="analyzer">The analyzer applied to each phrase.</param>
+        /// <param name="group">The phrases of the group.</param>
+        /// <returns>The analyzed phrases, each split into words.</returns>
         private static List<string[]> AnalyzeGroup(TextAnalyzer analyzer, IReadOnlyList<string> group)
         {
             List<string[]> phrases = new List<string[]>();
@@ -122,6 +143,11 @@ namespace AnointedAutomation.Search.Analysis
             return phrases;
         }
 
+        /// <summary>Joins a run of words into the space separated lookup key.</summary>
+        /// <param name="words">The words to read from.</param>
+        /// <param name="start">The index of the first word.</param>
+        /// <param name="count">The number of words.</param>
+        /// <returns>The key for the run.</returns>
         private static string Key(IReadOnlyList<string> words, int start, int count)
         {
             if (count == 1)
@@ -137,6 +163,9 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>The main path words of an analyzed phrase (<see cref="TokenGraph.MainPath"/>).</summary>
+        /// <param name="analyzer">The analyzer to apply.</param>
+        /// <param name="phrase">The phrase to analyze.</param>
+        /// <returns>The words on the main path of the analyzed phrase.</returns>
         private static string[] Words(TextAnalyzer analyzer, string phrase)
         {
             return TokenGraph.MainPath(analyzer.Analyze(phrase)).ToArray();

@@ -460,6 +460,8 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.Equal("2026-01-15T10:30:00Z", result.Target["createdAt"]!.GetValue<string>());
         }
 
+        /// <summary>Asserts that the mapped order lines are the two expected code and quantity pairs.</summary>
+        /// <param name="lines">The mapped lines array.</param>
         private static void AssertMappedLines(JsonArray lines)
         {
             Assert.Equal(2, lines.Count);
@@ -469,20 +471,30 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.Equal(1, lines[1]!["quantity"]!.GetValue<int>());
         }
 
+        /// <summary>A converter that always fails, used to test conversion error reporting.</summary>
         private sealed class FailingConverter : IValueConverter
         {
+            /// <summary>Gets the converter name reported in errors.</summary>
             public string Name => "FailingConverter";
 
+            /// <summary>Fails every conversion with an invalid format reason.</summary>
+            /// <param name="value">The value to convert, which is ignored.</param>
+            /// <returns>A failed result.</returns>
             public ConversionResult Convert(JsonNode? value)
             {
                 return ConversionResult.Failure("Invalid format");
             }
         }
 
+        /// <summary>A converter that turns date text into ISO 8601 form.</summary>
         private sealed class IsoDateConverter : IValueConverter
         {
+            /// <summary>Gets the converter name reported in errors.</summary>
             public string Name => "IsoDateConverter";
 
+            /// <summary>Converts date text to ISO 8601, passing null through.</summary>
+            /// <param name="value">The date value.</param>
+            /// <returns>The converted date, or a failure when the text is not a date.</returns>
             public ConversionResult Convert(JsonNode? value)
             {
                 if (value == null)

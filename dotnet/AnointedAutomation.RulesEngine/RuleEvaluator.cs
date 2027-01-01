@@ -70,6 +70,10 @@ namespace AnointedAutomation.RulesEngine
             return Array.AsReadOnly(results);
         }
 
+        /// <summary>Compares a fact with a rule value of the same kind.</summary>
+        /// <param name="fact">The fact value.</param>
+        /// <param name="value">The value in the rule.</param>
+        /// <returns>Negative, zero or positive as the fact is less than, equal to or greater than the value.</returns>
         private static int CompareOrdered(object fact, object value)
         {
             if (fact is string factString)
@@ -98,6 +102,11 @@ namespace AnointedAutomation.RulesEngine
             return DecideOrdering(op, fact, value);
         }
 
+        /// <summary>Evaluates an equality or inequality comparison.</summary>
+        /// <param name="op">The comparison operator.</param>
+        /// <param name="fact">The fact value.</param>
+        /// <param name="value">The value in the rule.</param>
+        /// <returns>The decision.</returns>
         private static RuleDecision DecideEquality(ComparisonOperator op, object fact, object value)
         {
             bool equal;
@@ -118,6 +127,11 @@ namespace AnointedAutomation.RulesEngine
             return equal ? RuleDecision.False : RuleDecision.True;
         }
 
+        /// <summary>Evaluates an ordering comparison such as less than or greater than.</summary>
+        /// <param name="op">The comparison operator.</param>
+        /// <param name="fact">The fact value.</param>
+        /// <param name="value">The value in the rule.</param>
+        /// <returns>The decision.</returns>
         private static RuleDecision DecideOrdering(ComparisonOperator op, object fact, object value)
         {
             int order = CompareOrdered(fact, value);
@@ -373,6 +387,9 @@ namespace AnointedAutomation.RulesEngine
                 "The fact \"" + factName + "\" is present but null.");
         }
 
+        /// <summary>Converts a boolean to a rule decision.</summary>
+        /// <param name="value">The boolean.</param>
+        /// <returns>True or False as a decision.</returns>
         private static RuleDecision ToDecision(bool value)
         {
             return value ? RuleDecision.True : RuleDecision.False;

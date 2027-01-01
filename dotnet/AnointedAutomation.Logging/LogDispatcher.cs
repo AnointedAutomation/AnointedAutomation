@@ -157,6 +157,8 @@ namespace AnointedAutomation.Logging
         /// Runs one subscriber; a subscriber that throws is logged at Warning with the full exception and never
         /// propagates into the code that merely logged.
         /// </summary>
+        /// <param name="handler">The subscriber to call.</param>
+        /// <param name="log">The message to hand it.</param>
         private static void Invoke(LogMessage.LogAddedEventHandler handler, LogMessage log)
         {
             try

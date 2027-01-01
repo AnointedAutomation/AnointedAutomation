@@ -15,6 +15,11 @@ namespace AnointedAutomation.Logging
     /// </summary>
     public sealed class LogStoreThrottleSummary
     {
+        /// <summary>Creates a summary of suppressed entries.</summary>
+        /// <param name="category">The category of the entries.</param>
+        /// <param name="level">The level of the entries.</param>
+        /// <param name="suppressed">How many were suppressed.</param>
+        /// <param name="text">The readable summary.</param>
         internal LogStoreThrottleSummary(string category, MessageType level, int suppressed, string text)
         {
             Category = category;
@@ -149,8 +154,21 @@ namespace AnointedAutomation.Logging
             return Pass(templateKey, category, shape, level, rendered, cap, now);
         }
 
+        /// <summary>Cuts text to a maximum length.</summary>
+        /// <param name="text">The text.</param>
+        /// <param name="max">The most characters to keep.</param>
+        /// <returns>The text, truncated when longer.</returns>
         private static string Clip(string text, int max) => text.Length <= max ? text : text.Substring(0, max);
 
+        /// <summary>Counts one entry against a key's window, replacing a state that is being retired.</summary>
+        /// <param name="key">The throttle key.</param>
+        /// <param name="category">The entry's category.</param>
+        /// <param name="shape">The template or text named in the summary.</param>
+        /// <param name="level">The entry's level.</param>
+        /// <param name="rendered">The final message text.</param>
+        /// <param name="cap">The most entries the key may pass per window.</param>
+        /// <param name="now">The current UTC time.</param>
+        /// <returns>True when the entry is within the cap.</returns>
         private bool Pass(string key, string category, string shape, MessageType level, string rendered, int cap, DateTime now)
         {
             while (true)
@@ -169,6 +187,12 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Rolls the window over if it ended, then counts the entry. The caller holds the state's lock.</summary>
+        /// <param name="state">The counters of the key.</param>
+        /// <param name="cap">The most entries per window.</param>
+        /// <param name="rendered">The message text, sampled when suppressed.</param>
+        /// <param name="now">The current UTC time.</param>
+        /// <returns>True when the entry is within the cap.</returns>
         private bool PassLocked(State state, int cap, string rendered, DateTime now)
         {
             if (now - state.WindowStart >= _window)
@@ -196,6 +220,8 @@ namespace AnointedAutomation.Logging
             return false;
         }
 
+        /// <summary>Removes retired states from the table without removing a fresh state added for the same key.</summary>
+        /// <param name="finished">The keys whose states were retired.</param>
         private void RemoveRetired(List<string> finished)
         {
             foreach (string key in finished)
@@ -209,6 +235,10 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Builds the summary of a key's suppressed entries.</summary>
+        /// <param name="state">The counters of the key.</param>
+        /// <param name="now">The end of the reported period.</param>
+        /// <returns>The summary with the template and samples.</returns>
         private static LogStoreThrottleSummary Summarize(State state, DateTime now)
         {
             StringBuilder text = new StringBuilder();
@@ -226,6 +256,10 @@ namespace AnointedAutomation.Logging
         // A State leaves the table only after it is marked Retired inside its own lock, with its pending count already
         // summarized. Pass() re-fetches when it locks a retired State, so a concurrent entry is counted on the fresh State
         // and never on one that is being dropped.
+        /// <summary>Queues summaries for keys whose window ended and retires those keys.</summary>
+        /// <param name="now">The current UTC time.</param>
+        /// <param name="force">True to also summarize keys whose window is still open.</param>
+        /// <param name="retireAll">True to also drop the keys that were force summarized.</param>
         private void SummarizeAll(DateTime now, bool force, bool retireAll)
         {
             lock (_resetSync)
@@ -263,6 +297,7 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>The counters of one throttle key, guarded by locking the instance.</summary>
         private sealed class State
         {
             internal readonly List<string> Samples = new List<string>();
@@ -271,6 +306,11 @@ namespace AnointedAutomation.Logging
             internal int Suppressed;
 
             internal DateTime WindowStart;
+            /// <summary>Starts the first window of a key.</summary>
+            /// <param name="windowStart">When the window starts.</param>
+            /// <param name="category">The category of the key.</param>
+            /// <param name="template">The template or text of the key.</param>
+            /// <param name="level">The level of the key.</param>
             internal State(DateTime windowStart, string category, string template, MessageType level)
             {
                 WindowStart = windowStart;
@@ -278,8 +318,11 @@ namespace AnointedAutomation.Logging
                 Template = template;
                 Level = level;
             }
+            /// <summary>The category of the key.</summary>
             internal string Category { get; }
+            /// <summary>The level of the key.</summary>
             internal MessageType Level { get; }
+            /// <summary>The template or text of the key.</summary>
             internal string Template { get; }
         }
     }

@@ -7,6 +7,7 @@ using Xunit;
 
 namespace AnointedAutomation.Notifications.Tests
 {
+    /// <summary>Tests for placeholder substitution in notification templates.</summary>
     public class PlaceholderFormatterTests
     {
         /// <summary>

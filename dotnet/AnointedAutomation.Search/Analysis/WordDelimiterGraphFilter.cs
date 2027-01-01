@@ -101,6 +101,10 @@ namespace AnointedAutomation.Search.Analysis
             return output;
         }
 
+        /// <summary>Records a pending part and stamps it with its creation order.</summary>
+        /// <param name="st">The split state of the current token.</param>
+        /// <param name="part">The part to add.</param>
+        /// <returns>The part that was added.</returns>
         private static Part AddPart(State st, Part part)
         {
             part.Order = st.Parts.Count;
@@ -108,6 +112,8 @@ namespace AnointedAutomation.Search.Analysis
             return part;
         }
 
+        /// <summary>Adds the current subword as a part at the next position.</summary>
+        /// <param name="st">The split state of the current token.</param>
         private static void AppendCurrent(State st)
         {
             AddPart(st, new Part
@@ -120,6 +126,8 @@ namespace AnointedAutomation.Search.Analysis
             st.WordPos++;
         }
 
+        /// <summary>Walks the subwords of the token, creating parts and concatenations according to the options.</summary>
+        /// <param name="st">The split state of the current token.</param>
         private void CollectSubwords(State st)
         {
             WordDelimiterIterator iterator = st.Iterator;
@@ -152,6 +160,9 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>Smaller start offset first, then longer end offset; stable.</summary>
+        /// <param name="a">The first part.</param>
+        /// <param name="b">The second part.</param>
+        /// <returns>A negative number when <paramref name="a"/> sorts first, a positive number when <paramref name="b"/> does, and 0 when equal.</returns>
         private static int ComparePart(Part a, Part b)
         {
             int cmp = a.StartPart.CompareTo(b.StartPart);
@@ -167,6 +178,9 @@ namespace AnointedAutomation.Search.Analysis
             return a.Order.CompareTo(b.Order);
         }
 
+        /// <summary>Appends the current subword to a concatenation, starting it if it is empty.</summary>
+        /// <param name="st">The split state of the current token.</param>
+        /// <param name="concatenation">The concatenation to grow.</param>
         private static void Concatenate(State st, Concatenation concatenation)
         {
             WordDelimiterIterator iterator = st.Iterator;
@@ -180,6 +194,11 @@ namespace AnointedAutomation.Search.Analysis
             concatenation.EndPart = iterator.End;
         }
 
+        /// <summary>Builds the output token for a part, narrowing the offsets only when they match the term length.</summary>
+        /// <param name="token">The token being split.</param>
+        /// <param name="part">The part to emit.</param>
+        /// <param name="basePos">The position the split token starts at.</param>
+        /// <param name="output">The list the new token is added to.</param>
         private static void Emit(Token token, Part part, int basePos, List<Token> output)
         {
             string term = part.Term != null ? part.Term : token.Term.Substring(part.StartPart, part.EndPart - part.StartPart);
@@ -190,6 +209,8 @@ namespace AnointedAutomation.Search.Analysis
             output.Add(new Token(term, basePos + part.StartPos, Math.Max(1, part.EndPos - part.StartPos), start, end, type));
         }
 
+        /// <summary>Writes the catenate-all part when it covers more subwords than the last concatenation, then clears it.</summary>
+        /// <param name="st">The split state of the current token.</param>
         private static void FlushAll(State st)
         {
             if (!st.ConcatAll.IsEmpty)
@@ -206,6 +227,9 @@ namespace AnointedAutomation.Search.Analysis
             }
         }
 
+        /// <summary>Writes a finished concatenation, unless it is a single subword already emitted as a part, then clears it.</summary>
+        /// <param name="st">The split state of the current token.</param>
+        /// <param name="concat">The concatenation to finish.</param>
         private void FlushConcatenation(State st, Concatenation concat)
         {
             if (st.WordPos == concat.StartPos)
@@ -220,6 +244,10 @@ namespace AnointedAutomation.Search.Analysis
             concat.Clear();
         }
 
+        /// <summary>Resets the state for a new token and collects its parts.</summary>
+        /// <param name="st">The split state to reuse.</param>
+        /// <param name="text">The characters of the token.</param>
+        /// <returns>The part that preserves the original term, or <c>null</c> when originals are not preserved.</returns>
         private Part? PrepareParts(State st, char[] text)
         {
             WordDelimiterIterator iterator = st.Iterator;
@@ -246,12 +274,18 @@ namespace AnointedAutomation.Search.Analysis
             return original;
         }
 
+        /// <summary>Tells whether subwords of a type are to be concatenated.</summary>
+        /// <param name="wordType">The type flags of the subword.</param>
+        /// <returns><c>true</c> if the matching catenate option is on.</returns>
         private bool ShouldConcatenate(int wordType)
         {
             return (_options.CatenateWords && WordDelimiterIterator.IsAlpha(wordType))
                 || (_options.CatenateNumbers && WordDelimiterIterator.IsDigit(wordType));
         }
 
+        /// <summary>Tells whether subwords of a type are emitted on their own.</summary>
+        /// <param name="wordType">The type flags of the subword.</param>
+        /// <returns><c>true</c> if the matching generate option is on.</returns>
         private bool ShouldGenerateParts(int wordType)
         {
             return (_options.GenerateWordParts && WordDelimiterIterator.IsAlpha(wordType))
@@ -259,6 +293,11 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>Emits the token's parts at <paramref name="basePos"/>; returns the positions consumed (0 when dropped).</summary>
+        /// <param name="token">The token to split.</param>
+        /// <param name="basePos">The position the token starts at in the output.</param>
+        /// <param name="st">The split state to reuse.</param>
+        /// <param name="output">The list the resulting tokens are added to.</param>
+        /// <returns>The number of positions consumed.</returns>
         private int Split(Token token, int basePos, State st, List<Token> output)
         {
             char[] text = token.Term.ToCharArray();
@@ -306,6 +345,9 @@ namespace AnointedAutomation.Search.Analysis
             return span;
         }
 
+        /// <summary>Turns a concatenation into a pending part.</summary>
+        /// <param name="st">The split state of the current token.</param>
+        /// <param name="concat">The concatenation to write.</param>
         private static void Write(State st, Concatenation concat)
         {
             AddPart(st, new Part
@@ -318,6 +360,7 @@ namespace AnointedAutomation.Search.Analysis
             });
         }
 
+        /// <summary>A run of adjacent subwords being joined into one term.</summary>
         private sealed class Concatenation
         {
             public readonly StringBuilder Buffer = new StringBuilder();
@@ -327,14 +370,20 @@ namespace AnointedAutomation.Search.Analysis
             public int SubwordCount;
             public int Type;
 
+            /// <summary>Whether no subword has been appended yet.</summary>
             public bool IsEmpty => Buffer.Length == 0;
 
+            /// <summary>Appends one subword.</summary>
+            /// <param name="text">The characters of the token.</param>
+            /// <param name="offset">The start of the subword.</param>
+            /// <param name="length">The length of the subword.</param>
             public void Append(char[] text, int offset, int length)
             {
                 Buffer.Append(text, offset, length);
                 SubwordCount++;
             }
 
+            /// <summary>Empties the concatenation so it can be reused.</summary>
             public void Clear()
             {
                 Buffer.Clear();
@@ -342,6 +391,7 @@ namespace AnointedAutomation.Search.Analysis
             }
         }
 
+        /// <summary>A pending output token: its character range in the original term and the positions it covers.</summary>
         private sealed class Part
         {
             public int EndPart;

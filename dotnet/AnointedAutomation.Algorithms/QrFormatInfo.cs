@@ -15,6 +15,9 @@ namespace AnointedAutomation.Algorithms.QrCode
         private static readonly int[] EccIndicator = { 1, 0, 3, 2 };
 
         /// <summary>15-bit format information for the EC level + mask pattern.</summary>
+        /// <param name="ecc">The error-correction level.</param>
+        /// <param name="mask">The mask number, 0 to 7.</param>
+        /// <returns>The masked BCH-protected bits.</returns>
         public static int Build(QrErrorCorrectionLevel ecc, int mask)
         {
             int data = (EccIndicator[(int)ecc] << 3) | (mask & 0x7);
@@ -30,6 +33,8 @@ namespace AnointedAutomation.Algorithms.QrCode
         }
 
         /// <summary>18-bit version information (only used for versions 7 and above).</summary>
+        /// <param name="version">The QR version.</param>
+        /// <returns>The BCH-protected bits.</returns>
         public static int BuildVersion(int version)
         {
             int remainder = version << 12;

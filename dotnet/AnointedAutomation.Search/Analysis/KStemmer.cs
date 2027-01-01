@@ -571,25 +571,33 @@ public sealed class KStemmer
   public KStemmer() {}
 
   /// <summary>True when <paramref name="word"/> is an entry of the KStem dictionary (Lucene's dict_ht lookup).</summary>
+  /// <param name="word">The lower case word to look up.</param>
+  /// <returns><c>true</c> if the word is in the built-in KStem dictionary.</returns>
   public static bool InDictionary(string word) {
     return !string.IsNullOrEmpty(word) && DictGet(word.AsSpan()) != null;
   }
 
   /// <summary>The KStem stem of <paramref name="term"/> (the term itself when unchanged).</summary>
+  /// <param name="term">The token text to stem.</param>
+  /// <returns>The stem of the term, or the term itself when no rule changes it.</returns>
   public string Stem(string term) {
     bool changed = Stem(term.ToCharArray(), term.Length);
     if (!changed) return term;
     return AsString();
   }
 
-  /** Returns the result of the stem (assuming the word was changed) as a string. */
+  /// <summary>Returns the result of the last stem as a string, assuming the word was changed.</summary>
+  /// <returns>The stemmed word.</returns>
   internal string AsString() {
     string? s = GetString();
     if (s != null) return s;
     return word.ToString();
   }
 
-  /** Stems the text in the token. Returns true if changed. */
+  /// <summary>Stems the text of a token, leaving the result in the stemmer.</summary>
+  /// <param name="term">The characters of the token.</param>
+  /// <param name="len">The number of characters of <paramref name="term"/> that belong to the token.</param>
+  /// <returns><c>true</c> if the word was changed.</returns>
   internal bool Stem(char[] term, int len) {
 
     result = null;
@@ -639,6 +647,10 @@ public sealed class KStemmer
   }
 
   /// <summary>Insert one ordinal key or report the first duplicate with its source number.</summary>
+  /// <param name="dictionary">The dictionary being built.</param>
+  /// <param name="word">The word to add.</param>
+  /// <param name="entry">The entry stored for the word.</param>
+  /// <param name="source">The name of the word list the word came from, used in the duplicate error.</param>
   private static void AddEntry(Dictionary<string, DictEntry> dictionary, string word, DictEntry entry, string source) {
     if (!dictionary.TryAdd(word, entry)) {
       throw new InvalidOperationException("Warning: Entry [" + word + "] already in dictionary " + source);
@@ -646,6 +658,10 @@ public sealed class KStemmer
   }
 
   /// <summary>Insert each word in source order using the shared dictionary entry.</summary>
+  /// <param name="dictionary">The dictionary being built.</param>
+  /// <param name="words">The words to add.</param>
+  /// <param name="entry">The entry stored for each word.</param>
+  /// <param name="source">The name of the word list, used in the duplicate error.</param>
   private static void AddWords(Dictionary<string, DictEntry> dictionary, string[] words, DictEntry entry, string source) {
     foreach (string word in words) {
       AddEntry(dictionary, word, entry, source);
@@ -656,6 +672,7 @@ public sealed class KStemmer
    * this routine deals with -al endings. Some of the endings from the previous
    * routine are finished up here.
    */
+  /// <summary>Handles words ending in "-al", trying the bare root, an undoubled consonant and the "-e" and "-um" forms.</summary>
   private void AlEndings() {
     int old_k = k;
 
@@ -746,6 +763,7 @@ public sealed class KStemmer
   }
 
   /* handle `-ing' endings */
+  /// <summary>Handles words ending in "-ing", keeping or restoring a final "e" where the dictionary or the consonant pattern calls for it.</summary>
   private void Aspect() {
     /*
      * handle short words (aging -> age) via a direct mapping. This prevents
@@ -783,6 +801,7 @@ public sealed class KStemmer
   }
 
   /* handle -able and -ible */
+  /// <summary>Handles words ending in "-able" or "-ible", trying the bare root, an undoubled consonant and the "-e" and "-ate" forms.</summary>
   private void BleEndings() {
     int old_k = k;
     char word_char;
@@ -818,12 +837,18 @@ public sealed class KStemmer
     }
   }
 
+  /// <summary>Looks up a word in the KStem dictionary.</summary>
+  /// <param name="key">The word to look up.</param>
+  /// <returns>The entry for the word, or <c>null</c> when the word is not listed.</returns>
   private static DictEntry? DictGet(ReadOnlySpan<char> key) {
     DictEntry? found;
     return wordLookup.TryGetValue(key, out found) ? found : null;
   }
 
   /* return TRUE if word ends with a double consonant */
+  /// <summary>Tests for a double consonant ending at a position.</summary>
+  /// <param name="i">The index of the second character of the pair.</param>
+  /// <returns><c>true</c> if the characters at <paramref name="i"/> and the one before are the same consonant.</returns>
   private bool DoubleC(int i) {
     if (i < 1) return false;
 
@@ -831,6 +856,9 @@ public sealed class KStemmer
     return (IsCons(i));
   }
 
+  /// <summary>Tests whether the word ends with a suffix and, if so, marks where the stem before it ends.</summary>
+  /// <param name="s">The suffix characters.</param>
+  /// <returns><c>true</c> if the word ends with the suffix.</returns>
   private bool EndsIn(char[] s) {
     if (s.Length > k) return false;
 
@@ -843,6 +871,10 @@ public sealed class KStemmer
     return true;
   }
 
+  /// <summary>Tests for a two character suffix and, if present, marks where the stem before it ends.</summary>
+  /// <param name="a">The second to last character of the suffix.</param>
+  /// <param name="b">The last character of the suffix.</param>
+  /// <returns><c>true</c> if the word ends with the two characters.</returns>
   private bool EndsIn(char a, char b) {
     if (2 > k) return false;
     // check left to right since the endings have often already matched
@@ -853,6 +885,11 @@ public sealed class KStemmer
     return false;
   }
 
+  /// <summary>Tests for a three character suffix and, if present, marks where the stem before it ends.</summary>
+  /// <param name="a">The first character of the suffix.</param>
+  /// <param name="b">The second character of the suffix.</param>
+  /// <param name="c">The last character of the suffix.</param>
+  /// <returns><c>true</c> if the word ends with the three characters.</returns>
   private bool EndsIn(char a, char b, char c) {
     if (3 > k) return false;
     if (word.CharAt(k - 2) == a && word.CharAt(k - 1) == b && word.CharAt(k) == c) {
@@ -862,6 +899,12 @@ public sealed class KStemmer
     return false;
   }
 
+  /// <summary>Tests for a four character suffix and, if present, marks where the stem before it ends.</summary>
+  /// <param name="a">The first character of the suffix.</param>
+  /// <param name="b">The second character of the suffix.</param>
+  /// <param name="c">The third character of the suffix.</param>
+  /// <param name="d">The last character of the suffix.</param>
+  /// <returns><c>true</c> if the word ends with the four characters.</returns>
   private bool EndsIn(char a, char b, char c, char d) {
     if (4 > k) return false;
     if (word.CharAt(k - 3) == a
@@ -878,6 +921,7 @@ public sealed class KStemmer
    * this routine deals with -er, -or, -ier, and -eer. The -izer ending is
    * always converted to -ize
    */
+  /// <summary>Handles the agent endings "-er", "-or", "-ier" and "-eer", including "-izer".</summary>
   private void ErAndOrEndings() {
     int old_k = k;
 
@@ -911,6 +955,8 @@ public sealed class KStemmer
     }
   }
 
+  /// <summary>Gets the text of the stem result.</summary>
+  /// <returns>The stemmed word, or <c>null</c> when the word was not changed.</returns>
   private string? GetString() {
     return result;
   }
@@ -920,6 +966,7 @@ public sealed class KStemmer
    * only place we try *expanding* an ending, -ic -> -ical. This is to handle
    * cases like `canonic' -> `canonical'
    */
+  /// <summary>Handles words ending in "-ic", trying the "-ical", "-y" and "-e" forms before dropping the ending.</summary>
   private void IcEndings() {
     if (EndsIn('i', 'c')) {
       word.SetLength(j + 3);
@@ -944,6 +991,8 @@ public sealed class KStemmer
     }
   }
 
+  /// <summary>Builds the KStem dictionary from the exception words, direct conflations, country and nationality names and the headword lists.</summary>
+  /// <returns>The dictionary mapping each known word to its entry.</returns>
   private static Dictionary<string, DictEntry> InitializeDictHash() {
     Dictionary<string, DictEntry> dictionary = new Dictionary<string, DictEntry>(StringComparer.Ordinal);
     foreach (string word in exceptionWords) {
@@ -975,6 +1024,7 @@ public sealed class KStemmer
    * this routine deals with -ion, -ition, -ation, -ization, and -ication. The
    * -ization ending is always converted to -ize
    */
+  /// <summary>Handles words ending in "-ion", including "-ation", "-ition", "-ication" and "-ization".</summary>
   private void IonEndings() {
     int old_k = k;
     if (!EndsIn('i', 'o', 'n')) {
@@ -1010,10 +1060,16 @@ public sealed class KStemmer
     k = old_k;
   }
 
+  /// <summary>Tests for a lower case ASCII letter.</summary>
+  /// <param name="ch">The character to test.</param>
+  /// <returns><c>true</c> if the character is between "a" and "z".</returns>
   private static bool IsAlpha(char ch) {
     return ch >= 'a' && ch <= 'z'; // terms must be lowercased already
   }
 
+  /// <summary>Tests whether the letter at a position acts as a consonant; "y" does so at the start of the word or after a vowel.</summary>
+  /// <param name="index">The position in the word.</param>
+  /// <returns><c>true</c> if the letter is a consonant there.</returns>
   private bool IsCons(int index) {
     char ch;
 
@@ -1024,12 +1080,15 @@ public sealed class KStemmer
     else return (!IsCons(index - 1));
   }
 
+  /// <summary>Tests whether the current word is in the dictionary as a regular entry.</summary>
+  /// <returns><c>true</c> if the word is listed and is not an exception.</returns>
   private bool IsDictionaryRoot() {
     DictEntry? entry = WordInDict();
     return entry != null && !entry.exception;
   }
 
   /* handle -ism */
+  /// <summary>Strips the "-ism" ending.</summary>
   private void IsmEndings() {
     if (EndsIn('i', 's', 'm')) {
       /*
@@ -1041,6 +1100,9 @@ public sealed class KStemmer
       Lookup();
     }
   }
+  /// <summary>Tests whether the letter at a position acts as a vowel.</summary>
+  /// <param name="index">The position in the word.</param>
+  /// <returns><c>true</c> if the letter is not a consonant there.</returns>
   private bool IsVowel(int index) {
     return !IsCons(index);
   }
@@ -1050,6 +1112,7 @@ public sealed class KStemmer
    * productive. The first two are mapped to -ble, and the -ity is remove for
    * the latter
    */
+  /// <summary>Handles words ending in "-ity", including "-ability", "-ibility", "-ivity" and "-ality".</summary>
   private void ItyEndings() {
     int old_k = k;
 
@@ -1110,6 +1173,7 @@ public sealed class KStemmer
    * this routine deals with -ive endings. It normalizes some of the -ative
    * endings directly, and also maps some -ive endings to -ion.
    */
+  /// <summary>Handles words ending in "-ive", trying the bare root and the "-e", "-ative" and "-ion" forms.</summary>
   private void IveEndings() {
     int old_k = k;
 
@@ -1147,6 +1211,7 @@ public sealed class KStemmer
   }
 
   /* this routine deals with -ize endings. */
+  /// <summary>Handles words ending in "-ize", trying the bare root, an undoubled consonant and the "-e" form.</summary>
   private void IzeEndings() {
     int old_k = k;
 
@@ -1175,6 +1240,8 @@ public sealed class KStemmer
     }
   }
 
+  /// <summary>Looks the current word up in the dictionary and remembers the entry found.</summary>
+  /// <returns><c>true</c> if the word is in the dictionary.</returns>
   private bool Lookup() {
 
     matchedEntry = DictGet(word.AsSpan());
@@ -1187,6 +1254,7 @@ public sealed class KStemmer
    * heuristically maps to heuristical), but then the -al is removed in the next
    * step.
    */
+  /// <summary>Handles words ending in "-ly", including "-ally", "-ably" and "-ily".</summary>
   private void LyEndings() {
     int old_k = k;
 
@@ -1247,11 +1315,14 @@ public sealed class KStemmer
     }
   }
 
+  /// <summary>Tells whether an earlier lookup already found the current word.</summary>
+  /// <returns><c>true</c> if a dictionary entry is held.</returns>
   private bool Matched() {
     return matchedEntry != null;
   }
 
   /* this routine deals with -ment endings. */
+  /// <summary>Strips the "-ment" ending when what remains is a dictionary word.</summary>
   private void MentEndings() {
     int old_k = k;
 
@@ -1266,6 +1337,7 @@ public sealed class KStemmer
   }
 
   /* handle -ence and -ance */
+  /// <summary>Handles words ending in "-ence" or "-ance", replacing the ending with "e" or removing it.</summary>
   private void NceEndings() {
     int old_k = k;
     char word_char;
@@ -1291,6 +1363,7 @@ public sealed class KStemmer
   }
 
   /* handle -ency and -ancy */
+  /// <summary>Handles words ending in "-ency" or "-ancy", mapping them to "-nt" or "-nce".</summary>
   private void NcyEndings() {
     if (EndsIn('n', 'c', 'y')) {
       if (!((word.CharAt(j) == 'e') || (word.CharAt(j) == 'a'))) return;
@@ -1308,6 +1381,7 @@ public sealed class KStemmer
   }
 
   /* handle -ness */
+  /// <summary>Strips the "-ness" ending, turning a final "i" of the stem back into "y".</summary>
   private void NessEndings() {
     if (EndsIn('n', 'e', 's', 's')) {
       /*
@@ -1322,6 +1396,7 @@ public sealed class KStemmer
   }
 
   /* convert past tense (-ed) to present, and `-ied' to `y' */
+  /// <summary>Handles the past tense endings "-ed" and "-ied".</summary>
   private void PastTense() {
     /*
      * Handle words less than 5 letters with a direct mapping This prevents
@@ -1383,11 +1458,14 @@ public sealed class KStemmer
     }
   }
 
+  /// <summary>Reads the character before the last one.</summary>
+  /// <returns>The second to last character of the word.</returns>
   private char PenultChar() {
     return word.CharAt(k - 1);
   }
 
   /* Convert plurals to singular form, and '-ies' to 'y' */
+  /// <summary>Turns plural endings ("-ies", "-es" and a final "s") into the singular.</summary>
   private void Plural() {
     if (word.CharAt(k) == 's') {
       if (EndsIn('i', 'e', 's')) {
@@ -1412,6 +1490,8 @@ public sealed class KStemmer
     }
   }
 
+  /// <summary>Picks the best root for an "-al" word when plain removal did not find one, covering "-ical" and "-ial".</summary>
+  /// <param name="old_k">The index of the last character of the word before the ending was removed.</param>
   private void RefineAlEnding(int old_k) {
     if (StemEndsWith('i', 'c')) {
       word.SetLength(j - 1); /* try removing -ical */
@@ -1443,6 +1523,7 @@ public sealed class KStemmer
     }
   }
 
+  /// <summary>Drops a doubled final consonant of the stem if that gives a dictionary word, and restores it otherwise.</summary>
   private void ResolveDoubledConsonant() {
     word.SetLength(k);
     k--;
@@ -1452,6 +1533,7 @@ public sealed class KStemmer
     Lookup();
   }
 
+  /// <summary>Decides for an "-es" plural whether to remove just the "s" or the whole "es".</summary>
   private void ResolveEsPlural() {
     /* try just removing the "s" */
     word.SetLength(j + 2);
@@ -1481,6 +1563,7 @@ public sealed class KStemmer
     if (!tryE) Lookup(); // if we didn't try the "e" ending before
   }
 
+  /// <summary>Turns an "-ied" ending into "-ie" when that is a dictionary word and into "-y" otherwise.</summary>
   private void ResolveIedEnding() {
     word.SetLength(j + 3);
     k--;
@@ -1492,6 +1575,9 @@ public sealed class KStemmer
     Lookup();
   }
 
+  /// <summary>Tries root spellings for an "-er" or "-or" word and restores the ending when none is a dictionary word.</summary>
+  /// <param name="old_k">The index of the last character of the original word.</param>
+  /// <param name="word_char">The vowel of the ending, either "e" or "o".</param>
   private void RestoreAgentEnding(int old_k, char word_char) {
     word.SetLength(j + 2); /* remove the -r ending */
     k = j + 1;
@@ -1509,6 +1595,7 @@ public sealed class KStemmer
     // nolookup()
   }
 
+  /// <summary>After "-ing" is removed, keeps the bare stem when it ends in two consonants and adds "e" otherwise.</summary>
   private void RestoreAspectEnding() {
     /*
      * the word wasn't in the dictionary after removing the stem, and then
@@ -1536,6 +1623,9 @@ public sealed class KStemmer
   }
 
   /* replace old suffix with s */
+  /// <summary>Replaces the suffix after the stem with the first characters of a string.</summary>
+  /// <param name="s">The replacement suffix.</param>
+  /// <param name="len">The number of characters of <paramref name="s"/> to use.</param>
   private void SetSuff(string s, int len) {
     word.SetLength(j + 1);
     for (int l = 0; l < len; l++) {
@@ -1544,19 +1634,29 @@ public sealed class KStemmer
     k = j + len;
   }
 
+  /// <summary>Replaces the suffix after the stem with a string.</summary>
+  /// <param name="s">The replacement suffix.</param>
   private void SetSuffix(string s) {
     SetSuff(s, s.Length);
   }
 
+  /// <summary>Tests the last two characters of the stem, ignoring the matched suffix.</summary>
+  /// <param name="first">The second to last character of the stem.</param>
+  /// <param name="second">The last character of the stem.</param>
+  /// <returns><c>true</c> if the stem ends with the two characters.</returns>
   private bool StemEndsWith(char first, char second) {
     return j > 0 && word.CharAt(j - 1) == first && word.CharAt(j) == second;
   }
 
   /* length of stem within word */
+  /// <summary>The number of characters in the stem before the matched suffix.</summary>
+  /// <returns>The stem length.</returns>
   private int StemLength() {
     return j + 1;
   }
 
+  /// <summary>Tries the "-ier" to "-y" and "-eer" removal forms of an agent word.</summary>
+  /// <returns><c>true</c> if one of the forms applied.</returns>
   private bool TryAgentVariant() {
     if (word.CharAt(j) == 'i') {
       /* do we have a -ier ending? */
@@ -1578,6 +1678,9 @@ public sealed class KStemmer
     return false;
   }
 
+  /// <summary>Tries the "-ate", "-e" and bare forms of an "-ation" word, restoring the ending when none is a dictionary word.</summary>
+  /// <param name="old_k">The index of the last character of the original word.</param>
+  /// <returns><c>true</c> if a dictionary root was found.</returns>
   private bool TryAtionEnding(int old_k) {
     word.SetLength(j + 3);
     word.UnsafeWrite('e');
@@ -1605,6 +1708,9 @@ public sealed class KStemmer
     return false;
   }
 
+  /// <summary>Handles the longer "-ition", "-ation" and "-ication" forms of an "-ion" word.</summary>
+  /// <param name="old_k">The index of the last character of the original word.</param>
+  /// <returns><c>true</c> if one of those forms applied.</returns>
   private bool TryIonExtension(int old_k) {
     if (EndsIn(ition)) {
       if (TryIonVariant("ition", 'e', old_k)) return true;
@@ -1620,6 +1726,11 @@ public sealed class KStemmer
     return EndsIn(ication) && TryIonVariant("ication", 'y', old_k);
   }
 
+  /// <summary>Replaces a suffix with one character and keeps the change only if it gives a dictionary word.</summary>
+  /// <param name="suffix">The suffix to test for.</param>
+  /// <param name="replacement">The character written in place of the suffix.</param>
+  /// <param name="old_k">The index of the last character of the original word, used to restore it.</param>
+  /// <returns><c>true</c> if the shortened word is in the dictionary.</returns>
   private bool TryIonVariant(string suffix, char replacement, int old_k) {
     word.SetLength(j + 1);
     word.UnsafeWrite(replacement);
@@ -1632,6 +1743,8 @@ public sealed class KStemmer
     return false;
   }
 
+  /// <summary>Tests whether the stem before the matched suffix contains a vowel.</summary>
+  /// <returns><c>true</c> if the stem has at least one vowel.</returns>
   private bool VowelInStem() {
     for (int i = 0; i < StemLength(); i++) {
       if (IsVowel(i)) return true;
@@ -1639,6 +1752,8 @@ public sealed class KStemmer
     return false;
   }
 
+  /// <summary>Finds the dictionary entry for the current word, caching it unless it is an exception.</summary>
+  /// <returns>The entry, or <c>null</c> when the word is not listed.</returns>
   private DictEntry? WordInDict() {
     if (matchedEntry != null) return matchedEntry;
     DictEntry? e = DictGet(word.AsSpan());
@@ -1648,10 +1763,14 @@ public sealed class KStemmer
     return e;
   }
 
+  /// <summary>A dictionary word, with the root it should be replaced by and whether it is an exception to the rules.</summary>
   private sealed class DictEntry {
     public readonly bool exception;
     public readonly string? Root;
 
+    /// <summary>Creates a dictionary entry.</summary>
+    /// <param name="root">The stem to return for the word, or <c>null</c> to keep the word itself.</param>
+    /// <param name="isException">Whether the word is an exception that the suffix rules must not treat as a root.</param>
     public DictEntry(string? root, bool isException) {
       this.Root = root;
       this.exception = isException;

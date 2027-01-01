@@ -103,6 +103,9 @@ namespace AnointedAutomation.Notifications
             return new FormatResult(true, output.ToString(), new List<string>());
         }
 
+        /// <summary>Decides whether a template opens a placeholder that it never closes.</summary>
+        /// <param name="template">The template text.</param>
+        /// <returns>True when a placeholder is left unclosed.</returns>
         private static bool HasUnclosedPlaceholder(string template)
         {
             int index = 0;

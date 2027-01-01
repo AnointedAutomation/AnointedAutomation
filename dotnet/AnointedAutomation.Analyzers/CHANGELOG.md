@@ -1,5 +1,10 @@
 # Changelog: AnointedAutomation.Analyzers
 
+## 1.2.2 (unreleased)
+
+- Add AA0008 (DocCommentMissing), AA0009 (DocCommentBlank) and AA0010 (DocCommentIncomplete) analyzers for complete XML doc comment validation.
+- AA0008 to AA0010 read `///` comments with or without `GenerateDocumentationFile`, through the public `DocCommentInspector`.
+
 ## 1.2.1
 
 - Internal refactor: move the symbol-type helper into `SymbolTypes` and the `build_property.IsTestProject` key into `AnalyzerPropertyKeys`; no public rule, diagnostic, option or behavior changed.

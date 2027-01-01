@@ -232,12 +232,14 @@ namespace AnointedAutomation.DonationReceipts.Tests
         }
 
         /// <summary>The cash receipt the cash snapshot covers.</summary>
+        /// <returns>The cash receipt.</returns>
         internal static Receipt CashReceipt()
         {
             return BuildReceipt(Gift("gift-cash", new DateOnly(2026, 12, 1), GiftKind.Cash, 25000L, null, new List<GiftBenefit>()), new CounterNumbering());
         }
 
         /// <summary>The year-end statement the statement snapshot covers.</summary>
+        /// <returns>The household statement.</returns>
         internal static YearEndStatement HouseholdStatement()
         {
             List<Gift> gifts = new List<Gift>
@@ -256,23 +258,31 @@ namespace AnointedAutomation.DonationReceipts.Tests
         }
 
         /// <summary>The non-cash receipt the non-cash snapshot covers.</summary>
+        /// <returns>The non-cash receipt.</returns>
         internal static Receipt NonCashReceipt()
         {
             return BuildReceipt(Gift("gift-noncash", new DateOnly(2026, 11, 4), GiftKind.NonCash, null, "A used upright piano", new List<GiftBenefit>()), new CounterNumbering());
         }
 
         /// <summary>The quid pro quo receipt the quid pro quo snapshot covers.</summary>
+        /// <returns>The quid pro quo receipt.</returns>
         internal static Receipt QuidProQuoReceipt()
         {
             List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A concert ticket", 4000L, false, false) };
             return BuildReceipt(Gift("gift-qpq", new DateOnly(2026, 9, 9), GiftKind.Cash, 10000L, null, benefits), new CounterNumbering());
         }
 
+        /// <summary>Builds a test address.</summary>
+        /// <returns>The address.</returns>
         private static PostalAddress Address()
         {
             return new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
         }
 
+        /// <summary>Builds a receipt for one gift.</summary>
+        /// <param name="gift">The gift.</param>
+        /// <param name="numbering">The receipt numbering to use.</param>
+        /// <returns>The receipt.</returns>
         private static Receipt BuildReceipt(Gift gift, IReceiptNumbering numbering)
         {
             return ReceiptBuilder.Build(
@@ -282,11 +292,21 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 new ReceiptOptions(StatementTexts.Pub1771, new FixedClock(ClockDate), numbering, null));
         }
 
+        /// <summary>Builds a test donor.</summary>
+        /// <returns>The donor.</returns>
         private static Donor Donor()
         {
             return new Donor("donor-1", "Pat Example", "Example", Address(), new List<string>(), null);
         }
 
+        /// <summary>Builds a test gift.</summary>
+        /// <param name="id">The gift id.</param>
+        /// <param name="date">The gift date.</param>
+        /// <param name="kind">The gift kind.</param>
+        /// <param name="amountMinor">The amount in minor units, or null.</param>
+        /// <param name="description">The non-cash description, or null.</param>
+        /// <param name="benefits">The goods or services given in return.</param>
+        /// <returns>The gift.</returns>
         private static Gift Gift(string id, DateOnly date, GiftKind kind, long? amountMinor, string? description, IReadOnlyList<GiftBenefit> benefits)
         {
             return new Gift(
@@ -299,6 +319,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 benefits);
         }
 
+        /// <summary>Builds a test organization.</summary>
+        /// <returns>The organization.</returns>
         private static Organization Organization()
         {
             return new Organization("Example Community Fellowship", "00-0000000", Address(), false, "Pat Example", "Treasurer");
@@ -329,6 +351,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
             throw new InvalidOperationException("Could not find dotnet/AnointedAutomation.sln above " + AppContext.BaseDirectory + ".");
         }
 
+        /// <summary>Creates the default English HTML template.</summary>
+        /// <returns>The template.</returns>
         private static HtmlReceiptTemplate Template()
         {
             return new HtmlReceiptTemplate(TemplateSections.Default, "en");
@@ -339,6 +363,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
         {
             private long _next;
 
+            /// <summary>Gets the next zero-padded receipt number.</summary>
+            /// <returns>The receipt number.</returns>
             public string Next()
             {
                 _next++;
@@ -351,13 +377,20 @@ namespace AnointedAutomation.DonationReceipts.Tests
         {
             private readonly byte[] _bytes;
 
+            /// <summary>Creates a renderer that returns fixed bytes.</summary>
+            /// <param name="bytes">The bytes to return.</param>
             internal StubRenderer(byte[] bytes)
             {
                 _bytes = bytes;
             }
 
+            /// <summary>Gets the HTML the renderer received.</summary>
             internal string ReceivedHtml { get; private set; } = string.Empty;
 
+            /// <summary>Records the HTML and returns the fixed bytes.</summary>
+            /// <param name="html">The HTML to render.</param>
+            /// <param name="options">The render options.</param>
+            /// <returns>The fixed bytes.</returns>
             public byte[] Render(string html, RenderOptions options)
             {
                 ReceivedHtml = html;

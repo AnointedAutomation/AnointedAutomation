@@ -92,6 +92,12 @@ namespace AnointedAutomation.Matching
             return previous[shorter.Length];
         }
 
+        /// <summary>Fills one row of the edit distance table.</summary>
+        /// <param name="shorter">The code points of the shorter string.</param>
+        /// <param name="previous">The row above.</param>
+        /// <param name="current">Receives the computed row.</param>
+        /// <param name="row">The row number.</param>
+        /// <param name="rowValue">The code point of the longer string for this row.</param>
         private static void ComputeRow(int[] shorter, int[] previous, int[] current, int row, int rowValue)
         {
             current[0] = row;
@@ -105,6 +111,10 @@ namespace AnointedAutomation.Matching
             }
         }
 
+        /// <summary>Computes the normalized edit distance similarity of two code point sequences.</summary>
+        /// <param name="first">The first sequence.</param>
+        /// <param name="second">The second sequence.</param>
+        /// <returns>A value from 0 to 1, where 1 means identical.</returns>
         private static double ComputeSimilarity(int[] first, int[] second)
         {
             int maximum = Math.Max(first.Length, second.Length);

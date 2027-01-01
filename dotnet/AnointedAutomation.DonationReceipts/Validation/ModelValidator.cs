@@ -64,6 +64,9 @@ namespace AnointedAutomation.DonationReceipts
             ValidateBenefits(gift);
         }
 
+        /// <summary>Decides whether a gift kind is a payment of money.</summary>
+        /// <param name="kind">The gift kind.</param>
+        /// <returns>True for money gifts.</returns>
         private static bool IsCashType(GiftKind kind)
         {
             return kind == GiftKind.Cash
@@ -72,6 +75,8 @@ namespace AnointedAutomation.DonationReceipts
                 || kind == GiftKind.Ach;
         }
 
+        /// <summary>Checks that the amount of a gift agrees with its kind.</summary>
+        /// <param name="gift">The gift.</param>
         private static void ValidateAmountAndKind(Gift gift)
         {
             long? amountMinor = gift.AmountMinor;
@@ -91,6 +96,8 @@ namespace AnointedAutomation.DonationReceipts
             ValidateNonCashDetails(gift);
         }
 
+        /// <summary>Checks the goods or services given in return for a gift.</summary>
+        /// <param name="gift">The gift.</param>
         private static void ValidateBenefits(Gift gift)
         {
             for (int i = 0; i < gift.Benefits.Count; i++)
@@ -104,6 +111,8 @@ namespace AnointedAutomation.DonationReceipts
             }
         }
 
+        /// <summary>Checks the description and category required of a non-cash gift.</summary>
+        /// <param name="gift">The gift.</param>
         private static void ValidateNonCashDetails(Gift gift)
         {
             if (gift.Kind == GiftKind.NonCash && string.IsNullOrWhiteSpace(gift.Description))

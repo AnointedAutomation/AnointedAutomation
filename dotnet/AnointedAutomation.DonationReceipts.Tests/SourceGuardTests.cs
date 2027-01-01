@@ -66,6 +66,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
         }
 
         /// <summary>True for a generated file under a bin or obj folder.</summary>
+        /// <param name="path">The file path.</param>
+        /// <returns>True when the path is under a bin or obj folder.</returns>
         private static bool IsBuildOutput(string path)
         {
             string separator = Path.DirectorySeparatorChar.ToString();
@@ -74,6 +76,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         }
 
         /// <summary>Walks up from the test output folder to the repository root and returns the package folder.</summary>
+        /// <returns>The package source folder.</returns>
         private static string PackageDirectory()
         {
             DirectoryInfo? current = new DirectoryInfo(AppContext.BaseDirectory);

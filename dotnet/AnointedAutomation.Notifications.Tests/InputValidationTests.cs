@@ -7,6 +7,7 @@ using Xunit;
 
 namespace AnointedAutomation.Notifications.Tests
 {
+    /// <summary>Tests that notification inputs reject invalid arguments.</summary>
     public class InputValidationTests
     {
         /// <summary>

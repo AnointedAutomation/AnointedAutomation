@@ -6,6 +6,7 @@ using Xunit;
 
 namespace AnointedAutomation.Units.Tests
 {
+    /// <summary>Tests for unit definitions and unit arithmetic.</summary>
     public class UnitTests
     {
         /// <summary>

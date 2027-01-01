@@ -13,6 +13,7 @@ namespace AnointedAutomation.Search.Query
 {
     /// <summary>One search: a boolean combination of <see cref="Clauses"/>, optional fast field filters and
     /// sorts. <see cref="Limit"/> is required.</summary>
+    /// <typeparam name="TDocument">The type of the indexed documents.</typeparam>
     public sealed class SearchRequest<TDocument>
     {
         /// <summary>
@@ -54,6 +55,10 @@ namespace AnointedAutomation.Search.Query
         [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public List<SortField> Sort { get; } = new List<SortField>();
 
+        /// <summary>Applies every filter of a request to every document.</summary>
+        /// <param name="snapshot">The snapshot being searched.</param>
+        /// <param name="request">The request holding the filters.</param>
+        /// <returns>Which document ids pass all filters, or <c>null</c> when the request has no filters.</returns>
         internal static bool[]? BuildAllowed(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request)
         {
             if (request.Filters.Count == 0)

@@ -17,6 +17,11 @@ namespace AnointedAutomation.DataMapper
         private readonly string _targetPath;
 
         /// <summary>Creates a field mapping.</summary>
+        /// <param name="sourcePath">The dotted path the value is read from.</param>
+        /// <param name="targetPath">The dotted path the value is written to.</param>
+        /// <param name="isRequired">Whether an absent source value is an error.</param>
+        /// <param name="defaultValue">The value written when the source is absent, or null for none.</param>
+        /// <param name="converter">The converter applied to the value, or null to copy it unchanged.</param>
         [System.Text.Json.Serialization.JsonConstructor]
         public FieldMapping(string sourcePath, string targetPath, bool isRequired, JsonNode? defaultValue, IValueConverter? converter)
         {

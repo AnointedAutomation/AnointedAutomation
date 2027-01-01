@@ -100,6 +100,11 @@ namespace AnointedAutomation.Logging
         }
 
         /// <summary>Test seam: inject the throttle clock and the local report writer.</summary>
+        /// <param name="options">The settings; validated here and used to build the ingest URL.</param>
+        /// <param name="httpClient">The client to post with.</param>
+        /// <param name="ownsHttpClient">True when <see cref="Dispose"/> must also dispose <paramref name="httpClient"/>.</param>
+        /// <param name="throttle">Suppresses repeated messages before they are queued.</param>
+        /// <param name="report">Receives the shipper's own fault and status lines.</param>
         internal ApiLogShipper(ApiLogShipperOptions options, HttpClient httpClient, bool ownsHttpClient, LogStoreThrottle throttle, Action<string> report)
         {
             if (options == null)
@@ -170,7 +175,6 @@ namespace AnointedAutomation.Logging
         /// <paramref name="finalFlushTimeout"/>. Entries still waiting after it are reported on standard error.
         /// </summary>
         /// <param name="finalFlushTimeout">The time budget for the final flush; must be positive.</param>
-        /// <returns>A task that completes when the shipper has stopped.</returns>
         public async Task StopAsync(TimeSpan finalFlushTimeout)
         {
             if (finalFlushTimeout <= TimeSpan.Zero)
@@ -204,6 +208,7 @@ namespace AnointedAutomation.Logging
         /// Queues one message: skips Debug, Trace, empty text and anything raised on the shipping flow, applies the
         /// throttle, appends and drops the oldest beyond capacity. Never blocks beyond a short lock and never throws.
         /// </summary>
+        /// <param name="log">The message that was just raised.</param>
         internal void Accept(LogMessage log)
         {
             string? logged = log.Message;
@@ -232,6 +237,8 @@ namespace AnointedAutomation.Logging
         /// <summary>
         /// Sends one batch and returns what happened. Used by the loop and the final flush.
         /// </summary>
+        /// <param name="cancellationToken">Cancels the POST; the batch is put back in the queue before the cancellation is rethrown.</param>
+        /// <returns>Whether there was nothing to send, or the batch was accepted, dropped or queued again.</returns>
         internal async Task<FlushOutcome> FlushOnceAsync(CancellationToken cancellationToken)
         {
             AppendSummaries(force: false);
@@ -253,12 +260,15 @@ namespace AnointedAutomation.Logging
         /// Writes a fault of the shipper itself to the local report (standard error), never into <see cref="LogMessage"/>,
         /// which would feed the shipper its own failures. Listed in aa0005.logger_methods.
         /// </summary>
+        /// <param name="text">What was happening, including the severity word.</param>
+        /// <param name="exception">The fault; written in full.</param>
         internal void LogFault(string text, Exception exception)
         {
             _report(ReportPrefix + text + ": " + exception);
         }
 
         /// <summary>The wait before the next retry after the current run of failures.</summary>
+        /// <returns>The flush interval when nothing has failed; otherwise the doubling backoff, capped at the maximum.</returns>
         internal TimeSpan NextRetryDelay()
         {
             int failures = consecutiveFailures;
@@ -270,6 +280,9 @@ namespace AnointedAutomation.Logging
             return ticks >= _options.backoffMax.Ticks ? _options.backoffMax : TimeSpan.FromTicks((long)ticks);
         }
 
+        /// <summary>Adds one entry to the queue, trims it to capacity and wakes the send loop when a full batch waits.</summary>
+        /// <param name="entry">The entry to queue.</param>
+        /// <param name="front">True to put it before everything already waiting.</param>
         private void Append(ShippedEntry entry, bool front)
         {
             lock (_gate)
@@ -287,6 +300,8 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Queues one Warning for each throttle summary that is ready.</summary>
+        /// <param name="force">True to also summarize keys whose window is still open.</param>
         private void AppendSummaries(bool force)
         {
             foreach (LogStoreThrottleSummary summary in _throttle.TakeSummaries(force))
@@ -295,6 +310,9 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Redacts, clips and serializes a batch into the ingest request JSON.</summary>
+        /// <param name="batch">The entries to send.</param>
+        /// <returns>The JSON body.</returns>
         private string BuildBody(List<ShippedEntry> batch)
         {
             List<WireLine> lines = new List<WireLine>(batch.Count);
@@ -311,11 +329,19 @@ namespace AnointedAutomation.Logging
             return JsonSerializer.Serialize(new WireBody { Logs = lines });
         }
 
+        /// <summary>Cuts text to the longest message the API accepts.</summary>
+        /// <param name="text">The message text.</param>
+        /// <returns>The text, truncated to <see cref="ApiLogShipperOptions.MaxMessageLength"/> characters when longer.</returns>
         private static string Clip(string text)
         {
             return text.Length <= ApiLogShipperOptions.MaxMessageLength ? text : text.Substring(0, ApiLogShipperOptions.MaxMessageLength);
         }
 
+        /// <summary>
+        /// Sends the queue and every pending throttle summary until it is empty, a send must be retried or the time runs out,
+        /// then reports how many entries are left.
+        /// </summary>
+        /// <param name="budget">Cancelled when the final flush time is used up.</param>
         private async Task FinalFlushAsync(CancellationToken budget)
         {
             ShippingFlow.Value = true;
@@ -345,6 +371,11 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Decides from the HTTP status whether the batch is done, dropped or retried.</summary>
+        /// <param name="status">The status the ingest answered with.</param>
+        /// <param name="batch">The entries that were posted.</param>
+        /// <param name="body">The JSON that was posted.</param>
+        /// <returns>The outcome of this flush.</returns>
         private FlushOutcome HandleAnswer(HttpStatusCode status, List<ShippedEntry> batch, string body)
         {
             int code = (int)status;
@@ -363,6 +394,11 @@ namespace AnointedAutomation.Logging
             return HandleRejected(code, batch, body);
         }
 
+        /// <summary>Drops a batch the API refused for good and reports it with a preview of the body.</summary>
+        /// <param name="code">The HTTP status code.</param>
+        /// <param name="batch">The entries being dropped.</param>
+        /// <param name="body">The JSON that was posted.</param>
+        /// <returns><see cref="FlushOutcome.Discarded"/>.</returns>
         private FlushOutcome HandleRejected(int code, List<ShippedEntry> batch, string body)
         {
             Interlocked.Exchange(ref _consecutiveFailures, 0);
@@ -373,6 +409,8 @@ namespace AnointedAutomation.Logging
             return FlushOutcome.Discarded;
         }
 
+        /// <summary>Resets the failure state after a successful POST and queues a Warning for entries dropped while the queue was full.</summary>
+        /// <returns><see cref="FlushOutcome.Sent"/>.</returns>
         private FlushOutcome HandleSent()
         {
             Interlocked.Exchange(ref _consecutiveFailures, 0);
@@ -385,6 +423,10 @@ namespace AnointedAutomation.Logging
             return FlushOutcome.Sent;
         }
 
+        /// <summary>Keeps the batch queued after a 401 or 403, forces the longest backoff and reports the bad key once.</summary>
+        /// <param name="batch">The entries that were refused.</param>
+        /// <param name="code">The HTTP status code.</param>
+        /// <returns><see cref="FlushOutcome.Retry"/>.</returns>
         private FlushOutcome HandleUnauthorized(List<ShippedEntry> batch, int code)
         {
             ReturnToFront(batch);
@@ -397,16 +439,25 @@ namespace AnointedAutomation.Logging
             return FlushOutcome.Retry;
         }
 
+        /// <summary>Says whether a status is worth sending the same batch again: 408, 429 and server errors.</summary>
+        /// <param name="code">The HTTP status code.</param>
+        /// <returns>True when the batch should be retried.</returns>
         private static bool IsRetryStatus(int code)
         {
             return code == 408 || code == 429 || code >= 500;
         }
 
+        /// <summary>Handles <see cref="LogMessage.LogAdded"/> by queueing the message.</summary>
+        /// <param name="sender">The raiser of the event.</param>
+        /// <param name="e">Carries the new message.</param>
         private void OnLogAdded(object sender, LogMessageEventArgs e)
         {
             Accept(e.Log);
         }
 
+        /// <summary>Picks the operation name to send: a scoped operation property first, else the message's operation name.</summary>
+        /// <param name="log">The message being shipped.</param>
+        /// <returns>The operation name, or an empty string when the message has none.</returns>
         private static string OperationOf(LogMessage log)
         {
             if (log.StructuredProperties != null
@@ -419,6 +470,11 @@ namespace AnointedAutomation.Logging
             return log.LocalOperationName == null ? string.Empty : log.LocalOperationName;
         }
 
+        /// <summary>Posts one batch within the POST timeout; a network error or timeout puts the batch back in the queue.</summary>
+        /// <param name="batch">The entries in the body, re-queued on failure.</param>
+        /// <param name="body">The JSON to post.</param>
+        /// <param name="cancellationToken">Cancels the POST.</param>
+        /// <returns>The status when the server answered; otherwise the outcome of the failed attempt.</returns>
         private async Task<(HttpStatusCode? Status, FlushOutcome? Outcome)> PostBatchAsync(List<ShippedEntry> batch, string body, CancellationToken cancellationToken)
         {
             try
@@ -452,6 +508,9 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Applies the configured redactor; if it throws, the whole message is withheld.</summary>
+        /// <param name="text">The message text.</param>
+        /// <returns>The text that is safe to send.</returns>
         private string RedactText(string text)
         {
             Func<string, string>? redact = _options.Redact;
@@ -471,6 +530,9 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Puts a batch back in front and counts one more failure in a row.</summary>
+        /// <param name="batch">The entries that were not sent.</param>
+        /// <returns><see cref="FlushOutcome.Retry"/>.</returns>
         private FlushOutcome RequeueForRetry(List<ShippedEntry> batch)
         {
             ReturnToFront(batch);
@@ -478,6 +540,10 @@ namespace AnointedAutomation.Logging
             return FlushOutcome.Retry;
         }
 
+        /// <summary>Re-queues a batch after a retryable answer and reports when the next try is.</summary>
+        /// <param name="batch">The entries that were not sent.</param>
+        /// <param name="report">The start of the report line, saying what happened.</param>
+        /// <returns><see cref="FlushOutcome.Retry"/>.</returns>
         private FlushOutcome Retry(List<ShippedEntry> batch, string report)
         {
             RequeueForRetry(batch);
@@ -485,6 +551,8 @@ namespace AnointedAutomation.Logging
             return FlushOutcome.Retry;
         }
 
+        /// <summary>Puts a batch back at the head of the queue in its original order, then trims to capacity.</summary>
+        /// <param name="batch">The entries to restore.</param>
         private void ReturnToFront(List<ShippedEntry> batch)
         {
             lock (_gate)
@@ -497,6 +565,8 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>The background loop: sends batches, waits for the flush interval or a full batch, and backs off after failures.</summary>
+        /// <param name="cancellationToken">Ends the loop.</param>
         private async Task RunAsync(CancellationToken cancellationToken)
         {
             ShippingFlow.Value = true;
@@ -536,6 +606,7 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Wakes the send loop when a full batch is waiting. The caller holds the queue lock.</summary>
         private void SignalLocked()
         {
             if (_queue.Count >= _options.batchSize && _batchReady.CurrentCount == 0)
@@ -544,6 +615,8 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Removes up to one batch of the oldest entries from the queue.</summary>
+        /// <returns>The entries, empty when nothing is waiting.</returns>
         private List<ShippedEntry> TakeBatch()
         {
             lock (_gate)
@@ -558,6 +631,7 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Drops and counts the oldest entries beyond capacity. The caller holds the queue lock.</summary>
         private void TrimLocked()
         {
             while (_queue.Count > _options.capacity)
@@ -580,8 +654,14 @@ namespace AnointedAutomation.Logging
             Retry = 3,
         }
 
+        /// <summary>One queued log entry, already reduced to the values the ingest takes.</summary>
         private sealed class ShippedEntry
         {
+            /// <summary>Creates a queued entry.</summary>
+            /// <param name="level">The message type name.</param>
+            /// <param name="message">The message text, not yet redacted or clipped.</param>
+            /// <param name="operation">The operation that logged it.</param>
+            /// <param name="at">The UTC time it was logged.</param>
             internal ShippedEntry(string level, string message, string operation, DateTime at)
             {
                 Level = level;
@@ -590,32 +670,43 @@ namespace AnointedAutomation.Logging
                 this.at = at;
             }
 
+            /// <summary>The UTC time the entry was logged.</summary>
             internal DateTime at { get; }
 
+            /// <summary>The message type name sent as the level.</summary>
             internal string Level { get; }
 
+            /// <summary>The message text before redaction and clipping.</summary>
             internal string Message { get; }
 
+            /// <summary>The operation that logged the entry.</summary>
             internal string Operation { get; }
         }
 
+        /// <summary>The JSON body of one ingest request.</summary>
         private sealed class WireBody
         {
+            /// <summary>The entries of the request.</summary>
             [JsonPropertyName("logs")]
             public List<WireLine> Logs { get; set; } = new List<WireLine>();
         }
 
+        /// <summary>One entry as the ingest reads it.</summary>
         private sealed class WireLine
         {
+            /// <summary>The message type name.</summary>
             [JsonPropertyName("level")]
             public string Level { get; set; } = string.Empty;
 
+            /// <summary>The redacted and clipped message text.</summary>
             [JsonPropertyName("message")]
             public string Message { get; set; } = string.Empty;
 
+            /// <summary>The operation that logged the entry.</summary>
             [JsonPropertyName("operation")]
             public string Operation { get; set; } = string.Empty;
 
+            /// <summary>The UTC log time in round-trip ("O") format.</summary>
             [JsonPropertyName("timestamp")]
             public string Timestamp { get; set; } = string.Empty;
         }

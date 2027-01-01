@@ -189,6 +189,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return "statement-" + householdId + ".txt";
         }
 
+        /// <summary>Parses a JSON string as a date.</summary>
+        /// <param name="value">The JSON value.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <returns>The date.</returns>
         private static DateOnly Date(JsonElement value, string name, string caseName)
         {
             if (value.ValueKind != JsonValueKind.String)
@@ -205,6 +210,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return DateOnly.ParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Reads an optional date property.</summary>
+        /// <param name="element">The JSON object.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <returns>The date, or null when absent.</returns>
         private static DateOnly? OptionalDate(JsonElement element, string name, string caseName)
         {
             JsonElement value;
@@ -216,6 +226,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return Date(value, name, caseName);
         }
 
+        /// <summary>Reads an optional whole number property.</summary>
+        /// <param name="element">The JSON object.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <returns>The number, or null when absent.</returns>
         private static long? OptionalLong(JsonElement element, string name, string caseName)
         {
             JsonElement value;
@@ -234,6 +249,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return number;
         }
 
+        /// <summary>Reads an optional string property.</summary>
+        /// <param name="element">The JSON object.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <returns>The string, or null when absent.</returns>
         private static string? OptionalString(JsonElement element, string name, string caseName)
         {
             JsonElement value;
@@ -245,6 +265,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return String(value, caseName);
         }
 
+        /// <summary>Parses the input file of a fixture case.</summary>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <param name="root">The root object of the case.</param>
+        /// <returns>The parsed input.</returns>
         private static FixtureInput Parse(string caseName, JsonElement root)
         {
             if (root.ValueKind != JsonValueKind.Object)
@@ -294,6 +318,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 "Fixture case " + caseName + " has kind '" + kind + "'; use receipt or statement.");
         }
 
+        /// <summary>Parses a postal address.</summary>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <param name="element">The JSON object.</param>
+        /// <returns>The address.</returns>
         private static PostalAddress ParseAddress(string caseName, JsonElement element)
         {
             string line1 = RequireString(element, "line1", caseName);
@@ -305,6 +333,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return new PostalAddress(line1, line2, city, region, postalCode, countryCode);
         }
 
+        /// <summary>Parses the benefits of a gift.</summary>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <param name="array">The JSON array.</param>
+        /// <returns>The benefits.</returns>
         private static IReadOnlyList<GiftBenefit> ParseBenefits(string caseName, JsonElement array)
         {
             if (array.ValueKind != JsonValueKind.Array)
@@ -325,6 +357,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return benefits;
         }
 
+        /// <summary>Parses a donor.</summary>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <param name="element">The JSON object.</param>
+        /// <returns>The donor.</returns>
         private static Donor ParseDonor(string caseName, JsonElement element)
         {
             string id = RequireString(element, "id", caseName);
@@ -336,6 +372,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return new Donor(id, displayName, familyName, address, emails, householdId);
         }
 
+        /// <summary>Parses the donors of a case.</summary>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <param name="root">The root object of the case.</param>
+        /// <returns>The donors.</returns>
         private static IReadOnlyList<Donor> ParseDonors(string caseName, JsonElement root)
         {
             JsonElement array = RequireProperty(root, "donors", caseName);
@@ -358,6 +398,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return donors;
         }
 
+        /// <summary>Parses an enum value by name, ignoring case.</summary>
+        /// <typeparam name="TEnum">The enum type.</typeparam>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <param name="text">The name.</param>
+        /// <returns>The value.</returns>
         private static TEnum ParseEnum<TEnum>(string caseName, string text)
             where TEnum : struct, Enum
         {
@@ -371,6 +416,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return value;
         }
 
+        /// <summary>Parses a gift.</summary>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <param name="element">The JSON object.</param>
+        /// <returns>The gift.</returns>
         private static Gift ParseGift(string caseName, JsonElement element)
         {
             string id = RequireString(element, "id", caseName);
@@ -388,6 +437,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return new Gift(id, donorId, date, (kind, amountMinor, currency), (description, nonCashCategory), fundOrNote, benefits);
         }
 
+        /// <summary>Parses the gifts of a case.</summary>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <param name="root">The root object of the case.</param>
+        /// <returns>The gifts.</returns>
         private static IReadOnlyList<Gift> ParseGifts(string caseName, JsonElement root)
         {
             JsonElement array = RequireProperty(root, "gifts", caseName);
@@ -405,6 +458,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return gifts;
         }
 
+        /// <summary>Parses the household grouping options.</summary>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <param name="element">The JSON object.</param>
+        /// <returns>The options.</returns>
         private static HouseholdOptions ParseHouseholdOptions(string caseName, JsonElement element)
         {
             bool groupByAddress = RequireBoolean(element, "groupByAddress", caseName);
@@ -441,6 +498,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return new HouseholdOptions(groupByAddress, mergeBySharedEmail, stripPlusTag, doNotMerge);
         }
 
+        /// <summary>Parses the organization.</summary>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <param name="element">The JSON object.</param>
+        /// <returns>The organization.</returns>
         private static Organization ParseOrganization(string caseName, JsonElement element)
         {
             string legalName = RequireString(element, "legalName", caseName);
@@ -452,6 +513,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return new Organization(legalName, ein, address, isReligiousOrg, signerName, signerTitle);
         }
 
+        /// <summary>Parses an array of strings.</summary>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <param name="array">The JSON array.</param>
+        /// <returns>The strings.</returns>
         private static IReadOnlyList<string> ParseStrings(string caseName, JsonElement array)
         {
             if (array.ValueKind != JsonValueKind.Array)
@@ -468,6 +533,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return values;
         }
 
+        /// <summary>Reads a required boolean property.</summary>
+        /// <param name="element">The JSON object.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <returns>The value.</returns>
         private static bool RequireBoolean(JsonElement element, string name, string caseName)
         {
             JsonElement value = RequireProperty(element, name, caseName);
@@ -479,12 +549,22 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return value.GetBoolean();
         }
 
+        /// <summary>Reads a required date property.</summary>
+        /// <param name="element">The JSON object.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <returns>The date.</returns>
         private static DateOnly RequireDate(JsonElement element, string name, string caseName)
         {
             JsonElement value = RequireProperty(element, name, caseName);
             return Date(value, name, caseName);
         }
 
+        /// <summary>Reads a required 32-bit integer property.</summary>
+        /// <param name="element">The JSON object.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <returns>The number.</returns>
         private static int RequireInt(JsonElement element, string name, string caseName)
         {
             long number = RequireLong(element, name, caseName);
@@ -496,6 +576,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return (int)number;
         }
 
+        /// <summary>Reads a required 64-bit integer property.</summary>
+        /// <param name="element">The JSON object.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <returns>The number.</returns>
         private static long RequireLong(JsonElement element, string name, string caseName)
         {
             JsonElement value = RequireProperty(element, name, caseName);
@@ -509,6 +594,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return number;
         }
 
+        /// <summary>Gets a property that must be present.</summary>
+        /// <param name="element">The JSON object.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <returns>The property value.</returns>
         private static JsonElement RequireProperty(JsonElement element, string name, string caseName)
         {
             JsonElement value;
@@ -520,6 +610,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return value;
         }
 
+        /// <summary>Reads a required string property.</summary>
+        /// <param name="element">The JSON object.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <returns>The string.</returns>
         private static string RequireString(JsonElement element, string name, string caseName)
         {
             JsonElement value = RequireProperty(element, name, caseName);
@@ -544,6 +639,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return sourceRoot;
         }
 
+        /// <summary>Gets the text of a JSON string value.</summary>
+        /// <param name="value">The JSON value.</param>
+        /// <param name="caseName">The fixture case name, used in errors.</param>
+        /// <returns>The string.</returns>
         private static string String(JsonElement value, string caseName)
         {
             if (value.ValueKind != JsonValueKind.String)

@@ -207,6 +207,10 @@ namespace AnointedAutomation.Units
         /// <returns>The value and the unit symbol.</returns>
         public override string ToString() => Value.ToString(CultureInfo.InvariantCulture) + " " + Unit.Symbol;
 
+        /// <summary>Chooses the unit of a sum, keeping the absolute temperature unit when one operand is absolute.</summary>
+        /// <param name="left">The left operand.</param>
+        /// <param name="right">The right operand.</param>
+        /// <returns>The unit of the result.</returns>
         private static Unit AdditionResultUnit(Quantity left, Quantity right)
         {
             if (left.Unit.TemperatureKind == TemperatureKind.Absolute)
@@ -222,6 +226,9 @@ namespace AnointedAutomation.Units
             return left.Unit;
         }
 
+        /// <summary>Gets the temperature difference unit that matches an absolute temperature unit.</summary>
+        /// <param name="absolute">The absolute temperature unit.</param>
+        /// <returns>The matching delta unit.</returns>
         private static Unit DeltaUnitOf(Unit absolute)
         {
             if (ReferenceEquals(absolute, Units.Kelvin))
@@ -242,8 +249,15 @@ namespace AnointedAutomation.Units
             return new Unit("Δ" + absolute.Symbol, absolute.Dimension, absolute.ScaleToSi, 0.0, TemperatureKind.Difference);
         }
 
+        /// <summary>Converts a value in SI units to a unit.</summary>
+        /// <param name="si">The SI value.</param>
+        /// <param name="unit">The target unit.</param>
+        /// <returns>The value in the unit.</returns>
         private static double FromSi(double si, Unit unit) => (si - unit.OffsetToSi) / unit.ScaleToSi;
 
+        /// <summary>Throws when a unit argument is null.</summary>
+        /// <param name="unit">The unit to check.</param>
+        /// <param name="paramName">The name of the argument.</param>
         private static void RequireUnit(Unit? unit, string paramName)
         {
             if (unit == null)
@@ -252,6 +266,9 @@ namespace AnointedAutomation.Units
             }
         }
 
+        /// <summary>Converts a quantity to its SI value.</summary>
+        /// <param name="quantity">The quantity.</param>
+        /// <returns>The value in SI units.</returns>
         private static double ToSi(Quantity quantity) => quantity.Value * quantity.Unit.ScaleToSi + quantity.Unit.OffsetToSi;
     }
 }

@@ -14,10 +14,16 @@ using System.Linq;
 namespace AnointedAutomation.Search.Index
 {
     /// <summary>A point in time, read only view of an indexed document list. Safe for concurrent searches.</summary>
+    /// <typeparam name="TDocument">The type of the indexed documents.</typeparam>
     public sealed class IndexSnapshot<TDocument>
     {
         private readonly Dictionary<string, FastFieldColumn> _columns;
 
+        /// <summary>Creates a snapshot of an index and its columns.</summary>
+        /// <param name="documents">The indexed documents, in document id order.</param>
+        /// <param name="index">The inverted index over the text fields.</param>
+        /// <param name="columns">The fast field columns keyed by field name.</param>
+        /// <param name="generation">The number of the rebuild that produced the snapshot.</param>
         internal IndexSnapshot(IReadOnlyList<TDocument> documents, InvertedIndex index, Dictionary<string, FastFieldColumn> columns, long generation)
         {
             Documents = documents;
@@ -53,6 +59,13 @@ namespace AnointedAutomation.Search.Index
             return column;
         }
 
+        /// <summary>Indexes the documents into a new snapshot.</summary>
+        /// <param name="schema">The schema of the index.</param>
+        /// <param name="textFields">The text fields to index.</param>
+        /// <param name="fastFields">The fast fields to build columns for.</param>
+        /// <param name="documents">The documents to index.</param>
+        /// <param name="generation">The number of this rebuild.</param>
+        /// <returns>The new snapshot.</returns>
         internal static IndexSnapshot<TDocument> Build(SearchSchema<TDocument> schema, IReadOnlyList<TextFieldDefinition<TDocument>> textFields, IReadOnlyList<FastFieldDefinition<TDocument>> fastFields, IReadOnlyList<TDocument> documents, long generation)
         {
             TDocument[] docs = new TDocument[documents.Count];

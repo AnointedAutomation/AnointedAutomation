@@ -22,6 +22,7 @@ namespace AnointedAutomation.Search.Analysis
 
         private readonly int _maxTokenLength;
 
+        /// <summary>Creates a tokenizer that splits words longer than a limit into chunks.</summary>
         /// <param name="maxTokenLength">Longer runs are split into pieces of this length (Lucene behavior).</param>
         public StandardTokenizer(int maxTokenLength)
         {
@@ -70,12 +71,20 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>Return whether both neighboring characters are digits.</summary>
+        /// <param name="before">The character before the punctuation.</param>
+        /// <param name="after">The character after the punctuation.</param>
+        /// <returns><c>true</c> if both characters are digits.</returns>
         private static bool BetweenDigits(char before, char after) => char.IsDigit(before) && char.IsDigit(after);
 
         /// <summary>Return whether both neighboring characters are letters.</summary>
+        /// <param name="before">The character before the punctuation.</param>
+        /// <param name="after">The character after the punctuation.</param>
+        /// <returns><c>true</c> if both characters are letters.</returns>
         private static bool BetweenLetters(char before, char after) => char.IsLetter(before) && char.IsLetter(after);
 
         /// <summary>Han, Hiragana and Katakana: Lucene emits each as its own token.</summary>
+        /// <param name="c">The character to classify.</param>
+        /// <returns><c>true</c> if the character is Han, Hiragana or Katakana.</returns>
         private static bool IsIdeographic(char c)
         {
             return (c >= '぀' && c <= 'ヿ')
@@ -85,6 +94,10 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>UAX#29 MidLetter / MidNum / MidNumLet / ExtendNumLet joins (WB6, WB7, WB11, WB12, WB13a/b).</summary>
+        /// <param name="before">The character before the punctuation.</param>
+        /// <param name="c">The punctuation character.</param>
+        /// <param name="after">The character after the punctuation.</param>
+        /// <returns><c>true</c> if the punctuation stays inside the current word.</returns>
         private static bool IsJoiner(char before, char c, char after)
         {
             if (!IsWordChar(after) || IsIdeographic(after))
@@ -94,6 +107,9 @@ namespace AnointedAutomation.Search.Analysis
             return JoinsNeighbors(before, c, after);
         }
 
+        /// <summary>Tests whether a character can be part of a word: letters, digits, combining marks and other number characters.</summary>
+        /// <param name="c">The character to classify.</param>
+        /// <returns><c>true</c> if the character belongs to a word.</returns>
         private static bool IsWordChar(char c)
         {
             if (char.IsLetterOrDigit(c))
@@ -109,6 +125,10 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>Determine which punctuation joins the adjacent characters after boundary validation.</summary>
+        /// <param name="before">The character before the punctuation.</param>
+        /// <param name="c">The punctuation character.</param>
+        /// <param name="after">The character after the punctuation.</param>
+        /// <returns><c>true</c> if the punctuation joins the two characters.</returns>
         private static bool JoinsNeighbors(char before, char c, char after)
         {
             switch (c)
@@ -130,6 +150,9 @@ namespace AnointedAutomation.Search.Analysis
         }
 
         /// <summary>Advance from a non-ideographic word character and classify the complete token before chunking.</summary>
+        /// <param name="text">The text being tokenized.</param>
+        /// <param name="index">The position of the first character of the word; advanced past the word on return.</param>
+        /// <returns>The token type: word, number or alphanumeric.</returns>
         private static TokenType ReadWord(string text, ref int index)
         {
             bool hasLetter = false;

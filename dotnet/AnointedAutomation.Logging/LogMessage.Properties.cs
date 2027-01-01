@@ -94,6 +94,8 @@ namespace AnointedAutomation.Logging
         /// Merges the active scopes (outermost first) and the call-site properties (last, so they win) into
         /// <see cref="StructuredProperties"/> and <see cref="Properties"/>. Leaves both null when there are none.
         /// </summary>
+        /// <param name="log">The message to fill.</param>
+        /// <param name="callProperties">The properties given at the call site, or null.</param>
         internal static void ApplyProperties(LogMessage log, (string Key, object? Value)[]? callProperties)
         {
             ScopeFrame? scope = CurrentScope.Value;
@@ -127,6 +129,13 @@ namespace AnointedAutomation.Logging
         /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
+        /// <param name="messageType">The level.</param>
+        /// <param name="message">The message text.</param>
+        /// <param name="exception">The exception to append, or null.</param>
+        /// <param name="category">The category, or null to derive it from the caller file.</param>
+        /// <param name="callProperties">The properties given at the call site.</param>
+        /// <param name="caller">The compiler-supplied member, file and line.</param>
+        /// <returns>The raised message.</returns>
         internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, (string Member, string File, int Line) caller)
         {
             return new LogMessage(0, messageType, message, exception, category, callProperties, caller.Member, caller.File, caller.Line);
@@ -136,6 +145,13 @@ namespace AnointedAutomation.Logging
         /// Creates and raises a message from a bridge (for example <see cref="LogMessageLogger"/>) that has no compiler
         /// caller information: the operation name is supplied instead of walked from the stack.
         /// </summary>
+        /// <param name="messageType">The level.</param>
+        /// <param name="message">The message text.</param>
+        /// <param name="exception">The exception to append, or null.</param>
+        /// <param name="category">The category.</param>
+        /// <param name="operationName">The operation name to record.</param>
+        /// <param name="callProperties">The properties of this entry.</param>
+        /// <returns>The raised message.</returns>
         internal static LogMessage Emit(MessageType messageType, string? message, Exception? exception, string category, string operationName, (string Key, object? Value)[] callProperties)
         {
             LogMessage log = new LogMessage
@@ -163,6 +179,11 @@ namespace AnointedAutomation.Logging
         /// <summary>
         /// Packs the inline call-site properties of a factory, skipping unused (null-key) slots.
         /// </summary>
+        /// <param name="p1">First property slot.</param>
+        /// <param name="p2">Second property slot.</param>
+        /// <param name="p3">Third property slot.</param>
+        /// <param name="p4">Fourth property slot.</param>
+        /// <returns>The used slots, in order.</returns>
         internal static (string Key, object? Value)[] Pack((string Key, object? Value) p1, (string Key, object? Value) p2, (string Key, object? Value) p3, (string Key, object? Value) p4)
         {
             List<(string Key, object? Value)> list = new List<(string Key, object? Value)>(4);
@@ -177,6 +198,8 @@ namespace AnointedAutomation.Logging
         /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is
         /// logged at Warning with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
         /// </summary>
+        /// <param name="value">The property value.</param>
+        /// <returns>The text, null, or a placeholder naming the type when its ToString threw.</returns>
         internal static string? SafeText(object value)
         {
             try
@@ -198,6 +221,8 @@ namespace AnointedAutomation.Logging
         /// round-trip ("O") format; enums use their name; anything else is written as its invariant-culture text, so a
         /// property can never make logging throw.
         /// </summary>
+        /// <param name="values">The merged properties.</param>
+        /// <returns>The JSON object text.</returns>
         internal static string ToJson(IReadOnlyDictionary<string, object?> values)
         {
             using (MemoryStream stream = new MemoryStream())
@@ -216,6 +241,9 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Copies properties into the merged set; later values replace earlier ones and empty keys are skipped.</summary>
+        /// <param name="merged">The set being built.</param>
+        /// <param name="items">The properties to add.</param>
         private static void Add(Dictionary<string, object?> merged, (string Key, object? Value)[] items)
         {
             foreach ((string key, object? value) in items)
@@ -227,6 +255,10 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Writes the value as a JSON number when it is one of the integer types.</summary>
+        /// <param name="writer">The JSON writer, positioned after a property name.</param>
+        /// <param name="value">The property value.</param>
+        /// <returns>True when it was written.</returns>
         private static bool TryWriteInteger(Utf8JsonWriter writer, object value)
         {
             switch (value)
@@ -254,6 +286,9 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Writes decimals and finite floating point values as numbers, and everything else as text.</summary>
+        /// <param name="writer">The JSON writer.</param>
+        /// <param name="value">The property value.</param>
         private static void WriteFractionalOrText(Utf8JsonWriter writer, object value)
         {
             switch (value)
@@ -273,6 +308,9 @@ namespace AnointedAutomation.Logging
             }
         }
 
+        /// <summary>Writes one property value with the closest JSON type.</summary>
+        /// <param name="writer">The JSON writer.</param>
+        /// <param name="value">The property value, may be null.</param>
         private static void WriteValue(Utf8JsonWriter writer, object? value)
         {
             switch (value)
@@ -309,16 +347,22 @@ namespace AnointedAutomation.Logging
         /// </summary>
         private sealed class ScopeFrame : IDisposable
         {
+            /// <summary>Creates a frame on top of the enclosing scope.</summary>
+            /// <param name="parent">The enclosing frame, or null for the outermost scope.</param>
+            /// <param name="properties">The properties this scope adds.</param>
             internal ScopeFrame(ScopeFrame? parent, (string Key, object? Value)[] properties)
             {
                 Parent = parent;
                 Properties = properties;
             }
 
+            /// <summary>The enclosing frame, or null.</summary>
             internal ScopeFrame? Parent { get; }
 
+            /// <summary>The properties this scope adds.</summary>
             internal (string Key, object? Value)[] Properties { get; }
 
+            /// <inheritdoc/>
             public void Dispose()
             {
                 // Restore the enclosing scope only if this one is still current (a double dispose is a no-op).

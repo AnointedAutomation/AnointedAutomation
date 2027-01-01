@@ -10,12 +10,18 @@ using System.Text;
 
 namespace AnointedAutomation.SolutionChecks;
 
+/// <summary>Finds duplicated declarations and statement runs across the projects of a solution.</summary>
 internal sealed class Scanner
 {
     private readonly Dictionary<string, List<Candidate>> candidates = new(StringComparer.Ordinal);
     private readonly HashSet<string> files = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private readonly Dictionary<string, List<Site>> groups = new(StringComparer.Ordinal);
 
+    /// <summary>Parses one source file and records its declarations as duplicate candidates.</summary>
+    /// <param name="name">The project name used in reports.</param>
+    /// <param name="path">The path of the file.</param>
+    /// <param name="source">The source text.</param>
+    /// <param name="options">The parse options of the project.</param>
     internal void AddSource(string name, string path, string source, CSharpParseOptions options)
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText(source, options, path);
@@ -29,12 +35,18 @@ internal sealed class Scanner
         }
     }
 
+    /// <summary>Compares the recorded candidates and reports the duplicates.</summary>
+    /// <returns>The result of the report, used as the exit code.</returns>
     internal int Check()
     {
         CompareCandidates();
         return Report();
     }
 
+    /// <summary>Loads every project of a solution, scans its sources and reports duplicates.</summary>
+    /// <param name="solution">The path of the solution file.</param>
+    /// <param name="configuration">The build configuration.</param>
+    /// <returns>The process exit code.</returns>
     internal static int Run(string solution, string configuration)
     {
         ProjectGraph graph = new(solution, new Dictionary<string, string> { ["Configuration"] = configuration });
@@ -52,6 +64,11 @@ internal sealed class Scanner
         return scanner.Check();
     }
 
+    /// <summary>Records a declaration as a candidate when it is large enough to matter.</summary>
+    /// <param name="member">The declaration.</param>
+    /// <param name="identifier">The name token of the declaration.</param>
+    /// <param name="project">The project name.</param>
+    /// <param name="model">The lazily built semantic model of the file.</param>
     private void Add(MemberDeclarationSyntax member, SyntaxToken identifier, string project, Lazy<SemanticModel> model)
     {
         SyntaxToken[] tokens = member.DescendantTokens().ToArray();
@@ -78,6 +95,11 @@ internal sealed class Scanner
         AddSite(Fingerprint(tokens, null, default), project, identifier);
     }
 
+    /// <summary>Records runs of consecutive statements in a block as candidates.</summary>
+    /// <param name="block">The block to window over.</param>
+    /// <param name="method">The name token of the enclosing method.</param>
+    /// <param name="project">The project name.</param>
+    /// <param name="model">The lazily built semantic model of the file.</param>
     private void AddBlocks(BlockSyntax block, SyntaxToken method, string project, Lazy<SemanticModel> model)
     {
         // The whole method is already covered. Windows catch copied runs with different surrounding code.
@@ -89,6 +111,12 @@ internal sealed class Scanner
         }
     }
 
+    /// <summary>Files a candidate under the fingerprint of its token shape.</summary>
+    /// <param name="tokens">The tokens of the candidate.</param>
+    /// <param name="method">The name token of the enclosing member.</param>
+    /// <param name="location">The token where the candidate is reported.</param>
+    /// <param name="project">The project name.</param>
+    /// <param name="model">The lazily built semantic model of the file.</param>
     private void AddCandidate(SyntaxToken[] tokens, SyntaxToken method, SyntaxToken location, string project, Lazy<SemanticModel> model)
     {
         string shape = Fingerprint(tokens, null, method);
@@ -100,6 +128,11 @@ internal sealed class Scanner
         matches.Add(new Candidate(project, method, location, tokens, model));
     }
 
+    /// <summary>Adds a reporting site to the group with the given hash.</summary>
+    /// <param name="hash">The fingerprint of the duplicated code.</param>
+    /// <param name="project">The project name.</param>
+    /// <param name="identifier">The token that locates the site.</param>
+    /// <param name="candidate">The candidate the site came from, or null for a whole declaration.</param>
     private void AddSite(string hash, string project, SyntaxToken identifier, Candidate? candidate = null)
     {
         if (!groups.TryGetValue(hash, out List<Site>? sites))
@@ -114,6 +147,7 @@ internal sealed class Scanner
         if (!sites.Any(s => files.Comparer.Equals(s.File, site.File) && s.Offset == site.Offset)) sites.Add(site);
     }
 
+    /// <summary>Refines candidates with matching shapes by their semantic fingerprints and records the sites.</summary>
     private void CompareCandidates()
     {
         foreach (List<Candidate> matches in candidates.Values)
@@ -127,6 +161,12 @@ internal sealed class Scanner
         }
     }
 
+    /// <summary>Builds a text fingerprint of tokens with identifiers normalized.</summary>
+    /// <param name="tokens">The tokens to fingerprint.</param>
+    /// <param name="model">The semantic model used to number symbols, or null for the shape only.</param>
+    /// <param name="identifier">The name token of the member, which is replaced by a placeholder.</param>
+    /// <param name="modelName">The name token of the model type, when fingerprinting a model.</param>
+    /// <returns>The fingerprint.</returns>
     private static string Fingerprint(IEnumerable<SyntaxToken> tokens, SemanticModel? model, SyntaxToken identifier, SyntaxToken modelName = default)
     {
         Dictionary<ISymbol, int> names = new(SymbolEqualityComparer.Default);
@@ -142,6 +182,9 @@ internal sealed class Scanner
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 
+    /// <summary>Gets the name token of a declaration that can be compared.</summary>
+    /// <param name="member">The declaration.</param>
+    /// <returns>The name token, or a default token when the declaration is not compared.</returns>
     private static SyntaxToken GetIdentifier(MemberDeclarationSyntax member)
     {
         return member switch
@@ -154,17 +197,30 @@ internal sealed class Scanner
         };
     }
 
+    /// <summary>Decides whether a declaration is too small to be worth reporting.</summary>
+    /// <param name="member">The declaration.</param>
+    /// <param name="length">The number of tokens in it.</param>
+    /// <returns>True when it is below the size threshold for its kind.</returns>
     private static bool IsBelowThreshold(MemberDeclarationSyntax member, int length)
     {
         return length < (member.IsKind(SyntaxKind.MethodDeclaration) ? 40 : 60) && !member.IsKind(SyntaxKind.EnumDeclaration) && !member.IsKind(SyntaxKind.FieldDeclaration);
     }
 
+    /// <summary>Decides whether a type is a plain data model made of parameters or properties.</summary>
+    /// <param name="type">The type declaration.</param>
+    /// <returns>True when it is a data model.</returns>
     private static bool IsModel(TypeDeclarationSyntax type)
     {
         if (type.ParameterList != null && type.ParameterList.Parameters.Count >= 2 && type.Members.Count == 0) return true;
         return type.Members.Count >= 2 && type.Members.All(member => member.IsKind(SyntaxKind.PropertyDeclaration));
     }
 
+    /// <summary>Replaces a token with a form that ignores local naming.</summary>
+    /// <param name="token">The token.</param>
+    /// <param name="identifier">The name token of the member.</param>
+    /// <param name="model">The semantic model used to resolve symbols.</param>
+    /// <param name="names">The numbers already given to symbols.</param>
+    /// <returns>The normalized token text.</returns>
     private static string Normalize(SyntaxToken token, SyntaxToken identifier, SemanticModel model, Dictionary<ISymbol, int> names)
     {
         if (token == identifier) return "#method";
@@ -181,6 +237,9 @@ internal sealed class Scanner
         return "#" + names[symbol];
     }
 
+    /// <summary>Scans every compiled source file of a project.</summary>
+    /// <param name="project">The evaluated project.</param>
+    /// <param name="root">The solution folder, used to shorten the project name.</param>
     private void ReadProject(ProjectInstance project, string root)
     {
         string name = Path.GetRelativePath(root, project.FullPath).Replace('\\', '/');
@@ -198,6 +257,8 @@ internal sealed class Scanner
         }
     }
 
+    /// <summary>Groups the sites into duplicate pairs and writes them out.</summary>
+    /// <returns>The exit code.</returns>
     private int Report()
     {
         HashSet<(string, int)> reported = [];
@@ -218,6 +279,9 @@ internal sealed class Scanner
         return WriteDiagnostics(duplicates);
     }
 
+    /// <summary>Writes one diagnostic for each duplicate and counts the failures.</summary>
+    /// <param name="duplicates">The duplicate pairs.</param>
+    /// <returns>The number of failures.</returns>
     private int WriteDiagnostics(List<(Site Site, Site Other)> duplicates)
     {
         int failures = 0;
@@ -236,7 +300,21 @@ internal sealed class Scanner
         return failures == 0 ? 0 : 1;
     }
 
+    /// <summary>A piece of code waiting to be compared with others of the same shape.</summary>
+    /// <param name="Project">The project that holds it.</param>
+    /// <param name="Identifier">The name token of the enclosing member.</param>
+    /// <param name="Location">The token where it is reported.</param>
+    /// <param name="Tokens">Its tokens.</param>
+    /// <param name="Model">The lazily built semantic model of its file.</param>
     private sealed record Candidate(string Project, SyntaxToken Identifier, SyntaxToken Location, SyntaxToken[] Tokens, Lazy<SemanticModel> Model);
 
+    /// <summary>A place where duplicated code appears.</summary>
+    /// <param name="Project">The project name.</param>
+    /// <param name="File">The file path.</param>
+    /// <param name="Line">The line number.</param>
+    /// <param name="Offset">The position in the file.</param>
+    /// <param name="Member">The member name.</param>
+    /// <param name="End">The position where the code ends.</param>
+    /// <param name="Block">Whether the site is a run of statements rather than a whole declaration.</param>
     private sealed record Site(string Project, string File, int Line, int Offset, string Member, int End, bool Block);
 }
