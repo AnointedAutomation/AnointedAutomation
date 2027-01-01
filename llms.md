@@ -1602,6 +1602,21 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 dotnet add package AnointedAutomation.Ownership
 ```
 
+### AnointedAutomation.Freestanding 1.0.0
+
+Freestanding x86-64 startup: an assembler, a Multiboot 1 header and a startup stub that takes the bootloader handoff in 32-bit protected mode, enters 64-bit long mode with an identity map, sets up a stack and calls compiled C#.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Freestanding.CodeGen`
+- Key types: `X64Assembler`, `Fixup`, `FixupKind`
+- Notes: Freestanding x86-64 assembler and Multiboot 1 startup stub; checked contracts for the documented patterns, not proven memory safety.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Freestanding (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Freestanding/README.md)
+- Target: net10.0.
+
+```bash
+dotnet add package AnointedAutomation.Freestanding
+```
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.2

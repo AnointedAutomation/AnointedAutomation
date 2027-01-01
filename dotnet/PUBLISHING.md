@@ -71,6 +71,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.SolutionChecks](https://www.nuget.org/packages/AnointedAutomation.SolutionChecks/) (standalone `aa-solution` dotnet tool that checks C# duplicates within and across projects once per solution build; publish after the analyzers it reports against)
 - [AnointedAutomation.Ownership](https://www.nuget.org/packages/AnointedAutomation.Ownership/) (ownership attributes, the freestanding OwnershipCell state machine and the hosted Owner<T> with move and exactly-once release)
 
+- [AnointedAutomation.Freestanding](https://www.nuget.org/packages/AnointedAutomation.Freestanding/) (freestanding x86-64 assembler and Multiboot 1 startup stub)
 `AnointedAutomation.Objects.Mongo` still exists on NuGet.org but no longer lives in this repository and is not
 published from it.
 

@@ -1000,6 +1000,18 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 - Tests: `AnointedAutomation.Ownership.Tests`.
 - README.md: usage and reference.
 
+Freestanding x86-64 startup: an assembler, a Multiboot 1 header and a startup stub that takes the bootloader handoff in 32-bit protected mode, enters 64-bit long mode with an identity map, sets up a stack and calls compiled C#.
+
+- Key types: , , 
+- Tests: .
+- README.md: usage and reference.
+
+### 64a. AnointedAutomation.Freestanding v1.0.0 (`dotnet/AnointedAutomation.Freestanding/`)
+Freestanding x86-64 startup: an assembler, a Multiboot 1 header and a startup stub that takes the bootloader handoff in 32-bit protected mode, enters 64-bit long mode with an identity map, sets up a stack and calls compiled C#.
+
+- Key types: `X64Assembler`, `Fixup`, `FixupKind`
+- Tests: `AnointedAutomation.Freestanding.Tests`.
+- README.md: usage and reference.
 ### 65. AnointedAutomation.DataMigration v1.0.0 (`dotnet/AnointedAutomation.DataMigration/`)
 Exact and fuzzy entity matching for data migration: normalized exact identifiers and blocking keys, bounded pair scoring with MatchScorer, configurable ambiguity margin and candidate/comparison limits, deterministic survivor policies, reviewable exact/fuzzy/ambiguous/rejected/incomplete/unmatched groups, and typed reviewer decisions applied with ApplyDecisions. No silent loss past bounds and no merging of unrelated block members; source records are unchanged.
 
