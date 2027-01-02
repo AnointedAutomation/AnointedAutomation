@@ -12,7 +12,9 @@ namespace AnointedAutomation.Ownership.Analyzers
     internal sealed class OwnershipSymbols
     {
         internal const string OwnerTypeMetadataName = "AnointedAutomation.Ownership.Owner`1";
+        internal const string PureAttributeMetadataName = "System.Diagnostics.Contracts.PureAttribute";
         internal const string ReadLeaseTypeMetadataName = "AnointedAutomation.Ownership.ReadLease`1";
+        internal const string ReadOnlyAttributeMetadataName = "System.Runtime.CompilerServices.ReadOnlyAttribute";
         internal const string ReturnsOwnershipAttributeMetadataName = "AnointedAutomation.Ownership.ReturnsOwnershipAttribute";
         internal const string TransfersOwnershipAttributeMetadataName = "AnointedAutomation.Ownership.TransfersOwnershipAttribute";
         internal const string WriteLeaseTypeMetadataName = "AnointedAutomation.Ownership.WriteLease`1";
@@ -38,9 +40,19 @@ namespace AnointedAutomation.Ownership.Analyzers
         internal INamedTypeSymbol? OwnerType { get; private set; }
 
         /// <summary>
+        /// The resolved PureAttribute type, or null when absent.
+        /// </summary>
+        internal INamedTypeSymbol? PureAttributeType { get; private set; }
+
+        /// <summary>
         /// The resolved ReadLease`1 type, or null when the compilation does not reference it.
         /// </summary>
         internal INamedTypeSymbol? ReadLeaseType { get; private set; }
+
+        /// <summary>
+        /// The resolved ReadOnlyAttribute type, or null when absent.
+        /// </summary>
+        internal INamedTypeSymbol? ReadOnlyAttributeType { get; private set; }
 
         /// <summary>
         /// The resolved ReturnsOwnershipAttribute type, or null when absent.
@@ -58,17 +70,12 @@ namespace AnointedAutomation.Ownership.Analyzers
         internal INamedTypeSymbol? WriteLeaseType { get; private set; }
 
         /// <summary>
-        /// True when <paramref name="type"/> is ReadLease`1 or WriteLease`1.
+        /// True when <paramref name="method"/> has PureAttribute or ReadOnlyAttribute.
         /// </summary>
-        internal bool IsLeaseType(ITypeSymbol? type)
+        internal bool HasPureOrReadOnlyAttribute(IMethodSymbol method)
         {
-            if (type == null)
-            {
-                return false;
-            }
-
-            return (ReadLeaseType != null && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, ReadLeaseType))
-                || (WriteLeaseType != null && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, WriteLeaseType));
+            return HasAttribute(method.GetAttributes(), PureAttributeType)
+                || HasAttribute(method.GetAttributes(), ReadOnlyAttributeType);
         }
 
         /// <summary>
@@ -95,6 +102,20 @@ namespace AnointedAutomation.Ownership.Analyzers
         }
 
         /// <summary>
+        /// True when <paramref name="type"/> is ReadLease`1 or WriteLease`1.
+        /// </summary>
+        internal bool IsLeaseType(ITypeSymbol? type)
+        {
+            if (type == null)
+            {
+                return false;
+            }
+
+            return (ReadLeaseType != null && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, ReadLeaseType))
+                || (WriteLeaseType != null && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, WriteLeaseType));
+        }
+
+        /// <summary>
         /// True when <paramref name="type"/> is Owner`1.
         /// </summary>
         internal bool IsOwnerType(ITypeSymbol? type)
@@ -111,14 +132,21 @@ namespace AnointedAutomation.Ownership.Analyzers
         internal void Resolve(Compilation compilation)
         {
             OwnerType = compilation.GetTypeByMetadataName(OwnerTypeMetadataName);
+            PureAttributeType = compilation.GetTypeByMetadataName(PureAttributeMetadataName);
             ReadLeaseType = compilation.GetTypeByMetadataName(ReadLeaseTypeMetadataName);
+            ReadOnlyAttributeType = compilation.GetTypeByMetadataName(ReadOnlyAttributeMetadataName);
             ReturnsOwnershipAttributeType = compilation.GetTypeByMetadataName(ReturnsOwnershipAttributeMetadataName);
             TransfersOwnershipAttributeType = compilation.GetTypeByMetadataName(TransfersOwnershipAttributeMetadataName);
             WriteLeaseType = compilation.GetTypeByMetadataName(WriteLeaseTypeMetadataName);
         }
 
-        private static bool HasAttribute(ImmutableArray<AttributeData> attributes, INamedTypeSymbol attributeType)
+        private static bool HasAttribute(ImmutableArray<AttributeData> attributes, INamedTypeSymbol? attributeType)
         {
+            if (attributeType == null)
+            {
+                return false;
+            }
+
             return attributes.Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, attributeType));
         }
     }

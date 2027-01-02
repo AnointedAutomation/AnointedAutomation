@@ -13,6 +13,7 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
     {
         private const string LeaseApi = @"
 using System;
+using System.Diagnostics.Contracts;
 using AnointedAutomation.Ownership;
 
 namespace AnointedAutomation.Ownership
@@ -282,8 +283,6 @@ class Test
         public async Task NonPureMethod_AA1010()
         {
             string source = LeaseApi + @"
-using System.Diagnostics.Contracts;
-
 class View
 {
     public void DoWork()
@@ -307,7 +306,7 @@ class Test
     {
         Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), f => { });
         ReadLease<Foo> lease = owner.BorrowRead();
-        {|AA1010:lease.Value.DoWork()|};
+        {|AA1010:lease.Value.View.DoWork()|};
         lease.Dispose();
     }
 }
@@ -323,8 +322,6 @@ class Test
         public async Task PureMethod_Clean()
         {
             string source = LeaseApi + @"
-using System.Diagnostics.Contracts;
-
 class View
 {
     [Pure]
@@ -344,7 +341,7 @@ class Test
     {
         Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), f => { });
         ReadLease<Foo> lease = owner.BorrowRead();
-        lease.Value.PureWork();
+        lease.Value.View.PureWork();
         lease.Dispose();
     }
 }
@@ -376,7 +373,7 @@ class Test
     {
         Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), f => { });
         ReadLease<Foo> lease = owner.BorrowRead();
-        int value = lease.Value.ReadonlyValue;
+        int value = lease.Value.View.ReadonlyValue;
         lease.Dispose();
     }
 }
@@ -527,7 +524,10 @@ class Test
         public async Task LeaseAfterLastRead_StillLive_AA1003()
         {
             string source = LeaseApi + @"
-class Foo { }
+class Foo
+{
+    public int Value { get; set; }
+}
 
 class Test
 {
@@ -535,7 +535,7 @@ class Test
     {
         Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), f => { });
         ReadLease<Foo> lease = owner.BorrowRead();
-        int value = lease.Value.GetHashCode();
+        int value = lease.Value.Value;
         {|AA1003:owner.BorrowWrite()|};
         lease.Dispose();
     }

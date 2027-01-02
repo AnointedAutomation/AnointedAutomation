@@ -138,40 +138,13 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             leases[leaseSymbol] = kind;
+            state.SetBinding(leaseSymbol, ownerResource);
             state.SetResource(ownerResource, new ResourceFacts
             {
                 Flags = ownerFacts.Flags,
                 Owned = ownerFacts.Owned,
                 LiveLeases = leases.ToImmutable()
             });
-        }
-        private static void RecordLeaseConflictIfNeeded(
-            StateBuilder state,
-            int ownerResource,
-            LeaseKind kind,
-            IInvocationOperation invocation,
-            AnalysisContext analysisContext)
-        {
-            ResourceFacts? ownerFacts = state.GetFacts(ownerResource);
-            if (ownerFacts == null)
-            {
-                return;
-            }
-
-            bool hasRead = ownerFacts.LiveLeases.Values.Contains(LeaseKind.Read);
-            bool hasWrite = ownerFacts.LiveLeases.Values.Contains(LeaseKind.Write);
-            if (kind == LeaseKind.Write && hasWrite)
-            {
-                analysisContext.RecordLeaseConflict(invocation, "AA1002");
-            }
-            else if (kind == LeaseKind.Read && hasWrite)
-            {
-                analysisContext.RecordLeaseConflict(invocation, "AA1003");
-            }
-            else if (kind == LeaseKind.Write && hasRead)
-            {
-                analysisContext.RecordLeaseConflict(invocation, "AA1003");
-            }
         }
         private static void AddTryRegionEdges(ControlFlowRegion region, ControlFlowGraph cfg, HashSet<int>[] successors)
         {
@@ -285,6 +258,39 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             return entries;
+        }
+        private static bool ContainsReadLease(IOperation? operation, StateBuilder state)
+        {
+            if (operation == null)
+            {
+                return false;
+            }
+
+            if (TryGetReferencedSymbol(operation, out ISymbol? symbol))
+            {
+                return IsLiveReadLease(state, symbol);
+            }
+
+            switch (operation)
+            {
+                case IMemberReferenceOperation member:
+                    return ContainsReadLease(member.Instance, state);
+                case IArrayElementReferenceOperation arrayElement:
+                    if (arrayElement.ChildOperations.FirstOrDefault() is IOperation array)
+                    {
+                        return ContainsReadLease(array, state);
+                    }
+
+                    return false;
+                case IInvocationOperation invocation:
+                    return ContainsReadLease(invocation.Instance, state);
+                case IParenthesizedOperation parenthesized:
+                    return ContainsReadLease(parenthesized.Operand, state);
+                case IConversionOperation conversion:
+                    return ContainsReadLease(conversion.Operand, state);
+                default:
+                    return false;
+            }
         }
         private static OwnershipState CreateInitialState(IMethodSymbol? method, AnalysisContext analysisContext)
         {
@@ -410,6 +416,20 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return exits;
         }
+        private static IOperation? GetLeaseReceiver(IInvocationOperation invocation)
+        {
+            if (invocation.Instance != null)
+            {
+                return invocation.Instance;
+            }
+
+            if (invocation.TargetMethod.IsExtensionMethod && invocation.Arguments.Length > 0)
+            {
+                return invocation.Arguments[0].Value;
+            }
+
+            return null;
+        }
         private static IMethodSymbol? GetMethodSymbol(ControlFlowGraph cfg)
         {
             SemanticModel? model = cfg.OriginalOperation.SemanticModel;
@@ -439,20 +459,6 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return ProcessOperation(expression, state, analysisContext, collectUses);
         }
-        private static IOperation? GetLeaseReceiver(IInvocationOperation invocation)
-        {
-            if (invocation.Instance != null)
-            {
-                return invocation.Instance;
-            }
-
-            if (invocation.TargetMethod.IsExtensionMethod && invocation.Arguments.Length > 0)
-            {
-                return invocation.Arguments[0].Value;
-            }
-
-            return null;
-        }
         private static bool IsLeaseCreationMethod(IMethodSymbol method, out LeaseKind kind)
         {
             kind = LeaseKind.Unknown;
@@ -470,30 +476,6 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return false;
         }
-        private static LeaseCreation? TryGetLeaseCreation(IOperation value, OwnershipSymbols symbols)
-        {
-            if (value is not IInvocationOperation call)
-            {
-                return null;
-            }
-
-            if (!IsLeaseCreationMethod(call.TargetMethod, out LeaseKind kind))
-            {
-                return null;
-            }
-
-            if (!symbols.IsLeaseType(call.TargetMethod.ReturnType))
-            {
-                return null;
-            }
-
-            if (GetLeaseReceiver(call) == null)
-            {
-                return null;
-            }
-
-            return new LeaseCreation(call, kind);
-        }
         private static bool IsLiveReadLease(StateBuilder state, ISymbol symbol)
         {
             int resourceId = state.GetBinding(symbol);
@@ -507,28 +489,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 && facts.LiveLeases.TryGetValue(symbol, out LeaseKind leaseKind)
                 && leaseKind == LeaseKind.Read;
         }
-        private static bool ContainsReadLease(IOperation? operation, StateBuilder state)
-        {
-            if (operation == null)
-            {
-                return false;
-            }
-
-            if (TryGetReferencedSymbol(operation, out ISymbol? symbol))
-            {
-                return IsLiveReadLease(state, symbol);
-            }
-
-            foreach (IOperation child in operation.ChildOperations)
-            {
-                if (ContainsReadLease(child, state))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
         private static bool IsPureOrReadOnly(IMethodSymbol method, OwnershipSymbols symbols)
         {
             if (method.IsStatic)
@@ -541,12 +501,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return true;
             }
 
-            return method.GetAttributes().Any(attribute =>
-            {
-                string fullName = attribute.AttributeClass?.ToDisplayString() ?? string.Empty;
-                return string.Equals(fullName, "System.Diagnostics.Contracts.PureAttribute", StringComparison.Ordinal)
-                    || string.Equals(fullName, "System.Runtime.CompilerServices.ReadOnlyAttribute", StringComparison.Ordinal);
-            }) || method.IsReadOnly;
+            return symbols.HasPureOrReadOnlyAttribute(method) || method.IsReadOnly;
         }
         private static bool IsStructuredExit(ControlFlowBranch? branch)
         {
@@ -714,82 +669,48 @@ namespace AnointedAutomation.Ownership.Analyzers
                 ProcessOperation(child, state, analysisContext, collectUses);
             }
         }
-        private static bool TryProcessMutationOperation(
+        private static int ProcessFallbackOperation(
             IOperation operation,
             StateBuilder state,
             AnalysisContext analysisContext,
             bool collectUses)
         {
-            if (operation is ICompoundAssignmentOperation compound)
+            if (TryGetVariableReference(operation, out ISymbol? referencedSymbol))
             {
-                if (ContainsReadLease(compound.Target, state) && collectUses)
+                return ProcessSymbolReference(operation, referencedSymbol!, state, analysisContext, collectUses);
+            }
+            if (TryGetWrappedOperand(operation, out IOperation? wrapped))
+            {
+                return ProcessOperation(wrapped!, state, analysisContext, collectUses);
+            }
+            ProcessChildren(operation, state, analysisContext, collectUses);
+            return -1;
+        }
+        private static int ProcessInitializedVariable(
+            ISymbol target,
+            IOperation initializer,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            LeaseCreation? creation = TryGetLeaseCreation(initializer, analysisContext.Symbols);
+            if (creation != null)
+            {
+                IOperation? receiver = GetLeaseReceiver(creation.Invocation);
+                int ownerResource = GetResourceIdOfExpression(receiver, state, analysisContext, collectUses);
+                if (ownerResource >= 0)
                 {
-                    analysisContext.RecordReadLeaseWrite(compound);
+                    AddLease(state, ownerResource, target, creation.Kind, creation.Invocation, analysisContext, collectUses);
+                    return ownerResource;
                 }
-
-                ProcessOperation(compound.Value, state, analysisContext, collectUses);
-                ProcessOperation(compound.Target, state, analysisContext, collectUses);
-                return true;
             }
 
-            return TryProcessIncrementOrDecrement(operation, state, analysisContext, collectUses);
-        }
-        private static void TryProcessReadLeaseArgument(
-            IArgumentOperation argument,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            bool collectUses)
-        {
-            IParameterSymbol? parameter = argument.Parameter;
-            if (parameter == null
-                || (parameter.RefKind != RefKind.Ref && parameter.RefKind != RefKind.Out)
-                || !ContainsReadLease(argument.Value, state)
-                || !collectUses)
+            int valueResource = ProcessOperation(initializer, state, analysisContext, collectUses);
+            if (valueResource >= 0)
             {
-                return;
+                state.SetBinding(target, valueResource);
             }
-
-            analysisContext.RecordReadLeaseWrite(argument);
-        }
-        private static void TryProcessReadLeaseWritesForInvocation(
-            IInvocationOperation invocation,
-            IMethodSymbol method,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            bool collectUses)
-        {
-            if (invocation.Instance != null
-                && ContainsReadLease(invocation.Instance, state)
-                && !IsPureOrReadOnly(method, analysisContext.Symbols)
-                && collectUses)
-            {
-                analysisContext.RecordReadLeaseWrite(invocation);
-            }
-
-            foreach (IArgumentOperation argument in invocation.Arguments)
-            {
-                TryProcessReadLeaseArgument(argument, state, analysisContext, collectUses);
-            }
-        }
-        private static bool TryProcessIncrementOrDecrement(
-            IOperation operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            bool collectUses)
-        {
-            if (operation is not IIncrementOrDecrementOperation increment)
-            {
-                return false;
-            }
-
-            IOperation operand = increment.Target;
-            if (ContainsReadLease(operand, state) && collectUses)
-            {
-                analysisContext.RecordReadLeaseWrite(operation);
-            }
-
-            ProcessOperation(operand, state, analysisContext, collectUses);
-            return true;
+            return valueResource;
         }
         private static int ProcessInvocation(
             IInvocationOperation invocation,
@@ -815,6 +736,16 @@ namespace AnointedAutomation.Ownership.Analyzers
                 }
                 ProcessArguments(invocation, state, analysisContext, collectUses);
                 return CreateResource(invocation, state, analysisContext);
+            }
+
+            if (TryProcessLeaseCreation(invocation, method, state, analysisContext, collectUses))
+            {
+                return -1;
+            }
+
+            if (TryProcessLeaseDispose(invocation, method, state, analysisContext, collectUses))
+            {
+                return -1;
             }
 
             TryProcessReadLeaseWritesForInvocation(invocation, method, state, analysisContext, collectUses);
@@ -951,23 +882,6 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return ProcessFallbackOperation(operation, state, analysisContext, collectUses);
         }
-        private static int ProcessFallbackOperation(
-            IOperation operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            bool collectUses)
-        {
-            if (TryGetVariableReference(operation, out ISymbol? referencedSymbol))
-            {
-                return ProcessSymbolReference(operation, referencedSymbol!, state, analysisContext, collectUses);
-            }
-            if (TryGetWrappedOperand(operation, out IOperation? wrapped))
-            {
-                return ProcessOperation(wrapped!, state, analysisContext, collectUses);
-            }
-            ProcessChildren(operation, state, analysisContext, collectUses);
-            return -1;
-        }
         private static int ProcessOwnerInvocation(
             IInvocationOperation invocation,
             IMethodSymbol method,
@@ -1006,29 +920,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return -1;
         }
-        private static bool TryProcessVariableOperation(
-            IOperation operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            bool collectUses)
-        {
-            if (operation is IVariableDeclarationGroupOperation group)
-            {
-                ProcessVariableDeclarationGroup(group, state, analysisContext, collectUses);
-                return true;
-            }
-            if (operation is IVariableDeclarationOperation declaration)
-            {
-                ProcessVariableDeclaration(declaration, state, analysisContext, collectUses);
-                return true;
-            }
-            if (operation is IVariableDeclaratorOperation declarator)
-            {
-                ProcessVariableDeclarator(declarator, state, analysisContext, collectUses);
-                return true;
-            }
-            return false;
-        }
         private static int ProcessSymbolReference(
             IOperation operation,
             ISymbol symbol,
@@ -1048,7 +939,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return resourceId;
         }
-        private static int ProcessVariableDeclaration(
+        private static void ProcessVariableDeclaration(
             IVariableDeclarationOperation declaration,
             StateBuilder state,
             AnalysisContext analysisContext,
@@ -1073,9 +964,8 @@ namespace AnointedAutomation.Ownership.Analyzers
                     state.SetBinding(declarator.Symbol, valueResource);
                 }
             }
-            return -1;
         }
-        private static int ProcessVariableDeclarationGroup(
+        private static void ProcessVariableDeclarationGroup(
             IVariableDeclarationGroupOperation group,
             StateBuilder state,
             AnalysisContext analysisContext,
@@ -1085,9 +975,8 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 ProcessOperation(declaration, state, analysisContext, collectUses);
             }
-            return -1;
         }
-        private static int ProcessVariableDeclarator(
+        private static void ProcessVariableDeclarator(
             IVariableDeclaratorOperation declarator,
             StateBuilder state,
             AnalysisContext analysisContext,
@@ -1097,33 +986,34 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 ProcessInitializedVariable(declarator.Symbol, declarator.Initializer.Value, state, analysisContext, collectUses);
             }
-            return -1;
         }
-        private static int ProcessInitializedVariable(
-            ISymbol target,
-            IOperation initializer,
+        private static void RecordLeaseConflictIfNeeded(
             StateBuilder state,
-            AnalysisContext analysisContext,
-            bool collectUses)
+            int ownerResource,
+            LeaseKind kind,
+            IInvocationOperation invocation,
+            AnalysisContext analysisContext)
         {
-            LeaseCreation? creation = TryGetLeaseCreation(initializer, analysisContext.Symbols);
-            if (creation != null)
+            ResourceFacts? ownerFacts = state.GetFacts(ownerResource);
+            if (ownerFacts == null)
             {
-                IOperation? receiver = GetLeaseReceiver(creation.Invocation);
-                int ownerResource = GetResourceIdOfExpression(receiver, state, analysisContext, collectUses);
-                if (ownerResource >= 0)
-                {
-                    AddLease(state, ownerResource, target, creation.Kind, creation.Invocation, analysisContext, collectUses);
-                    return ownerResource;
-                }
+                return;
             }
 
-            int valueResource = ProcessOperation(initializer, state, analysisContext, collectUses);
-            if (valueResource >= 0)
+            bool hasRead = ownerFacts.LiveLeases.Values.Contains(LeaseKind.Read);
+            bool hasWrite = ownerFacts.LiveLeases.Values.Contains(LeaseKind.Write);
+            if (kind == LeaseKind.Write && hasWrite)
             {
-                state.SetBinding(target, valueResource);
+                analysisContext.RecordLeaseConflict(invocation, "AA1002");
             }
-            return valueResource;
+            else if (kind == LeaseKind.Read && hasWrite)
+            {
+                analysisContext.RecordLeaseConflict(invocation, "AA1003");
+            }
+            else if (kind == LeaseKind.Write && hasRead)
+            {
+                analysisContext.RecordLeaseConflict(invocation, "AA1003");
+            }
         }
         private static void RecordTransferUseIfMoved(
             IArgumentOperation argument,
@@ -1205,6 +1095,30 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             return builder.ToImmutable();
+        }
+        private static LeaseCreation? TryGetLeaseCreation(IOperation value, OwnershipSymbols symbols)
+        {
+            if (value is not IInvocationOperation call)
+            {
+                return null;
+            }
+
+            if (!IsLeaseCreationMethod(call.TargetMethod, out LeaseKind kind))
+            {
+                return null;
+            }
+
+            if (!symbols.IsLeaseType(call.TargetMethod.ReturnType))
+            {
+                return null;
+            }
+
+            if (GetLeaseReceiver(call) == null)
+            {
+                return null;
+            }
+
+            return new LeaseCreation(call, kind);
         }
         private static bool TryGetReferencedSymbol(IOperation operation, out ISymbol symbol)
         {
@@ -1345,6 +1259,175 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return false;
         }
+        private static bool TryProcessIncrementOrDecrement(
+            IOperation operation,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            if (operation is not IIncrementOrDecrementOperation increment)
+            {
+                return false;
+            }
+
+            IOperation operand = increment.Target;
+            if (ContainsReadLease(operand, state) && collectUses)
+            {
+                analysisContext.RecordReadLeaseWrite(operation);
+            }
+
+            ProcessOperation(operand, state, analysisContext, collectUses);
+            return true;
+        }
+        private static bool TryProcessLeaseCreation(
+            IInvocationOperation invocation,
+            IMethodSymbol method,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            if (!IsLeaseCreationMethod(method, out LeaseKind leaseKind))
+            {
+                return false;
+            }
+
+            IOperation? receiver = GetLeaseReceiver(invocation);
+            int ownerResource = GetResourceIdOfExpression(receiver, state, analysisContext, collectUses);
+            if (ownerResource < 0)
+            {
+                return true;
+            }
+
+            RecordLeaseConflictIfNeeded(state, ownerResource, leaseKind, invocation, analysisContext);
+            if (TryGetVariableReference(invocation, out ISymbol? targetSymbol) && targetSymbol != null)
+            {
+                AddLease(state, ownerResource, targetSymbol, leaseKind, invocation, analysisContext, collectUses);
+            }
+            return true;
+        }
+        private static bool TryProcessLeaseDispose(
+            IInvocationOperation invocation,
+            IMethodSymbol method,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            if (invocation.Instance == null
+                || method.IsStatic
+                || !string.Equals(method.Name, "Dispose", StringComparison.Ordinal)
+                || method.Parameters.Length != 0)
+            {
+                return false;
+            }
+
+            if (invocation.Instance.Type is not ITypeSymbol instanceType
+                || !analysisContext.Symbols.IsLeaseType(instanceType))
+            {
+                return false;
+            }
+
+            int leaseResource = GetResourceIdOfExpression(invocation.Instance, state, analysisContext, collectUses);
+            return leaseResource >= 0
+                && TryProcessDisposeTarget(invocation, leaseResource, state.GetFacts(leaseResource), state, analysisContext, collectUses);
+        }
+        private static bool TryProcessMoveInvocation(
+            IInvocationOperation invocation,
+            IMethodSymbol method,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses,
+            out int result)
+        {
+            result = -1;
+            if (method.IsStatic || !string.Equals(method.Name, "Move", StringComparison.Ordinal) || method.Parameters.Length != 0)
+            {
+                return false;
+            }
+
+            result = ProcessMoveInvocation(invocation, state, analysisContext, collectUses);
+            return true;
+        }
+        private static bool TryProcessMutationOperation(
+            IOperation operation,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            if (operation is ICompoundAssignmentOperation compound)
+            {
+                if (ContainsReadLease(compound.Target, state) && collectUses)
+                {
+                    analysisContext.RecordReadLeaseWrite(compound);
+                }
+
+                ProcessOperation(compound.Value, state, analysisContext, collectUses);
+                ProcessOperation(compound.Target, state, analysisContext, collectUses);
+                return true;
+            }
+
+            return TryProcessIncrementOrDecrement(operation, state, analysisContext, collectUses);
+        }
+        private static void TryProcessReadLeaseArgument(
+            IArgumentOperation argument,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            IParameterSymbol? parameter = argument.Parameter;
+            if (parameter == null
+                || (parameter.RefKind != RefKind.Ref && parameter.RefKind != RefKind.Out)
+                || !ContainsReadLease(argument.Value, state)
+                || !collectUses)
+            {
+                return;
+            }
+
+            analysisContext.RecordReadLeaseWrite(argument);
+        }
+        private static void TryProcessReadLeaseWritesForInvocation(
+            IInvocationOperation invocation,
+            IMethodSymbol method,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            if (invocation.Instance != null
+                && !string.Equals(method.Name, "Dispose", StringComparison.Ordinal)
+                && ContainsReadLease(invocation.Instance, state)
+                && !IsPureOrReadOnly(method, analysisContext.Symbols)
+                && collectUses)
+            {
+                analysisContext.RecordReadLeaseWrite(invocation);
+            }
+
+            foreach (IArgumentOperation argument in invocation.Arguments)
+            {
+                TryProcessReadLeaseArgument(argument, state, analysisContext, collectUses);
+            }
+        }
+        private static bool TryProcessVariableOperation(
+            IOperation operation,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            if (operation is IVariableDeclarationGroupOperation group)
+            {
+                ProcessVariableDeclarationGroup(group, state, analysisContext, collectUses);
+                return true;
+            }
+            if (operation is IVariableDeclarationOperation declaration)
+            {
+                ProcessVariableDeclaration(declaration, state, analysisContext, collectUses);
+                return true;
+            }
+            if (operation is IVariableDeclaratorOperation declarator)
+            {
+                ProcessVariableDeclarator(declarator, state, analysisContext, collectUses);
+                return true;
+            }
+            return false;
+        }
         private static bool TryRemoveLiveLease(
             StateBuilder state,
             int ownerResource,
@@ -1371,36 +1454,19 @@ namespace AnointedAutomation.Ownership.Analyzers
             });
             return true;
         }
-        private static bool TryProcessMoveInvocation(
-            IInvocationOperation invocation,
-            IMethodSymbol method,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            bool collectUses,
-            out int result)
-        {
-            result = -1;
-            if (method.IsStatic || !string.Equals(method.Name, "Move", StringComparison.Ordinal) || method.Parameters.Length != 0)
-            {
-                return false;
-            }
-
-            result = ProcessMoveInvocation(invocation, state, analysisContext, collectUses);
-            return true;
-        }
         private sealed class AnalysisContext
         {
             private readonly List<OwnershipLeaseConflict> _leaseConflicts = new List<OwnershipLeaseConflict>();
             private readonly List<OwnershipLeaseViolation> _leaseViolations = new List<OwnershipLeaseViolation>();
-            private readonly List<ReadLeaseWrite> _readLeaseWrites = new List<ReadLeaseWrite>();
             private readonly Dictionary<IOperation, int> _operationResources = new Dictionary<IOperation, int>();
+            private readonly List<ReadLeaseWrite> _readLeaseWrites = new List<ReadLeaseWrite>();
             private readonly HashSet<IOperation> _recordedLeaseConflicts = new HashSet<IOperation>();
             private readonly HashSet<IOperation> _recordedLeaseViolations = new HashSet<IOperation>();
             private readonly HashSet<IOperation> _recordedReadLeaseWrites = new HashSet<IOperation>();
             private readonly HashSet<IOperation> _recordedUses = new HashSet<IOperation>();
             private readonly List<OwnershipUse> _uses = new List<OwnershipUse>();
-            private OwnershipState _aggregate = OwnershipState.Empty;
             private int _nextResourceId;
+            private OwnershipState _aggregate = OwnershipState.Empty;
 
             internal AnalysisContext(OwnershipSymbols symbols, bool strict)
             {
