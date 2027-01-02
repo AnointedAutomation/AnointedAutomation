@@ -6,6 +6,7 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -158,6 +159,7 @@ namespace AnointedAutomation.ETL.Recipes
                     }
                     catch (JsonException ex)
                     {
+            LogMessage.Error(ex.Message, ex);
                         throw new ShopifyStoreRecipeInputException("Checkpoint line " + (index + 1) + " is not valid JSON.", ex);
                     }
 

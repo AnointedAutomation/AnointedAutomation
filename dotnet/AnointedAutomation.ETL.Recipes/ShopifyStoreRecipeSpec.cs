@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -203,6 +204,7 @@ namespace AnointedAutomation.ETL.Recipes
             }
             catch (JsonException ex)
             {
+            LogMessage.Error(ex.Message, ex);
                 throw new ShopifyStoreRecipeException("The recipe JSON is invalid: " + ex.Message, ex);
             }
 

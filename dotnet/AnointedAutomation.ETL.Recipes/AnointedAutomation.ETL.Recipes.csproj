@@ -36,6 +36,7 @@
     <ProjectReference Include="..\AnointedAutomation.Matching\AnointedAutomation.Matching.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Reporting\AnointedAutomation.Reporting.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Reconciliation\AnointedAutomation.Reconciliation.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
   </ItemGroup>
 
 </Project>

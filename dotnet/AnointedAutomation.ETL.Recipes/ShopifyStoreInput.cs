@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using AnointedAutomation.DataMapper;
 using AnointedAutomation.DataQuality;
 using AnointedAutomation.ETL;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -228,10 +229,12 @@ namespace AnointedAutomation.ETL.Recipes
             }
             catch (IOException ex)
             {
+            LogMessage.Error(ex.Message, ex);
                 throw new ShopifyStoreRecipeInputException(FilePrefix + path + FileActionSuffix, ex);
             }
             catch (UnauthorizedAccessException ex)
             {
+            LogMessage.Error(ex.Message, ex);
                 throw new ShopifyStoreRecipeInputException(FilePrefix + path + FileActionSuffix, ex);
             }
         }
@@ -255,10 +258,12 @@ namespace AnointedAutomation.ETL.Recipes
             }
             catch (CsvException ex)
             {
+            LogMessage.Error(ex.Message, ex);
                 throw new ShopifyStoreRecipeInputException("The " + role + FileRoleSegment + path + InvalidCsvSuffix + ex.Message, ex);
             }
             catch (IOException ex)
             {
+            LogMessage.Error(ex.Message, ex);
                 throw new ShopifyStoreRecipeInputException("The " + role + FileRoleSegment + path + FileActionSuffix, ex);
             }
 
