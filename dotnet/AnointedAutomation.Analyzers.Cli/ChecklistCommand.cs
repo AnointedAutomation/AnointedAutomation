@@ -7,6 +7,8 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using AnointedAutomation.Logging;
 using static AnointedAutomation.Utility.CommandLine.ExitCodes;
 
 namespace AnointedAutomation.Analyzers.Cli
@@ -17,21 +19,21 @@ namespace AnointedAutomation.Analyzers.Cli
     /// </summary>
     internal static class ChecklistCommand
     {
+        private const string JsonReportError = "Could not write the JSON report: ";
+        private const string SarifReportError = "Could not write the SARIF report: ";
+
         private static readonly string[] DefaultAllowedNaReasons =
         {
-            "never",
             "new code with no bug",
             "branchless code",
             "single-valued domains",
             "non-composite code",
             "no quantitative relation",
-            "never for unit tests",
             "generated code, pure declarations",
             "single-condition decisions (branch coverage suffices)",
             "stateless one-liners",
             "plain objects and dtos only",
             "greenfield code",
-            "never for functions with inputs",
             "unordered domains",
             "fewer than 2 interacting conditions",
             "stateless code",
@@ -40,11 +42,15 @@ namespace AnointedAutomation.Analyzers.Cli
             "a full oracle exists",
             "no numeric output",
             "non-critical code",
-            "never (use d7 or f3 when hard)",
             "private helpers covered through the public api",
             "no explicit model",
             "no second implementation"
         };
+
+        private static readonly Regex ItemPattern = new Regex(
+            @"\[ \]\s*(A[1-7]|B[1-5]|C[1-5]|D[1-7]|E[1-5]|F[1-3])\b",
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(2));
 
         private static readonly string[] RequiredIds =
         {
@@ -55,6 +61,11 @@ namespace AnointedAutomation.Analyzers.Cli
             "E1","E2","E3","E4","E5",
             "F1","F2","F3"
         };
+
+        private static readonly Regex StatusPattern = new Regex(
+            @"\b(Met|N/A|NA)\b",
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Runs checklist validation.
@@ -89,34 +100,39 @@ namespace AnointedAutomation.Analyzers.Cli
                 return UsageError;
             }
 
-            string text = File.ReadAllText(fullPath);
-            List<ChecklistResult> results = Evaluate(text, allowed);
-            WriteReports(command, results);
-            WriteSummary(output, fullPath, results);
-            return results.Any(result => !result.Passed) ? Failed : Passed;
-        }
-
-        private static bool ContainsId(string line, string id)
-        {
-            int index = line.IndexOf(id, StringComparison.OrdinalIgnoreCase);
-            if (index < 0)
+            string text;
+            try
             {
-                return false;
+                text = File.ReadAllText(fullPath);
+            }
+            catch (IOException ex)
+            {
+                LogMessage.Error("Could not read the checklist: " + ex.Message, ex);
+                return UsageError;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                LogMessage.Error("Could not read the checklist: " + ex.Message, ex);
+                return UsageError;
             }
 
-            bool startOk = index == 0 || !char.IsLetterOrDigit(line[index - 1]);
-            int end = index + id.Length;
-            bool endOk = end >= line.Length || !char.IsLetterOrDigit(line[end]);
-            return startOk && endOk;
+            List<ChecklistResult> results = Evaluate(text, allowed);
+            if (!WriteReports(command, results, error))
+            {
+                return UsageError;
+            }
+
+            WriteSummary(output, fullPath, results);
+            return results.Any(result => !result.Passed) ? Failed : Passed;
         }
 
         private static List<ChecklistResult> Evaluate(string text, IReadOnlyList<string> allowed)
         {
             List<ChecklistResult> results = new List<ChecklistResult>();
+            Dictionary<string, string> segments = ParseSegments(text);
             foreach (string id in RequiredIds)
             {
-                string? line = FindLine(text, id);
-                if (line == null)
+                if (!segments.TryGetValue(id, out string? line))
                 {
                     results.Add(new ChecklistResult(id, false, "Missing checklist line."));
                     continue;
@@ -130,16 +146,15 @@ namespace AnointedAutomation.Analyzers.Cli
 
         private static ChecklistResult EvaluateLine(string id, string line, IReadOnlyList<string> allowed)
         {
-            string marker = ExtractMarker(line);
-            if (marker.Length == 0)
+            (string? marker, string? evidence, string? reason) = ParseStatus(line);
+            if (marker == null)
             {
-                return new ChecklistResult(id, false, "Line is not marked.");
+                return new ChecklistResult(id, false, "Line must be marked Met or N/A.");
             }
 
-            if (StartsWithWord(marker, "met"))
+            if (marker.Equals("Met", StringComparison.OrdinalIgnoreCase))
             {
-                string evidence = marker.Length > 3 ? marker.Substring(3).Trim().TrimStart(':', '-', ' ') : string.Empty;
-                if (evidence.Length == 0)
+                if (string.IsNullOrWhiteSpace(evidence))
                 {
                     return new ChecklistResult(id, false, "Met requires evidence.");
                 }
@@ -147,118 +162,22 @@ namespace AnointedAutomation.Analyzers.Cli
                 return new ChecklistResult(id, true, "Met");
             }
 
-            if (StartsWithWord(marker, "n/a") || StartsWithWord(marker, "na"))
+            IReadOnlyList<string> allowedReasons = allowed;
+            if (allowedReasons.Count == 0)
             {
-                string reason = ExtractReason(marker);
-                if (reason.Length == 0)
+                allowedReasons = new List<string>(DefaultAllowedNaReasons);
+                if (string.Equals(id, "A3", StringComparison.Ordinal))
                 {
-                    return new ChecklistResult(id, false, "N/A requires an allowed reason.");
-                }
-
-                if (!IsAllowedReason(reason, allowed))
-                {
-                    return new ChecklistResult(id, false, "N/A reason is not allowed: " + reason);
-                }
-
-                return new ChecklistResult(id, true, "N/A");
-            }
-
-            return new ChecklistResult(id, false, "Line must be marked Met or N/A.");
-        }
-
-        private static string ExtractMarker(string line)
-        {
-            int closeBracket = line.LastIndexOf(']');
-            if (closeBracket < 0)
-            {
-                return string.Empty;
-            }
-
-            string afterBracket = line.Substring(closeBracket + 1).Trim();
-            int metIndex = IndexOfWord(afterBracket, "Met");
-            int naIndex = IndexOfWord(afterBracket, "N/A");
-            if (naIndex < 0)
-            {
-                naIndex = IndexOfWord(afterBracket, "NA");
-            }
-
-            int markerIndex = -1;
-            if (metIndex >= 0 && naIndex >= 0)
-            {
-                markerIndex = Math.Min(metIndex, naIndex);
-            }
-            else if (metIndex >= 0)
-            {
-                markerIndex = metIndex;
-            }
-            else
-            {
-                markerIndex = naIndex;
-            }
-
-            if (markerIndex >= 0)
-            {
-                return afterBracket.Substring(markerIndex).Trim();
-            }
-
-            return afterBracket;
-        }
-
-        private static string ExtractReason(string marker)
-        {
-            string value = marker.Trim();
-            if (value.StartsWith("N/A", StringComparison.OrdinalIgnoreCase))
-            {
-                value = value.Substring(3);
-            }
-            else if (value.StartsWith("NA", StringComparison.OrdinalIgnoreCase))
-            {
-                value = value.Substring(2);
-            }
-
-            return value.Trim().TrimStart(':', '-', ' ').Trim();
-        }
-
-        private static string? FindLine(string text, string id)
-        {
-            using (StringReader reader = new StringReader(text))
-            {
-                string? line;
-                while ((line = reader.ReadLine()) != null)
-                {
-                    if (ContainsId(line, id))
-                    {
-                        return line.Trim();
-                    }
+                    allowedReasons = allowedReasons.Append("new code with no bug").ToList();
                 }
             }
 
-            return null;
-        }
-
-        private static int IndexOfWord(string value, string word)
-        {
-            int searchFrom = 0;
-            while (searchFrom <= value.Length - word.Length)
+            if (reason == null || !IsAllowedReason(reason, allowedReasons))
             {
-                int index = value.IndexOf(word, searchFrom, StringComparison.OrdinalIgnoreCase);
-                if (index < 0)
-                {
-                    return -1;
-                }
-
-                bool startOk = index == 0 || !char.IsLetterOrDigit(value[index - 1]);
-                int end = index + word.Length;
-                bool endOk = end >= value.Length || !char.IsLetterOrDigit(value[end]);
-                if (startOk && endOk)
-                {
-                    return index;
-                }
-
-                searchFrom = index + 1;
+                return new ChecklistResult(id, false, "N/A reason is not allowed: " + reason);
             }
 
-            return -1;
+            return new ChecklistResult(id, true, "N/A");
         }
 
         private static bool IsAllowedReason(string reason, IReadOnlyList<string> allowed)
@@ -284,15 +203,30 @@ namespace AnointedAutomation.Analyzers.Cli
             }
 
             List<string> reasons = new List<string>();
-            foreach (string raw in File.ReadAllLines(fullPath))
+            try
             {
-                string line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal))
+                foreach (string raw in File.ReadAllLines(fullPath))
                 {
-                    continue;
-                }
+                    string line = raw.Trim();
+                    if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
 
-                reasons.Add(line);
+                    reasons.Add(line);
+                }
+            }
+            catch (IOException ex)
+            {
+                LogMessage.Error("Could not read the checklist allowlist: " + ex.Message, ex);
+                failed = true;
+                return DefaultAllowedNaReasons;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                LogMessage.Error("Could not read the checklist allowlist: " + ex.Message, ex);
+                failed = true;
+                return DefaultAllowedNaReasons;
             }
 
             if (reasons.Count == 0)
@@ -329,15 +263,54 @@ namespace AnointedAutomation.Analyzers.Cli
             return builder.ToString().Trim().TrimEnd('.', ';');
         }
 
-        private static bool StartsWithWord(string value, string word)
+        private static Dictionary<string, string> ParseSegments(string text)
         {
-            if (!value.StartsWith(word, StringComparison.OrdinalIgnoreCase))
+            MatchCollection matches = ItemPattern.Matches(text);
+            Dictionary<string, string> segments = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < matches.Count; i++)
             {
-                return false;
+                int start = matches[i].Index;
+                int end = i + 1 < matches.Count ? matches[i + 1].Index : text.Length;
+                string segment = text.Substring(start, end - start).Trim();
+                string id = matches[i].Groups[1].Value.ToUpperInvariant();
+                if (!segments.ContainsKey(id))
+                {
+                    segments[id] = segment;
+                }
             }
 
-            int end = word.Length;
-            return end == value.Length || !char.IsLetterOrDigit(value[end]);
+            return segments;
+        }
+
+        private static (string? Marker, string? Evidence, string? Reason) ParseStatus(string line)
+        {
+            Match match = StatusPattern.Match(line);
+            if (!match.Success)
+            {
+                return (null, null, null);
+            }
+
+            string before = line.Substring(0, match.Index).TrimEnd();
+            if (before.EndsWith("not", StringComparison.OrdinalIgnoreCase))
+            {
+                return (null, null, null);
+            }
+
+            string word = match.Value;
+            string after = line.Substring(match.Index + match.Length).TrimStart();
+            if (word.Equals("Met", StringComparison.OrdinalIgnoreCase))
+            {
+                if (after.Length == 0)
+                {
+                    return ("Met", string.Empty, null);
+                }
+
+                string evidence = after.TrimStart(':').TrimStart('-').TrimStart(' ').Trim();
+                return ("Met", evidence.Length == 0 ? null : evidence, null);
+            }
+
+            string reason = after.TrimStart(':').TrimStart('-').TrimStart(' ').Trim();
+            return ("N/A", null, reason.Length == 0 ? null : reason);
         }
 
         private static string WriteJson(IReadOnlyList<ChecklistResult> results)
@@ -363,19 +336,51 @@ namespace AnointedAutomation.Analyzers.Cli
             }
         }
 
-        private static void WriteReports(AnalyzeCommand command, List<ChecklistResult> results)
+        private static bool WriteReports(AnalyzeCommand command, List<ChecklistResult> results, TextWriter error)
         {
             if (command.JsonPath != null)
             {
-                string json = WriteJson(results);
-                File.WriteAllText(command.JsonPath, json);
+                try
+                {
+                    string json = WriteJson(results);
+                    File.WriteAllText(command.JsonPath, json);
+                }
+                catch (IOException ex)
+                {
+                    LogMessage.Error(JsonReportError + ex.Message, ex);
+                    error.WriteLine(JsonReportError + ex.Message);
+                    return false;
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    LogMessage.Error(JsonReportError + ex.Message, ex);
+                    error.WriteLine(JsonReportError + ex.Message);
+                    return false;
+                }
             }
 
             if (command.SarifPath != null)
             {
-                string sarif = WriteSarif(results, command.ChecklistPath ?? throw new InvalidOperationException("ChecklistPath is required."));
-                File.WriteAllText(command.SarifPath, sarif);
+                try
+                {
+                    string sarif = WriteSarif(results, command.ChecklistPath ?? throw new InvalidOperationException("ChecklistPath is required."));
+                    File.WriteAllText(command.SarifPath, sarif);
+                }
+                catch (IOException ex)
+                {
+                    LogMessage.Error(SarifReportError + ex.Message, ex);
+                    error.WriteLine(SarifReportError + ex.Message);
+                    return false;
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    LogMessage.Error(SarifReportError + ex.Message, ex);
+                    error.WriteLine(SarifReportError + ex.Message);
+                    return false;
+                }
             }
+
+            return true;
         }
 
         private static string WriteSarif(IReadOnlyList<ChecklistResult> results, string checklistPath)

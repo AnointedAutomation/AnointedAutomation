@@ -20,9 +20,6 @@ namespace AnointedAutomation.Analyzers.Cli
         public string? BaselinePath { get; private set; }
 
         /// <summary>
-        /// Gets the globs whose matching files are skipped, matched against the repo-relative path.
-        /// </summary>
-        /// <summary>
         /// Gets the checklist allowlist file, or null to use the built-in list.
         /// </summary>
         public string? ChecklistAllowlistPath { get; private set; }

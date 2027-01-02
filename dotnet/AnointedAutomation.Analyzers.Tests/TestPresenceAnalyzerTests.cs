@@ -25,7 +25,50 @@ public class {|AA0035:Worker|}
             await AnalyzerTest.VerifyAnalyzerAsync<TestPresenceAnalyzer>(source, Settings, "Sample");
         }
 
-        /// <summary>Proves a plain data type is exempt.</summary>
+        /// <summary>
+        /// Proves a logic-bearing public type with a sibling <c>WorkerTests.cs</c> supplied as an additional file is
+        /// not reported: the analyzer looks for the paired test instead of always flagging the type.
+        /// </summary>
+        [Fact]
+        public async Task LogicType_WithPairedTest_DoesNotReport()
+        {
+            string source = @"namespace Sample;
+public class Worker
+{
+    public int Run(int value) { return value + 1; }
+}";
+
+            CSharpAnalyzerTest<TestPresenceAnalyzer, DefaultVerifier> test = new CSharpAnalyzerTest<TestPresenceAnalyzer, DefaultVerifier>
+            {
+                TestCode = source
+            };
+            test.TestState.AnalyzerConfigFiles.Add((
+                "/.editorconfig",
+                AnalyzerTest.EditorConfigHeader + Settings));
+            test.TestState.AdditionalFiles.Add(("WorkerTests.cs", "namespace Sample; public class WorkerTests { }"));
+            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
+        }
+
+        /// <summary>
+        /// Proves the rule stays quiet in a test project, so <c>WorkerTests</c> is not told to add <c>WorkerTestsTests.cs</c>.
+        /// </summary>
+        [Fact]
+        public async Task TestProject_NoDiagnostic()
+        {
+            string source = @"namespace Sample;
+public class WorkerTests
+{
+    public int Run(int value) { return value + 1; }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerWithGlobalConfigAsync<TestPresenceAnalyzer>(
+                source,
+                "build_property.IsTestProject = true\n");
+        }
+
+        /// <summary>
+        /// Proves a plain data type is exempt.
+        /// </summary>
         [Fact]
         public async Task PlainDataType_NoDiagnostic()
         {

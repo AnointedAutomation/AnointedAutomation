@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Immutable;
+using System.IO;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -77,14 +78,22 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
+            if (AnalyzerOptionsReader.IsTestProject(context.Options, context.Compilation))
+            {
+                return;
+            }
+
             if (!HasLogicBearingPublicMember(symbol))
             {
                 return;
             }
 
             string expectedFile = symbol.Name + "Tests.cs";
-            // Roslyn analyzers must not perform file IO (RS1035), so paired-test presence is verified by the
-            // solution-level tooling instead of by reading the filesystem here.
+            if (context.Options.AdditionalFiles.Any(additional =>
+                    string.Equals(Path.GetFileName(additional.Path), expectedFile, StringComparison.OrdinalIgnoreCase)))
+            {
+                return;
+            }
 
             Location location = symbol.Locations.Length > 0 ? symbol.Locations[0] : Location.None;
             context.ReportDiagnostic(Diagnostic.Create(Rule, location, symbol.Name, expectedFile));

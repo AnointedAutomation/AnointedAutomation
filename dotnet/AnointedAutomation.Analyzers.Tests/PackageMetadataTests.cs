@@ -57,6 +57,17 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
+        /// Proves the package props expose EnforceTestSufficiency as a compiler-visible property, so
+        /// build_property.EnforceTestSufficiency reaches the analyzer and scopes the rule per project.
+        /// </summary>
+        [Fact]
+        public void PackageProps_ExposesEnforceTestSufficiency()
+        {
+            string props = File.ReadAllText(FindFile("dotnet/AnointedAutomation.Analyzers/build/AnointedAutomation.Analyzers.props"));
+            Assert.Contains("<CompilerVisibleProperty Include=\"EnforceTestSufficiency\" />", props);
+        }
+
+        /// <summary>
         /// Proves the README rule table lists exactly the rule ids the assembly defines.
         /// </summary>
         [Fact]
@@ -115,6 +126,28 @@ namespace AnointedAutomation.Analyzers.Tests
 
             ids.Sort(StringComparer.Ordinal);
             return ids;
+        }
+
+        /// <summary>
+        /// Walks up from the test assembly to the repository root and returns the file at <paramref name="relative"/>.
+        /// </summary>
+        /// <param name="relative">The repo-relative path.</param>
+        /// <returns>The full path.</returns>
+        private static string FindFile(string relative)
+        {
+            DirectoryInfo? directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory != null)
+            {
+                string candidate = Path.Combine(directory.FullName, relative);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                directory = directory.Parent;
+            }
+
+            throw new FileNotFoundException(relative);
         }
 
         /// <summary>
