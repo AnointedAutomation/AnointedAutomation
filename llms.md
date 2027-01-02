@@ -1666,6 +1666,22 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 dotnet add package AnointedAutomation.Ownership
 ```
 
+### AnointedAutomation.Ownership.Analyzers 1.0.0
+
+Opt-in Roslyn borrow checking for explicit ownership contracts: reports leases that stay live across await or yield (AA1009). Carries no reference to the Ownership assembly; ownership types are recognized by metadata name only.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Ownership.Analyzers`, `AnointedAutomation.Ownership.Analyzers.Rules`
+- Key types: `OwnershipAnalyzer`, `OwnershipDiagnosticIds`, `OwnershipFlowAnalysis`, `OwnershipFlowResult`
+- Rules: AA1009 a lease must not stay live across `await` or `yield` (Warning, no code fix): reports a lease live at an `await`, `yield return` or `yield break`, including a lease live on one branch into an await and an `await using` of a lease at its declaration. A lease disposed before the suspension and a new lease acquired after it are clean; `Owner<T>` may cross an await.
+- Notes: A development dependency (`developmentDependency` true, `IncludeBuildOutput` false): the assembly ships in `analyzers/dotnet/cs`, so the package has no `lib/` folder and no dependencies. netstandard2.0 is deliberate: analyzers load into compilers that run on older runtimes. One analyzer runs one shared flow pass per method body and hands the result to per-rule checkers. AA1009 is configured through `.editorconfig` (`dotnet_diagnostic.AA1009.severity`).
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/README.md)
+- Target: netstandard2.0.
+
+```bash
+dotnet add package AnointedAutomation.Ownership.Analyzers
+```
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.2

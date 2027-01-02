@@ -913,6 +913,30 @@
       "notes": "NativeBuffer<T>.Allocate(INativeAllocator allocator, int length, int alignment) is the only factory: a null allocator throws ArgumentNullException, length < 1, an alignment that is not a positive power of two and length * sizeof(T) above int.MaxValue throw ArgumentOutOfRangeException before any allocation, and an allocator that returns IntPtr.Zero throws NativeAllocationException with the byte count and alignment. Read and Write check the index against [0, Length) and throw ObjectDisposedException after Dispose. BorrowSpan returns a SpanLease<T> that adds one SafeHandle reference; Dispose ends it exactly once, Span after that throws ObjectDisposedException, and a buffer disposed while leased frees the memory when the last lease ends. SystemNativeAllocator.Instance uses NativeMemory.AlignedAlloc and AlignedFree; the memory is not zeroed."
     },
     {
+      "id": "AnointedAutomation.Ownership.Analyzers",
+      "version": "1.0.0",
+      "targetFramework": "netstandard2.0",
+      "description": "Opt-in Roslyn borrow checking for explicit ownership contracts: reports leases that stay live across await or yield (AA1009). Carries no reference to the Ownership assembly; ownership types are recognized by metadata name only.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership.Analyzers",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Ownership.Analyzers",
+        "AnointedAutomation.Ownership.Analyzers.Rules"
+      ],
+      "keyTypes": [
+        "OwnershipAnalyzer",
+        "OwnershipDiagnosticIds",
+        "OwnershipFlowAnalysis",
+        "OwnershipFlowResult"
+      ],
+      "notes": "A development dependency (developmentDependency true, IncludeBuildOutput false): the assembly ships in analyzers/dotnet/cs, so the package has no lib/ folder and no dependencies. netstandard2.0 is deliberate: analyzers load into compilers that run on older runtimes. AA1009 reports a lease live at an await, yield return or yield break (Warning, no code fix), including a lease live on one branch into an await and an await using of a lease at its declaration. A lease disposed before the suspension and a new lease acquired after it are clean; Owner<T> may cross an await. AA1009 is configured through .editorconfig (dotnet_diagnostic.AA1009.severity)."
+    },
+    {
       "id": "AnointedAutomation.Pipelines",
       "version": "1.0.2",
       "targetFramework": "net10.0",
