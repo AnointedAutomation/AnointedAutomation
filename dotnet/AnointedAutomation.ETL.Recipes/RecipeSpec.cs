@@ -656,7 +656,12 @@ namespace AnointedAutomation.ETL.Recipes
                 List<string> columns = new List<string>();
                 foreach (JsonNode? column in columnsNode.AsArray())
                 {
-                    string name = column.GetValue<string>();
+                    if (column == null)
+                    {
+                        throw new ArgumentException("The output '" + id + "' has a null column.", parameterName);
+                    }
+
+                    string name = column.GetValue<string>() ?? throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
                     if (string.IsNullOrWhiteSpace(name))
                     {
                         throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
