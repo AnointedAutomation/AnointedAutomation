@@ -285,7 +285,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         }
         private static bool TryGetLocalOrParameter(IOperation? operation, out ISymbol symbol)
         {
-            IOperation current = Unwrap(operation);
+            IOperation? current = Unwrap(operation);
             if (current is ILocalReferenceOperation localReference)
             {
                 symbol = localReference.Local;
@@ -1303,9 +1303,18 @@ private static ControlFlowBranch? GetNullBranch(BasicBlock block, IBinaryOperati
             IOperation? current = operation;
             while (current is IParenthesizedOperation or IConversionOperation or IFlowCaptureOperation)
             {
-                current = current is IParenthesizedOperation parenthesized ? parenthesized.Operand
-                    : current is IConversionOperation conversion ? conversion.Operand
-                    : ((IFlowCaptureOperation)current).Value;
+                if (current is IParenthesizedOperation parenthesized)
+                {
+                    current = parenthesized.Operand;
+                }
+                else if (current is IConversionOperation conversion)
+                {
+                    current = conversion.Operand;
+                }
+                else
+                {
+                    current = ((IFlowCaptureOperation)current).Value;
+                }
             }
             return current;
         }
