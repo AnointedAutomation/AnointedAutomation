@@ -235,7 +235,7 @@ namespace AnointedAutomation.ETL.Recipes
                 }
 
                 Table table = Table.FromRows(output.Columns, result.Outputs[output.Id]);
-                string text = output.Kind == "csv" ? table.ToCsv() : table.ToJson();
+                string text = string.Equals(output.Kind, "csv", StringComparison.Ordinal) ? table.ToCsv() : table.ToJson();
                 string temporary = path + ".tmp";
                 File.WriteAllText(temporary, text, new UTF8Encoding(false));
                 File.Move(temporary, path, true);
