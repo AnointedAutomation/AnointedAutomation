@@ -546,7 +546,7 @@ namespace AnointedAutomation.ETL.Recipes
                 int number => number.ToString(CultureInfo.InvariantCulture),
                 long number => number.ToString(CultureInfo.InvariantCulture),
                 bool flag => flag ? "true" : "false",
-                _ => value.ToString() ?? string.Empty
+                _ => value.ToString() ?? throw new InvalidOperationException("The value could not be converted to a string.")
             };
         }
 
