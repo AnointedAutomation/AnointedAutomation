@@ -10,7 +10,7 @@ namespace AnointedAutomation.Analyzers.Tests
     /// </summary>
     public class FoundationTagAnalyzerTests
     {
-        private const string Settings = "anointed_automation.test_sufficiency = true\n";
+        private static readonly string Settings = "anointed_automation.test_sufficiency = true\n";
 
         private const string Stubs = @"namespace Xunit {
 public class FactAttribute : System.Attribute {}
@@ -26,7 +26,6 @@ public sealed class FoundationAttribute : System.Attribute { public FoundationAt
         public async Task FactWithoutFoundation_Reports()
         {
             string source = Stubs + @"
-namespace Tests;
 public class WorkerTests {
     [Xunit.Fact]
     public void {|AA0022:Works|}() { }
@@ -39,7 +38,6 @@ public class WorkerTests {
         public async Task FactWithFoundationAttribute_NoDiagnostic()
         {
             string source = Stubs + @"
-namespace Tests;
 public class WorkerTests {
     [Sample.Foundation(""spec: issue #1"")]
     [Xunit.Fact]
@@ -53,7 +51,6 @@ public class WorkerTests {
         public async Task FactWithFoundationDocTag_NoDiagnostic()
         {
             string source = Stubs + @"
-namespace Tests;
 public class WorkerTests {
     /// <foundation>spec: issue #1</foundation>
     [Xunit.Fact]
@@ -67,7 +64,6 @@ public class WorkerTests {
         public async Task NonTestMethod_NoDiagnostic()
         {
             string source = Stubs + @"
-namespace Tests;
 public class WorkerTests {
     public void Helper() { }
 }";
@@ -79,7 +75,6 @@ public class WorkerTests {
         public async Task NotEnabled_NoDiagnostic()
         {
             string source = Stubs + @"
-namespace Tests;
 public class WorkerTests {
     [Xunit.Fact]
     public void Works() { }

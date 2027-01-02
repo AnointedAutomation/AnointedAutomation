@@ -49,7 +49,7 @@ is not ignored: the rule keeps its default and reports **AA9000** (error) as `In
 | Key | Kind | Notes |
 |-----|------|-------|
 | `build_property.IsTestProject` | bool, supplied by MSBuild | Read by `AnalyzerOptionsReader.IsTestProject`; true when the assembly name also ends with `.Tests` or `.Test`. |
-| `dotnet_diagnostic.AA0001.severity` … `AA0019.severity` | severity | The standard .editorconfig severity for each rule. |
+| `dotnet_diagnostic.AA0001.severity` … `AA0022.severity` | severity | The standard .editorconfig severity for each rule. |
 | `aa0019.max_parameters` | int 1-255, default `7` | AA0019: the most parameters a method or constructor may have without a smaller overload. |
 | `build_property.EnforceTestSufficiency` / `anointed_automation.test_sufficiency` | bool, default `false` | AA0021/AA0022: opt in to test-sufficiency checks for our own projects. |
 | `aa0005.logger_methods` | list | AA0005: the logger methods that count, as `Namespace.Type.Method`. |

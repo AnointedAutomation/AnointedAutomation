@@ -14,7 +14,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         public async Task Checklist_AllMet_Exits0()
         {
             string path = Path.Combine(Path.GetTempPath(), "checklist-" + Guid.NewGuid().ToString("N") + ".md");
-            File.WriteAllText(path, All("Met: evidence"));
+            await File.WriteAllTextAsync(path, All("Met: evidence"));
             try
             {
                 RunResult result = await Runner.Run(new FakeProjectLoader(), "--checklist", path);
@@ -25,15 +25,15 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         [Fact]
-        public async Task Checklist_MissingLine_Exits1()
+        public async Task Checklist_AllowedNa_Exits0()
         {
             string path = Path.Combine(Path.GetTempPath(), "checklist-" + Guid.NewGuid().ToString("N") + ".md");
-            File.WriteAllText(path, All("Met: evidence").Replace("[ ] A1 falsifiable assertions Met: evidence\n", ""));
+            string text = All("Met: evidence").Replace("[ ] A3 red-then-green for bug fixes Met: evidence", "[ ] A3 red-then-green for bug fixes N/A: new code with no bug");
+            await File.WriteAllTextAsync(path, text);
             try
             {
                 RunResult result = await Runner.Run(new FakeProjectLoader(), "--checklist", path);
-                Assert.Equal(1, result.ExitCode);
-                Assert.Contains("A1", result.Output);
+                Assert.Equal(0, result.ExitCode);
             }
             finally { File.Delete(path); }
         }
@@ -42,9 +42,9 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         public async Task Checklist_BadNaReason_Exits1()
         {
             string path = Path.Combine(Path.GetTempPath(), "checklist-" + Guid.NewGuid().ToString("N") + ".md");
-            File.WriteAllText(path, All("Met: evidence").Replace("A3 falsifiable assertions? no", "A3")); // noop
+            await File.WriteAllTextAsync(path, All("Met: evidence").Replace("A3 falsifiable assertions? no", "A3")); // noop
             string text = All("Met: evidence").Replace("[ ] A3 red-then-green for bug fixes Met: evidence", "[ ] A3 red-then-green for bug fixes N/A: because lazy");
-            File.WriteAllText(path, text);
+            await File.WriteAllTextAsync(path, text);
             try
             {
                 RunResult result = await Runner.Run(new FakeProjectLoader(), "--checklist", path);
@@ -55,15 +55,15 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         [Fact]
-        public async Task Checklist_AllowedNa_Exits0()
+        public async Task Checklist_MissingLine_Exits1()
         {
             string path = Path.Combine(Path.GetTempPath(), "checklist-" + Guid.NewGuid().ToString("N") + ".md");
-            string text = All("Met: evidence").Replace("[ ] A3 red-then-green for bug fixes Met: evidence", "[ ] A3 red-then-green for bug fixes N/A: new code with no bug");
-            File.WriteAllText(path, text);
+            await File.WriteAllTextAsync(path, All("Met: evidence").Replace("[ ] A1 falsifiable assertions Met: evidence\n", ""));
             try
             {
                 RunResult result = await Runner.Run(new FakeProjectLoader(), "--checklist", path);
-                Assert.Equal(0, result.ExitCode);
+                Assert.Equal(1, result.ExitCode);
+                Assert.Contains("A1", result.Output);
             }
             finally { File.Delete(path); }
         }

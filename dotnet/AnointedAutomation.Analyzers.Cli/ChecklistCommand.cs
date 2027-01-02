@@ -17,16 +17,6 @@ namespace AnointedAutomation.Analyzers.Cli
     /// </summary>
     internal static class ChecklistCommand
     {
-        private static readonly string[] RequiredIds =
-        {
-            "A1","A2","A3","A4","A5","A6","A7",
-            "B1","B2","B3","B4","B5",
-            "C1","C2","C3","C4","C5",
-            "D1","D2","D3","D4","D5","D6","D7",
-            "E1","E2","E3","E4","E5",
-            "F1","F2","F3"
-        };
-
         private static readonly string[] DefaultAllowedNaReasons =
         {
             "never",
@@ -56,6 +46,16 @@ namespace AnointedAutomation.Analyzers.Cli
             "no second implementation"
         };
 
+        private static readonly string[] RequiredIds =
+        {
+            "A1","A2","A3","A4","A5","A6","A7",
+            "B1","B2","B3","B4","B5",
+            "C1","C2","C3","C4","C5",
+            "D1","D2","D3","D4","D5","D6","D7",
+            "E1","E2","E3","E4","E5",
+            "F1","F2","F3"
+        };
+
         /// <summary>
         /// Runs checklist validation.
         /// </summary>
@@ -70,8 +70,13 @@ namespace AnointedAutomation.Analyzers.Cli
                 throw new ArgumentNullException(nameof(command));
             }
 
-            string fullPath = Path.GetFullPath(command.ChecklistPath ?? string.Empty);
-            if (!File.Exists(fullPath))
+            if (command.ChecklistPath == null)
+            {
+                error.WriteLine("The checklist does not exist: " + command.ChecklistPath);
+                return UsageError;
+            }
+
+            string fullPath = Path.GetFullPath(command.ChecklistPath);
             {
                 error.WriteLine("The checklist does not exist: " + command.ChecklistPath);
                 return UsageError;
@@ -88,6 +93,20 @@ namespace AnointedAutomation.Analyzers.Cli
             WriteReports(command, results);
             WriteSummary(output, fullPath, results);
             return results.Any(result => !result.Passed) ? Failed : Passed;
+        }
+
+        private static bool ContainsId(string line, string id)
+        {
+            int index = line.IndexOf(id, StringComparison.OrdinalIgnoreCase);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            bool startOk = index == 0 || !char.IsLetterOrDigit(line[index - 1]);
+            int end = index + id.Length;
+            bool endOk = end >= line.Length || !char.IsLetterOrDigit(line[end]);
+            return startOk && endOk;
         }
 
         private static List<ChecklistResult> Evaluate(string text, IReadOnlyList<string> allowed)
@@ -189,32 +208,10 @@ namespace AnointedAutomation.Analyzers.Cli
             return null;
         }
 
-        private static bool ContainsId(string line, string id)
-        {
-            int index = line.IndexOf(id, StringComparison.OrdinalIgnoreCase);
-            if (index < 0)
-            {
-                return false;
-            }
-
-            bool startOk = index == 0 || !char.IsLetterOrDigit(line[index - 1]);
-            int end = index + id.Length;
-            bool endOk = end >= line.Length || !char.IsLetterOrDigit(line[end]);
-            return startOk && endOk;
-        }
-
         private static bool IsAllowedReason(string reason, IReadOnlyList<string> allowed)
         {
             string normalized = NormalizeReason(reason);
-            foreach (string candidate in allowed)
-            {
-                if (string.Equals(normalized, NormalizeReason(candidate), StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return allowed.Any(candidate => string.Equals(normalized, NormalizeReason(candidate), StringComparison.Ordinal));
         }
 
         private static IReadOnlyList<string> LoadAllowedReasons(string? allowlistPath, TextWriter error, out bool failed)
@@ -290,21 +287,6 @@ namespace AnointedAutomation.Analyzers.Cli
             return end == value.Length || !char.IsLetterOrDigit(value[end]);
         }
 
-        private static void WriteReports(AnalyzeCommand command, List<ChecklistResult> results)
-        {
-            if (command.JsonPath != null)
-            {
-                string json = WriteJson(results);
-                File.WriteAllText(command.JsonPath, json);
-            }
-
-            if (command.SarifPath != null)
-            {
-                string sarif = WriteSarif(results, command.ChecklistPath ?? string.Empty);
-                File.WriteAllText(command.SarifPath, sarif);
-            }
-        }
-
         private static string WriteJson(IReadOnlyList<ChecklistResult> results)
         {
             using (MemoryStream stream = new MemoryStream())
@@ -325,6 +307,21 @@ namespace AnointedAutomation.Analyzers.Cli
                 }
 
                 return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+            }
+        }
+
+        private static void WriteReports(AnalyzeCommand command, List<ChecklistResult> results)
+        {
+            if (command.JsonPath != null)
+            {
+                string json = WriteJson(results);
+                File.WriteAllText(command.JsonPath, json);
+            }
+
+            if (command.SarifPath != null)
+            {
+                string sarif = WriteSarif(results, command.ChecklistPath ?? throw new InvalidOperationException("ChecklistPath is required."));
+                File.WriteAllText(command.SarifPath, sarif);
             }
         }
 

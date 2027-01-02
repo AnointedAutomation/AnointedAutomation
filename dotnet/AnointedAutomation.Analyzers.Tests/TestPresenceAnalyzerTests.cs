@@ -42,7 +42,7 @@ public class Person
         public async Task Record_NoDiagnostic()
         {
             string source = @"namespace Sample;
-public record Person(string Name, int Age);";
+public record Person { public string Name { get; set; } public int Age { get; set; } }";
             await AnalyzerTest.VerifyAnalyzerAsync<TestPresenceAnalyzer>(source, Settings, "Sample");
         }
 

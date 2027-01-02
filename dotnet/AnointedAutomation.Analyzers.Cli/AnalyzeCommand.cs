@@ -22,6 +22,19 @@ namespace AnointedAutomation.Analyzers.Cli
         /// <summary>
         /// Gets the globs whose matching files are skipped, matched against the repo-relative path.
         /// </summary>
+        /// <summary>
+        /// Gets the checklist allowlist file, or null to use the built-in list.
+        /// </summary>
+        public string? ChecklistAllowlistPath { get; private set; }
+
+        /// <summary>
+        /// Gets the checklist file to validate, or null.
+        /// </summary>
+        public string? ChecklistPath { get; private set; }
+
+        /// <summary>
+        /// Gets the globs whose matching files are skipped, matched against the repo-relative path.
+        /// </summary>
         public List<string> Excludes { get; } = new List<string>();
 
         /// <summary>
@@ -33,16 +46,6 @@ namespace AnointedAutomation.Analyzers.Cli
         /// Gets the lowest severity to report. A warning also reports errors; an error reports errors only.
         /// </summary>
         public DiagnosticSeverity MinimumSeverity { get; private set; } = DiagnosticSeverity.Warning;
-
-        /// <summary>
-        /// Gets the checklist file to validate, or null.
-        /// </summary>
-        public string? ChecklistPath { get; private set; }
-
-        /// <summary>
-        /// Gets the checklist allowlist file, or null to use the built-in list.
-        /// </summary>
-        public string? ChecklistAllowlistPath { get; private set; }
 
         /// <summary>
         /// Gets the solution, solution filter or project to analyze.
@@ -159,21 +162,19 @@ namespace AnointedAutomation.Analyzers.Cli
         /// <returns>True for an option the tool defines.</returns>
         private static bool IsKnownOption(string argument)
         {
-            switch (argument)
+            string[] known = new[]
             {
-                case "--rules":
-                case "--severity":
-                case "--baseline":
-                case "--write-baseline":
-                case "--json":
-                case "--sarif":
-                case "--exclude":
-                case "--checklist":
-                case "--checklist-allowlist":
-                    return true;
-                default:
-                    return false;
-            }
+                "--baseline",
+                "--checklist",
+                "--checklist-allowlist",
+                "--exclude",
+                "--json",
+                "--rules",
+                "--sarif",
+                "--severity",
+                "--write-baseline"
+            };
+            return known.Contains(argument, StringComparer.Ordinal);
         }
 
         /// <summary>
