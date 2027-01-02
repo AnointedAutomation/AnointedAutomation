@@ -1,0 +1,18 @@
+private static List<int> GetDeclarators(ControlFlowGraph cfg, ControlFlowRegion region)
+        {
+            List<int> exits = new List<int>();
+            for (int ordinal = region.FirstBlockOrdinal; ordinal <= region.LastBlockOrdinal; ordinal++)
+            {
+                BasicBlock block = cfg.Blocks[ordinal];
+                if (!ReferenceEquals(block.EnclosingRegion, region))
+                {
+                    continue;
+                }
+
+                if (IsStructuredExit(block.FallThroughSuccessor) || IsStructuredExit(block.ConditionalSuccessor))
+                {
+                    exits.Add(ordinal);
+                }
+            }
+            return exits;
+        }
