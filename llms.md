@@ -1478,6 +1478,22 @@ dotnet tool install -g AnointedAutomation.Analyzers.Cli
 anointed-analyze ../MySolution.sln --baseline analyzers.baseline.json --sarif analyzers.sarif
 ```
 
+### AnointedAutomation.Ownership.Analyzers 1.0.0
+
+Roslyn analyzers for ownership contracts: a shared per-method ownership flow engine, opt-in strict build props and `OwnershipValidation.Validate` for required target validation.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Ownership.Analyzers`, `AnointedAutomation.Ownership.Analyzers.Rules`
+- Key types: `OwnershipAnalyzer`, `OwnershipDiagnosticIds`, `OwnershipValidation`, `OwnershipValidationError`
+- Rules: AA1000 invalid ownership configuration, AA1001 use after move, AA1006 borrow outlives its scope, AA1007 unauthorized ownership escape (reported in standard mode for returns, stores and captures); other AA10xx ids reserved.
+- Notes: `OwnershipValidation.Validate` runs every ownership rule over a compilation as errors, ignoring IDE settings, editorconfig severities and suppressions; a suppressed diagnostic is returned with `WasSuppressed` true and an analyzer failure becomes an AA1000 error. A development dependency (`developmentDependency` true, `IncludeBuildOutput` false): the analyzer dll ships in `analyzers/dotnet/cs`, so the package has no `lib/` folder and no dependencies, and `build/AnointedAutomation.Ownership.Analyzers.props` exposes `AnointedOwnershipStrict` as `build_property.AnointedOwnershipStrict` and appends AA1000 to AA1015 to `WarningsAsErrors` when it is `true`. netstandard2.0 is deliberate: analyzers load into compilers that run on older runtimes. Types are recognized by metadata name (`AnointedAutomation.Ownership.Owner`1`, `ReadLease`1`, `WriteLease`1`) so the analyzer has no runtime dependency on the Ownership library.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/README.md)
+- Target: netstandard2.0.
+
+```bash
+dotnet add package AnointedAutomation.Ownership.Analyzers
+```
+
 ### AnointedAutomation.Reconciliation 1.0.1
 
 Match two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.
