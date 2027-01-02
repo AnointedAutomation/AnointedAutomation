@@ -46,8 +46,19 @@ class Test
     void M()
     {
         Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), foo => { });
-        Parallel.Invoke(() => {|AA1013:owner|}.Value.Touch());
-        owner.Value.Touch();
+        WriteLease<Foo> left = new WriteLease<Foo>(owner.Value);
+        WriteLease<Foo> right = new WriteLease<Foo>(owner.Value);
+        Parallel.Invoke(() => {|AA1013:left|}.Value.Touch(), () => {|AA1013:right|}.Value.Touch());
+    }
+}
+
+namespace AnointedAutomation.Ownership
+{
+    public sealed class WriteLease<T> : System.IDisposable where T : class
+    {
+        public WriteLease(T value) { Value = value; }
+        public T Value { get; }
+        public void Dispose() { }
     }
 }
 ";
@@ -104,15 +115,26 @@ class Test
 using System.Threading.Tasks;
 using AnointedAutomation.Ownership;
 
+[ThreadShareable]
 class Foo { public void Touch() { } }
 
 class Test
 {
     void M()
     {
-        Owner<Foo> left = Owner<Foo>.Create(() => new Foo(), foo => { });
-        Owner<Foo> right = Owner<Foo>.Create(() => new Foo(), foo => { });
-        Parallel.Invoke(() => left.Value.Touch(), () => right.Value.Touch());
+        Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), foo => { });
+        ReadLease<Foo> lease = new ReadLease<Foo>(owner.Value);
+        Parallel.Invoke(() => lease.Value.Touch(), () => lease.Value.Touch());
+    }
+}
+
+namespace AnointedAutomation.Ownership
+{
+    public sealed class ReadLease<T> : System.IDisposable where T : class
+    {
+        public ReadLease(T value) { Value = value; }
+        public T Value { get; }
+        public void Dispose() { }
     }
 }
 ";
@@ -126,15 +148,25 @@ class Test
 using System.Threading.Tasks;
 using AnointedAutomation.Ownership;
 
-class Foo { public int Id { get; set; } }
+class Foo { public void Touch() { } }
 
 class Test
 {
     void M()
     {
         Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), foo => { });
-        Task.Run(() => {|AA1013:owner|}.Value.Id = 1);
-        Task.Run(() => {|AA1013:owner|}.Value.Id = 2);
+        ReadLease<Foo> lease = new ReadLease<Foo>(owner.Value);
+        Task.Run(() => {|AA1013:lease|}.Value.Touch());
+    }
+}
+
+namespace AnointedAutomation.Ownership
+{
+    public sealed class ReadLease<T> : System.IDisposable where T : class
+    {
+        public ReadLease(T value) { Value = value; }
+        public T Value { get; }
+        public void Dispose() { }
     }
 }
 ";

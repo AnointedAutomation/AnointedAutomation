@@ -595,15 +595,7 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return true;
         }
-        private static bool IsDelegateArgument(IArgumentOperation argument)
-        {
-            if (argument.Parameter != null && argument.Parameter.Type.TypeKind == TypeKind.Delegate)
-            {
-                return true;
-            }
 
-            return argument.Value.Type != null && argument.Value.Type.TypeKind == TypeKind.Delegate;
-        }
         private static bool IsStructuredExit(ControlFlowBranch? branch)
         {
             return branch != null && branch.Semantics == ControlFlowBranchSemantics.StructuredExceptionHandling;
@@ -762,19 +754,47 @@ namespace AnointedAutomation.Ownership.Analyzers
             int delegateIndex = 0;
             foreach (IArgumentOperation argument in invocation.Arguments)
             {
-                if (!IsDelegateArgument(argument))
-                {
-                    continue;
-                }
-
-                IAnonymousFunctionOperation? anonymous = FindAnonymousFunction(argument.Value);
-                if (anonymous != null)
-                {
-                    CollectCapturesFromLambda(anonymous, invocation, delegateIndex, parallelSelf, strictUnknown, symbols, captures);
-                }
-
-                delegateIndex++;
+                ProcessDelegateArgument(argument.Value, invocation, ref delegateIndex, parallelSelf, strictUnknown, symbols, captures);
             }
+        }
+        private static void ProcessDelegateArgument(
+            IOperation value,
+            IInvocationOperation invocation,
+            ref int delegateIndex,
+            bool parallelSelf,
+            bool strictUnknown,
+            OwnershipSymbols symbols,
+            List<CaptureRecord> captures)
+        {
+            IOperation current = value;
+            while (current is IConversionOperation conversion)
+            {
+                current = conversion.Operand;
+            }
+
+            while (current is IParenthesizedOperation parenthesized)
+            {
+                current = parenthesized.Operand;
+            }
+
+            if (current is IArrayCreationOperation arrayCreation && arrayCreation.Initializer != null)
+            {
+                foreach (IOperation element in arrayCreation.Initializer.ElementValues)
+                {
+                    ProcessDelegateArgument(element, invocation, ref delegateIndex, parallelSelf, strictUnknown, symbols, captures);
+                }
+
+                return;
+            }
+
+            IAnonymousFunctionOperation? anonymous = FindAnonymousFunction(current);
+            if (anonymous == null)
+            {
+                return;
+            }
+
+            CollectCapturesFromLambda(anonymous, invocation, delegateIndex, parallelSelf, strictUnknown, symbols, captures);
+            delegateIndex++;
         }
         private static int ProcessInvocation(
             IInvocationOperation invocation,
