@@ -1,0 +1,4 @@
+invoiceId,paymentId,currency,invoiceAmount,paymentAmount,difference
+INV-1001,PAY-1,USD,120.50,120.50,0.00
+INV-1002,PAY-2,EUR,99.99,99.98,-0.01
+INV-1005,PAY-4,USD,75.00,75.00,0.00

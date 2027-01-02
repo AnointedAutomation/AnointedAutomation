@@ -1,0 +1,9 @@
+contactId,email,phone,firstName,lastName
+C001,alice@example.com,555-0100,Alice,Adams
+C002,ALICE@example.com,(555) 0100,Alice,Anderson
+C003,bob@example.com,555-0200,Bob,Brown
+C004,bob@example.com,555-0201,Robert,Brown
+C005,carol@example.com,555-0300,Carol,Clark
+C006,carol.other@example.com,555-0300,Caroline,Clark
+C007,dave@example.com,555-0400,Dave,Davis
+C008,,,Blank,Contact

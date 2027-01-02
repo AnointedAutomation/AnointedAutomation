@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -233,10 +234,12 @@ namespace AnointedAutomation.ETL.Recipes
             }
             catch (IOException exception)
             {
+                LogMessage.Warning("ETL.Recipes.RecipeSpec.LoadFromFile: could not read the recipe file.", exception, ("path", path), ("exceptionType", exception.GetType().Name));
                 throw new ArgumentException("The recipe file '" + path + "' cannot be read: " + exception.Message, nameof(path), exception);
             }
             catch (UnauthorizedAccessException exception)
             {
+                LogMessage.Warning("ETL.Recipes.RecipeSpec.LoadFromFile: could not read the recipe file.", exception, ("path", path), ("exceptionType", exception.GetType().Name));
                 throw new ArgumentException("The recipe file '" + path + "' cannot be read: " + exception.Message, nameof(path), exception);
             }
         }
@@ -262,6 +265,7 @@ namespace AnointedAutomation.ETL.Recipes
             }
             catch (JsonException exception)
             {
+                LogMessage.Warning("ETL.Recipes.RecipeSpec.Parse: the recipe JSON is malformed.", exception, ("exceptionType", exception.GetType().Name));
                 throw new ArgumentException("The recipe JSON is malformed: " + exception.Message, nameof(json), exception);
             }
 
@@ -504,6 +508,34 @@ namespace AnointedAutomation.ETL.Recipes
             return inputs;
         }
 
+        private static List<string> ReadOutputColumns(JsonObject output, string id, string parameterName)
+        {
+            JsonNode? columnsNode = output["columns"];
+            if (columnsNode == null || columnsNode.GetValueKind() != JsonValueKind.Array)
+            {
+                throw new ArgumentException("The output '" + id + "' needs a 'columns' array.", parameterName);
+            }
+
+            List<string> columns = new List<string>();
+            foreach (JsonNode? column in columnsNode.AsArray())
+            {
+                if (column == null)
+                {
+                    throw new ArgumentException("The output '" + id + "' has a null column.", parameterName);
+                }
+
+                string name = column.GetValue<string>() ?? throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
+                }
+
+                columns.Add(name);
+            }
+
+            return columns;
+        }
+
         private static List<RecipeOutput> ReadOutputs(JsonObject root, string parameterName)
         {
             List<RecipeOutput> outputs = new List<RecipeOutput>();
@@ -523,29 +555,7 @@ namespace AnointedAutomation.ETL.Recipes
                     throw new ArgumentException("The output '" + id + "' kind must be 'csv' or 'json', but it is '" + kind + "'.", parameterName);
                 }
 
-                JsonNode? columnsNode = output["columns"];
-                if (columnsNode == null || columnsNode.GetValueKind() != JsonValueKind.Array)
-                {
-                    throw new ArgumentException("The output '" + id + "' needs a 'columns' array.", parameterName);
-                }
-
-                List<string> columns = new List<string>();
-                foreach (JsonNode? column in columnsNode.AsArray())
-                {
-                    if (column == null)
-                    {
-                        throw new ArgumentException("The output '" + id + "' has a null column.", parameterName);
-                    }
-
-                    string name = column.GetValue<string>() ?? throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
-                    if (string.IsNullOrWhiteSpace(name))
-                    {
-                        throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
-                    }
-
-                    columns.Add(name);
-                }
-
+                List<string> columns = ReadOutputColumns(output, id, parameterName);
                 outputs.Add(new RecipeOutput(id, kind, columns));
             }
 
@@ -753,6 +763,8 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     public sealed class RecipeParameter
     {
+        private const string ParameterLabel = "The parameter '";
+
         /// <summary>
         /// Creates a parameter.
         /// </summary>
@@ -819,7 +831,7 @@ namespace AnointedAutomation.ETL.Recipes
         {
             if (string.IsNullOrWhiteSpace(value))
             {
-                throw new ArgumentException("The parameter '" + id + "' value must not be empty.", id);
+                throw new ArgumentException(ParameterLabel + id + "' value must not be empty.", id);
             }
 
             switch (type)
@@ -827,7 +839,7 @@ namespace AnointedAutomation.ETL.Recipes
                 case "decimal":
                     if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed))
                     {
-                        throw new ArgumentException("The parameter '" + id + "' value '" + value + "' is not a decimal.", id);
+                        throw new ArgumentException(ParameterLabel + id + "' value '" + value + "' is not a decimal.", id);
                     }
 
                     CheckBound(id, parsed, min, max);
@@ -835,7 +847,7 @@ namespace AnointedAutomation.ETL.Recipes
                 case "int":
                     if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedInt))
                     {
-                        throw new ArgumentException("The parameter '" + id + "' value '" + value + "' is not an int.", id);
+                        throw new ArgumentException(ParameterLabel + id + "' value '" + value + "' is not an int.", id);
                     }
 
                     CheckBound(id, parsedInt, min, max);
@@ -843,7 +855,7 @@ namespace AnointedAutomation.ETL.Recipes
                 case "bool":
                     if (!bool.TryParse(value, out bool parsedBool))
                     {
-                        throw new ArgumentException("The parameter '" + id + "' value '" + value + "' is not a bool.", id);
+                        throw new ArgumentException(ParameterLabel + id + "' value '" + value + "' is not a bool.", id);
                     }
 
                     CheckBound(id, parsedBool, min, max);
@@ -872,7 +884,7 @@ namespace AnointedAutomation.ETL.Recipes
 
             if (MinimumIsGreater(value, MinimumOrDefault(min), MaximumOrDefault(max)))
             {
-                throw new ArgumentException("The parameter '" + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
+                throw new ArgumentException(ParameterLabel + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
             }
         }
 
@@ -890,7 +902,7 @@ namespace AnointedAutomation.ETL.Recipes
 
             if (value < MinimumOrDefaultInt(min) || value > MaximumOrDefaultInt(max))
             {
-                throw new ArgumentException("The parameter '" + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
+                throw new ArgumentException(ParameterLabel + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
             }
         }
 
@@ -908,7 +920,7 @@ namespace AnointedAutomation.ETL.Recipes
 
             if ((MinimumOrDefaultBool(min) && !value) || (!MaximumOrDefaultBool(max) && value))
             {
-                throw new ArgumentException("The parameter '" + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
+                throw new ArgumentException(ParameterLabel + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
             }
         }
 

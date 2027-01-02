@@ -327,6 +327,37 @@ namespace AnointedAutomation.ETL.Recipes
                 result.Watermark).Save(request.IncrementalStatePath!);
         }
 
+        private static (string? SinceUtc, bool Incremental) ResolveIncremental(
+            RecipeRunRequest request,
+            RecipeSpec spec,
+            string planFingerprint)
+        {
+            if (!request.Incremental)
+            {
+                return (null, false);
+            }
+
+            if (string.IsNullOrWhiteSpace(request.IncrementalStatePath))
+            {
+                throw new RecipeStateException("An incremental run needs an incrementalStatePath.");
+            }
+
+            if (!File.Exists(request.IncrementalStatePath))
+            {
+                return (null, false);
+            }
+
+            RecipeIncrementalState state = RecipeIncrementalState.Load(request.IncrementalStatePath);
+            if (!string.Equals(state.RecipeId, spec.Id, StringComparison.Ordinal) ||
+                !string.Equals(state.Version, spec.Version, StringComparison.Ordinal) ||
+                !string.Equals(state.PlanFingerprint, planFingerprint, StringComparison.Ordinal))
+            {
+                throw new RecipeStateException("The incremental state is stale for this recipe, version or plan; run a full preview and apply with approval.");
+            }
+
+            return (state.Watermark, true);
+        }
+
         private static string ResolveOutputPath(RecipeOutput output, RecipeRunRequest request)
         {
             if (request.OutputPaths.TryGetValue(output.Id, out string? configured))
@@ -372,37 +403,6 @@ namespace AnointedAutomation.ETL.Recipes
 
             Array.Sort(keys, StringComparer.Ordinal);
             return keys;
-        }
-
-        private static (string? SinceUtc, bool Incremental) ResolveIncremental(
-            RecipeRunRequest request,
-            RecipeSpec spec,
-            string planFingerprint)
-        {
-            if (!request.Incremental)
-            {
-                return (null, false);
-            }
-
-            if (string.IsNullOrWhiteSpace(request.IncrementalStatePath))
-            {
-                throw new RecipeStateException("An incremental run needs an incrementalStatePath.");
-            }
-
-            if (!File.Exists(request.IncrementalStatePath))
-            {
-                return (null, false);
-            }
-
-            RecipeIncrementalState state = RecipeIncrementalState.Load(request.IncrementalStatePath);
-            if (!string.Equals(state.RecipeId, spec.Id, StringComparison.Ordinal) ||
-                !string.Equals(state.Version, spec.Version, StringComparison.Ordinal) ||
-                !string.Equals(state.PlanFingerprint, planFingerprint, StringComparison.Ordinal))
-            {
-                throw new RecipeStateException("The incremental state is stale for this recipe, version or plan; run a full preview and apply with approval.");
-            }
-
-            return (state.Watermark, true);
         }
 
         private static void ValidateExecution(RecipeSpec spec, RecipeExecutionResult execution)

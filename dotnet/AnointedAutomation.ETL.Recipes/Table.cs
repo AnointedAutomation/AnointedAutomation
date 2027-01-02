@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -139,23 +140,7 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentNullException(nameof(rows));
             }
 
-            List<string> ordered = new List<string>(columns.Count);
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string column in columns)
-            {
-                if (string.IsNullOrWhiteSpace(column))
-                {
-                    throw new ArgumentException("A column name must not be empty.", nameof(columns));
-                }
-
-                if (!seen.Add(column))
-                {
-                    throw new ArgumentException("The column '" + column + "' is repeated.", nameof(columns));
-                }
-
-                ordered.Add(column);
-            }
-
+            List<string> ordered = ValidateColumns(columns);
             List<IReadOnlyDictionary<string, string?>> copied = new List<IReadOnlyDictionary<string, string?>>();
             foreach (IReadOnlyDictionary<string, object?> row in rows)
             {
@@ -164,27 +149,7 @@ namespace AnointedAutomation.ETL.Recipes
                     throw new ArgumentException("A row is null.", nameof(rows));
                 }
 
-                Dictionary<string, string?> values = new Dictionary<string, string?>(StringComparer.Ordinal);
-                foreach (string column in ordered)
-                {
-                    if (!row.TryGetValue(column, out object? value))
-                    {
-                        throw new ArgumentException("The row is missing the column '" + column + "'.", nameof(rows));
-                    }
-
-                    values[column] = value switch
-                    {
-                        null => null,
-                        string text => text,
-                        decimal number => number.ToString(CultureInfo.InvariantCulture),
-                        int number => number.ToString(CultureInfo.InvariantCulture),
-                        long number => number.ToString(CultureInfo.InvariantCulture),
-                        bool flag => flag ? "true" : "false",
-                        _ => value.ToString() ?? throw new InvalidOperationException("The value could not be converted to a string.")
-                    };
-                }
-
-                copied.Add(new ReadOnlyDictionary<string, string?>(values));
+                copied.Add(CopyRow(row, ordered));
             }
 
             return new Table(ordered, copied, new List<string>(ordered));
@@ -233,53 +198,8 @@ namespace AnointedAutomation.ETL.Recipes
 
             List<string> headers = records[0];
             Dictionary<string, string> mapping = CopyMapping(columns);
-            List<string> canonical = new List<string>(mapping.Count);
-            foreach (KeyValuePair<string, string> entry in mapping)
-            {
-                canonical.Add(entry.Key);
-            }
-
-            canonical.Sort(StringComparer.Ordinal);
-            List<string> ordered = new List<string>(headers.Count);
-            foreach (string header in headers)
-            {
-                string canonicalName = ResolveCanonical(header, mapping);
-                if (ordered.Contains(canonicalName))
-                {
-                    throw new ArgumentException("The CSV has duplicate columns '" + canonicalName + "'.", nameof(text));
-                }
-
-                ordered.Add(canonicalName);
-            }
-
-            foreach (string name in canonical)
-            {
-                if (!ordered.Contains(name))
-                {
-                    throw new ArgumentException("The CSV is missing the mapped column '" + name + "'.", nameof(text));
-                }
-            }
-
-            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>(records.Count - 1);
-            for (int rowIndex = 1; rowIndex < records.Count; rowIndex++)
-            {
-                List<string> record = records[rowIndex];
-                if (record.Count > headers.Count)
-                {
-                    throw new ArgumentException("The CSV row " + (rowIndex + 1) + " has " + record.Count + " cells but the header has " + headers.Count + ".", nameof(text));
-                }
-
-                Dictionary<string, string?> values = new Dictionary<string, string?>(StringComparer.Ordinal);
-                for (int columnIndex = 0; columnIndex < headers.Count; columnIndex++)
-                {
-                    string canonicalName = ResolveCanonical(headers[columnIndex], mapping);
-                    string? value = columnIndex < record.Count ? record[columnIndex] : null;
-                    values[canonicalName] = value;
-                }
-
-                rows.Add(new ReadOnlyDictionary<string, string?>(values));
-            }
-
+            List<string> ordered = BuildCsvHeaders(headers, mapping, text);
+            List<IReadOnlyDictionary<string, string?>> rows = BuildCsvRows(records, headers, mapping, text);
             return new Table(ordered, rows, headers);
         }
 
@@ -304,6 +224,7 @@ namespace AnointedAutomation.ETL.Recipes
             }
             catch (JsonException exception)
             {
+                LogMessage.Warning("ETL.Recipes.Table.ParseJson: the JSON is malformed.", exception, ("exceptionType", exception.GetType().Name));
                 throw new ArgumentException("The JSON is malformed: " + exception.Message, nameof(text), exception);
             }
 
@@ -316,58 +237,12 @@ namespace AnointedAutomation.ETL.Recipes
                 }
 
                 Dictionary<string, string> mapping = CopyMapping(columns);
-                List<string> canonical = new List<string>(mapping.Count);
-                foreach (KeyValuePair<string, string> entry in mapping)
-                {
-                    canonical.Add(entry.Key);
-                }
-
+                List<string> canonical = mapping.Keys.ToList();
                 canonical.Sort(StringComparer.Ordinal);
-                List<string> properties = new List<string>();
-                if (root.GetArrayLength() > 0 && root[0].ValueKind == JsonValueKind.Object)
-                {
-                    foreach (JsonProperty property in root[0].EnumerateObject())
-                    {
-                        properties.Add(property.Name);
-                    }
-                }
-
-                foreach (string name in canonical)
-                {
-                    string property = mapping.TryGetValue(name, out string? configured) ? configured : name;
-                    if (!Contains(properties, property))
-                    {
-                        throw new ArgumentException("The JSON is missing the mapped property '" + property + "' for canonical column '" + name + "'.", nameof(text));
-                    }
-                }
-
-                List<string> ordered = new List<string>(properties.Count);
-                foreach (JsonProperty property in root.GetArrayLength() > 0 && root[0].ValueKind == JsonValueKind.Object ? root[0].EnumerateObject() : Enumerable.Empty<JsonProperty>())
-                {
-                    if (!ordered.Contains(property.Name))
-                    {
-                        ordered.Add(property.Name);
-                    }
-                }
-
-                List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>(root.GetArrayLength());
-                for (int index = 0; index < root.GetArrayLength(); index++)
-                {
-                    JsonElement item = root[index];
-                    if (item.ValueKind != JsonValueKind.Object)
-                    {
-                        throw new ArgumentException("The JSON array item " + index + " is not an object.", nameof(text));
-                    }
-
-                    Dictionary<string, string?> values = new Dictionary<string, string?>(StringComparer.Ordinal);
-                    foreach (JsonProperty property in item.EnumerateObject())
-                    {
-                        values[property.Name] = ConvertJsonValue(property.Value);
-                    }
-
-                    rows.Add(new ReadOnlyDictionary<string, string?>(values));
-                }
-
+                List<string> properties = ReadJsonProperties(root);
+                ValidateJsonColumns(canonical, mapping, properties, text);
+                List<string> ordered = new List<string>(properties.Distinct(StringComparer.Ordinal));
+                List<IReadOnlyDictionary<string, string?>> rows = ReadJsonRows(root, text);
                 return new Table(ordered, rows, properties);
             }
         }
@@ -449,6 +324,98 @@ namespace AnointedAutomation.ETL.Recipes
             return Encoding.UTF8.GetString(stream.ToArray());
         }
 
+        private static int AppendQuotedCharacter(string source, int index, StringBuilder field, ref bool inQuotes)
+        {
+            char current = source[index];
+            if (current != '"')
+            {
+                field.Append(current);
+                return index + 1;
+            }
+
+            if (index + 1 < source.Length && source[index + 1] == '"')
+            {
+                field.Append('"');
+                return index + 2;
+            }
+
+            inQuotes = false;
+            return index + 1;
+        }
+
+        private static int AppendRecord(
+            List<List<string>> records,
+            List<string> record,
+            StringBuilder field,
+            ref bool fieldWasQuoted,
+            string source,
+            int index)
+        {
+            if (source[index] == '\r' && index + 1 < source.Length && source[index + 1] == '\n')
+            {
+                index++;
+            }
+
+            record.Add(field.ToString());
+            field.Clear();
+            fieldWasQuoted = false;
+            records.Add(record);
+            return index + 1;
+        }
+
+        private static List<string> BuildCsvHeaders(List<string> headers, Dictionary<string, string> mapping, string text)
+        {
+            List<string> canonical = mapping.Keys.ToList();
+            canonical.Sort(StringComparer.Ordinal);
+            List<string> ordered = new List<string>(headers.Count);
+            foreach (string header in headers)
+            {
+                string canonicalName = ResolveCanonical(header, mapping);
+                if (ordered.Contains(canonicalName))
+                {
+                    throw new ArgumentException("The CSV has duplicate columns '" + canonicalName + "'.", nameof(text));
+                }
+
+                ordered.Add(canonicalName);
+            }
+
+            string? missing = canonical.Where(name => !ordered.Contains(name)).FirstOrDefault();
+            if (missing != null)
+            {
+                throw new ArgumentException("The CSV is missing the mapped column '" + missing + "'.", nameof(text));
+            }
+
+            return ordered;
+        }
+
+        private static List<IReadOnlyDictionary<string, string?>> BuildCsvRows(
+            List<List<string>> records,
+            List<string> headers,
+            Dictionary<string, string> mapping,
+            string text)
+        {
+            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>(records.Count - 1);
+            for (int rowIndex = 1; rowIndex < records.Count; rowIndex++)
+            {
+                List<string> record = records[rowIndex];
+                if (record.Count > headers.Count)
+                {
+                    throw new ArgumentException("The CSV row " + (rowIndex + 1) + " has " + record.Count + " cells but the header has " + headers.Count + ".", nameof(text));
+                }
+
+                Dictionary<string, string?> values = new Dictionary<string, string?>(StringComparer.Ordinal);
+                for (int columnIndex = 0; columnIndex < headers.Count; columnIndex++)
+                {
+                    string canonicalName = ResolveCanonical(headers[columnIndex], mapping);
+                    values[canonicalName] = columnIndex < record.Count ? record[columnIndex] : null;
+                }
+
+                rows.Add(new ReadOnlyDictionary<string, string?>(values));
+            }
+
+            return rows;
+        }
+
         private static bool Contains(List<string> values, string value)
         {
             for (int index = 0; index < values.Count; index++)
@@ -462,23 +429,30 @@ namespace AnointedAutomation.ETL.Recipes
             return false;
         }
 
+        private static string? ConvertCell(object? value)
+        {
+            return value switch
+            {
+                null => null,
+                string text => text,
+                decimal number => number.ToString(CultureInfo.InvariantCulture),
+                int number => number.ToString(CultureInfo.InvariantCulture),
+                long number => number.ToString(CultureInfo.InvariantCulture),
+                bool flag => flag ? "true" : "false",
+                _ => value.ToString() ?? throw new InvalidOperationException("The value could not be converted to a string.")
+            };
+        }
+
         private static string ConvertJsonValue(JsonElement value)
         {
-            switch (value.ValueKind)
+            return value.ValueKind switch
             {
-                case JsonValueKind.Null:
-                    return string.Empty;
-                case JsonValueKind.String:
-                    string? text = value.GetString();
-                    return text ?? throw new InvalidOperationException("The string value is missing.");
-                case JsonValueKind.True:
-                case JsonValueKind.False:
-                    return value.GetBoolean() ? "true" : "false";
-                case JsonValueKind.Number:
-                    return value.GetRawText();
-                default:
-                    return value.GetRawText();
-            }
+                JsonValueKind.Null => string.Empty,
+                JsonValueKind.String => value.GetString() ?? throw new InvalidOperationException("The string value is missing."),
+                JsonValueKind.True => "true",
+                JsonValueKind.False => "false",
+                _ => value.GetRawText()
+            };
         }
 
         private static Dictionary<string, string> CopyMapping(IReadOnlyDictionary<string, string>? columns)
@@ -491,15 +465,36 @@ namespace AnointedAutomation.ETL.Recipes
 
             foreach (KeyValuePair<string, string> entry in columns)
             {
-                if (string.IsNullOrWhiteSpace(entry.Key) || string.IsNullOrWhiteSpace(entry.Value))
+                if (string.IsNullOrWhiteSpace(entry.Key))
                 {
-                    throw new ArgumentException("A column mapping key and header must not be empty.", nameof(columns));
+                    throw new ArgumentException("A canonical column name must not be empty.", nameof(columns));
+                }
+
+                if (string.IsNullOrWhiteSpace(entry.Value))
+                {
+                    throw new ArgumentException("The file header for '" + entry.Key + "' must not be empty.", nameof(columns));
                 }
 
                 copy[entry.Key] = entry.Value;
             }
 
             return copy;
+        }
+
+        private static IReadOnlyDictionary<string, string?> CopyRow(IReadOnlyDictionary<string, object?> row, List<string> ordered)
+        {
+            Dictionary<string, string?> values = new Dictionary<string, string?>(StringComparer.Ordinal);
+            foreach (string column in ordered)
+            {
+                if (!row.TryGetValue(column, out object? value))
+                {
+                    throw new ArgumentException("The row is missing the column '" + column + "'.", nameof(row));
+                }
+
+                values[column] = ConvertCell(value);
+            }
+
+            return new ReadOnlyDictionary<string, string?>(values);
         }
 
         private static List<List<string>> ParseRecords(string text)
@@ -516,22 +511,7 @@ namespace AnointedAutomation.ETL.Recipes
                 char current = source[index];
                 if (inQuotes)
                 {
-                    if (current == '"')
-                    {
-                        if (index + 1 < source.Length && source[index + 1] == '"')
-                        {
-                            field.Append('"');
-                            index += 2;
-                            continue;
-                        }
-
-                        inQuotes = false;
-                        index++;
-                        continue;
-                    }
-
-                    field.Append(current);
-                    index++;
+                    index = AppendQuotedCharacter(source, index, field, ref inQuotes);
                     continue;
                 }
 
@@ -554,17 +534,8 @@ namespace AnointedAutomation.ETL.Recipes
 
                 if (current == '\r' || current == '\n')
                 {
-                    if (current == '\r' && index + 1 < source.Length && source[index + 1] == '\n')
-                    {
-                        index++;
-                    }
-
-                    record.Add(field.ToString());
-                    field.Clear();
-                    fieldWasQuoted = false;
-                    records.Add(record);
+                    index = AppendRecord(records, record, field, ref fieldWasQuoted, source, index);
                     record = new List<string>();
-                    index++;
                     continue;
                 }
 
@@ -586,17 +557,93 @@ namespace AnointedAutomation.ETL.Recipes
             return records;
         }
 
-        private static string ResolveCanonical(string header, Dictionary<string, string> mapping)
+        private static List<string> ReadJsonProperties(JsonElement root)
         {
-            foreach (KeyValuePair<string, string> entry in mapping)
+            List<string> properties = new List<string>();
+            if (root.GetArrayLength() > 0 && root[0].ValueKind == JsonValueKind.Object)
             {
-                if (string.Equals(entry.Value, header, StringComparison.Ordinal))
+                foreach (JsonProperty property in root[0].EnumerateObject())
                 {
-                    return entry.Key;
+                    properties.Add(property.Name);
                 }
             }
 
-            return header;
+            return properties;
+        }
+
+        private static List<IReadOnlyDictionary<string, string?>> ReadJsonRows(JsonElement root, string text)
+        {
+            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>(root.GetArrayLength());
+            for (int index = 0; index < root.GetArrayLength(); index++)
+            {
+                JsonElement item = root[index];
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    throw new ArgumentException("The JSON array item " + index + " is not an object.", nameof(text));
+                }
+
+                Dictionary<string, string?> values = new Dictionary<string, string?>(StringComparer.Ordinal);
+                foreach (JsonProperty property in item.EnumerateObject())
+                {
+                    values[property.Name] = ConvertJsonValue(property.Value);
+                }
+
+                rows.Add(new ReadOnlyDictionary<string, string?>(values));
+            }
+
+            return rows;
+        }
+
+        private static string ResolveCanonical(string header, Dictionary<string, string> mapping)
+        {
+            string? match = mapping
+                .Where(entry => string.Equals(entry.Value, header, StringComparison.Ordinal))
+                .Select(entry => entry.Key)
+                .FirstOrDefault();
+            if (match == null)
+            {
+                return header;
+            }
+
+            return match;
+        }
+
+        private static List<string> ValidateColumns(IReadOnlyList<string> columns)
+        {
+            List<string> ordered = new List<string>(columns.Count);
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string column in columns)
+            {
+                if (string.IsNullOrWhiteSpace(column))
+                {
+                    throw new ArgumentException("A column name must not be empty.", nameof(columns));
+                }
+
+                if (!seen.Add(column))
+                {
+                    throw new ArgumentException("The column '" + column + "' is repeated.", nameof(columns));
+                }
+
+                ordered.Add(column);
+            }
+
+            return ordered;
+        }
+
+        private static void ValidateJsonColumns(
+            List<string> canonical,
+            Dictionary<string, string> mapping,
+            List<string> properties,
+            string text)
+        {
+            string? missing = canonical
+                .Where(name => !Contains(properties, mapping.TryGetValue(name, out string? configured) ? configured : name))
+                .FirstOrDefault();
+            if (missing != null)
+            {
+                string property = mapping.TryGetValue(missing, out string? configured) ? configured : missing;
+                throw new ArgumentException("The JSON is missing the mapped property '" + property + "' for canonical column '" + missing + "'.", nameof(text));
+            }
         }
 
         private static void WriteRecord(StringBuilder builder, IReadOnlyList<string?> values)

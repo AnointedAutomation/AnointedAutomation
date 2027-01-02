@@ -1,0 +1,19 @@
+{
+  "id": "monthly-sales-inventory-rollup",
+  "version": "1.0.0",
+  "name": "Monthly sales and inventory rollup",
+  "description": "Roll sales up by month, SKU and currency, flag low inventory and support an incremental watermark.",
+  "inputs": [
+    { "id": "sales", "kind": "csv", "path": "../inputs/sales.csv", "columns": {} },
+    { "id": "inventory", "kind": "csv", "path": "../inputs/inventory.csv", "columns": {} }
+  ],
+  "parameters": [
+    { "id": "lowStockThreshold", "type": "int", "default": "5", "min": "0" }
+  ],
+  "outputs": [
+    { "id": "salesBySku", "kind": "csv", "columns": ["month", "sku", "currency", "unitsSold", "revenue"] },
+    { "id": "inventory", "kind": "csv", "columns": ["sku", "onHand", "lowStock"] },
+    { "id": "currencyTotals", "kind": "csv", "columns": ["currency", "revenue"] },
+    { "id": "quarantine", "kind": "csv", "columns": ["rowNumber", "source", "reason", "value"] }
+  ]
+}

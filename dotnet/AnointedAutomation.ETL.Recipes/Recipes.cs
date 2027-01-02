@@ -102,13 +102,12 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentNullException(nameof(definitions));
             }
 
-            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (RecipeDefinition definition in definitions)
+            IGrouping<string, RecipeDefinition>? duplicate = definitions
+                .GroupBy(definition => definition.Spec.Id, StringComparer.Ordinal)
+                .FirstOrDefault(group => group.Count() > 1);
+            if (duplicate != null)
             {
-                if (!ids.Add(definition.Spec.Id))
-                {
-                    throw new RecipeInputException("The recipe id '" + definition.Spec.Id + "' appears more than once.");
-                }
+                throw new RecipeInputException("The recipe id '" + duplicate.Key + "' appears more than once.");
             }
 
             return new RecipeLibrary(AppContext.BaseDirectory, definitions.ToList());

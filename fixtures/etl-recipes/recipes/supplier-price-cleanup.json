@@ -1,0 +1,19 @@
+{
+  "id": "supplier-price-cleanup",
+  "version": "1.0.0",
+  "name": "Supplier price cleanup",
+  "description": "Normalize supplier prices, quarantine invalid rows and compare catalog references with an inclusive percentage tolerance.",
+  "inputs": [
+    { "id": "supplier", "kind": "csv", "path": "../inputs/supplier-prices.csv", "columns": {} },
+    { "id": "catalog", "kind": "csv", "path": "../inputs/supplier-catalog.csv", "columns": {} }
+  ],
+  "parameters": [
+    { "id": "priceTolerancePercent", "type": "decimal", "default": "5", "min": "0", "max": "100" },
+    { "id": "allowedCurrencies", "type": "string", "default": "USD,EUR,GBP" }
+  ],
+  "outputs": [
+    { "id": "clean", "kind": "csv", "columns": ["sku", "name", "unit", "currency", "price", "referencePrice", "changePercent"] },
+    { "id": "discrepancies", "kind": "csv", "columns": ["sku", "name", "unit", "currency", "price", "referencePrice", "changePercent", "reason"] },
+    { "id": "quarantine", "kind": "csv", "columns": ["sku", "currency", "price", "reason"] }
+  ]
+}

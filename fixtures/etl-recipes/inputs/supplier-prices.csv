@@ -1,0 +1,9 @@
+sku,name,unit,currency,price
+SKU-001,Widget A,EA,USD,10.00
+SKU-002,Widget B,EA,USD,12.50
+SKU-003,Widget C,EA,USD,15.00
+SKU-004,Widget D,EA,USD,9.00
+SKU-005,Widget E,EA,USD,not-a-number
+SKU-006,Widget F,EA,XXX,4.00
+SKU-001,Widget A duplicate,EA,USD,9.00
+,Blank SKU,EA,USD,1.00
