@@ -23,6 +23,8 @@ it stays quiet (generated code, test projects).
 | AA0017 | [AA0017.md](AA0017.md) | Keep overloads together within each accessibility group | Info, code fix |
 | AA0018 | [AA0018.md](AA0018.md) | Alphabetize nested types | Info, code fix |
 | AA0019 | [AA0019.md](AA0019.md) | Too many parameters without a smaller overload | Error, no fix |
+| AA0035 | [AA0035.md](AA0035.md) | Logic-bearing type should have a paired test type | Warning, opt-in, no fix |
+| AA0036 | [AA0036.md](AA0036.md) | Test method should declare a foundation | Warning, opt-in, no fix |
 
 AA9000 is not a rule: it is the error the analyzer infrastructure reports when an analyzer option cannot be read.
 

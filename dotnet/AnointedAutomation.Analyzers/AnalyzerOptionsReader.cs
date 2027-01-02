@@ -74,6 +74,32 @@ namespace AnointedAutomation.Analyzers
         }
 
         /// <summary>
+        /// Reads a build property from the global analyzer options as a boolean.
+        /// </summary>
+        /// <param name="key">The global option key, usually a <c>build_property.</c> key.</param>
+        /// <param name="defaultValue">The value the rule declares for an unset key.</param>
+        /// <returns>
+        /// The configured value, or <paramref name="defaultValue"/> when the key is unset or unreadable. An
+        /// unreadable value is reported as <see cref="DiagnosticIds.InvalidOption"/> and falls back to
+        /// <paramref name="defaultValue"/>.
+        /// </returns>
+        public bool GetGlobalBool(string key, bool defaultValue)
+        {
+            if (!optionsProvider.GlobalOptions.TryGetValue(key, out string? configured) || configured == null)
+            {
+                return defaultValue;
+            }
+
+            if (bool.TryParse(configured, out bool value))
+            {
+                return value;
+            }
+
+            ReportInvalidValue(key, configured);
+            return defaultValue;
+        }
+
+        /// <summary>
         /// Reads an option whose value is the name of an enum member, matched case-insensitively.
         /// </summary>
         /// <typeparam name="TEnum">The enum type the value names a member of.</typeparam>

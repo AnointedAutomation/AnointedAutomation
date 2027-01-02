@@ -54,6 +54,12 @@ namespace AnointedAutomation.Analyzers
         /// <summary>Keep a method, constructor, local function or delegate to the maximum parameter count, unless a smaller overload exists.</summary>
         public const string Rule19 = "AA0019";
 
+        /// <summary>Logic-bearing public type should have a paired test type.</summary>
+        public const string Rule35 = "AA0035";
+
+        /// <summary>Test method should declare a foundation reference.</summary>
+        public const string Rule36 = "AA0036";
+
         /// <summary>
         /// The id reserved for the second rule.
         /// </summary>

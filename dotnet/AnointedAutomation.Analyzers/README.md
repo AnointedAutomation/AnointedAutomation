@@ -33,6 +33,8 @@ dotnet add package AnointedAutomation.Analyzers
 | AA0017 | Keep overloads together within each accessibility group | Info, code fix | [Ordering](#member-ordering) |
 | AA0018 | Alphabetize nested types | Info, code fix | [Ordering](#member-ordering) |
 | AA0019 | Keep a method, constructor, local function or delegate to 7 parameters unless a smaller overload exists | Error, no fix | [AA0019](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0019.md) |
+| AA0035 | Logic-bearing public type should have a paired test type (opt-in) | Warning, no fix | [AA0035](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0035.md) |
+| AA0036 | Test method should declare a foundation (opt-in) | Warning, no fix | [AA0036](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0036.md) |
 
 The docs index is [docs/README.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/README.md).
 
@@ -47,8 +49,9 @@ is not ignored: the rule keeps its default and reports **AA9000** (error) as `In
 | Key | Kind | Notes |
 |-----|------|-------|
 | `build_property.IsTestProject` | bool, supplied by MSBuild | Read by `AnalyzerOptionsReader.IsTestProject`; true when the assembly name also ends with `.Tests` or `.Test`. |
-| `dotnet_diagnostic.AA0001.severity` … `AA0019.severity` | severity | The standard .editorconfig severity for each rule. |
+| `dotnet_diagnostic.AA0001.severity` … `AA0036.severity` | severity | The standard .editorconfig severity for each rule. |
 | `aa0019.max_parameters` | int 1-255, default `7` | AA0019: the most parameters a method or constructor may have without a smaller overload. |
+| `build_property.EnforceTestSufficiency` / `anointed_automation.test_sufficiency` | bool, default `false` | AA0035/AA0036: opt in to test-sufficiency checks for our own projects. A malformed value reports AA9000 and keeps the rule off. |
 | `aa0005.logger_methods` | list | AA0005: the logger methods that count, as `Namespace.Type.Method`. |
 | `aa0005.max_delegation_depth` | int 0-5, default `2` | AA0005: how many same-compilation helpers are followed. |
 | `aa0005.logging_helpers` | list | AA0005: helpers in other assemblies that log or rethrow. |

@@ -12,12 +12,22 @@ namespace AnointedAutomation.Analyzers.Cli
     /// </summary>
     internal sealed class AnalyzeCommand
     {
-        private const string NoPathError = "No path was given. Name a .sln, .slnx or .csproj to analyze.";
+        private const string NoPathError = "No path was given. Name a .sln, .slnx or .csproj to analyze, or use --checklist <file>.";
 
         /// <summary>
         /// Gets the baseline to compare against, or null.
         /// </summary>
         public string? BaselinePath { get; private set; }
+
+        /// <summary>
+        /// Gets the checklist allowlist file, or null to use the built-in list.
+        /// </summary>
+        public string? ChecklistAllowlistPath { get; private set; }
+
+        /// <summary>
+        /// Gets the checklist file to validate, or null.
+        /// </summary>
+        public string? ChecklistPath { get; private set; }
 
         /// <summary>
         /// Gets the globs whose matching files are skipped, matched against the repo-relative path.
@@ -83,6 +93,18 @@ namespace AnointedAutomation.Analyzers.Cli
                 }
             }
 
+            if (parsed.ChecklistPath != null)
+            {
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    error = "A checklist run does not take a solution or project path.";
+                    return false;
+                }
+
+                command = parsed;
+                return true;
+            }
+
             if (string.IsNullOrWhiteSpace(path))
             {
                 error = NoPathError;
@@ -137,19 +159,19 @@ namespace AnointedAutomation.Analyzers.Cli
         /// <returns>True for an option the tool defines.</returns>
         private static bool IsKnownOption(string argument)
         {
-            switch (argument)
+            string[] known = new[]
             {
-                case "--rules":
-                case "--severity":
-                case "--baseline":
-                case "--write-baseline":
-                case "--json":
-                case "--sarif":
-                case "--exclude":
-                    return true;
-                default:
-                    return false;
-            }
+                "--baseline",
+                "--checklist",
+                "--checklist-allowlist",
+                "--exclude",
+                "--json",
+                "--rules",
+                "--sarif",
+                "--severity",
+                "--write-baseline"
+            };
+            return known.Contains(argument, StringComparer.Ordinal);
         }
 
         /// <summary>
@@ -208,6 +230,18 @@ namespace AnointedAutomation.Analyzers.Cli
             if (string.Equals(argument, "--exclude", StringComparison.Ordinal))
             {
                 return TryAddExclude(parsed, value, out error);
+            }
+
+            if (string.Equals(argument, "--checklist", StringComparison.Ordinal))
+            {
+                parsed.ChecklistPath = value;
+                return true;
+            }
+
+            if (string.Equals(argument, "--checklist-allowlist", StringComparison.Ordinal))
+            {
+                parsed.ChecklistAllowlistPath = value;
+                return true;
             }
 
             return TryApplyPath(parsed, argument, value, out error);

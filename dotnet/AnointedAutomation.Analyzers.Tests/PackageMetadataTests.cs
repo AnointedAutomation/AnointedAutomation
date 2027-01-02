@@ -37,17 +37,34 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves the rule ids are the contiguous run excluding XML documentation reservations (#1212), from AA0001 to the highest one, so a range can describe them.
+        /// Proves the rule ids are the run from AA0001 to the highest one, skipping the XML documentation
+        /// reservations (#1212, AA0008-AA0010) and the third-party replacement reservations (#1748,
+        /// AA0020-AA0034), so a range can describe them.
         /// </summary>
         [Fact]
-        public void DefinedRuleIds_OnlySkipReservedDocumentationIds()
+        public void DefinedRuleIds_SkipTheDocumentedAndThirdPartyReservations()
         {
             List<string> ids = DefinedRuleIds();
 
             Assert.NotEmpty(ids);
             Assert.All(ids, id => Assert.Matches(RuleIdPattern, id));
-            List<string> expected = Enumerable.Range(1, ids.Count + 3).Where(n => n < 8 || n > 10).Select(n => "AA" + n.ToString("D4")).ToList();
+            int highest = int.Parse(ids[ids.Count - 1].AsSpan(2));
+            List<string> expected = Enumerable.Range(1, highest)
+                .Where(n => (n < 8 || n > 10) && (n < 20 || n > 34))
+                .Select(n => "AA" + n.ToString("D4"))
+                .ToList();
             Assert.Equal(expected, ids);
+        }
+
+        /// <summary>
+        /// Proves the package props expose EnforceTestSufficiency as a compiler-visible property, so
+        /// build_property.EnforceTestSufficiency reaches the analyzer and scopes the rule per project.
+        /// </summary>
+        [Fact]
+        public void PackageProps_ExposesEnforceTestSufficiency()
+        {
+            string props = File.ReadAllText(FindFile("dotnet/AnointedAutomation.Analyzers/build/AnointedAutomation.Analyzers.props"));
+            Assert.Contains("<CompilerVisibleProperty Include=\"EnforceTestSufficiency\" />", props);
         }
 
         /// <summary>
@@ -109,6 +126,28 @@ namespace AnointedAutomation.Analyzers.Tests
 
             ids.Sort(StringComparer.Ordinal);
             return ids;
+        }
+
+        /// <summary>
+        /// Walks up from the test assembly to the repository root and returns the file at <paramref name="relative"/>.
+        /// </summary>
+        /// <param name="relative">The repo-relative path.</param>
+        /// <returns>The full path.</returns>
+        private static string FindFile(string relative)
+        {
+            DirectoryInfo? directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory != null)
+            {
+                string candidate = Path.Combine(directory.FullName, relative);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                directory = directory.Parent;
+            }
+
+            throw new FileNotFoundException(relative);
         }
 
         /// <summary>

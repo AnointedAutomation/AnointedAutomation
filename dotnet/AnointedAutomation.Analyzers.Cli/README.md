@@ -31,9 +31,10 @@ Without the global install, run it from a clone: `dotnet run --project dotnet/An
 anointed-analyze <path to .sln, .slnx or .csproj> [--rules AA0001,AA0007] [--severity warning|error]
                  [--baseline <file>] [--write-baseline <file>] [--json <file>] [--sarif <file>]
                  [--exclude <glob>]...
+anointed-analyze --checklist <file> [--checklist-allowlist <file>] [--json <file>] [--sarif <file>]
 ```
 
-The path is required. No default is guessed: a missing path prints the usage and exits 2, so a mistyped command never
+The path is required for analysis. No default is guessed: a missing path prints the usage and exits 2, so a mistyped command never
 sweeps the current folder.
 
 | Option | Meaning |
@@ -45,6 +46,8 @@ sweeps the current folder.
 | `--sarif` | Writes SARIF 2.1.0, one result per reported finding. |
 | `--write-baseline` | Writes the current findings, keyed by rule, path and message without line numbers, then exits 0. |
 | `--baseline` | Reports and fails only on findings the baseline does not hold. The JSON and SARIF files then hold the new findings only. |
+| `--checklist` | Validates a theoretical-foundations test checklist file (every A1-F3 line marked Met with evidence or N/A with an allowed reason). |
+| `--checklist-allowlist` | Optional file of allowed N/A reasons (one per line). Defaults to the built-in unit-test-methods reasons. |
 
 ## What a run does
 
@@ -114,6 +117,12 @@ anointed-analyze MySolution.sln --exclude 'src/Clients/**' --exclude '*.g.cs'
 | 1 | Findings, or new findings with a baseline |
 | 2 | Usage error: no path, an unknown option, an unknown rule id, a missing baseline or a report file that cannot be written |
 | 3 | No project could be loaded |
+
+Validate a PR/test checklist:
+
+```bash
+anointed-analyze --checklist checklist.md --json checklist.json --sarif checklist.sarif
+```
 
 ## Notes
 
