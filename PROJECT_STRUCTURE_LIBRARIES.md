@@ -878,7 +878,7 @@ Generic directed graph algorithms for .NET: insertion-ordered vertices and edges
 
 ### 43. AnointedAutomation.ETL.Recipes v1.0.0 (`dotnet/AnointedAutomation.ETL.Recipes/`)
 
-- Reusable, versioned business recipe templates for ETL: supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly rollup recipes with read-only preview, exact approval, dry-run, bounded apply, manifest verification and watermark-based incremental runs over synthetic local files; migration from AnointedAutomation.Optimization is documented in the package README.
+- Reusable, versioned business recipe templates for ETL: supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly rollup recipes with read-only preview, exact approval, dry-run, bounded apply, manifest verification and incremental runs over local CSV/JSON files; migration from AnointedAutomation.Optimization is documented in the package README.
 - Writes only local CSV/JSON files; never DDL/CDC; outputs are verified against the manifest before completion.
 - Tests: `AnointedAutomation.ETL.Recipes.Tests`.
 

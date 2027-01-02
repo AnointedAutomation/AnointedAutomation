@@ -73,7 +73,7 @@ namespace AnointedAutomation.ETL.Recipes
                 discrepancyOutput,
                 quarantineOutput,
                 ParseCurrencies(context.Parameters.GetString("allowedCurrencies")),
-                ReadCatalog(catalog),
+                ReadCatalog(catalog, cancellationToken),
                 context.Parameters.GetDecimal("priceTolerancePercent"),
                 findingsByRow);
             for (int index = 0; index < supplier.Count; index++)
@@ -338,11 +338,12 @@ namespace AnointedAutomation.ETL.Recipes
             return RecipeSupport.CreateRow(output.Columns, values);
         }
 
-        private static Dictionary<string, CatalogEntry> ReadCatalog(Table catalog)
+        private static Dictionary<string, CatalogEntry> ReadCatalog(Table catalog, CancellationToken cancellationToken)
         {
             Dictionary<string, CatalogEntry> rows = new Dictionary<string, CatalogEntry>(StringComparer.Ordinal);
             for (int index = 0; index < catalog.Count; index++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 IReadOnlyDictionary<string, string?> row = catalog.Rows[index];
                 string sku = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.SkuColumn));
                 if (sku.Length == 0)

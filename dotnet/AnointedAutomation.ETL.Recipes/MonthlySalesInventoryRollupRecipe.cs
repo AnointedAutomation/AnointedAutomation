@@ -87,9 +87,7 @@ namespace AnointedAutomation.ETL.Recipes
             state.CurrencyRows = BuildCurrencyRows(state);
             ReadInventory(inventory, state, cancellationToken);
             List<IReadOnlyDictionary<string, object?>> inventoryRows = BuildInventoryRows(state, out long lowStockItems);
-            string? watermark = state.NewestDate.HasValue
-                ? state.NewestDate.Value.ToString("O", CultureInfo.InvariantCulture)
-                : context.SinceUtc;
+            string? watermark = ComputeWatermark(state, context);
             Dictionary<string, long> counts = new Dictionary<string, long>(StringComparer.Ordinal)
             {
                 ["currencyCount"] = state.CurrencyRows.Count,
@@ -229,6 +227,40 @@ namespace AnointedAutomation.ETL.Recipes
             return string.CompareOrdinal(
                 RequireText(left, RecipeSupport.CurrencyColumn),
                 RequireText(right, RecipeSupport.CurrencyColumn));
+        }
+
+        private static string? ComputeWatermark(RollupState state, RecipeExecutionContext context)
+        {
+            DateTimeOffset? previousWatermark = null;
+            if (state.Incremental && !string.IsNullOrWhiteSpace(context.SinceUtc) && DateTimeOffset.TryParse(context.SinceUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTimeOffset parsedWatermark))
+            {
+                previousWatermark = parsedWatermark;
+            }
+
+            DateTimeOffset? newestDate = state.NewestDate;
+            DateTimeOffset? effectiveWatermark;
+            if (newestDate.HasValue)
+            {
+                if (previousWatermark.HasValue && newestDate.Value < previousWatermark.Value)
+                {
+                    effectiveWatermark = previousWatermark;
+                }
+                else
+                {
+                    effectiveWatermark = newestDate;
+                }
+            }
+            else
+            {
+                effectiveWatermark = previousWatermark;
+            }
+
+            if (effectiveWatermark.HasValue)
+            {
+                return effectiveWatermark.Value.ToString("O", CultureInfo.InvariantCulture);
+            }
+
+            return context.SinceUtc;
         }
 
         private static IReadOnlyDictionary<string, object?> QuarantineRow(
@@ -475,7 +507,6 @@ namespace AnointedAutomation.ETL.Recipes
 
             public Dictionary<string, decimal> CurrencyTotals { get; } = new Dictionary<string, decimal>(StringComparer.Ordinal);
 
-            public bool HasSince { get; private set; }
 
             public bool Incremental { get; set; }
 
@@ -507,7 +538,6 @@ namespace AnointedAutomation.ETL.Recipes
 
             public HashSet<string> SeenSkus { get; } = new HashSet<string>(StringComparer.Ordinal);
 
-            public DateTimeOffset Since { get; private set; }
 
             public string? SinceUtc { get; set; }
 
@@ -552,13 +582,12 @@ namespace AnointedAutomation.ETL.Recipes
                     return;
                 }
 
-                if (!DateTimeOffset.TryParse(SinceUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTimeOffset since))
+                if (!DateTimeOffset.TryParse(SinceUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTimeOffset _))
                 {
                     throw new RecipeInputException("The incremental watermark '" + SinceUtc + "' is not a valid timestamp.");
                 }
 
-                Since = since;
-                HasSince = true;
+                // Validate the watermark format; the value is not otherwise needed.
             }
         }
 

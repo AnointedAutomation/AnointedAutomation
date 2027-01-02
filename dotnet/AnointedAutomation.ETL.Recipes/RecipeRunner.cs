@@ -169,7 +169,8 @@ namespace AnointedAutomation.ETL.Recipes
             IReadOnlyDictionary<string, string> inputFingerprints,
             IReadOnlyDictionary<string, string> parameters,
             bool incremental,
-            string? sinceUtc)
+            string? sinceUtc,
+            IReadOnlyDictionary<string, IReadOnlyList<string>>? processedKeys)
         {
             StringBuilder builder = new StringBuilder();
             builder.Append(spec.ComputeHash()).Append('\n');
@@ -189,6 +190,27 @@ namespace AnointedAutomation.ETL.Recipes
             if (sinceUtc != null)
             {
                 builder.Append("S").Append(sinceUtc).Append('\n');
+            }
+
+            if (processedKeys != null)
+            {
+                string[] processedIds = RecipeSupport.SortedKeys(processedKeys);
+                for (int index = 0; index < processedIds.Length; index++)
+                {
+                    builder.Append("K").Append(processedIds[index]).Append('=');
+                    IReadOnlyList<string> keys = processedKeys[processedIds[index]];
+                    for (int keyIndex = 0; keyIndex < keys.Count; keyIndex++)
+                    {
+                        if (keyIndex > 0)
+                        {
+                            builder.Append(',');
+                        }
+
+                        builder.Append(keys[keyIndex]);
+                    }
+
+                    builder.Append('\n');
+                }
             }
 
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
@@ -282,7 +304,7 @@ namespace AnointedAutomation.ETL.Recipes
             LoadedInputs loaded = LoadInputs(definition, request);
             string stateFingerprint = ComputeStateFingerprint(definition.Spec, parameters.Values);
             (string? sinceUtc, bool incremental, RecipeIncrementalState? previousState) = ResolveIncremental(request, definition.Spec, stateFingerprint);
-            string planFingerprint = ComputePlanFingerprint(definition.Spec, loaded.Fingerprints, parameters.Values, incremental, sinceUtc);
+            string planFingerprint = ComputePlanFingerprint(definition.Spec, loaded.Fingerprints, parameters.Values, incremental, sinceUtc, previousState == null ? null : previousState.ProcessedKeys);
             Dictionary<string, string> outputPaths = (mode == RecipeMode.Apply || mode == RecipeMode.DryRun)
                 ? NormalizeOutputPaths(ResolveOutputPaths(definition.Spec, request, planFingerprint, incremental))
                 : new Dictionary<string, string>(StringComparer.Ordinal);

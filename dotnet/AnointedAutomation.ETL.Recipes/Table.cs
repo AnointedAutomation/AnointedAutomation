@@ -407,9 +407,20 @@ namespace AnointedAutomation.ETL.Recipes
             return rows;
         }
 
-        private static List<string> BuildJsonColumns(Dictionary<string, string> mapping)
+        private static List<string> BuildJsonColumns(List<string> properties, Dictionary<string, string> mapping)
         {
-            List<string> canonical = new List<string>(mapping.Keys);
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            List<string> canonical = new List<string>();
+            foreach (string key in mapping.Keys.Where(key => seen.Add(key)))
+            {
+                canonical.Add(key);
+            }
+
+            foreach (string property in properties.Where(property => !mapping.Values.Contains(property, StringComparer.Ordinal) && seen.Add(property)))
+            {
+                canonical.Add(property);
+            }
+
             canonical.Sort(StringComparer.Ordinal);
             return canonical;
         }
@@ -426,11 +437,6 @@ namespace AnointedAutomation.ETL.Recipes
             List<FieldMapping> fields = new List<FieldMapping>(properties.Count);
             foreach (string property in properties)
             {
-                if (!requiredSources.Contains(property))
-                {
-                    continue;
-                }
-
                 FieldMapping field = FieldMapping.Create(property, effectiveMapping[property]);
                 if (requiredSources.Contains(property))
                 {
@@ -571,7 +577,7 @@ namespace AnointedAutomation.ETL.Recipes
             DataMap dataMap = BuildJsonDataMap(properties, mapping);
             List<JsonObject> sources = ReadJsonObjects(root);
             IReadOnlyList<MapResult> results = RecordMapper.MapBatch(dataMap, sources);
-            List<string> ordered = BuildJsonColumns(mapping);
+            List<string> ordered = BuildJsonColumns(properties, mapping);
             List<IReadOnlyDictionary<string, string?>> rows = MapJsonRows(results);
             return new Table(ordered, rows, properties);
         }

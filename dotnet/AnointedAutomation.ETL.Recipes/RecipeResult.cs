@@ -1046,6 +1046,7 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
             Version = result.Spec.Version;
             RecipeHash = result.RecipeHash;
             PlanFingerprint = result.PlanFingerprint;
+            ScopeFingerprint = RecipeGrant.ComputeScopeFingerprint(result);
             ApprovedBy = approvedBy;
             ExpiresUtc = expiresUtc;
         }
@@ -1064,6 +1065,9 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
 
         /// <summary>Gets the recipe id.</summary>
         public string RecipeId { get; }
+
+        /// <summary>Gets the approved scope fingerprint.</summary>
+        public string ScopeFingerprint { get; }
 
         /// <summary>Gets the recipe version.</summary>
         public string Version { get; }
@@ -1098,6 +1102,11 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
             if (!string.Equals(PlanFingerprint, result.PlanFingerprint, StringComparison.Ordinal))
             {
                 throw new RecipeApprovalException("The inputs or parameters changed after approval; re-run the preview and approve the exact plan.");
+            }
+
+            if (!string.Equals(ScopeFingerprint, RecipeGrant.ComputeScopeFingerprint(result), StringComparison.Ordinal))
+            {
+                throw new RecipeApprovalException("The input or output paths changed after approval.");
             }
 
             if (ExpiresUtc.HasValue && ExpiresUtc.Value <= DateTimeOffset.UtcNow)
@@ -1193,22 +1202,15 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
         /// <summary>
         /// Requires the grant to match the run, be unexpired, have runs left and stay within the row bound.
         /// </summary>
-        /// <param name="result">The run result.</param>
-        /// <param name="inputRowCount">The total input row count.</param>
-        /// <exception cref="RecipeApprovalException">The grant does not allow the run.</exception>
-        public void EnsureAllows(RecipeResult result, long inputRowCount)
+        /// <summary>Computes the scope fingerprint for a result.</summary>
+        /// <param name="result">The result.</param>
+        public static string ComputeScopeFingerprint(RecipeResult result)
         {
             if (result == null)
             {
                 throw new ArgumentNullException(nameof(result));
             }
 
-            EnsureBudgetAllows(inputRowCount);
-            EnsureIdentityMatches(result);
-        }
-
-        private static string ComputeScopeFingerprint(RecipeResult result)
-        {
             StringBuilder builder = new StringBuilder();
             builder.Append(result.RecipeHash).Append('\n');
             string[] parameterIds = RecipeSupport.SortedKeys(result.Parameters);
@@ -1230,6 +1232,23 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
             }
 
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
+        }
+
+        /// <summary>
+        /// Requires the grant to match the run, be unexpired, have runs left and stay within the row bound.
+        /// </summary>
+        /// <param name="result">The run result.</param>
+        /// <param name="inputRowCount">The total input row count.</param>
+        /// <exception cref="RecipeApprovalException">The grant does not allow the run.</exception>
+        public void EnsureAllows(RecipeResult result, long inputRowCount)
+        {
+            if (result == null)
+            {
+                throw new ArgumentNullException(nameof(result));
+            }
+
+            EnsureBudgetAllows(inputRowCount);
+            EnsureIdentityMatches(result);
         }
 
         private void EnsureBudgetAllows(long inputRowCount)

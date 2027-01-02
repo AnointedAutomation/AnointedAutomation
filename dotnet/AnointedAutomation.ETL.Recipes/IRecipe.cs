@@ -182,9 +182,8 @@ namespace AnointedAutomation.ETL.Recipes
 
     /// <summary>
     /// A versioned recipe implementation. Recipes compose the existing DataMapper, DataQuality, Matching,
-    /// Reporting and Reconciliation packages; they do not own a domain engine. Decision on #1980: plans,
-    /// approvals, grants and manifests stay in this package until AnointedAutomation.ETL publishes reusable
-    /// plan, approval, grant and manifest contracts; revisit when those contracts are available.
+    /// Reporting and Reconciliation packages; they do not own a domain engine. Owner decision on #1980:
+    /// plans, approvals, grants and manifests stay in this package; see docs/ETL_RECIPES_1980_DECISION.md.
     /// </summary>
     public interface IRecipe
     {

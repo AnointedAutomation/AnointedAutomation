@@ -44,7 +44,7 @@ if (!applied.Verified)
 }
 ```
 
-Apply also accepts a bounded `RecipeGrant` (approver, expiry, remaining runs and maximum rows) in place of a one-time approval. An approval is tied to the exact recipe hash, input fingerprints and parameter values. A grant is bound to the recipe hash and parameters for incremental runs, so fresh input rows are processed from the watermark, while the resolved input and output paths stay in scope; a changed recipe, parameter set or path throws `RecipeApprovalException` until it is previewed and approved again.
+Apply also accepts a bounded `RecipeGrant` (approver, expiry, remaining runs and maximum rows) in place of a one-time approval. An approval is tied to the exact recipe hash, input fingerprints, parameter values and resolved input and output paths. A grant is bound to the recipe hash and parameters for incremental runs, so fresh input rows are processed from the saved ids, while the resolved input and output paths stay in scope; a changed recipe, parameter set or path throws `RecipeApprovalException` until it is previewed and approved again.
 
 ## Built-in recipes and fixtures
 
@@ -63,8 +63,8 @@ Supported now:
 
 - Read-only preview and dry-run, exact approval and bounded grants, atomic apply with manifest verification.
 - Editable JSON recipe specs with validation, content hashes and plan fingerprints.
-- Incremental runs with a saved watermark that process only rows after it; a changed recipe or parameter set requires a full preview and apply, while new input rows are picked up from the watermark.
-- Incremental applies write `<output>.incremental.<plan-hash>.<kind>` files beside the full output; add their rows to the full output, and remove stale increment files after a new full run, which already contains their rows.
+- Incremental runs skip rows whose sale id is already in the saved state and process only the new rows; a changed recipe or parameter set requires a full preview and apply, while new input rows are picked up from the saved ids.
+- Incremental applies write `<output>.incremental.<plan-hash>.<kind>` files beside the full output. Add the rows of `salesBySku` and `currencyTotals` increments to the full output. The `inventory` increment holds the full stock list again, so replace the old inventory file instead of adding to it. Remove stale increment files after a new full run, because the full output then already contains their rows.
 - Local CSV and JSON inputs; outputs never overwrite inputs.
 
 Roadmap (not in this package yet):
@@ -83,5 +83,5 @@ Roadmap (not in this package yet):
 3. Run `PreviewAsync` and compare the counts and rows with the output of the old process. Fix parameters or input mapping until they match.
 4. Run `DryRunAsync` to confirm the output paths do not overlap the inputs.
 5. Run `ApplyAsync` with an exact `RecipeApproval` (or a bounded `RecipeGrant`) and keep the run manifest as the audit record.
-6. For repeated runs, turn on `incremental` with an `incrementalStatePath` so only rows after the saved watermark are processed. A changed recipe or parameter set requires a full preview and apply; new input rows are processed from the watermark.
+6. For repeated runs, turn on `incremental` with an `incrementalStatePath` so only rows whose sale id is not already saved are processed. A changed recipe or parameter set requires a full preview and apply; new input rows are processed from the saved ids.
 7. For larger migrations, use `AnointedAutomation.ETL` `MigrationPlan` and `MigrationEngine`; recipes can share the same source and target adapters and CSV utilities.
