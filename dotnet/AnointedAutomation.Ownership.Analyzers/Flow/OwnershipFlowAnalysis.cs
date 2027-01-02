@@ -1330,13 +1330,13 @@ namespace AnointedAutomation.Ownership.Analyzers
         }
         private sealed class AnalysisContext
         {
-            private OwnershipState _aggregate = OwnershipState.Empty;
-            private int _nextResourceId;
             private readonly List<ConflictingCapture> _captures = new List<ConflictingCapture>();
             private readonly Dictionary<IOperation, int> _operationResources = new Dictionary<IOperation, int>();
             private readonly HashSet<SyntaxNode> _recordedCaptureSyntax = new HashSet<SyntaxNode>();
             private readonly HashSet<IOperation> _recordedUses = new HashSet<IOperation>();
             private readonly List<OwnershipUse> _uses = new List<OwnershipUse>();
+            private int _nextResourceId;
+            private OwnershipState _aggregate = OwnershipState.Empty;
 
             internal AnalysisContext(OwnershipSymbols symbols, bool strict)
             {
