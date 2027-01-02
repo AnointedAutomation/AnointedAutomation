@@ -10,7 +10,7 @@
 		<Title>AnointedAutomation.Repository.PostgreSql</Title>
 		<Company>Anointed Automation Corporation - Alexander Fields</Company>
 		<Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
-		<Description>A thread-safe native PostgreSQL helper and generic repository over Npgsql: pooled data source, parameterized queries, bounded streaming reads, transactions and savepoints, schema/tenant routing, typed mappings, and generic CRUD with upsert and concurrency control.</Description>
+		<Description>A thread-safe native PostgreSQL helper and generic repository over Npgsql: pooled data source, parameterized queries, bounded streaming reads, transactions and savepoints, schema/tenant routing, typed mappings, and generic CRUD with concurrency control.</Description>
 		<RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
 		<Version>0.1.0</Version>
 		<PackageTags>postgresql;npgsql;repository;database;ado.net;anointedautomation</PackageTags>

@@ -43,7 +43,15 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             ConnectionString = connectionString;
-            _dataSource = NpgsqlDataSource.Create(connectionString);
+            string effectiveConnectionString = connectionString;
+            bool hasTimeZone = connectionString.IndexOf("Timezone", StringComparison.OrdinalIgnoreCase) >= 0
+                || connectionString.IndexOf("TimeZone", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!hasTimeZone)
+            {
+                effectiveConnectionString = connectionString + ";Timezone=UTC";
+            }
+
+            _dataSource = NpgsqlDataSource.Create(effectiveConnectionString);
         }
 
         /// <summary>The connection string this helper was built from.</summary>
@@ -478,6 +486,11 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return converted;
             }
 
+            if (dbType == NpgsqlDbType.Jsonb && value is not string && value is not byte[] && value is not System.Text.Json.JsonDocument && value is not System.Text.Json.JsonElement)
+            {
+                return System.Text.Json.JsonSerializer.Serialize(value);
+            }
+
             return value;
         }
 
@@ -631,9 +644,10 @@ namespace AnointedAutomation.Repository.PostgreSql
                     await _transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                     _completed = true;
                 }
-                catch
+                catch (Exception ex)
                 {
                     _completed = true;
+                    AddLog(LogMessage.Error($"PostgreSqlTransaction.CommitAsync: commit failed for {DescribeTarget(_helper.ConnectionString)}.", ex));
                     throw;
                 }
                 finally

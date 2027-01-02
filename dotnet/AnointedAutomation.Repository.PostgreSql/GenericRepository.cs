@@ -77,7 +77,7 @@ namespace AnointedAutomation.Repository.PostgreSql
             [typeof(sbyte)] = NpgsqlDbType.Smallint,
             [typeof(bool)] = NpgsqlDbType.Boolean,
             [typeof(DateOnly)] = NpgsqlDbType.Date,
-            [typeof(DateTime)] = NpgsqlDbType.TimestampTz,
+            [typeof(DateTime)] = NpgsqlDbType.Timestamp,
             [typeof(DateTimeOffset)] = NpgsqlDbType.TimestampTz,
             [typeof(TimeSpan)] = NpgsqlDbType.Interval,
             [typeof(Guid)] = NpgsqlDbType.Uuid,
@@ -202,53 +202,40 @@ namespace AnointedAutomation.Repository.PostgreSql
             IPostgreSqlTransaction transaction = await _helper.BeginTransactionAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
             await using (transaction)
             {
-                bool success = false;
                 try
                 {
                     int total = 0;
                     foreach (T entity in items)
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        (string columnSql, string valueSql, PgParameter[] parameters) = InsertSql(entity);
-                        string sql;
-                        if (columnSql.Length == 0)
-                        {
-                            sql = $"INSERT INTO {_tableName} DEFAULT VALUES RETURNING {_quotedKeyColumn}";
-                        }
-                        else
-                        {
-                            sql = $"INSERT INTO {_tableName} ({columnSql}) VALUES ({valueSql}) RETURNING {_quotedKeyColumn}";
-                        }
-
-                        object? key = await transaction.ExecuteScalarAsync<object>(sql, parameters, cancellationToken).ConfigureAwait(false);
-                        SetKey(entity, key);
-                        AddLog(LogMessage.Info("Inserted entity", (TableKey, _rawTableName), ("key", _keyProperty.Name)));
+                        await InsertOneAsync(transaction, entity, cancellationToken).ConfigureAwait(false);
                         total++;
                     }
 
                     await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-                    success = true;
                     return total;
                 }
-                finally
+                catch (Exception ex)
                 {
-                    if (!success)
+                    AddLog(LogMessage.Error($"AddRangeAsync failed for table '{_rawTableName}'.", ex));
+                    for (int i = 0; i < items.Count; i++)
                     {
-                        AddLog(LogMessage.Error($"AddRangeAsync failed for table '{_rawTableName}'."));
-                        for (int i = 0; i < items.Count; i++)
-                        {
-                            _keyProperty.SetValue(items[i], originalKeys[i]);
-                        }
-
-                        try
-                        {
-                            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                        }
-                        catch (Exception rollbackEx) when (rollbackEx is NpgsqlException || rollbackEx is InvalidOperationException || rollbackEx is ObjectDisposedException)
-                        {
-                            AddLog(LogMessage.Warning($"AddRangeAsync rollback failed for table '{_rawTableName}'.", rollbackEx));
-                        }
+                        _keyProperty.SetValue(items[i], originalKeys[i]);
                     }
+
+                    try
+                    {
+                        await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (NpgsqlException rollbackEx)
+                    {
+                        AddLog(LogMessage.Warning($"AddRangeAsync rollback failed for table '{_rawTableName}'.", rollbackEx));
+                    }
+                    catch (InvalidOperationException rollbackEx)
+                    {
+                        AddLog(LogMessage.Warning($"AddRangeAsync rollback failed for table '{_rawTableName}'.", rollbackEx));
+                    }
+
+                    throw;
                 }
             }
         }
@@ -427,6 +414,16 @@ namespace AnointedAutomation.Repository.PostgreSql
 
             string sql = $"UPDATE {_tableName} SET {string.Join(", ", assignments)} WHERE {where}";
             int affected = await _helper.ExecuteNonQueryAsync(sql, parameters, cancellationToken).ConfigureAwait(false);
+            if (affected > 0 && versionProperty != null)
+            {
+                object? currentVersion = versionProperty.GetValue(entity);
+                if (currentVersion != null)
+                {
+                    long nextVersion = Convert.ToInt64(currentVersion, CultureInfo.InvariantCulture) + 1;
+                    versionProperty.SetValue(entity, Convert.ChangeType(nextVersion, versionProperty.PropertyType, CultureInfo.InvariantCulture));
+                }
+            }
+
             AddLog(LogMessage.Info("Updated entities", (TableKey, _rawTableName), ("affected", affected)));
             return affected;
         }
@@ -475,6 +472,25 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             return Enum.ToObject(underlying, value);
+        }
+
+        private static object? ConvertNonPrimitiveOrChangeType(object value, Type underlying)
+        {
+            if (underlying.IsPrimitive || underlying == typeof(string) || underlying == typeof(Guid) || underlying == typeof(decimal) || underlying.IsEnum || underlying.IsArray)
+            {
+                return Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
+            }
+
+            if (value is string text)
+            {
+                object? deserialized = TryDeserializeJson(text, underlying);
+                if (deserialized != null)
+                {
+                    return deserialized;
+                }
+            }
+
+            return Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
         }
 
         private static object? ConvertSpecialValue(object value, Type underlying)
@@ -557,9 +573,8 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return converted;
             }
 
-            return Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
+            return ConvertNonPrimitiveOrChangeType(value, underlying);
         }
-
 
         private static NpgsqlDbType DbType(Type type)
         {
@@ -581,24 +596,24 @@ namespace AnointedAutomation.Repository.PostgreSql
                 throw new NotSupportedException($"No PostgreSQL type mapping exists for enum underlying type '{enumUnderlying.FullName}'.");
             }
 
-            if (TypeMap.TryGetValue(underlying, out NpgsqlDbType dbType))
+            if (TypeMap.TryGetValue(underlying, out NpgsqlDbType mappedType))
             {
-                return dbType;
+                return mappedType;
             }
 
-            if (underlying == typeof(string[]))
+            if (underlying.IsArray)
             {
-                return (NpgsqlDbType)((int)NpgsqlDbType.Array + (int)NpgsqlDbType.Text);
+                Type? elementType = underlying.GetElementType();
+                if (elementType != null)
+                {
+                    NpgsqlDbType elementDbType = DbType(elementType);
+                    return (NpgsqlDbType)((int)NpgsqlDbType.Array + (int)elementDbType);
+                }
             }
 
-            if (underlying == typeof(int[]))
+            if (!underlying.IsValueType && underlying != typeof(string))
             {
-                return (NpgsqlDbType)((int)NpgsqlDbType.Array + (int)NpgsqlDbType.Integer);
-            }
-
-            if (underlying == typeof(long[]))
-            {
-                return (NpgsqlDbType)((int)NpgsqlDbType.Array + (int)NpgsqlDbType.Bigint);
+                return NpgsqlDbType.Jsonb;
             }
 
             throw new NotSupportedException($"No PostgreSQL type mapping exists for CLR type '{underlying.FullName}'.");
@@ -615,6 +630,25 @@ namespace AnointedAutomation.Repository.PostgreSql
             return version;
         }
 
+
+        private async Task InsertOneAsync(IPostgreSqlTransaction transaction, T entity, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            (string columnSql, string valueSql, PgParameter[] parameters) = InsertSql(entity);
+            string sql;
+            if (columnSql.Length == 0)
+            {
+                sql = $"INSERT INTO {_tableName} DEFAULT VALUES RETURNING {_quotedKeyColumn}";
+            }
+            else
+            {
+                sql = $"INSERT INTO {_tableName} ({columnSql}) VALUES ({valueSql}) RETURNING {_quotedKeyColumn}";
+            }
+
+            object? key = await transaction.ExecuteScalarAsync<object>(sql, parameters, cancellationToken).ConfigureAwait(false);
+            SetKey(entity, key);
+            AddLog(LogMessage.Info("Inserted entity", (TableKey, _rawTableName), ("key", _keyProperty.Name)));
+        }
 
         private (string columnSql, string valueSql, PgParameter[] parameters) InsertSql(T entity)
         {
@@ -660,9 +694,19 @@ namespace AnointedAutomation.Repository.PostgreSql
                 underlying = nullableUnderlying;
             }
 
-            if (!IsNumericType(underlying))
+            if (underlying == typeof(Guid))
+            {
+                return ((Guid)value).Equals(Guid.Empty);
+            }
+
+            if (!IsNumericType(underlying) && underlying != typeof(string))
             {
                 return false;
+            }
+
+            if (underlying == typeof(string))
+            {
+                return string.IsNullOrEmpty((string?)value);
             }
 
             object? defaultValue = Activator.CreateInstance(type);
@@ -686,12 +730,13 @@ namespace AnointedAutomation.Repository.PostgreSql
                 int ordinal = ordinals[i];
                 if (ordinal < 0)
                 {
-                    throw new InvalidOperationException($"Column at ordinal {i} was not found in the result set. Ensure the query includes all required columns.");
+                    AddLog(LogMessage.Error($"Column '{_columns[i].Name}' was not found in the result set for table '{_rawTableName}'."));
+                    throw new InvalidOperationException($"Column '{_columns[i].Name}' was not found in the result set. Ensure the query includes all required columns.");
                 }
 
                 if (reader.IsDBNull(ordinal))
                 {
-                    _columns[i].SetValue(entity, null);
+                    _columns[i].SetValue(entity, ConvertValue(DBNull.Value, _columns[i].PropertyType));
                     continue;
                 }
 
@@ -773,6 +818,19 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             return underlying == typeof(string) ? -1 : null;
+        }
+
+        private static object? TryDeserializeJson(string text, Type underlying)
+        {
+            try
+            {
+                return System.Text.Json.JsonSerializer.Deserialize(text, underlying);
+            }
+            catch (System.Text.Json.JsonException ex)
+            {
+                AddLog(LogMessage.Warning("Could not deserialize JSON value.", ex));
+                return null;
+            }
         }
 
         private static PgParameter ValueParameter(PropertyInfo property, string name, object? value)
