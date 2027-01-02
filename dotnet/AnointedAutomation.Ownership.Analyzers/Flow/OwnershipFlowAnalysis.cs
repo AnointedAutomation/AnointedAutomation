@@ -434,7 +434,7 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             StateBuilder nullState = new StateBuilder(exitState);
             RemoveLeaseSymbol(nullState, ownerResource, leaseSymbol);
-            DebugLog.Enqueue($"NULLBRANCH isNull={isNullCheck} sym={leaseSymbol} succ={nullSuccessor} before={(new StateBuilder(exitState).GetFacts(ownerResource)?.LiveLeases.Count ?? -1)} after={(nullState.GetFacts(ownerResource)?.LiveLeases.Count ?? -1)}");
+            DebugLog.Enqueue($"NULLBRANCH isNull={isNullCheck} sym={leaseSymbol} succ={nullSuccessor} before={(new StateBuilder(exitState).GetFacts(ownerResource) is { } bf ? bf.LiveLeases.Count : -1)} after={(nullState.GetFacts(ownerResource) is { } af ? af.LiveLeases.Count : -1)}");
             return new Dictionary<int, OwnershipState> { [nullSuccessor] = nullState.ToState() };
         }
         private static ISymbol? GetNullCheckedSymbol(IOperation? branchValue, out bool isNullCheck)
