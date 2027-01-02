@@ -1,0 +1,4 @@
+orderId,sku,quantity,unitPrice,title
+o-1001,MUG-STONE,1,12.50,Stone Mug
+o-1001,TEE-RED-S,1,19.99,Classic Tee
+o-1002,TEE-RED-M,1,19.99,Classic Tee

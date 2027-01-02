@@ -1,0 +1,89 @@
+{
+  "recipeVersion": "1.0.0",
+  "name": "Shopify store migration from generic CSV exports",
+  "sourcePlatform": "generic-csv",
+  "storeCurrency": "USD",
+  "limits": {
+    "maxOptionsPerProduct": 3,
+    "maxVariantsPerProduct": 2048,
+    "maxValuesPerOption": 100
+  },
+  "matching": {
+    "threshold": 0.85,
+    "ambiguityMargin": 0.05,
+    "maxBucketSize": 200
+  },
+  "reconciliationTolerance": 0.01,
+  "marketingConsent": {
+    "trueValues": [
+      "yes",
+      "true",
+      "1",
+      "subscribed"
+    ],
+    "falseValues": [
+      "no",
+      "false",
+      "0",
+      "unsubscribed",
+      ""
+    ]
+  },
+  "columnMaps": {
+    "products": {
+      "productId": "productId",
+      "title": "title",
+      "oldPath": "oldPath",
+      "sku": "sku",
+      "price": "price",
+      "compareAtPrice": "compareAtPrice",
+      "barcode": "barcode",
+      "inventoryQuantity": "inventoryQuantity",
+      "option1Name": "option1Name",
+      "option1Value": "option1Value",
+      "option2Name": "option2Name",
+      "option2Value": "option2Value",
+      "option3Name": "option3Name",
+      "option3Value": "option3Value",
+      "option4Name": "option4Name",
+      "option4Value": "option4Value",
+      "imageUrl": "imageUrl",
+      "imageAlt": "imageAlt"
+    },
+    "customers": {
+      "customerId": "customerId",
+      "email": "email",
+      "firstName": "firstName",
+      "lastName": "lastName",
+      "phone": "phone",
+      "marketingConsent": "marketingConsent",
+      "address1": "address1",
+      "address2": "address2",
+      "city": "city",
+      "province": "province",
+      "postalCode": "postalCode",
+      "country": "country"
+    },
+    "orders": {
+      "orderId": "orderId",
+      "orderNumber": "orderNumber",
+      "orderDate": "orderDate",
+      "customerId": "customerId",
+      "currency": "currency",
+      "total": "total"
+    },
+    "orderItems": {
+      "orderId": "orderId",
+      "sku": "sku",
+      "quantity": "quantity",
+      "unitPrice": "unitPrice",
+      "title": "title"
+    },
+    "collections": {
+      "collectionId": "collectionId",
+      "title": "title",
+      "oldPath": "oldPath",
+      "handle": "handle"
+    }
+  }
+}

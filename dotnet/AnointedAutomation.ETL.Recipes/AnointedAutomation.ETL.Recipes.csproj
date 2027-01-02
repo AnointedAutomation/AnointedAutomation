@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
+    <Title>AnointedAutomation.ETL.Recipes</Title>
+    <Company>Anointed Automation Corporation - Alexander Fields</Company>
+    <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
+    <Description>Editable, versioned ETL recipes that compose AnointedAutomation.ETL, DataMapper, DataQuality, Matching, Reporting and Reconciliation. Ships a Shopify store migration recipe with editable column maps, dry-run approval, checkpointed resume, URL redirects, imported order history, reconciliation and a synthetic sample plan.</Description>
+    <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
+    <Version>1.0.0</Version>
+    <PackageTags>etl;recipes;shopify;migration;data-migration;dry-run;reconciliation</PackageTags>
+    <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.ETL.Recipes</PackageReleaseNotes>
+    <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <Content Include="Recipes\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Pack>true</Pack>
+      <PackagePath>recipes/%(RecursiveDir)%(Filename)%(Extension)</PackagePath>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AnointedAutomation.ETL\AnointedAutomation.ETL.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.DataMapper\AnointedAutomation.DataMapper.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.DataQuality\AnointedAutomation.DataQuality.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Matching\AnointedAutomation.Matching.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Reporting\AnointedAutomation.Reporting.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Reconciliation\AnointedAutomation.Reconciliation.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
+  </ItemGroup>
+
+</Project>
