@@ -1,0 +1,20 @@
+function(RegisterAnointedTidyChecks)
+    set(CHECKS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../checks")
+
+    # AAC0005: every catch block must call a logging function or rethrow
+    if(IS_DIRECTORY "${CHECKS_DIR}")
+        find_file(AAC0005_CHECK "${CHECKS_DIR}/AAC0005Check.cpp")
+        if(AAC0005_CHECK)
+            add_clang_tidy_check(AAC0005_CHECK NAMESPACE clang::tidy::AAC0005Check)
+        else()
+            message(STATUS "AAC0005 check source not found, skipping registration")
+        endif()
+
+        find_file(AAC0006_CHECK "${CHECKS_DIR}/AAC0006Check.cpp")
+        if(AAC0006_CHECK)
+            add_clang_tidy_check(AAC0006_CHECK NAMESPACE clang::tidy::AAC0006Check)
+        else()
+            message(STATUS "AAC0006 check source not found, skipping registration")
+        endif()
+    endif()
+endfunction()

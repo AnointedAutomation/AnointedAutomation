@@ -1,0 +1,5 @@
+Checks: 'anointed-catch-must-log, anoted-no-empty-catch'
+WarningsAsErrors: '*'
+CheckOptions:
+  - key: anointed-catch-must-log.LoggingFunctionOptions
+  value: 'LOG,log'
