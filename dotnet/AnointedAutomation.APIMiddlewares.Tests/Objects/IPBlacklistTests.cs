@@ -34,24 +34,24 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             // Arrange
             string ip = "203.0.113.1";
             string reason = "Test reason";
-            
+
             bool eventRaised = false;
-            EventHandler<BannedIP> handler = (sender, e) => 
+            EventHandler<BannedIP> handler = (sender, e) =>
             {
                 eventRaised = true;
                 Assert.Equal(ip, e.Ipv4);
                 Assert.Equal(reason, e.Reason);
             };
             IPBlacklist.IPBanned += handler;
-            
+
             // Act
             IPBlacklist.AddBannedIP(ip, reason);
-            
+
             // Assert
             Assert.True(eventRaised, "IPBanned event should be raised");
             Assert.Equal(reason, IPBlacklist.GetBlockReason(ip));
             Assert.True(IPBlacklist.IsIPBlocked(ip));
-            
+
             // Cleanup
             IPBlacklist.IPBanned -= handler;
         }
@@ -84,7 +84,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             Assert.Contains(AddressLog.ForLog(ip), log.Message);
             Assert.Contains(reason, log.Message);
         }
-        
+
         /// <summary>
         /// Banning an address that is already banned raises no second event and leaves the original reason in place.
         /// Attackers are re-detected on every request, so without this guard handlers and notifications would fire
@@ -98,22 +98,22 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             string ip = "203.0.113.2";
             string reason1 = "Test reason 1";
             string reason2 = "Test reason 2";
-            
+
             // Add IP first time
             IPBlacklist.AddBannedIP(ip, reason1);
-            
+
             bool eventRaised = false;
             EventHandler<BannedIP> handler = (sender, e) => eventRaised = true;
             IPBlacklist.IPBanned += handler;
-            
+
             // Act - try to add again
             IPBlacklist.AddBannedIP(ip, reason2);
-            
+
             // Assert
             Assert.False(eventRaised, "IPBanned event should not be raised for already banned IP");
             // The reason should not change
             Assert.Equal(reason1, IPBlacklist.GetBlockReason(ip));
-            
+
             // Cleanup
             IPBlacklist.IPBanned -= handler;
         }
@@ -153,7 +153,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             Assert.Equal("", IPBlacklist.GetBlockReason(ip));
             Assert.True(IPBlacklist.IsIPBlocked(ip));
         }
-        
+
         /// <summary>
         /// Two different public addresses are banned one after the other and each keeps its own reason while both are
         /// reported as blocked. Bans routinely arrive within the same second from independent detections, so one entry
@@ -281,7 +281,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             IPBlacklist.ClearBlacklist();
             IPBlacklistMiddleware.ClearLogs();
         }
-        
+
         /// <summary>
         /// Asking for the block reason of an address that was never banned returns nothing. Callers decide whether to
         /// reject a request from this answer, so an empty or invented reason here would read as a ban and start
@@ -292,10 +292,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         {
             // Arrange
             string ip = "203.0.113.100"; // Assuming this IP is not blacklisted
-            
+
             // Act
             string? reason = IPBlacklist.GetBlockReason(ip);
-            
+
             // Assert
             Assert.Null(reason);
         }
@@ -326,7 +326,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             // FIXED: Now validates input and returns null instead of throwing exception
             Assert.Null(reason);
         }
-        
+
         /// <summary>
         /// An address that was never banned is reported as not blocked. This is the state of every visitor after a
         /// restart or a list clear, so a wrong answer would turn the blacklist into a site-wide block and cost the
@@ -337,10 +337,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         {
             // Arrange
             string ip = "203.0.113.101"; // Assuming this IP is not blacklisted
-            
+
             // Act
             bool isBlocked = IPBlacklist.IsIPBlocked(ip);
-            
+
             // Assert
             Assert.False(isBlocked);
         }

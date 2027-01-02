@@ -210,35 +210,35 @@ namespace AnointedAutomation.Voice
             switch (frame.Type)
             {
                 case VoiceFrameType.AudioOut:
-                {
-                    int idLength;
-                    uint sequence;
-                    int opusOffset;
-                    if (!VoiceProtocol.TryParseAudioOut(buffer.AsSpan(0, length), out idLength, out sequence, out opusOffset))
                     {
+                        int idLength;
+                        uint sequence;
+                        int opusOffset;
+                        if (!VoiceProtocol.TryParseAudioOut(buffer.AsSpan(0, length), out idLength, out sequence, out opusOffset))
+                        {
+                            return frame;
+                        }
+                        frame.SenderId = Encoding.ASCII.GetString(buffer, 1, idLength);
+                        frame.Sequence = sequence;
+                        frame.OpusOffset = opusOffset;
+                        frame.OpusLength = length - opusOffset;
+                        frame.Ok = true;
                         return frame;
                     }
-                    frame.SenderId = Encoding.ASCII.GetString(buffer, 1, idLength);
-                    frame.Sequence = sequence;
-                    frame.OpusOffset = opusOffset;
-                    frame.OpusLength = length - opusOffset;
-                    frame.Ok = true;
-                    return frame;
-                }
                 case VoiceFrameType.MediaOut:
-                {
-                    int idLength;
-                    int clientOffset;
-                    if (!VoiceProtocol.TryParseMediaOut(buffer.AsSpan(0, length), out idLength, out clientOffset))
                     {
+                        int idLength;
+                        int clientOffset;
+                        if (!VoiceProtocol.TryParseMediaOut(buffer.AsSpan(0, length), out idLength, out clientOffset))
+                        {
+                            return frame;
+                        }
+                        frame.SenderId = Encoding.ASCII.GetString(buffer, 1, idLength);
+                        frame.MediaOffset = clientOffset;
+                        frame.MediaLength = length - clientOffset;
+                        frame.Ok = true;
                         return frame;
                     }
-                    frame.SenderId = Encoding.ASCII.GetString(buffer, 1, idLength);
-                    frame.MediaOffset = clientOffset;
-                    frame.MediaLength = length - clientOffset;
-                    frame.Ok = true;
-                    return frame;
-                }
                 case VoiceFrameType.Closing:
                     frame.CloseReason = length == 1 ? (VoiceCloseReason)buffer[0] : VoiceCloseReason.None;
                     frame.Ok = length == 1;

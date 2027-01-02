@@ -39,7 +39,7 @@ namespace AnointedAutomation.Logging
         public static readonly TimeSpan DefaultWindow = TimeSpan.FromMinutes(10);
         private readonly TimeSpan _window;
         private readonly ConcurrentQueue<LogStoreThrottleSummary> _ready = new ConcurrentQueue<LogStoreThrottleSummary>();
-        #if NET9_0_OR_GREATER
+#if NET9_0_OR_GREATER
         private readonly Lock _resetSync = new();
 #else
         private readonly object _resetSync = new object();

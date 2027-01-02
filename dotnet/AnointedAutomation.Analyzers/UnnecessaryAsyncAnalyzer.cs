@@ -128,7 +128,7 @@ namespace AnointedAutomation.Analyzers
             if (body == null && expressionBody != null && expressionBody.Expression.Kind() == SyntaxKind.AwaitExpression)
             {
                 TypeInfo returnExpressionType = context.SemanticModel.GetTypeInfo(expressionBody.Expression, context.CancellationToken);
-                                    if (Helpers.IsImplicitTypeCasting(returnExpressionType))
+                if (Helpers.IsImplicitTypeCasting(returnExpressionType))
                 {
                     return;
                 }

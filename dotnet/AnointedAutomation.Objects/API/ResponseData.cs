@@ -101,15 +101,15 @@ namespace AnointedAutomation.Objects
             { "Automation", "https://www.anointedautomation.net" },
             { "Apparel", "https://www.anointedattireapparel.com" },
             { "Sponsor", "https://github.com/sponsors/AnointedAutomation" },
-			{ "GitHub", "https://github.com/AnointedAutomation" },
-			{ "OpenSource", "https://www.anointedautomation.net/open-source" },
-			{ "Shopping", "https://www.mart.club" },
-			{ "Steward", "https://www.alexanderfields.me" },
-			{ "VR Mall", "https://mallmart.online" },
-			{ "MCP", "https://mcp.anointedautomation.net" },
-			{ "StoreCredit", "https://store.anointed.company/products/store-credit-gift-card" },
-			{ "AddFunds", "https://www.anointedautomation.net/wallet/add-funds" },
-			{ "ChristianEngineMCP", "https://api.anointedautomation.net/api/christian-engine/mcp" }
+            { "GitHub", "https://github.com/AnointedAutomation" },
+            { "OpenSource", "https://www.anointedautomation.net/open-source" },
+            { "Shopping", "https://www.mart.club" },
+            { "Steward", "https://www.alexanderfields.me" },
+            { "VR Mall", "https://mallmart.online" },
+            { "MCP", "https://mcp.anointedautomation.net" },
+            { "StoreCredit", "https://store.anointed.company/products/store-credit-gift-card" },
+            { "AddFunds", "https://www.anointedautomation.net/wallet/add-funds" },
+            { "ChristianEngineMCP", "https://api.anointedautomation.net/api/christian-engine/mcp" }
         };
 
         /// <summary>
@@ -191,17 +191,17 @@ namespace AnointedAutomation.Objects
         {
             { "Anointed", "https://anointed.company" },
             { "Automation", "https://www.anointedautomation.net" },
-			{ "AutomationAPI", "https://api.anointedautomation.net" },
+            { "AutomationAPI", "https://api.anointedautomation.net" },
             { "Apparel", "https://www.anointedattireapparel.com" },
             { "Sponsor", "https://github.com/sponsors/AnointedAutomation" },
             { "GitHub", "https://github.com/AnointedAutomation" },
-			{ "OpenSource", "https://www.anointedautomation.net/open-source" },
-			{ "Shopping", "https://www.mart.club" },
-			{ "Steward", "https://www.alexanderfields.me" },
-			{ "MCP", "https://mcp.anointedautomation.net" },
-			{ "StoreCredit", "https://store.anointed.company/products/store-credit-gift-card" },
-			{ "AddFunds", "https://www.anointedautomation.net/wallet/add-funds" },
-			{ "ChristianEngineMCP", "https://api.anointedautomation.net/api/christian-engine/mcp" }
+            { "OpenSource", "https://www.anointedautomation.net/open-source" },
+            { "Shopping", "https://www.mart.club" },
+            { "Steward", "https://www.alexanderfields.me" },
+            { "MCP", "https://mcp.anointedautomation.net" },
+            { "StoreCredit", "https://store.anointed.company/products/store-credit-gift-card" },
+            { "AddFunds", "https://www.anointedautomation.net/wallet/add-funds" },
+            { "ChristianEngineMCP", "https://api.anointedautomation.net/api/christian-engine/mcp" }
         };
 
         /// <summary>

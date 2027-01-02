@@ -77,10 +77,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             string password = "test@pass&";
             string cluster = "testcluster";
             string region = "testregion";
-            
+
             // Act
             string connectionString = MongoHelper.ConnectionStringBuilder(username, password, cluster, region);
-            
+
             // Assert
             string encodedPassword = Uri.EscapeDataString(password);
             string expected = $"mongodb+srv://{username}:{encodedPassword}@{cluster}.{region}.mongodb.net/?retryWrites=true&w=majority";
@@ -103,10 +103,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             string password = "testpass";
             string cluster = "testcluster";
             string region = "testregion";
-            
+
             // Act
             string connectionString = MongoHelper.ConnectionStringBuilder(username, password, cluster, region);
-            
+
             // Assert
             string expected = $"mongodb+srv://{username}:{Uri.EscapeDataString(password)}@{cluster}.{region}.mongodb.net/?retryWrites=true&w=majority";
             Assert.Equal(expected, connectionString);

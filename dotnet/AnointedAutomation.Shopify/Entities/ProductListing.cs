@@ -12,7 +12,7 @@ namespace AnointedAutomation.Shopify;
 /// <summary>
 /// An entity representing a Shopify product listing.
 /// </summary>
-public class ProductListing: ShopifyObject
+public class ProductListing : ShopifyObject
 {
     /// <summary>
     /// Available current product

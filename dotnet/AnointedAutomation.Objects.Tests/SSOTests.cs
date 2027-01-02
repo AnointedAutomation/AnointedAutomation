@@ -840,7 +840,7 @@ namespace AnointedAutomation.Objects.Tests
         private static AnointedAutomation.Shopify.Customer LoadShopifyFixture()
         {
             string json = File.ReadAllText(Path.Combine("Fixtures", "shopify_customer_rest.json"));
-                        return ReadToken<AnointedAutomation.Shopify.Customer>(json, "customers[0]");
+            return ReadToken<AnointedAutomation.Shopify.Customer>(json, "customers[0]");
         }
         private static T ReadToken<T>(string json, string path) where T : class
         {

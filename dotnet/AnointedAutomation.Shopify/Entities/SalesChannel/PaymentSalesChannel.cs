@@ -9,7 +9,7 @@ using Newtonsoft.Json;
 namespace AnointedAutomation.Shopify;
 
 /// <summary>Represents a Shopify payment sales channel.</summary>
-public class PaymentSalesChannel: ShopifyObject
+public class PaymentSalesChannel : ShopifyObject
 {
     /// <summary>Gets or sets the checkout.</summary>
     [System.Text.Json.Serialization.JsonPropertyOrder(-994)]

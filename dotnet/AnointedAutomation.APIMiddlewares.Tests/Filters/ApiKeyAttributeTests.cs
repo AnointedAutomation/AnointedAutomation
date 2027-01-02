@@ -37,7 +37,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
             // Store original environment variable values
             originalApiKey = Environment.GetEnvironmentVariable("API_KEY");
             originalApiKeyName = Environment.GetEnvironmentVariable("API_KEY_NAME");
-            
+
             // Set test values
             Environment.SetEnvironmentVariable("API_KEY", TestApiKey);
             Environment.SetEnvironmentVariable("API_KEY_NAME", TestApiKeyName);
@@ -139,38 +139,38 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
         {
             // Arrange
             var attribute = new ApiKeyAttribute();
-            
+
             var httpContext = new DefaultHttpContext();
             httpContext.Request.Headers[TestApiKeyName] = "invalid-key";
             httpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("192.168.1.1");
-            
+
             var actionContext = new ActionContext(
                 httpContext,
                 new RouteData(),
                 new ActionDescriptor()
             );
-            
+
             var filters = new List<IFilterMetadata>();
             var actionArguments = new Dictionary<string, object?>();
             var controllerMock = new Mock<ControllerBase>();
-            
+
             var context = new ActionExecutingContext(
                 actionContext,
                 filters,
                 actionArguments,
                 controllerMock.Object
             );
-            
+
             bool nextCalled = false;
-            ActionExecutionDelegate next = () => 
+            ActionExecutionDelegate next = () =>
             {
                 nextCalled = true;
                 return Task.FromResult(new ActionExecutedContext(actionContext, filters, controllerMock.Object));
             };
-            
+
             // Act
             await attribute.OnActionExecutionAsync(context, next);
-            
+
             // Assert
             Assert.False(nextCalled, "Next delegate should not be called with invalid API key");
             Assert.IsType<UnauthorizedResult>(context.Result);
@@ -185,38 +185,38 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
         {
             // Arrange
             var attribute = new ApiKeyAttribute();
-            
+
             var httpContext = new DefaultHttpContext();
             // Do not add the API key header
             httpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("192.168.1.1");
-            
+
             var actionContext = new ActionContext(
                 httpContext,
                 new RouteData(),
                 new ActionDescriptor()
             );
-            
+
             var filters = new List<IFilterMetadata>();
             var actionArguments = new Dictionary<string, object?>();
             var controllerMock = new Mock<ControllerBase>();
-            
+
             var context = new ActionExecutingContext(
                 actionContext,
                 filters,
                 actionArguments,
                 controllerMock.Object
             );
-            
+
             bool nextCalled = false;
-            ActionExecutionDelegate next = () => 
+            ActionExecutionDelegate next = () =>
             {
                 nextCalled = true;
                 return Task.FromResult(new ActionExecutedContext(actionContext, filters, controllerMock.Object));
             };
-            
+
             // Act
             await attribute.OnActionExecutionAsync(context, next);
-            
+
             // Assert
             Assert.False(nextCalled, "Next delegate should not be called with missing API key");
             Assert.IsType<UnauthorizedResult>(context.Result);
@@ -258,38 +258,38 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
         {
             // Arrange
             var attribute = new ApiKeyAttribute();
-            
+
             var httpContext = new DefaultHttpContext();
             httpContext.Request.Headers[TestApiKeyName] = TestApiKey;
             httpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("192.168.1.1");
-            
+
             var actionContext = new ActionContext(
                 httpContext,
                 new RouteData(),
                 new ActionDescriptor()
             );
-            
+
             var filters = new List<IFilterMetadata>();
             var actionArguments = new Dictionary<string, object?>();
             var controllerMock = new Mock<ControllerBase>();
-            
+
             var context = new ActionExecutingContext(
                 actionContext,
                 filters,
                 actionArguments,
                 controllerMock.Object
             );
-            
+
             bool nextCalled = false;
-            ActionExecutionDelegate next = () => 
+            ActionExecutionDelegate next = () =>
             {
                 nextCalled = true;
                 return Task.FromResult(new ActionExecutedContext(actionContext, filters, controllerMock.Object));
             };
-            
+
             // Act
             await attribute.OnActionExecutionAsync(context, next);
-            
+
             // Assert
             Assert.True(nextCalled, "Next delegate should be called with valid API key");
             Assert.Null(context.Result);

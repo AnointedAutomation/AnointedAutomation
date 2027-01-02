@@ -14,8 +14,8 @@ namespace AnointedAutomation.Ownership
     /// <typeparam name="T">The reference payload type.</typeparam>
     public sealed class Owner<T> : IDisposable where T : class
     {
-        #if NET9_0_OR_GREATER
-            private readonly Lock gate;
+#if NET9_0_OR_GREATER
+        private readonly Lock gate;
 #else
             private readonly object gate;
 #endif
@@ -28,7 +28,7 @@ namespace AnointedAutomation.Ownership
             this.cell = cell;
             this.value = value;
             this.release = release;
-            #if NET9_0_OR_GREATER
+#if NET9_0_OR_GREATER
             this.gate = new Lock();
 #else
             this.gate = new object();

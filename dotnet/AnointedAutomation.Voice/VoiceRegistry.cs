@@ -117,22 +117,22 @@ namespace AnointedAutomation.Voice
                 case VoiceControlOp.Unmute:
                     return ApplyToRoom(command);
                 case VoiceControlOp.Kick:
-                {
-                    Kick(command);
-                    return VoiceControlStatus.Ok;
-                }
+                    {
+                        Kick(command);
+                        return VoiceControlStatus.Ok;
+                    }
                 case VoiceControlOp.Invalidate:
                     Invalidate(command.UserId, nowUnixSeconds);
                     return VoiceControlStatus.Ok;
                 case VoiceControlOp.CloseRoom:
-                {
-                    VoiceRoom? room;
-                    if (_rooms.TryRemove(command.RoomId, out room))
                     {
-                        CloseMembers(room, VoiceCloseReason.RoomClosed);
+                        VoiceRoom? room;
+                        if (_rooms.TryRemove(command.RoomId, out room))
+                        {
+                            CloseMembers(room, VoiceCloseReason.RoomClosed);
+                        }
+                        return VoiceControlStatus.Ok;
                     }
-                    return VoiceControlStatus.Ok;
-                }
                 default:
                     return VoiceControlStatus.Malformed;
             }

@@ -485,7 +485,7 @@ namespace AnointedAutomation.SEO.Tests
             {
                 while (reader.Read())
                 {
-                        Assert.Equal(ReadState.Interactive, reader.ReadState);
+                    Assert.Equal(ReadState.Interactive, reader.ReadState);
                 }
             }
             return problems;

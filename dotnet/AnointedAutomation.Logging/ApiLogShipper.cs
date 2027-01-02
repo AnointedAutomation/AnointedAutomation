@@ -58,7 +58,7 @@ namespace AnointedAutomation.Logging
 
         private readonly Uri _endpoint;
 
-        #if NET9_0_OR_GREATER
+#if NET9_0_OR_GREATER
         private readonly Lock _gate = new();
 #else
         private readonly object _gate = new object();

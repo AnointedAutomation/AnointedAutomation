@@ -21,8 +21,8 @@ namespace AnointedAutomation.SSO.UI
     /// <list type="bullet">
     /// <item><c>GET {prefix}/start?returnTo=/path</c> starts the Anointed Automation sign-in.</item>
     /// <item><c>POST {prefix}/sign-out</c> ends the local session (form with an antiforgery token, or a script sending <c>X-Anointed-CSRF: 1</c>)
-/// and, when the challenge scheme is OpenID Connect and the provider publishes an <c>end_session_endpoint</c>, also signs out
-/// at Anointed Automation (RP-initiated logout).</item>
+    /// and, when the challenge scheme is OpenID Connect and the provider publishes an <c>end_session_endpoint</c>, also signs out
+    /// at Anointed Automation (RP-initiated logout).</item>
     /// <item><c>GET {prefix}/user</c> returns <see cref="AnointedUserInfo"/> JSON for single page apps (no tokens).</item>
     /// </list>
     /// </summary>
