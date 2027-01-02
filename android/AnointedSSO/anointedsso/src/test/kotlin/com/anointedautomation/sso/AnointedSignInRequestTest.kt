@@ -102,6 +102,11 @@ class AnointedSignInRequestTest {
         assertEquals(mapOf("code" to "a b"), r.parseCallback("https://app.example.com/anointed/done?aa_state=abc&code=a%20b"))
     }
 
+    @Test fun parseCallbackWorksForHttpsPathWithoutLeadingSlash() {
+        val r = AnointedSignInRequest(start, AnointedCallback.Https("app.example.com", "done"), CapturingLogger(), "abc")
+        assertEquals(mapOf("code" to "xyz"), r.parseCallback("https://app.example.com/done?aa_state=abc&code=xyz"))
+    }
+
     @Test fun parseCallbackRejectsWrongState() {
         val r = AnointedSignInRequest(start, AnointedCallback.Scheme("myapp", via), CapturingLogger(), "abc")
         assertEquals(AnointedSignInException.STATE_MISMATCH, code { r.parseCallback("myapp://anointed-sign-in?aa_state=nope&code=xyz") })
@@ -133,10 +138,22 @@ class AnointedSignInRequestTest {
         assertEquals(AnointedSignInException.STATE_MISMATCH, code { r.parseCallback("myapp://anointed-sign-in?aa_state=bad&error=x") })
     }
 
-    @Test fun parseCallbackRejectsForeignUrl() {
+    /** Proves an Https callback with the wrong host is rejected as INVALID_CALLBACK. */
+    @Test fun parseCallbackRejectsHttpsHostMismatch() {
         val r = AnointedSignInRequest(start, AnointedCallback.Https("app.example.com", "/anointed/done"), CapturingLogger(), "abc")
         assertEquals(AnointedSignInException.INVALID_CALLBACK, code { r.parseCallback("https://evil.example.com/anointed/done?aa_state=abc") })
+    }
+
+    /** Proves an Https callback with the wrong path is rejected as INVALID_CALLBACK. */
+    @Test fun parseCallbackRejectsHttpsPathMismatch() {
+        val r = AnointedSignInRequest(start, AnointedCallback.Https("app.example.com", "/anointed/done"), CapturingLogger(), "abc")
         assertEquals(AnointedSignInException.INVALID_CALLBACK, code { r.parseCallback("https://app.example.com/other?aa_state=abc") })
+    }
+
+    /** Proves a Scheme callback whose host is not anointed-sign-in is rejected as INVALID_CALLBACK. */
+    @Test fun parseCallbackRejectsSchemeHostMismatch() {
+        val r = AnointedSignInRequest(start, AnointedCallback.Scheme("myapp", via), CapturingLogger(), "abc")
+        assertEquals(AnointedSignInException.INVALID_CALLBACK, code { r.parseCallback("myapp://other-host?aa_state=abc") })
     }
 
     @Test fun constantTimeEquals() {

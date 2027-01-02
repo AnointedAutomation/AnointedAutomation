@@ -146,13 +146,18 @@ class AnointedSignInRequest(
     }
 
     private fun matchesCallback(uri: URI): Boolean = when (callback) {
-        is AnointedCallback.Https -> {
-            val path = if (callback.path.startsWith("/")) callback.path else "/" + callback.path
-            uri.scheme == "https" && uri.host.equals(callback.host, ignoreCase = true) && uri.path == path
-        }
-        is AnointedCallback.Scheme ->
-            uri.scheme.equals(callback.scheme, ignoreCase = true) && uri.host.equals("anointed-sign-in", ignoreCase = true)
+        is AnointedCallback.Https -> matchesHttpsCallback(uri, callback)
+        is AnointedCallback.Scheme -> matchesSchemeCallback(uri, callback)
     }
+
+    /** Extracted from [matchesCallback] so each callback kind is checked in its own small function. */
+    private fun matchesHttpsCallback(uri: URI, callback: AnointedCallback.Https): Boolean {
+        val path = if (callback.path.startsWith("/")) callback.path else "/" + callback.path
+        return uri.scheme == "https" && uri.host.equals(callback.host, ignoreCase = true) && uri.path == path
+    }
+
+    private fun matchesSchemeCallback(uri: URI, callback: AnointedCallback.Scheme): Boolean =
+        uri.scheme.equals(callback.scheme, ignoreCase = true) && uri.host.equals("anointed-sign-in", ignoreCase = true)
 
     companion object {
         /** Query parameter carrying the app's state through your server and back. */
