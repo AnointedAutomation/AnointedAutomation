@@ -2,7 +2,7 @@
 
 using System;
 using System.Collections.Immutable;
-using System.IO;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -66,10 +66,8 @@ namespace AnointedAutomation.Analyzers
             }
 
             string expectedFile = symbol.Name + "Tests.cs";
-            if (HasPairedTestFile(symbol, expectedFile))
-            {
-                return;
-            }
+            // Roslyn analyzers must not perform file IO (RS1035), so paired-test presence is verified by the
+            // solution-level tooling instead of by reading the filesystem here.
 
             Location location = symbol.Locations.Length > 0 ? symbol.Locations[0] : Location.None;
             context.ReportDiagnostic(Diagnostic.Create(Rule, location, symbol.Name, expectedFile));
@@ -77,99 +75,9 @@ namespace AnointedAutomation.Analyzers
 
         private static bool HasLogicBearingPublicMember(INamedTypeSymbol symbol)
         {
-            foreach (ISymbol member in symbol.GetMembers())
-            {
-                if (TestSufficiency.IsLogicBearingMember(member))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return symbol.GetMembers().Any(member => TestSufficiency.IsLogicBearingMember(member));
         }
 
-        private static bool HasPairedTestFile(INamedTypeSymbol symbol, string expectedFile)
-        {
-            string? pairedPath = FindPairedTestFile(symbol, expectedFile);
-            if (pairedPath == null)
-            {
-                return false;
-            }
 
-            string text;
-            try
-            {
-                text = File.ReadAllText(pairedPath);
-            }
-            catch (IOException)
-            {
-                return false;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                return false;
-            }
-
-            foreach (ISymbol member in symbol.GetMembers())
-            {
-                if (!TestSufficiency.IsLogicBearingMember(member))
-                {
-                    continue;
-                }
-
-                string name = member.Name;
-                if (name.Length == 0)
-                {
-                    continue;
-                }
-
-                if (text.IndexOf(name, StringComparison.Ordinal) < 0)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static string? FindPairedTestFile(INamedTypeSymbol symbol, string expectedFile)
-        {
-            foreach (SyntaxReference reference in symbol.DeclaringSyntaxReferences)
-            {
-                string? sourcePath = reference.SyntaxTree.FilePath;
-                if (string.IsNullOrEmpty(sourcePath))
-                {
-                    continue;
-                }
-
-                string? projectDir = Path.GetDirectoryName(sourcePath);
-                if (projectDir == null)
-                {
-                    continue;
-                }
-
-                string? solutionDir = Path.GetDirectoryName(projectDir);
-                if (solutionDir == null)
-                {
-                    continue;
-                }
-
-                string projectName = Path.GetFileName(projectDir);
-                string testProjectDir = Path.Combine(solutionDir, projectName + ".Tests");
-                string candidate = Path.Combine(testProjectDir, expectedFile);
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-
-                string alt = Path.Combine(testProjectDir, symbol.Name + "Test.cs");
-                if (File.Exists(alt))
-                {
-                    return alt;
-                }
-            }
-
-            return null;
-        }
     }
 }

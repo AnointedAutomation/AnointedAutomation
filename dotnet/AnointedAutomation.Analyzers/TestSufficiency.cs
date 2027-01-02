@@ -3,6 +3,7 @@
 using System;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -40,10 +41,7 @@ namespace AnointedAutomation.Analyzers
                 throw new ArgumentNullException(nameof(compilation));
             }
 
-            if (options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(EnforcePropertyKey, out string? configured)
-                && configured != null
-                && bool.TryParse(configured, out bool enabled)
-                && enabled)
+            if (IsEnforcedByProperty(options))
             {
                 return true;
             }
@@ -54,10 +52,47 @@ namespace AnointedAutomation.Analyzers
                 return false;
             }
 
-            return options.AnalyzerConfigOptionsProvider.GetOptions(tree).TryGetValue(EnforceOptionKey, out string? option)
-                && option != null
-                && bool.TryParse(option, out bool optionEnabled)
-                && optionEnabled;
+            return IsEnforcedByOption(options, tree);
+        }
+
+        private static bool IsEnforcedByProperty(AnalyzerOptions options)
+        {
+            if (!options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(EnforcePropertyKey, out string? configured))
+            {
+                return false;
+            }
+
+            if (configured == null)
+            {
+                return false;
+            }
+
+            if (!bool.TryParse(configured, out bool enabled))
+            {
+                return false;
+            }
+
+            return enabled;
+        }
+
+        private static bool IsEnforcedByOption(AnalyzerOptions options, SyntaxTree tree)
+        {
+            if (!options.AnalyzerConfigOptionsProvider.GetOptions(tree).TryGetValue(EnforceOptionKey, out string? option))
+            {
+                return false;
+            }
+
+            if (option == null)
+            {
+                return false;
+            }
+
+            if (!bool.TryParse(option, out bool optionEnabled))
+            {
+                return false;
+            }
+
+            return optionEnabled;
         }
 
         /// <summary>
@@ -93,12 +128,9 @@ namespace AnointedAutomation.Analyzers
                 return true;
             }
 
-            foreach (SyntaxReference reference in symbol.DeclaringSyntaxReferences)
+            if (symbol.DeclaringSyntaxReferences.Any(reference => GeneratedCode.IsGenerated(reference.SyntaxTree)))
             {
-                if (GeneratedCode.IsGenerated(reference.SyntaxTree))
-                {
-                    return true;
-                }
+                return true;
             }
 
             if (symbol.DeclaringSyntaxReferences.Length == 0)
@@ -140,52 +172,44 @@ namespace AnointedAutomation.Analyzers
 
         private static bool HasGeneratedCodeAttribute(INamedTypeSymbol symbol)
         {
-            foreach (AttributeData attribute in symbol.GetAttributes())
+            return symbol.GetAttributes().Any(attribute =>
             {
-                string? name = attribute.AttributeClass?.Name;
-                if (string.Equals(name, "GeneratedCodeAttribute", StringComparison.Ordinal)
-                    || string.Equals(name, "GeneratedCode", StringComparison.Ordinal))
+                INamedTypeSymbol? attributeClass = attribute.AttributeClass;
+                if (attributeClass == null)
                 {
-                    return true;
+                    return false;
                 }
-            }
 
-            return false;
+                string? name = attributeClass.Name;
+                return string.Equals(name, "GeneratedCodeAttribute", StringComparison.Ordinal)
+                    || string.Equals(name, "GeneratedCode", StringComparison.Ordinal);
+            });
         }
 
         private static bool IsAutoProperty(IPropertySymbol property)
         {
-            foreach (SyntaxReference reference in property.DeclaringSyntaxReferences)
+            PropertyDeclarationSyntax? propertyDeclaration = property.DeclaringSyntaxReferences
+                .Select(reference => reference.GetSyntax())
+                .OfType<PropertyDeclarationSyntax>()
+                .FirstOrDefault();
+
+            if (propertyDeclaration == null)
             {
-                SyntaxNode node = reference.GetSyntax();
-                if (!(node is PropertyDeclarationSyntax propertyDeclaration))
-                {
-                    return false;
-                }
-
-                if (propertyDeclaration.ExpressionBody != null)
-                {
-                    return false;
-                }
-
-                AccessorListSyntax? accessors = propertyDeclaration.AccessorList;
-                if (accessors == null)
-                {
-                    return false;
-                }
-
-                foreach (AccessorDeclarationSyntax accessor in accessors.Accessors)
-                {
-                    if (accessor.Body != null || accessor.ExpressionBody != null)
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
+                return false;
             }
 
-            return false;
+            if (propertyDeclaration.ExpressionBody != null)
+            {
+                return false;
+            }
+
+            AccessorListSyntax? accessors = propertyDeclaration.AccessorList;
+            if (accessors == null)
+            {
+                return false;
+            }
+
+            return accessors.Accessors.All(accessor => accessor.Body == null && accessor.ExpressionBody == null);
         }
 
         private static bool IsLogicBearingMethod(IMethodSymbol method)
@@ -200,31 +224,41 @@ namespace AnointedAutomation.Analyzers
                 return false;
             }
 
-            foreach (SyntaxReference reference in method.DeclaringSyntaxReferences)
+            SyntaxNode? node = method.DeclaringSyntaxReferences
+                .Select(reference => reference.GetSyntax())
+                .FirstOrDefault(candidate => candidate is MethodDeclarationSyntax || candidate is ConstructorDeclarationSyntax);
+
+            if (node is MethodDeclarationSyntax methodDeclaration)
             {
-                SyntaxNode node = reference.GetSyntax();
-                if (node is MethodDeclarationSyntax methodDeclaration)
-                {
-                    if (methodDeclaration.ExpressionBody != null)
-                    {
-                        return !IsTrivialExpression(methodDeclaration.ExpressionBody.Expression);
-                    }
+                return IsLogicBearingMethodDeclaration(methodDeclaration);
+            }
 
-                    return methodDeclaration.Body != null && HasLogic(methodDeclaration.Body);
-                }
-
-                if (node is ConstructorDeclarationSyntax constructorDeclaration)
-                {
-                    if (constructorDeclaration.ExpressionBody != null)
-                    {
-                        return !IsTrivialExpression(constructorDeclaration.ExpressionBody.Expression);
-                    }
-
-                    return constructorDeclaration.Body != null && HasLogic(constructorDeclaration.Body);
-                }
+            if (node is ConstructorDeclarationSyntax constructorDeclaration)
+            {
+                return IsLogicBearingConstructorDeclaration(constructorDeclaration);
             }
 
             return false;
+        }
+
+        private static bool IsLogicBearingMethodDeclaration(MethodDeclarationSyntax methodDeclaration)
+        {
+            if (methodDeclaration.ExpressionBody != null)
+            {
+                return !IsTrivialExpression(methodDeclaration.ExpressionBody.Expression);
+            }
+
+            return methodDeclaration.Body != null && HasLogic(methodDeclaration.Body);
+        }
+
+        private static bool IsLogicBearingConstructorDeclaration(ConstructorDeclarationSyntax constructorDeclaration)
+        {
+            if (constructorDeclaration.ExpressionBody != null)
+            {
+                return !IsTrivialExpression(constructorDeclaration.ExpressionBody.Expression);
+            }
+
+            return constructorDeclaration.Body != null && HasLogic(constructorDeclaration.Body);
         }
 
         private static bool IsLogicBearingProperty(IPropertySymbol property)
@@ -239,12 +273,12 @@ namespace AnointedAutomation.Analyzers
                 return false;
             }
 
-            foreach (SyntaxReference reference in property.DeclaringSyntaxReferences)
+            return property.DeclaringSyntaxReferences.Any(reference =>
             {
                 SyntaxNode node = reference.GetSyntax();
                 if (!(node is PropertyDeclarationSyntax propertyDeclaration))
                 {
-                    continue;
+                    return false;
                 }
 
                 if (propertyDeclaration.ExpressionBody != null)
@@ -258,26 +292,24 @@ namespace AnointedAutomation.Analyzers
                     return false;
                 }
 
-                foreach (AccessorDeclarationSyntax accessor in accessors.Accessors)
-                {
-                    if (accessor.Body != null && HasLogic(accessor.Body))
-                    {
-                        return true;
-                    }
-
-                    if (accessor.ExpressionBody != null && !IsTrivialExpression(accessor.ExpressionBody.Expression))
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
+                return accessors.Accessors.Any(accessor =>
+                    accessor.Body != null && HasLogic(accessor.Body)
+                    || accessor.ExpressionBody != null && !IsTrivialExpression(accessor.ExpressionBody.Expression));
+            });
         }
 
         private static bool IsPlainData(INamedTypeSymbol symbol)
         {
-            bool hasMember = false;
+            if (HasNonPlainDataMember(symbol))
+            {
+                return false;
+            }
+
+            return HasPlainDataMember(symbol);
+        }
+
+        private static bool HasNonPlainDataMember(INamedTypeSymbol symbol)
+        {
             foreach (ISymbol member in symbol.GetMembers())
             {
                 if (member.IsImplicitlyDeclared)
@@ -285,74 +317,77 @@ namespace AnointedAutomation.Analyzers
                     continue;
                 }
 
-                if (member is IFieldSymbol field)
+                if (member is IFieldSymbol field && !field.IsConst)
                 {
-                    if (field.IsConst)
-                    {
-                        hasMember = true;
-                        continue;
-                    }
-
-                    return false;
+                    return true;
                 }
 
-                if (member is IPropertySymbol property)
+                if (member is IPropertySymbol property && !IsAutoProperty(property))
                 {
-                    hasMember = true;
-                    if (!IsAutoProperty(property))
-                    {
-                        return false;
-                    }
-
-                    continue;
+                    return true;
                 }
 
-                if (member is IMethodSymbol method)
+                if (member is IMethodSymbol method && !IsPlainDataMethod(method))
                 {
-                    if (method.MethodKind == MethodKind.PropertyGet || method.MethodKind == MethodKind.PropertySet
-                        || method.MethodKind == MethodKind.Constructor)
-                    {
-                        if (method.MethodKind == MethodKind.Constructor && IsLogicBearingMethod(method))
-                        {
-                            return false;
-                        }
-
-                        continue;
-                    }
-
-                    if (method.MethodKind == MethodKind.Ordinary)
-                    {
-                        return false;
-                    }
-
-                    continue;
-                }
-
-                if (member is INamedTypeSymbol)
-                {
-                    continue;
+                    return true;
                 }
 
                 if (member is IEventSymbol)
-                {
-                    return false;
-                }
-            }
-
-            return hasMember;
-        }
-
-        private static bool IsRecord(INamedTypeSymbol symbol)
-        {
-            foreach (SyntaxReference reference in symbol.DeclaringSyntaxReferences)
-            {
-                if (reference.GetSyntax() is RecordDeclarationSyntax)
                 {
                     return true;
                 }
             }
 
             return false;
+        }
+
+        private static bool HasPlainDataMember(INamedTypeSymbol symbol)
+        {
+            foreach (ISymbol member in symbol.GetMembers())
+            {
+                if (member.IsImplicitlyDeclared)
+                {
+                    continue;
+                }
+
+                if (member is IFieldSymbol field && field.IsConst)
+                {
+                    return true;
+                }
+
+                if (member is IPropertySymbol)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsPlainDataMethod(IMethodSymbol method)
+        {
+            if (method.MethodKind == MethodKind.PropertyGet || method.MethodKind == MethodKind.PropertySet
+                || method.MethodKind == MethodKind.Constructor)
+            {
+                if (method.MethodKind == MethodKind.Constructor && IsLogicBearingMethod(method))
+                {
+                    return false;
+                }
+
+                return true;
+            }
+
+            if (method.MethodKind == MethodKind.Ordinary)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool IsRecord(INamedTypeSymbol symbol)
+        {
+            return symbol.DeclaringSyntaxReferences.Any(reference => reference.GetSyntax() is RecordDeclarationSyntax);
         }
 
         private static bool IsTrivialExpression(ExpressionSyntax expression)
@@ -371,19 +406,9 @@ namespace AnointedAutomation.Analyzers
 
         private static bool HasLogic(BlockSyntax body)
         {
-            foreach (StatementSyntax statement in body.Statements)
+            if (HasNonReturnThrowStatement(body))
             {
-                if (statement is LocalFunctionStatementSyntax)
-                {
-                    return true;
-                }
-
-                if (!(statement is ReturnStatementSyntax) && !(statement is ThrowStatementSyntax))
-                {
-                    return true;
-                }
-
-                // return/throw only is still logic when there is branching potential? keep conservative: one simple return of literal/identifier is not logic.
+                return true;
             }
 
             if (body.Statements.Count == 0)
@@ -411,6 +436,24 @@ namespace AnointedAutomation.Analyzers
             }
 
             return body.Statements.Count > 1;
+        }
+
+        private static bool HasNonReturnThrowStatement(BlockSyntax body)
+        {
+            foreach (StatementSyntax statement in body.Statements)
+            {
+                if (statement is LocalFunctionStatementSyntax)
+                {
+                    return true;
+                }
+
+                if (!(statement is ReturnStatementSyntax) && !(statement is ThrowStatementSyntax))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

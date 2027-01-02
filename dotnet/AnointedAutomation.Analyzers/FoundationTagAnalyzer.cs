@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -70,14 +71,20 @@ namespace AnointedAutomation.Analyzers
 
         private static bool HasFoundation(IMethodSymbol method)
         {
-            foreach (AttributeData attribute in method.GetAttributes())
+            if (method.GetAttributes().Any(attribute =>
             {
-                string? name = attribute.AttributeClass?.Name;
-                if (string.Equals(name, "FoundationAttribute", StringComparison.Ordinal)
-                    || string.Equals(name, "Foundation", StringComparison.Ordinal))
+                INamedTypeSymbol? attributeClass = attribute.AttributeClass;
+                if (attributeClass == null)
                 {
-                    return true;
+                    return false;
                 }
+
+                string? name = attributeClass.Name;
+                return string.Equals(name, "FoundationAttribute", StringComparison.Ordinal)
+                    || string.Equals(name, "Foundation", StringComparison.Ordinal);
+            }))
+            {
+                return true;
             }
 
             string? xml = method.GetDocumentationCommentXml(expandIncludes: false, cancellationToken: default);
@@ -91,22 +98,23 @@ namespace AnointedAutomation.Analyzers
 
         private static bool IsTestMethod(IMethodSymbol method)
         {
-            foreach (AttributeData attribute in method.GetAttributes())
+            return method.GetAttributes().Any(attribute =>
             {
-                string? name = attribute.AttributeClass?.Name;
-                if (string.Equals(name, "FactAttribute", StringComparison.Ordinal)
+                INamedTypeSymbol? attributeClass = attribute.AttributeClass;
+                if (attributeClass == null)
+                {
+                    return false;
+                }
+
+                string? name = attributeClass.Name;
+                return string.Equals(name, "FactAttribute", StringComparison.Ordinal)
                     || string.Equals(name, "Fact", StringComparison.Ordinal)
                     || string.Equals(name, "TheoryAttribute", StringComparison.Ordinal)
                     || string.Equals(name, "Theory", StringComparison.Ordinal)
                     || string.Equals(name, "TestMethodAttribute", StringComparison.Ordinal)
                     || string.Equals(name, "Test", StringComparison.Ordinal)
-                    || string.Equals(name, "TestAttribute", StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+                    || string.Equals(name, "TestAttribute", StringComparison.Ordinal);
+            });
         }
     }
 }
