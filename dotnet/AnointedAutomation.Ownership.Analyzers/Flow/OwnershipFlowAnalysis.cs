@@ -114,10 +114,9 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
                 return;
             }
 
-            if (state == OwnershipState.Released)
+            if ((state & OwnershipState.Released) != OwnershipState.None)
             {
                 context.Result.AddFinding(OwnershipDiagnosticIds.DoubleRelease, invocation.GetLocation());
-                return;
             }
 
             context.SetState(receiver, OwnershipState.Released);
@@ -180,10 +179,16 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
         private static void AnalyzeIfStatement(IfStatementSyntax ifStatement, FlowContext context)
         {
             AnalyzeExpression(ifStatement.Condition, context);
-            AnalyzeStatement(ifStatement.Statement, context, null);
+
+            FlowContext trueContext = context.Clone();
+            AnalyzeStatement(ifStatement.Statement, trueContext, null);
+            context.MergeFrom(trueContext);
+
             if (ifStatement.Else != null)
             {
-                AnalyzeStatement(ifStatement.Else.Statement, context, null);
+                FlowContext elseContext = context.Clone();
+                AnalyzeStatement(ifStatement.Else.Statement, elseContext, null);
+                context.MergeFrom(elseContext);
             }
         }
 
@@ -196,33 +201,8 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
 
             foreach (VariableDeclaratorSyntax variable in declaration.Declaration.Variables)
             {
-                if (variable.Initializer != null)
-                {
-                    AnalyzeExpression(variable.Initializer.Value, context);
-                }
-
-                ILocalSymbol? local = context.SemanticModel.GetDeclaredSymbol(variable, context.CancellationToken) as ILocalSymbol;
-                if (local == null || !IsOwnerType(local.Type))
-                {
-                    continue;
-                }
-
-                Location location = local.Locations.Length > 0 ? local.Locations[0] : variable.GetLocation();
-                context.Track(local, location);
-
-                if (!isUsing)
-                {
-                    continue;
-                }
-
-                if (usingLocals != null)
-                {
-                    usingLocals.Add(local);
-                }
-                else
-                {
-                    context.SetState(local, OwnershipState.Released);
-                }
+                Location location = variable.Initializer != null ? variable.Initializer.Value.GetLocation() : variable.GetLocation();
+                TrackLocalDeclaration(variable, context, isUsing, usingLocals, location);
             }
         }
 
@@ -268,7 +248,7 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
                 return;
             }
 
-            if (state == OwnershipState.Released)
+            if ((state & OwnershipState.Released) != OwnershipState.None)
             {
                 context.Result.AddFinding(OwnershipDiagnosticIds.UseAfterRelease, invocation.GetLocation());
                 return;
@@ -340,7 +320,7 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
             }
 
             OwnershipState state;
-            if (context.TryGetState(symbol, out state) && state != OwnershipState.Released)
+            if (context.TryGetState(symbol, out state) && (state & OwnershipState.Released) == OwnershipState.None)
             {
                 context.SetState(symbol, OwnershipState.Moved);
             }
@@ -474,20 +454,8 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
         {
             foreach (VariableDeclaratorSyntax variable in declaration.Variables)
             {
-                if (variable.Initializer != null)
-                {
-                    AnalyzeExpression(variable.Initializer.Value, context);
-                }
-
-                ILocalSymbol? local = context.SemanticModel.GetDeclaredSymbol(variable, context.CancellationToken) as ILocalSymbol;
-                if (local == null || !IsOwnerType(local.Type))
-                {
-                    continue;
-                }
-
-                Location location = local.Locations.Length > 0 ? local.Locations[0] : variable.GetLocation();
-                context.Track(local, location);
-                usingLocals.Add(local);
+                Location location = variable.Initializer != null ? variable.Initializer.Value.GetLocation() : variable.GetLocation();
+                TrackLocalDeclaration(variable, context, true, usingLocals, location);
             }
         }
 
@@ -556,7 +524,7 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
                 }
 
                 OwnershipState state;
-                if (context.TryGetState(symbol, out state) && state != OwnershipState.Released)
+                if (context.TryGetState(symbol, out state) && (state & OwnershipState.Released) == OwnershipState.None)
                 {
                     context.SetState(symbol, OwnershipState.Moved);
                 }
@@ -610,6 +578,39 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
             return string.Equals(containingNamespace.ToDisplayString(), OwnershipNamespace, StringComparison.Ordinal);
         }
 
+        private static void TrackLocalDeclaration(
+            VariableDeclaratorSyntax variable,
+            FlowContext context,
+            bool isUsing,
+            List<ISymbol>? usingLocals,
+            Location location)
+        {
+            if (variable.Initializer != null)
+            {
+                AnalyzeExpression(variable.Initializer.Value, context);
+            }
+
+            ILocalSymbol? local = context.SemanticModel.GetDeclaredSymbol(variable, context.CancellationToken) as ILocalSymbol;
+            if (local == null || !IsOwnerType(local.Type))
+            {
+                return;
+            }
+
+            context.Track(local, location);
+
+            if (isUsing)
+            {
+                if (usingLocals != null)
+                {
+                    usingLocals.Add(local);
+                }
+                else
+                {
+                    context.SetState(local, OwnershipState.Released);
+                }
+            }
+        }
+
         private sealed class FlowContext
         {
             private readonly Dictionary<ISymbol, OwnershipState> states =
@@ -637,15 +638,43 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
 
             public List<TrackedOwner> TrackedOwners { get; } = new List<TrackedOwner>();
 
+            public FlowContext Clone()
+            {
+                FlowContext clone = new FlowContext(Result, Method, SemanticModel, CancellationToken);
+                foreach (KeyValuePair<ISymbol, OwnershipState> entry in states)
+                {
+                    clone.states.Add(entry.Key, entry.Value);
+                }
+                return clone;
+            }
+
             public bool HasState(ISymbol symbol, OwnershipState state)
             {
                 OwnershipState current;
-                return states.TryGetValue(symbol, out current) && current == state;
+                return states.TryGetValue(symbol, out current) && (current & state) != OwnershipState.None;
             }
 
             public bool IsTracked(ISymbol symbol)
             {
                 return states.ContainsKey(symbol);
+            }
+
+            public void MergeFrom(FlowContext other)
+            {
+                foreach (KeyValuePair<ISymbol, OwnershipState> entry in other.states)
+                {
+                    if (states.TryGetValue(entry.Key, out OwnershipState current))
+                    {
+                        states[entry.Key] = current | entry.Value;
+                    }
+                    else
+                    {
+                        states.Add(entry.Key, entry.Value);
+                    }
+                }
+
+                TrackedOwners.AddRange(other.TrackedOwners.Where(
+                    tracked => TrackedOwners.All(existing => !SymbolEqualityComparer.Default.Equals(existing.Symbol, tracked.Symbol))));
             }
 
             public ISymbol? ResolveIdentifier(IdentifierNameSyntax identifier)
@@ -655,10 +684,7 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
 
             public void SetState(ISymbol symbol, OwnershipState state)
             {
-                if (states.ContainsKey(symbol))
-                {
-                    states[symbol] = state;
-                }
+                states[symbol] = state;
             }
 
             public void Track(ISymbol symbol, Location location)
