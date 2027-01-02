@@ -73,14 +73,14 @@ namespace AnointedAutomation.Ownership.Analyzers
             ControlFlowGraph cfg = context.GetControlFlowGraph(context.OperationBlocks[0]);
 
             // Resolve ownership symbols for this compilation
-            var symbols = new OwnershipSymbols();
+            OwnershipSymbols symbols = new OwnershipSymbols();
             symbols.Resolve(context.Compilation);
 
             // Run the flow analysis
-            var result = OwnershipFlowAnalysis.Run(cfg, symbols, false);
+            OwnershipFlowResult result = OwnershipFlowAnalysis.Run(cfg, symbols, false);
 
             // Hand the result to each rule checker
-            foreach (var rule in Rules)
+            foreach (IOwnershipRule rule in Rules)
             {
                 rule.Check(result, context);
             }

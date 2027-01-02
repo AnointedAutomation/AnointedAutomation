@@ -4,6 +4,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace AnointedAutomation.Ownership.Analyzers.Tests
@@ -51,12 +52,20 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
                 process.StartInfo = startInfo;
                 process.Start();
 
-                string standardOutput = process.StandardOutput.ReadToEnd();
-                string standardError = process.StandardError.ReadToEnd();
+                Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
+                Task<string> errorTask = process.StandardError.ReadToEndAsync();
                 bool exited = process.WaitForExit(300000);
                 if (!exited)
                 {
                     process.Kill(entireProcessTree: true);
+                    process.WaitForExit();
+                }
+
+                string standardOutput = outputTask.GetAwaiter().GetResult();
+                string standardError = errorTask.GetAwaiter().GetResult();
+
+                if (!exited)
+                {
                     Assert.Fail("dotnet build timed out after 300000 ms. Output: " + standardOutput + " Error: " + standardError);
                 }
 
