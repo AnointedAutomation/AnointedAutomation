@@ -489,10 +489,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="options">The driver options; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The deleted document, or null.</returns>
-        Task<T?> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter, FindOneAndDeleteOptions<T, T> options, CancellationToken cancellationToken)
+        async Task<T?> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter, FindOneAndDeleteOptions<T, T> options, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(options);
-            return (Task<T?>)Database.GetCollection<T>(collectionName).FindOneAndDeleteAsync(filter, options, cancellationToken);
+            return await Database.GetCollection<T>(collectionName).FindOneAndDeleteAsync(filter, options, cancellationToken);
         }
 
         /// <summary>
@@ -527,10 +527,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="options">The driver options; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The matched document (before or after the update, per the options), or null.</returns>
-        Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, CancellationToken cancellationToken)
+        async Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(options);
-            return (Task<T?>)Database.GetCollection<T>(collectionName).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
+            return await Database.GetCollection<T>(collectionName).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
         }
 
         /// <summary><see cref="FindOneAndUpdateAsync{T}(string, FilterDefinition{T}, UpdateDefinition{T}, FindOneAndUpdateOptions{T, T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
@@ -542,10 +542,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="durability">The write durability of this update; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The matched document (before or after the update, per the options), or null.</returns>
-        Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        async Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(options);
-            return (Task<T?>)MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
+            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
         }
 
         /// <summary>
@@ -809,10 +809,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match.</param>
         /// <param name="collation">The collation used to compare strings; required.</param>
-        Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
+        async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
         {
             ArgumentNullException.ThrowIfNull(collation);
-            return (Task<T?>)Database.GetCollection<T>(collectionName).Find(filter, new FindOptions { Collation = collation }).FirstOrDefaultAsync();
+            return await Database.GetCollection<T>(collectionName).Find(filter, new FindOptions { Collation = collation }).FirstOrDefaultAsync();
         }
 
         // ---- Convenience: expression-predicate overloads (additive) --------
@@ -837,9 +837,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="filter">The filter to match.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The first match, or null.</returns>
-        Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
         {
-            return (Task<T?>)Database.GetCollection<T>(collectionName).Find(filter).FirstOrDefaultAsync(cancellationToken);
+            return await Database.GetCollection<T>(collectionName).Find(filter).FirstOrDefaultAsync(cancellationToken);
         }
 
         // ---- Convenience: write-by-id (additive) ---------------------------

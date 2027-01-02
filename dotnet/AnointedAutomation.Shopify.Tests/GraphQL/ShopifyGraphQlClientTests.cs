@@ -330,7 +330,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         }
 
         [Fact]
-        public async Task SuccessWithEmptyBody_Fails()
+        public Task SuccessWithEmptyBody_Fails()
         {
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK, "");

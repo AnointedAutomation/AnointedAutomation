@@ -103,15 +103,15 @@ namespace AnointedAutomation.SSO.UI.Tests
             return await client.SendAsync(request);
         }
 
-        private static async Task SignInRequestAsync(HttpContext context)
+        private static Task SignInRequestAsync(HttpContext context)
         {
             ClaimsIdentity identity = new ClaimsIdentity(new[] { new Claim(AnointedClaims.Subject, "user-1") }, CookieAuthenticationDefaults.AuthenticationScheme);
-            await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+            return context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
         }
 
-        private static async Task<IHost> StartAsync(string? endSessionEndpoint, bool signOutOfProvider)
+        private static Task<IHost> StartAsync(string? endSessionEndpoint, bool signOutOfProvider)
         {
-            return await new HostBuilder()
+            return new HostBuilder()
                 .ConfigureWebHost(web => web
                     .UseTestServer()
                     .ConfigureServices(services =>

@@ -102,9 +102,9 @@ namespace AnointedAutomation.SSO.Tests
         }
 
         [Fact]
-        public async Task EmptyUserId_Throws()
+        public Task EmptyUserId_Throws()
         {
-            await Assert.ThrowsAsync<ArgumentException>(() => Create().CheckAsync(" ", true, CancellationToken.None));
+            return Assert.ThrowsAsync<ArgumentException>(() => Create().CheckAsync(" ", true, CancellationToken.None));
         }
 
         /// <summary>A client with the default 3 second timeout.</summary>

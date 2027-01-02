@@ -106,12 +106,12 @@ namespace AnointedAutomation.Conscience.Cli
             catch (ArgumentException ex)
             {
                 LogMessage.Warning("HttpEndpoint: the action body failed validation.", ex, (RouteField, Route));
-                await SendErrorReply(context, "The action body is invalid.", context.RequestAborted).ConfigureAwait(false);
+                await WriteError(context, "The action body is invalid.", context.RequestAborted).ConfigureAwait(false);
             }
             catch (JsonException ex)
             {
                 LogMessage.Warning("HttpEndpoint: the action body is malformed JSON.", ex, (RouteField, Route));
-                await SendErrorReply(context, "The request body is not valid JSON.", context.RequestAborted).ConfigureAwait(false);
+                await WriteError(context, "The request body is not valid JSON.", context.RequestAborted).ConfigureAwait(false);
             }
             catch (Exception ex) when (IsTransportFailure(ex))
             {
@@ -130,19 +130,19 @@ namespace AnointedAutomation.Conscience.Cli
             return Array.Exists(TransportFailures, type => type.IsInstanceOfType(ex));
         }
 
-        private static async Task SendErrorReply(HttpContext context, string message, CancellationToken ct)
+        private static Task WriteError(HttpContext context, string message, CancellationToken ct)
         {
             context.Response.StatusCode = 400;
             context.Response.ContentType = "application/json";
             string encoded = JsonSerializer.Serialize(message);
-            await context.Response.WriteAsync("{\"error\":" + encoded + "}", ct).ConfigureAwait(false);
+            return context.Response.WriteAsync("{\"error\":" + encoded + "}", ct);
         }
 
-        private static async Task WriteFailure(HttpContext context)
+        private static Task WriteFailure(HttpContext context)
         {
             context.Response.StatusCode = 500;
             context.Response.ContentType = "application/json";
-            await context.Response.WriteAsync("{\"error\":\"The conscience check failed.\"}", context.RequestAborted).ConfigureAwait(false);
+            return context.Response.WriteAsync("{\"error\":\"The conscience check failed.\"}", context.RequestAborted);
         }
     }
 }

@@ -16,10 +16,10 @@ namespace AnointedAutomation.SSO.Tests
     public partial class AnointedLogoutTokenValidatorTests
     {
         [Fact]
-        public async Task KeysUnavailable_Throws()
+        public Task KeysUnavailable_Throws()
         {
             _configuration.Fail = true;
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Validate(Sign(TestKeys.ValidPayload(Now))));
+            return Assert.ThrowsAsync<InvalidOperationException>(() => Validate(Sign(TestKeys.ValidPayload(Now))));
         }
 
         [Fact]

@@ -77,7 +77,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
         }
 
         [Fact]
-        public async Task ReadResults_DownloadFails_Throws()
+        public Task ReadResults_DownloadFails_Throws()
         {
             Rig r = new Rig();
             r.Files.Answer(_ => new HttpResponseMessage(HttpStatusCode.NotFound));

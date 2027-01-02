@@ -460,6 +460,15 @@ namespace AnointedAutomation.Analyzers
                 return false;
             }
 
+            // A method returning Task<T?> cannot be made synchronous by removing await when the
+            // awaited expression is Task<T>: returning it directly would be Task<T>, which does
+            // not match Task<T?> (CS8619). Only treat the await as removable when the types agree
+            // including nullability.
+            if (!SymbolEqualityComparer.IncludeNullability.Equals(fixedType, desiredType))
+            {
+                return false;
+            }
+
             Conversion conversion = context.SemanticModel.Compilation.ClassifyConversion(fixedType, desiredType);
             return conversion.Exists && conversion.IsImplicit;
         }

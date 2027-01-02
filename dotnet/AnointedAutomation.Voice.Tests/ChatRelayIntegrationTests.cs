@@ -702,10 +702,10 @@ namespace AnointedAutomation.Voice.Tests
             return ChatTestSupport.Fill(fill, 16);
         }
 
-        private async Task<ChatStatus> PublishAsync(ChatTestClient client, int prekeys)
+        private Task<ChatStatus> PublishAsync(ChatTestClient client, int prekeys)
         {
             _seed++;
-            return await PublishAsync(client, _seed, prekeys);
+            return PublishAsync(client, _seed, prekeys);
         }
 
         private static async Task<ChatStatus> PublishAsync(ChatTestClient client, byte seed, int prekeys)
