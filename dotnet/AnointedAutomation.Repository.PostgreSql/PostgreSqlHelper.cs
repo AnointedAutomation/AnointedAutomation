@@ -92,8 +92,9 @@ namespace AnointedAutomation.Repository.PostgreSql
                 NpgsqlTransaction transaction = await connection.BeginTransactionAsync(isolationLevel, cancellationToken).ConfigureAwait(false);
                 return new PostgreSqlTransaction(this, connection, transaction);
             }
-            catch
+            catch (Exception ex)
             {
+                AddLog(LogMessage.Error($"PostgreSqlHelper.BeginTransactionAsync: could not begin transaction on {DescribeTarget(ConnectionString)}.", ex));
                 await connection.DisposeAsync().ConfigureAwait(false);
                 throw;
             }
@@ -321,6 +322,21 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
         }
 
+        private static NpgsqlCommand CreateCommand(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, IEnumerable<PgParameter> parameters)
+        {
+            NpgsqlCommand command = connection.CreateCommand();
+            command.CommandText = sql;
+            command.CommandTimeout = 30;
+            if (transaction != null)
+            {
+                command.Transaction = transaction;
+            }
+
+            AddParameters(command, parameters);
+            return command;
+        }
+
+
         private static NpgsqlParameter CreateParameter(NpgsqlCommand command, PgParameter parameter)
         {
             NpgsqlParameter input = command.CreateParameter();
@@ -345,6 +361,18 @@ namespace AnointedAutomation.Repository.PostgreSql
 
             return input;
         }
+
+        /// <summary>
+        /// Reports whether an exception is fatal and must propagate instead of being caught and logged.
+        /// </summary>
+        /// <param name="ex">The exception to classify.</param>
+        /// <returns>True for process-corrupting exceptions.</returns>
+        private static bool IsFatal(Exception ex)
+        {
+            return ex.GetType() == typeof(OutOfMemoryException)
+                || ex.GetType() == typeof(StackOverflowException);
+        }
+
 
         private static string NormalizeParameterName(string name)
         {
@@ -375,31 +403,6 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             return value;
-        }
-
-        private static NpgsqlCommand CreateCommand(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, IEnumerable<PgParameter> parameters)
-        {
-            NpgsqlCommand command = connection.CreateCommand();
-            command.CommandText = sql;
-            command.CommandTimeout = 30;
-            if (transaction != null)
-            {
-                command.Transaction = transaction;
-            }
-
-            AddParameters(command, parameters);
-            return command;
-        }
-
-        /// <summary>
-        /// Reports whether an exception is fatal and must propagate instead of being caught and logged.
-        /// </summary>
-        /// <param name="ex">The exception to classify.</param>
-        /// <returns>True for process-corrupting exceptions.</returns>
-        private static bool IsFatal(Exception ex)
-        {
-            return ex.GetType() == typeof(OutOfMemoryException)
-                || ex.GetType() == typeof(StackOverflowException);
         }
 
         private static async IAsyncEnumerable<T> ReadRowsAsync<T>(
@@ -516,6 +519,28 @@ namespace AnointedAutomation.Repository.PostgreSql
                 }
             }
 
+            public async ValueTask DisposeAsync()
+            {
+                if (_completed)
+                {
+                    return;
+                }
+
+                _completed = true;
+                try
+                {
+                    await _transaction.RollbackAsync().ConfigureAwait(false);
+                }
+                catch (Exception ex) when (!IsFatal(ex))
+                {
+                    AddLog(LogMessage.Warning("PostgreSqlTransaction.DisposeAsync: rollback during dispose failed.", ex));
+                }
+                finally
+                {
+                    await _transaction.DisposeAsync().ConfigureAwait(false);
+                    await _connection.DisposeAsync().ConfigureAwait(false);
+                }
+            }
             public Task<int> ExecuteNonQueryAsync(string sql, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
             {
                 return _helper.ExecuteNonQueryAsync(_connection, _transaction, sql, parameters, cancellationToken);
@@ -555,28 +580,7 @@ namespace AnointedAutomation.Repository.PostgreSql
                 }
             }
 
-            public async ValueTask DisposeAsync()
-            {
-                if (_completed)
-                {
-                    return;
-                }
 
-                _completed = true;
-                try
-                {
-                    await _transaction.RollbackAsync().ConfigureAwait(false);
-                }
-                catch (Exception ex) when (!IsFatal(ex))
-                {
-                    AddLog(LogMessage.Warning("PostgreSqlTransaction.DisposeAsync: rollback during dispose failed.", ex));
-                }
-                finally
-                {
-                    await _transaction.DisposeAsync().ConfigureAwait(false);
-                    await _connection.DisposeAsync().ConfigureAwait(false);
-                }
-            }
 
             public Task RollbackToSavepointAsync(string name, CancellationToken cancellationToken = default)
             {

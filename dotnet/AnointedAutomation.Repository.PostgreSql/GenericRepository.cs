@@ -203,8 +203,9 @@ namespace AnointedAutomation.Repository.PostgreSql
                     await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                     return total;
                 }
-                catch
+                catch (Exception ex)
                 {
+                    AddLog(LogMessage.Error($"AddRangeAsync failed for table '{_rawTableName}'.", ex));
                     await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
                     throw;
                 }
@@ -389,27 +390,6 @@ namespace AnointedAutomation.Repository.PostgreSql
             return affected;
         }
 
-        private PropertyInfo? RequireConcurrencyVersion(T entity, bool useConcurrency)
-        {
-            if (!useConcurrency)
-            {
-                return null;
-            }
-
-            if (!_hasVersion)
-            {
-                throw new InvalidOperationException($"Type {typeof(T).Name} declares no Version property for concurrency checks.");
-            }
-
-            PropertyInfo versionProperty = GetVersionProperty();
-            if (versionProperty.GetValue(entity) == null)
-            {
-                throw new ArgumentException("The entity version must not be null when concurrency is enabled.", nameof(entity));
-            }
-
-            return versionProperty;
-        }
-
         private static void AddLog(LogMessage logMessage)
         {
             AppendLog(repoLogs, logMessage);
@@ -424,37 +404,6 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             return results;
-        }
-
-        private static object ConvertValue(object value, Type targetType)
-        {
-            Type underlying = Nullable.GetUnderlyingType(targetType) ?? targetType;
-            if (underlying.IsInstanceOfType(value))
-            {
-                return value;
-            }
-
-            if (underlying.IsEnum)
-            {
-                return ConvertEnum(value, underlying);
-            }
-
-            if (underlying == typeof(Guid) && value is string guidString)
-            {
-                return Guid.Parse(guidString);
-            }
-
-            if (underlying == typeof(DateTimeOffset))
-            {
-                return ConvertDateTimeOffset(value);
-            }
-
-            if (underlying == typeof(DateTime) && value is DateTimeOffset dateTimeOffset)
-            {
-                return dateTimeOffset.UtcDateTime;
-            }
-
-            return Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
         }
 
         private static object ConvertDateTimeOffset(object value)
@@ -487,6 +436,48 @@ namespace AnointedAutomation.Repository.PostgreSql
             return Enum.ToObject(underlying, value);
         }
 
+        private static object ConvertValue(object value, Type targetType)
+        {
+            Type? nullableUnderlying = Nullable.GetUnderlyingType(targetType);
+            Type underlying;
+            if (nullableUnderlying == null)
+            {
+                underlying = targetType;
+            }
+            else
+            {
+                underlying = nullableUnderlying;
+            }
+
+            if (underlying.IsInstanceOfType(value))
+            {
+                return value;
+            }
+
+            if (underlying.IsEnum)
+            {
+                return ConvertEnum(value, underlying);
+            }
+
+            if (underlying == typeof(Guid) && value is string guidString)
+            {
+                return Guid.Parse(guidString);
+            }
+
+            if (underlying == typeof(DateTimeOffset))
+            {
+                return ConvertDateTimeOffset(value);
+            }
+
+            if (underlying == typeof(DateTime) && value is DateTimeOffset dateTimeOffset)
+            {
+                return dateTimeOffset.UtcDateTime;
+            }
+
+            return Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
+        }
+
+
         private static NpgsqlDbType DbType(Type type)
         {
             Type? nullableUnderlying = Nullable.GetUnderlyingType(type);
@@ -509,6 +500,7 @@ namespace AnointedAutomation.Repository.PostgreSql
             return NpgsqlDbType.Text;
         }
 
+
         private static PropertyInfo GetVersionProperty()
         {
             PropertyInfo? version = typeof(T).GetProperty("Version", BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
@@ -519,6 +511,7 @@ namespace AnointedAutomation.Repository.PostgreSql
 
             return version;
         }
+
 
         private (string columnSql, string valueSql, PgParameter[] parameters) InsertSql(T entity)
         {
@@ -553,7 +546,17 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return false;
             }
 
-            Type underlying = Nullable.GetUnderlyingType(type) ?? type;
+            Type? nullableUnderlying = Nullable.GetUnderlyingType(type);
+            Type underlying;
+            if (nullableUnderlying == null)
+            {
+                underlying = type;
+            }
+            else
+            {
+                underlying = nullableUnderlying;
+            }
+
             if (!IsNumericType(underlying))
             {
                 return false;
@@ -626,6 +629,28 @@ namespace AnointedAutomation.Repository.PostgreSql
             string[] parts = segment.Split('.');
             return string.Join(".", parts.Select(QuoteIdentifier));
         }
+
+        private PropertyInfo? RequireConcurrencyVersion(T entity, bool useConcurrency)
+        {
+            if (!useConcurrency)
+            {
+                return null;
+            }
+
+            if (!_hasVersion)
+            {
+                throw new InvalidOperationException($"Type {typeof(T).Name} declares no Version property for concurrency checks.");
+            }
+
+            PropertyInfo versionProperty = GetVersionProperty();
+            if (versionProperty.GetValue(entity) == null)
+            {
+                throw new ArgumentException("The entity version must not be null when concurrency is enabled.", nameof(entity));
+            }
+
+            return versionProperty;
+        }
+
 
         private string SelectColumnSql() => string.Join(", ", _columns.Select(p => $"{QuoteColumn(p.Name)} AS {QuoteColumn(p.Name)}"));
 

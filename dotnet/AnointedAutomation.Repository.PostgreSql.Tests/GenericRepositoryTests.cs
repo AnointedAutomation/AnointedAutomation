@@ -6,6 +6,7 @@ using Npgsql;
 using NpgsqlTypes;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,29 +23,41 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         [Fact]
         public async Task AddAsync_InsertsAndReadsBackKey()
         {
-            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
-            string? capturedSql = null;
-            helper.Setup(h => h.ExecuteScalarAsync<object>(It.IsAny<string>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
-                .Callback<string, IEnumerable<PgParameter>, CancellationToken>((sql, parameters, ct) => capturedSql = sql)
-                .ReturnsAsync((object)42);
-
-            GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
+            (GenericRepository<TestEntity> repo, SqlCapture capture) = CreateAddCaptureRepo();
             TestEntity entity = new TestEntity { Name = "alpha" };
             TestEntity result = await repo.AddAsync(entity);
 
             Assert.Same(entity, result);
             Assert.Equal(42, entity.Id);
-            Assert.NotNull(capturedSql);
-            Assert.Contains("INSERT INTO", capturedSql);
-            Assert.Contains("RETURNING", capturedSql);
+            Assert.NotNull(capture.Value);
+            Assert.Contains("INSERT INTO", capture.Value);
+            Assert.Contains("RETURNING", capture.Value);
         }
+
+        /// <summary>Proves that a default (zero) key is omitted from the insert so a serial or identity column is not sent as 0.</summary>
+        [Fact]
+        public async Task AddAsync_SkipsDefaultSerialKey()
+        {
+            (GenericRepository<TestEntity> repo, SqlCapture capture) = CreateAddCaptureRepo();
+            await repo.AddAsync(new TestEntity { Name = "alpha" });
+
+            Assert.NotNull(capture.Value);
+            Assert.Contains("INSERT INTO", capture.Value);
+            Assert.DoesNotContain("(\"Id\"", capture.Value);
+        }
+
 
         [Fact]
         public async Task AddRangeAsync_ReturnsCount()
         {
             Mock<IPostgreSqlHelper> helper = CreateHelperMock();
-            helper.Setup(h => h.ExecuteScalarAsync<object>(It.IsAny<string>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
+            Mock<IPostgreSqlTransaction> transaction = new Mock<IPostgreSqlTransaction>(MockBehavior.Strict);
+            transaction.Setup(t => t.ExecuteScalarAsync<object>(It.IsAny<string>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((object)1);
+            transaction.Setup(t => t.CommitAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+            transaction.Setup(t => t.DisposeAsync()).Returns(ValueTask.CompletedTask);
+            helper.Setup(h => h.BeginTransactionAsync(It.IsAny<IsolationLevel>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(transaction.Object);
 
             GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
             int count = await repo.AddRangeAsync(new[] { new TestEntity(), new TestEntity() });
@@ -148,6 +161,23 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             Assert.True(exists);
         }
 
+        /// <summary>Proves that get-only computed properties are excluded from the selected columns.</summary>
+        [Fact]
+        public async Task GetByIdAsync_ExcludesGetOnlyProperties()
+        {
+            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
+            string? capturedSql = null;
+            helper.Setup(h => h.QueryFirstOrDefaultAsync<GetOnlyEntity>(It.IsAny<string>(), It.IsAny<Func<NpgsqlDataReader, GetOnlyEntity>>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
+                .Callback<string, Func<NpgsqlDataReader, GetOnlyEntity>, IEnumerable<PgParameter>, CancellationToken>((sql, map, parameters, ct) => capturedSql = sql)
+                .ReturnsAsync((GetOnlyEntity?)null);
+
+            GenericRepository<GetOnlyEntity> repo = new GenericRepository<GetOnlyEntity>(helper.Object, "items");
+            await repo.GetByIdAsync(1);
+
+            Assert.NotNull(capturedSql);
+            Assert.DoesNotContain("Computed", capturedSql);
+        }
+
         [Fact]
         public async Task GetByIdAsync_ReturnsMappedEntity()
         {
@@ -165,6 +195,7 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             Assert.NotNull(capturedSql);
             Assert.Contains("WHERE \"Id\" = @p0 LIMIT 1", capturedSql);
         }
+
 
         [Fact]
         public async Task GetPagedAsync_AscendingFirstPage_OmitsWhere()
@@ -213,6 +244,7 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "My\"Table", "my\"schema");
             Assert.Equal("\"my\"\"schema\".\"My\"\"Table\"", repo.TableName);
         }
+
 
         [Fact]
         public async Task TryInsertAsync_WhenDuplicate_ReturnsFalse()
@@ -283,6 +315,17 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             return mock;
         }
 
+        private static (GenericRepository<TestEntity> Repo, SqlCapture Capture) CreateAddCaptureRepo()
+        {
+            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
+            SqlCapture capture = new SqlCapture();
+            helper.Setup(h => h.ExecuteScalarAsync<object>(It.IsAny<string>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
+                .Callback<string, IEnumerable<PgParameter>, CancellationToken>((sql, parameters, ct) => capture.Value = sql)
+                .ReturnsAsync((object)42);
+            GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
+            return (repo, capture);
+        }
+
         private static (GenericRepository<TestEntity> Repo, SqlCapture Capture) CreateNonQueryCaptureRepo()
         {
             Mock<IPostgreSqlHelper> helper = CreateHelperMock();
@@ -314,6 +357,21 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             }
 
             await Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// An entity with a get-only computed property that must never be selected.
+        /// </summary>
+        public class GetOnlyEntity
+        {
+            /// <summary>A get-only computed value.</summary>
+            public int Computed => Id * 2;
+
+            /// <summary>The primary key.</summary>
+            public int Id { get; set; }
+
+            /// <summary>A mutable text column.</summary>
+            public string? Name { get; set; }
         }
 
         /// <summary>

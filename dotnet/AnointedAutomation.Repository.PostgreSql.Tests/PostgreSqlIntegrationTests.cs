@@ -2,6 +2,7 @@
 
 using AnointedAutomation.Logging;
 using AnointedAutomation.Repository.PostgreSql;
+using Npgsql;
 using System;
 using System.Globalization;
 using System.Threading.Tasks;
@@ -96,9 +97,22 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
                 helper.DisposeAsync().GetAwaiter().GetResult();
                 return result;
             }
-#pragma warning disable CA1031
-            catch (Exception ex)
-#pragma warning restore CA1031
+            catch (Npgsql.NpgsqlException ex)
+            {
+                LogMessage.Warning("PostgreSqlIntegrationTests.CheckDatabase: PostgreSQL is unavailable.", ex);
+                return false;
+            }
+            catch (TimeoutException ex)
+            {
+                LogMessage.Warning("PostgreSqlIntegrationTests.CheckDatabase: PostgreSQL is unavailable.", ex);
+                return false;
+            }
+            catch (ArgumentException ex)
+            {
+                LogMessage.Warning("PostgreSqlIntegrationTests.CheckDatabase: PostgreSQL is unavailable.", ex);
+                return false;
+            }
+            catch (InvalidOperationException ex)
             {
                 LogMessage.Warning("PostgreSqlIntegrationTests.CheckDatabase: PostgreSQL is unavailable.", ex);
                 return false;
