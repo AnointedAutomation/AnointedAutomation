@@ -47,13 +47,13 @@ namespace AnointedAutomation.ETL.Recipes
 
         public int AcceptedOrderItemRows { get; }
 
-        public IReadOnlyList<ShopifyCollection> Collections { get; }
-
         public int CollectionRows { get; }
 
-        public IReadOnlyList<ShopifyCustomer> Customers { get; }
+        public IReadOnlyList<ShopifyCollection> Collections { get; }
 
         public int CustomerRows { get; }
+
+        public IReadOnlyList<ShopifyCustomer> Customers { get; }
 
         public IReadOnlyList<ShopifyStoreDuplicateCandidate> DuplicateCandidates { get; }
 
@@ -61,19 +61,19 @@ namespace AnointedAutomation.ETL.Recipes
 
         public int OrderItemRows { get; }
 
+        public int OrderRows { get; }
+
         public IReadOnlyList<ShopifyImportedOrder> Orders { get; }
 
-        public int OrderRows { get; }
+        public int ProductRows { get; }
 
         public IReadOnlyList<ShopifyProduct> Products { get; }
 
-        public int ProductRows { get; }
+        public ReconciliationResult Reconciliation { get; }
 
         public IReadOnlyList<ShopifyRedirect> Redirects { get; }
 
         public IReadOnlyList<ShopifyStoreRejection> Rejections { get; }
-
-        public ReconciliationResult Reconciliation { get; }
     }
 
     internal static class ShopifyStorePlanBuilder
@@ -139,6 +139,14 @@ namespace AnointedAutomation.ETL.Recipes
                 itemAcceptedRows);
         }
 
+        private static void AddProductImage(ProductState state, string imageUrl, string? imageAlt)
+        {
+            if (state.ImageUrls.Add(imageUrl))
+            {
+                state.Images.Add(new ShopifyProductImage(imageUrl, imageAlt, state.Images.Count + 1));
+            }
+        }
+
         private static void AddRejection(List<ShopifyStoreRejection> rejections, string entity, int sourceRow, string? sourceId, string reason, string detail)
         {
             string id = string.Empty;
@@ -148,6 +156,161 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             rejections.Add(new ShopifyStoreRejection(entity, sourceRow, id, reason, detail));
+        }
+
+        private static string AllocateHandle(string baseHandle, HashSet<string> usedHandles)
+        {
+            string candidate = baseHandle;
+            int suffix = 2;
+            while (!usedHandles.Add(candidate))
+            {
+                candidate = baseHandle + "-" + suffix.ToString(CultureInfo.InvariantCulture);
+                suffix++;
+            }
+
+            return candidate;
+        }
+
+        private static void AppendSlugCharacter(StringBuilder builder, char character, ref bool lastHyphen)
+        {
+            char lower = char.ToLowerInvariant(character);
+            if (char.IsAsciiLetterOrDigit(lower))
+            {
+                builder.Append(lower);
+                lastHyphen = false;
+            }
+            else if (!lastHyphen && builder.Length > 0)
+            {
+                builder.Append('-');
+                lastHyphen = true;
+            }
+        }
+
+        private static List<ShopifyCollection> BuildCollections(ShopifyStoreRecipeSpec recipe, ShopifyStoreCsv file, IReadOnlySet<string> productPaths, List<ShopifyStoreRejection> rejections)
+        {
+            ShopifyStoreRowMapper mapper = new ShopifyStoreRowMapper(file, recipe.ColumnMaps.Collections, ShopifyStoreRecipeSpec.RequiredCollectionFields);
+            List<ShopifyCollection> collections = new List<ShopifyCollection>();
+            HashSet<string> usedIds = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> usedPaths = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> usedHandles = new HashSet<string>(StringComparer.Ordinal);
+            for (int rowIndex = 0; rowIndex < file.Records.Count; rowIndex++)
+            {
+                CsvRecord record = file.Records[rowIndex];
+                ShopifyStoreMappedRow mapped = mapper.Map(record);
+                string? collectionId = Field(mapped, "collectionId");
+                string reason;
+                string detail;
+                ShopifyCollection? collection;
+                if (!TryReadCollection(mapped, usedIds, usedPaths, productPaths, usedHandles, out collection, out reason, out detail))
+                {
+                    AddRejection(rejections, CollectionEntity, record.LogicalRow, collectionId, reason, detail);
+                    continue;
+                }
+
+                collections.Add(collection!);
+            }
+
+            return collections;
+        }
+
+        private static Dictionary<string, List<ShopifyCustomer>> BuildCustomerBuckets(IReadOnlyList<ShopifyCustomer> customers)
+        {
+            Dictionary<string, List<ShopifyCustomer>> buckets = new Dictionary<string, List<ShopifyCustomer>>(StringComparer.Ordinal);
+            for (int index = 0; index < customers.Count; index++)
+            {
+                ShopifyCustomer customer = customers[index];
+                string blocker = CustomerBlocker(customer.Email);
+                if (blocker.Length == 0)
+                {
+                    continue;
+                }
+
+                List<ShopifyCustomer>? bucket;
+                if (!buckets.TryGetValue(blocker, out bucket))
+                {
+                    bucket = new List<ShopifyCustomer>();
+                    buckets.Add(blocker, bucket);
+                }
+
+                bucket.Add(customer);
+            }
+
+            return buckets;
+        }
+
+        private static List<ShopifyCustomer> BuildCustomers(ShopifyStoreRecipeSpec recipe, ShopifyStoreCsv file, List<ShopifyStoreRejection> rejections)
+        {
+            ShopifyStoreRowMapper mapper = new ShopifyStoreRowMapper(file, recipe.ColumnMaps.Customers, CustomerValueFields);
+            List<ShopifyCustomer> customers = new List<ShopifyCustomer>();
+            HashSet<string> usedIds = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> usedEmails = new HashSet<string>(StringComparer.Ordinal);
+            for (int rowIndex = 0; rowIndex < file.Records.Count; rowIndex++)
+            {
+                CsvRecord record = file.Records[rowIndex];
+                ShopifyStoreMappedRow mapped = mapper.Map(record);
+                string? customerId = Field(mapped, CustomerIdField);
+                ShopifyCustomer? customer;
+                string reason;
+                string detail;
+                if (!TryReadCustomer(recipe, mapped, usedIds, usedEmails, out customer, out reason, out detail))
+                {
+                    AddRejection(rejections, CustomerEntity, record.LogicalRow, customerId, reason, detail);
+                    continue;
+                }
+
+                usedIds.Add(customer!.SourceId);
+                usedEmails.Add(customer.Email);
+                customers.Add(customer);
+            }
+
+            return customers;
+        }
+
+        private static List<ShopifyStoreDuplicateCandidate> BuildDuplicateCandidates(ShopifyStoreRecipeSpec recipe, IReadOnlyList<ShopifyProduct> products, IReadOnlyList<ShopifyCustomer> customers)
+        {
+            List<ShopifyStoreDuplicateCandidate> candidates = new List<ShopifyStoreDuplicateCandidate>();
+            List<MatchField<ShopifyProduct>> productFields = new List<MatchField<ShopifyProduct>>
+            {
+                new MatchField<ShopifyProduct>(TitleField, 0.7, product => product.Title),
+                new MatchField<ShopifyProduct>("vendor", 0.15, product => product.Vendor),
+                new MatchField<ShopifyProduct>("productType", 0.15, product => product.ProductType)
+            };
+            MatchScorer<ShopifyProduct> productScorer = new MatchScorer<ShopifyProduct>(
+                productFields,
+                product => product.SourceId,
+                recipe.Matching.Threshold,
+                recipe.Matching.AmbiguityMargin,
+                ignoreCase: true);
+            foreach (List<ShopifyProduct> bucket in BuildProductBuckets(products).Values)
+            {
+                if (bucket.Count <= recipe.Matching.MaxBucketSize)
+                {
+                    ScoreProductBucket(productScorer, recipe.Matching.Threshold, bucket, candidates);
+                }
+            }
+
+            List<MatchField<ShopifyCustomer>> customerFields = new List<MatchField<ShopifyCustomer>>
+            {
+                new MatchField<ShopifyCustomer>("firstName", 0.4, customer => customer.FirstName),
+                new MatchField<ShopifyCustomer>("lastName", 0.4, customer => customer.LastName),
+                new MatchField<ShopifyCustomer>("email", 0.2, customer => customer.Email)
+            };
+            MatchScorer<ShopifyCustomer> customerScorer = new MatchScorer<ShopifyCustomer>(
+                customerFields,
+                customer => customer.SourceId,
+                recipe.Matching.Threshold,
+                recipe.Matching.AmbiguityMargin,
+                ignoreCase: true);
+            foreach (List<ShopifyCustomer> bucket in BuildCustomerBuckets(customers).Values)
+            {
+                if (bucket.Count <= recipe.Matching.MaxBucketSize)
+                {
+                    ScoreCustomerBucket(customerScorer, recipe.Matching.Threshold, bucket, candidates);
+                }
+            }
+
+            candidates.Sort(CompareCandidates);
+            return candidates;
         }
 
         private static List<ShopifyImportedOrder> BuildOrders(
@@ -236,106 +399,50 @@ namespace AnointedAutomation.ETL.Recipes
             return orders;
         }
 
-        private static List<ShopifyCollection> BuildCollections(ShopifyStoreRecipeSpec recipe, ShopifyStoreCsv file, IReadOnlySet<string> productPaths, List<ShopifyStoreRejection> rejections)
+        private static ShopifyProduct BuildProduct(ProductState state, string handle)
         {
-            ShopifyStoreRowMapper mapper = new ShopifyStoreRowMapper(file, recipe.ColumnMaps.Collections, ShopifyStoreRecipeSpec.RequiredCollectionFields);
-            List<ShopifyCollection> collections = new List<ShopifyCollection>();
-            HashSet<string> usedIds = new HashSet<string>(StringComparer.Ordinal);
-            HashSet<string> usedPaths = new HashSet<string>(StringComparer.Ordinal);
-            HashSet<string> usedHandles = new HashSet<string>(StringComparer.Ordinal);
-            for (int rowIndex = 0; rowIndex < file.Records.Count; rowIndex++)
+            List<ShopifyProductOption> options = new List<ShopifyProductOption>();
+            for (int optionIndex = 0; optionIndex < state.OptionNames.Count; optionIndex++)
             {
-                CsvRecord record = file.Records[rowIndex];
-                ShopifyStoreMappedRow mapped = mapper.Map(record);
-                string? collectionId = Field(mapped, "collectionId");
-                string reason;
-                string detail;
-                ShopifyCollection? collection;
-                if (!TryReadCollection(mapped, usedIds, usedPaths, productPaths, usedHandles, out collection, out reason, out detail))
+                string name = state.OptionNames[optionIndex];
+                options.Add(new ShopifyProductOption(name, state.OptionValues[name].AsReadOnly()));
+            }
+
+            return new ShopifyProduct(
+                state.SourceId,
+                state.Title,
+                state.OldPath,
+                handle,
+                state.Vendor,
+                state.ProductType,
+                options.AsReadOnly(),
+                state.Variants.AsReadOnly(),
+                state.Images.AsReadOnly());
+        }
+
+        private static Dictionary<string, List<ShopifyProduct>> BuildProductBuckets(IReadOnlyList<ShopifyProduct> products)
+        {
+            Dictionary<string, List<ShopifyProduct>> buckets = new Dictionary<string, List<ShopifyProduct>>(StringComparer.Ordinal);
+            for (int index = 0; index < products.Count; index++)
+            {
+                ShopifyProduct product = products[index];
+                string blocker = ProductBlocker(product.Title);
+                if (blocker.Length == 0)
                 {
-                    AddRejection(rejections, CollectionEntity, record.LogicalRow, collectionId, reason, detail);
                     continue;
                 }
 
-                collections.Add(collection!);
-            }
-
-            return collections;
-        }
-
-        private static List<ShopifyCustomer> BuildCustomers(ShopifyStoreRecipeSpec recipe, ShopifyStoreCsv file, List<ShopifyStoreRejection> rejections)
-        {
-            ShopifyStoreRowMapper mapper = new ShopifyStoreRowMapper(file, recipe.ColumnMaps.Customers, CustomerValueFields);
-            List<ShopifyCustomer> customers = new List<ShopifyCustomer>();
-            HashSet<string> usedIds = new HashSet<string>(StringComparer.Ordinal);
-            HashSet<string> usedEmails = new HashSet<string>(StringComparer.Ordinal);
-            for (int rowIndex = 0; rowIndex < file.Records.Count; rowIndex++)
-            {
-                CsvRecord record = file.Records[rowIndex];
-                ShopifyStoreMappedRow mapped = mapper.Map(record);
-                string? customerId = Field(mapped, CustomerIdField);
-                ShopifyCustomer? customer;
-                string reason;
-                string detail;
-                if (!TryReadCustomer(recipe, mapped, usedIds, usedEmails, out customer, out reason, out detail))
+                List<ShopifyProduct>? bucket;
+                if (!buckets.TryGetValue(blocker, out bucket))
                 {
-                    AddRejection(rejections, CustomerEntity, record.LogicalRow, customerId, reason, detail);
-                    continue;
+                    bucket = new List<ShopifyProduct>();
+                    buckets.Add(blocker, bucket);
                 }
 
-                usedIds.Add(customer!.SourceId);
-                usedEmails.Add(customer.Email);
-                customers.Add(customer);
+                bucket.Add(product);
             }
 
-            return customers;
-        }
-
-        private static List<ShopifyStoreDuplicateCandidate> BuildDuplicateCandidates(ShopifyStoreRecipeSpec recipe, IReadOnlyList<ShopifyProduct> products, IReadOnlyList<ShopifyCustomer> customers)
-        {
-            List<ShopifyStoreDuplicateCandidate> candidates = new List<ShopifyStoreDuplicateCandidate>();
-            List<MatchField<ShopifyProduct>> productFields = new List<MatchField<ShopifyProduct>>
-            {
-                new MatchField<ShopifyProduct>(TitleField, 0.7, product => product.Title),
-                new MatchField<ShopifyProduct>("vendor", 0.15, product => product.Vendor),
-                new MatchField<ShopifyProduct>("productType", 0.15, product => product.ProductType)
-            };
-            MatchScorer<ShopifyProduct> productScorer = new MatchScorer<ShopifyProduct>(
-                productFields,
-                product => product.SourceId,
-                recipe.Matching.Threshold,
-                recipe.Matching.AmbiguityMargin,
-                ignoreCase: true);
-            foreach (List<ShopifyProduct> bucket in BuildProductBuckets(products).Values)
-            {
-                if (bucket.Count <= recipe.Matching.MaxBucketSize)
-                {
-                    ScoreProductBucket(productScorer, recipe.Matching.Threshold, bucket, candidates);
-                }
-            }
-
-            List<MatchField<ShopifyCustomer>> customerFields = new List<MatchField<ShopifyCustomer>>
-            {
-                new MatchField<ShopifyCustomer>("firstName", 0.4, customer => customer.FirstName),
-                new MatchField<ShopifyCustomer>("lastName", 0.4, customer => customer.LastName),
-                new MatchField<ShopifyCustomer>("email", 0.2, customer => customer.Email)
-            };
-            MatchScorer<ShopifyCustomer> customerScorer = new MatchScorer<ShopifyCustomer>(
-                customerFields,
-                customer => customer.SourceId,
-                recipe.Matching.Threshold,
-                recipe.Matching.AmbiguityMargin,
-                ignoreCase: true);
-            foreach (List<ShopifyCustomer> bucket in BuildCustomerBuckets(customers).Values)
-            {
-                if (bucket.Count <= recipe.Matching.MaxBucketSize)
-                {
-                    ScoreCustomerBucket(customerScorer, recipe.Matching.Threshold, bucket, candidates);
-                }
-            }
-
-            candidates.Sort(CompareCandidates);
-            return candidates;
+            return buckets;
         }
 
         private static List<ShopifyProduct> BuildProducts(ShopifyStoreRecipeSpec recipe, ShopifyStoreCsv file, List<ShopifyStoreRejection> rejections)
@@ -395,24 +502,6 @@ namespace AnointedAutomation.ETL.Recipes
             return products;
         }
 
-        private static List<ShopifyRedirect> BuildRedirects(IReadOnlyList<ShopifyProduct> products, IReadOnlyList<ShopifyCollection> collections)
-        {
-            List<ShopifyRedirect> redirects = new List<ShopifyRedirect>();
-            for (int index = 0; index < products.Count; index++)
-            {
-                ShopifyProduct product = products[index];
-                redirects.Add(new ShopifyRedirect(product.OldPath, "/products/" + product.Handle));
-            }
-
-            for (int index = 0; index < collections.Count; index++)
-            {
-                ShopifyCollection collection = collections[index];
-                redirects.Add(new ShopifyRedirect(collection.OldPath, "/collections/" + collection.Handle));
-            }
-
-            return redirects;
-        }
-
         private static ReconciliationResult BuildReconciliation(ShopifyStoreRecipeSpec recipe, IReadOnlyList<ShopifyImportedOrder> orders, IReadOnlyDictionary<string, decimal> sourceTotals)
         {
             List<ReconRecord> left = new List<ReconRecord>();
@@ -431,17 +520,22 @@ namespace AnointedAutomation.ETL.Recipes
             return Reconciler.Reconcile(left, right, options);
         }
 
-        private static string AllocateHandle(string baseHandle, HashSet<string> usedHandles)
+        private static List<ShopifyRedirect> BuildRedirects(IReadOnlyList<ShopifyProduct> products, IReadOnlyList<ShopifyCollection> collections)
         {
-            string candidate = baseHandle;
-            int suffix = 2;
-            while (!usedHandles.Add(candidate))
+            List<ShopifyRedirect> redirects = new List<ShopifyRedirect>();
+            for (int index = 0; index < products.Count; index++)
             {
-                candidate = baseHandle + "-" + suffix.ToString(CultureInfo.InvariantCulture);
-                suffix++;
+                ShopifyProduct product = products[index];
+                redirects.Add(new ShopifyRedirect(product.OldPath, "/products/" + product.Handle));
             }
 
-            return candidate;
+            for (int index = 0; index < collections.Count; index++)
+            {
+                ShopifyCollection collection = collections[index];
+                redirects.Add(new ShopifyRedirect(collection.OldPath, "/collections/" + collection.Handle));
+            }
+
+            return redirects;
         }
 
         private static string CheckOptionValueLimits(ShopifyStoreRecipeSpec recipe, ProductState state, IReadOnlyList<KeyValuePair<string, string>> rowOptions)
@@ -493,6 +587,17 @@ namespace AnointedAutomation.ETL.Recipes
             return second.Score.CompareTo(first.Score);
         }
 
+        private static string CustomerBlocker(string email)
+        {
+            int at = email.IndexOf('@');
+            if (at >= 0 && at + 1 < email.Length)
+            {
+                return email.Substring(at + 1);
+            }
+
+            return string.Empty;
+        }
+
         private static string? Field(ShopifyStoreMappedRow row, string field)
         {
             string? value;
@@ -502,6 +607,16 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return value;
+        }
+
+        private static string HandleSource(string? explicitHandle, string title)
+        {
+            if (explicitHandle != null)
+            {
+                return explicitHandle;
+            }
+
+            return title;
         }
 
         private static bool HasDuplicateOptionNames(IReadOnlyList<KeyValuePair<string, string>> options)
@@ -586,6 +701,27 @@ namespace AnointedAutomation.ETL.Recipes
             return true;
         }
 
+        private static bool MatchesExistingProduct(ProductState state, ProductRow row, out string reason, out string detail)
+        {
+            reason = string.Empty;
+            detail = string.Empty;
+            if (!string.Equals(state.Title, row.Title, StringComparison.Ordinal) || !string.Equals(state.OldPath, row.OldPath, StringComparison.Ordinal))
+            {
+                reason = ShopifyStoreRejectionReasons.InconsistentProduct;
+                detail = "The product title or old path differs from the product's earlier rows.";
+                return false;
+            }
+
+            if (!SameOptionNames(state, row.Options))
+            {
+                reason = ShopifyStoreRejectionReasons.InconsistentOptions;
+                detail = "The product option names differ from the product's earlier rows.";
+                return false;
+            }
+
+            return true;
+        }
+
         private static string ProductBlocker(string title)
         {
             for (int index = 0; index < title.Length; index++)
@@ -597,6 +733,17 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return string.Empty;
+        }
+
+        private static void RollbackNewProduct(ProductState state, bool isNew, Dictionary<string, ProductState> states, List<ProductState> stateOrder)
+        {
+            if (!isNew)
+            {
+                return;
+            }
+
+            states.Remove(state.SourceId);
+            stateOrder.Remove(state);
         }
 
         private static bool SameOptionNames(ProductState state, IReadOnlyList<KeyValuePair<string, string>> rowOptions)
@@ -679,21 +826,6 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
-        private static void AppendSlugCharacter(StringBuilder builder, char character, ref bool lastHyphen)
-        {
-            char lower = char.ToLowerInvariant(character);
-            if (char.IsAsciiLetterOrDigit(lower))
-            {
-                builder.Append(lower);
-                lastHyphen = false;
-            }
-            else if (!lastHyphen && builder.Length > 0)
-            {
-                builder.Append('-');
-                lastHyphen = true;
-            }
-        }
-
         private static string Slug(string value)
         {
             string decomposed = value.Normalize(NormalizationForm.FormD);
@@ -716,238 +848,6 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return builder.ToString();
-        }
-
-        private static bool TryBuildAddress(ShopifyStoreMappedRow mapped, out ShopifyAddress? address, out string reason)
-        {
-            address = null;
-            reason = string.Empty;
-            string? address1 = Field(mapped, "address1");
-            string? city = Field(mapped, "city");
-            string? country = Field(mapped, "country");
-            string? postalCode = Field(mapped, "postalCode");
-            bool any = address1 != null || city != null || country != null || postalCode != null;
-            if (!any)
-            {
-                return true;
-            }
-
-            if (address1 == null || city == null || country == null || postalCode == null)
-            {
-                reason = "A customer address needs address1, city, country and postalCode together.";
-                return false;
-            }
-
-            address = new ShopifyAddress(address1, Field(mapped, "address2"), city, Field(mapped, "province"), country, postalCode);
-            return true;
-        }
-
-        private static bool TryParseConsent(ShopifyStoreRecipeSpec recipe, string? value, out bool consent, out string reason)
-        {
-            consent = false;
-            reason = string.Empty;
-            if (value == null)
-            {
-                return true;
-            }
-
-            for (int index = 0; index < recipe.MarketingConsent.TrueValues.Count; index++)
-            {
-                string candidate = recipe.MarketingConsent.TrueValues[index].Trim();
-                if (string.Equals(value, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    consent = true;
-                    return true;
-                }
-            }
-
-            for (int index = 0; index < recipe.MarketingConsent.FalseValues.Count; index++)
-            {
-                string candidate = recipe.MarketingConsent.FalseValues[index].Trim();
-                if (string.Equals(value, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    consent = false;
-                    return true;
-                }
-            }
-
-            reason = "The marketing consent value '" + value + "' is not listed as an explicit true or false value.";
-            return false;
-        }
-
-        private static bool TryParseOrderDate(string value, out DateTimeOffset parsed)
-        {
-            return DateTimeOffset.TryParse(
-                value,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
-                out parsed);
-        }
-
-        private static bool TryReadRowOptions(ShopifyStoreRecipeSpec recipe, ShopifyStoreMappedRow mapped, out List<KeyValuePair<string, string>> options, out string reason)
-        {
-            options = new List<KeyValuePair<string, string>>();
-            reason = string.Empty;
-            for (int option = 1; option <= 4; option++)
-            {
-                string number = option.ToString(CultureInfo.InvariantCulture);
-                string nameKey = "option" + number + "Name";
-                string valueKey = "option" + number + "Value";
-                string? name = Field(mapped, nameKey);
-                string? value = Field(mapped, valueKey);
-                if (name == null && value == null)
-                {
-                    continue;
-                }
-
-                if (name == null || value == null)
-                {
-                    reason = ShopifyStoreRejectionReasons.InvalidOption;
-                    return false;
-                }
-
-                options.Add(new KeyValuePair<string, string>(name, value));
-            }
-
-            if (options.Count > recipe.Limits.MaxOptionsPerProduct)
-            {
-                reason = ShopifyStoreRejectionReasons.OptionLimit;
-                return false;
-            }
-
-            return true;
-        }
-
-        private static void AddProductImage(ProductState state, string imageUrl, string? imageAlt)
-        {
-            if (state.ImageUrls.Add(imageUrl))
-            {
-                state.Images.Add(new ShopifyProductImage(imageUrl, imageAlt, state.Images.Count + 1));
-            }
-        }
-
-        private static Dictionary<string, List<ShopifyCustomer>> BuildCustomerBuckets(IReadOnlyList<ShopifyCustomer> customers)
-        {
-            Dictionary<string, List<ShopifyCustomer>> buckets = new Dictionary<string, List<ShopifyCustomer>>(StringComparer.Ordinal);
-            for (int index = 0; index < customers.Count; index++)
-            {
-                ShopifyCustomer customer = customers[index];
-                string blocker = CustomerBlocker(customer.Email);
-                if (blocker.Length == 0)
-                {
-                    continue;
-                }
-
-                List<ShopifyCustomer>? bucket;
-                if (!buckets.TryGetValue(blocker, out bucket))
-                {
-                    bucket = new List<ShopifyCustomer>();
-                    buckets.Add(blocker, bucket);
-                }
-
-                bucket.Add(customer);
-            }
-
-            return buckets;
-        }
-
-        private static ShopifyProduct BuildProduct(ProductState state, string handle)
-        {
-            List<ShopifyProductOption> options = new List<ShopifyProductOption>();
-            for (int optionIndex = 0; optionIndex < state.OptionNames.Count; optionIndex++)
-            {
-                string name = state.OptionNames[optionIndex];
-                options.Add(new ShopifyProductOption(name, state.OptionValues[name].AsReadOnly()));
-            }
-
-            return new ShopifyProduct(
-                state.SourceId,
-                state.Title,
-                state.OldPath,
-                handle,
-                state.Vendor,
-                state.ProductType,
-                options.AsReadOnly(),
-                state.Variants.AsReadOnly(),
-                state.Images.AsReadOnly());
-        }
-
-        private static Dictionary<string, List<ShopifyProduct>> BuildProductBuckets(IReadOnlyList<ShopifyProduct> products)
-        {
-            Dictionary<string, List<ShopifyProduct>> buckets = new Dictionary<string, List<ShopifyProduct>>(StringComparer.Ordinal);
-            for (int index = 0; index < products.Count; index++)
-            {
-                ShopifyProduct product = products[index];
-                string blocker = ProductBlocker(product.Title);
-                if (blocker.Length == 0)
-                {
-                    continue;
-                }
-
-                List<ShopifyProduct>? bucket;
-                if (!buckets.TryGetValue(blocker, out bucket))
-                {
-                    bucket = new List<ShopifyProduct>();
-                    buckets.Add(blocker, bucket);
-                }
-
-                bucket.Add(product);
-            }
-
-            return buckets;
-        }
-
-        private static string CustomerBlocker(string email)
-        {
-            int at = email.IndexOf('@');
-            if (at >= 0 && at + 1 < email.Length)
-            {
-                return email.Substring(at + 1);
-            }
-
-            return string.Empty;
-        }
-
-        private static string HandleSource(string? explicitHandle, string title)
-        {
-            if (explicitHandle != null)
-            {
-                return explicitHandle;
-            }
-
-            return title;
-        }
-
-        private static bool MatchesExistingProduct(ProductState state, ProductRow row, out string reason, out string detail)
-        {
-            reason = string.Empty;
-            detail = string.Empty;
-            if (!string.Equals(state.Title, row.Title, StringComparison.Ordinal) || !string.Equals(state.OldPath, row.OldPath, StringComparison.Ordinal))
-            {
-                reason = ShopifyStoreRejectionReasons.InconsistentProduct;
-                detail = "The product title or old path differs from the product's earlier rows.";
-                return false;
-            }
-
-            if (!SameOptionNames(state, row.Options))
-            {
-                reason = ShopifyStoreRejectionReasons.InconsistentOptions;
-                detail = "The product option names differ from the product's earlier rows.";
-                return false;
-            }
-
-            return true;
-        }
-
-        private static void RollbackNewProduct(ProductState state, bool isNew, Dictionary<string, ProductState> states, List<ProductState> stateOrder)
-        {
-            if (!isNew)
-            {
-                return;
-            }
-
-            states.Remove(state.SourceId);
-            stateOrder.Remove(state);
         }
 
         private static decimal SumLines(IReadOnlyList<ShopifyImportedOrderLine> lines)
@@ -1024,6 +924,63 @@ namespace AnointedAutomation.ETL.Recipes
             return true;
         }
 
+        private static bool TryBuildAddress(ShopifyStoreMappedRow mapped, out ShopifyAddress? address, out string reason)
+        {
+            address = null;
+            reason = string.Empty;
+            string? address1 = Field(mapped, "address1");
+            string? city = Field(mapped, "city");
+            string? country = Field(mapped, "country");
+            string? postalCode = Field(mapped, "postalCode");
+            bool any = address1 != null || city != null || country != null || postalCode != null;
+            if (!any)
+            {
+                return true;
+            }
+
+            if (address1 == null || city == null || country == null || postalCode == null)
+            {
+                reason = "A customer address needs address1, city, country and postalCode together.";
+                return false;
+            }
+
+            address = new ShopifyAddress(address1, Field(mapped, "address2"), city, Field(mapped, "province"), country, postalCode);
+            return true;
+        }
+
+        private static bool TryParseConsent(ShopifyStoreRecipeSpec recipe, string? value, out bool consent, out string reason)
+        {
+            consent = false;
+            reason = string.Empty;
+            if (value == null)
+            {
+                return true;
+            }
+
+            for (int index = 0; index < recipe.MarketingConsent.TrueValues.Count; index++)
+            {
+                string candidate = recipe.MarketingConsent.TrueValues[index].Trim();
+                if (string.Equals(value, candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    consent = true;
+                    return true;
+                }
+            }
+
+            for (int index = 0; index < recipe.MarketingConsent.FalseValues.Count; index++)
+            {
+                string candidate = recipe.MarketingConsent.FalseValues[index].Trim();
+                if (string.Equals(value, candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    consent = false;
+                    return true;
+                }
+            }
+
+            reason = "The marketing consent value '" + value + "' is not listed as an explicit true or false value.";
+            return false;
+        }
+
         private static bool TryParseNonNegativeDecimal(string text, out decimal value)
         {
             if (!decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out value))
@@ -1032,6 +989,15 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return value >= 0m;
+        }
+
+        private static bool TryParseOrderDate(string value, out DateTimeOffset parsed)
+        {
+            return DateTimeOffset.TryParse(
+                value,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out parsed);
         }
 
         private static bool TryPrepareProductState(
@@ -1532,6 +1498,40 @@ namespace AnointedAutomation.ETL.Recipes
             return true;
         }
 
+        private static bool TryReadRowOptions(ShopifyStoreRecipeSpec recipe, ShopifyStoreMappedRow mapped, out List<KeyValuePair<string, string>> options, out string reason)
+        {
+            options = new List<KeyValuePair<string, string>>();
+            reason = string.Empty;
+            for (int option = 1; option <= 4; option++)
+            {
+                string number = option.ToString(CultureInfo.InvariantCulture);
+                string nameKey = "option" + number + "Name";
+                string valueKey = "option" + number + "Value";
+                string? name = Field(mapped, nameKey);
+                string? value = Field(mapped, valueKey);
+                if (name == null && value == null)
+                {
+                    continue;
+                }
+
+                if (name == null || value == null)
+                {
+                    reason = ShopifyStoreRejectionReasons.InvalidOption;
+                    return false;
+                }
+
+                options.Add(new KeyValuePair<string, string>(name, value));
+            }
+
+            if (options.Count > recipe.Limits.MaxOptionsPerProduct)
+            {
+                reason = ShopifyStoreRejectionReasons.OptionLimit;
+                return false;
+            }
+
+            return true;
+        }
+
         private sealed class OrderState
         {
             public OrderState(CsvRecord record, string sourceId, string orderNumber, string customerId, string currency, string orderDateUtc, decimal sourceTotal)
@@ -1620,9 +1620,9 @@ namespace AnointedAutomation.ETL.Recipes
 
             public string HandleBase { get; set; }
 
-            public HashSet<string> ImageUrls { get; }
-
             public List<ShopifyProductImage> Images { get; }
+
+            public HashSet<string> ImageUrls { get; }
 
             public string OldPath { get; }
 
@@ -1636,9 +1636,9 @@ namespace AnointedAutomation.ETL.Recipes
 
             public string Title { get; }
 
-            public string? Vendor { get; set; }
-
             public List<ShopifyProductVariant> Variants { get; }
+
+            public string? Vendor { get; set; }
 
             public void AddOptionValue(string name, string value)
             {

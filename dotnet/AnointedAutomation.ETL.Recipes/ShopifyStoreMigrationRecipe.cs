@@ -21,14 +21,59 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     public static class ShopifyStoreMigrationRecipe
     {
-        /// <summary>Reads and profiles the recipe inputs without mapping or writing anything.</summary>
-        /// <param name="recipe">The validated recipe.</param>
-        /// <param name="sources">The source CSV files.</param>
-        /// <returns>The read-only profile of the recipe and its inputs.</returns>
-        public static ShopifyStoreProfile Preview(ShopifyStoreRecipeSpec recipe, ShopifyStoreSourceFiles sources)
+
+        /// <summary>
+        /// Applies the exact approved plan, resuming from the checkpoint store and writing the report artifacts.
+        /// The target writes, checkpoints and artifacts never contain live orders, passwords or payment data.
+        /// </summary>
+        /// <param name="request">The approved apply request.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>The apply report and artifact paths.</returns>
+        /// <exception cref="ShopifyStoreRecipeApprovalException">The approved hash does not match the exact current plan.</exception>
+        public static async Task<ShopifyStoreApplyResult> ApplyAsync(
+            ShopifyStoreApplyRequest request,
+            CancellationToken cancellationToken = default)
         {
-            ShopifyStoreLoadedInputs inputs = ShopifyStoreInputLoader.Load(recipe, sources);
-            return ShopifyStoreInputLoader.BuildProfile(inputs);
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            ShopifyStoreLoadedInputs inputs = ShopifyStoreInputLoader.Load(request.Recipe, request.Sources);
+            ShopifyStorePlan plan = ShopifyStorePlanBuilder.Build(inputs);
+            string planHash = plan.Inputs.PlanHash;
+            if (!string.Equals(request.Approval.ApprovedPlanHash, planHash, StringComparison.Ordinal))
+            {
+                throw new ShopifyStoreRecipeApprovalException("The approved plan hash does not match the current recipe and input plan.");
+            }
+
+            IReadOnlySet<string> completed = await request.CheckpointStore.LoadCompletedKeysAsync(planHash, cancellationToken).ConfigureAwait(false);
+            OutcomeCounts products = new OutcomeCounts();
+            OutcomeCounts collections = new OutcomeCounts();
+            OutcomeCounts redirects = new OutcomeCounts();
+            OutcomeCounts customers = new OutcomeCounts();
+            OutcomeCounts orders = new OutcomeCounts();
+            await ProcessStageAsync(plan.Products, planHash, "product", product => product.SourceId, request.Target.UpsertProductAsync, completed, request.CheckpointStore, products, cancellationToken).ConfigureAwait(false);
+            await ProcessStageAsync(plan.Collections, planHash, "collection", collection => collection.SourceId, request.Target.UpsertCollectionAsync, completed, request.CheckpointStore, collections, cancellationToken).ConfigureAwait(false);
+            await ProcessStageAsync(plan.Redirects, planHash, "redirect", redirect => redirect.OldPath, request.Target.UpsertRedirectAsync, completed, request.CheckpointStore, redirects, cancellationToken).ConfigureAwait(false);
+            await ProcessStageAsync(plan.Customers, planHash, "customer", customer => customer.SourceId, request.Target.UpsertCustomerAsync, completed, request.CheckpointStore, customers, cancellationToken).ConfigureAwait(false);
+            await ProcessStageAsync(plan.Orders, planHash, "order", order => order.SourceOrderId, request.Target.ImportOrderHistoryAsync, completed, request.CheckpointStore, orders, cancellationToken).ConfigureAwait(false);
+
+            ShopifyStoreRunSummary summary = BuildSummary(plan, products, collections, redirects, customers, orders, true);
+            string summaryCsv = BuildSummaryCsv(summary);
+            ShopifyStoreRunReport report = new ShopifyStoreRunReport(
+                ShopifyStoreRecipeMode.Apply,
+                planHash,
+                plan.Inputs.RecipeHash,
+                summary,
+                plan.Redirects,
+                plan.Rejections,
+                plan.DuplicateCandidates,
+                plan.Reconciliation,
+                summaryCsv);
+            ShopifyStoreArtifacts artifacts = await WriteArtifactsAsync(plan, report, request.ArtifactDirectory, cancellationToken).ConfigureAwait(false);
+            return new ShopifyStoreApplyResult(report, artifacts);
         }
 
         /// <summary>Computes the exact plan hash binding the recipe and every input file's content.</summary>
@@ -121,59 +166,174 @@ namespace AnointedAutomation.ETL.Recipes
                 plan.Reconciliation,
                 summaryCsv);
         }
-
-        /// <summary>
-        /// Applies the exact approved plan, resuming from the checkpoint store and writing the report artifacts.
-        /// The target writes, checkpoints and artifacts never contain live orders, passwords or payment data.
-        /// </summary>
-        /// <param name="request">The approved apply request.</param>
-        /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>The apply report and artifact paths.</returns>
-        /// <exception cref="ShopifyStoreRecipeApprovalException">The approved hash does not match the exact current plan.</exception>
-        public static async Task<ShopifyStoreApplyResult> ApplyAsync(
-            ShopifyStoreApplyRequest request,
-            CancellationToken cancellationToken = default)
+        /// <summary>Reads and profiles the recipe inputs without mapping or writing anything.</summary>
+        /// <param name="recipe">The validated recipe.</param>
+        /// <param name="sources">The source CSV files.</param>
+        /// <returns>The read-only profile of the recipe and its inputs.</returns>
+        public static ShopifyStoreProfile Preview(ShopifyStoreRecipeSpec recipe, ShopifyStoreSourceFiles sources)
         {
-            if (request == null)
+            ShopifyStoreLoadedInputs inputs = ShopifyStoreInputLoader.Load(recipe, sources);
+            return ShopifyStoreInputLoader.BuildProfile(inputs);
+        }
+
+        private static void AddSummaryRow(List<IReadOnlyDictionary<string, object?>> rows, string entity, ShopifyStoreEntitySummary summary)
+        {
+            Dictionary<string, object?> row = new Dictionary<string, object?>(StringComparer.Ordinal);
+            row.Add("entity", entity);
+            row.Add("sourceRows", summary.SourceRows);
+            row.Add("accepted", summary.Accepted);
+            row.Add("rejected", summary.Rejected);
+            row.Add("created", summary.Created);
+            row.Add("updated", summary.Updated);
+            row.Add("unchanged", summary.Unchanged);
+            row.Add("resumed", summary.Resumed);
+            rows.Add(row);
+        }
+
+        private static List<CsvRecord> BuildDuplicateRecords(ShopifyStorePlan plan)
+        {
+            List<CsvRecord> records = new List<CsvRecord>();
+            records.Add(Row(1, "Entity", "FirstId", "SecondId", "Score"));
+            for (int index = 0; index < plan.DuplicateCandidates.Count; index++)
             {
-                throw new ArgumentNullException(nameof(request));
+                ShopifyStoreDuplicateCandidate candidate = plan.DuplicateCandidates[index];
+                records.Add(Row(
+                    index + 2,
+                    candidate.Entity,
+                    candidate.FirstId,
+                    candidate.SecondId,
+                    ScoreText(candidate.Score)));
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            ShopifyStoreLoadedInputs inputs = ShopifyStoreInputLoader.Load(request.Recipe, request.Sources);
-            ShopifyStorePlan plan = ShopifyStorePlanBuilder.Build(inputs);
-            string planHash = plan.Inputs.PlanHash;
-            if (!string.Equals(request.Approval.ApprovedPlanHash, planHash, StringComparison.Ordinal))
+            return records;
+        }
+
+        private static List<CsvRecord> BuildOrderItemRecords(ShopifyStorePlan plan)
+        {
+            List<CsvRecord> records = new List<CsvRecord>();
+            records.Add(Row(1, "SourceOrderId", "Sku", "Title", "Quantity", "UnitPrice"));
+            for (int orderIndex = 0; orderIndex < plan.Orders.Count; orderIndex++)
             {
-                throw new ShopifyStoreRecipeApprovalException("The approved plan hash does not match the current recipe and input plan.");
+                ShopifyImportedOrder order = plan.Orders[orderIndex];
+                for (int itemIndex = 0; itemIndex < order.LineItems.Count; itemIndex++)
+                {
+                    ShopifyImportedOrderLine item = order.LineItems[itemIndex];
+                    string? title = item.Title;
+                    if (title == null)
+                    {
+                        title = string.Empty;
+                    }
+
+                    records.Add(Row(
+                        records.Count + 1,
+                        order.SourceOrderId,
+                        item.Sku,
+                        title,
+                        item.Quantity.ToString(CultureInfo.InvariantCulture),
+                        DecimalText(item.UnitPrice)));
+                }
             }
 
-            IReadOnlySet<string> completed = await request.CheckpointStore.LoadCompletedKeysAsync(planHash, cancellationToken).ConfigureAwait(false);
-            OutcomeCounts products = new OutcomeCounts();
-            OutcomeCounts collections = new OutcomeCounts();
-            OutcomeCounts redirects = new OutcomeCounts();
-            OutcomeCounts customers = new OutcomeCounts();
-            OutcomeCounts orders = new OutcomeCounts();
-            await ProcessStageAsync(plan.Products, planHash, "product", product => product.SourceId, request.Target.UpsertProductAsync, completed, request.CheckpointStore, products, cancellationToken).ConfigureAwait(false);
-            await ProcessStageAsync(plan.Collections, planHash, "collection", collection => collection.SourceId, request.Target.UpsertCollectionAsync, completed, request.CheckpointStore, collections, cancellationToken).ConfigureAwait(false);
-            await ProcessStageAsync(plan.Redirects, planHash, "redirect", redirect => redirect.OldPath, request.Target.UpsertRedirectAsync, completed, request.CheckpointStore, redirects, cancellationToken).ConfigureAwait(false);
-            await ProcessStageAsync(plan.Customers, planHash, "customer", customer => customer.SourceId, request.Target.UpsertCustomerAsync, completed, request.CheckpointStore, customers, cancellationToken).ConfigureAwait(false);
-            await ProcessStageAsync(plan.Orders, planHash, "order", order => order.SourceOrderId, request.Target.ImportOrderHistoryAsync, completed, request.CheckpointStore, orders, cancellationToken).ConfigureAwait(false);
+            return records;
+        }
 
-            ShopifyStoreRunSummary summary = BuildSummary(plan, products, collections, redirects, customers, orders, true);
-            string summaryCsv = BuildSummaryCsv(summary);
-            ShopifyStoreRunReport report = new ShopifyStoreRunReport(
-                ShopifyStoreRecipeMode.Apply,
-                planHash,
-                plan.Inputs.RecipeHash,
-                summary,
-                plan.Redirects,
-                plan.Rejections,
-                plan.DuplicateCandidates,
-                plan.Reconciliation,
-                summaryCsv);
-            ShopifyStoreArtifacts artifacts = await WriteArtifactsAsync(plan, report, request.ArtifactDirectory, cancellationToken).ConfigureAwait(false);
-            return new ShopifyStoreApplyResult(report, artifacts);
+        private static List<CsvRecord> BuildOrderRecords(ShopifyStorePlan plan)
+        {
+            List<CsvRecord> records = new List<CsvRecord>();
+            records.Add(Row(1, "SourceOrderId", "OrderNumber", "CustomerId", "Currency", "OrderDateUtc", "Total", "IsImported", "Status"));
+            for (int index = 0; index < plan.Orders.Count; index++)
+            {
+                ShopifyImportedOrder order = plan.Orders[index];
+                records.Add(Row(
+                    index + 2,
+                    order.SourceOrderId,
+                    order.OrderNumber,
+                    order.CustomerId,
+                    order.Currency,
+                    order.OrderDateUtc,
+                    DecimalText(order.Total),
+                    order.IsImported ? "true" : "false",
+                    order.Status));
+            }
+
+            return records;
+        }
+
+        private static List<CsvRecord> BuildReconciliationRecords(ShopifyStorePlan plan)
+        {
+            List<CsvRecord> records = new List<CsvRecord>();
+            records.Add(Row(1, "Outcome", "LeftIds", "RightIds", "Difference"));
+            for (int index = 0; index < plan.Reconciliation.Matched.Count; index++)
+            {
+                MatchedPair pair = plan.Reconciliation.Matched[index];
+                records.Add(Row(records.Count + 1, "matched", pair.LeftId, pair.RightId, DecimalText(pair.Difference)));
+            }
+
+            for (int index = 0; index < plan.Reconciliation.UnmatchedLeft.Count; index++)
+            {
+                records.Add(Row(records.Count + 1, "unmatched-left", plan.Reconciliation.UnmatchedLeft[index], string.Empty, string.Empty));
+            }
+
+            for (int index = 0; index < plan.Reconciliation.UnmatchedRight.Count; index++)
+            {
+                records.Add(Row(records.Count + 1, "unmatched-right", string.Empty, plan.Reconciliation.UnmatchedRight[index], string.Empty));
+            }
+
+            for (int index = 0; index < plan.Reconciliation.Conflicts.Count; index++)
+            {
+                ReconConflict conflict = plan.Reconciliation.Conflicts[index];
+                records.Add(Row(
+                    records.Count + 1,
+                    "conflict",
+                    string.Join(";", conflict.LeftIds),
+                    string.Join(";", conflict.RightIds),
+                    DecimalText(conflict.SmallestAbsoluteDifference)));
+            }
+
+            for (int index = 0; index < plan.Reconciliation.Ambiguous.Count; index++)
+            {
+                AmbiguousSet set = plan.Reconciliation.Ambiguous[index];
+                records.Add(Row(
+                    records.Count + 1,
+                    "ambiguous",
+                    string.Join(";", set.LeftIds),
+                    string.Join(";", set.RightIds),
+                    string.Empty));
+            }
+
+            return records;
+        }
+
+        private static List<CsvRecord> BuildRedirectRecords(ShopifyStorePlan plan)
+        {
+            List<CsvRecord> records = new List<CsvRecord>();
+            records.Add(Row(1, "OldPath", "NewPath"));
+            for (int index = 0; index < plan.Redirects.Count; index++)
+            {
+                ShopifyRedirect redirect = plan.Redirects[index];
+                records.Add(Row(index + 2, redirect.OldPath, redirect.NewPath));
+            }
+
+            return records;
+        }
+
+        private static List<CsvRecord> BuildRejectionRecords(ShopifyStorePlan plan)
+        {
+            List<CsvRecord> records = new List<CsvRecord>();
+            records.Add(Row(1, "Entity", "SourceRow", "SourceId", "Reason", "Detail"));
+            for (int index = 0; index < plan.Rejections.Count; index++)
+            {
+                ShopifyStoreRejection rejection = plan.Rejections[index];
+                records.Add(Row(
+                    index + 2,
+                    rejection.Entity,
+                    rejection.SourceRow.ToString(CultureInfo.InvariantCulture),
+                    rejection.SourceId,
+                    rejection.Reason,
+                    rejection.Detail));
+            }
+
+            return records;
         }
 
         private static ShopifyStoreRunSummary BuildSummary(
@@ -291,20 +451,6 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
-        private static void AddSummaryRow(List<IReadOnlyDictionary<string, object?>> rows, string entity, ShopifyStoreEntitySummary summary)
-        {
-            Dictionary<string, object?> row = new Dictionary<string, object?>(StringComparer.Ordinal);
-            row.Add("entity", entity);
-            row.Add("sourceRows", summary.SourceRows);
-            row.Add("accepted", summary.Accepted);
-            row.Add("rejected", summary.Rejected);
-            row.Add("created", summary.Created);
-            row.Add("updated", summary.Updated);
-            row.Add("unchanged", summary.Unchanged);
-            row.Add("resumed", summary.Resumed);
-            rows.Add(row);
-        }
-
         private static void Classify<T>(OutcomeCounts counts, T? existing, T incoming)
             where T : class
         {
@@ -357,6 +503,20 @@ namespace AnointedAutomation.ETL.Recipes
             return count;
         }
 
+        private static string CsvText(List<CsvRecord> records)
+        {
+            using (StringWriter writer = new StringWriter(CultureInfo.InvariantCulture))
+            {
+                CsvRecordWriter.Write(writer, records);
+                return writer.ToString();
+            }
+        }
+
+        private static string DecimalText(decimal value)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
+
         private static async Task ProcessStageAsync<T>(
             IReadOnlyList<T> items,
             string planHash,
@@ -385,18 +545,15 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
-        private static string CsvText(List<CsvRecord> records)
+        private static CsvRecord Row(int rowNumber, params string[] cells)
         {
-            using (StringWriter writer = new StringWriter(CultureInfo.InvariantCulture))
+            List<string> values = new List<string>(cells.Length);
+            for (int index = 0; index < cells.Length; index++)
             {
-                CsvRecordWriter.Write(writer, records);
-                return writer.ToString();
+                values.Add(cells[index]);
             }
-        }
 
-        private static string DecimalText(decimal value)
-        {
-            return value.ToString(CultureInfo.InvariantCulture);
+            return new CsvRecord(rowNumber, rowNumber, values);
         }
 
         private static string ScoreText(double value)
@@ -433,163 +590,6 @@ namespace AnointedAutomation.ETL.Recipes
                 itemsPath,
                 reconciliationPath,
                 duplicatesPath);
-        }
-
-        private static List<CsvRecord> BuildRejectionRecords(ShopifyStorePlan plan)
-        {
-            List<CsvRecord> records = new List<CsvRecord>();
-            records.Add(Row(1, "Entity", "SourceRow", "SourceId", "Reason", "Detail"));
-            for (int index = 0; index < plan.Rejections.Count; index++)
-            {
-                ShopifyStoreRejection rejection = plan.Rejections[index];
-                records.Add(Row(
-                    index + 2,
-                    rejection.Entity,
-                    rejection.SourceRow.ToString(CultureInfo.InvariantCulture),
-                    rejection.SourceId,
-                    rejection.Reason,
-                    rejection.Detail));
-            }
-
-            return records;
-        }
-
-        private static List<CsvRecord> BuildRedirectRecords(ShopifyStorePlan plan)
-        {
-            List<CsvRecord> records = new List<CsvRecord>();
-            records.Add(Row(1, "OldPath", "NewPath"));
-            for (int index = 0; index < plan.Redirects.Count; index++)
-            {
-                ShopifyRedirect redirect = plan.Redirects[index];
-                records.Add(Row(index + 2, redirect.OldPath, redirect.NewPath));
-            }
-
-            return records;
-        }
-
-        private static List<CsvRecord> BuildOrderRecords(ShopifyStorePlan plan)
-        {
-            List<CsvRecord> records = new List<CsvRecord>();
-            records.Add(Row(1, "SourceOrderId", "OrderNumber", "CustomerId", "Currency", "OrderDateUtc", "Total", "IsImported", "Status"));
-            for (int index = 0; index < plan.Orders.Count; index++)
-            {
-                ShopifyImportedOrder order = plan.Orders[index];
-                records.Add(Row(
-                    index + 2,
-                    order.SourceOrderId,
-                    order.OrderNumber,
-                    order.CustomerId,
-                    order.Currency,
-                    order.OrderDateUtc,
-                    DecimalText(order.Total),
-                    order.IsImported ? "true" : "false",
-                    order.Status));
-            }
-
-            return records;
-        }
-
-        private static List<CsvRecord> BuildOrderItemRecords(ShopifyStorePlan plan)
-        {
-            List<CsvRecord> records = new List<CsvRecord>();
-            records.Add(Row(1, "SourceOrderId", "Sku", "Title", "Quantity", "UnitPrice"));
-            for (int orderIndex = 0; orderIndex < plan.Orders.Count; orderIndex++)
-            {
-                ShopifyImportedOrder order = plan.Orders[orderIndex];
-                for (int itemIndex = 0; itemIndex < order.LineItems.Count; itemIndex++)
-                {
-                    ShopifyImportedOrderLine item = order.LineItems[itemIndex];
-                    string? title = item.Title;
-                    if (title == null)
-                    {
-                        title = string.Empty;
-                    }
-
-                    records.Add(Row(
-                        records.Count + 1,
-                        order.SourceOrderId,
-                        item.Sku,
-                        title,
-                        item.Quantity.ToString(CultureInfo.InvariantCulture),
-                        DecimalText(item.UnitPrice)));
-                }
-            }
-
-            return records;
-        }
-
-        private static List<CsvRecord> BuildReconciliationRecords(ShopifyStorePlan plan)
-        {
-            List<CsvRecord> records = new List<CsvRecord>();
-            records.Add(Row(1, "Outcome", "LeftIds", "RightIds", "Difference"));
-            for (int index = 0; index < plan.Reconciliation.Matched.Count; index++)
-            {
-                MatchedPair pair = plan.Reconciliation.Matched[index];
-                records.Add(Row(records.Count + 1, "matched", pair.LeftId, pair.RightId, DecimalText(pair.Difference)));
-            }
-
-            for (int index = 0; index < plan.Reconciliation.UnmatchedLeft.Count; index++)
-            {
-                records.Add(Row(records.Count + 1, "unmatched-left", plan.Reconciliation.UnmatchedLeft[index], string.Empty, string.Empty));
-            }
-
-            for (int index = 0; index < plan.Reconciliation.UnmatchedRight.Count; index++)
-            {
-                records.Add(Row(records.Count + 1, "unmatched-right", string.Empty, plan.Reconciliation.UnmatchedRight[index], string.Empty));
-            }
-
-            for (int index = 0; index < plan.Reconciliation.Conflicts.Count; index++)
-            {
-                ReconConflict conflict = plan.Reconciliation.Conflicts[index];
-                records.Add(Row(
-                    records.Count + 1,
-                    "conflict",
-                    string.Join(";", conflict.LeftIds),
-                    string.Join(";", conflict.RightIds),
-                    DecimalText(conflict.SmallestAbsoluteDifference)));
-            }
-
-            for (int index = 0; index < plan.Reconciliation.Ambiguous.Count; index++)
-            {
-                AmbiguousSet set = plan.Reconciliation.Ambiguous[index];
-                records.Add(Row(
-                    records.Count + 1,
-                    "ambiguous",
-                    string.Join(";", set.LeftIds),
-                    string.Join(";", set.RightIds),
-                    string.Empty));
-            }
-
-            return records;
-        }
-
-        private static List<CsvRecord> BuildDuplicateRecords(ShopifyStorePlan plan)
-        {
-            List<CsvRecord> records = new List<CsvRecord>();
-            records.Add(Row(1, "Entity", "FirstId", "SecondId", "Score"));
-            for (int index = 0; index < plan.DuplicateCandidates.Count; index++)
-            {
-                ShopifyStoreDuplicateCandidate candidate = plan.DuplicateCandidates[index];
-                records.Add(Row(
-                    index + 2,
-                    candidate.Entity,
-                    candidate.FirstId,
-                    candidate.SecondId,
-                    ScoreText(candidate.Score)));
-            }
-
-            return records;
-        }
-
-        private static CsvRecord Row(int rowNumber, params string[] cells)
-        {
-            List<string> values = new List<string>(cells.Length);
-            for (int index = 0; index < cells.Length; index++)
-            {
-                values.Add(cells[index]);
-            }
-
-            return new CsvRecord(rowNumber, rowNumber, values);
         }
 
         private static async Task WriteTextAtomicAsync(string path, string content, CancellationToken cancellationToken)

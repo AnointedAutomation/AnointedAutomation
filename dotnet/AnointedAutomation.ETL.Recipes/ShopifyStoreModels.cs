@@ -961,6 +961,9 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>Gets the product counts.</summary>
         public ShopifyStoreEntitySummary Products { get; }
 
+        /// <summary>Gets the redirect counts.</summary>
+        public ShopifyStoreEntitySummary Redirects { get; }
+
         /// <summary>Gets the total rejected input rows across every entity.</summary>
         public int RejectedRows
         {
@@ -969,9 +972,6 @@ namespace AnointedAutomation.ETL.Recipes
                 return Products.Rejected + Customers.Rejected + Orders.Rejected + OrderItems.Rejected + Collections.Rejected;
             }
         }
-
-        /// <summary>Gets the redirect counts.</summary>
-        public ShopifyStoreEntitySummary Redirects { get; }
     }
 
     /// <summary>The read-only profile of one input file.</summary>
@@ -1376,11 +1376,11 @@ namespace AnointedAutomation.ETL.Recipes
             CheckpointStore = checkpointStore;
         }
 
-        /// <summary>Gets the artifact directory.</summary>
-        public string ArtifactDirectory { get; }
-
         /// <summary>Gets the exact approved plan hash.</summary>
         public ShopifyStoreApproval Approval { get; }
+
+        /// <summary>Gets the artifact directory.</summary>
+        public string ArtifactDirectory { get; }
 
         /// <summary>Gets the checkpoint store.</summary>
         public IShopifyStoreCheckpointStore CheckpointStore { get; }

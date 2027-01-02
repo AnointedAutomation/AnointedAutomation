@@ -22,8 +22,8 @@ namespace AnointedAutomation.ETL.Recipes
     /// <summary>An in-memory checkpoint store, useful for tests and a single process.</summary>
     public sealed class InMemoryShopifyStoreCheckpointStore : IShopifyStoreCheckpointStore
     {
-        private readonly Dictionary<string, HashSet<string>> keysByPlan = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         private readonly object gate = new object();
+        private readonly Dictionary<string, HashSet<string>> keysByPlan = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
 
         /// <summary>Appends one completed key for the plan hash.</summary>
         public Task AppendCompletedKeyAsync(string planHash, string key, CancellationToken cancellationToken = default)

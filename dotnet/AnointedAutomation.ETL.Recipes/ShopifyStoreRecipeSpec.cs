@@ -17,53 +17,53 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>Gets or sets the maximum number of option names a product may have (1 to 3, the Shopify limit).</summary>
         public int MaxOptionsPerProduct { get; set; }
 
-        /// <summary>Gets or sets the maximum number of variants a product may have (1 to 100, the Shopify limit).</summary>
-        public int MaxVariantsPerProduct { get; set; }
-
         /// <summary>Gets or sets the maximum number of distinct values one option may have (1 to 100).</summary>
         public int MaxValuesPerOption { get; set; }
+
+        /// <summary>Gets or sets the maximum number of variants a product may have (1 to 100, the Shopify limit).</summary>
+        public int MaxVariantsPerProduct { get; set; }
     }
 
     /// <summary>The editable fuzzy duplicate review settings of a Shopify store migration recipe.</summary>
     public sealed class ShopifyStoreMatchingOptions
     {
-        /// <summary>Gets or sets the minimum match score in [0, 1] for a duplicate candidate.</summary>
-        public double Threshold { get; set; }
-
         /// <summary>Gets or sets the ambiguity margin in [0, 1] passed to the matching scorer.</summary>
         public double AmbiguityMargin { get; set; }
 
         /// <summary>Gets or sets the largest blocking bucket scored; bigger buckets are skipped to keep the review bounded.</summary>
         public int MaxBucketSize { get; set; }
+
+        /// <summary>Gets or sets the minimum match score in [0, 1] for a duplicate candidate.</summary>
+        public double Threshold { get; set; }
     }
 
     /// <summary>The explicit source values that mean a customer consented to marketing.</summary>
     public sealed class ShopifyStoreConsentOptions
     {
-        /// <summary>Gets or sets the non-empty source values that mean consent was given.</summary>
-        public List<string> TrueValues { get; set; } = new List<string>();
-
         /// <summary>Gets or sets the non-empty source values that mean consent was not given.</summary>
         public List<string> FalseValues { get; set; } = new List<string>();
+
+        /// <summary>Gets or sets the non-empty source values that mean consent was given.</summary>
+        public List<string> TrueValues { get; set; } = new List<string>();
     }
 
     /// <summary>Editable source column headers for each input file, keyed by logical field name.</summary>
     public sealed class ShopifyStoreColumnMaps
     {
-        /// <summary>Gets or sets the product export column map.</summary>
-        public Dictionary<string, string> Products { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+        /// <summary>Gets or sets the collection export column map.</summary>
+        public Dictionary<string, string> Collections { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>Gets or sets the customer export column map.</summary>
         public Dictionary<string, string> Customers { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        /// <summary>Gets or sets the order export column map.</summary>
-        public Dictionary<string, string> Orders { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
-
         /// <summary>Gets or sets the order line item export column map.</summary>
         public Dictionary<string, string> OrderItems { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        /// <summary>Gets or sets the collection export column map.</summary>
-        public Dictionary<string, string> Collections { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+        /// <summary>Gets or sets the order export column map.</summary>
+        public Dictionary<string, string> Orders { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>Gets or sets the product export column map.</summary>
+        public Dictionary<string, string> Products { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -77,35 +77,29 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>The only recipe version this library supports.</summary>
         public const string SupportedRecipeVersion = "1.0.0";
 
-        /// <summary>Gets or sets the recipe contract version.</summary>
-        public string RecipeVersion { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the recipe display name.</summary>
-        public string Name { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the source platform this recipe's column maps read.</summary>
-        public string SourcePlatform { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the ISO 4217 currency code used for product prices.</summary>
-        public string StoreCurrency { get; set; } = string.Empty;
+        /// <summary>Gets or sets the editable column maps for every input file.</summary>
+        public ShopifyStoreColumnMaps ColumnMaps { get; set; } = new ShopifyStoreColumnMaps();
 
         /// <summary>Gets or sets the target option, variant and option value limits.</summary>
         public ShopifyStoreLimits Limits { get; set; } = new ShopifyStoreLimits();
 
+        /// <summary>Gets or sets the explicit source values that mean marketing consent.</summary>
+        public ShopifyStoreConsentOptions MarketingConsent { get; set; } = new ShopifyStoreConsentOptions();
+
         /// <summary>Gets or sets the fuzzy duplicate review settings.</summary>
         public ShopifyStoreMatchingOptions Matching { get; set; } = new ShopifyStoreMatchingOptions();
+
+        /// <summary>Gets or sets the recipe display name.</summary>
+        public string Name { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the recipe contract version.</summary>
+        public string RecipeVersion { get; set; } = string.Empty;
 
         /// <summary>Gets or sets the inclusive absolute amount tolerance used when reconciling order totals.</summary>
         public decimal ReconciliationTolerance { get; set; }
 
-        /// <summary>Gets or sets the explicit source values that mean marketing consent.</summary>
-        public ShopifyStoreConsentOptions MarketingConsent { get; set; } = new ShopifyStoreConsentOptions();
-
-        /// <summary>Gets or sets the editable column maps for every input file.</summary>
-        public ShopifyStoreColumnMaps ColumnMaps { get; set; } = new ShopifyStoreColumnMaps();
-
-        /// <summary>Gets the required logical product fields.</summary>
-        public static IReadOnlyList<string> RequiredProductFields { get; } = new List<string> { "productId", "title", "oldPath", "sku", "price", "inventoryQuantity" }.AsReadOnly();
+        /// <summary>Gets the required logical collection fields.</summary>
+        public static IReadOnlyList<string> RequiredCollectionFields { get; } = new List<string> { "collectionId", "title", "oldPath" }.AsReadOnly();
 
         /// <summary>Gets the required logical customer fields.</summary>
         public static IReadOnlyList<string> RequiredCustomerFields { get; } = new List<string> { "customerId", "email", "marketingConsent" }.AsReadOnly();
@@ -116,8 +110,56 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>Gets the required logical order item fields.</summary>
         public static IReadOnlyList<string> RequiredOrderItemFields { get; } = new List<string> { "orderId", "sku", "quantity", "unitPrice" }.AsReadOnly();
 
-        /// <summary>Gets the required logical collection fields.</summary>
-        public static IReadOnlyList<string> RequiredCollectionFields { get; } = new List<string> { "collectionId", "title", "oldPath" }.AsReadOnly();
+        /// <summary>Gets the required logical product fields.</summary>
+        public static IReadOnlyList<string> RequiredProductFields { get; } = new List<string> { "productId", "title", "oldPath", "sku", "price", "inventoryQuantity" }.AsReadOnly();
+
+        /// <summary>Gets or sets the source platform this recipe's column maps read.</summary>
+        public string SourcePlatform { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets the ISO 4217 currency code used for product prices.</summary>
+        public string StoreCurrency { get; set; } = string.Empty;
+
+        /// <summary>Computes the SHA-256 recipe hash over canonical JSON with column maps sorted by key.</summary>
+        /// <returns>The uppercase hexadecimal recipe hash.</returns>
+        public string ComputeHash()
+        {
+            Validate();
+            JsonObject root = new JsonObject
+            {
+                ["recipeVersion"] = RecipeVersion,
+                ["name"] = Name,
+                ["sourcePlatform"] = SourcePlatform,
+                ["storeCurrency"] = StoreCurrency,
+                ["limits"] = new JsonObject
+                {
+                    ["maxOptionsPerProduct"] = Limits.MaxOptionsPerProduct,
+                    ["maxVariantsPerProduct"] = Limits.MaxVariantsPerProduct,
+                    ["maxValuesPerOption"] = Limits.MaxValuesPerOption
+                },
+                ["matching"] = new JsonObject
+                {
+                    ["threshold"] = Matching.Threshold,
+                    ["ambiguityMargin"] = Matching.AmbiguityMargin,
+                    ["maxBucketSize"] = Matching.MaxBucketSize
+                },
+                ["reconciliationTolerance"] = ReconciliationTolerance,
+                ["marketingConsent"] = new JsonObject
+                {
+                    ["trueValues"] = ToJsonArray(MarketingConsent.TrueValues),
+                    ["falseValues"] = ToJsonArray(MarketingConsent.FalseValues)
+                },
+                ["columnMaps"] = new JsonObject
+                {
+                    ["products"] = ToCanonicalMap(ColumnMaps.Products),
+                    ["customers"] = ToCanonicalMap(ColumnMaps.Customers),
+                    ["orders"] = ToCanonicalMap(ColumnMaps.Orders),
+                    ["orderItems"] = ToCanonicalMap(ColumnMaps.OrderItems),
+                    ["collections"] = ToCanonicalMap(ColumnMaps.Collections)
+                }
+            };
+            string canonical = root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
+        }
 
         /// <summary>Loads and validates a recipe from a JSON file.</summary>
         /// <param name="path">The recipe file path.</param>
@@ -212,48 +254,6 @@ namespace AnointedAutomation.ETL.Recipes
             ValidateColumnMaps(ColumnMaps);
         }
 
-        /// <summary>Computes the SHA-256 recipe hash over canonical JSON with column maps sorted by key.</summary>
-        /// <returns>The uppercase hexadecimal recipe hash.</returns>
-        public string ComputeHash()
-        {
-            Validate();
-            JsonObject root = new JsonObject
-            {
-                ["recipeVersion"] = RecipeVersion,
-                ["name"] = Name,
-                ["sourcePlatform"] = SourcePlatform,
-                ["storeCurrency"] = StoreCurrency,
-                ["limits"] = new JsonObject
-                {
-                    ["maxOptionsPerProduct"] = Limits.MaxOptionsPerProduct,
-                    ["maxVariantsPerProduct"] = Limits.MaxVariantsPerProduct,
-                    ["maxValuesPerOption"] = Limits.MaxValuesPerOption
-                },
-                ["matching"] = new JsonObject
-                {
-                    ["threshold"] = Matching.Threshold,
-                    ["ambiguityMargin"] = Matching.AmbiguityMargin,
-                    ["maxBucketSize"] = Matching.MaxBucketSize
-                },
-                ["reconciliationTolerance"] = ReconciliationTolerance,
-                ["marketingConsent"] = new JsonObject
-                {
-                    ["trueValues"] = ToJsonArray(MarketingConsent.TrueValues),
-                    ["falseValues"] = ToJsonArray(MarketingConsent.FalseValues)
-                },
-                ["columnMaps"] = new JsonObject
-                {
-                    ["products"] = ToCanonicalMap(ColumnMaps.Products),
-                    ["customers"] = ToCanonicalMap(ColumnMaps.Customers),
-                    ["orders"] = ToCanonicalMap(ColumnMaps.Orders),
-                    ["orderItems"] = ToCanonicalMap(ColumnMaps.OrderItems),
-                    ["collections"] = ToCanonicalMap(ColumnMaps.Collections)
-                }
-            };
-            string canonical = root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
-            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
-        }
-
         /// <summary>Validates one ISO 4217 currency code.</summary>
         /// <param name="currency">The code to validate.</param>
         /// <param name="field">The field name used in the error message.</param>
@@ -275,6 +275,22 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
+        private static HashSet<string> BuildAllowedFields(IReadOnlyList<string> requiredFields, IReadOnlyList<string> optionalFields)
+        {
+            HashSet<string> allowed = new HashSet<string>(StringComparer.Ordinal);
+            for (int index = 0; index < requiredFields.Count; index++)
+            {
+                allowed.Add(requiredFields[index]);
+            }
+
+            for (int index = 0; index < optionalFields.Count; index++)
+            {
+                allowed.Add(optionalFields[index]);
+            }
+
+            return allowed;
+        }
+
         private static JsonSerializerOptions CreateSerializerOptions()
         {
             JsonSerializerOptions options = new JsonSerializerOptions
@@ -286,16 +302,6 @@ namespace AnointedAutomation.ETL.Recipes
             };
             options.Converters.Add(new JsonStringEnumConverter());
             return options;
-        }
-
-        private static JsonArray ToJsonArray(List<string> values)
-        {
-            JsonArray array = new JsonArray();
-            for (int index = 0; index < values.Count; index++)
-            {
-                array.Add(values[index]);
-            }
-            return array;
         }
 
         private static JsonObject ToCanonicalMap(Dictionary<string, string> map)
@@ -311,20 +317,29 @@ namespace AnointedAutomation.ETL.Recipes
             return canonical;
         }
 
-        private static HashSet<string> BuildAllowedFields(IReadOnlyList<string> requiredFields, IReadOnlyList<string> optionalFields)
+        private static JsonArray ToJsonArray(List<string> values)
         {
-            HashSet<string> allowed = new HashSet<string>(StringComparer.Ordinal);
-            for (int index = 0; index < requiredFields.Count; index++)
+            JsonArray array = new JsonArray();
+            for (int index = 0; index < values.Count; index++)
             {
-                allowed.Add(requiredFields[index]);
+                array.Add(values[index]);
+            }
+            return array;
+        }
+
+        private static void ValidateAddressMap(Dictionary<string, string> customers)
+        {
+            bool anyAddress = customers.ContainsKey("address1") || customers.ContainsKey("city") || customers.ContainsKey("country") || customers.ContainsKey("postalCode");
+            if (!anyAddress)
+            {
+                return;
             }
 
-            for (int index = 0; index < optionalFields.Count; index++)
+            bool complete = customers.ContainsKey("address1") && customers.ContainsKey("city") && customers.ContainsKey("country") && customers.ContainsKey("postalCode");
+            if (!complete)
             {
-                allowed.Add(optionalFields[index]);
+                throw new ShopifyStoreRecipeException("A customer address column map needs address1, city, country and postalCode together.");
             }
-
-            return allowed;
         }
 
         private static void ValidateColumnEntries(string entity, Dictionary<string, string> map, HashSet<string> allowed)
@@ -487,21 +502,6 @@ namespace AnointedAutomation.ETL.Recipes
             if (matching.MaxBucketSize < 1)
             {
                 throw new ShopifyStoreRecipeException("The matching max bucket size must be at least 1.");
-            }
-        }
-
-        private static void ValidateAddressMap(Dictionary<string, string> customers)
-        {
-            bool anyAddress = customers.ContainsKey("address1") || customers.ContainsKey("city") || customers.ContainsKey("country") || customers.ContainsKey("postalCode");
-            if (!anyAddress)
-            {
-                return;
-            }
-
-            bool complete = customers.ContainsKey("address1") && customers.ContainsKey("city") && customers.ContainsKey("country") && customers.ContainsKey("postalCode");
-            if (!complete)
-            {
-                throw new ShopifyStoreRecipeException("A customer address column map needs address1, city, country and postalCode together.");
             }
         }
 

@@ -52,8 +52,8 @@ namespace AnointedAutomation.ETL.Recipes
 
         private readonly Dictionary<string, ShopifyCollection> collections = new Dictionary<string, ShopifyCollection>(StringComparer.Ordinal);
         private readonly Dictionary<string, ShopifyCustomer> customers = new Dictionary<string, ShopifyCustomer>(StringComparer.Ordinal);
-        private readonly Dictionary<string, ShopifyImportedOrder> importedOrders = new Dictionary<string, ShopifyImportedOrder>(StringComparer.Ordinal);
         private readonly object gate = new object();
+        private readonly Dictionary<string, ShopifyImportedOrder> importedOrders = new Dictionary<string, ShopifyImportedOrder>(StringComparer.Ordinal);
         private readonly Dictionary<string, ShopifyProduct> products = new Dictionary<string, ShopifyProduct>(StringComparer.Ordinal);
         private readonly Dictionary<string, ShopifyRedirect> redirects = new Dictionary<string, ShopifyRedirect>(StringComparer.Ordinal);
 

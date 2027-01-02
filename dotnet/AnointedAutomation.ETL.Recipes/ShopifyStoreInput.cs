@@ -71,52 +71,6 @@ namespace AnointedAutomation.ETL.Recipes
         private const string OrderRole = "orders";
         private const string ProductRole = "products";
 
-        public static ShopifyStoreLoadedInputs Load(ShopifyStoreRecipeSpec recipe, ShopifyStoreSourceFiles sources)
-        {
-            if (recipe == null)
-            {
-                throw new ArgumentNullException(nameof(recipe));
-            }
-
-            if (sources == null)
-            {
-                throw new ArgumentNullException(nameof(sources));
-            }
-
-            recipe.Validate();
-            Dictionary<string, ShopifyStoreCsv> files = new Dictionary<string, ShopifyStoreCsv>(StringComparer.Ordinal);
-            files.Add(ProductRole, ReadCsv(ProductRole, sources.Products, recipe.ColumnMaps.Products));
-            files.Add(CustomerRole, ReadCsv(CustomerRole, sources.Customers, recipe.ColumnMaps.Customers));
-            files.Add(OrderRole, ReadCsv(OrderRole, sources.Orders, recipe.ColumnMaps.Orders));
-            files.Add(OrderItemRole, ReadCsv(OrderItemRole, sources.OrderItems, recipe.ColumnMaps.OrderItems));
-            files.Add(CollectionRole, ReadCsv(CollectionRole, sources.Collections, recipe.ColumnMaps.Collections));
-            string recipeHash = recipe.ComputeHash();
-            string planHash = ComputePlanHash(recipeHash, files);
-            return new ShopifyStoreLoadedInputs(recipe, recipeHash, planHash, files);
-        }
-
-        public static string ComputePlanHash(ShopifyStoreRecipeSpec recipe, ShopifyStoreSourceFiles sources)
-        {
-            if (recipe == null)
-            {
-                throw new ArgumentNullException(nameof(recipe));
-            }
-
-            if (sources == null)
-            {
-                throw new ArgumentNullException(nameof(sources));
-            }
-
-            recipe.Validate();
-            Dictionary<string, ShopifyStoreCsv> files = new Dictionary<string, ShopifyStoreCsv>(StringComparer.Ordinal);
-            files.Add(ProductRole, HashOnly(ProductRole, sources.Products));
-            files.Add(CustomerRole, HashOnly(CustomerRole, sources.Customers));
-            files.Add(OrderRole, HashOnly(OrderRole, sources.Orders));
-            files.Add(OrderItemRole, HashOnly(OrderItemRole, sources.OrderItems));
-            files.Add(CollectionRole, HashOnly(CollectionRole, sources.Collections));
-            return ComputePlanHash(recipe.ComputeHash(), files);
-        }
-
         public static ShopifyStoreProfile BuildProfile(ShopifyStoreLoadedInputs inputs)
         {
             List<ShopifyStoreFileProfile> profiles = new List<ShopifyStoreFileProfile>();
@@ -170,6 +124,52 @@ namespace AnointedAutomation.ETL.Recipes
                 inputs.RecipeHash,
                 profiles,
                 fingerprints);
+        }
+
+        public static string ComputePlanHash(ShopifyStoreRecipeSpec recipe, ShopifyStoreSourceFiles sources)
+        {
+            if (recipe == null)
+            {
+                throw new ArgumentNullException(nameof(recipe));
+            }
+
+            if (sources == null)
+            {
+                throw new ArgumentNullException(nameof(sources));
+            }
+
+            recipe.Validate();
+            Dictionary<string, ShopifyStoreCsv> files = new Dictionary<string, ShopifyStoreCsv>(StringComparer.Ordinal);
+            files.Add(ProductRole, HashOnly(ProductRole, sources.Products));
+            files.Add(CustomerRole, HashOnly(CustomerRole, sources.Customers));
+            files.Add(OrderRole, HashOnly(OrderRole, sources.Orders));
+            files.Add(OrderItemRole, HashOnly(OrderItemRole, sources.OrderItems));
+            files.Add(CollectionRole, HashOnly(CollectionRole, sources.Collections));
+            return ComputePlanHash(recipe.ComputeHash(), files);
+        }
+
+        public static ShopifyStoreLoadedInputs Load(ShopifyStoreRecipeSpec recipe, ShopifyStoreSourceFiles sources)
+        {
+            if (recipe == null)
+            {
+                throw new ArgumentNullException(nameof(recipe));
+            }
+
+            if (sources == null)
+            {
+                throw new ArgumentNullException(nameof(sources));
+            }
+
+            recipe.Validate();
+            Dictionary<string, ShopifyStoreCsv> files = new Dictionary<string, ShopifyStoreCsv>(StringComparer.Ordinal);
+            files.Add(ProductRole, ReadCsv(ProductRole, sources.Products, recipe.ColumnMaps.Products));
+            files.Add(CustomerRole, ReadCsv(CustomerRole, sources.Customers, recipe.ColumnMaps.Customers));
+            files.Add(OrderRole, ReadCsv(OrderRole, sources.Orders, recipe.ColumnMaps.Orders));
+            files.Add(OrderItemRole, ReadCsv(OrderItemRole, sources.OrderItems, recipe.ColumnMaps.OrderItems));
+            files.Add(CollectionRole, ReadCsv(CollectionRole, sources.Collections, recipe.ColumnMaps.Collections));
+            string recipeHash = recipe.ComputeHash();
+            string planHash = ComputePlanHash(recipeHash, files);
+            return new ShopifyStoreLoadedInputs(recipe, recipeHash, planHash, files);
         }
 
         private static string ComputePlanHash(string recipeHash, IReadOnlyDictionary<string, ShopifyStoreCsv> files)
@@ -526,6 +526,19 @@ namespace AnointedAutomation.ETL.Recipes
             return source;
         }
 
+        private static bool Contains(IReadOnlyList<string> values, string value)
+        {
+            for (int index = 0; index < values.Count; index++)
+            {
+                if (string.Equals(values[index], value, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static string? ExtractText(JsonObject target, string logical)
         {
             JsonNode? node;
@@ -547,19 +560,6 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return null;
-        }
-
-        private static bool Contains(IReadOnlyList<string> values, string value)
-        {
-            for (int index = 0; index < values.Count; index++)
-            {
-                if (string.Equals(values[index], value, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private static string ReasonForFinding(QualityFinding finding)
