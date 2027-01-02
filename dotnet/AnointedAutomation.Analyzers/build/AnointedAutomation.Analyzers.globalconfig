@@ -1,42 +1,43 @@
 # Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 #
 # Shipped by the AnointedAutomation.Analyzers package and added by build/AnointedAutomation.Analyzers.props as a
-# global analyzer config. AA0019 replaces SonarAnalyzer S107 (too many parameters), so S107 is switched off for every
-# consumer. This file also turns off the third-party rules that Microsoft IDE/CA rules replace, and enables those
-# Microsoft rules as errors.
-#
-# global_level: when two global AnalyzerConfig files set the same key, the higher global_level wins, and an equal
-# level makes the compiler ignore both entries and warn (Microsoft Learn, "Configuration files for code analysis
-# rules", https://learn.microsoft.com/dotnet/fundamentals/code-analysis/configuration-files). A file named
-# .globalconfig defaults to 100 and any other global file to 0, so this file sets 1000 to beat a consumer's own global
-# config that sets S107 to warning or error. An .editorconfig entry beats every global config regardless of level, and
-# a command line -warnaserror or -nowarn beats both; a consumer must not set S107 there.
+# global analyzer config.
+
 is_global = true
 global_level = 1000
 
 dotnet_diagnostic.S107.severity = none
 
-# Microsoft rule replaces S1172, RCS1163 (epic https://github.com/AnointedAutomation/AnointedAutomation/issues/1748)
+# AA0020 replaces S3776
+dotnet_diagnostic.S3776.severity = none
+
+# AA0021 replaces S134
+dotnet_diagnostic.S134.severity = none
+
+# AA0022 replaces S138
+dotnet_diagnostic.S138.severity = none
+
+# Microsoft rule replaces S1172, RCS1163
 dotnet_diagnostic.S1172.severity = none
 dotnet_diagnostic.RCS1163.severity = none
 dotnet_code_quality_unused_parameters = all
 dotnet_diagnostic.IDE0060.severity = error
 
-# Microsoft rule replaces S1144, RCS1213 (epic https://github.com/AnointedAutomation/AnointedAutomation/issues/1748)
+# Microsoft rule replaces S1144, RCS1213
 dotnet_diagnostic.S1144.severity = none
 dotnet_diagnostic.RCS1213.severity = none
 dotnet_diagnostic.IDE0051.severity = error
 
-# Microsoft rule replaces S4487 (epic https://github.com/AnointedAutomation/AnointedAutomation/issues/1748)
+# Microsoft rule replaces S4487
 dotnet_diagnostic.S4487.severity = none
 dotnet_diagnostic.IDE0052.severity = error
 
-# Microsoft rule replaces S1854, S1481 (epic https://github.com/AnointedAutomation/AnointedAutomation/issues/1748)
+# Microsoft rule replaces S1854, S1481
 dotnet_diagnostic.S1854.severity = none
 dotnet_diagnostic.S1481.severity = none
 dotnet_diagnostic.IDE0059.severity = error
 
-# Microsoft rule replaces MA0046 (epic https://github.com/AnointedAutomation/AnointedAutomation/issues/1748)
+# Microsoft rule replaces MA0046
 dotnet_diagnostic.MA0046.severity = none
 dotnet_code_quality.CA1003.api_surface = all
 dotnet_diagnostic.CA1003.severity = error

@@ -31,7 +31,7 @@ def diagnostics(lines):
     for row in lines.splitlines():
         path, line, rule, message = row.split('\t', 3)
         metric = {'CA1502': 'Cyclomatic', 'complexity': 'Cyclomatic',
-                  'S3776': 'Cognitive', 'sonar/cognitive-complexity': 'Cognitive',
+                  'S3776': 'Cognitive', 'AA0020': 'Cognitive', 'sonar/cognitive-complexity': 'Cognitive',
                   'Parameters': 'Parameters', 'max-params': 'Parameters', 'Scan': 'Scan'}[rule]
         warn(path, line, metric, f'{rule} - {message}')
 

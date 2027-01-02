@@ -23,6 +23,9 @@ it stays quiet (generated code, test projects).
 | AA0017 | [AA0017.md](AA0017.md) | Keep overloads together within each accessibility group | Info, code fix |
 | AA0018 | [AA0018.md](AA0018.md) | Alphabetize nested types | Info, code fix |
 | AA0019 | [AA0019.md](AA0019.md) | Too many parameters without a smaller overload | Error, no fix |
+| AA0020 | [AA0020.md](AA0020.md) | Cognitive complexity too high | Error, no fix |
+| AA0021 | [AA0021.md](AA0021.md) | Control flow nesting depth too high | Error, no fix |
+| AA0022 | [AA0022.md](AA0022.md) | Method too long | Error, no fix |
 
 AA9000 is not a rule: it is the error the analyzer infrastructure reports when an analyzer option cannot be read.
 
