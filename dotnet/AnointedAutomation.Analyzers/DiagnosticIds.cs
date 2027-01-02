@@ -1,5 +1,4 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-
 using System;
 
 namespace AnointedAutomation.Analyzers
@@ -83,5 +82,20 @@ namespace AnointedAutomation.Analyzers
         /// The id reserved for the seventh rule.
         /// </summary>
         public const string Rule7 = "AA0007";
+
+        /// <summary>
+        /// The id reserved for the twentieth rule.
+        /// </summary>
+        public const string Rule20 = "AA0020";
+
+        /// <summary>
+        /// The id reserved for the twenty-first rule.
+        /// </summary>
+        public const string Rule21 = "AA0021";
+
+        /// <summary>
+        /// The id reserved for the twenty-second rule.
+        /// </summary>
+        public const string Rule22 = "AA0022";
     }
 }
