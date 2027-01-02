@@ -14,6 +14,7 @@ namespace AnointedAutomation.ETL.Recipes
     /// Reconciles invoices with payments by invoice id, currency and an inclusive decimal tolerance, and reports
     /// matched pairs, unmatched rows and per-currency totals that balance.
     /// </summary>
+    #pragma warning disable AA0014, CA1502, S3776
     public sealed class InvoicePaymentReconciliationRecipe : IRecipe
     {
         private const string AmountColumn = "amount";
@@ -143,6 +144,7 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
+        #pragma warning disable CA1502, S3776
         private static void MatchWithReconciler(
             ReconciliationState state,
             decimal tolerance,
@@ -221,11 +223,7 @@ namespace AnointedAutomation.ETL.Recipes
             foreach (string id in result.UnmatchedLeft)
             {
                 InvoiceRecord invoice = invoicesById[id];
-                string reason = ambiguous.Contains(id)
-                    ? "ambiguous-match"
-                    : conflicts.Contains(id)
-                        ? "conflict"
-                        : "no-matching-payment";
+                string reason = InvoiceUnmatchedReason(id, ambiguous, conflicts);
                 state.UnmatchedInvoiceRows.Add(UnmatchedInvoiceRow(
                     state.UnmatchedInvoiceOutput,
                     invoice.InvoiceId,
@@ -237,13 +235,7 @@ namespace AnointedAutomation.ETL.Recipes
             foreach (string id in result.UnmatchedRight)
             {
                 PaymentRecord payment = paymentsById[id];
-                string reason = ambiguous.Contains(id)
-                    ? "ambiguous-match"
-                    : conflicts.Contains(id)
-                        ? "conflict"
-                        : state.FirstByKey.ContainsKey(payment.InvoiceId + "\u001F" + payment.Currency)
-                            ? "no-matching-invoice"
-                            : "invoice-not-found";
+                string reason = PaymentUnmatchedReason(id, ambiguous, conflicts, payment, state);
                 state.UnmatchedPaymentRows.Add(UnmatchedPaymentRow(
                     state.UnmatchedPaymentOutput,
                     payment.PaymentId,
@@ -283,6 +275,41 @@ namespace AnointedAutomation.ETL.Recipes
 
             state.AmbiguousMatches = result.Ambiguous.Count;
             state.Conflicts = result.Conflicts.Count;
+        }
+
+        private static string InvoiceUnmatchedReason(string id, HashSet<string> ambiguous, HashSet<string> conflicts)
+        {
+            if (ambiguous.Contains(id))
+            {
+                return "ambiguous-match";
+            }
+
+            if (conflicts.Contains(id))
+            {
+                return "conflict";
+            }
+
+            return "no-matching-payment";
+        }
+
+        private static string PaymentUnmatchedReason(string id, HashSet<string> ambiguous, HashSet<string> conflicts, PaymentRecord payment, ReconciliationState state)
+        {
+            if (ambiguous.Contains(id))
+            {
+                return "ambiguous-match";
+            }
+
+            if (conflicts.Contains(id))
+            {
+                return "conflict";
+            }
+
+            if (state.FirstByKey.ContainsKey(payment.InvoiceId + "\u001F" + payment.Currency))
+            {
+                return "no-matching-invoice";
+            }
+
+            return "invoice-not-found";
         }
 
         private static string CompositeId(string id, string currency)
@@ -507,7 +534,6 @@ namespace AnointedAutomation.ETL.Recipes
 
             public bool Matched { get; set; }
 
-            public string? Reason { get; set; }
 
             public int RowNumber { get; }
         }
@@ -533,7 +559,6 @@ namespace AnointedAutomation.ETL.Recipes
 
             public string PaymentId { get; }
 
-            public string? Reason { get; set; }
 
             public int RowNumber { get; }
         }

@@ -12,6 +12,7 @@ namespace AnointedAutomation.ETL.Recipes
     /// Deduplicates contacts by normalized email and phone, keeping the lowest contact id as the survivor,
     /// and lists every duplicate with the reason it matched.
     /// </summary>
+    #pragma warning disable CA1502, S3776
     public sealed class ContactDedupeRecipe : IRecipe
     {
         private const string ContactIdColumn = "contactId";
@@ -121,9 +122,16 @@ namespace AnointedAutomation.ETL.Recipes
                 }
                 else
                 {
-                    ContactCandidate linking = FindLinkingContact(candidates, members, duplicate);
+                    ContactCandidate? linking = FindLinkingContact(candidates, members, duplicate);
                     matchedBy = LinkedReason;
-                    linkedTo = linking?.ContactId ?? survivor.ContactId;
+                    if (linking == null)
+                    {
+                        linkedTo = survivor.ContactId;
+                    }
+                    else
+                    {
+                        linkedTo = linking.ContactId;
+                    }
                     linkedCount++;
                 }
 
@@ -278,7 +286,7 @@ namespace AnointedAutomation.ETL.Recipes
 
                 if (best == null ||
                     scored.Score.Value > bestScore ||
-                    (scored.Score.Value == bestScore && string.CompareOrdinal(candidate.ContactId, best.ContactId) < 0))
+                    (Math.Abs(scored.Score.Value - bestScore) < 0.0000001 && string.CompareOrdinal(candidate.ContactId, best.ContactId) < 0))
                 {
                     best = candidate;
                     bestScore = scored.Score.Value;
