@@ -971,7 +971,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return false;
             }
 
-            int leaseId = analysisContext.AllocateResourceId();
+            int leaseId = analysisContext.GetOrCreateOperationResource(invocation);
             state.SetResource(leaseId, new ResourceFacts
             {
                 Flags = OwnerStates.Live,
