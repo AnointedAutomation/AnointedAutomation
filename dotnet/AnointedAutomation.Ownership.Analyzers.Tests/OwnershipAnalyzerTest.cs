@@ -18,13 +18,21 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
             string source,
             bool referenceOwnership = true,
             string? globalSettings = null,
-            DiagnosticResult? expected = null)
+            DiagnosticResult? expected = null,
+            bool strict = false)
             where TAnalyzer : DiagnosticAnalyzer, new()
         {
             CSharpAnalyzerTest<TAnalyzer, DefaultVerifier> test = new CSharpAnalyzerTest<TAnalyzer, DefaultVerifier>
             {
                 TestCode = source
             };
+
+            if (strict)
+            {
+                globalSettings = string.IsNullOrWhiteSpace(globalSettings)
+                    ? "build_property.AnointedOwnershipStrict = true"
+                    : globalSettings + "\nbuild_property.AnointedOwnershipStrict = true";
+            }
 
             if (referenceOwnership)
             {

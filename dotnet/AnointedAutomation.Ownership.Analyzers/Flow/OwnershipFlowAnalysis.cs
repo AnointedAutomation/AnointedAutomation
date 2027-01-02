@@ -32,6 +32,17 @@ namespace AnointedAutomation.Ownership.Analyzers
             AnalyzeGraph(cfg, method, analysisContext);
             return analysisContext.CreateResult();
         }
+        internal static IMethodSymbol? GetMethodSymbol(ControlFlowGraph cfg)
+        {
+            SemanticModel? model = cfg.OriginalOperation.SemanticModel;
+            if (model == null)
+            {
+                return null;
+            }
+
+            ISymbol? symbol = model.GetDeclaredSymbol(cfg.OriginalOperation.Syntax);
+            return symbol as IMethodSymbol;
+        }
         private static void AddBranchEdges(
             ControlFlowGraph cfg,
             BasicBlock source,
@@ -227,7 +238,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             ImmutableDictionary<int, ResourceFacts>.Builder resources = ImmutableDictionary.CreateBuilder<int, ResourceFacts>();
             foreach (IParameterSymbol parameter in method.Parameters)
             {
-                if (!analysisContext.Symbols.IsOwnerType(parameter.Type))
+                if (!OwnershipSymbols.IsOwnerType(parameter.Type))
                 {
                     continue;
                 }
@@ -237,7 +248,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 resources.Add(resourceId, new ResourceFacts
                 {
                     Flags = OwnerStates.Live,
-                    Owned = analysisContext.Symbols.HasTransfersOwnership(parameter),
+                    Owned = OwnershipSymbols.HasTransfersOwnership(parameter),
                     LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
                 });
             }
@@ -323,17 +334,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 }
             }
             return exits;
-        }
-        private static IMethodSymbol? GetMethodSymbol(ControlFlowGraph cfg)
-        {
-            SemanticModel? model = cfg.OriginalOperation.SemanticModel;
-            if (model == null)
-            {
-                return null;
-            }
-
-            ISymbol? symbol = model.GetDeclaredSymbol(cfg.OriginalOperation.Syntax);
-            return symbol as IMethodSymbol;
         }
         private static int GetResourceIdOfExpression(
             IOperation? expression,
@@ -432,7 +432,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             foreach (IArgumentOperation argument in invocation.Arguments)
             {
                 IParameterSymbol? parameter = argument.Parameter;
-                if (parameter != null && analysisContext.Symbols.HasTransfersOwnership(parameter))
+                if (parameter != null && OwnershipSymbols.HasTransfersOwnership(parameter))
                 {
                     int transferred = GetResourceIdOfExpression(argument.Value, state, analysisContext, collectUses);
                     if (transferred >= 0)
@@ -490,7 +490,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             bool collectUses)
         {
             IMethodSymbol method = invocation.TargetMethod;
-            if (analysisContext.Symbols.IsOwnerType(method.ContainingType))
+            if (OwnershipSymbols.IsOwnerType(method.ContainingType))
             {
                 int ownerResult = ProcessOwnerInvocation(invocation, method, state, analysisContext, collectUses);
                 if (ownerResult != int.MinValue)
@@ -499,7 +499,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 }
             }
 
-            if (analysisContext.Symbols.HasReturnsOwnership(method))
+            if (OwnershipSymbols.HasReturnsOwnership(method))
             {
                 ProcessInvocationOperands(invocation, state, analysisContext, collectUses);
                 return CreateResource(invocation, state, analysisContext);

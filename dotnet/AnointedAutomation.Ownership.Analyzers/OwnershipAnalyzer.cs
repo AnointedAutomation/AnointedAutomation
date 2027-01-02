@@ -25,13 +25,20 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// The rule checkers, one per rule.
         /// </summary>
         private static readonly ImmutableArray<IOwnershipRule> Rules =
-            ImmutableArray.Create<IOwnershipRule>(new UseAfterMoveRule());
+            ImmutableArray.Create<IOwnershipRule>(
+                new UseAfterMoveRule(),
+                new BorrowEscapeRule(),
+                new OwnerEscapeRule());
 
         /// <summary>
         /// Gets the descriptors this analyzer reports.
         /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-            ImmutableArray.Create(OwnershipDescriptors.InvalidConfiguration, OwnershipDescriptors.UseAfterMove);
+            ImmutableArray.Create(
+                OwnershipDescriptors.InvalidConfiguration,
+                OwnershipDescriptors.UseAfterMove,
+                OwnershipDescriptors.BorrowEscape,
+                OwnershipDescriptors.OwnerEscape);
 
         /// <summary>
         /// Initializes the analyzer: resolves the ownership symbols once per compilation and registers
@@ -75,6 +82,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             ControlFlowGraph cfg = context.GetControlFlowGraph(context.OperationBlocks[0]);
             OwnershipFlowResult result = OwnershipFlowAnalysis.Run(cfg, symbols, strict);
+            result.Escapes = EscapeAnalysis.Scan(cfg);
 
             foreach (IOwnershipRule rule in Rules)
             {

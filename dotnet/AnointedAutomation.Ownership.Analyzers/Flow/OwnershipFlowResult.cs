@@ -8,12 +8,17 @@ namespace AnointedAutomation.Ownership.Analyzers
     /// <summary>
     /// The result of the ownership flow analysis for a method body.
     /// </summary>
-    public sealed class OwnershipFlowResult
+    public class OwnershipFlowResult
     {
         /// <summary>
         /// The ownership state bindings: local or parameter to resource id.
         /// </summary>
         public ImmutableDictionary<ISymbol, int> Bindings { get; set; } = ImmutableDictionary<ISymbol, int>.Empty.WithComparers(SymbolEqualityComparer.Default);
+
+        /// <summary>
+        /// The escape sites found in the method body.
+        /// </summary>
+        public ImmutableArray<EscapeSite> Escapes { get; set; } = ImmutableArray<EscapeSite>.Empty;
 
         /// <summary>
         /// The resource facts.

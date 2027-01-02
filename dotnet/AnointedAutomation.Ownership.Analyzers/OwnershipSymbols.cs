@@ -1,111 +1,175 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using System.Collections.Immutable;
+using System;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace AnointedAutomation.Ownership.Analyzers
 {
     /// <summary>
-    /// Resolves the ownership types and attributes once per compilation.
+    /// Resolves the metadata names for ownership types once per compilation.
     /// </summary>
     internal sealed class OwnershipSymbols
     {
-        internal const string OwnerTypeMetadataName = "AnointedAutomation.Ownership.Owner`1";
-        internal const string ReadLeaseTypeMetadataName = "AnointedAutomation.Ownership.ReadLease`1";
-        internal const string ReturnsOwnershipAttributeMetadataName = "AnointedAutomation.Ownership.ReturnsOwnershipAttribute";
-        internal const string TransfersOwnershipAttributeMetadataName = "AnointedAutomation.Ownership.TransfersOwnershipAttribute";
-        internal const string WriteLeaseTypeMetadataName = "AnointedAutomation.Ownership.WriteLease`1";
+        /// <summary>
+        /// The namespace of the ownership contracts.
+        /// </summary>
+        internal const string OwnershipNamespace = "AnointedAutomation.Ownership";
 
         /// <summary>
-        /// True when Owner`1 was found in the compilation.
+        /// The metadata name for Owner`1.
         /// </summary>
-        internal bool HasOwnerType => OwnerType != null;
+        internal static readonly string OwnerTypeName = "AnointedAutomation.Ownership.Owner`1";
 
         /// <summary>
-        /// True when ReadLease`1 was found in the compilation.
+        /// The metadata name for ReadLease`1.
         /// </summary>
-        internal bool HasReadLeaseType => ReadLeaseType != null;
+        internal static readonly string ReadLeaseTypeName = "AnointedAutomation.Ownership.ReadLease`1";
 
         /// <summary>
-        /// True when WriteLease`1 was found in the compilation.
+        /// The metadata name for WriteLease`1.
         /// </summary>
-        internal bool HasWriteLeaseType => WriteLeaseType != null;
+        internal static readonly string WriteLeaseTypeName = "AnointedAutomation.Ownership.WriteLease`1";
 
         /// <summary>
-        /// The resolved Owner`1 type, or null when the compilation does not reference it.
+        /// True when Owner`1 type was found in the compilation.
         /// </summary>
-        internal INamedTypeSymbol? OwnerType { get; private set; }
+        internal bool HasOwnerType { get; private set; }
 
         /// <summary>
-        /// The resolved ReadLease`1 type, or null when the compilation does not reference it.
+        /// True when ReadLease`1 type was found in the compilation.
         /// </summary>
-        internal INamedTypeSymbol? ReadLeaseType { get; private set; }
+        internal bool HasReadLeaseType { get; private set; }
 
         /// <summary>
-        /// The resolved ReturnsOwnershipAttribute type, or null when absent.
+        /// True when WriteLease`1 type was found in the compilation.
         /// </summary>
-        internal INamedTypeSymbol? ReturnsOwnershipAttributeType { get; private set; }
+        internal bool HasWriteLeaseType { get; private set; }
 
         /// <summary>
-        /// The resolved TransfersOwnershipAttribute type, or null when absent.
+        /// Returns true when the symbol carries the named ownership attribute.
         /// </summary>
-        internal INamedTypeSymbol? TransfersOwnershipAttributeType { get; private set; }
-
-        /// <summary>
-        /// The resolved WriteLease`1 type, or null when the compilation does not reference it.
-        /// </summary>
-        internal INamedTypeSymbol? WriteLeaseType { get; private set; }
-
-        /// <summary>
-        /// True when <paramref name="method"/> or its return value has ReturnsOwnershipAttribute.
-        /// </summary>
-        internal bool HasReturnsOwnership(IMethodSymbol method)
+        /// <param name="symbol">The symbol to check.</param>
+        /// <param name="attributeName">The attribute type name without the suffix.</param>
+        /// <returns>True when the attribute is present.</returns>
+        internal static bool HasOwnershipAttribute(ISymbol? symbol, string attributeName)
         {
-            if (ReturnsOwnershipAttributeType == null)
+            if (symbol == null)
             {
                 return false;
             }
 
-            return HasAttribute(method.GetAttributes(), ReturnsOwnershipAttributeType)
-                || HasAttribute(method.GetReturnTypeAttributes(), ReturnsOwnershipAttributeType);
+            return symbol.GetAttributes().Any(attribute => IsOwnershipAttribute(attribute, attributeName));
+        }
+
+        /// <summary>
+        /// True when <paramref name="method"/> or its return type has ReturnsOwnershipAttribute.
+        /// </summary>
+        /// <param name="method">The method to check.</param>
+        /// <returns>True when the method returns ownership.</returns>
+        internal static bool HasReturnsOwnership(IMethodSymbol method)
+        {
+            return HasOwnershipAttribute(method, "ReturnsOwnership")
+                || method.GetReturnTypeAttributes().Any(attribute => IsOwnershipAttribute(attribute, "ReturnsOwnership"));
         }
 
         /// <summary>
         /// True when <paramref name="parameter"/> has TransfersOwnershipAttribute.
         /// </summary>
-        internal bool HasTransfersOwnership(IParameterSymbol parameter)
+        /// <param name="parameter">The parameter to check.</param>
+        /// <returns>True when the parameter transfers ownership.</returns>
+        internal static bool HasTransfersOwnership(IParameterSymbol parameter)
         {
-            return TransfersOwnershipAttributeType != null
-                && HasAttribute(parameter.GetAttributes(), TransfersOwnershipAttributeType);
+            return HasOwnershipAttribute(parameter, "TransfersOwnership");
         }
 
         /// <summary>
-        /// True when <paramref name="type"/> is Owner`1.
+        /// Returns true when the type is an unmanaged type or string, so reading it copies the value.
         /// </summary>
-        internal bool IsOwnerType(ITypeSymbol? type)
+        /// <param name="type">The type to check.</param>
+        /// <returns>True when the value is a copy.</returns>
+        internal static bool IsCopyType(ITypeSymbol? type)
         {
-            return type != null
-                && OwnerType != null
-                && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, OwnerType);
+            if (type == null)
+            {
+                return false;
+            }
+
+            return type.SpecialType == SpecialType.System_String || type.IsUnmanagedType;
         }
 
         /// <summary>
-        /// Resolves the ownership types and attributes from the compilation.
+        /// Returns true when the type is ReadLease`1 or WriteLease`1 from the ownership namespace.
+        /// </summary>
+        /// <param name="type">The type to check.</param>
+        /// <returns>True when the type is a lease.</returns>
+        internal static bool IsLeaseType(ITypeSymbol? type)
+        {
+            return IsOwnershipType(type, "ReadLease") || IsOwnershipType(type, "WriteLease");
+        }
+
+        /// <summary>
+        /// Returns true when the attribute data is the named ownership attribute.
+        /// </summary>
+        /// <param name="attribute">The attribute data to check.</param>
+        /// <param name="attributeName">The attribute type name without the suffix.</param>
+        /// <returns>True when the attribute matches.</returns>
+        internal static bool IsOwnershipAttribute(AttributeData attribute, string attributeName)
+        {
+            INamedTypeSymbol? attributeClass = attribute.AttributeClass;
+            if (attributeClass == null)
+            {
+                return false;
+            }
+
+            INamespaceSymbol? containingNamespace = attributeClass.ContainingNamespace;
+            if (containingNamespace == null)
+            {
+                return false;
+            }
+
+            return string.Equals(attributeClass.Name, attributeName + "Attribute", StringComparison.Ordinal)
+                && string.Equals(containingNamespace.ToDisplayString(), OwnershipNamespace, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Returns true when the type is Owner`1 from the ownership namespace.
+        /// </summary>
+        /// <param name="type">The type to check.</param>
+        /// <returns>True when the type is an owner.</returns>
+        internal static bool IsOwnerType(ITypeSymbol? type)
+        {
+            return IsOwnershipType(type, "Owner");
+        }
+
+        /// <summary>
+        /// Resolves the ownership types from the compilation.
         /// </summary>
         /// <param name="compilation">The compilation to search.</param>
         internal void Resolve(Compilation compilation)
         {
-            OwnerType = compilation.GetTypeByMetadataName(OwnerTypeMetadataName);
-            ReadLeaseType = compilation.GetTypeByMetadataName(ReadLeaseTypeMetadataName);
-            ReturnsOwnershipAttributeType = compilation.GetTypeByMetadataName(ReturnsOwnershipAttributeMetadataName);
-            TransfersOwnershipAttributeType = compilation.GetTypeByMetadataName(TransfersOwnershipAttributeMetadataName);
-            WriteLeaseType = compilation.GetTypeByMetadataName(WriteLeaseTypeMetadataName);
+            HasOwnerType = compilation.GetTypeByMetadataName(OwnerTypeName) != null;
+            HasReadLeaseType = compilation.GetTypeByMetadataName(ReadLeaseTypeName) != null;
+            HasWriteLeaseType = compilation.GetTypeByMetadataName(WriteLeaseTypeName) != null;
         }
 
-        private static bool HasAttribute(ImmutableArray<AttributeData> attributes, INamedTypeSymbol attributeType)
+        private static bool IsOwnershipType(ITypeSymbol? type, string name)
         {
-            return attributes.Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, attributeType));
+            if (type is not INamedTypeSymbol named)
+            {
+                return false;
+            }
+
+            INamespaceSymbol? containingNamespace = named.ContainingNamespace;
+            if (containingNamespace == null)
+            {
+                return false;
+            }
+
+            return named.Arity == 1
+                && string.Equals(named.Name, name, StringComparison.Ordinal)
+                && string.Equals(containingNamespace.ToDisplayString(), OwnershipNamespace, StringComparison.Ordinal);
         }
     }
 }

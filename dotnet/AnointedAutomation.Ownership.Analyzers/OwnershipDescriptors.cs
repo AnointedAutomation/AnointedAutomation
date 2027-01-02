@@ -12,6 +12,19 @@ namespace AnointedAutomation.Ownership.Analyzers
         private const string HelpLinkBase = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/";
 
         /// <summary>
+        /// AA1006: a lease-derived value escapes its scope.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor BorrowEscape = new DiagnosticDescriptor(
+            id: OwnershipDiagnosticIds.Rule7,
+            title: "Borrow outlives its scope",
+            messageFormat: "Borrow outlives its scope: the lease-derived value escapes",
+            category: OwnershipDiagnosticIds.Category,
+            defaultSeverity: DiagnosticSeverity.Warning,
+            isEnabledByDefault: true,
+            description: "A lease-derived value cannot outlive the lease scope.",
+            helpLinkUri: HelpLinkBase + "AA1006.md");
+
+        /// <summary>
         /// AA1000: the ownership configuration is invalid.
         /// </summary>
         internal static readonly DiagnosticDescriptor InvalidConfiguration = new DiagnosticDescriptor(
@@ -24,6 +37,19 @@ namespace AnointedAutomation.Ownership.Analyzers
             description: "The ownership configuration is invalid.",
             helpLinkUri: HelpLinkBase + "AA1000.md",
             customTags: WellKnownDiagnosticTags.CompilationEnd);
+
+        /// <summary>
+        /// AA1007: an owner escapes without an explicit ownership transfer.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor OwnerEscape = new DiagnosticDescriptor(
+            id: OwnershipDiagnosticIds.Rule8,
+            title: "Unauthorized ownership escape",
+            messageFormat: "Unauthorized ownership escape: transfer ownership explicitly",
+            category: OwnershipDiagnosticIds.Category,
+            defaultSeverity: DiagnosticSeverity.Warning,
+            isEnabledByDefault: true,
+            description: "An owner cannot escape without an explicit ownership transfer.",
+            helpLinkUri: HelpLinkBase + "AA1007.md");
 
         /// <summary>
         /// AA1001: a resource is used after it was moved.
