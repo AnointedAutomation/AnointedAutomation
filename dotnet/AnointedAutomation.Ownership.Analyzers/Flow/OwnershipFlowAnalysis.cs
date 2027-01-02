@@ -154,8 +154,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             OwnershipAnalysisContext analysisContext = new OwnershipAnalysisContext(symbols, strict, cancellationToken);
             OwnershipState initial = CreateInitialState(method, analysisContext, null);
             AnalyzeGraph(cfg, method, analysisContext, initial);
-            OwnershipFlowResult dbg = analysisContext.CreateResult();
-            throw new InvalidOperationException("DBG method=" + method.Name + " blocks=" + cfg.Blocks.Length + " escapes=" + dbg.Escapes.Length + " uses=" + dbg.Uses.Length);
+            return analysisContext.CreateResult();
         }
 
         private static void AnalyzeAnonymousFunction(
@@ -544,6 +543,9 @@ namespace AnointedAutomation.Ownership.Analyzers
             int existing;
             if (context.TryGetLeaseValueResource(key, out existing))
             {
+                ResourceFacts leaseFacts = OwnershipStateJoiner.CreateFacts(Provenance.Lease, false);
+                leaseFacts.IsCopy = OwnershipSymbols.IsCopyType(memberType);
+                state.SetResource(existing, leaseFacts);
                 return existing;
             }
             int resourceId = context.AllocateResourceId();
@@ -769,13 +771,6 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             int branchResource = -1;
             if (block.BranchValue != null)
-            {
-                if (recordEscapes)
-                {
-                    throw new InvalidOperationException("BLK " + block.Ordinal + " kind=" + block.BranchValue.Kind + " ft=" + (block.FallThroughSuccessor == null ? "null" : block.FallThroughSuccessor.Semantics.ToString()) + " cs=" + (block.ConditionalSuccessor == null ? "null" : block.ConditionalSuccessor.Semantics.ToString()));
-                }
-            }
-            if (false)
             {
                 branchResource = GetOrCreateResource(block.BranchValue, step, context);
             }
