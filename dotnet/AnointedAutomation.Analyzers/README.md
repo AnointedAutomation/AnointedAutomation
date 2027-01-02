@@ -50,7 +50,7 @@ is not ignored: the rule keeps its default and reports **AA9000** (error) as `In
 | Key | Kind | Notes |
 |-----|------|-------|
 | `build_property.IsTestProject` | bool, supplied by MSBuild | Read by `AnalyzerOptionsReader.IsTestProject`; true when the assembly name also ends with `.Tests` or `.Test`. |
-| `dotnet_diagnostic.AA0001.severity` … `AA0019.severity` | severity | The standard .editorconfig severity for each rule. |
+| `dotnet_diagnostic.AA0001.severity` … `AA0034.severity` | severity | The standard .editorconfig severity for each rule. |
 | `aa0019.max_parameters` | int 1-255, default `7` | AA0019: the most parameters a method or constructor may have without a smaller overload. |
 | `aa0005.logger_methods` | list | AA0005: the logger methods that count, as `Namespace.Type.Method`. |
 | `aa0005.max_delegation_depth` | int 0-5, default `2` | AA0005: how many same-compilation helpers are followed. |
