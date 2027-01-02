@@ -11,6 +11,42 @@ namespace AnointedAutomation.ETL.Recipes
 {
     internal sealed class ShopifyStorePlan
     {
+        /// <summary>A parameter-object overload that groups every constructor argument.</summary>
+        public ShopifyStorePlan(
+            (ShopifyStoreLoadedInputs Inputs,
+            IReadOnlyList<ShopifyProduct> Products,
+            IReadOnlyList<ShopifyCollection> Collections,
+            IReadOnlyList<ShopifyCustomer> Customers,
+            IReadOnlyList<ShopifyImportedOrder> Orders,
+            IReadOnlyList<ShopifyRedirect> Redirects,
+            IReadOnlyList<ShopifyStoreRejection> Rejections,
+            IReadOnlyList<ShopifyStoreDuplicateCandidate> DuplicateCandidates,
+            ReconciliationResult Reconciliation,
+            int ProductRows,
+            int CustomerRows,
+            int OrderRows,
+            int OrderItemRows,
+            int CollectionRows,
+            int AcceptedOrderItemRows) parameters)
+            : this(
+                parameters.Inputs,
+                parameters.Products,
+                parameters.Collections,
+                parameters.Customers,
+                parameters.Orders,
+                parameters.Redirects,
+                parameters.Rejections,
+                parameters.DuplicateCandidates,
+                parameters.Reconciliation,
+                parameters.ProductRows,
+                parameters.CustomerRows,
+                parameters.OrderRows,
+                parameters.OrderItemRows,
+                parameters.CollectionRows,
+                parameters.AcceptedOrderItemRows)
+        {
+        }
+
         public ShopifyStorePlan(
             ShopifyStoreLoadedInputs inputs,
             IReadOnlyList<ShopifyProduct> products,
@@ -201,7 +237,7 @@ namespace AnointedAutomation.ETL.Recipes
                 string reason;
                 string detail;
                 ShopifyCollection? collection;
-                if (!TryReadCollection(mapped, usedIds, usedPaths, productPaths, usedHandles, out collection, out reason, out detail))
+                if (!TryReadCollection((mapped, usedIds, usedPaths, productPaths, usedHandles), out collection, out reason, out detail))
                 {
                     AddRejection(rejections, CollectionEntity, record.LogicalRow, collectionId, reason, detail);
                     continue;
@@ -476,13 +512,13 @@ namespace AnointedAutomation.ETL.Recipes
 
                 ProductState? state;
                 bool isNew;
-                if (!TryPrepareProductState(row, states, stateOrder, pathOwners, out state, out isNew, out reason, out detail))
+                if (!TryPrepareProductState((row, states, stateOrder, pathOwners), out state, out isNew, out reason, out detail))
                 {
                     AddRejection(rejections, ProductEntity, record.LogicalRow, sourceId, reason, detail);
                     continue;
                 }
 
-                if (!TryAddProductVariant(recipe, row, state!, isNew, states, stateOrder, usedSkus, pathOwners, out reason, out detail))
+                if (!TryAddProductVariant((recipe, row, state!, isNew, states, stateOrder, usedSkus, pathOwners), out reason, out detail))
                 {
                     AddRejection(rejections, ProductEntity, record.LogicalRow, sourceId, reason, detail);
                 }
@@ -862,6 +898,21 @@ namespace AnointedAutomation.ETL.Recipes
         }
 
         private static bool TryAddProductVariant(
+            (ShopifyStoreRecipeSpec Recipe,
+            ProductRow Row,
+            ProductState State,
+            bool IsNew,
+            Dictionary<string, ProductState> States,
+            List<ProductState> StateOrder,
+            HashSet<string> UsedSkus,
+            Dictionary<string, string> PathOwners) parameters,
+            out string reason,
+            out string detail)
+        {
+            return TryAddProductVariant(parameters.Recipe, parameters.Row, parameters.State, parameters.IsNew, parameters.States, parameters.StateOrder, parameters.UsedSkus, parameters.PathOwners, out reason, out detail);
+        }
+
+        private static bool TryAddProductVariant(
             ShopifyStoreRecipeSpec recipe,
             ProductRow row,
             ProductState state,
@@ -1000,6 +1051,19 @@ namespace AnointedAutomation.ETL.Recipes
         }
 
         private static bool TryPrepareProductState(
+            (ProductRow Row,
+            Dictionary<string, ProductState> States,
+            List<ProductState> StateOrder,
+            Dictionary<string, string> PathOwners) parameters,
+            out ProductState? current,
+            out bool isNew,
+            out string reason,
+            out string detail)
+        {
+            return TryPrepareProductState(parameters.Row, parameters.States, parameters.StateOrder, parameters.PathOwners, out current, out isNew, out reason, out detail);
+        }
+
+        private static bool TryPrepareProductState(
             ProductRow row,
             Dictionary<string, ProductState> states,
             List<ProductState> stateOrder,
@@ -1058,6 +1122,19 @@ namespace AnointedAutomation.ETL.Recipes
             current = state;
             isNew = true;
             return true;
+        }
+
+        private static bool TryReadCollection(
+            (ShopifyStoreMappedRow Mapped,
+            HashSet<string> UsedIds,
+            HashSet<string> UsedPaths,
+            IReadOnlySet<string> ProductPaths,
+            HashSet<string> UsedHandles) parameters,
+            out ShopifyCollection? collection,
+            out string reason,
+            out string detail)
+        {
+            return TryReadCollection(parameters.Mapped, parameters.UsedIds, parameters.UsedPaths, parameters.ProductPaths, parameters.UsedHandles, out collection, out reason, out detail);
         }
 
         private static bool TryReadCollection(
@@ -1334,6 +1411,19 @@ namespace AnointedAutomation.ETL.Recipes
         }
 
         private static bool TryReadProductNumbers(
+            (string PriceText,
+            string? CompareAtText,
+            string InventoryText) parameters,
+            out decimal price,
+            out decimal? compareAtPrice,
+            out int inventoryQuantity,
+            out string reason,
+            out string detail)
+        {
+            return TryReadProductNumbers(parameters.PriceText, parameters.CompareAtText, parameters.InventoryText, out price, out compareAtPrice, out inventoryQuantity, out reason, out detail);
+        }
+
+        private static bool TryReadProductNumbers(
             string priceText,
             string? compareAtText,
             string inventoryText,
@@ -1449,7 +1539,7 @@ namespace AnointedAutomation.ETL.Recipes
             decimal price;
             decimal? compareAtPrice;
             int inventoryQuantity;
-            if (!TryReadProductNumbers(values[4]!, Field(mapped, "compareAtPrice"), values[5]!, out price, out compareAtPrice, out inventoryQuantity, out reason, out detail))
+            if (!TryReadProductNumbers((values[4]!, Field(mapped, "compareAtPrice"), values[5]!), out price, out compareAtPrice, out inventoryQuantity, out reason, out detail))
             {
                 return false;
             }

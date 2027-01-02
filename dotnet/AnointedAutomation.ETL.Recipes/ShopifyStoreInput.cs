@@ -230,12 +230,12 @@ namespace AnointedAutomation.ETL.Recipes
             }
             catch (IOException ex)
             {
-            LogMessage.Error(ex.Message, ex);
+                LogMessage.Error(ex.Message, ex, ("path", path));
                 throw new ShopifyStoreRecipeInputException(FilePrefix + path + FileActionSuffix, ex);
             }
             catch (UnauthorizedAccessException ex)
             {
-            LogMessage.Error(ex.Message, ex);
+                LogMessage.Error(ex.Message, ex, ("path", path));
                 throw new ShopifyStoreRecipeInputException(FilePrefix + path + FileActionSuffix, ex);
             }
         }
@@ -259,12 +259,12 @@ namespace AnointedAutomation.ETL.Recipes
             }
             catch (CsvException ex)
             {
-            LogMessage.Error(ex.Message, ex);
+                LogMessage.Error(ex.Message, ex, ("role", role), ("path", path));
                 throw new ShopifyStoreRecipeInputException("The " + role + FileRoleSegment + path + InvalidCsvSuffix + ex.Message, ex);
             }
             catch (IOException ex)
             {
-            LogMessage.Error(ex.Message, ex);
+                LogMessage.Error(ex.Message, ex, ("role", role), ("path", path));
                 throw new ShopifyStoreRecipeInputException("The " + role + FileRoleSegment + path + FileActionSuffix, ex);
             }
 

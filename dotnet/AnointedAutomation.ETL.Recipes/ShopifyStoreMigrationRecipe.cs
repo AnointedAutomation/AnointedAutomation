@@ -54,11 +54,11 @@ namespace AnointedAutomation.ETL.Recipes
             OutcomeCounts redirects = new OutcomeCounts();
             OutcomeCounts customers = new OutcomeCounts();
             OutcomeCounts orders = new OutcomeCounts();
-            await ProcessStageAsync(plan.Products, planHash, "product", product => product.SourceId, request.Target.UpsertProductAsync, completed, request.CheckpointStore, products, cancellationToken).ConfigureAwait(false);
-            await ProcessStageAsync(plan.Collections, planHash, "collection", collection => collection.SourceId, request.Target.UpsertCollectionAsync, completed, request.CheckpointStore, collections, cancellationToken).ConfigureAwait(false);
-            await ProcessStageAsync(plan.Redirects, planHash, "redirect", redirect => redirect.OldPath, request.Target.UpsertRedirectAsync, completed, request.CheckpointStore, redirects, cancellationToken).ConfigureAwait(false);
-            await ProcessStageAsync(plan.Customers, planHash, "customer", customer => customer.SourceId, request.Target.UpsertCustomerAsync, completed, request.CheckpointStore, customers, cancellationToken).ConfigureAwait(false);
-            await ProcessStageAsync(plan.Orders, planHash, "order", order => order.SourceOrderId, request.Target.ImportOrderHistoryAsync, completed, request.CheckpointStore, orders, cancellationToken).ConfigureAwait(false);
+            await ProcessStageAsync<ShopifyProduct>((plan.Products, planHash, "product", product => product.SourceId, request.Target.UpsertProductAsync, completed, request.CheckpointStore, products, cancellationToken)).ConfigureAwait(false);
+            await ProcessStageAsync<ShopifyCollection>((plan.Collections, planHash, "collection", collection => collection.SourceId, request.Target.UpsertCollectionAsync, completed, request.CheckpointStore, collections, cancellationToken)).ConfigureAwait(false);
+            await ProcessStageAsync<ShopifyRedirect>((plan.Redirects, planHash, "redirect", redirect => redirect.OldPath, request.Target.UpsertRedirectAsync, completed, request.CheckpointStore, redirects, cancellationToken)).ConfigureAwait(false);
+            await ProcessStageAsync<ShopifyCustomer>((plan.Customers, planHash, "customer", customer => customer.SourceId, request.Target.UpsertCustomerAsync, completed, request.CheckpointStore, customers, cancellationToken)).ConfigureAwait(false);
+            await ProcessStageAsync<ShopifyImportedOrder>((plan.Orders, planHash, "order", order => order.SourceOrderId, request.Target.ImportOrderHistoryAsync, completed, request.CheckpointStore, orders, cancellationToken)).ConfigureAwait(false);
 
             ShopifyStoreRunSummary summary = BuildSummary(plan, products, collections, redirects, customers, orders, true);
             string summaryCsv = BuildSummaryCsv(summary);
@@ -515,6 +515,29 @@ namespace AnointedAutomation.ETL.Recipes
         private static string DecimalText(decimal value)
         {
             return value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static Task ProcessStageAsync<T>(
+            (IReadOnlyList<T> Items,
+            string PlanHash,
+            string KeyPrefix,
+            Func<T, string> KeySelector,
+            Func<T, CancellationToken, Task<ShopifyStoreWriteOutcome>> Write,
+            IReadOnlySet<string> Completed,
+            IShopifyStoreCheckpointStore CheckpointStore,
+            OutcomeCounts Counts,
+            CancellationToken CancellationToken) parameters)
+        {
+            return ProcessStageAsync(
+                parameters.Items,
+                parameters.PlanHash,
+                parameters.KeyPrefix,
+                parameters.KeySelector,
+                parameters.Write,
+                parameters.Completed,
+                parameters.CheckpointStore,
+                parameters.Counts,
+                parameters.CancellationToken);
         }
 
         private static async Task ProcessStageAsync<T>(

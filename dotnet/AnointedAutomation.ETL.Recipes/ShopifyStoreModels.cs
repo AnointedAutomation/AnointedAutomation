@@ -312,6 +312,31 @@ namespace AnointedAutomation.ETL.Recipes
     /// <summary>A migrated Shopify product with its options, variants and images.</summary>
     public sealed class ShopifyProduct
     {
+        /// <summary>A parameter-object overload that groups every constructor argument.</summary>
+        /// <param name="parameters">The grouped constructor arguments.</param>
+        public ShopifyProduct(
+            (string SourceId,
+            string Title,
+            string OldPath,
+            string Handle,
+            string? Vendor,
+            string? ProductType,
+            IReadOnlyList<ShopifyProductOption> Options,
+            IReadOnlyList<ShopifyProductVariant> Variants,
+            IReadOnlyList<ShopifyProductImage> Images) parameters)
+            : this(
+                parameters.SourceId,
+                parameters.Title,
+                parameters.OldPath,
+                parameters.Handle,
+                parameters.Vendor,
+                parameters.ProductType,
+                parameters.Options,
+                parameters.Variants,
+                parameters.Images)
+        {
+        }
+
         /// <summary>Creates a product.</summary>
         /// <param name="sourceId">The stable source product id.</param>
         /// <param name="title">The product title.</param>
@@ -1097,6 +1122,31 @@ namespace AnointedAutomation.ETL.Recipes
     /// <summary>The dry-run or apply report of a recipe run.</summary>
     public sealed class ShopifyStoreRunReport
     {
+        /// <summary>A parameter-object overload that groups every constructor argument.</summary>
+        /// <param name="parameters">The grouped constructor arguments.</param>
+        public ShopifyStoreRunReport(
+            (ShopifyStoreRecipeMode Mode,
+            string PlanHash,
+            string RecipeHash,
+            ShopifyStoreRunSummary Summary,
+            IReadOnlyList<ShopifyRedirect> Redirects,
+            IReadOnlyList<ShopifyStoreRejection> Rejections,
+            IReadOnlyList<ShopifyStoreDuplicateCandidate> DuplicateCandidates,
+            ReconciliationResult Reconciliation,
+            string SummaryCsv) parameters)
+            : this(
+                parameters.Mode,
+                parameters.PlanHash,
+                parameters.RecipeHash,
+                parameters.Summary,
+                parameters.Redirects,
+                parameters.Rejections,
+                parameters.DuplicateCandidates,
+                parameters.Reconciliation,
+                parameters.SummaryCsv)
+        {
+        }
+
         /// <summary>Creates a run report.</summary>
         /// <param name="mode">The run mode.</param>
         /// <param name="planHash">The SHA-256 plan hash binding recipe and input content.</param>
