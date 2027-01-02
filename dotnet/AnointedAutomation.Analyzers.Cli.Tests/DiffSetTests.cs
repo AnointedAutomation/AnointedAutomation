@@ -41,7 +41,10 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
 
             IReadOnlyList<string> files = DiffSet.Compute("base", _ => gitOutput);
 
-            Assert.Equal(new string[] { "src/Bar.cs", "src/Foo.cs", "src/Qux.cs" }, files);
+            Assert.Equal(3, files.Count);
+            Assert.Equal("src/Bar.cs", files[0]);
+            Assert.Equal("src/Foo.cs", files[1]);
+            Assert.Equal("src/Qux.cs", files[2]);
         }
 
         /// <summary>

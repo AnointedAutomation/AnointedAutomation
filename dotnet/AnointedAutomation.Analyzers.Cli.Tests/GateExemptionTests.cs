@@ -36,7 +36,10 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         {
             string gitOutput = "src/Data.cs\nsrc/Widget.g.cs\nsrc/Logic.cs";
             IReadOnlyList<string> changed = DiffSet.Compute("base", _ => gitOutput);
-            Assert.Equal(new string[] { "src/Data.cs", "src/Logic.cs", "src/Widget.g.cs" }, changed);
+            Assert.Equal(3, changed.Count);
+            Assert.Equal("src/Data.cs", changed[0]);
+            Assert.Equal("src/Logic.cs", changed[1]);
+            Assert.Equal("src/Widget.g.cs", changed[2]);
 
             Dictionary<string, string> sources = new Dictionary<string, string>
             {
@@ -55,7 +58,8 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 }
             }
 
-            Assert.Equal(new string[] { "src/Logic.cs" }, measured);
+            Assert.Equal(1, measured.Count);
+            Assert.Equal("src/Logic.cs", measured[0]);
         }
     }
 }
