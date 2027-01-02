@@ -179,13 +179,14 @@ namespace AnointedAutomation.Ownership.Analyzers
             ControlFlowGraph? cfg,
             CaptureId captureId,
             int resourceId,
-            ResourceFacts facts)
+            ResourceFacts facts,
+            IOperation? capturedOperation)
         {
             if (cfg == null)
             {
                 return;
             }
-            _flowCaptures[(cfg, captureId)] = new CaptureInfo(resourceId, facts);
+            _flowCaptures[(cfg, captureId)] = new CaptureInfo(resourceId, facts, capturedOperation);
         }
 
         internal void ThrowIfCancellationRequested()
@@ -215,6 +216,25 @@ namespace AnointedAutomation.Ownership.Analyzers
             return true;
         }
 
+        internal bool TryGetFlowCaptureOperation(
+            ControlFlowGraph? cfg,
+            CaptureId captureId,
+            out IOperation? capturedOperation)
+        {
+            capturedOperation = null;
+            if (cfg == null)
+            {
+                return false;
+            }
+            CaptureInfo? capture;
+            if (!_flowCaptures.TryGetValue((cfg, captureId), out capture))
+            {
+                return false;
+            }
+            capturedOperation = capture.CapturedOperation;
+            return true;
+        }
+
         internal bool TryGetLeaseValueResource((IOperation Operation, int Instance) key, out int resourceId)
         {
             return _leaseValueResources.TryGetValue(key, out resourceId);
@@ -233,11 +253,14 @@ namespace AnointedAutomation.Ownership.Analyzers
 
     internal sealed class CaptureInfo
     {
-        internal CaptureInfo(int resourceId, ResourceFacts facts)
+        internal CaptureInfo(int resourceId, ResourceFacts facts, IOperation? capturedOperation)
         {
             ResourceId = resourceId;
             Facts = facts;
+            CapturedOperation = capturedOperation;
         }
+
+        internal IOperation? CapturedOperation { get; }
 
         internal ResourceFacts Facts { get; }
 

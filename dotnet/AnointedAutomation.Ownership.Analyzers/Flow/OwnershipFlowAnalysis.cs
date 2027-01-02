@@ -6,6 +6,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.FlowAnalysis;
 using Microsoft.CodeAnalysis.Operations;
@@ -116,9 +117,13 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return;
             }
             ResourceFacts? facts = step.State.GetResourceFacts(valueResource);
-            bool accepted = IsOwnedFieldTarget(target)
+            bool accepted = IsOwnedFieldTarget(target, context)
                 && facts != null
                 && facts.Provenance == Provenance.Owner;
+            if (!accepted)
+            {
+                throw new InvalidOperationException($"STORE target={target.Kind} {target.Syntax} facts={facts == null ? "null" : facts.Provenance.ToString()} isOwned={IsOwnedFieldTarget(target, context)}");
+            }
             RecordEscape(EscapeSiteKind.FieldStore, value, valueResource, step, context, accepted);
         }
 
@@ -236,7 +241,11 @@ namespace AnointedAutomation.Ownership.Analyzers
                 OwnershipState? seed = null;
                 if (!localFunction.IsStatic)
                 {
-                    seed = FindSeedState(cfg, entries, exits, localFunction);
+                    seed = FindCallSiteSeed(cfg, entries, localFunction, context);
+                    if (seed == null)
+                    {
+                        seed = FindSeedState(cfg, entries, exits, localFunction);
+                    }
                 }
                 ControlFlowGraph? localCfg = cfg.GetLocalFunctionControlFlowGraphInScope(localFunction, context.Token);
                 AnalyzeNestedFunction(localFunction, seed, localCfg, null, localFunction.IsStatic, context);
@@ -472,6 +481,85 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
         }
 
+        private static OwnershipState? FindCallSiteSeed(
+            ControlFlowGraph cfg,
+            OwnershipState?[] entries,
+            IMethodSymbol localFunction,
+            OwnershipAnalysisContext context)
+        {
+            List<OwnershipState> states = FindCallSiteStates(cfg, entries, localFunction, context);
+            if (states.Count == 0)
+            {
+                return null;
+            }
+            OwnershipState joined = states[0];
+            for (int index = 1; index < states.Count; index++)
+            {
+                joined = OwnershipStateJoiner.Join(joined, states[index], context, -1);
+            }
+            return joined;
+        }
+
+        private static OwnershipState FindCallSiteState(
+            BasicBlock block,
+            IOperation containing,
+            OwnershipState entry,
+            OwnershipAnalysisContext context)
+        {
+            StateBuilder builder = new StateBuilder(entry);
+            Step step = new Step(builder, recordEscapes: false, collectUses: false);
+            foreach (IOperation blockOperation in block.Operations)
+            {
+                ProcessOperation(blockOperation, step, context);
+                if (ReferenceEquals(blockOperation, containing))
+                {
+                    break;
+                }
+            }
+            return builder.ToState();
+        }
+
+        private static List<OwnershipState> FindCallSiteStates(
+            ControlFlowGraph cfg,
+            OwnershipState?[] entries,
+            IMethodSymbol localFunction,
+            OwnershipAnalysisContext context)
+        {
+            List<OwnershipState> states = new List<OwnershipState>();
+            foreach (int ordinal in Enumerable.Range(0, cfg.Blocks.Length))
+            {
+                OwnershipState? entry = entries[ordinal];
+                if (entry == null)
+                {
+                    continue;
+                }
+                IOperation? containing = FindContainingCall(cfg.Blocks[ordinal].Operations, localFunction);
+                if (containing == null)
+                {
+                    continue;
+                }
+                states.Add(FindCallSiteState(cfg.Blocks[ordinal], containing, entry, context));
+            }
+            return states;
+        }
+
+        private static IOperation? FindContainingCall(IEnumerable<IOperation> operations, IMethodSymbol localFunction)
+        {
+            foreach (IOperation operation in operations)
+            {
+                if (IsCallToLocalFunction(operation, localFunction))
+                {
+                    return operation;
+                }
+                IOperation? nested = FindContainingCall(operation.ChildOperations, localFunction);
+                if (nested != null)
+                {
+                    return operation;
+                }
+            }
+            return null;
+        }
+
         private static OwnershipState FindFirstState(OwnershipState?[] entries)
         {
             OwnershipState? first = entries.FirstOrDefault(state => state != null);
@@ -608,6 +696,12 @@ namespace AnointedAutomation.Ownership.Analyzers
                 || kind == OperationKind.DeconstructionAssignment;
         }
 
+        private static bool IsCallToLocalFunction(IOperation operation, IMethodSymbol localFunction)
+        {
+            IInvocationOperation? invocation = operation as IInvocationOperation;
+            return invocation != null && SymbolEqualityComparer.Default.Equals(invocation.TargetMethod, localFunction);
+        }
+
         private static bool IsCapturedOuterSymbol(ISymbol symbol, OwnershipAnalysisContext context)
         {
             if (!context.IsNested || context.NestedIsStatic)
@@ -622,6 +716,19 @@ namespace AnointedAutomation.Ownership.Analyzers
             return outer.Contains(symbol);
         }
 
+        private static bool IsCompoundOperationKind(OperationKind kind)
+        {
+            return kind == OperationKind.Tuple
+                || kind == OperationKind.ArrayCreation
+                || kind == OperationKind.Conditional
+                || kind == OperationKind.Coalesce
+                || kind == OperationKind.PropertyReference
+                || kind == OperationKind.FieldReference
+                || kind == OperationKind.ArrayElementReference
+                || kind == OperationKind.Conversion
+                || kind == OperationKind.Parenthesized;
+        }
+
         private static bool IsMetadataMethod(IMethodSymbol? method)
         {
             if (method == null)
@@ -631,8 +738,34 @@ namespace AnointedAutomation.Ownership.Analyzers
             return method.DeclaringSyntaxReferences.IsEmpty;
         }
 
-        private static bool IsOwnedFieldTarget(IOperation target)
+        private static bool IsOuterResource(
+            int resourceId,
+            StateBuilder state,
+            OwnershipAnalysisContext context)
         {
+            HashSet<ISymbol>? outer = context.OuterSymbols;
+            if (outer == null)
+            {
+                return false;
+            }
+            return outer.Any(symbol => state.GetBinding(symbol) == resourceId);
+        }
+
+        private static bool IsOwnedFieldTarget(IOperation target, OwnershipAnalysisContext context)
+        {
+            IFlowCaptureReferenceOperation? captureReference = target as IFlowCaptureReferenceOperation;
+            if (captureReference != null)
+            {
+                if (!context.TryGetFlowCaptureOperation(context.CurrentCfg, captureReference.Id, out IOperation? captured))
+                {
+                    return false;
+                }
+                if (captured != null)
+                {
+                    throw new InvalidOperationException($"CAPTURED {captured.Kind} {captured.Syntax}");
+                }
+                return IsOwnedFieldTarget(captured!, context);
+            }
             IFieldReferenceOperation? fieldReference = target as IFieldReferenceOperation;
             if (fieldReference != null)
             {
@@ -920,7 +1053,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             ResourceFacts? facts = step.State.GetResourceFacts(resource);
             if (facts != null)
             {
-                context.SetFlowCapture(context.CurrentCfg, flowCapture.Id, resource, facts);
+                context.SetFlowCapture(context.CurrentCfg, flowCapture.Id, resource, facts, flowCapture.Value);
             }
             return resource;
         }
@@ -1076,6 +1209,16 @@ namespace AnointedAutomation.Ownership.Analyzers
             if (operation.Kind == OperationKind.Return)
             {
                 ProcessReturnOperation((IReturnOperation)operation, step, context);
+                return;
+            }
+
+            if (operation.Kind == OperationKind.YieldReturn)
+            {
+                foreach (IOperation child in operation.ChildOperations)
+                {
+                    int resource = GetOrCreateResource(child, step, context);
+                    ProcessReturnValue(child, resource, step, context);
+                }
                 return;
             }
 
@@ -1242,11 +1385,11 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 return;
             }
-            if (OwnershipSymbols.IsLeaseType(value.Type))
+            if (OwnershipSymbols.IsLeaseType(value.Type) && value is IInvocationOperation)
             {
                 return;
             }
-            if (context.IsNested && ReferencesOuterSymbol(value, context))
+            if (context.IsNested && ReturnsOuterLeaseOrOwner(value, step, context))
             {
                 return;
             }
@@ -1383,36 +1526,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             context.AddUse(operation, operation.Syntax.GetLocation(), uncertain);
         }
 
-        private static bool ReferencesOuterSymbol(IOperation operation, OwnershipAnalysisContext context)
-        {
-            HashSet<ISymbol>? outer = context.OuterSymbols;
-            if (outer == null)
-            {
-                return false;
-            }
-            Stack<IOperation> pending = new Stack<IOperation>();
-            pending.Push(operation);
-            while (pending.Count > 0)
-            {
-                IOperation current = pending.Pop();
-                ILocalReferenceOperation? local = current as ILocalReferenceOperation;
-                if (local != null && outer.Contains(local.Local))
-                {
-                    return true;
-                }
-                IParameterReferenceOperation? parameter = current as IParameterReferenceOperation;
-                if (parameter != null && outer.Contains(parameter.Parameter))
-                {
-                    return true;
-                }
-                foreach (IOperation child in current.ChildOperations)
-                {
-                    pending.Push(child);
-                }
-            }
-            return false;
-        }
-
         private static IFieldSymbol? ResolveBackingField(IPropertySymbol property)
         {
             if (property.ContainingType == null)
@@ -1434,6 +1547,193 @@ namespace AnointedAutomation.Ownership.Analyzers
                 }
             }
             return null;
+        }
+
+        private static bool ReturnsOuterArrayCreationResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            IArrayCreationOperation arrayCreation = (IArrayCreationOperation)operation;
+            return arrayCreation.Initializer != null
+                && arrayCreation.Initializer.ElementValues.Any(element => ReturnsOuterResource(element, step, context));
+        }
+
+        private static bool ReturnsOuterArrayElementResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            IArrayElementReferenceOperation arrayElement = (IArrayElementReferenceOperation)operation;
+            IOperation? arrayReference = arrayElement.ArrayReference;
+            return arrayReference != null && ReturnsOuterResource(arrayReference, step, context);
+        }
+
+        private static bool ReturnsOuterCoalesceResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            ICoalesceOperation coalesce = (ICoalesceOperation)operation;
+            if (coalesce.Value == null || coalesce.WhenNull == null)
+            {
+                return false;
+            }
+            return ReturnsOuterResource(coalesce.Value, step, context)
+                || ReturnsOuterResource(coalesce.WhenNull, step, context);
+        }
+
+        private static bool ReturnsOuterCompoundResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            switch (operation.Kind)
+            {
+                case OperationKind.Tuple:
+                    return ReturnsOuterTupleResource(operation, step, context);
+                case OperationKind.ArrayCreation:
+                    return ReturnsOuterArrayCreationResource(operation, step, context);
+                case OperationKind.Conditional:
+                    return ReturnsOuterConditionalResource(operation, step, context);
+                case OperationKind.Coalesce:
+                    return ReturnsOuterCoalesceResource(operation, step, context);
+                case OperationKind.PropertyReference:
+                case OperationKind.FieldReference:
+                    return ReturnsOuterMemberResource(operation, step, context);
+                case OperationKind.ArrayElementReference:
+                    return ReturnsOuterArrayElementResource(operation, step, context);
+                case OperationKind.Conversion:
+                case OperationKind.Parenthesized:
+                    return ReturnsOuterUnaryResource(operation, step, context);
+            }
+            return false;
+        }
+
+        private static bool ReturnsOuterConditionalResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            IConditionalOperation conditional = (IConditionalOperation)operation;
+            if (conditional.WhenTrue == null || conditional.WhenFalse == null)
+            {
+                return false;
+            }
+            return ReturnsOuterResource(conditional.WhenTrue, step, context)
+                || ReturnsOuterResource(conditional.WhenFalse, step, context);
+        }
+
+        private static bool ReturnsOuterFlowCaptureResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            int resourceId = GetOrCreateResource(operation, step, context);
+            if (!IsOuterResource(resourceId, step.State, context))
+            {
+                return false;
+            }
+            ResourceFacts? facts = step.State.GetResourceFacts(resourceId);
+            return facts != null
+                && (facts.Provenance == Provenance.Owner || facts.Provenance == Provenance.Lease)
+                && !facts.IsCopy;
+        }
+
+        private static bool ReturnsOuterLeaseOrOwner(
+            IOperation value,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            if (!context.IsNested)
+            {
+                return false;
+            }
+            return ReturnsOuterResource(value, step, context);
+        }
+
+        private static bool ReturnsOuterLocalOrParameterResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            ISymbol symbol = operation is ILocalReferenceOperation local
+                ? local.Local
+                : ((IParameterReferenceOperation)operation).Parameter;
+            if (!IsCapturedOuterSymbol(symbol, context))
+            {
+                return false;
+            }
+            int boundResource = step.State.GetBinding(symbol);
+            ResourceFacts? boundFacts = step.State.GetResourceFacts(boundResource);
+            return boundFacts != null
+                && (boundFacts.Provenance == Provenance.Owner || boundFacts.Provenance == Provenance.Lease)
+                && !boundFacts.IsCopy;
+        }
+
+        private static bool ReturnsOuterMemberResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            IMemberReferenceOperation member = (IMemberReferenceOperation)operation;
+            return member.Instance != null && ReturnsOuterResource(member.Instance, step, context);
+        }
+
+        private static bool ReturnsOuterReferenceResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            switch (operation.Kind)
+            {
+                case OperationKind.FlowCapture:
+                case OperationKind.FlowCaptureReference:
+                    return ReturnsOuterFlowCaptureResource(operation, step, context);
+                case OperationKind.LocalReference:
+                case OperationKind.ParameterReference:
+                    return ReturnsOuterLocalOrParameterResource(operation, step, context);
+                default:
+                    return false;
+            }
+        }
+
+        private static bool ReturnsOuterResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            if (IsCompoundOperationKind(operation.Kind))
+            {
+                return ReturnsOuterCompoundResource(operation, step, context);
+            }
+            return ReturnsOuterReferenceResource(operation, step, context);
+        }
+
+        private static bool ReturnsOuterTupleResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            return ((ITupleOperation)operation).Elements.Any(element => ReturnsOuterResource(element, step, context));
+        }
+
+        private static bool ReturnsOuterUnaryResource(
+            IOperation operation,
+            Step step,
+            OwnershipAnalysisContext context)
+        {
+            IConversionOperation? conversion = operation as IConversionOperation;
+            if (conversion != null)
+            {
+                return ReturnsOuterResource(conversion.Operand, step, context);
+            }
+            IParenthesizedOperation? parenthesized = operation as IParenthesizedOperation;
+            if (parenthesized != null)
+            {
+                return ReturnsOuterResource(parenthesized.Operand, step, context);
+            }
+            return false;
         }
 
         private static EscapeValueKind ToEscapeValueKind(Provenance provenance)

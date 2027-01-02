@@ -72,7 +72,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         ResourceFacts? facts = step.State.GetResourceFacts(valueResource);
         bool transfers = OwnershipSymbols.HasTransfersOwnership(parameter);
         bool ownerValue = facts != null && facts.Provenance == Provenance.Owner;
-        bool accepted = transfers && ownerValue;
+        bool accepted = parameter.RefKind == RefKind.Out || (transfers && ownerValue);
         if (accepted && valueResource >= 0)
         {
             step.State.Transition(valueResource, OwnerStates.Moved);
