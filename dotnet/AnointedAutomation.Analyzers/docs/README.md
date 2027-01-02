@@ -23,6 +23,8 @@ it stays quiet (generated code, test projects).
 | AA0017 | [AA0017.md](AA0017.md) | Keep overloads together within each accessibility group | Info, code fix |
 | AA0018 | [AA0018.md](AA0018.md) | Alphabetize nested types | Info, code fix |
 | AA0019 | [AA0019.md](AA0019.md) | Too many parameters without a smaller overload | Error, no fix |
+| AA0025 | [AA0025.md](AA0025.md) | Duplicate string literal | Error, no fix |
+| AA0026 | [AA0026.md](AA0026.md) | Commented-out code | Error, no fix |
 
 AA9000 is not a rule: it is the error the analyzer infrastructure reports when an analyzer option cannot be read.
 

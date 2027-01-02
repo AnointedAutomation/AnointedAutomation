@@ -33,6 +33,8 @@ dotnet add package AnointedAutomation.Analyzers
 | AA0017 | Keep overloads together within each accessibility group | Info, code fix | [Ordering](#member-ordering) |
 | AA0018 | Alphabetize nested types | Info, code fix | [Ordering](#member-ordering) |
 | AA0019 | Keep a method, constructor, local function or delegate to 7 parameters unless a smaller overload exists | Error, no fix | [AA0019](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0019.md) |
+| AA0025 | Move duplicated string literals to a const | Error, no fix | [AA0025](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0025.md) |
+| AA0026 | Remove commented-out code | Error, no fix | [AA0026](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0026.md) |
 
 The docs index is [docs/README.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/README.md).
 
@@ -47,8 +49,10 @@ is not ignored: the rule keeps its default and reports **AA9000** (error) as `In
 | Key | Kind | Notes |
 |-----|------|-------|
 | `build_property.IsTestProject` | bool, supplied by MSBuild | Read by `AnalyzerOptionsReader.IsTestProject`; true when the assembly name also ends with `.Tests` or `.Test`. |
-| `dotnet_diagnostic.AA0001.severity` … `AA0019.severity` | severity | The standard .editorconfig severity for each rule. |
+| `dotnet_diagnostic.AA0001.severity` … `AA0026.severity` | severity | The standard .editorconfig severity for each rule. |
 | `aa0019.max_parameters` | int 1-255, default `7` | AA0019: the most parameters a method or constructor may have without a smaller overload. |
+| `aa0025.min_occurrences` | int 2-1000, default `3` | AA0025: how many copies of a string literal make it duplicated. |
+| `aa0025.min_length` | int 1-1000, default `5` | AA0025: the shortest literal length that is counted. |
 | `aa0005.logger_methods` | list | AA0005: the logger methods that count, as `Namespace.Type.Method`. |
 | `aa0005.max_delegation_depth` | int 0-5, default `2` | AA0005: how many same-compilation helpers are followed. |
 | `aa0005.logging_helpers` | list | AA0005: helpers in other assemblies that log or rethrow. |
@@ -59,11 +63,14 @@ is not ignored: the rule keeps its default and reports **AA9000** (error) as `In
 
 Each rule's page lists the kinds, the defaults and a sample `.editorconfig`.
 
-## SonarAnalyzer S107
+## SonarAnalyzer S107, S1192 and S125
 
-AA0019 replaces S107 ("too many parameters"). The package ships `build/AnointedAutomation.Analyzers.globalconfig`, added
-as a global analyzer config by `build/AnointedAutomation.Analyzers.props`, which sets `dotnet_diagnostic.S107.severity = none`
-at `global_level = 1000` so it wins over a consumer's own global config (see [AA0019](docs/AA0019.md)).
+AA0019 replaces S107 ("too many parameters"). AA0025 replaces S1192 ("duplicated string literal"). AA0026 replaces
+S125 ("commented-out code"). The package ships `build/AnointedAutomation.Analyzers.globalconfig`, added
+as a global analyzer config by `build/AnointedAutomation.Analyzers.props`, which sets
+`dotnet_diagnostic.S107.severity = none`, `dotnet_diagnostic.S1192.severity = none` and
+`dotnet_diagnostic.S125.severity = none` at `global_level = 1000` so it wins over a consumer's own global config (see
+[AA0019](docs/AA0019.md), [AA0025](docs/AA0025.md) and [AA0026](docs/AA0026.md)).
 
 ## Generated code
 

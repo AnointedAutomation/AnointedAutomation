@@ -4,6 +4,9 @@
 
 - The shipped `build/AnointedAutomation.Analyzers.globalconfig` turns off eight more third-party rules (SonarAnalyzer S1172, S1144, S1481, S1854, S4487; Roslynator RCS1213, RCS1163; Meziantou MA0046) and enables their Microsoft replacements as errors: IDE0060, IDE0051, IDE0052, IDE0059 and CA1003. It also sets `dotnet_code_quality_unused_parameters = all` and `dotnet_code_quality.CA1003.api_surface = all`.
 - `build/AnointedAutomation.Analyzers.props` sets `EnforceCodeStyleInBuild` to true so the IDE rules run during a build.
+- Add AA0025 (Error): a string literal that appears at least `aa0025.min_occurrences` times (default 3) with a length of at least `aa0025.min_length` characters (default 5) within a named type is reported once at its first occurrence. Attributes, `const` initializers, `nameof` arguments, `case` and pattern constants and interpolated strings are skipped. It replaces SonarAnalyzer S1192.
+- Add AA0026 (Error): a block of consecutive single-line comments, or a block comment, that parses as C# code is reported at its first comment. It replaces SonarAnalyzer S125.
+- The package global config also turns SonarAnalyzer S1192 and S125 off.
 
 ## 1.2.1
 

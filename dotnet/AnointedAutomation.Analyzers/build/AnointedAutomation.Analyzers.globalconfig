@@ -4,6 +4,8 @@
 # global analyzer config. AA0019 replaces SonarAnalyzer S107 (too many parameters), so S107 is switched off for every
 # consumer. This file also turns off the third-party rules that Microsoft IDE/CA rules replace, and enables those
 # Microsoft rules as errors.
+# consumer. AA0025 replaces SonarAnalyzer S1192 (duplicated string literal), and AA0026 replaces SonarAnalyzer S125
+# (commented-out code), so those are switched off for every consumer as well.
 #
 # global_level: when two global AnalyzerConfig files set the same key, the higher global_level wins, and an equal
 # level makes the compiler ignore both entries and warn (Microsoft Learn, "Configuration files for code analysis
@@ -40,3 +42,7 @@ dotnet_diagnostic.IDE0059.severity = error
 dotnet_diagnostic.MA0046.severity = none
 dotnet_code_quality.CA1003.api_surface = all
 dotnet_diagnostic.CA1003.severity = error
+# AA0025 replaces S1192
+dotnet_diagnostic.S1192.severity = none
+# AA0026 replaces S125
+dotnet_diagnostic.S125.severity = none
