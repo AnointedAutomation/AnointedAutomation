@@ -58,6 +58,20 @@ namespace AnointedAutomation.Ownership.Analyzers
         internal INamedTypeSymbol? WriteLeaseType { get; private set; }
 
         /// <summary>
+        /// True when <paramref name="type"/> is ReadLease`1 or WriteLease`1.
+        /// </summary>
+        internal bool IsLeaseType(ITypeSymbol? type)
+        {
+            if (type == null)
+            {
+                return false;
+            }
+
+            return (ReadLeaseType != null && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, ReadLeaseType))
+                || (WriteLeaseType != null && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, WriteLeaseType));
+        }
+
+        /// <summary>
         /// True when <paramref name="method"/> or its return value has ReturnsOwnershipAttribute.
         /// </summary>
         internal bool HasReturnsOwnership(IMethodSymbol method)

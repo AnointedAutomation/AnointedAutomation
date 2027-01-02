@@ -11,20 +11,15 @@ namespace AnointedAutomation.Ownership.Analyzers.Rules
     internal sealed class WriteThroughReadLeaseRule : IOwnershipRule
     {
         /// <summary>
-        /// Checks the ownership flow result for write through read lease.
+        /// Checks the ownership flow result for writes through a read lease.
         /// </summary>
         /// <param name="result">The ownership flow result.</param>
         /// <param name="context">The operation block analysis context.</param>
         public void Check(OwnershipFlowResult result, OperationBlockAnalysisContext context)
         {
-            foreach (OwnershipUse use in result.Uses)
+            foreach (ReadLeaseWrite write in result.ReadLeaseWrites)
             {
-                string suffix = use.Uncertain ? " on some path" : string.Empty;
-                Diagnostic diagnostic = Diagnostic.Create(
-                    OwnershipDescriptors.WriteThroughReadLease,
-                    use.Location,
-                    suffix);
-                context.ReportDiagnostic(diagnostic);
+                context.ReportDiagnostic(Diagnostic.Create(OwnershipDescriptors.WriteThroughReadLease, write.Location));
             }
         }
     }

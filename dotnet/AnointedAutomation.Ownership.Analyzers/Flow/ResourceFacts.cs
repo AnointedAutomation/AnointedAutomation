@@ -16,9 +16,9 @@ namespace AnointedAutomation.Ownership.Analyzers
         public OwnerStates Flags { get; set; }
 
         /// <summary>
-        /// The live leases associated with this resource.
+        /// The live leases associated with this resource, keyed by lease symbol.
         /// </summary>
-        public ImmutableHashSet<ISymbol> LiveLeases { get; set; } = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default);
+        public ImmutableDictionary<ISymbol, LeaseKind> LiveLeases { get; set; } = ImmutableDictionary<ISymbol, LeaseKind>.Empty.WithComparers(SymbolEqualityComparer.Default);
 
         /// <summary>
         /// True when this resource is owned by the method; false for a borrowed parameter.

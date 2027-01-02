@@ -11,20 +11,15 @@ namespace AnointedAutomation.Ownership.Analyzers.Rules
     internal sealed class ReleaseDuringLeaseRule : IOwnershipRule
     {
         /// <summary>
-        /// Checks the ownership flow result for release during lease.
+        /// Checks the ownership flow result for a release or move during a lease.
         /// </summary>
         /// <param name="result">The ownership flow result.</param>
         /// <param name="context">The operation block analysis context.</param>
         public void Check(OwnershipFlowResult result, OperationBlockAnalysisContext context)
         {
-            foreach (OwnershipUse use in result.Uses)
+            foreach (OwnershipLeaseViolation violation in result.LeaseViolations)
             {
-                string suffix = use.Uncertain ? " on some path" : string.Empty;
-                Diagnostic diagnostic = Diagnostic.Create(
-                    OwnershipDescriptors.ReleaseDuringLease,
-                    use.Location,
-                    suffix);
-                context.ReportDiagnostic(diagnostic);
+                context.ReportDiagnostic(Diagnostic.Create(OwnershipDescriptors.ReleaseDuringLease, violation.Location));
             }
         }
     }

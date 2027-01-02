@@ -30,6 +30,12 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// </summary>
         public bool Strict { get; set; }
 
+        internal ImmutableArray<OwnershipLeaseConflict> LeaseConflicts { get; set; } = ImmutableArray<OwnershipLeaseConflict>.Empty;
+
+        internal ImmutableArray<OwnershipLeaseViolation> LeaseViolations { get; set; } = ImmutableArray<OwnershipLeaseViolation>.Empty;
+
+        internal ImmutableArray<ReadLeaseWrite> ReadLeaseWrites { get; set; } = ImmutableArray<ReadLeaseWrite>.Empty;
+
         internal ImmutableArray<OwnershipUse> Uses { get; set; } = ImmutableArray<OwnershipUse>.Empty;
     }
 
@@ -47,5 +53,47 @@ namespace AnointedAutomation.Ownership.Analyzers
         internal Location Location { get; }
 
         internal bool Uncertain { get; }
+    }
+
+    /// <summary>
+    /// A lease creation that conflicts with a live lease of another kind.
+    /// </summary>
+    internal sealed class OwnershipLeaseConflict
+    {
+        internal OwnershipLeaseConflict(Location location, string diagnosticId)
+        {
+            Location = location;
+            DiagnosticId = diagnosticId;
+        }
+
+        internal string DiagnosticId { get; }
+
+        internal Location Location { get; }
+    }
+
+    /// <summary>
+    /// An owner release or move that happened while a lease was live.
+    /// </summary>
+    internal sealed class OwnershipLeaseViolation
+    {
+        internal OwnershipLeaseViolation(Location location)
+        {
+            Location = location;
+        }
+
+        internal Location Location { get; }
+    }
+
+    /// <summary>
+    /// A write or mutating call made through a live read lease.
+    /// </summary>
+    internal sealed class ReadLeaseWrite
+    {
+        internal ReadLeaseWrite(Location location)
+        {
+            Location = location;
+        }
+
+        internal Location Location { get; }
     }
 }

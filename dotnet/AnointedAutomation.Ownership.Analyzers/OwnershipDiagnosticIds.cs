@@ -45,7 +45,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         public const string Rule14 = "AA1013";
 
         /// <summary>
-        /// The id reserved for the fifteenth rule: AA1014 abandoned field.
+        /// The id reserved for the fifteenth rule: AA1014 owner released or moved while a lease is live.
         /// </summary>
         public const string Rule15 = "AA1014";
 
@@ -60,12 +60,12 @@ namespace AnointedAutomation.Ownership.Analyzers
         public const string Rule2 = "AA1001";
 
         /// <summary>
-        /// The id reserved for the third rule: AA1002 use after release.
+        /// The id reserved for the third rule: AA1002 two write leases.
         /// </summary>
         public const string Rule3 = "AA1002";
 
         /// <summary>
-        /// The id reserved for the fourth rule: AA1003 double release.
+        /// The id reserved for the fourth rule: AA1003 read and write overlap.
         /// </summary>
         public const string Rule4 = "AA1003";
 
