@@ -40,7 +40,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.DataMapper](https://www.nuget.org/packages/AnointedAutomation.DataMapper/) (publish after Algorithms)
 - [AnointedAutomation.DataMigration](https://www.nuget.org/packages/AnointedAutomation.DataMigration/) (exact/fuzzy entity matching with normalized keys, bounded scoring, reviewable incomplete blocks, survivor policies and reviewer decisions; publish after DataQuality, Matching)
 - [AnointedAutomation.ETL](https://www.nuget.org/packages/AnointedAutomation.ETL/) (publish after DataMapper, DataQuality, Matching, GraphTheory, Logging, RulesEngine)
-- [AnointedAutomation.ETL.Recipes](https://www.nuget.org/packages/AnointedAutomation.ETL.Recipes/) (publish after ETL)
+- [AnointedAutomation.ETL.Recipes](https://www.nuget.org/packages/AnointedAutomation.ETL.Recipes/) (publish after ETL, DataMapper, DataQuality, Matching, Reporting, Reconciliation, Logging)
 - [AnointedAutomation.Mathematics](https://www.nuget.org/packages/AnointedAutomation.Mathematics/)
 - [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory/)
 - [AnointedAutomation.Compliance](https://www.nuget.org/packages/AnointedAutomation.Compliance/)

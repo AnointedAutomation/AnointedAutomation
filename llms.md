@@ -980,10 +980,10 @@ Jesus is King ✝️
 
 - Reusable, versioned business recipe templates for ETL: supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly rollup recipes with read-only preview, exact approval, dry-run, bounded apply, manifest verification, correction/replay and safe incremental runs over synthetic local files.
 - Target frameworks: net10.0
-- NuGet dependencies: (none) - depends on AnointedAutomation.ETL, AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.Matching, AnointedAutomation.GraphTheory, AnointedAutomation.Logging, AnointedAutomation.RulesEngine
+- NuGet dependencies: (none) - depends on AnointedAutomation.ETL, AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.Matching, AnointedAutomation.Reporting, AnointedAutomation.Reconciliation, AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.ETL.Recipes`
-- Key types: `TransformationEngine`, `TransformationRecipe`, `TransformationTable`, `TransformationResult`, `TransformationStep`, `TransformationStepKind`, `TransformationAggregateKind`, `TransformationOptions`, `TransformationTable`, `TransformationPreview`, `TransformationStepCount`, `TransformationException`, `TransformationLimitExceededException`, `LookupJoinKind`, `LookupCardinality`, `FilterIndeterminatePolicy`, `NormalizerKind`, `ConcatenateNullHandling`, `ConditionNodeKind`, `ConditionSpec`, `FieldRename`, `AggregateSpec`, `SortKeySpec`, `PivotColumnSpec`, `LookupIssue`, `FieldLineageEntry`
-- Notes: `TransformationRecipe` is a versioned serializable plan (`SupportedRecipeVersion` `1.0`, `ToJson`, `FromJson`, `ComputeHash`) whose steps select, rename, drop, filter, cast, default, normalize, split, concatenate, union, lookup, distinct, group/aggregate, pivot, unpivot and stable sort; it reuses DataMapper mapping/converters, DataQuality normalizers, RulesEngine typed conditions and in-package decimal aggregate semantics matching Reporting. `TransformationEngine.RunAsync` and `PreviewAsync` enforce `MaxInMemoryRows`, `MaxExpansionRows` and `MaxExpansionPerKey`, spill joins/sort to a cleaned protected local directory, preserve null/missing/empty and decimal/UTC precision, report missing/ambiguous lookups by SHA-256 key hash only in LookupIssues, and return exact `TransformationStepCount` reconciliation and `FieldLineageEntry` lineage; `PreviewAsync` returns leading rows plus full counts. `TransformationPlan.ValidateSchemaCompatibility` checks supplied source and target schema names against the plan and that every mapping resolves to a declared target field.
+- Key types: `RecipeSpec`, `RecipeLibrary`, `RecipeRunner`, `RecipeRunRequest`, `RecipeRun`, `RecipeResult`, `RecipeApproval`, `RecipeGrant`, `RecipeManifest`, `RecipeException`, `RecipeInputException`, `RecipeDataException`, `RecipeApprovalException`, `RecipeManifestException`, `RecipeStateException`, `RecipeMode`, `IRecipe`, `Table`, `OutputFingerprint`, `RecipeDefinition`, `RecipeExecutionContext`, `RecipeExecutionResult`, `RecipeIncrementalState`, `ContactDedupeRecipe`, `InvoicePaymentReconciliationRecipe`, `MonthlySalesInventoryRollupRecipe`, `SupplierPriceCleanupRecipe`
+- Notes: A recipe is a JSON spec with typed inputs, declared parameters, declared outputs and a built-in implementation. `RecipeSpec.Parse` and `RecipeSpec.LoadFromFile` validate it and `ComputeHash` excludes input paths; `RecipeLibrary.Load` loads a directory and `RecipeRunner.PreviewAsync` returns counts, output rows, a plan fingerprint and a manifest without writing. `RecipeRunner.ApplyAsync` requires an exact `RecipeApproval` or bounded `RecipeGrant` tied to the recipe hash, input fingerprints and parameters, writes atomically and verifies outputs against the manifest; a changed input or parameter throws `RecipeApprovalException` until it is previewed and approved again. `DryRunAsync` checks that outputs do not overwrite inputs. `RecipeIncrementalState` persists a watermark so repeated runs skip rows at or before it and stop reuse when the recipe, version, plan or inputs change. `Table.ParseCsv` and `Table.ParseJson` parse local data with quoted fields, BOM handling and explicit mapping errors. The built-in recipes implement supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly sales/inventory rollup over the synthetic fixtures under `fixtures/etl-recipes`.
 
 Install:
 ```bash
@@ -992,9 +992,14 @@ dotnet add package AnointedAutomation.ETL.Recipes
 
 Example:
 ```csharp
-var engine = new TransformationEngine();
-var recipe = new TransformationRecipe(...);
-var result = await engine.ApplyAsync(recipe, input, ct);
+var library = RecipeLibrary.Load("fixtures/etl-recipes/recipes");
+var runner = new RecipeRunner(library);
+var preview = await runner.PreviewAsync(new RecipeRunRequest("contact-dedupe"), CancellationToken.None);
+var applied = await runner.ApplyAsync(
+    new RecipeRunRequest("contact-dedupe", outputDirectory: "out"),
+    new RecipeApproval(preview.Result, "operator"),
+    null,
+    CancellationToken.None);
 ```
 
 Jesus is King ✝️
