@@ -42,7 +42,11 @@ namespace AnointedAutomation.Logging
         #if NET9_0_OR_GREATER
         private readonly Lock _resetSync = new();
 #else
+#if NET9_0_OR_GREATER
+        private readonly System.Threading.Lock _resetSync = new();
+#else
         private readonly object _resetSync = new object();
+#endif
 #endif
 
         private readonly ConcurrentDictionary<string, State> _states = new ConcurrentDictionary<string, State>(StringComparer.Ordinal);

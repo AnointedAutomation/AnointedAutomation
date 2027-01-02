@@ -20,7 +20,11 @@ namespace AnointedAutomation.Logging
         #if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
 #else
+#if NET9_0_OR_GREATER
+        private readonly System.Threading.Lock _sync = new();
+#else
         private readonly object _sync = new object();
+#endif
 #endif
         private bool _buffering;
         private long _dropped;
