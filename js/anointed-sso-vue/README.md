@@ -8,6 +8,10 @@ A "Sign in with Anointed Automation" button and composable for Vue 3. It only se
 server's** start route. There are no secrets, no tokens and no OIDC logic in the browser. Works in Vite, Nuxt 3/4
 and any other Vue 3.3+ setup. No framework imports, no build step (render-function component).
 
+## Deprecation notice
+
+Support for Node.js 18 and Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 ## 5-minute quick start
 
 **1. Install** (peer dependency: `vue >= 3.3`)

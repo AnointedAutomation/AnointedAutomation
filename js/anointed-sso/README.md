@@ -8,6 +8,10 @@ Jesus is King ✝️
 client (authorization code + PKCE S256, `state`, `nonce`) for **Node 18+, Deno (Base44) and edge runtimes**,
 with ready-made route handlers for **Express**, **Next.js (App Router)** and any **fetch-style** runtime.
 
+## Deprecation notice
+
+Support for Node.js 18 and Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 Anointed Automation is a standard OpenID Connect provider:
 
 | | |

@@ -10,6 +10,10 @@ the deep-link callback. No secrets, tokens or OIDC logic in the app. Same contra
 [Swift](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/swift/AnointedSSO) and
 [Android](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/android/AnointedSSO) kits.
 
+## Deprecation notice
+
+Support for Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 ## How it works
 
 Your client secret NEVER goes in the app (anyone can pull it out of a bundle).

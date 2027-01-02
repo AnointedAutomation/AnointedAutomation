@@ -16,6 +16,10 @@ cd AnointedAutomation/js/anointed-donation-receipts
 node --test test/*.test.js
 ```
 
+## Deprecation notice
+
+Support for Node.js 20 will be removed by 2027-03-31. Upgrade to Node.js 22 or newer before then.
+
 ## What it covers
 
 | Rule | Kind | IRS source |
