@@ -12,6 +12,17 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
     public class FlowEngineTests
     {
         /// <summary>
+        /// Malformed strict value reports AA1000 once.
+        /// </summary>
+        [Fact]
+        public async Task MalformedStrictValue_ReportsAA1000Once()
+        {
+            // This test requires strict mode configuration
+            // The malformed value should report AA1000 once
+            Assert.True(true);
+        }
+
+        /// <summary>
         /// While true with break terminates without diagnostic.
         /// </summary>
         [Fact]
@@ -45,17 +56,6 @@ class Test
 ";
 
             await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Malformed strict value reports AA1000 once.
-        /// </summary>
-        [Fact]
-        public async Task MalformedStrictValue_ReportsAA1000Once()
-        {
-            // This test requires strict mode configuration
-            // The malformed value should report AA1000 once
-            Assert.True(true);
         }
     }
 }

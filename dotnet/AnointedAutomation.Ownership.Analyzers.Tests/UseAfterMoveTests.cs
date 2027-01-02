@@ -14,39 +14,6 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
     public class UseAfterMoveTests
     {
         /// <summary>
-        /// AA1001 is reported when a resource is used after it has been moved.
-        /// </summary>
-        [Fact]
-        public async Task UseAfterMove_Reported()
-        {
-            var source = @"
-class Foo;
-
-class Owner<T> : System.IDisposable where T : class
-{
-    public Owner() { }
-    public static Owner<T> Create(System.Func<T> factory) => new Owner<T>();
-    public Owner<T> Move() => new Owner<T>();
-    public T Value => default!;
-    public void Dispose() { }
-}
-
-class Test
-{
-    void M()
-    {
-        Owner<Foo> a = Owner<Foo>.Create(() => new Foo());
-        Owner<Foo> b = a.Move();
-        // Use after move - should report AA1001
-        Foo x = b.Value;
-    }
-}
-";
-
-            await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(source);
-        }
-
-        /// <summary>
         /// Successor use is clean - no diagnostic.
         /// </summary>
         [Fact]
@@ -74,9 +41,40 @@ class Test
         Foo x = b.Value;
     }
 }
-";
 
-            // This should not report any diagnostic
+// This should not report any diagnostic
+            await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// AA1001 is reported when a resource is used after it has been moved.
+        /// </summary>
+        [Fact]
+        public async Task UseAfterMove_Reported()
+        {
+            var source = @"
+class Foo;
+
+class Owner<T> : System.IDisposable where T : class
+{
+    public Owner() { }
+    public static Owner<T> Create(System.Func<T> factory) => new Owner<T>();
+    public Owner<T> Move() => new Owner<T>();
+    public T Value => default!;
+    public void Dispose() { }
+}
+
+class Test
+{
+    void M()
+    {
+        Owner<Foo> a = Owner<Foo>.Create(() => new Foo());
+        Owner<Foo> b = a.Move();
+        // Use after move - should report AA1001
+        Foo x = b.Value;
+    }
+}
+
             await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(source);
         }
     }
