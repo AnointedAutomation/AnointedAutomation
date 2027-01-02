@@ -6,6 +6,7 @@ using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 
+using System.Linq;
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
@@ -302,12 +303,9 @@ namespace AnointedAutomation.Compliance
                 throw new InvalidOperationException("The audit result is missing a list.");
             }
 
-            foreach (AuditControlSummary control in Controls)
+            if (Controls.Any(control => control == null || string.IsNullOrWhiteSpace(control.ControlId) || !Enum.IsDefined(typeof(ControlStatus), control.status) || control.status == ControlStatus.Unknown))
             {
-                if (control == null || string.IsNullOrWhiteSpace(control.ControlId) || !Enum.IsDefined(typeof(ControlStatus), control.status) || control.status == ControlStatus.Unknown)
-                {
-                    throw new InvalidOperationException("The audit result holds a control with no id or status.");
-                }
+                throw new InvalidOperationException("The audit result holds a control with no id or status.");
             }
         }
 

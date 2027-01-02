@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading;
 using AnointedAutomation.Logging;
 
+using System.Linq;
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
@@ -157,12 +158,11 @@ namespace AnointedAutomation.Compliance
         internal static void Project(AuditResult result, ComplianceRun run, AuditRequest request)
         {
             result.Scope = run.Scope;
-            foreach (ControlStatus status in Enum.GetValues<ControlStatus>())
+                        foreach (ControlStatus status in Enum.GetValues<ControlStatus>().Where(status => status != ControlStatus.Unknown))
             {
-                if (status != ControlStatus.Unknown)
-                {
+
                     result.Counts[status.ToString()] = run.CountWithStatus(status);
-                }
+                
             }
 
             foreach (ControlResult control in run.Controls)

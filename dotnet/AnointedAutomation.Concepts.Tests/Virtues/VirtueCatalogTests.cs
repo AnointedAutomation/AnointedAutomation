@@ -167,7 +167,8 @@ namespace AnointedAutomation.Concepts.Tests.Virtues
         {
             foreach (MoralConcept concept in Creed.MoralConcepts())
             {
-                if (string.Equals(Creed.KindOf(concept), "virtue", StringComparison.Ordinal))
+                bool isVirtue = string.Equals(Creed.KindOf(concept), "virtue", StringComparison.Ordinal);
+                if (isVirtue)
                 {
                     Assert.Contains(VirtueCatalog.All, entry => string.Equals(entry.Name, concept.Name, StringComparison.Ordinal));
                 }

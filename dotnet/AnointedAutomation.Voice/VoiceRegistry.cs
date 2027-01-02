@@ -220,13 +220,12 @@ namespace AnointedAutomation.Voice
                 EvictIfEmpty(room, hostStateCutoff);
             }
             long cutoff = nowUnixSeconds - VoiceTokenFormat.MaxLifetimeSeconds - VoiceTokenFormat.ClockSkewSeconds;
-            foreach (KeyValuePair<string, long> pair in _invalidatedAt)
+                        foreach (KeyValuePair<string, long> pair in _invalidatedAt.Where(pair => pair.Value < cutoff))
             {
-                if (pair.Value < cutoff)
-                {
+
                     long ignored;
                     _invalidatedAt.TryRemove(pair.Key, out ignored);
-                }
+                
             }
             return dropped;
         }

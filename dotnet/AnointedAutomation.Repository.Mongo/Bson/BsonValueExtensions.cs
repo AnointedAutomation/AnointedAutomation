@@ -364,7 +364,8 @@ namespace AnointedAutomation.Repository.Mongo.Bson
 
             foreach (string k in keys)
             {
-                if (doc.TryGetValue(k, out BsonValue v) && v != null && !v.IsBsonNull)
+                bool found = doc.TryGetValue(k, out BsonValue v) && v != null && !v.IsBsonNull;
+                if (found)
                 {
                     return v;
                 }

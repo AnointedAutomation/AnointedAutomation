@@ -372,12 +372,11 @@ namespace AnointedAutomation.APIMiddleware
                 }
             }
             TimeSpan memory = OffenseMemory();
-            foreach (KeyValuePair<string, Offense> pair in _offenses)
+                        foreach (KeyValuePair<string, Offense> pair in _offenses.Where(pair => now - pair.Value.LastBanAt > memory))
             {
-                if (now - pair.Value.LastBanAt > memory)
-                {
+
                     _offenses.TryRemove(pair);
-                }
+                
             }
             IPBlacklist.RemoveExpired(TimeProvider);
         }

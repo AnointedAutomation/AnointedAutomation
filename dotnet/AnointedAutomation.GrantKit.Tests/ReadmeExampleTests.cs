@@ -48,7 +48,8 @@ namespace AnointedAutomation.GrantKit.Tests
             string? grantKitLine = null;
             foreach (string line in text.Split('\n'))
             {
-                if (line.StartsWith("- [" + PackageId + "](", StringComparison.Ordinal))
+                bool isGrantKit = line.StartsWith("- [" + PackageId + "](", StringComparison.Ordinal);
+                if (isGrantKit)
                 {
                     grantKitLine = line;
                     break;

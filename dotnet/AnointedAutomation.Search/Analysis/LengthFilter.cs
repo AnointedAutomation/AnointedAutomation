@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Search.Analysis
 {
@@ -42,12 +43,9 @@ namespace AnointedAutomation.Search.Analysis
                 throw new ArgumentNullException(nameof(tokens));
             }
             List<Token> output = new List<Token>(tokens.Count);
-            foreach (Token token in tokens)
+            foreach (Token token in tokens.Where(token => token.Term.Length >= _min && token.Term.Length <= _max))
             {
-                if (token.Term.Length >= _min && token.Term.Length <= _max)
-                {
-                    output.Add(token);
-                }
+                output.Add(token);
             }
             return output;
         }

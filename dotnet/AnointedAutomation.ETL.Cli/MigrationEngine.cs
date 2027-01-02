@@ -13,6 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 
+using System.Linq;
 namespace AnointedAutomation.ETL.Cli
 {
     /// <summary>The outcome of applying one source record to the target.</summary>
@@ -772,12 +773,11 @@ namespace AnointedAutomation.ETL.Cli
 
         private void PruneCompletedTasks()
         {
-            foreach (KeyValuePair<string, Task> pair in this.backgroundTasks)
+                        foreach (KeyValuePair<string, Task> pair in this.backgroundTasks.Where(pair => pair.Value.IsCompleted))
             {
-                if (pair.Value.IsCompleted)
-                {
+
                     this.backgroundTasks.TryRemove(pair.Key, out _);
-                }
+                
             }
         }
 

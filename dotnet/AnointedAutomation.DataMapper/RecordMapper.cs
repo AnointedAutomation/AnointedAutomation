@@ -95,12 +95,9 @@ namespace AnointedAutomation.DataMapper
 
         private static void AddMissingRequiredErrors(List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
-            foreach (DataMap.ParsedMapping mapping in cursors.Select(cursor => cursor.Mapping))
+            foreach (DataMap.ParsedMapping mapping in cursors.Select(cursor => cursor.Mapping).Where(mapping => mapping.IsRequired))
             {
-                if (mapping.IsRequired)
-                {
-                    errors.Add(MissingRequiredError(rowIndex, mapping, elementIndex));
-                }
+                errors.Add(MissingRequiredError(rowIndex, mapping, elementIndex));
             }
         }
 

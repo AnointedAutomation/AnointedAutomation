@@ -23,6 +23,11 @@ it stays quiet (generated code, test projects).
 | AA0017 | [AA0017.md](AA0017.md) | Keep overloads together within each accessibility group | Info, code fix |
 | AA0018 | [AA0018.md](AA0018.md) | Alphabetize nested types | Info, code fix |
 | AA0019 | [AA0019.md](AA0019.md) | Too many parameters without a smaller overload | Error, no fix |
+| AA0027 | [AA0027.md](AA0027.md) | Empty block | Error, no fix |
+| AA0028 | [AA0028.md](AA0028.md) | Merge nested if statements | Error, no fix |
+| AA0029 | [AA0029.md](AA0029.md) | Reflection bypasses accessibility | Error, no fix |
+| AA0030 | [AA0030.md](AA0030.md) | Unconstrained generic compared to null | Error, no fix |
+| AA0031 | [AA0031.md](AA0031.md) | Filter with Where instead of an if inside the loop | Error, no fix |
 
 AA9000 is not a rule: it is the error the analyzer infrastructure reports when an analyzer option cannot be read.
 

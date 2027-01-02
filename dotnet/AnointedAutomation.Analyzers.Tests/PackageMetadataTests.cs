@@ -46,7 +46,9 @@ namespace AnointedAutomation.Analyzers.Tests
 
             Assert.NotEmpty(ids);
             Assert.All(ids, id => Assert.Matches(RuleIdPattern, id));
-            List<string> expected = Enumerable.Range(1, ids.Count + 3).Where(n => n < 8 || n > 10).Select(n => "AA" + n.ToString("D4")).ToList();
+            int last = int.Parse(ids[ids.Count - 1].Substring(2), System.Globalization.CultureInfo.InvariantCulture);
+            HashSet<int> reserved = new HashSet<int> { 8, 9, 10, 20, 21, 22, 23, 24, 25, 26 };
+            List<string> expected = Enumerable.Range(1, last).Where(n => !reserved.Contains(n)).Select(n => "AA" + n.ToString("D4")).ToList();
             Assert.Equal(expected, ids);
         }
 

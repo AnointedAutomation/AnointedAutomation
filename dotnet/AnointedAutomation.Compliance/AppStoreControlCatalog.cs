@@ -83,15 +83,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The definition, or null when that store has no control with that id.</returns>
         public static AppStoreControlDefinition? Find(string controlId, AppStoreProfile profile)
         {
-            foreach (AppStoreControlDefinition definition in All)
-            {
-                if (string.Equals(definition.Id, controlId, StringComparison.Ordinal) && definition.profile == profile)
-                {
-                    return definition;
-                }
-            }
-
-            return null;
+            return All.FirstOrDefault(definition => string.Equals(definition.Id, controlId, StringComparison.Ordinal) && definition.profile == profile);
         }
 
         /// <summary>
@@ -101,16 +93,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The controls of that store.</returns>
         public static IReadOnlyList<AppStoreControlDefinition> For(AppStoreProfile profile)
         {
-            List<AppStoreControlDefinition> controls = new List<AppStoreControlDefinition>();
-            foreach (AppStoreControlDefinition definition in All)
-            {
-                if (definition.profile == profile)
-                {
-                    controls.Add(definition);
-                }
-            }
-
-            return controls;
+            return All.Where(definition => definition.profile == profile).ToList();
         }
 
         /// <summary>

@@ -77,7 +77,8 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 foreach (JsonElement e in edges.EnumerateArray())
                 {
-                    if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty("node", out JsonElement node))
+                    JsonValueKind kind = e.ValueKind;
+                    if (kind == JsonValueKind.Object && e.TryGetProperty("node", out JsonElement node))
                     {
                         items.Add(node);
                     }

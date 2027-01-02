@@ -53,7 +53,8 @@ namespace AnointedAutomation.Cryptography.Tests
                 {
                     foreach (LogMessage candidate in captured)
                     {
-                        if (candidate.Message != null && candidate.Message.Contains(OpenFailedText, StringComparison.Ordinal))
+                        bool matches = candidate.Message != null && candidate.Message.Contains(OpenFailedText, StringComparison.Ordinal);
+                        if (matches)
                         {
                             logged = candidate;
                         }

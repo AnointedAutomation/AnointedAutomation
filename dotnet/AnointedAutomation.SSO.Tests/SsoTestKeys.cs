@@ -5,6 +5,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -55,15 +56,7 @@ namespace AnointedAutomation.SSO.Tests
         /// <returns>The count.</returns>
         public int Count(string suffix)
         {
-            int count = 0;
-            foreach (HttpRequestMessage request in Requests)
-            {
-                if (request.RequestUri != null && request.RequestUri.AbsolutePath.EndsWith(suffix, StringComparison.Ordinal))
-                {
-                    count++;
-                }
-            }
-            return count;
+            return Enumerable.Count(Requests, request => request.RequestUri != null && request.RequestUri.AbsolutePath.EndsWith(suffix, StringComparison.Ordinal));
         }
 
         /// <summary>A JSON response.</summary>

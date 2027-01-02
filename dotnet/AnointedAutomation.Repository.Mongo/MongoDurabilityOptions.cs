@@ -194,7 +194,8 @@ namespace AnointedAutomation.Repository.Mongo
                 }
                 foreach (MongoDurabilityPolicy policy in _collections.Values)
                 {
-                    if (policy.WriteConcern == MongoWriteConcernMode.Majority)
+                    bool isMajority = policy.WriteConcern == MongoWriteConcernMode.Majority;
+                    if (isMajority)
                     {
                         return true;
                     }

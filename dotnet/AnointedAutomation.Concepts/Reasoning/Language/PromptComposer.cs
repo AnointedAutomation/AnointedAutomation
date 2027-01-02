@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using AnointedAutomation.Concepts.ScriptureGrounding;
 
+using System.Linq;
 namespace AnointedAutomation.Concepts.Reasoning.Language
 {
     /// <summary>
@@ -152,12 +153,11 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         private static string RelationNames()
         {
             List<string> names = new List<string>();
-            foreach (RelationKind kind in Enum.GetValues<RelationKind>())
+                        foreach (RelationKind kind in Enum.GetValues<RelationKind>().Where(kind => kind != RelationKind.None))
             {
-                if (kind != RelationKind.None)
-                {
+
                     names.Add(kind.ToString());
-                }
+                
             }
 
             return string.Join(", ", names);

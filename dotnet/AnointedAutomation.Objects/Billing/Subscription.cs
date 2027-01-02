@@ -8,6 +8,8 @@ using System.Collections.Generic;
 using System.Runtime.Serialization;
 using AnointedAutomation.Enums;
 
+using System.Linq;
+
 namespace AnointedAutomation.Objects.Billing
 {
     /// <summary>
@@ -387,14 +389,7 @@ namespace AnointedAutomation.Objects.Billing
                 return false;
             }
 
-            foreach (SubscriptionUsage usage in Usage.Values)
-            {
-                if (usage.IsOverLimit)
-                {
-                    return true;
-                }
-            }
-            return false;
+            return Usage.Values.Any(usage => usage.IsOverLimit);
         }
 
         /// <summary>

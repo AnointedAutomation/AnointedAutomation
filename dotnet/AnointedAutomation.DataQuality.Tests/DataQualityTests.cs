@@ -6,6 +6,7 @@ using AnointedAutomation.DataQuality;
 using AnointedAutomation.Logging;
 using Xunit;
 
+using System.Linq;
 namespace AnointedAutomation.DataQuality.Tests
 {
     /// <summary>
@@ -242,13 +243,12 @@ namespace AnointedAutomation.DataQuality.Tests
                 Assert.Equal("check-timeout", findings[0].Code);
 
                 bool sawTimeoutWarning = false;
-                foreach (LogMessage log in logs.OfLevel(MessageType.Warning))
+                                foreach (LogMessage log in logs.OfLevel(MessageType.Warning).Where(log => log.Message != null && log.Message.StartsWith("RegexCheck: the format check timed out.", StringComparison.Ordinal)))
                 {
-                    if (log.Message != null && log.Message.StartsWith("RegexCheck: the format check timed out.", StringComparison.Ordinal))
-                    {
+
                         sawTimeoutWarning = true;
                         Assert.DoesNotContain(input, log.Message, StringComparison.Ordinal);
-                    }
+                    
                 }
 
                 Assert.True(sawTimeoutWarning);

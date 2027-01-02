@@ -172,15 +172,7 @@ namespace AnointedAutomation.Concepts.Epistemics
             // 2. Falsifiability boundary: if nothing the claim touches can ever be observed from
             // inside the universe, the honest verdict is unfalsifiable, symmetrically for all
             // traditions.
-            bool anyTestable = false;
-            foreach (Proposition proposition in touched)
-            {
-                if (proposition.Testability == Testability.EmpiricallyTestable)
-                {
-                    anyTestable = true;
-                    break;
-                }
-            }
+            bool anyTestable = touched.Any(proposition => proposition.Testability == Testability.EmpiricallyTestable);
 
             if (!anyTestable)
             {

@@ -7,6 +7,8 @@ using Xunit;
 
 using static AnointedAutomation.Compliance.Tests.ComplianceFixtures;
 
+using System.Linq;
+
 namespace AnointedAutomation.Compliance.Tests
 {
     /// <summary>
@@ -332,12 +334,9 @@ namespace AnointedAutomation.Compliance.Tests
         /// </summary>
         public void Dispose()
         {
-            foreach (string root in TempRoots)
+            foreach (string root in TempRoots.Where(Directory.Exists))
             {
-                if (Directory.Exists(root))
-                {
-                    Directory.Delete(root, true);
-                }
+                Directory.Delete(root, true);
             }
         }
 

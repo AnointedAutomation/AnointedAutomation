@@ -493,12 +493,9 @@ namespace AnointedAutomation.ETL
         private static List<RowResult> BuildCheckpointDelta(RunState state)
         {
             List<RowResult> delta = new List<RowResult>();
-            foreach (int dirty in state.DirtyIndices)
+            foreach (int dirty in state.DirtyIndices.Where(dirty => dirty >= 0 && dirty < state.Results.Count && dirty < state.SavedCount))
             {
-                if (dirty >= 0 && dirty < state.Results.Count && dirty < state.SavedCount)
-                {
-                    delta.Add(state.Results[dirty]);
-                }
+                delta.Add(state.Results[dirty]);
             }
 
             for (int i = state.SavedCount; i < state.Results.Count; i++)

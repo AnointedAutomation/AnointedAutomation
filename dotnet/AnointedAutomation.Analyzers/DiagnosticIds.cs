@@ -59,6 +59,21 @@ namespace AnointedAutomation.Analyzers
         /// </summary>
         public const string Rule2 = "AA0002";
 
+        /// <summary>Report an empty block that should contain code.</summary>
+        public const string Rule27 = "AA0027";
+
+        /// <summary>Report a nested if that can be merged with its outer if.</summary>
+        public const string Rule28 = "AA0028";
+
+        /// <summary>Report reflection that bypasses member accessibility.</summary>
+        public const string Rule29 = "AA0029";
+
+        /// <summary>Report a comparison of an unconstrained generic to null.</summary>
+        public const string Rule30 = "AA0030";
+
+        /// <summary>Report a loop that filters with an if instead of Where.</summary>
+        public const string Rule31 = "AA0031";
+
         /// <summary>
         /// The id reserved for the third rule.
         /// </summary>

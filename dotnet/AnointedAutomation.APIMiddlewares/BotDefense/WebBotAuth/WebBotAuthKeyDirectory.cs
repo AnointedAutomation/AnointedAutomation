@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.Logging;
 using AnointedAutomation.WebCrawling;
 
+using System.Linq;
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {
     /// <summary>
@@ -415,13 +416,12 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 string? oldest = null;
                 DateTimeOffset oldestExpiry = DateTimeOffset.MaxValue;
-                foreach (KeyValuePair<string, CacheEntry> entry in _cache)
+                                foreach (KeyValuePair<string, CacheEntry> entry in _cache.Where(entry => entry.Value.expires < oldestExpiry))
                 {
-                    if (entry.Value.expires < oldestExpiry)
-                    {
+
                         oldestExpiry = entry.Value.expires;
                         oldest = entry.Key;
-                    }
+                    
                 }
                 if (oldest != null)
                 {
@@ -440,13 +440,12 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         {
             if (_failures.Count >= _options.MaxCachedDirectories && !_failures.ContainsKey(agent))
             {
-                foreach (KeyValuePair<string, DateTimeOffset> entry in _failures)
+                                foreach (KeyValuePair<string, DateTimeOffset> entry in _failures.Where(entry => entry.Value <= now))
                 {
-                    if (entry.Value <= now)
-                    {
+
                         DateTimeOffset removed;
                         _failures.TryRemove(entry.Key, out removed);
-                    }
+                    
                 }
                 if (_failures.Count >= _options.MaxCachedDirectories)
                 {

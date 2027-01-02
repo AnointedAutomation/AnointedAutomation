@@ -6,6 +6,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using AnointedAutomation.Logging;
 
+using System.Linq;
 namespace AnointedAutomation.SEO.Audit
 {
     /// <summary>Maps source files to the public routes they expose, using framework conventions.</summary>
@@ -231,14 +232,13 @@ namespace AnointedAutomation.SEO.Audit
         private static string? FindMatchingRoot(string relative, HashSet<string> siteRoots)
         {
             string? matchedRoot = null;
-            foreach (string siteRoot in siteRoots)
-            {
-                if (siteRoot.Length == 0
+                        foreach (string siteRoot in siteRoots.Where(siteRoot => siteRoot.Length == 0
                     || (relative.StartsWith(siteRoot + "/", StringComparison.Ordinal)
-                        && (matchedRoot == null || siteRoot.Length > matchedRoot.Length)))
-                {
+                        && (matchedRoot == null || siteRoot.Length > matchedRoot.Length))))
+            {
+
                     matchedRoot = siteRoot;
-                }
+                
             }
             return matchedRoot;
         }

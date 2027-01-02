@@ -26,7 +26,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Use reflection to call the protected method
             _ = new MongoHelper();
-            System.Reflection.MethodInfo? methodInfo = typeof(MongoHelper).GetMethod("AddLog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags mongoLogFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo? methodInfo = typeof(MongoHelper).GetMethod("AddLog", mongoLogFlags);
             Assert.NotNull(methodInfo);
             object[] parameters = new object[] { LogMessage.Informational("Test log message") };
 
@@ -47,7 +48,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             // Arrange
             // Add some logs (using reflection to call the protected method)
-            System.Reflection.MethodInfo? methodInfo = typeof(MongoHelper).GetMethod("AddLog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags mongoLogFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo? methodInfo = typeof(MongoHelper).GetMethod("AddLog", mongoLogFlags);
             Assert.NotNull(methodInfo);
             methodInfo.Invoke(null, new object[] { LogMessage.Informational("Test log message 1") });
             methodInfo.Invoke(null, new object[] { LogMessage.Informational("Test log message 2") });
@@ -285,7 +287,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             MongoHelper.ClearLogs();
 
             // Add some logs (using reflection to call the protected method)
-            System.Reflection.MethodInfo? methodInfo = typeof(MongoHelper).GetMethod("AddLog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags mongoLogFlags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo? methodInfo = typeof(MongoHelper).GetMethod("AddLog", mongoLogFlags);
             Assert.NotNull(methodInfo);
 
             LogMessage log1 = LogMessage.Informational("Test log message 1");

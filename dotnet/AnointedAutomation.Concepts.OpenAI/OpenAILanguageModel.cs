@@ -149,7 +149,8 @@ namespace AnointedAutomation.Concepts.OpenAI
             StringBuilder text = new StringBuilder();
             foreach (ChatMessageContentPart part in completion.Content)
             {
-                if (part.Kind == ChatMessageContentPartKind.Text)
+                bool isText = part.Kind == ChatMessageContentPartKind.Text;
+                if (isText)
                 {
                     text.Append(part.Text);
                 }

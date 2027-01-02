@@ -43,7 +43,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Cache storing MySQL helper instances keyed by connection string.
         /// </summary>
-        private readonly ConcurrentDictionary<string, IMySqlHelper> _cache = new ConcurrentDictionary<string, IMySqlHelper>();
+        internal readonly ConcurrentDictionary<string, IMySqlHelper> _cache = new ConcurrentDictionary<string, IMySqlHelper>();
 
         /// <summary>
         /// Clears all cached MySQL helper instances.

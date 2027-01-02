@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.Deliverability.Dns;
 using Xunit;
 
+using System.Linq;
 namespace AnointedAutomation.Deliverability.Tests
 {
     /// <summary>
@@ -75,22 +76,20 @@ namespace AnointedAutomation.Deliverability.Tests
             }
 
             List<string> uncovered = new List<string>();
-            foreach (string code in FindingCodes.All)
+                        foreach (string code in FindingCodes.All.Where(code => !covered.Contains(code)))
             {
-                if (!covered.Contains(code))
-                {
+
                     uncovered.Add(code);
-                }
+                
             }
 
             SortedSet<string> known = new SortedSet<string>(FindingCodes.All, StringComparer.Ordinal);
             List<string> unknown = new List<string>();
-            foreach (string code in covered)
+                        foreach (string code in covered.Where(code => !known.Contains(code)))
             {
-                if (!known.Contains(code))
-                {
+
                     unknown.Add(code);
-                }
+                
             }
 
             Assert.True(uncovered.Count == 0, "Fixtures do not cover: " + string.Join(", ", uncovered));

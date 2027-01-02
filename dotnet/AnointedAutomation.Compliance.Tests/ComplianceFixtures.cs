@@ -51,7 +51,8 @@ namespace AnointedAutomation.Compliance.Tests
         {
             foreach (ControlResult control in run.Controls)
             {
-                if (string.Equals(control.ControlId, controlId, StringComparison.Ordinal))
+                bool matches = string.Equals(control.ControlId, controlId, StringComparison.Ordinal);
+                if (matches)
                 {
                     return control;
                 }

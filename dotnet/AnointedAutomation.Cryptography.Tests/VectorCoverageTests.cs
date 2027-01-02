@@ -28,7 +28,8 @@ namespace AnointedAutomation.Cryptography.Tests
             // Act
             foreach (string relative in VectorManifest.Covered.Keys)
             {
-                if (VectorManifest.Pending.Contains(relative))
+                bool isPending = VectorManifest.Pending.Contains(relative);
+                if (isPending)
                 {
                     shared.Add(relative);
                 }
@@ -78,7 +79,8 @@ namespace AnointedAutomation.Cryptography.Tests
             // Act
             foreach (string relative in listed)
             {
-                if (!File.Exists(Resolve(relative)))
+                bool notFound = !File.Exists(Resolve(relative));
+                if (notFound)
                 {
                     missing.Add(relative);
                 }
@@ -102,7 +104,8 @@ namespace AnointedAutomation.Cryptography.Tests
             // Act
             foreach (string file in files)
             {
-                if (!VectorManifest.Covered.ContainsKey(file) && !VectorManifest.Pending.Contains(file))
+                bool unlistedFile = !VectorManifest.Covered.ContainsKey(file) && !VectorManifest.Pending.Contains(file);
+                if (unlistedFile)
                 {
                     unlisted.Add(file);
                 }

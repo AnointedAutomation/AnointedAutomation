@@ -78,7 +78,8 @@ namespace AnointedAutomation.APIMiddleware.Security
             int failures = 0;
             foreach (string provider in _state.GetProviderNames())
             {
-                if (!await RefreshProviderAsync(provider, cancellationToken).ConfigureAwait(false))
+                bool ok = await RefreshProviderAsync(provider, cancellationToken).ConfigureAwait(false);
+                if (!ok)
                 {
                     failures++;
                 }

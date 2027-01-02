@@ -7,6 +7,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
+using System.Linq;
+
 namespace AnointedAutomation.SSO
 {
     /// <summary>
@@ -53,12 +55,9 @@ namespace AnointedAutomation.SSO
         /// <param name="now">The current time.</param>
         private void Prune(DateTimeOffset now)
         {
-            foreach (KeyValuePair<string, DateTimeOffset> entry in _seen)
+            foreach (KeyValuePair<string, DateTimeOffset> entry in _seen.Where(entry => entry.Value <= now).ToList())
             {
-                if (entry.Value <= now)
-                {
-                    _seen.TryRemove(entry);
-                }
+                _seen.TryRemove(entry);
             }
         }
     }

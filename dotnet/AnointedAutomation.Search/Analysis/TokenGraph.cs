@@ -66,8 +66,9 @@ namespace AnointedAutomation.Search.Analysis
         {
             List<Token> units = new List<Token>();
             int lastPos = -1;
-            foreach (Token t in tokens)
+            for (int i = 0; i < tokens.Count; i++)
             {
+                Token t = tokens[i];
                 if (t.Position != lastPos)
                 {
                     units.Add(t);

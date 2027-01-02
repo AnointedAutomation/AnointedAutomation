@@ -380,12 +380,11 @@ namespace AnointedAutomation.Concepts
         private static List<PropertyInfo> LoveProperties()
         {
             List<PropertyInfo> properties = new List<PropertyInfo>();
-            foreach (PropertyInfo property in typeof(Love).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                        foreach (PropertyInfo property in typeof(Love).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.PropertyType == typeof(bool) && property.CanWrite && property.DeclaringType == typeof(Love)))
             {
-                if (property.PropertyType == typeof(bool) && property.CanWrite && property.DeclaringType == typeof(Love))
-                {
+
                     properties.Add(property);
-                }
+                
             }
 
             properties.Sort((PropertyInfo a, PropertyInfo b) => string.CompareOrdinal(a.Name, b.Name));

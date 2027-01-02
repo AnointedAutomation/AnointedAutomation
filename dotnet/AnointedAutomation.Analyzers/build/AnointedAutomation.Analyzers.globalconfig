@@ -40,3 +40,13 @@ dotnet_diagnostic.IDE0059.severity = error
 dotnet_diagnostic.MA0046.severity = none
 dotnet_code_quality.CA1003.api_surface = all
 dotnet_diagnostic.CA1003.severity = error
+# AA0027 replaces S108
+dotnet_diagnostic.S108.severity = none
+# AA0028 replaces S1066
+dotnet_diagnostic.S1066.severity = none
+# AA0029 replaces S3011
+dotnet_diagnostic.S3011.severity = none
+# AA0030 replaces S2955
+dotnet_diagnostic.S2955.severity = none
+# AA0031 replaces S3267
+dotnet_diagnostic.S3267.severity = none

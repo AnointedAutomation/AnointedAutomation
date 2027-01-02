@@ -153,7 +153,8 @@ namespace AnointedAutomation.Concepts.Anthropic
             StringBuilder text = new StringBuilder();
             foreach (ContentBlock block in message.Content)
             {
-                if (block.TryPickText(out TextBlock? textBlock))
+                bool hasText = block.TryPickText(out TextBlock? textBlock);
+                if (hasText && textBlock != null)
                 {
                     text.Append(textBlock.Text);
                 }

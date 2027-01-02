@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 
+using System.Linq;
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
@@ -88,12 +89,11 @@ namespace AnointedAutomation.Compliance
         public int CountWithStatus(ControlStatus status)
         {
             int count = 0;
-            foreach (ControlResult control in Controls)
+                        foreach (ControlResult control in Controls.Where(control => control.status == status))
             {
-                if (control.status == status)
-                {
+
                     count++;
-                }
+                
             }
 
             return count;

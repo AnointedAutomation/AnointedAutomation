@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -641,12 +642,10 @@ public class SnowflakeSessionContractTests
 
     private static FakeCommand FindCommand(FakeConnection connection, string prefix)
     {
-        foreach (FakeCommand command in connection.Commands)
+        FakeCommand? command = connection.Commands.FirstOrDefault(command => command.CommandText.StartsWith(prefix, StringComparison.Ordinal));
+        if (command != null)
         {
-            if (command.CommandText.StartsWith(prefix, StringComparison.Ordinal))
-            {
-                return command;
-            }
+            return command;
         }
 
         throw new InvalidOperationException("No command found for prefix: " + prefix);
@@ -654,12 +653,10 @@ public class SnowflakeSessionContractTests
 
     private static DbParameter FindParameter(FakeCommand command, string name)
     {
-        foreach (DbParameter parameter in command.Parameters)
+        DbParameter? parameter = command.Parameters.Cast<DbParameter>().FirstOrDefault(parameter => string.Equals(parameter.ParameterName, name, StringComparison.Ordinal));
+        if (parameter != null)
         {
-            if (string.Equals(parameter.ParameterName, name, StringComparison.Ordinal))
-            {
-                return parameter;
-            }
+            return parameter;
         }
 
         throw new InvalidOperationException("No parameter found for name: " + name);

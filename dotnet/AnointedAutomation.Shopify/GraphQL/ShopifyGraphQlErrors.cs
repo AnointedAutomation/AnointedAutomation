@@ -108,7 +108,8 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
             foreach (JsonElement e in userErrors.EnumerateArray())
             {
-                if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty("message", out JsonElement m)
+                JsonValueKind kind = e.ValueKind;
+                if (kind == JsonValueKind.Object && e.TryGetProperty("message", out JsonElement m)
                     && m.ValueKind == JsonValueKind.String)
                 {
                     string? text = m.GetString();

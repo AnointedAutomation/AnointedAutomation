@@ -333,13 +333,10 @@ namespace AnointedAutomation.Shopify.Operations
             {
                 throw new ArgumentException("metafieldsSet takes 1 to 25 entries.", nameof(metafields));
             }
-            foreach (ShopifyMetafieldsSetInput m in metafields)
+            if (metafields.Any(m => m == null || string.IsNullOrWhiteSpace(m.OwnerId) || string.IsNullOrWhiteSpace(m.Namespace)
+                || string.IsNullOrWhiteSpace(m.Key) || m.Value == null))
             {
-                if (m == null || string.IsNullOrWhiteSpace(m.OwnerId) || string.IsNullOrWhiteSpace(m.Namespace)
-                    || string.IsNullOrWhiteSpace(m.Key) || m.Value == null)
-                {
-                    throw new ArgumentException("Every metafield needs ownerId, namespace, key and value.", nameof(metafields));
-                }
+                throw new ArgumentException("Every metafield needs ownerId, namespace, key and value.", nameof(metafields));
             }
             return Op<ShopifyMetafieldsSetPayload>(MetafieldsSetMutation, "metafieldsSet", new Dictionary<string, object?> { ["metafields"] = metafields });
         }

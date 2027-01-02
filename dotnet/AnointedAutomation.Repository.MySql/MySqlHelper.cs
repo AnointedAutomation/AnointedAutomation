@@ -393,7 +393,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Adds a log message to the MySQL operation logs.
         /// </summary>
-        protected static void AddLog(LogMessage logMessage)
+        internal static void AddLog(LogMessage logMessage)
         {
             AppendLog(mysqlLogs, logMessage);
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));

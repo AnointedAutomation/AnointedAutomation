@@ -6,6 +6,7 @@ using System.IO;
 using System.Text;
 using Xunit;
 
+using System.Linq;
 namespace AnointedAutomation.Deliverability.Tests
 {
     /// <summary>
@@ -42,12 +43,11 @@ namespace AnointedAutomation.Deliverability.Tests
         {
             Dictionary<string, string> sections = Sections();
             List<string> missing = new List<string>();
-            foreach (string code in FindingCodes.All)
+                        foreach (string code in FindingCodes.All.Where(code => !sections.ContainsKey(code)))
             {
-                if (!sections.ContainsKey(code))
-                {
+
                     missing.Add(code);
-                }
+                
             }
 
             Assert.True(missing.Count == 0, "The fix guide has no entry for: " + string.Join(", ", missing));
@@ -62,12 +62,11 @@ namespace AnointedAutomation.Deliverability.Tests
         {
             SortedSet<string> known = new SortedSet<string>(FindingCodes.All, StringComparer.Ordinal);
             List<string> stale = new List<string>();
-            foreach (string heading in Sections().Keys)
+                        foreach (string heading in Sections().Keys.Where(heading => !known.Contains(heading)))
             {
-                if (!known.Contains(heading))
-                {
+
                     stale.Add(heading);
-                }
+                
             }
 
             Assert.True(stale.Count == 0, "The fix guide has headings for unknown codes: " + string.Join(", ", stale));

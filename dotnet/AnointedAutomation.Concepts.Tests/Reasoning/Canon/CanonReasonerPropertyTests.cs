@@ -69,7 +69,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
             Parallel.For(0, parallel.Length, i => parallel[i] = CanonKit.Signature(Reasoner.Decide(query)));
             foreach (var signature in parallel)
             {
-                if (!expected.Equals(signature, StringComparison.Ordinal))
+                bool differs = !expected.Equals(signature, StringComparison.Ordinal);
+                if (differs)
                 {
                     return false;
                 }
@@ -127,7 +128,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
             var seen = new HashSet<ConceptRef>();
             foreach (var fact in CanonFacts.Canon.All)
             {
-                if (seen.Add(fact.Assertion.Subject))
+                bool isNew = seen.Add(fact.Assertion.Subject);
+                if (isNew)
                 {
                     subjects.Add(fact.Assertion.Subject);
                 }

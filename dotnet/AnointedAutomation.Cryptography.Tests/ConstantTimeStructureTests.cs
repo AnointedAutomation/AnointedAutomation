@@ -62,7 +62,8 @@ namespace AnointedAutomation.Cryptography.Tests
             // Act
             foreach (Type type in assembly.GetTypes())
             {
-                MethodInfo[] methods = type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                BindingFlags methodFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+                MethodInfo[] methods = type.GetMethods(methodFlags);
                 foreach (MethodInfo method in methods)
                 {
                     if (method.GetCustomAttributes(typeof(SecretDependentAttribute), false).Length == 0)
@@ -225,7 +226,8 @@ namespace AnointedAutomation.Cryptography.Tests
         {
             foreach (FieldInfo field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
             {
-                if (field.FieldType == typeof(OpCode))
+                bool isOpCode = field.FieldType == typeof(OpCode);
+                if (isOpCode)
                 {
                     OpCode candidate = (OpCode)field.GetValue(null)!;
                     if (candidate.Value == value)

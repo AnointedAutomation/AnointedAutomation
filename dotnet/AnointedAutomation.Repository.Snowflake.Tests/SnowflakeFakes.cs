@@ -370,12 +370,10 @@ internal sealed class FakeParameterCollection : DbParameterCollection
 
     protected override DbParameter GetParameter(string parameterName)
     {
-        foreach (DbParameter parameter in parameters)
+        DbParameter match = parameters.FirstOrDefault(parameter => string.Equals(parameter.ParameterName, parameterName, StringComparison.Ordinal));
+        if (match != null)
         {
-            if (string.Equals(parameter.ParameterName, parameterName, StringComparison.Ordinal))
-            {
-                return parameter;
-            }
+            return match;
         }
 
         throw new ArgumentException("No parameter named " + parameterName, nameof(parameterName));

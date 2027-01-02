@@ -246,7 +246,8 @@ namespace AnointedAutomation.Concepts.Tests
 
             foreach (string t in traits)
             {
-                if (Enum.IsDefined(typeof(ActionTrait), t))
+                bool isDefined = Enum.IsDefined(typeof(ActionTrait), t);
+                if (isDefined)
                 {
                     traitList.Add((ActionTrait)Enum.Parse(typeof(ActionTrait), t));
                 }

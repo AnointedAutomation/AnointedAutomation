@@ -97,7 +97,8 @@ namespace AnointedAutomation.Compliance.Cli
             List<ControlResult> failures = new List<ControlResult>();
             foreach (ControlResult control in run.Controls)
             {
-                if (control.status == ControlStatus.Fail && !known.Contains(control.ControlId))
+                bool isNewFailure = control.status == ControlStatus.Fail && !known.Contains(control.ControlId);
+                if (isNewFailure)
                 {
                     failures.Add(control);
                 }
@@ -135,7 +136,8 @@ namespace AnointedAutomation.Compliance.Cli
 
             foreach (ControlResult control in run.Controls)
             {
-                if (control.status == ControlStatus.Fail)
+                bool isFail = control.status == ControlStatus.Fail;
+                if (isFail)
                 {
                     baseline.FailingControls.Add(control.ControlId);
                 }

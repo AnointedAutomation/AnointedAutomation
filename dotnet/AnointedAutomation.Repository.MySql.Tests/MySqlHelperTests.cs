@@ -472,12 +472,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            Assert.NotNull(addLogMethod);
-
             // Act
-            addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test message") });
+            MySqlHelper.AddLog(LogMessage.Informational("Test message"));
 
             // Assert
             IList<LogMessage> logs = MySqlHelper.GetLogs();
@@ -499,13 +495,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             };
             MySqlHelper.LogAdded += handler;
 
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            Assert.NotNull(addLogMethod);
-
             // Act
             LogMessage testLog = LogMessage.Error("Test error");
-            addLogMethod.Invoke(null, new object[] { testLog });
+            MySqlHelper.AddLog(testLog);
 
             // Assert
             Assert.True(eventRaised);
@@ -519,11 +511,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ClearLogs_EmptiesLogQueue()
         {
             // Arrange - Add some logs using reflection
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            Assert.NotNull(addLogMethod);
-            addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test log 1") });
-            addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test log 2") });
+            MySqlHelper.AddLog(LogMessage.Informational("Test log 1"));
+            MySqlHelper.AddLog(LogMessage.Informational("Test log 2"));
 
             // Act
             MySqlHelper.ClearLogs();
@@ -1209,11 +1198,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString2 = "Server=server2;Database=db2;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field
-            System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            Assert.NotNull(cacheField);
-            ConcurrentDictionary<string, IMySqlHelper>? cache =
-                (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
+            ConcurrentDictionary<string, IMySqlHelper>? cache = factory._cache;
             Assert.NotNull(cache);
 
             // Add mocks to the cache
@@ -1271,11 +1256,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString = "Server=cached;Database=testdb;User=root;Password=pass;";
 
             // Use reflection to pre-populate cache
-            System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            Assert.NotNull(cacheField);
-            ConcurrentDictionary<string, IMySqlHelper>? cache =
-                (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
+            ConcurrentDictionary<string, IMySqlHelper>? cache = factory._cache;
             Assert.NotNull(cache);
 
             Mock<IMySqlHelper> mockHelper = new Mock<IMySqlHelper>();
@@ -1299,11 +1280,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString = "Server=testserver;Database=testdb;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field and pre-populate it
-            System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            Assert.NotNull(cacheField);
-            ConcurrentDictionary<string, IMySqlHelper>? cache =
-                (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
+            ConcurrentDictionary<string, IMySqlHelper>? cache = factory._cache;
             Assert.NotNull(cache);
 
             // Create a mock MySqlHelper to add to cache
@@ -1326,11 +1303,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString2 = "Server=server2;Database=db2;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field
-            System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            Assert.NotNull(cacheField);
-            ConcurrentDictionary<string, IMySqlHelper>? cache =
-                (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
+            ConcurrentDictionary<string, IMySqlHelper>? cache = factory._cache;
             Assert.NotNull(cache);
 
             // Create mock MySqlHelpers to add to cache
@@ -1366,11 +1339,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString = "Server=testserver;Database=testdb;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field
-            System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            Assert.NotNull(cacheField);
-            ConcurrentDictionary<string, IMySqlHelper>? cache =
-                (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
+            ConcurrentDictionary<string, IMySqlHelper>? cache = factory._cache;
             Assert.NotNull(cache);
 
             // Add a mock to the cache
@@ -1607,14 +1576,10 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            Assert.NotNull(addLogMethod);
-
             // Act
-            addLogMethod.Invoke(null, new object[] { LogMessage.Informational("First") });
-            addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Second") });
-            addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Third") });
+            MySqlHelper.AddLog(LogMessage.Informational("First"));
+            MySqlHelper.AddLog(LogMessage.Informational("Second"));
+            MySqlHelper.AddLog(LogMessage.Informational("Third"));
 
             // Assert
             IList<LogMessage> logs = MySqlHelper.GetLogs();
@@ -1628,10 +1593,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ClearLogs_MultipleTimes_DoesNotThrow()
         {
             // Arrange
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            Assert.NotNull(addLogMethod);
-            addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test") });
+            MySqlHelper.AddLog(LogMessage.Informational("Test"));
 
             // Act - Clear multiple times in a row
             Exception ex = Record.Exception(() =>
@@ -1663,10 +1625,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            Assert.NotNull(addLogMethod);
-            addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test log") });
+            MySqlHelper.AddLog(LogMessage.Informational("Test log"));
 
             // Act
             IList<LogMessage> logs1 = MySqlHelper.GetLogs();
@@ -1685,13 +1644,10 @@ namespace AnointedAutomation.Repository.MySql.Tests
             EventHandler<LogMessageEventArgs> handler = (sender, e) => capturedArgs = e;
             MySqlHelper.LogAdded += handler;
 
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            Assert.NotNull(addLogMethod);
             LogMessage testMessage = LogMessage.Warning("Test warning");
 
             // Act
-            addLogMethod.Invoke(null, new object[] { testMessage });
+            MySqlHelper.AddLog(testMessage);
 
             // Assert
             Assert.NotNull(capturedArgs);
